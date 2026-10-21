@@ -11,7 +11,7 @@ use super::{
 };
 use crate::accounts::{Account, AccountCheck};
 
-const API: &str = "api-version=7.1";
+pub(super) const API: &str = "api-version=7.1";
 
 fn organization(account: &Account) -> Result<&str, Error> {
     account
@@ -21,12 +21,12 @@ fn organization(account: &Account) -> Result<&str, Error> {
         .ok_or_else(|| err!(AzureOrganizationRequired))
 }
 
-fn base(org: &str) -> String {
+pub(super) fn base(org: &str) -> String {
     format!("https://dev.azure.com/{}", encode(org))
 }
 
 /// Encodage d'un segment d'URL (projets avec espaces…).
-fn encode(segment: &str) -> String {
+pub(super) fn encode(segment: &str) -> String {
     let mut out = String::new();
     for b in segment.bytes() {
         match b {

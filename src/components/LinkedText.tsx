@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { backend } from '../lib/backend';
+import { openLink } from '../lib/openLink';
 import { hostedRules, linkify, trackerRules, type LinkRule } from '../lib/links';
 import { useRepos } from '../store/repos';
 import { useSettings } from '../store/settings';
@@ -39,7 +39,7 @@ export function LinkedText({ text, rules }: { text: string; rules: LinkRule[] })
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              void backend.openUrl(segment.href);
+              void openLink(segment.href);
             }}
           >
             {segment.text}

@@ -17,6 +17,7 @@ import { useLocale, useT } from '../../i18n';
 import { describeError, type EngineError } from '../../i18n/errors';
 import { repoAccount } from '../../lib/actions';
 import { formatTime } from '../../lib/format';
+import { issueFeatures, supportsIssues, userName } from '../../lib/issues';
 import type { HostedRepo, Issue, PrFilter } from '../../lib/types';
 import { accountsFor, providerName, useAccounts } from '../../store/accounts';
 import { useIssues, useRepoIssues, type IssuesTab } from '../../store/issues';
@@ -27,12 +28,20 @@ import { LinkedText, useLinkRules } from '../LinkedText';
 import { Empty, Segmented, Spinner } from '../ui';
 import { IssueDetailPanel } from './IssueDetail';
 import { ProjectsPane } from './ProjectBoard';
-import { AvatarStack, HostError, IssueStateIcon, LabelChip, Picker } from './IssueParts';
+import {
+  AvatarStack,
+  HostError,
+  IssueStateIcon,
+  LabelChip,
+  Picker,
+  WorkItemType,
+} from './IssueParts';
 import { issueMenu, labelItems, useHosted } from './issueTools';
 
 /**
- * Issues et projets du dépôt (GitHub) : liste filtrée avec détail à droite, ou tableaux des
- * projets. Le compte est celui du dépôt, comme pour les pull requests.
+ * Issues et tableaux du dépôt (GitHub, GitLab, Azure Boards, Bitbucket) : liste filtrée avec
+ * détail à droite, ou tableaux (projets GitHub, tableaux GitLab et Azure ; Bitbucket n'en a
+ * pas). Le compte est celui du dépôt, comme pour les pull requests.
  */
 export function IssuesView({ path }: { path: string }) {
   const t = useT();
@@ -44,7 +53,9 @@ export function IssuesView({ path }: { path: string }) {
   const accountId = repoAccount(path);
   const store = useIssues.getState();
   const list = data.list;
-  const tab = data.tab;
+  const features = issueFeatures(hosted?.provider);
+  // Pas de tableaux chez cet hébergeur : l'onglet mémorisé retombe sur la liste.
+  const tab = features.boards ? data.tab : 'issues';
 
   useEffect(() => {
     if (!list && !data.loading) void useIssues.getState().load(path);
@@ -77,7 +88,7 @@ export function IssuesView({ path }: { path: string }) {
             {providerName(hosted.provider)} · {hosted.owner}/{hosted.name}
           </span>
         )}
-        {list?.supported && (
+        {list?.supported && features.boards && (
           <Segmented<IssuesTab>
             value={tab}
             onChange={(next) => store.patch(path, { tab: next })}
@@ -94,7 +105,7 @@ export function IssuesView({ path }: { path: string }) {
                 value: 'projects',
                 label: (
                   <span className="seg-label">
-                    <KanbanSquare size={13} /> {t('issues.tabs.projects')}
+                    <KanbanSquare size={13} /> {t(`issues.tabs.${features.boardsTab}`)}
                   </span>
                 ),
               },
@@ -141,7 +152,7 @@ export function IssuesView({ path }: { path: string }) {
       ) : tab === 'projects' ? (
         <ProjectsPane path={path} />
       ) : list.error && !list.items.length ? (
-        <HostError error={list.error} />
+        <HostError error={list.error} provider={hosted?.provider} />
       ) : (
         <IssuesPane path={path} />
       )}
@@ -159,20 +170,20 @@ function Unavailable({
   error: EngineError | null;
 }) {
   const t = useT();
-  const github = hosted?.provider === 'github';
+  const supported = supportsIssues(hosted?.provider);
   return (
     <Empty icon={<CircleDot size={40} />} title={t('issues.unavailable')}>
       {error
         ? describeError(error, t)
         : !hosted || hosted.provider === 'generic'
           ? t('issues.unknownHost')
-          : github
+          : supported
             ? t('issues.addAccountHint', {
                 provider: providerName(hosted.provider),
                 host: hosted.host,
               })
             : t('issues.unsupportedHost', { provider: providerName(hosted.provider) })}
-      {github && (
+      {supported && (
         <div className="row-gap">
           <button
             type="button"
@@ -293,7 +304,7 @@ function IssuesPane({ path }: { path: string }) {
             const label = data.meta?.labels.find((l) => l.name === name) ??
               items.flatMap((i) => i.labels).find((l) => l.name === name) ?? {
                 name,
-                color: '8b949e',
+                color: '',
                 description: null,
               };
             return (
@@ -324,7 +335,7 @@ function IssuesPane({ path }: { path: string }) {
       <div className={`issues-body${data.selected !== null ? ' split' : ''}`}>
         <div className="issues-list-scroll">
           {list?.error ? (
-            <HostError error={list.error} />
+            <HostError error={list.error} provider={list.hosted?.provider} />
           ) : !items.length ? (
             <Empty
               icon={<CircleDot size={40} />}
@@ -371,7 +382,7 @@ function IssueRow({ issue, path, selected }: { issue: Issue; path: string; selec
   const locale = useLocale();
   const rules = useLinkRules(path);
   const relative = useSettings((s) => s.relativeDates);
-  const author = issue.author?.login ?? t('issues.ghost');
+  const author = issue.author ? userName(issue.author) : t('issues.ghost');
   return (
     <motion.div
       className={`issue-row${selected ? ' selected' : ''}`}
@@ -402,14 +413,18 @@ function IssueRow({ issue, path, selected }: { issue: Issue; path: string; selec
         <div className="issue-row-meta">
           {issue.state === 'open'
             ? t('issues.opened', {
-                number: issue.number,
+                number: String(issue.number),
                 author,
                 when: formatTime(issue.createdAt, relative),
               })
             : t('issues.closedBy', {
-                number: issue.number,
+                number: String(issue.number),
                 when: formatTime(issue.closedAt ?? issue.updatedAt, relative),
               })}
+          {issue.workItemType && <WorkItemType kind={issue.workItemType} />}
+          {issue.state === 'open' && issue.stateName && (
+            <span className="badge issue-state-name">{issue.stateName}</span>
+          )}
           {issue.milestone && <span className="badge issue-milestone">{issue.milestone}</span>}
         </div>
       </div>

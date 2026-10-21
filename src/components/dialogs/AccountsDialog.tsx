@@ -18,8 +18,15 @@ import { useEffect, useState } from 'react';
 import { t as translate, useT } from '../../i18n';
 import { isEngineError } from '../../i18n/errors';
 import { backend } from '../../lib/backend';
+import { openLink } from '../../lib/openLink';
 import type { Account, AccountCheck, AccountInput, ProviderKind, SshKey } from '../../lib/types';
-import { PROVIDERS, providerName, tokenHelp, useAccounts } from '../../store/accounts';
+import {
+  PROVIDERS,
+  providerName,
+  tokenHelp,
+  tokenSettingsUrl,
+  useAccounts,
+} from '../../store/accounts';
 import { useIdentity } from '../../store/identity';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
@@ -101,24 +108,12 @@ const toInput = (a: Account): AccountInput => ({
   sshKeyPath: a.sshKeyPath,
 });
 
-/** Page où créer un jeton, selon l'hébergeur. */
+/** Page où créer un jeton, selon l'hébergeur (jeton à granularité fine chez GitHub). */
 function tokenUrl(input: AccountInput): string | null {
-  switch (input.provider) {
-    case 'github':
-      return input.host && input.host !== 'github.com'
-        ? `https://${input.host}/settings/tokens`
-        : 'https://github.com/settings/tokens?type=beta';
-    case 'azure':
-      return input.organization
-        ? `https://dev.azure.com/${input.organization}/_usersSettings/tokens`
-        : null;
-    case 'gitlab':
-      return `https://${input.host || 'gitlab.com'}/-/user_settings/personal_access_tokens`;
-    case 'bitbucket':
-      return 'https://bitbucket.org/account/settings/app-passwords/';
-    default:
-      return null;
+  if (input.provider === 'github' && (!input.host || input.host === 'github.com')) {
+    return 'https://github.com/settings/tokens?type=beta';
   }
+  return tokenSettingsUrl(input.provider, input.host, input.organization);
 }
 
 function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
@@ -168,7 +163,7 @@ function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
       {
         label: t('dialogs.menus.openWeb'),
         icon: <ExternalLink size={15} />,
-        onClick: () => void backend.openUrl(profileUrl(a)),
+        onClick: () => void openLink(profileUrl(a)),
       },
       {
         label: t('dialogs.menus.copyUser'),
@@ -414,7 +409,7 @@ function AccountForm({
           <>
             {tokenHelp(input.provider)}{' '}
             {link && (
-              <button type="button" className="link-btn" onClick={() => void backend.openUrl(link)}>
+              <button type="button" className="link-btn" onClick={() => void openLink(link)}>
                 {t('dialogs.accounts.createToken')} <ExternalLink size={11} />
               </button>
             )}

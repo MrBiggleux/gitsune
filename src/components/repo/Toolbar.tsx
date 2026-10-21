@@ -24,6 +24,7 @@ import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
 import { openMenuBelow } from '../Menu';
+import { supportsIssues } from '../../lib/issues';
 import { formatShortcut } from '../../lib/shortcuts';
 
 /**
@@ -49,7 +50,7 @@ export function Toolbar({
   const head = info.head;
   const hasRemote = info.remotes.length > 0;
   const prsSupported = info.remotes.some((r) => r.hosted && r.hosted.provider !== 'generic');
-  const issuesSupported = info.remotes.some((r) => r.hosted?.provider === 'github');
+  const issuesSupported = info.remotes.some((r) => supportsIssues(r.hosted?.provider));
   const stashCount = repo.stashes.length;
   const view = repo.view.kind;
 

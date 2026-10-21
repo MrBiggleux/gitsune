@@ -110,7 +110,8 @@ const generations = new Map<string, number>();
 /**
  * Issues et projets par dépôt. Après une modification, l'issue renvoyée par l'hébergeur
  * remplace l'ancienne dans les listes (la recherche GitHub met quelques secondes à se
- * mettre à jour : recharger tout de suite montrerait l'ancien état).
+ * mettre à jour : recharger tout de suite montrerait l'ancien état). Même modèle pour
+ * GitLab, Azure Boards et Bitbucket (voir le module de chaque hébergeur côté moteur).
  */
 export const useIssues = create<IssuesState>()((set, get) => {
   const data = (path: string) => get().repos[path] ?? empty();
@@ -236,7 +237,7 @@ export const useIssues = create<IssuesState>()((set, get) => {
               ? { ...d.list, items: [issue, ...d.list.items], total: d.list.total + 1 }
               : d.list,
         }));
-        notify.success(t('issues.created', { number: issue.number }));
+        notify.success(t('issues.created', { number: String(issue.number) }));
         get().select(path, issue.number);
         return issue;
       } catch (error) {
@@ -251,7 +252,7 @@ export const useIssues = create<IssuesState>()((set, get) => {
         replace(path, issue);
         return issue;
       } catch (error) {
-        notify.error(t('issues.errors.update', { number }), error);
+        notify.error(t('issues.errors.update', { number: String(number) }), error);
         return undefined;
       }
     },
@@ -263,7 +264,9 @@ export const useIssues = create<IssuesState>()((set, get) => {
       });
       if (issue) {
         notify.success(
-          t(closed ? 'issues.closedToast' : 'issues.reopenedToast', { number: issue.number }),
+          t(closed ? 'issues.closedToast' : 'issues.reopenedToast', {
+            number: String(issue.number),
+          }),
         );
       }
     },
@@ -291,7 +294,7 @@ export const useIssues = create<IssuesState>()((set, get) => {
         });
         return true;
       } catch (error) {
-        notify.error(t('issues.errors.comment', { number }), error);
+        notify.error(t('issues.errors.comment', { number: String(number) }), error);
         return false;
       }
     },
@@ -375,6 +378,22 @@ export const useIssues = create<IssuesState>()((set, get) => {
             },
           };
         });
+        // GitLab et Azure : la colonne découle de l'issue (étiquettes, état) ; le tableau et
+        // les listes sont relus pour refléter ces changements.
+        const provider = data(path).projects?.hosted?.provider;
+        if (provider && provider !== 'github') {
+          void backend
+            .projectBoard(path, board.project.id, repoAccount(path))
+            .then((fresh) =>
+              patch(path, (d) => (d.projectId === board.project.id ? { board: fresh } : {})),
+            )
+            .catch(() => undefined);
+          void get().load(path);
+          void get().loadOpen(path);
+          if (item.number !== null && data(path).details[item.number]) {
+            void get().loadDetail(path, item.number);
+          }
+        }
       } catch (error) {
         setStatus(previous);
         notify.error(t('issues.errors.move'), error);
@@ -386,7 +405,10 @@ export const useIssues = create<IssuesState>()((set, get) => {
         await backend.addToProject(path, projectId, issue.id, repoAccount(path));
         const project = data(path).projects?.items.find((p) => p.id === projectId);
         notify.success(
-          t('issues.addedToProject', { number: issue.number, project: project?.title ?? '' }),
+          t('issues.addedToProject', {
+            number: String(issue.number),
+            project: project?.title ?? '',
+          }),
         );
         void get().loadDetail(path, issue.number);
         if (data(path).projectId === projectId) void get().openProject(path, projectId);

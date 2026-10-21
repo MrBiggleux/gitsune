@@ -13,6 +13,7 @@ import { useWidth } from '../../hooks/useWidth';
 import { useT } from '../../i18n';
 import { git, repoAccount } from '../../lib/actions';
 import { backend } from '../../lib/backend';
+import { supportsIssues } from '../../lib/issues';
 import { formatShortcut } from '../../lib/shortcuts';
 import { PANELS, TOGGLE_PANEL_EVENT, useLayout, type PanelCommand } from '../../store/layout';
 import { useRecent } from '../../store/recent';
@@ -123,8 +124,8 @@ export function RepoView({ path }: { path: string }) {
         ) {
           void useRepos.getState().loadPullRequests(path, repoAccount(path));
         }
-        // Issues ouvertes (GitHub) : compteur de la barre d'outils, barre latérale.
-        if (r?.info?.remotes.some((remote) => remote.hosted?.provider === 'github')) {
+        // Issues ouvertes : compteur de la barre d'outils, barre latérale.
+        if (r?.info?.remotes.some((remote) => supportsIssues(remote.hosted?.provider))) {
           void useIssues.getState().loadOpen(path);
         }
       });

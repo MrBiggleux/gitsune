@@ -7,7 +7,7 @@ export const issues: Messages['issues'] = {
   refresh: 'Refresh',
   newIssue: 'New issue',
   openInBrowser: 'Open on {provider}',
-  tabs: { issues: 'Issues', projects: 'Projects' },
+  tabs: { issues: 'Issues', projects: 'Projects', boards: 'Boards' },
   stateFilter: { open: 'Open', closed: 'Closed', all: 'All' },
   search: 'Search (text, #number)',
   labelsFilter: 'Labels',
@@ -18,12 +18,21 @@ export const issues: Messages['issues'] = {
   shown: '{shown} of {total}',
   unavailable: 'Issues unavailable',
   unknownHost:
-    'This repository’s remote is not hosted on GitHub: issues are only supported for GitHub for now.',
+    'This repository’s remote is not hosted on GitHub, GitLab, Azure DevOps or Bitbucket: its issues cannot be reached from Gitsune.',
   unsupportedHost: '{provider} issues are not supported yet.',
   addAccountHint: 'Add a {provider} account for {host} to see issues.',
   addAccount: 'Add an account',
   manageAccounts: 'Manage accounts',
   hostError: 'Host error',
+  theHost: 'the host',
+  scopeHelpGitlab:
+    'The GitLab personal access token needs the “{scope}” scope (“read_api” to browse, “api” to create, edit and move).',
+  scopeHelpAzure:
+    'The Azure DevOps personal access token (PAT) needs “{scope}” access: “Work Items (Read)” to browse, “Work Items (Read & write)” to edit and move.',
+  scopeHelpBitbucket:
+    'The Bitbucket app password (or API token) needs the “Issues” permission: “{scope}”; “issue:write” to create and edit.',
+  howToFix: 'How to fix?',
+  openTokenSettings: 'Open token settings',
   scopeHelp:
     'Classic token: add the “{scope}” scope to the token. Fine-grained token: grant “Projects” access (read, or read and write to move cards).',
   noMatch: 'No matching issues',
@@ -45,13 +54,17 @@ export const issues: Messages['issues'] = {
     copyTitle: 'Copy number and title',
   },
   detail: {
+    type: 'Type',
     close: 'Close panel',
     noDescription: 'No description.',
     milestone: 'Milestone',
     labels: 'Labels',
     assignees: 'Assignees',
     projects: 'Projects',
+    boards: 'Boards',
+    noBoards: 'Not on any board',
     linkedPrs: 'Linked pull requests',
+    linkedMrs: 'Linked merge requests',
     none: 'None',
     nobody: 'No one',
     edit: 'Edit',
@@ -88,8 +101,18 @@ export const issues: Messages['issues'] = {
     add: 'Add',
     submit: 'Create issue',
     in: 'In {repo}',
+    kind: 'Type',
   },
   board: {
+    unsupported: 'No boards',
+    unsupportedHint: 'This host has no issue boards (Bitbucket): use the issue list.',
+    noBoards: 'No boards',
+    noBoardsHintGitlab:
+      'This project has no issue board yet. Create one on GitLab (Plan › Issue boards).',
+    noBoardsHintAzure:
+      'The project’s default team has no board. Check the backlog configuration in Azure Boards.',
+    gitlabOpen: 'Open',
+    gitlabClosed: 'Closed',
     project: 'Project',
     linked: 'linked to repository',
     closedProject: 'closed',

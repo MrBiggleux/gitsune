@@ -87,6 +87,8 @@ export const errors = {
   timeout: '{subject} ne répond pas (délai dépassé).',
   unsupportedProvider: 'Fonction non prise en charge pour {subject}.',
   missingScope: 'Le jeton n’a pas la portée « {subject} » requise.',
+  issuesDisabled:
+    'Le suivi des issues est désactivé pour {subject} : activez-le dans les réglages du dépôt chez l’hébergeur.',
   // Génériques
   locked: 'Le dépôt est verrouillé par un autre programme (fichier .lock).',
   alreadyExists: 'Existe déjà.',

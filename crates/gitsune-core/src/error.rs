@@ -89,6 +89,8 @@ pub enum ErrorCode {
     UnsupportedProvider,
     /// Le jeton n'a pas la portée (scope) requise ; `subject` : la portée, ex. `read:project`.
     MissingScope,
+    /// Le suivi des issues est désactivé pour ce dépôt chez l'hébergeur ; `subject` : le dépôt.
+    IssuesDisabled,
     /* Génériques */
     Locked,
     AlreadyExists,
@@ -249,6 +251,7 @@ impl fmt::Display for Error {
             ErrorCode::Timeout => "délai dépassé".into(),
             ErrorCode::UnsupportedProvider => format!("non pris en charge pour « {s} »"),
             ErrorCode::MissingScope => format!("portée « {s} » absente du jeton"),
+            ErrorCode::IssuesDisabled => format!("suivi des issues désactivé pour « {s} »"),
             ErrorCode::Locked => "dépôt verrouillé (fichier .lock)".into(),
             ErrorCode::AlreadyExists => "existe déjà".into(),
             ErrorCode::HookFailed => format!("le hook « {s} » a refusé l'opération"),

@@ -49,7 +49,14 @@
   portable (`npm run git:bundle`, dugite-native, avec git-lfs) utilisée uniquement pour LFS ; à
   défaut, le Git installé sur le système.
 - **Hébergeurs** : appels REST / GraphQL depuis Rust (reqwest) pour lister les dépôts d'un compte,
-  les pull requests, leurs relectures et leurs vérifications, ainsi que les issues et les projets
-  GitHub (`providers/issues.rs` aiguille selon l'hébergeur ; `github_issues.rs` : GraphQL pour la
-  lecture et les projets v2, REST pour créer et modifier une issue). Une portée de jeton absente
-  (`read:project`, `project`) donne l'erreur `missingScope`, qui nomme la portée à ajouter.
+  les pull requests, leurs relectures et leurs vérifications, ainsi que les issues et les
+  tableaux (`providers/issues.rs` : types communs et aiguillage selon l'hébergeur).
+  `github_issues.rs` : GraphQL pour la lecture et les projets v2, REST pour créer et modifier.
+  `gitlab_issues.rs` : API v4 ; un tableau GitLab est fait de listes d'étiquettes encadrées par
+  « Open » et « Closed », déplacer une carte change donc les étiquettes et l'état de l'issue.
+  `azure_issues.rs` : éléments de travail par WIQL puis lecture groupée des champs, textes HTML
+  convertis en Markdown simple, tableaux de l'équipe par défaut (un par niveau de backlog ; la
+  colonne fixe l'état associé). `bitbucket_issues.rs` : API 2.0 (filtres BBQL), sans tableaux.
+  Une portée de jeton absente (`read:project`, `api`, « Work Items (Read) », `issue:write`…)
+  donne l'erreur `missingScope`, qui nomme la portée à ajouter ; un suivi d'issues désactivé
+  donne `issuesDisabled`.

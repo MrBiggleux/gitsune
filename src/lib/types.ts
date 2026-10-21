@@ -436,16 +436,22 @@ export interface PullRequestList {
   error: AppError | null;
 }
 
-/* ── Issues et projets (GitHub Issues, Projects v2) ────────────────────────── */
+/* ── Issues et projets (GitHub, GitLab, Azure Boards, Bitbucket) ──────────── */
 
 export interface IssueUser {
+  /** Identifiant chez l'hébergeur : login, adresse (Azure), UUID (Bitbucket). */
   login: string;
   avatarUrl: string | null;
+  /** Nom affiché quand il diffère de l'identifiant (Azure, Bitbucket, GitLab). */
+  name?: string | null;
 }
 
 export interface IssueLabel {
   name: string;
-  /** Couleur de l'hébergeur en hexadécimal sans `#` (donnée : affichée telle quelle). */
+  /**
+   * Couleur de l'hébergeur en hexadécimal sans `#` (donnée : affichée telle quelle) ; vide
+   * quand l'hébergeur n'en a pas (tags Azure, composantes Bitbucket).
+   */
   color: string;
   description: string | null;
 }
@@ -454,7 +460,7 @@ export type IssueState = 'open' | 'closed';
 export type IssueStateReason = 'completed' | 'not-planned' | 'reopened' | 'duplicate';
 
 export interface Issue {
-  /** Identifiant global (nœud GraphQL) : sert à l'ajout à un projet. */
+  /** Identifiant global (nœud GraphQL chez GitHub) : sert à l'ajout à un projet. */
   id: string;
   number: number;
   title: string;
@@ -469,6 +475,10 @@ export interface Issue {
   createdAt: UnixTime;
   updatedAt: UnixTime;
   closedAt: UnixTime | null;
+  /** Type d'élément : `Bug`, `User Story`… (Azure), `bug`, `task`… (Bitbucket). */
+  workItemType?: string | null;
+  /** État nommé par l'hébergeur quand il est plus fin qu'ouverte/fermée (`Active`, `on hold`…). */
+  stateName?: string | null;
 }
 
 export interface IssueComment {
@@ -516,7 +526,7 @@ export interface IssueQuery {
 }
 
 export interface IssueList {
-  /** L'hébergeur du remote gère les issues (GitHub) et un compte y est associé. */
+  /** L'hébergeur du remote gère les issues et un compte y est associé. */
   supported: boolean;
   hosted: HostedRepo | null;
   accountId: string | null;
@@ -532,6 +542,10 @@ export interface IssueMeta {
   labels: IssueLabel[];
   assignees: IssueUser[];
   viewer: string | null;
+  /** Types d'élément proposés à la création (Azure, Bitbucket) ; vide : pas de choix. */
+  workItemTypes?: string[];
+  /** Une seule personne assignée à la fois (Azure, Bitbucket). */
+  singleAssignee?: boolean;
 }
 
 export interface NewIssue {
@@ -539,6 +553,8 @@ export interface NewIssue {
   body: string;
   labels: string[];
   assignees: string[];
+  /** Type d'élément (voir `IssueMeta.workItemTypes`). */
+  workItemType?: string | null;
 }
 
 /** Modification d'une issue : seuls les champs présents changent. */
@@ -577,7 +593,10 @@ export type ProjectFieldKind = 'single-select' | 'iteration' | 'other';
 export interface ProjectOption {
   id: string;
   name: string;
-  /** Couleur nommée de GitHub (`gray`, `blue`, `green`…), traduite en variable du thème. */
+  /**
+   * Couleur nommée de GitHub (`gray`, `blue`, `green`…), traduite en variable du thème, ou
+   * couleur d'étiquette en hexadécimal (listes GitLab).
+   */
   color: string | null;
   description: string | null;
 }
@@ -606,7 +625,10 @@ export interface ProjectItem {
   assignees: IssueUser[];
   /** Option du champ des colonnes ; `null` : sans statut. */
   status: string | null;
+  /** Itération (jalon chez GitLab). */
   iteration: string | null;
+  /** Type d'élément (Azure). */
+  workItemType?: string | null;
 }
 
 export interface ProjectBoard {

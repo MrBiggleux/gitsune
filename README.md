@@ -39,10 +39,11 @@
   trousseau), ajout de la clé publique à GitHub.
 - **Pull requests** (GitHub, Azure DevOps, GitLab) : statut de relecture (approuvée, changements
   demandés…), vérifications (CI) détaillées, extraction de la branche.
-- **Issues et projets** (GitHub) : liste filtrée (état, étiquettes, « assignées à moi »,
-  recherche), détail avec commentaires, création, fermeture (terminée ou non prévue), étiquettes
-  et personnes assignées, branche pour une issue ; tableaux GitHub Projects par colonne « Status »
-  avec glisser-déposer des cartes.
+- **Issues et tableaux** (GitHub, GitLab, Azure Boards, Bitbucket) : liste filtrée (état,
+  étiquettes, « assignées à moi », recherche), détail avec commentaires, création (avec le type
+  d’élément chez Azure et Bitbucket), fermeture (terminée ou non prévue), étiquettes et personnes
+  assignées, branche pour une issue ; tableaux avec glisser-déposer des cartes : GitHub Projects
+  (colonne « Status »), tableaux GitLab (listes d’étiquettes) et tableaux d’équipe Azure Boards.
 - **Thèmes** : Gitsune, Darcula, One Dark, Nord, Solarized, GitHub, IntelliJ… ; couleur d’accent,
   densité, police du code ; mise en page adaptée aux grands écrans comme aux fenêtres étroites ;
   animations (désactivables).

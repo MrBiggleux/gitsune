@@ -14,6 +14,7 @@ import {
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
+import { openLink } from '../../lib/openLink';
 import { hueOf, relativeTime } from '../../lib/format';
 import { openRepo } from '../../lib/open';
 import { linkProvidedHooks } from '../../store/hooks';
@@ -316,7 +317,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
                           {
                             label: t('dialogs.menus.openWeb'),
                             icon: <ExternalLink size={15} />,
-                            onClick: () => void backend.openUrl(r.webUrl),
+                            onClick: () => void openLink(r.webUrl),
                           },
                           '-',
                           {

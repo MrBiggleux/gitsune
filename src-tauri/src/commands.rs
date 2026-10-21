@@ -1221,6 +1221,10 @@ pub async fn projects(
     let (Some(hosted), Some(account)) = (hosted, account) else {
         return Ok(out);
     };
+    // Bitbucket : des issues, mais pas de tableaux.
+    if !providers::supports_projects(hosted.provider) {
+        return Ok(out);
+    }
     out.supported = true;
     out.account_id = Some(account.id.clone());
     let result = match account_and_token(&state, &account.id).await {

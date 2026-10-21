@@ -7,7 +7,7 @@ export const issues: Messages['issues'] = {
   refresh: 'Osveži',
   newIssue: 'Novi issue',
   openInBrowser: 'Otvori na {provider}',
-  tabs: { issues: 'Issues', projects: 'Projekti' },
+  tabs: { issues: 'Issues', projects: 'Projekti', boards: 'Table' },
   stateFilter: { open: 'Otvoreni', closed: 'Zatvoreni', all: 'Svi' },
   search: 'Pretraga (tekst, #broj)',
   labelsFilter: 'Oznake',
@@ -18,12 +18,21 @@ export const issues: Messages['issues'] = {
   shown: '{shown} od {total}',
   unavailable: 'Issues nisu dostupni',
   unknownHost:
-    'Remote ovog repozitorijuma nije na GitHub-u: issues su za sada podržani samo za GitHub.',
+    'Remote ovog repozitorijuma nije na GitHub-u, GitLab-u, Azure DevOps-u ni Bitbucket-u: njegovi issues nisu dostupni iz Gitsune-a.',
   unsupportedHost: 'Issues sa {provider} još nisu podržani.',
   addAccountHint: 'Dodajte {provider} nalog za {host} da biste videli issues.',
   addAccount: 'Dodaj nalog',
   manageAccounts: 'Upravljaj nalozima',
   hostError: 'Greška hostinga',
+  theHost: 'hostingu',
+  scopeHelpGitlab:
+    'GitLab lični pristupni token mora imati dozvolu „{scope}” („read_api” za pregled, „api” za kreiranje, izmenu i pomeranje).',
+  scopeHelpAzure:
+    'Azure DevOps lični pristupni token (PAT) mora imati pristup „{scope}”: „Work Items (Read)” za pregled, „Work Items (Read & write)” za izmenu i pomeranje.',
+  scopeHelpBitbucket:
+    'Bitbucket lozinka aplikacije (ili API token) mora imati dozvolu „Issues”: „{scope}”; „issue:write” za kreiranje i izmenu.',
+  howToFix: 'Kako to ispraviti?',
+  openTokenSettings: 'Otvori podešavanja tokena',
   scopeHelp:
     'Klasični token: dodajte dozvolu „{scope}” tokenu. Fine-grained token: dodelite pristup „Projects” (čitanje, ili čitanje i pisanje za pomeranje kartica).',
   noMatch: 'Nijedan issue ne odgovara',
@@ -45,13 +54,17 @@ export const issues: Messages['issues'] = {
     copyTitle: 'Kopiraj broj i naslov',
   },
   detail: {
+    type: 'Tip',
     close: 'Zatvori panel',
     noDescription: 'Nema opisa.',
     milestone: 'Milestone',
     labels: 'Oznake',
     assignees: 'Dodeljeno',
     projects: 'Projekti',
+    boards: 'Table',
+    noBoards: 'Nije ni na jednoj tabli',
     linkedPrs: 'Povezani pull request-ovi',
+    linkedMrs: 'Povezani merge request-ovi',
     none: 'Nema',
     nobody: 'Niko',
     edit: 'Izmeni',
@@ -88,8 +101,18 @@ export const issues: Messages['issues'] = {
     add: 'Dodaj',
     submit: 'Napravi issue',
     in: 'U {repo}',
+    kind: 'Tip',
   },
   board: {
+    unsupported: 'Nema tabli',
+    unsupportedHint: 'Ovaj hosting nema table za issues (Bitbucket): koristite listu issue-a.',
+    noBoards: 'Nema tabli',
+    noBoardsHintGitlab:
+      'Ovaj projekat još nema tablu za issues. Napravite je na GitLab-u (Plan › Issue boards).',
+    noBoardsHintAzure:
+      'Podrazumevani tim projekta nema tablu. Proverite podešavanje backlog-a u Azure Boards.',
+    gitlabOpen: 'Otvoreni',
+    gitlabClosed: 'Zatvoreni',
     project: 'Projekat',
     linked: 'povezan sa repozitorijumom',
     closedProject: 'zatvoren',

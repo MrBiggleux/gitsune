@@ -32,11 +32,24 @@ const QUOTE = /^\s{0,3}>\s?(.*)$/;
 const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
 const TASK = /^\[([ xX])\]\s+(.*)$/;
 
-/** Adresses acceptées pour un lien : web et courriel (pas de `javascript:`…). */
-const safeHref = (href: string) =>
-  /^(https?:\/\/|mailto:)/i.test(href.trim()) ? href.trim() : null;
+/**
+ * Adresse d'un lien : web ou courriel (pas de `javascript:`, `data:`…). Un lien relatif
+ * (`/owner/repo/pull/3`, `../wiki`) est résolu par rapport à `base` (l'adresse de l'issue) ;
+ * sans base, il n'est pas cliquable : sans cela, un clic n'ouvrirait rien.
+ */
+export function resolveHref(href: string, base?: string | null): string | null {
+  const h = href.trim();
+  if (/^(https?:\/\/|mailto:)/i.test(h)) return h;
+  if (!h || !base || /^[a-z][a-z0-9+.-]*:/i.test(h)) return null;
+  try {
+    const url = new URL(h, base);
+    return /^https?:$/.test(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 
-export function parseMarkdown(source: string): Block[] {
+export function parseMarkdown(source: string, base?: string | null): Block[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   const blocks: Block[] = [];
   let i = 0;
@@ -70,14 +83,18 @@ export function parseMarkdown(source: string): Block[] {
     }
     const heading = HEADING.exec(line);
     if (heading) {
-      blocks.push({ kind: 'heading', level: heading[1].length, content: parseInline(heading[2]) });
+      blocks.push({
+        kind: 'heading',
+        level: heading[1].length,
+        content: parseInline(heading[2], base),
+      });
       i++;
       continue;
     }
     if (QUOTE.test(line)) {
       const inner: string[] = [];
       while (i < lines.length && QUOTE.test(lines[i])) inner.push(QUOTE.exec(lines[i++])![1]);
-      blocks.push({ kind: 'quote', blocks: parseMarkdown(inner.join('\n')) });
+      blocks.push({ kind: 'quote', blocks: parseMarkdown(inner.join('\n'), base) });
       continue;
     }
     const bullet = BULLET.exec(line);
@@ -94,7 +111,7 @@ export function parseMarkdown(source: string): Block[] {
         const task = TASK.exec(text);
         items.push({
           checked: task ? task[1] !== ' ' : null,
-          content: parseInline(task ? task[2] : text),
+          content: parseInline(task ? task[2] : text, base),
         });
       }
       blocks.push({
@@ -109,13 +126,13 @@ export function parseMarkdown(source: string): Block[] {
     while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) {
       paragraph.push(lines[i++].trim());
     }
-    blocks.push({ kind: 'paragraph', content: parseInline(paragraph.join('\n')) });
+    blocks.push({ kind: 'paragraph', content: parseInline(paragraph.join('\n'), base) });
   }
   return blocks;
 }
 
 /** Éléments en ligne : `code`, **gras**, *italique*, ~~barré~~, [lien](url), <url>. */
-export function parseInline(text: string): Inline[] {
+export function parseInline(text: string, base?: string | null): Inline[] {
   const out: Inline[] = [];
   let buffer = '';
   const flush = () => {
@@ -134,10 +151,10 @@ export function parseInline(text: string): Inline[] {
     }
     const link = /^\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/.exec(rest);
     if (link) {
-      const href = safeHref(link[2]);
+      const href = resolveHref(link[2], base);
       flush();
-      if (href) out.push({ kind: 'link', href, children: parseInline(link[1]) });
-      else out.push(...parseInline(link[1]));
+      if (href) out.push({ kind: 'link', href, children: parseInline(link[1], base) });
+      else out.push(...parseInline(link[1], base));
       i += link[0].length;
       continue;
     }
@@ -151,14 +168,14 @@ export function parseInline(text: string): Inline[] {
     const strong = /^(\*\*|__)(?=\S)([\s\S]+?\S)\1/.exec(rest);
     if (strong) {
       flush();
-      out.push({ kind: 'strong', children: parseInline(strong[2]) });
+      out.push({ kind: 'strong', children: parseInline(strong[2], base) });
       i += strong[0].length;
       continue;
     }
     const del = /^~~(?=\S)([\s\S]+?\S)~~/.exec(rest);
     if (del) {
       flush();
-      out.push({ kind: 'del', children: parseInline(del[1]) });
+      out.push({ kind: 'del', children: parseInline(del[1], base) });
       i += del[0].length;
       continue;
     }
@@ -166,7 +183,7 @@ export function parseInline(text: string): Inline[] {
     const em = /^(\*|_)(?=\S)([\s\S]+?\S)\1(?!\w)/.exec(rest);
     if (em && (em[1] === '*' || !/\w/.test(text[i - 1] ?? ''))) {
       flush();
-      out.push({ kind: 'em', children: parseInline(em[2]) });
+      out.push({ kind: 'em', children: parseInline(em[2], base) });
       i += em[0].length;
       continue;
     }

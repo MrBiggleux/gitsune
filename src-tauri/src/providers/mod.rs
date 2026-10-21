@@ -3,9 +3,12 @@
 //! Les jetons restent côté Rust : l'interface ne les voit jamais.
 
 mod azure;
+mod azure_issues;
+mod bitbucket_issues;
 mod github;
 mod github_issues;
 mod gitlab;
+mod gitlab_issues;
 mod issues;
 
 pub use issues::*;

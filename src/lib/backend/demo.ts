@@ -41,10 +41,8 @@ import {
   addDemoItem,
   commentDemoIssue,
   createDemoIssue,
-  demoAssignees,
   demoIssueDetail,
   demoIssueStore,
-  demoLabels,
   demoProjectBoard,
   listDemoIssues,
   moveDemoItem,
@@ -160,7 +158,15 @@ function demoImage(path: string, side: 'old' | 'new') {
 /* ── État ──────────────────────────────────────────────────────────────────── */
 
 const repos = new Map<string, DemoRepo>();
-for (const repo of [buildGitsune(), buildNotylus(), buildDotfiles()]) repos.set(repo.path, repo);
+for (const repo of [
+  buildGitsune(),
+  buildNotylus(),
+  buildDotfiles(),
+  // Dépôts GitLab et Bitbucket (issues et tableaux de ces hébergeurs).
+  buildSmall(`${DEMO_ROOT}/kitsune-themes`, 'https://gitlab.com/MrBiggleux/kitsune-themes.git', 24),
+  buildSmall(`${DEMO_ROOT}/kitsune-docs`, 'https://bitbucket.org/mrbiggleux/kitsune-docs.git', 18),
+])
+  repos.set(repo.path, repo);
 let accounts: Account[] = initialAccounts();
 let sshKeys: SshKey[] = initialSshKeys();
 const progressListeners = new Set<(event: ProgressEvent) => void>();
@@ -680,23 +686,31 @@ function accountFor(hostedHost: string, accountId?: string) {
   );
 }
 
+/** Hébergeurs dont le moteur gère les issues (Bitbucket : sans tableaux). */
+const ISSUE_HOSTS = ['github', 'gitlab', 'azure', 'bitbucket'];
+
 /**
- * Issues (démo) : hébergeur GitHub du remote principal et compte retenu, comme le moteur.
+ * Issues (démo) : hébergeur du remote principal et compte retenu, comme le moteur.
  * `account` nul : pas de compte pour cet hôte (l'interface propose d'en ajouter un).
  */
 function issueTarget(path: string, accountId?: string) {
   const repo = repoAt(path);
   const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
   const hosted = remote ? parseHosted(remote.url) : null;
-  const account = hosted?.provider === 'github' ? accountFor(hosted.host, accountId) : null;
+  const account =
+    hosted && ISSUE_HOSTS.includes(hosted.provider) ? accountFor(hosted.host, accountId) : null;
   return { hosted, account };
 }
+
+/** Identité de la personne connectée chez l'hébergeur (UUID chez Bitbucket). */
+const viewerOf = (store: ReturnType<typeof demoIssueStore>, account: Account) =>
+  store.viewer ?? account.username;
 
 /** Issues (démo) : compte et données, ou erreur structurée comme le moteur. */
 function issueSession(path: string, accountId?: string) {
   const { hosted, account } = issueTarget(path, accountId);
   if (!hosted) return fail('noRemote');
-  if (hosted.provider !== 'github') return fail('unsupportedProvider', hosted.provider);
+  if (!ISSUE_HOSTS.includes(hosted.provider)) return fail('unsupportedProvider', hosted.provider);
   if (!account) return fail('accountNotFound', hosted.host);
   if (!account.hasToken) return fail('missingToken', account.label);
   return { hosted, account, store: demoIssueStore(hosted) };
@@ -1912,12 +1926,13 @@ export const demoBackend: Backend = {
     if (!account.hasToken)
       return copy({ ...list, error: { code: 'missingToken', subject: account.label } });
     const store = demoIssueStore(hosted);
+    const viewer = viewerOf(store, account);
     const items = listDemoIssues(
       store,
       query ?? { state: 'open', labels: [], assignedToMe: false, createdByMe: false, search: '' },
-      account.username,
+      viewer,
     );
-    return copy({ ...list, viewer: account.username, items, total: items.length });
+    return copy({ ...list, viewer, items, total: items.length });
   },
   async issueDetail(path, number, accountId) {
     await sleep(250 + Math.floor(runtimeRng() * 300));
@@ -1931,14 +1946,20 @@ export const demoBackend: Backend = {
   },
   async issueMeta(path, accountId) {
     await read();
-    const { account } = issueSession(path, accountId);
-    return copy({ labels: demoLabels(), assignees: demoAssignees(), viewer: account.username });
+    const { account, store } = issueSession(path, accountId);
+    return copy({
+      labels: store.labels,
+      assignees: store.people,
+      viewer: viewerOf(store, account),
+      workItemTypes: store.kinds,
+      singleAssignee: store.singleAssignee,
+    });
   },
   async createIssue(path, issue, accountId) {
     await sleep(500);
     const { store, account } = issueSession(path, accountId);
     if (!issue.title.trim()) fail('nameRequired');
-    return copy(createDemoIssue(store, issue, account.username));
+    return copy(createDemoIssue(store, issue, viewerOf(store, account)));
   },
   async updateIssue(path, number, update, accountId) {
     await write();
@@ -1950,7 +1971,7 @@ export const demoBackend: Backend = {
     const { store, account } = issueSession(path, accountId);
     if (!body.trim()) fail('emptyMessage');
     return copy(
-      commentDemoIssue(store, number, body, account.username) ??
+      commentDemoIssue(store, number, body, viewerOf(store, account)) ??
         fail('providerNotFound', 'github.com'),
     );
   },
@@ -1964,15 +1985,17 @@ export const demoBackend: Backend = {
       items: [] as ProjectSummary[],
       error: null as AppError | null,
     };
-    if (!hosted || !account) return copy(list);
+    // Bitbucket : des issues, mais pas de tableaux (comme le moteur).
+    if (!hosted || !account || hosted.provider === 'bitbucket') return copy(list);
     list.supported = true;
     list.accountId = account.id;
     if (lacksProjectScope(account.id)) {
       return copy({ ...list, error: { code: 'missingScope', subject: 'read:project' } });
     }
-    const items = demoIssueStore(hosted).projects.map((p) => ({
+    const store = demoIssueStore(hosted);
+    const items = store.projects.map((p) => ({
       ...p.summary,
-      items: p.items.length,
+      items: demoProjectBoard(store, p.summary.id)?.items.length ?? 0,
     }));
     return copy({ ...list, items });
   },

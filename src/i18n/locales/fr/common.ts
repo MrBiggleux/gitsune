@@ -13,6 +13,8 @@ export const common = {
   refresh: 'Actualiser',
   copy: 'Copier',
   copied: '{what} copié',
+  badLink: 'Lien inutilisable : {url}',
+  openLinkFailed: 'Impossible d’ouvrir {url}',
   back: 'Retour',
   search: 'Rechercher',
   filter: 'Filtrer',

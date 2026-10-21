@@ -1,11 +1,27 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, CircleCheck, CircleDot, CircleSlash, Search, UserRoundPen } from 'lucide-react';
+import {
+  BookOpen,
+  Bug,
+  Check,
+  CircleCheck,
+  CircleDot,
+  CircleSlash,
+  Crown,
+  Lightbulb,
+  ListTodo,
+  Search,
+  Siren,
+  Trophy,
+  UserRoundPen,
+} from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../../i18n';
 import { describeError, type EngineError } from '../../i18n/errors';
-import { issueStateInfo, labelColors } from '../../lib/issues';
-import type { Issue, IssueLabel, IssueUser } from '../../lib/types';
+import { issueStateInfo, labelColors, userName } from '../../lib/issues';
+import { openLink } from '../../lib/openLink';
+import type { HostedRepo, Issue, IssueLabel, IssueUser, ProviderKind } from '../../lib/types';
+import { tokenSettingsUrl } from '../../store/accounts';
 import { useUi } from '../../store/ui';
 import { Avatar, Empty } from '../ui';
 
@@ -15,14 +31,40 @@ import { Avatar, Empty } from '../ui';
  */
 export function LabelChip({ label, small }: { label: IssueLabel; small?: boolean }) {
   // Astuce React : `useMemo` évite de recalculer la luminance à chaque rendu de la liste.
-  const style = useMemo(() => labelColors(label.color), [label.color]);
+  // Sans couleur (tags Azure, composantes Bitbucket), la pastille prend les teintes du thème.
+  const style = useMemo(() => (label.color ? labelColors(label.color) : undefined), [label.color]);
   return (
     <span
-      className={`label-chip${small ? ' small' : ''}`}
+      className={`label-chip${small ? ' small' : ''}${label.color ? '' : ' neutral'}`}
       style={style}
       title={label.description ?? undefined}
     >
       {label.name}
+    </span>
+  );
+}
+
+/** Famille d'un type d'élément (icône et teinte du thème). */
+function workItemFamily(kind: string) {
+  const k = kind.toLowerCase();
+  if (k === 'bug') return { tone: 'bug', Icon: Bug };
+  if (k === 'task') return { tone: 'task', Icon: ListTodo };
+  if (k === 'epic') return { tone: 'epic', Icon: Crown };
+  if (k === 'feature') return { tone: 'feature', Icon: Trophy };
+  if (k === 'incident') return { tone: 'bug', Icon: Siren };
+  if (k === 'enhancement' || k === 'proposal') return { tone: 'idea', Icon: Lightbulb };
+  if (k === 'issue') return { tone: 'task', Icon: CircleDot };
+  // User Story, Product Backlog Item, Requirement…
+  return { tone: 'story', Icon: BookOpen };
+}
+
+/** Type d'un élément de travail (Azure : Bug, User Story… ; Bitbucket : bug, task…). */
+export function WorkItemType({ kind, compact }: { kind: string; compact?: boolean }) {
+  const { tone, Icon } = workItemFamily(kind);
+  return (
+    <span className={`work-item-type ${tone}${compact ? ' compact' : ''}`} title={kind}>
+      <Icon size={11} />
+      {!compact && kind}
     </span>
   );
 }
@@ -57,10 +99,10 @@ export function AvatarStack({
   if (!users.length) return null;
   const extra = users.length - max;
   return (
-    <span className="avatar-stack" title={users.map((u) => u.login).join(', ')}>
+    <span className="avatar-stack" title={users.map(userName).join(', ')}>
       {users.slice(0, max).map((u) => (
         <span key={u.login} className="avatar-stack-item">
-          <Avatar name={u.login} url={u.avatarUrl} size={size} />
+          <Avatar name={userName(u)} url={u.avatarUrl} size={size} />
         </span>
       ))}
       {extra > 0 && <span className="avatar-stack-more">+{extra}</span>}
@@ -205,17 +247,29 @@ export function Picker({
  * Erreur de l'hébergeur, avec la marche à suivre : jeton absent ou refusé (fenêtre des
  * comptes), portée manquante (laquelle ajouter).
  */
-export function HostError({ error, icon }: { error: EngineError; icon?: ReactNode }) {
+export function HostError({
+  error,
+  icon,
+  provider,
+}: {
+  error: EngineError;
+  icon?: ReactNode;
+  provider?: ProviderKind | null;
+}) {
   const t = useT();
   const accountIssue = ['missingToken', 'tokenRejected', 'forbidden', 'missingScope'].includes(
     error.code,
   );
+  const text = describeError(error, t);
   return (
     <Empty icon={icon ?? <CircleDot size={40} />} title={t('issues.hostError')}>
-      {describeError(error, t)}
+      {/* Message de l'API parfois très long : trois lignes au plus, le reste en info-bulle. */}
+      <span className="host-error-text" title={text}>
+        {text}
+      </span>
       {error.code === 'missingScope' && (
         <p className="issues-scope-help">
-          {t('issues.scopeHelp', { scope: error.subject ?? 'read:project' })}
+          {t(scopeHelpKey(provider), { scope: error.subject ?? 'read:project' })}
         </p>
       )}
       {accountIssue && (
@@ -230,5 +284,74 @@ export function HostError({ error, icon }: { error: EngineError; icon?: ReactNod
         </div>
       )}
     </Empty>
+  );
+}
+
+/** Aide pour ajouter la portée manquante, selon l'hébergeur. */
+function scopeHelpKey(provider: ProviderKind | null | undefined) {
+  switch (provider) {
+    case 'gitlab':
+      return 'issues.scopeHelpGitlab' as const;
+    case 'azure':
+      return 'issues.scopeHelpAzure' as const;
+    case 'bitbucket':
+      return 'issues.scopeHelpBitbucket' as const;
+    default:
+      return 'issues.scopeHelp' as const;
+  }
+}
+
+/**
+ * Erreur en une ligne, dans une fiche : portée manquante (avec « Comment corriger ? » qui
+ * déplie l'explication et le lien vers la page des jetons), ou message tronqué à deux lignes
+ * (texte complet en info-bulle). Jamais le long message brut de l'API.
+ */
+export function ShortError({ error, hosted }: { error: EngineError; hosted: HostedRepo | null }) {
+  const t = useT();
+  const [help, setHelp] = useState(false);
+  if (error.code !== 'missingScope') {
+    const text = describeError(error, t);
+    return (
+      <span className="short-error clamp" title={text}>
+        {text}
+      </span>
+    );
+  }
+  const provider = hosted?.provider ?? null;
+  const url = provider
+    ? tokenSettingsUrl(provider, hosted?.host ?? null, provider === 'azure' ? hosted!.owner : null)
+    : null;
+  return (
+    <span className="short-error">
+      <span className="short-error-line">
+        <span>{t('errors.missingScope', { subject: error.subject ?? '' })}</span>
+        <button
+          type="button"
+          className="text-link"
+          aria-expanded={help}
+          onClick={() => setHelp((h) => !h)}
+        >
+          {t('issues.howToFix')}
+        </button>
+      </span>
+      <AnimatePresence initial={false}>
+        {help && (
+          <motion.span
+            className="short-error-help"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.16 }}
+          >
+            {t(scopeHelpKey(provider), { scope: error.subject ?? 'read:project' })}{' '}
+            {url && (
+              <button type="button" className="text-link" onClick={() => void openLink(url)}>
+                {t('issues.openTokenSettings')}
+              </button>
+            )}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </span>
   );
 }

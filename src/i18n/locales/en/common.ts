@@ -14,6 +14,8 @@ export const common: Messages['common'] = {
   refresh: 'Refresh',
   copy: 'Copy',
   copied: '{what} copied',
+  badLink: 'Unusable link: {url}',
+  openLinkFailed: 'Could not open {url}',
   back: 'Back',
   search: 'Search',
   filter: 'Filter',

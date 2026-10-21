@@ -14,6 +14,7 @@ import {
 import { t } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
+import { openLink } from '../../lib/openLink';
 import type { RefInfo } from '../../lib/types';
 import { ALL_BRANCHES, branchScope, scopeOf } from '../../store/graphScope';
 import { useRepos } from '../../store/repos';
@@ -151,7 +152,7 @@ export function remoteMenu(path: string, name: string): MenuItem[] {
     remote?.hosted && {
       label: t('dialogs.menus.openWeb'),
       icon: <ExternalLink size={15} />,
-      onClick: () => void backend.openUrl(remote.hosted!.webUrl),
+      onClick: () => void openLink(remote.hosted!.webUrl),
     },
     remote && {
       label: t('repo.menus.copyUrl'),

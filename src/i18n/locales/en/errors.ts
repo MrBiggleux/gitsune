@@ -76,6 +76,8 @@ export const errors: Messages['errors'] = {
   timeout: '{subject} is not responding (timeout).',
   unsupportedProvider: 'Not supported for {subject}.',
   missingScope: 'The token lacks the required “{subject}” scope.',
+  issuesDisabled:
+    'The issue tracker is disabled for {subject}: enable it in the repository settings on the host.',
   locked: 'The repository is locked by another program (.lock file).',
   alreadyExists: 'Already exists.',
   notFound: 'Not found.',

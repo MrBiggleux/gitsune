@@ -14,27 +14,44 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../../i18n';
-import { backend } from '../../lib/backend';
-import { boardColumns, optionColorVar, type BoardColumn } from '../../lib/issues';
-import type { ProjectBoard, ProjectItem } from '../../lib/types';
+import { openLink } from '../../lib/openLink';
+import { boardColumns, issueFeatures, optionColorVar, type BoardColumn } from '../../lib/issues';
+import type { ProjectBoard, ProjectItem, ProjectOption, ProviderKind } from '../../lib/types';
 import { useIssues, useRepoIssues, type BoardMode } from '../../store/issues';
 import { openMenu } from '../Menu';
 import { Empty, Segmented, Spinner } from '../ui';
-import { AvatarStack, HostError, IssueStateIcon, LabelChip } from './IssueParts';
-import { useHosted } from './issueTools';
+import { AvatarStack, HostError, IssueStateIcon, LabelChip, WorkItemType } from './IssueParts';
+import { openOnLabel, useHosted } from './issueTools';
 
 /** Colonne « Sans statut » (pas d'option) dans les attributs `data-column`. */
 const NO_STATUS = '';
 
 /**
- * Projets du dépôt (GitHub Projects) : choix du projet, tableau en colonnes selon le champ
- * « Status » (cartes à glisser d'une colonne à l'autre) ou table.
+ * Nom d'une colonne : les colonnes implicites « Open » et « Closed » des tableaux GitLab
+ * sont traduites ; les autres gardent le nom donné chez l'hébergeur.
+ */
+function columnName(
+  option: ProjectOption | null,
+  provider: ProviderKind | undefined,
+  t: ReturnType<typeof useT>,
+) {
+  if (!option) return t('issues.board.noStatus');
+  if (provider === 'gitlab' && option.id === 'open') return t('issues.board.gitlabOpen');
+  if (provider === 'gitlab' && option.id === 'closed') return t('issues.board.gitlabClosed');
+  return option.name;
+}
+
+/**
+ * Tableaux du dépôt (projets GitHub, tableaux GitLab, tableaux d'équipe Azure) : choix du
+ * tableau, colonnes (cartes à glisser d'une colonne à l'autre) ou table.
  */
 export function ProjectsPane({ path }: { path: string }) {
   const t = useT();
   const data = useRepoIssues(path);
   const store = useIssues.getState();
   const projects = data.projects;
+  const hosted = useHosted(path);
+  const features = issueFeatures(hosted?.provider);
 
   useEffect(() => {
     if (!projects && !data.projectsLoading) void useIssues.getState().loadProjects(path);
@@ -47,11 +64,33 @@ export function ProjectsPane({ path }: { path: string }) {
       </div>
     );
   }
-  if (projects.error) return <HostError error={projects.error} icon={<KanbanSquare size={40} />} />;
+  if (projects.error) {
+    return (
+      <HostError
+        error={projects.error}
+        provider={hosted?.provider}
+        icon={<KanbanSquare size={40} />}
+      />
+    );
+  }
+  if (!projects.supported) {
+    return (
+      <Empty icon={<KanbanSquare size={40} />} title={t('issues.board.unsupported')}>
+        {t('issues.board.unsupportedHint')}
+      </Empty>
+    );
+  }
   if (!projects.items.length) {
     return (
-      <Empty icon={<KanbanSquare size={40} />} title={t('issues.board.noProjects')}>
-        {t('issues.board.noProjectsHint')}
+      <Empty
+        icon={<KanbanSquare size={40} />}
+        title={t(features.addToProject ? 'issues.board.noProjects' : 'issues.board.noBoards')}
+      >
+        {hosted?.provider === 'gitlab'
+          ? t('issues.board.noBoardsHintGitlab')
+          : hosted?.provider === 'azure'
+            ? t('issues.board.noBoardsHintAzure')
+            : t('issues.board.noProjectsHint')}
       </Empty>
     );
   }
@@ -70,8 +109,9 @@ export function ProjectsPane({ path }: { path: string }) {
         >
           {projects.items.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.title}
-              {p.linked ? ` · ${t('issues.board.linked')}` : ''}
+              {/* Azure : un tableau par niveau de backlog de l'équipe. */}
+              {hosted?.provider === 'azure' ? `${p.owner} · ${p.title}` : p.title}
+              {p.linked && features.addToProject ? ` · ${t('issues.board.linked')}` : ''}
               {p.closed ? ` · ${t('issues.board.closedProject')}` : ''}
             </option>
           ))}
@@ -109,8 +149,8 @@ export function ProjectsPane({ path }: { path: string }) {
           <button
             type="button"
             className="icon-btn"
-            title={t('issues.openInBrowser', { provider: 'GitHub' })}
-            onClick={() => void backend.openUrl(current.url)}
+            title={openOnLabel(t, hosted)}
+            onClick={() => void openLink(current.url)}
           >
             <ExternalLink size={15} />
           </button>
@@ -122,7 +162,11 @@ export function ProjectsPane({ path }: { path: string }) {
         </div>
       )}
       {data.boardError ? (
-        <HostError error={data.boardError} icon={<KanbanSquare size={40} />} />
+        <HostError
+          error={data.boardError}
+          provider={hosted?.provider}
+          icon={<KanbanSquare size={40} />}
+        />
       ) : !board || board.project.id !== data.projectId ? (
         <div className="details-loading">
           <Spinner />
@@ -154,7 +198,7 @@ function useOpenItem(path: string) {
       store.patch(path, { tab: 'issues' });
       store.select(path, item.number);
     } else if (item.url) {
-      void backend.openUrl(item.url);
+      void openLink(item.url);
     }
   };
 }
@@ -177,6 +221,7 @@ interface Drag {
  */
 function Board({ path, board }: { path: string; board: ProjectBoard }) {
   const t = useT();
+  const hosted = useHosted(path);
   const columns = boardColumns(board);
   const openItem = useOpenItem(path);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -268,7 +313,7 @@ function Board({ path, board }: { path: string; board: ProjectBoard }) {
       {
         label: t('issues.board.moveTo'),
         children: columns.map((c) => ({
-          label: c.option?.name ?? t('issues.board.noStatus'),
+          label: columnName(c.option, hosted?.provider, t),
           disabled: (c.option?.id ?? NO_STATUS) === statusOf(item),
           onClick: () => void useIssues.getState().moveItem(path, item.id, c.option?.id ?? null),
         })),
@@ -278,9 +323,9 @@ function Board({ path, board }: { path: string; board: ProjectBoard }) {
         onClick: () => openItem(item),
       },
       !!item.url && {
-        label: t('issues.openInBrowser', { provider: 'GitHub' }),
+        label: openOnLabel(t, hosted),
         icon: <ExternalLink size={15} />,
-        onClick: () => void backend.openUrl(item.url!),
+        onClick: () => void openLink(item.url!),
       },
     ]);
 
@@ -290,6 +335,7 @@ function Board({ path, board }: { path: string; board: ProjectBoard }) {
         <Column
           key={column.option?.id ?? NO_STATUS}
           column={column}
+          name={columnName(column.option, hosted?.provider, t)}
           over={drag !== null && drag.over === (column.option?.id ?? NO_STATUS)}
           source={drag !== null && statusOf(drag.item) === (column.option?.id ?? NO_STATUS)}
         >
@@ -327,11 +373,13 @@ function Board({ path, board }: { path: string; board: ProjectBoard }) {
 
 function Column({
   column,
+  name,
   over,
   source,
   children,
 }: {
   column: BoardColumn;
+  name: string;
   over: boolean;
   source: boolean;
   children: React.ReactNode;
@@ -346,7 +394,7 @@ function Column({
     >
       <div className="board-column-head" title={column.option?.description ?? undefined}>
         <span className="board-dot" />
-        <span className="ellipsis">{column.option?.name ?? t('issues.board.noStatus')}</span>
+        <span className="ellipsis">{name}</span>
         <span className="board-count">{column.items.length}</span>
       </div>
       <div className="board-column-body">
@@ -429,8 +477,9 @@ function CardContent({ item }: { item: ProjectItem }) {
             ? t('issues.board.draft')
             : item.kind === 'redacted'
               ? t('issues.board.redacted')
-              : `${item.repository?.split('/')[1] ?? ''} #${item.number}`}
+              : `${item.repository?.split('/').pop() ?? ''} #${item.number}`}
         </span>
+        {item.workItemType && <WorkItemType kind={item.workItemType} compact />}
         {item.iteration && <span className="board-iteration">{item.iteration}</span>}
       </div>
       <div className="board-card-title">{item.title || t('issues.board.redacted')}</div>
@@ -451,6 +500,7 @@ function CardContent({ item }: { item: ProjectItem }) {
 /** Table des éléments : une ligne par élément, statut modifiable dans la liste. */
 function ProjectTable({ path, board }: { path: string; board: ProjectBoard }) {
   const t = useT();
+  const hosted = useHosted(path);
   const openItem = useOpenItem(path);
   const field = board.statusField;
   return (
@@ -462,7 +512,13 @@ function ProjectTable({ path, board }: { path: string; board: ProjectBoard }) {
             {field && <th>{field.name || t('issues.board.columns.status')}</th>}
             <th>{t('issues.board.columns.assignees')}</th>
             <th>{t('issues.board.columns.labels')}</th>
-            <th>{t('issues.board.columns.iteration')}</th>
+            <th>
+              {t(
+                hosted?.provider === 'gitlab'
+                  ? 'issues.detail.milestone'
+                  : 'issues.board.columns.iteration',
+              )}
+            </th>
             <th>{t('issues.board.columns.repository')}</th>
           </tr>
         </thead>
@@ -496,10 +552,13 @@ function ProjectTable({ path, board }: { path: string; board: ProjectBoard }) {
                         void useIssues.getState().moveItem(path, item.id, e.target.value || null)
                       }
                     >
-                      <option value={NO_STATUS}>{t('issues.board.noStatus')}</option>
+                      {/* GitLab et Azure : toute carte a une colonne. */}
+                      {(hosted?.provider === 'github' || !item.status) && (
+                        <option value={NO_STATUS}>{t('issues.board.noStatus')}</option>
+                      )}
                       {field.options.map((o) => (
                         <option key={o.id} value={o.id}>
-                          {o.name}
+                          {columnName(o, hosted?.provider, t)}
                         </option>
                       ))}
                     </select>

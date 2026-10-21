@@ -1,7 +1,8 @@
 /*
- * Issues et projets de la démonstration (dépôt « gitsune » sur GitHub) : une quinzaine
+ * Issues et projets de la démonstration. Dépôt « gitsune » sur GitHub : une quinzaine
  * d'issues, des commentaires, deux projets avec un champ « Status » (Todo, In progress,
- * Done). L'état vit dans ce module ; demo.ts en renvoie des copies.
+ * Done). Les dépôts GitLab, Azure DevOps et Bitbucket de la démo ont les leurs (voir
+ * demoIssuesHosts.ts). L'état vit dans ces modules ; demo.ts en renvoie des copies.
  */
 import type {
   HostedRepo,
@@ -19,7 +20,9 @@ import type {
   ProjectItem,
   ProjectItemMove,
   ProjectSummary,
+  ProviderKind,
 } from '../types';
+import { buildAzureIssues, buildBitbucketIssues, buildGitlabIssues } from './demoIssuesHosts';
 
 const LABELS: IssueLabel[] = [
   { name: 'bug', color: 'd73a4a', description: 'Quelque chose ne fonctionne pas' },
@@ -44,43 +47,97 @@ const person = (login: string): IssueUser => ({ login, avatarUrl: avatar(login) 
 
 const PEOPLE = ['MrBiggleux', 'camille-rousseau', 'lea-martin', 'julien-dupont', 'nadia-benali'];
 
-interface DemoIssue extends Issue {
+export interface DemoIssue extends Issue {
   body: string;
   thread: IssueComment[];
   linked: LinkedPullRequest[];
 }
 
-interface DemoProject {
+export interface DemoProject {
   summary: ProjectSummary;
   fields: ProjectField[];
   items: ProjectItem[];
 }
 
-interface DemoIssueStore {
+export interface DemoIssueStore {
+  provider: ProviderKind;
   base: string;
   issues: DemoIssue[];
   projects: DemoProject[];
+  /** Étiquettes du dépôt et personnes assignables (sélecteurs). */
+  labels: IssueLabel[];
+  people: IssueUser[];
+  /** Types d'élément proposés à la création (Azure, Bitbucket). */
+  kinds: string[];
+  singleAssignee: boolean;
+  /** Identifiant de la personne connectée, s'il diffère du nom du compte (Bitbucket). */
+  viewer?: string;
+  /** Adresse d'une issue créée. */
+  issueUrl: (number: number) => string;
+  /** État nommé après une fermeture ou une réouverture (Azure, Bitbucket). */
+  stateName?: (issue: DemoIssue) => string | null;
+  /**
+   * Cartes calculées d'après les issues (GitLab : étiquettes et état ; Azure : colonne et
+   * état), au lieu d'une liste gardée à part comme chez GitHub.
+   */
+  boardItems?: (store: DemoIssueStore, project: DemoProject) => ProjectItem[];
+  /** Déplacement d'une carte : l'issue suit (étiquettes et état chez GitLab, état chez Azure). */
+  onMove?: (
+    store: DemoIssueStore,
+    project: DemoProject,
+    issue: DemoIssue,
+    optionId: string | null,
+  ) => void;
 }
+
+/** Cartes d'un projet de la démo. */
+const itemsOf = (store: DemoIssueStore, project: DemoProject) =>
+  store.boardItems ? store.boardItems(store, project) : project.items;
+
+/** Personne du dépôt d'après son identifiant (ou une nouvelle, sans avatar). */
+const who = (store: DemoIssueStore, login: string): IssueUser =>
+  store.people.find((p) => p.login === login) ?? person(login);
+
+/** Étiquette du dépôt d'après son nom (les tags Azure peuvent être nouveaux, sans couleur). */
+const labelNamed = (store: DemoIssueStore, name: string): IssueLabel =>
+  store.labels.find((l) => l.name === name) ?? { name, color: '', description: null };
 
 const stores = new Map<string, DemoIssueStore>();
 let serial = 0;
 
-/** Issues et projets d'un dépôt de la démo (seul « gitsune » en a). */
+/** Issues et projets d'un dépôt de la démo (gitsune, kitsune-themes, notylus-web, kitsune-docs). */
 export function demoIssueStore(hosted: HostedRepo): DemoIssueStore {
-  const key = `${hosted.owner}/${hosted.name}`;
+  const key = `${hosted.provider}:${hosted.owner}/${hosted.name}`;
   let store = stores.get(key);
   if (!store) {
     store =
-      hosted.name === 'gitsune'
+      hosted.provider === 'github' && hosted.name === 'gitsune'
         ? buildGitsune(hosted)
-        : { base: hosted.webUrl, issues: [], projects: [] };
+        : hosted.provider === 'gitlab' && hosted.name === 'kitsune-themes'
+          ? buildGitlabIssues(hosted)
+          : hosted.provider === 'azure' && hosted.name === 'notylus-web'
+            ? buildAzureIssues(hosted)
+            : hosted.provider === 'bitbucket' && hosted.name === 'kitsune-docs'
+              ? buildBitbucketIssues(hosted)
+              : emptyStore(hosted);
     stores.set(key, store);
   }
   return store;
 }
 
-export const demoLabels = () => LABELS;
-export const demoAssignees = () => PEOPLE.map(person);
+function emptyStore(hosted: HostedRepo): DemoIssueStore {
+  return {
+    provider: hosted.provider,
+    base: hosted.webUrl,
+    issues: [],
+    projects: [],
+    labels: [],
+    people: [],
+    kinds: [],
+    singleAssignee: hosted.provider === 'azure' || hosted.provider === 'bitbucket',
+    issueUrl: (n) => `${hosted.webUrl}/issues/${n}`,
+  };
+}
 
 function buildGitsune(hosted: HostedRepo): DemoIssueStore {
   const now = Math.floor(Date.now() / 1000);
@@ -429,7 +486,17 @@ function buildGitsune(hosted: HostedRepo): DemoIssueStore {
       ],
     },
   ];
-  return { base, issues, projects };
+  return {
+    provider: 'github',
+    base,
+    issues,
+    projects,
+    labels: LABELS,
+    people: PEOPLE.map(person),
+    kinds: [],
+    singleAssignee: false,
+    issueUrl: (n) => `${base}/issues/${n}`,
+  };
 }
 
 /** Liste filtrée comme la recherche GitHub (étiquettes toutes requises, texte libre). */
@@ -469,7 +536,7 @@ export function demoIssueDetail(store: DemoIssueStore, number: number): IssueDet
   const issue = issueOf(store, number);
   if (!issue) return null;
   const projects = store.projects.flatMap((p) => {
-    const item = p.items.find((i) => i.contentId === issue.id);
+    const item = itemsOf(store, p).find((i) => i.contentId === issue.id);
     if (!item) return [];
     const status = p.fields[0].options.find((o) => o.id === item.status)?.name ?? null;
     return [
@@ -512,19 +579,24 @@ function syncItems(store: DemoIssueStore, issue: DemoIssue) {
 
 export function createDemoIssue(store: DemoIssueStore, input: NewIssue, author: string): Issue {
   const now = Math.floor(Date.now() / 1000);
-  const number = Math.max(0, ...store.issues.map((i) => i.number), 62) + 1;
+  const number = Math.max(0, ...store.issues.map((i) => i.number)) + 1;
+  const single = (values: string[]) => (store.singleAssignee ? values.slice(0, 1) : values);
   const issue: DemoIssue = {
-    id: `I_${number}`,
+    id: store.provider === 'github' ? `I_${number}` : String(number),
     number,
     title: input.title.trim(),
     state: 'open',
     stateReason: null,
-    author: person(author),
-    labels: LABELS.filter((l) => input.labels.includes(l.name)),
-    assignees: input.assignees.map(person),
+    author: who(store, author),
+    labels: (store.provider === 'bitbucket' ? input.labels.slice(0, 1) : input.labels).map((name) =>
+      labelNamed(store, name),
+    ),
+    assignees: single(input.assignees).map((login) => who(store, login)),
+    workItemType: store.kinds.length ? (input.workItemType ?? store.kinds[0]) : null,
+    stateName: store.provider === 'azure' ? 'New' : store.provider === 'bitbucket' ? 'new' : null,
     comments: 0,
     milestone: null,
-    url: `${store.base}/issues/${number}`,
+    url: store.issueUrl(number),
     createdAt: now,
     updatedAt: now,
     closedAt: null,
@@ -546,13 +618,14 @@ export function updateDemoIssue(
   const now = Math.floor(Date.now() / 1000);
   if (update.title !== undefined) issue.title = update.title;
   if (update.body !== undefined) issue.body = update.body;
-  if (update.labels) issue.labels = LABELS.filter((l) => update.labels!.includes(l.name));
-  if (update.assignees) issue.assignees = update.assignees.map(person);
+  if (update.labels) issue.labels = update.labels.map((name) => labelNamed(store, name));
+  if (update.assignees) issue.assignees = update.assignees.map((login) => who(store, login));
   if (update.state) {
     issue.state = update.state;
     issue.closedAt = update.state === 'closed' ? now : null;
     issue.stateReason =
       update.stateReason ?? (update.state === 'closed' ? 'completed' : 'reopened');
+    issue.stateName = store.stateName?.(issue) ?? issue.stateName ?? null;
   }
   issue.updatedAt = now;
   syncItems(store, issue);
@@ -570,7 +643,7 @@ export function commentDemoIssue(
   const now = Math.floor(Date.now() / 1000);
   const comment: IssueComment = {
     id: `IC_${++serial}`,
-    author: person(author),
+    author: who(store, author),
     body,
     url: `${issue.url}#issuecomment-${serial}`,
     createdAt: now,
@@ -584,17 +657,26 @@ export function commentDemoIssue(
 export function demoProjectBoard(store: DemoIssueStore, projectId: string): ProjectBoard | null {
   const project = store.projects.find((p) => p.summary.id === projectId);
   if (!project) return null;
+  const items = itemsOf(store, project);
   return {
-    project: { ...project.summary, items: project.items.length },
+    project: { ...project.summary, items: items.length },
     statusField: project.fields[0],
     fields: project.fields,
-    items: project.items,
+    items,
     truncated: false,
   };
 }
 
 export function moveDemoItem(store: DemoIssueStore, target: ProjectItemMove): boolean {
   const project = store.projects.find((p) => p.summary.id === target.projectId);
+  if (project && store.onMove) {
+    const item = itemsOf(store, project).find((i) => i.id === target.itemId);
+    const issue = store.issues.find((i) => i.id === item?.contentId);
+    if (!issue) return false;
+    store.onMove(store, project, issue, target.optionId);
+    issue.updatedAt = Math.floor(Date.now() / 1000);
+    return true;
+  }
   const item = project?.items.find((i) => i.id === target.itemId);
   if (!project || !item) return false;
   project.items = project.items.map((i) =>

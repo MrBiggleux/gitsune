@@ -1,20 +1,25 @@
-//! Issues et projets (tableaux) d'un dépôt hébergé. Seul GitHub (Issues, Projects v2) est
-//! pris en charge pour l'instant ; les autres hébergeurs répondent `supported: false`. Les
-//! fonctions de ce module aiguillent selon l'hébergeur : Azure Boards ou les issues GitLab
-//! s'ajouteront ici, avec leur propre module.
+//! Issues et projets (tableaux) d'un dépôt hébergé : GitHub (Issues, Projects v2), GitLab
+//! (issues, tableaux), Azure DevOps (éléments de travail d'Azure Boards, tableaux d'équipe)
+//! et Bitbucket Cloud (issues, sans tableaux). Les fonctions de ce module aiguillent selon
+//! l'hébergeur vers son module ; les types sont communs (le modèle est celui de GitHub,
+//! complété par quelques champs propres aux autres hébergeurs).
 
 use gitsune_core::types::{HostedRepo, ProviderKind, UnixTime};
 use gitsune_core::Error;
 use serde::{Deserialize, Serialize};
 
-use super::{github_issues, unsupported, PrFilter};
+use super::{azure_issues, bitbucket_issues, github_issues, gitlab_issues, unsupported, PrFilter};
 use crate::accounts::Account;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct IssueUser {
+    /// Identifiant chez l'hébergeur : login, nom d'utilisateur, adresse (Azure), UUID (Bitbucket).
     pub login: String,
     pub avatar_url: Option<String>,
+    /// Nom affiché quand il diffère de l'identifiant (Azure, Bitbucket, GitLab).
+    #[serde(default)]
+    pub name: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -62,6 +67,14 @@ pub struct Issue {
     pub created_at: UnixTime,
     pub updated_at: UnixTime,
     pub closed_at: Option<UnixTime>,
+    /// Type d'élément : `Bug`, `User Story`… (Azure), `bug`, `task`… (Bitbucket), `incident`
+    /// (GitLab). `None` chez GitHub.
+    #[serde(default)]
+    pub work_item_type: Option<String>,
+    /// État tel que nommé par l'hébergeur quand il est plus fin qu'ouverte/fermée (`Active`,
+    /// `Resolved`… chez Azure, `new`, `on hold`… chez Bitbucket).
+    #[serde(default)]
+    pub state_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -142,6 +155,12 @@ pub struct IssueMeta {
     pub labels: Vec<IssueLabel>,
     pub assignees: Vec<IssueUser>,
     pub viewer: Option<String>,
+    /// Types d'élément proposés à la création (Azure, Bitbucket) ; vide : pas de choix.
+    #[serde(default)]
+    pub work_item_types: Vec<String>,
+    /// Une seule personne assignée à la fois (Azure, Bitbucket).
+    #[serde(default)]
+    pub single_assignee: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -151,6 +170,8 @@ pub struct NewIssue {
     pub body: String,
     pub labels: Vec<String>,
     pub assignees: Vec<String>,
+    /// Type d'élément (voir `IssueMeta::work_item_types`).
+    pub work_item_type: Option<String>,
 }
 
 /// Modification d'une issue : seuls les champs présents changent.
@@ -250,8 +271,11 @@ pub struct ProjectItem {
     pub assignees: Vec<IssueUser>,
     /// Option du champ « Status » (colonne du tableau), `None` : sans statut.
     pub status: Option<String>,
-    /// Itération (titre), si le projet a un champ « Itération ».
+    /// Itération (titre), si le projet a un champ « Itération » (jalon chez GitLab).
     pub iteration: Option<String>,
+    /// Type d'élément (Azure : `Bug`, `User Story`…).
+    #[serde(default)]
+    pub work_item_type: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -269,7 +293,31 @@ pub struct ProjectBoard {
 /* ── Aiguillage selon l'hébergeur ─────────────────────────────────────────── */
 
 pub fn supports_issues(provider: ProviderKind) -> bool {
-    matches!(provider, ProviderKind::Github)
+    matches!(
+        provider,
+        ProviderKind::Github | ProviderKind::Gitlab | ProviderKind::Azure | ProviderKind::Bitbucket
+    )
+}
+
+/// Tableaux (projets) : pas chez Bitbucket, dont le suivi d'issues n'en a pas.
+pub fn supports_projects(provider: ProviderKind) -> bool {
+    matches!(
+        provider,
+        ProviderKind::Github | ProviderKind::Gitlab | ProviderKind::Azure
+    )
+}
+
+/// Appelle la fonction du module de l'hébergeur (mêmes arguments partout).
+macro_rules! route {
+    ($hosted:expr, $f:ident($($arg:expr),*)) => {
+        match $hosted.provider {
+            ProviderKind::Github => github_issues::$f($($arg),*).await,
+            ProviderKind::Gitlab => gitlab_issues::$f($($arg),*).await,
+            ProviderKind::Azure => azure_issues::$f($($arg),*).await,
+            ProviderKind::Bitbucket => bitbucket_issues::$f($($arg),*).await,
+            other => Err(unsupported(other)),
+        }
+    };
 }
 
 /// Issues et identifiant du compte chez l'hébergeur : `(issues, total, viewer)`.
@@ -280,10 +328,7 @@ pub async fn issues(
     hosted: &HostedRepo,
     query: &IssueQuery,
 ) -> Result<(Vec<Issue>, u64, Option<String>), Error> {
-    match hosted.provider {
-        ProviderKind::Github => github_issues::issues(client, account, token, hosted, query).await,
-        other => Err(unsupported(other)),
-    }
+    route!(hosted, issues(client, account, token, hosted, query))
 }
 
 pub async fn issue_detail(
@@ -293,12 +338,7 @@ pub async fn issue_detail(
     hosted: &HostedRepo,
     number: u64,
 ) -> Result<IssueDetail, Error> {
-    match hosted.provider {
-        ProviderKind::Github => {
-            github_issues::issue_detail(client, account, token, hosted, number).await
-        }
-        other => Err(unsupported(other)),
-    }
+    route!(hosted, issue_detail(client, account, token, hosted, number))
 }
 
 pub async fn issue_meta(
@@ -307,10 +347,7 @@ pub async fn issue_meta(
     token: &str,
     hosted: &HostedRepo,
 ) -> Result<IssueMeta, Error> {
-    match hosted.provider {
-        ProviderKind::Github => github_issues::issue_meta(client, account, token, hosted).await,
-        other => Err(unsupported(other)),
-    }
+    route!(hosted, issue_meta(client, account, token, hosted))
 }
 
 pub async fn create_issue(
@@ -320,12 +357,7 @@ pub async fn create_issue(
     hosted: &HostedRepo,
     issue: &NewIssue,
 ) -> Result<Issue, Error> {
-    match hosted.provider {
-        ProviderKind::Github => {
-            github_issues::create_issue(client, account, token, hosted, issue).await
-        }
-        other => Err(unsupported(other)),
-    }
+    route!(hosted, create_issue(client, account, token, hosted, issue))
 }
 
 pub async fn update_issue(
@@ -336,12 +368,10 @@ pub async fn update_issue(
     number: u64,
     update: &IssueUpdate,
 ) -> Result<Issue, Error> {
-    match hosted.provider {
-        ProviderKind::Github => {
-            github_issues::update_issue(client, account, token, hosted, number, update).await
-        }
-        other => Err(unsupported(other)),
-    }
+    route!(
+        hosted,
+        update_issue(client, account, token, hosted, number, update)
+    )
 }
 
 pub async fn comment_issue(
@@ -352,12 +382,10 @@ pub async fn comment_issue(
     number: u64,
     body: &str,
 ) -> Result<IssueComment, Error> {
-    match hosted.provider {
-        ProviderKind::Github => {
-            github_issues::comment_issue(client, account, token, hosted, number, body).await
-        }
-        other => Err(unsupported(other)),
-    }
+    route!(
+        hosted,
+        comment_issue(client, account, token, hosted, number, body)
+    )
 }
 
 pub async fn projects(
@@ -368,6 +396,8 @@ pub async fn projects(
 ) -> Result<Vec<ProjectSummary>, Error> {
     match hosted.provider {
         ProviderKind::Github => github_issues::projects(client, account, token, hosted).await,
+        ProviderKind::Gitlab => gitlab_issues::projects(client, account, token, hosted).await,
+        ProviderKind::Azure => azure_issues::projects(client, account, token, hosted).await,
         other => Err(unsupported(other)),
     }
 }
@@ -383,11 +413,18 @@ pub async fn project_board(
         ProviderKind::Github => {
             github_issues::project_board(client, account, token, project_id).await
         }
+        ProviderKind::Gitlab => {
+            gitlab_issues::project_board(client, account, token, hosted, project_id).await
+        }
+        ProviderKind::Azure => {
+            azure_issues::project_board(client, account, token, hosted, project_id).await
+        }
         other => Err(unsupported(other)),
     }
 }
 
-/// Change la colonne d'un élément (`option_id` absent : sans statut).
+/// Change la colonne d'un élément (`option_id` absent : sans statut). Chez GitLab et Azure,
+/// la colonne découle de l'élément lui-même (étiquette, état) : il est modifié en conséquence.
 pub async fn move_project_item(
     client: &reqwest::Client,
     account: &Account,
@@ -399,11 +436,18 @@ pub async fn move_project_item(
         ProviderKind::Github => {
             github_issues::move_project_item(client, account, token, target).await
         }
+        ProviderKind::Gitlab => {
+            gitlab_issues::move_project_item(client, account, token, hosted, target).await
+        }
+        ProviderKind::Azure => {
+            azure_issues::move_project_item(client, account, token, hosted, target).await
+        }
         other => Err(unsupported(other)),
     }
 }
 
-/// Ajoute une issue (ou une PR) à un projet ; renvoie l'identifiant du nouvel élément.
+/// Ajoute une issue (ou une PR) à un projet ; renvoie l'identifiant du nouvel élément. Propre
+/// à GitHub : ailleurs, un tableau montre d'office les issues de son périmètre.
 pub async fn add_to_project(
     client: &reqwest::Client,
     account: &Account,

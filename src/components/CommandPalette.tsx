@@ -35,6 +35,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeKind } from '../hooks/useTheme';
 import { LANGUAGES, languageInfo, useT, type MessageKey } from '../i18n';
 import { git } from '../lib/actions';
+import { issueFeatures, supportsIssues } from '../lib/issues';
 import { openRepo, openRepoFolder } from '../lib/open';
 import type { RefInfo } from '../lib/types';
 import { repoName, sortRecent, useRecent } from '../store/recent';
@@ -339,7 +340,8 @@ function useCommands(close: () => void): Command[] {
         icon: <GitPullRequest size={15} />,
         run: act(() => useRepos.getState().setView(p, { kind: 'prs' })),
       });
-      if (repo.info.remotes.some((r) => r.hosted?.provider === 'github')) {
+      const issueHost = repo.info.remotes.find((r) => supportsIssues(r.hosted?.provider))?.hosted;
+      if (issueHost) {
         const openIssues = (tab: 'issues' | 'projects') => () => {
           useIssues.getState().patch(p, { tab });
           useRepos.getState().setView(p, { kind: 'issues' });
@@ -350,12 +352,15 @@ function useCommands(close: () => void): Command[] {
           icon: <CircleDot size={15} />,
           run: act(openIssues('issues')),
         });
-        add({
-          id: 'projects',
-          label: label('issues.paletteProjects'),
-          icon: <KanbanSquare size={15} />,
-          run: act(openIssues('projects')),
-        });
+        // Bitbucket n'a pas de tableaux.
+        if (issueFeatures(issueHost.provider).boards) {
+          add({
+            id: 'projects',
+            label: label('issues.paletteProjects'),
+            icon: <KanbanSquare size={15} />,
+            run: act(openIssues('projects')),
+          });
+        }
         add({
           id: 'new-issue',
           label: label('issues.paletteNew'),

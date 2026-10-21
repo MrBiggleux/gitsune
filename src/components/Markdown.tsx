@@ -1,6 +1,6 @@
 import { Fragment, useMemo, type ReactNode } from 'react';
 import type { LinkRule } from '../lib/links';
-import { backend } from '../lib/backend';
+import { openLink } from '../lib/openLink';
 import { parseMarkdown, type Block, type Inline } from '../lib/markdown';
 import { LinkedText } from './LinkedText';
 
@@ -9,9 +9,18 @@ import { LinkedText } from './LinkedText';
  * éléments React, sans HTML injecté. Les références « #123 » et les adresses du texte
  * deviennent des liens grâce aux règles du dépôt.
  */
-export function Markdown({ source, rules }: { source: string; rules: LinkRule[] }) {
-  // Astuce React : l'analyse ne refait son travail que si le texte change.
-  const blocks = useMemo(() => parseMarkdown(source), [source]);
+export function Markdown({
+  source,
+  rules,
+  base,
+}: {
+  source: string;
+  rules: LinkRule[];
+  /** Adresse de la page (issue, commentaire) : les liens relatifs sont résolus par rapport à elle. */
+  base?: string | null;
+}) {
+  // Astuce React : l'analyse ne refait son travail que si le texte ou la base change.
+  const blocks = useMemo(() => parseMarkdown(source, base), [source, base]);
   return <div className="markdown">{blocks.map((b, i) => renderBlock(b, i, rules))}</div>;
 }
 
@@ -87,7 +96,7 @@ function renderInline(content: Inline[], rules: LinkRule[]): ReactNode {
             title={node.href}
             onClick={(e) => {
               e.preventDefault();
-              void backend.openUrl(node.href);
+              void openLink(node.href);
             }}
           >
             {renderInline(node.children, [])}

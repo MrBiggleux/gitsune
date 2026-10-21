@@ -22,7 +22,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocale, useT, type MessageKey } from '../../i18n';
 import { describeError } from '../../i18n/errors';
 import { git, repoAccount } from '../../lib/actions';
-import { backend } from '../../lib/backend';
+import { openLink } from '../../lib/openLink';
 import { formatTime } from '../../lib/format';
 import { groupStacks, stackSummary, type StackEntry } from '../../lib/prStacks';
 import type { CheckRun, CheckState, PrFilter, PullRequest, ReviewState } from '../../lib/types';
@@ -373,7 +373,7 @@ function PrCard({
           {
             label: t('repo.prs.openInBrowser'),
             icon: <ExternalLink size={15} />,
-            onClick: () => void backend.openUrl(pr.url),
+            onClick: () => void openLink(pr.url),
           },
           branch && {
             label: t('repo.prs.checkoutTitle', { branch: pr.sourceBranch }),
@@ -491,7 +491,7 @@ function PrCard({
             type="button"
             className="icon-btn"
             title={t('repo.prs.openInBrowser')}
-            onClick={() => void backend.openUrl(pr.url)}
+            onClick={() => void openLink(pr.url)}
           >
             <ExternalLink size={15} />
           </button>
@@ -514,7 +514,7 @@ function PrCard({
                     type="button"
                     className="icon-btn small"
                     title={t('repo.prs.checkDetails')}
-                    onClick={() => void backend.openUrl(run.url!)}
+                    onClick={() => void openLink(run.url!)}
                   >
                     <ExternalLink size={13} />
                   </button>

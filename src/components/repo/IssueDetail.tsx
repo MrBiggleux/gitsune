@@ -17,10 +17,9 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n';
-import { describeError } from '../../i18n/errors';
-import { backend } from '../../lib/backend';
+import { openLink } from '../../lib/openLink';
 import { formatTime } from '../../lib/format';
-import { issueStateInfo } from '../../lib/issues';
+import { issueFeatures, issueStateInfo, userName } from '../../lib/issues';
 import type { IssueDetail as Detail, IssueUser } from '../../lib/types';
 import { useIssues, useRepoIssues } from '../../store/issues';
 import { useSettings } from '../../store/settings';
@@ -29,8 +28,15 @@ import { LinkedText, useLinkRules } from '../LinkedText';
 import { Markdown } from '../Markdown';
 import { openMenuBelow } from '../Menu';
 import { Avatar, Spinner } from '../ui';
-import { HostError, IssueStateIcon, LabelChip, Picker } from './IssueParts';
-import { branchForIssue, labelItems, userItems } from './issueTools';
+import {
+  HostError,
+  IssueStateIcon,
+  LabelChip,
+  Picker,
+  ShortError,
+  WorkItemType,
+} from './IssueParts';
+import { branchForIssue, labelItems, openOnLabel, useHosted, userItems } from './issueTools';
 
 /**
  * Détail d'une issue, à droite de la liste : texte, commentaires, étiquettes, personnes
@@ -58,7 +64,7 @@ export function IssueDetailPanel({ path, number }: { path: string; number: numbe
       ) : data.detailError ? (
         <>
           <PanelClose path={path} />
-          <HostError error={data.detailError} />
+          <HostError error={data.detailError} provider={data.list?.hosted?.provider} />
           <div className="row-gap center">
             <button
               type="button"
@@ -110,13 +116,18 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
   const store = useIssues.getState();
   const issue = detail.issue;
   const state = issueStateInfo(issue);
+  const hosted = useHosted(path);
+  const features = issueFeatures(hosted?.provider);
+  const singleAssignee = !!data.meta?.singleAssignee;
+  // Bitbucket : une seule composante (présentée comme étiquette) par issue.
+  const singleLabel = hosted?.provider === 'bitbucket';
   const [picker, setPicker] = useState<{
     kind: 'labels' | 'assignees';
     anchor: HTMLElement;
   } | null>(null);
   // Choix en cours dans un sélecteur : envoyé à l'hébergeur à sa fermeture (une requête).
   const [draft, setDraft] = useState<string[]>([]);
-  const author = issue.author?.login ?? t('issues.ghost');
+  const author = issue.author ? userName(issue.author) : t('issues.ghost');
   const viewer = data.list?.viewer ?? data.open?.viewer ?? data.meta?.viewer ?? null;
 
   const openPicker = (kind: 'labels' | 'assignees', anchor: HTMLElement) => {
@@ -126,14 +137,15 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
     setPicker({ kind, anchor });
     void store.loadMeta(path);
   };
-  const closePicker = () => {
+  const single = picker?.kind === 'labels' ? singleLabel : singleAssignee;
+  const closePicker = (chosen: string[] = draft) => {
     if (!picker) return;
     const before =
       picker.kind === 'labels'
         ? issue.labels.map((l) => l.name)
         : issue.assignees.map((a) => a.login);
-    const changed = before.length !== draft.length || before.some((x) => !draft.includes(x));
-    if (changed) void store.update(path, issue.number, { [picker.kind]: draft });
+    const changed = before.length !== chosen.length || before.some((x) => !chosen.includes(x));
+    if (changed) void store.update(path, issue.number, { [picker.kind]: chosen });
     setPicker(null);
   };
   // Personnes proposées : assignables, plus celles déjà assignées (même si elles ne le sont plus).
@@ -144,7 +156,12 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
     ),
   ];
 
-  const closeMenu = (anchor: HTMLElement) =>
+  const closeMenu = (anchor: HTMLElement) => {
+    // Pas de « non prévue » chez GitLab : la fermeture est directe.
+    if (!features.notPlanned) {
+      void store.setState(path, issue.number, true, 'completed');
+      return;
+    }
     openMenuBelow(anchor, [
       `#${t('issues.detail.closeAs')}`,
       {
@@ -158,6 +175,7 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
         onClick: () => void store.setState(path, issue.number, true, 'not-planned'),
       },
     ]);
+  };
 
   const projectsMenu = (anchor: HTMLElement) => {
     const show = (items: { id: string; title: string; linked: boolean }[]) =>
@@ -190,9 +208,14 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
           <span className="faint">#{issue.number}</span>
         </h2>
         <div className="issue-detail-meta">
-          <span className={`issue-state-badge ${state.tone}`}>
+          <span className={`issue-state-badge ${state.tone}`} title={t(state.key)}>
             <IssueStateIcon issue={issue} size={14} />
-            {t(state.key)}
+            {/* État de l'hébergeur (Active, Resolved, on hold…) quand il en a un. */}
+            {issue.stateName ? (
+              <span className="issue-state-name">{issue.stateName}</span>
+            ) : (
+              t(state.key)
+            )}
           </span>
           <span className="muted">
             {t('issues.detail.openedBy', {
@@ -200,11 +223,6 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
               when: formatTime(issue.createdAt, relative),
             })}
           </span>
-          {issue.milestone && (
-            <span className="badge" title={t('issues.detail.milestone')}>
-              <Milestone size={11} /> {issue.milestone}
-            </span>
-          )}
         </div>
         <div className="issue-detail-actions">
           <button
@@ -217,7 +235,8 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
           </button>
           {issue.state === 'open' ? (
             <button type="button" className="btn small" onClick={(e) => closeMenu(e.currentTarget)}>
-              <CircleCheck size={14} /> {t('issues.detail.closeIssue')} <ChevronDown size={13} />
+              <CircleCheck size={14} /> {t('issues.detail.closeIssue')}
+              {features.notPlanned && <ChevronDown size={13} />}
             </button>
           ) : (
             <button
@@ -232,8 +251,8 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
           <button
             type="button"
             className="icon-btn"
-            title={t('issues.openInBrowser', { provider: 'GitHub' })}
-            onClick={() => void backend.openUrl(issue.url)}
+            title={openOnLabel(t, hosted)}
+            onClick={() => void openLink(issue.url)}
           >
             <ExternalLink size={15} />
           </button>
@@ -241,6 +260,11 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
       </div>
 
       <div className="issue-facts">
+        {issue.workItemType && (
+          <Fact title={t('issues.detail.type')}>
+            <WorkItemType kind={issue.workItemType} />
+          </Fact>
+        )}
         <Fact
           title={t('issues.detail.labels')}
           action={
@@ -280,8 +304,8 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
           {issue.assignees.length ? (
             <span className="issue-fact-people">
               {issue.assignees.map((a) => (
-                <span key={a.login} className="issue-person">
-                  <Avatar name={a.login} url={a.avatarUrl} size={18} /> {a.login}
+                <span key={a.login} className="issue-person" title={a.name ? a.login : undefined}>
+                  <Avatar name={userName(a)} url={a.avatarUrl} size={18} /> {userName(a)}
                 </span>
               ))}
             </span>
@@ -303,48 +327,71 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
             </span>
           )}
         </Fact>
-        <Fact
-          title={t('issues.detail.projects')}
-          action={
-            !detail.projectsError && (
-              <button
-                type="button"
-                className="icon-btn small"
-                title={t('issues.detail.addToProject')}
-                onClick={(e) => projectsMenu(e.currentTarget)}
-              >
-                <Plus size={14} />
-              </button>
-            )
-          }
-        >
-          {detail.projectsError ? (
-            <span className="faint issue-fact-error">{describeError(detail.projectsError, t)}</span>
-          ) : detail.projects.length ? (
-            <span className="issue-fact-list">
-              {detail.projects.map((p) => (
-                <button
-                  key={p.itemId}
-                  type="button"
-                  className="issue-project"
-                  onClick={() => {
-                    store.patch(path, { tab: 'projects' });
-                    void store.openProject(path, p.projectId);
-                    if (!useIssues.getState().repos[path]?.projects) void store.loadProjects(path);
-                  }}
-                >
-                  <KanbanSquare size={13} />
-                  <span className="ellipsis">{p.projectTitle}</span>
-                  <span className="badge">{p.status ?? t('issues.detail.noStatus')}</span>
-                </button>
-              ))}
+        {issue.milestone && (
+          <Fact
+            title={t(
+              hosted?.provider === 'azure'
+                ? 'issues.board.columns.iteration'
+                : 'issues.detail.milestone',
+            )}
+          >
+            <span className="issue-milestone-value">
+              <Milestone size={13} /> {issue.milestone}
             </span>
-          ) : (
-            <span className="faint">{t('issues.detail.noProjects')}</span>
-          )}
-        </Fact>
+          </Fact>
+        )}
+        {features.boards && (
+          <Fact
+            title={t(`issues.detail.${features.boardsTab}`)}
+            action={
+              features.addToProject &&
+              !detail.projectsError && (
+                <button
+                  type="button"
+                  className="icon-btn small"
+                  title={t('issues.detail.addToProject')}
+                  onClick={(e) => projectsMenu(e.currentTarget)}
+                >
+                  <Plus size={14} />
+                </button>
+              )
+            }
+          >
+            {detail.projectsError ? (
+              <ShortError error={detail.projectsError} hosted={hosted} />
+            ) : detail.projects.length ? (
+              <span className="issue-fact-list">
+                {detail.projects.map((p) => (
+                  <button
+                    key={`${p.projectId}:${p.itemId}`}
+                    type="button"
+                    className="issue-project"
+                    onClick={() => {
+                      store.patch(path, { tab: 'projects' });
+                      void store.openProject(path, p.projectId);
+                      if (!useIssues.getState().repos[path]?.projects)
+                        void store.loadProjects(path);
+                    }}
+                  >
+                    <KanbanSquare size={13} />
+                    <span className="ellipsis">{p.projectTitle}</span>
+                    <span className="badge">{p.status ?? t('issues.detail.noStatus')}</span>
+                  </button>
+                ))}
+              </span>
+            ) : (
+              <span className="faint">
+                {t(features.addToProject ? 'issues.detail.noProjects' : 'issues.detail.noBoards')}
+              </span>
+            )}
+          </Fact>
+        )}
         {detail.linkedPullRequests.length > 0 && (
-          <Fact title={t('issues.detail.linkedPrs')}>
+          <Fact
+            title={t(
+              hosted?.provider === 'gitlab' ? 'issues.detail.linkedMrs' : 'issues.detail.linkedPrs',
+            )}
+          >
             <span className="issue-fact-list">
               {detail.linkedPullRequests.map((pr) => (
                 <button
@@ -352,7 +399,7 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
                   type="button"
                   className="issue-linked-pr"
                   title={pr.url}
-                  onClick={() => void backend.openUrl(pr.url)}
+                  onClick={() => void openLink(pr.url)}
                 >
                   <span className={`pr-state ${pr.state}`}>
                     {pr.state === 'merged' ? (
@@ -382,7 +429,7 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
           })}
         >
           {detail.body.trim() ? (
-            <Markdown source={detail.body} rules={rules} />
+            <Markdown source={detail.body} rules={rules} base={issue.url} />
           ) : (
             <p className="faint">{t('issues.detail.noDescription')}</p>
           )}
@@ -393,11 +440,11 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
             author={c.author}
             fallback={t('issues.ghost')}
             header={t('issues.detail.commentedBy', {
-              author: c.author?.login ?? t('issues.ghost'),
+              author: c.author ? userName(c.author) : t('issues.ghost'),
               when: formatTime(c.createdAt, relative),
             })}
           >
-            <Markdown source={c.body} rules={rules} />
+            <Markdown source={c.body} rules={rules} base={c.url || issue.url} />
           </CommentCard>
         ))}
         <Composer path={path} number={issue.number} open={issue.state === 'open'} />
@@ -411,13 +458,19 @@ function DetailBody({ path, detail }: { path: string; detail: Detail }) {
             : userItems(people)
         }
         selected={draft}
-        onChange={setDraft}
-        onClose={closePicker}
+        onChange={(next) => {
+          setDraft(next);
+          // Choix unique (Azure, Bitbucket) : envoyé tout de suite, la bulle se ferme.
+          if (single) closePicker(next);
+        }}
+        onClose={() => closePicker()}
+        multiple={!single}
       />
     </div>
   );
 }
 
+/** Ligne de la fiche : intitulé à gauche, valeur au milieu, action (crayon, +) à droite. */
 function Fact({
   title,
   action,
@@ -429,11 +482,9 @@ function Fact({
 }) {
   return (
     <div className="issue-fact">
-      <div className="issue-fact-title">
-        {title}
-        {action}
-      </div>
+      <div className="issue-fact-title">{title}</div>
       <div className="issue-fact-body">{children}</div>
+      <div className="issue-fact-action">{action}</div>
     </div>
   );
 }
@@ -456,7 +507,7 @@ function CommentCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18 }}
     >
-      <Avatar name={author?.login ?? fallback} url={author?.avatarUrl} size={28} />
+      <Avatar name={author ? userName(author) : fallback} url={author?.avatarUrl} size={28} />
       <div className="issue-comment-card">
         <div className="issue-comment-head">{header}</div>
         <div className="issue-comment-body">{children}</div>

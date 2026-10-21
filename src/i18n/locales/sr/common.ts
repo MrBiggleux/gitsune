@@ -14,6 +14,8 @@ export const common: Messages['common'] = {
   refresh: 'Osveži',
   copy: 'Kopiraj',
   copied: '{what} kopirano',
+  badLink: 'Neupotrebljiv link: {url}',
+  openLinkFailed: 'Nije moguće otvoriti {url}',
   back: 'Nazad',
   search: 'Pretraga',
   filter: 'Filtriraj',

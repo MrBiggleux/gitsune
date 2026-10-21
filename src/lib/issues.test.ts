@@ -4,10 +4,13 @@ import {
   boardColumns,
   isDefaultQuery,
   issueBranchName,
+  issueFeatures,
   labelColors,
   optionColorVar,
+  supportsIssues,
 } from './issues';
-import { parseInline, parseMarkdown } from './markdown';
+import { parseInline, parseMarkdown, resolveHref } from './markdown';
+import { isOpenableUrl } from './openLink';
 import type { ProjectBoard, ProjectItem } from './types';
 
 describe('labelColors', () => {
@@ -133,5 +136,35 @@ describe('parseMarkdown', () => {
       text: 'piège',
     });
     expect(parseInline('snake_case_name')).toEqual([{ kind: 'text', text: 'snake_case_name' }]);
+  });
+});
+
+describe('hébergeurs', () => {
+  it('adapte les fonctions proposées', () => {
+    expect(supportsIssues('gitlab')).toBe(true);
+    expect(supportsIssues('generic')).toBe(false);
+    expect(issueFeatures('gitlab').notPlanned).toBe(false);
+    expect(issueFeatures('bitbucket').boards).toBe(false);
+    expect(issueFeatures('azure').boardsTab).toBe('boards');
+    expect(issueFeatures('github').addToProject).toBe(true);
+    expect(issueFeatures('azure').branchPrefix({ workItemType: 'User Story' })).toBe('user-story');
+    expect(issueFeatures('github').branchPrefix({ workItemType: null })).toBe('issue');
+    expect(optionColorVar('428bca')).toBe('#428bca');
+  });
+});
+
+describe('liens', () => {
+  it('résout les liens relatifs par rapport à l’issue', () => {
+    const base = 'https://github.com/MrBiggleux/gitsune/issues/12';
+    expect(resolveHref('/MrBiggleux/gitsune/pull/3', base)).toBe(
+      'https://github.com/MrBiggleux/gitsune/pull/3',
+    );
+    expect(resolveHref('../wiki', base)).toBe('https://github.com/MrBiggleux/gitsune/wiki');
+    expect(resolveHref('/x', null)).toBeNull();
+    expect(resolveHref('javascript:alert(1)', base)).toBeNull();
+    expect(parseInline('[MR](/a/b)', base)[0]).toMatchObject({ kind: 'link' });
+    expect(isOpenableUrl('https://github.com/x')).toBe(true);
+    expect(isOpenableUrl('')).toBe(false);
+    expect(isOpenableUrl('/relative')).toBe(false);
   });
 });

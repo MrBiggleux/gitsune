@@ -117,3 +117,63 @@ describe('moteur de démonstration', () => {
     expect(generic.supported).toBe(false);
   });
 });
+
+describe('issues des autres hébergeurs', () => {
+  const query = {
+    state: 'open' as const,
+    labels: [],
+    assignedToMe: false,
+    createdByMe: false,
+    search: '',
+  };
+
+  it('GitLab : déplacer une carte change les étiquettes et l’état', async () => {
+    const path = `${DEMO_ROOT}/kitsune-themes`;
+    const list = await b.issues(path, undefined, query);
+    expect(list.supported).toBe(true);
+    expect(list.hosted?.provider).toBe('gitlab');
+    const projects = await b.projects(path);
+    const board = await b.projectBoard(path, projects.items[0].id);
+    expect(board.statusField?.options.map((o) => o.id)).toEqual([
+      'open',
+      'To Do',
+      'Doing',
+      'Review',
+      'closed',
+    ]);
+    const card = board.items.find((i) => i.number === 13)!;
+    expect(card.status).toBe('To Do');
+    await b.moveProjectItem(path, {
+      projectId: board.project.id,
+      itemId: card.id,
+      fieldId: board.statusField!.id,
+      optionId: 'closed',
+    });
+    const detail = await b.issueDetail(path, 13);
+    expect(detail.issue.state).toBe('closed');
+    expect(detail.issue.labels.map((l) => l.name)).toEqual(['thème']);
+  });
+
+  it('Azure : types d’élément, une personne assignée, tableaux d’équipe', async () => {
+    const meta = await b.issueMeta(NOTYLUS);
+    expect(meta.singleAssignee).toBe(true);
+    expect(meta.workItemTypes).toContain('User Story');
+    const created = await b.createIssue(NOTYLUS, {
+      title: 'Nouvelle tâche',
+      body: '',
+      labels: ['export'],
+      assignees: [],
+      workItemType: 'Task',
+    });
+    expect(created.workItemType).toBe('Task');
+    const projects = await b.projects(NOTYLUS);
+    expect(projects.items.map((p) => p.title)).toEqual(['Stories', 'Features']);
+  });
+
+  it('Bitbucket : issues sans tableaux', async () => {
+    const path = `${DEMO_ROOT}/kitsune-docs`;
+    const list = await b.issues(path, undefined, query);
+    expect(list.items.length).toBeGreaterThan(0);
+    expect((await b.projects(path)).supported).toBe(false);
+  });
+});

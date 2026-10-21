@@ -11,7 +11,7 @@ use super::{
 };
 use crate::accounts::{Account, AccountCheck};
 
-fn api(account: &Account) -> String {
+pub(super) fn api(account: &Account) -> String {
     format!("https://{}/api/v4", account.host)
 }
 
@@ -97,7 +97,7 @@ fn pipeline_state(value: &str) -> CheckState {
     }
 }
 
-fn encode_project(path: &str) -> String {
+pub(super) fn encode_project(path: &str) -> String {
     path.replace('/', "%2F")
 }
 

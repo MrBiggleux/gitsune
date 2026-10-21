@@ -52,17 +52,27 @@ async fn query(
 /// à un projet), introuvable, ou message de l'API.
 pub(crate) fn graphql_error(host: &str, body: &Value, scope: Option<&str>) -> Option<Error> {
     let errors = body["errors"].as_array().filter(|e| !e.is_empty())?;
-    let message = errors
-        .iter()
-        .filter_map(|e| e["message"].as_str())
-        .collect::<Vec<_>>()
-        .join(" ; ");
+    // GitHub renvoie une erreur par champ refusé : messages identiques dédoublonnés.
+    let mut messages: Vec<&str> = Vec::new();
+    for m in errors.iter().filter_map(|e| e["message"].as_str()) {
+        if !messages.contains(&m) {
+            messages.push(m);
+        }
+    }
+    let message = messages.join(" ; ");
     let has = |kind: &str| errors.iter().any(|e| e["type"] == kind);
-    if has("INSUFFICIENT_SCOPES") {
-        let wanted = required_scope(&message)
+    // Portée manquante : une seule erreur courte, la portée suffit à l'expliquer.
+    if has("INSUFFICIENT_SCOPES")
+        || messages
+            .iter()
+            .any(|m| m.contains("has not been granted the required scopes"))
+    {
+        let wanted = messages
+            .iter()
+            .find_map(|m| required_scope(m))
             .or(scope.map(str::to_string))
             .unwrap_or_else(|| READ_PROJECT.into());
-        return Some(err!(MissingScope, wanted).detail(message));
+        return Some(err!(MissingScope, wanted));
     }
     if has("FORBIDDEN") {
         // Jeton à granularité fine sans la permission « Projects » : pas de portée nommée.
@@ -136,6 +146,7 @@ fn user(value: &Value) -> Option<IssueUser> {
     Some(IssueUser {
         login: text(&value["login"])?,
         avatar_url: text(&value["avatarUrl"]).or_else(|| text(&value["avatar_url"])),
+        name: None,
     })
 }
 
@@ -186,6 +197,7 @@ pub(crate) fn parse_issue(n: &Value) -> Issue {
         created_at: parse_time(&n["createdAt"]),
         updated_at: parse_time(&n["updatedAt"]),
         closed_at: Some(parse_time(&n["closedAt"])).filter(|t| *t > 0),
+        ..Default::default()
     }
 }
 
@@ -206,6 +218,7 @@ pub(crate) fn parse_rest_issue(n: &Value) -> Issue {
         created_at: parse_time(&n["created_at"]),
         updated_at: parse_time(&n["updated_at"]),
         closed_at: Some(parse_time(&n["closed_at"])).filter(|t| *t > 0),
+        ..Default::default()
     }
 }
 
@@ -466,6 +479,7 @@ query($owner: String!, $name: String!) {
         labels: nodes(&repo["labels"]).map(label).collect(),
         assignees: nodes(&repo["assignableUsers"]).filter_map(user).collect(),
         viewer: text(&data["viewer"]["login"]),
+        ..Default::default()
     })
 }
 
@@ -785,6 +799,7 @@ pub(crate) fn parse_item(n: &Value, status_field: Option<&str>) -> ProjectItem {
         assignees: nodes(&content["assignees"]).filter_map(user).collect(),
         status,
         iteration,
+        work_item_type: None,
     }
 }
 
@@ -1004,6 +1019,24 @@ mod tests {
         let error = graphql_error("github.com", &body, None).unwrap();
         assert_eq!(error.code, ErrorCode::MissingScope);
         assert_eq!(error.subject.as_deref(), Some("read:project"));
+        assert_eq!(error.detail, None, "pas de long message : la portée suffit");
+
+        // Une erreur par champ refusé, sans type : une seule erreur de portée.
+        let repeated = |field: &str| json!({ "message": format!("Your token has not been granted the required scopes to execute this query. The '{field}' field requires one of the following scopes: ['read:project'], but your token has only been granted the: ['repo'] scopes. Please modify your token's scopes at: https://github.com/settings/tokens.") });
+        let errors: Vec<Value> = ["id", "title", "url", "number"].map(repeated).to_vec();
+        let body = json!({ "errors": errors });
+        let error = graphql_error("github.com", &body, None).unwrap();
+        assert_eq!(error.code, ErrorCode::MissingScope);
+        assert_eq!(error.subject.as_deref(), Some("read:project"));
+
+        let twice = json!({ "errors": [ { "message": "Boom" }, { "message": "Boom" } ] });
+        assert_eq!(
+            graphql_error("github.com", &twice, None)
+                .unwrap()
+                .detail
+                .as_deref(),
+            Some("Boom")
+        );
 
         let forbidden = json!({ "errors": [ { "type": "FORBIDDEN", "message": "Resource not accessible by personal access token" } ] });
         let error = graphql_error("github.com", &forbidden, Some(WRITE_PROJECT)).unwrap();

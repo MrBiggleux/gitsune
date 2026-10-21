@@ -76,6 +76,8 @@ export const errors: Messages['errors'] = {
   timeout: '{subject} ne odgovara (isteklo vreme).',
   unsupportedProvider: 'Nije podržano za {subject}.',
   missingScope: 'Tokenu nedostaje potrebna dozvola „{subject}”.',
+  issuesDisabled:
+    'Praćenje problema je isključeno za {subject}: uključite ga u podešavanjima repozitorijuma kod hosta.',
   locked: 'Repozitorijum je zaključao drugi program (.lock fajl).',
   alreadyExists: 'Već postoji.',
   notFound: 'Nije pronađeno.',

@@ -1,9 +1,56 @@
 /**
- * Outils des issues et des projets : couleurs des étiquettes (données de l'hébergeur),
- * nom de branche pour une issue, colonnes d'un tableau de projet.
+ * Outils des issues et des projets : ce que chaque hébergeur permet, couleurs des
+ * étiquettes (données de l'hébergeur), nom de branche pour une issue, colonnes d'un tableau.
  */
 import type { MessageKey } from '../i18n';
-import type { Issue, IssueQuery, ProjectBoard, ProjectItem, ProjectOption } from './types';
+import type {
+  Issue,
+  IssueQuery,
+  IssueUser,
+  ProjectBoard,
+  ProjectItem,
+  ProjectOption,
+  ProviderKind,
+} from './types';
+
+/** Hébergeurs dont Gitsune gère les issues. */
+const ISSUE_PROVIDERS: ProviderKind[] = ['github', 'gitlab', 'azure', 'bitbucket'];
+
+export const supportsIssues = (provider: ProviderKind | null | undefined) =>
+  !!provider && ISSUE_PROVIDERS.includes(provider);
+
+/** Ce que l'interface propose selon l'hébergeur. */
+export interface IssueFeatures {
+  /** Fermer comme « non prévue » (GitHub ; état « Removed » d'Azure ; « wontfix » de Bitbucket). */
+  notPlanned: boolean;
+  /** Tableaux (projets) : pas chez Bitbucket. */
+  boards: boolean;
+  /** Ajouter une issue à un projet à la main : GitHub seulement (ailleurs, c'est d'office). */
+  addToProject: boolean;
+  /** Nom de l'onglet des tableaux : « Projets » (GitHub) ou « Tableaux » (GitLab, Azure). */
+  boardsTab: 'projects' | 'boards';
+  /** Préfixe des branches créées pour une issue (Azure : le type de l'élément). */
+  branchPrefix: (issue: Pick<Issue, 'workItemType'>) => string;
+}
+
+export function issueFeatures(provider: ProviderKind | null | undefined): IssueFeatures {
+  return {
+    notPlanned: provider !== 'gitlab',
+    boards: provider !== 'bitbucket',
+    addToProject: provider === 'github',
+    boardsTab: provider === 'github' ? 'projects' : 'boards',
+    branchPrefix: (issue) =>
+      provider === 'azure' && issue.workItemType
+        ? issue.workItemType
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '') || 'issue'
+        : 'issue',
+  };
+}
+
+/** Nom affiché d'une personne : son nom s'il est connu, sinon son identifiant. */
+export const userName = (user: Pick<IssueUser, 'login' | 'name'>) => user.name || user.login;
 
 export const DEFAULT_ISSUE_QUERY: IssueQuery = {
   state: 'open',
@@ -71,8 +118,12 @@ export function issueBranchName(number: number, title: string, prefix = 'issue')
   return slug ? `${prefix}-${number}-${slug}` : `${prefix}-${number}`;
 }
 
-/** Couleur nommée d'une option de projet GitHub → variable du thème. */
+/**
+ * Couleur d'une option de projet : nommée chez GitHub (→ variable du thème) ou couleur
+ * d'étiquette en hexadécimal (listes GitLab : une donnée de l'hébergeur, gardée telle quelle).
+ */
 export function optionColorVar(color: string | null | undefined): string {
+  if (color && /^[0-9a-f]{6}$/i.test(color)) return `#${color}`;
   switch (color) {
     case 'blue':
       return 'var(--info)';

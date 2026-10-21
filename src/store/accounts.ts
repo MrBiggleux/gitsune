@@ -203,3 +203,25 @@ export const PROVIDERS: Record<ProviderKind, { host: string }> = {
 
 export const providerName = (provider: ProviderKind) => t(`common.providers.${provider}`);
 export const tokenHelp = (provider: ProviderKind) => t(`common.tokenHelp.${provider}`);
+
+/** Page où créer ou modifier un jeton, selon l'hébergeur (`null` : inconnue). */
+export function tokenSettingsUrl(
+  provider: ProviderKind,
+  host: string | null,
+  organization: string | null,
+): string | null {
+  switch (provider) {
+    case 'github':
+      return host && host !== 'github.com'
+        ? `https://${host}/settings/tokens`
+        : 'https://github.com/settings/tokens';
+    case 'azure':
+      return organization ? `https://dev.azure.com/${organization}/_usersSettings/tokens` : null;
+    case 'gitlab':
+      return `https://${host || 'gitlab.com'}/-/user_settings/personal_access_tokens`;
+    case 'bitbucket':
+      return 'https://bitbucket.org/account/settings/app-passwords/';
+    default:
+      return null;
+  }
+}

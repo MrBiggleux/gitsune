@@ -1,4 +1,4 @@
-/** Issues et projets (GitHub Issues, Projects). */
+/** Issues et tableaux (GitHub Issues et Projects, GitLab, Azure Boards, Bitbucket). */
 export const issues = {
   title: 'Issues',
   toolbarTitle: 'Issues et projets de l’hébergeur',
@@ -6,7 +6,7 @@ export const issues = {
   refresh: 'Actualiser',
   newIssue: 'Nouvelle issue',
   openInBrowser: 'Ouvrir sur {provider}',
-  tabs: { issues: 'Issues', projects: 'Projets' },
+  tabs: { issues: 'Issues', projects: 'Projets', boards: 'Tableaux' },
   stateFilter: { open: 'Ouvertes', closed: 'Fermées', all: 'Toutes' },
   search: 'Rechercher (texte, #numéro)',
   labelsFilter: 'Étiquettes',
@@ -17,12 +17,21 @@ export const issues = {
   shown: '{shown} sur {total}',
   unavailable: 'Issues indisponibles',
   unknownHost:
-    'Le remote de ce dépôt n’est pas hébergé sur GitHub : les issues ne sont prises en charge que pour GitHub pour l’instant.',
+    'Le remote de ce dépôt n’est pas hébergé sur GitHub, GitLab, Azure DevOps ni Bitbucket : ses issues ne sont pas accessibles depuis Gitsune.',
   unsupportedHost: 'Les issues de {provider} ne sont pas encore prises en charge.',
   addAccountHint: 'Ajoutez un compte {provider} pour {host} afin d’afficher les issues.',
   addAccount: 'Ajouter un compte',
   manageAccounts: 'Gérer les comptes',
   hostError: 'Erreur de l’hébergeur',
+  theHost: 'l’hébergeur',
+  scopeHelpGitlab:
+    'Le jeton d’accès personnel GitLab doit avoir la portée « {scope} » (« read_api » pour consulter, « api » pour créer, modifier et déplacer).',
+  scopeHelpAzure:
+    'Le jeton d’accès personnel (PAT) Azure DevOps doit avoir l’accès « {scope} » : « Work Items (Read) » pour consulter, « Work Items (Read & write) » pour modifier et déplacer.',
+  scopeHelpBitbucket:
+    'Le mot de passe d’application (ou le jeton d’API) Bitbucket doit avoir la permission « Issues » : « {scope} » ; « issue:write » pour créer et modifier.',
+  howToFix: 'Comment corriger ?',
+  openTokenSettings: 'Ouvrir la page des jetons',
   scopeHelp:
     'Jeton classique : ajoutez la portée « {scope} » au jeton. Jeton à granularité fine : accordez l’accès « Projects » (lecture, ou lecture et écriture pour déplacer des cartes).',
   noMatch: 'Aucune issue ne correspond',
@@ -44,13 +53,17 @@ export const issues = {
     copyTitle: 'Copier le numéro et le titre',
   },
   detail: {
+    type: 'Type',
     close: 'Fermer le panneau',
     noDescription: 'Aucune description.',
     milestone: 'Jalon',
     labels: 'Étiquettes',
     assignees: 'Assignées',
     projects: 'Projets',
+    boards: 'Tableaux',
+    noBoards: 'Dans aucun tableau',
     linkedPrs: 'Pull requests liées',
+    linkedMrs: 'Merge requests liées',
     none: 'Aucune',
     nobody: 'Personne',
     edit: 'Modifier',
@@ -87,8 +100,19 @@ export const issues = {
     add: 'Ajouter',
     submit: 'Créer l’issue',
     in: 'Dans {repo}',
+    kind: 'Type',
   },
   board: {
+    unsupported: 'Pas de tableaux',
+    unsupportedHint:
+      'Cet hébergeur n’a pas de tableaux pour les issues (Bitbucket) : utilisez la liste des issues.',
+    noBoards: 'Aucun tableau',
+    noBoardsHintGitlab:
+      'Ce projet n’a pas encore de tableau d’issues. Créez-en un sur GitLab (Plan › Issue boards).',
+    noBoardsHintAzure:
+      'L’équipe par défaut du projet n’a pas de tableau. Vérifiez la configuration des backlogs dans Azure Boards.',
+    gitlabOpen: 'Ouvertes',
+    gitlabClosed: 'Fermées',
     project: 'Projet',
     linked: 'lié au dépôt',
     closedProject: 'fermé',
