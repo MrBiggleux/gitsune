@@ -51,6 +51,7 @@ export const tauriBackend: Backend = {
   copyHooks: (path, folder, overwrite) => call<never>('copy_hooks')({ path, folder, overwrite }),
   unsetHooksPath: (path) => call<void>('unset_hooks_path')({ path }),
   removeHook: (path, name) => call<void>('remove_hook')({ path, name }),
+  setHookEnabled: (path, name, enabled) => call<void>('set_hook_enabled')({ path, name, enabled }),
   headMessage: (path) => call<string>('head_message')({ path }),
 
   checkout: (path, ref) => call<void>('checkout')({ path, reference: ref }),

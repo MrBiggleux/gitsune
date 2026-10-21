@@ -530,6 +530,8 @@ export interface HookEntry {
   /** Exécutable (toujours vrai sous Windows, où Git passe par `sh`). */
   executable: boolean;
   source: HookSource;
+  /** Désactivé dans Gitsune (`gitsune.disabledHooks`) : Gitsune ne le lance pas. */
+  enabled: boolean;
 }
 
 /** Dossier de hooks fourni par le dépôt (`.githooks/`, `.husky/`…) ou choisi ailleurs. */

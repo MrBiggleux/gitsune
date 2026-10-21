@@ -788,6 +788,8 @@ pub struct HookEntry {
     /// Exécutable (toujours vrai sous Windows, où Git passe par `sh`).
     pub executable: bool,
     pub source: HookSource,
+    /// Désactivé dans Gitsune (`gitsune.disabledHooks`) : Gitsune ne le lance pas.
+    pub enabled: bool,
 }
 
 /// Dossier de hooks fourni par le dépôt (`.githooks/`, `.husky/`…) ou choisi ailleurs.

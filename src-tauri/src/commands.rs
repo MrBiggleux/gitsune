@@ -196,6 +196,11 @@ pub async fn unset_hooks_path(path: String) -> CmdResult<()> {
 }
 
 #[tauri::command]
+pub async fn set_hook_enabled(path: String, name: String, enabled: bool) -> CmdResult<()> {
+    blocking(move || hooks::set_hook_enabled(&path, &name, enabled)).await
+}
+
+#[tauri::command]
 pub async fn remove_hook(path: String, name: String) -> CmdResult<()> {
     blocking(move || hooks::remove_hook(&path, &name)).await
 }

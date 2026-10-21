@@ -53,11 +53,13 @@ export function Toolbar({
     <div className="toolbar">
       {leading}
       <div className="toolbar-repo">
-        <div className="toolbar-repo-name">{info.name}</div>
+        <div className="toolbar-repo-name" title={info.name}>
+          {info.name}
+        </div>
         <button
           type="button"
           className="toolbar-branch"
-          title={t('repo.toolbar.switchBranch')}
+          title={`${head.branch ? `${head.branch} · ` : ''}${t('repo.toolbar.switchBranch')}`}
           onClick={(e) => {
             const locals = repo.refs.filter((r) => r.kind === 'local');
             openMenuBelow(e.currentTarget, [
@@ -90,10 +92,12 @@ export function Toolbar({
             ]);
           }}
         >
-          {head.branch ??
-            (head.commit
-              ? t('repo.toolbar.detached', { id: head.commit.slice(0, 7) })
-              : t('repo.toolbar.noCommit'))}
+          <span className="toolbar-branch-name">
+            {head.branch ??
+              (head.commit
+                ? t('repo.toolbar.detached', { id: head.commit.slice(0, 7) })
+                : t('repo.toolbar.noCommit'))}
+          </span>
           <ChevronDown size={13} />
         </button>
       </div>

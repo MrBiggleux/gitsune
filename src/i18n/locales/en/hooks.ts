@@ -3,7 +3,7 @@ import type { Messages } from '../../index';
 export const hooks: Messages['hooks'] = {
   section: 'Hooks',
   intro:
-    'Hooks are scripts Git runs at certain moments (before a commit, before a push…). Gitsune runs pre-commit, commit-msg and post-commit for its own commits.',
+    'Hooks are scripts Git runs at certain moments (before a commit, before a push…). Gitsune runs pre-commit, commit-msg and post-commit for its commits, and pre-push before its pushes.',
   active: 'Active hooks',
   activeFrom: 'Folder: {dir}',
   modeNone: 'No active hooks',
@@ -52,4 +52,9 @@ export const hooks: Messages['hooks'] = {
   prePushRefusedMessage:
     'The hook refused to push. Fix the reported problem, or push anyway without running the hook (--no-verify).',
   pushWithoutHooks: 'Push without hooks',
+  enable: 'Enable {name} in Gitsune',
+  disable: 'Disable {name} in Gitsune',
+  disabledBadge: 'disabled',
+  toggleHint:
+    'Disabling a hook only skips it in Gitsune (a local setting on this machine); the file stays in place and command-line git still runs it.',
 };

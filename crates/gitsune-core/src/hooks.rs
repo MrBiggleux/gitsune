@@ -185,6 +185,7 @@ pub fn hooks_info(path: &str) -> Result<HooksInfo> {
     } else {
         HookSource::GitDir
     };
+    let disabled = disabled_hooks(&repo);
     let installed = hooks_in(&dir)
         .into_iter()
         .map(|name| {
@@ -192,6 +193,7 @@ pub fn hooks_info(path: &str) -> Result<HooksInfo> {
             HookEntry {
                 executable: is_executable(&file),
                 path: file.to_string_lossy().into_owned(),
+                enabled: !disabled.contains(&name),
                 name,
                 source,
             }
@@ -203,6 +205,46 @@ pub fn hooks_info(path: &str) -> Result<HooksInfo> {
         installed,
         candidates: candidates(&repo),
     })
+}
+
+/// Clé de configuration locale des hooks désactivés dans Gitsune (une valeur par hook).
+const DISABLED_KEY: &str = "gitsune.disabledHooks";
+
+/// Hooks désactivés pour ce dépôt (configuration locale, propre à ce poste).
+pub fn disabled_hooks(repo: &Repository) -> Vec<String> {
+    let Ok(config) = repo
+        .config()
+        .and_then(|c| c.open_level(git2::ConfigLevel::Local))
+    else {
+        return Vec::new();
+    };
+    let mut names = Vec::new();
+    if let Ok(mut entries) = config.multivar(DISABLED_KEY, None) {
+        while let Some(Ok(entry)) = entries.next() {
+            if let Ok(value) = entry.value() {
+                names.push(value.to_string());
+            }
+        }
+    }
+    names
+}
+
+/// Active ou désactive un hook dans Gitsune, sans toucher au fichier : un dossier de hooks
+/// suivi par le dépôt reste intact. `git` en ligne de commande l'exécute toujours.
+pub fn set_hook_enabled(path: &str, name: &str, enabled: bool) -> Result<()> {
+    let repo = open(path)?;
+    let mut config = repo.config()?.open_level(git2::ConfigLevel::Local)?;
+    let mut names = disabled_hooks(&repo);
+    names.retain(|n| n != name);
+    if !enabled {
+        names.push(name.to_string());
+    }
+    // Réécrit la liste entière (une valeur par hook).
+    let _ = config.remove_multivar(DISABLED_KEY, ".*");
+    for value in names {
+        config.set_multivar(DISABLED_KEY, "^$", &value)?;
+    }
+    Ok(())
 }
 
 /// Dossier source : relatif au dépôt ou absolu ; il doit contenir au moins un hook.
@@ -340,7 +382,7 @@ pub fn run_hook_with_input(
     input: Option<&str>,
 ) -> Result<HookRun> {
     let file = active_dir(repo).join(name);
-    if !file.is_file() || !is_executable(&file) {
+    if !file.is_file() || !is_executable(&file) || disabled_hooks(repo).iter().any(|n| n == name) {
         return Ok(HookRun::Missing);
     }
     let Some(sh) = shell(runtime) else {

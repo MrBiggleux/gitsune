@@ -674,11 +674,14 @@ function flowBase(flow: FlowConfig, kind: FlowKind) {
 
 /* ── Hooks (démo) : le dépôt « gitsune » fournit .githooks/ ──────────────────── */
 
-const demoHooks = new Map<string, { hooksPath: string | null; gitDir: string[] }>();
+const demoHooks = new Map<
+  string,
+  { hooksPath: string | null; gitDir: string[]; disabled: string[] }
+>();
 
 const hooksOf = (path: string) => {
   let state = demoHooks.get(path);
-  if (!state) demoHooks.set(path, (state = { hooksPath: null, gitDir: [] }));
+  if (!state) demoHooks.set(path, (state = { hooksPath: null, gitDir: [], disabled: [] }));
   return state;
 };
 
@@ -1021,6 +1024,7 @@ export const demoBackend: Backend = {
         path: `${dir}/${name}`,
         executable: true,
         source: state.hooksPath ? ('hooks-path' as const) : ('git-dir' as const),
+        enabled: !state.disabled.includes(name),
       })),
       candidates: providedHooks(path),
     };
@@ -1046,6 +1050,12 @@ export const demoBackend: Backend = {
   async unsetHooksPath(path) {
     await write();
     hooksOf(path).hooksPath = null;
+  },
+  async setHookEnabled(path, name, enabled) {
+    await write();
+    const state = hooksOf(path);
+    state.disabled = state.disabled.filter((h) => h !== name);
+    if (!enabled) state.disabled.push(name);
   },
   async removeHook(path, name) {
     await write();
@@ -1467,7 +1477,7 @@ export const demoBackend: Backend = {
     // le « Push sans hooks ».
     const hooks = hooksOf(path);
     const active = hooks.hooksPath ? (folderAt(path, hooks.hooksPath)?.hooks ?? []) : hooks.gitDir;
-    if (active.includes('pre-push') && !options.noVerify) {
+    if (active.includes('pre-push') && !hooks.disabled.includes('pre-push') && !options.noVerify) {
       await sleep(500);
       throw {
         code: 'hookFailed',

@@ -2,7 +2,7 @@
 export const hooks = {
   section: 'Hooks',
   intro:
-    'Les hooks sont des scripts que Git lance à certains moments (avant un commit, avant un push…). Gitsune exécute pre-commit, commit-msg et post-commit pour ses propres commits.',
+    'Les hooks sont des scripts que Git lance à certains moments (avant un commit, avant un push…). Gitsune exécute pre-commit, commit-msg et post-commit pour ses commits, et pre-push avant ses push.',
   active: 'Hooks actifs',
   activeFrom: 'Dossier : {dir}',
   modeNone: 'Aucun hook actif',
@@ -52,4 +52,9 @@ export const hooks = {
   prePushRefusedMessage:
     'Le hook a refusé l’envoi. Corrigez le problème signalé, ou poussez quand même sans exécuter le hook (--no-verify).',
   pushWithoutHooks: 'Push sans hooks',
+  enable: 'Activer {name} dans Gitsune',
+  disable: 'Désactiver {name} dans Gitsune',
+  disabledBadge: 'désactivé',
+  toggleHint:
+    'Désactiver un hook l’ignore uniquement dans Gitsune (réglage local à ce poste) ; le fichier reste en place et git en ligne de commande l’exécute toujours.',
 };

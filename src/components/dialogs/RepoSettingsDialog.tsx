@@ -32,7 +32,7 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
       onClose={onClose}
       title={`${t('identity.repoSettings')} · ${repoName(dialog.path)}`}
       icon={<FolderCog size={18} />}
-      width={760}
+      width={900}
       className="settings-dialog"
     >
       <div className="settings-layout">

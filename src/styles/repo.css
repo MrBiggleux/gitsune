@@ -79,8 +79,10 @@
 .toolbar-repo {
   display: flex;
   flex-direction: column;
+  /* Largeur fixe : les commandes Git restent à la même place d'un dépôt à l'autre, quelle
+     que soit la longueur du nom ou de la branche (tronqués, en entier au survol). */
+  width: 190px;
   min-width: 0;
-  max-width: 220px;
   flex: none;
 }
 .toolbar-repo-name {
@@ -108,12 +110,23 @@
 .toolbar-branch:hover {
   text-decoration: underline;
 }
+.toolbar-branch-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toolbar-branch svg {
+  flex: none;
+}
 .toolbar-actions {
   display: flex;
   align-items: center;
   gap: 2px;
   flex: 1;
-  justify-content: center;
+  /* Alignées à gauche (après le bloc du dépôt, de largeur fixe) : Fetch, Pull, Push…
+     restent au même endroit d'un onglet à l'autre, même si certains dépôts ont moins de
+     commandes (LFS, pull requests). */
+  justify-content: flex-start;
   min-width: 0;
 }
 .toolbar-end {
@@ -207,6 +220,9 @@
 }
 
 @container (max-width: 860px) {
+  .toolbar-repo {
+    width: 140px;
+  }
   .tool-label {
     display: none;
   }

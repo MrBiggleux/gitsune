@@ -51,7 +51,8 @@ export function WorkingTree({ path }: { path: string }) {
   // Hooks de commit présents : « Sans hooks » permet de les sauter (--no-verify).
   const [noVerify, setNoVerify] = useState(false);
   const commitHooks = useHooks(
-    (s) => s.infos[path]?.installed.some((h) => COMMIT_HOOKS.includes(h.name)) ?? false,
+    (s) =>
+      s.infos[path]?.installed.some((h) => h.enabled && COMMIT_HOOKS.includes(h.name)) ?? false,
   );
 
   useEffect(() => {

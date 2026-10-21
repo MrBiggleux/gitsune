@@ -111,6 +111,11 @@ export const hooksActions = {
     });
   },
 
+  async setEnabled(path: string, name: string, enabled: boolean) {
+    await attempt(t('hooks.failed'), () => backend.setHookEnabled(path, name, enabled));
+    await reload(path);
+  },
+
   remove(path: string, name: string) {
     confirm({
       title: t('hooks.removeTitle', { name }),

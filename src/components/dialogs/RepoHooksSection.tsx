@@ -14,7 +14,7 @@ import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import type { HookFolder } from '../../lib/types';
 import { hooksActions, useHooks } from '../../store/hooks';
-import { Spinner } from '../ui';
+import { Spinner, Switch } from '../ui';
 
 /**
  * Paramètres du dépôt : hooks actifs, dossiers de hooks fournis par le dépôt ou choisis
@@ -67,11 +67,18 @@ export function RepoHooksSection({ path }: { path: string }) {
           </button>
         )}
       </div>
+      {info.installed.length > 0 && <p className="faint hooks-hint">{t('hooks.toggleHint')}</p>}
       {info.installed.length > 0 && (
         <ul className="hooks-list">
           {info.installed.map((hook) => (
-            <li key={hook.name} title={hook.path}>
+            <li key={hook.name} title={hook.path} className={hook.enabled ? undefined : 'disabled'}>
+              <Switch
+                label={t(hook.enabled ? 'hooks.disable' : 'hooks.enable', { name: hook.name })}
+                on={hook.enabled}
+                onChange={(on) => void hooksActions.setEnabled(path, hook.name, on)}
+              />
               <span className="mono">{hook.name}</span>
+              {!hook.enabled && <span className="badge">{t('hooks.disabledBadge')}</span>}
               {!hook.executable && (
                 <span className="badge warn" title={t('hooks.notExecutableHint')}>
                   <TriangleAlert size={11} /> {t('hooks.notExecutable')}

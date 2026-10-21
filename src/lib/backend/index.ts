@@ -109,6 +109,8 @@ export interface Backend {
   unsetHooksPath(path: string): Promise<void>;
   /** Supprime un hook de `.git/hooks`. */
   removeHook(path: string, name: string): Promise<void>;
+  /** Active ou désactive un hook dans Gitsune (le fichier n'est pas modifié). */
+  setHookEnabled(path: string, name: string, enabled: boolean): Promise<void>;
   /** Message du dernier commit (pour « Modifier le dernier commit »). */
   headMessage(path: string): Promise<string>;
 

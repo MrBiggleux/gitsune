@@ -1307,3 +1307,38 @@ fn hook_pre_push() {
     let text = std::fs::read_to_string(&seen).unwrap();
     assert!(text.contains(&format!("refs/heads/main {c1} refs/heads/main {c1}")));
 }
+
+#[cfg(unix)]
+#[test]
+fn hook_desactive_dans_gitsune() {
+    use crate::lfs::GitRuntime;
+    use std::os::unix::fs::PermissionsExt;
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "premier");
+    let hook = r.path.join(".git").join("hooks").join("pre-commit");
+    std::fs::write(&hook, "#!/bin/sh\necho 'non' >&2\nexit 1\n").unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let runtime = GitRuntime::new(None);
+    r.write("a.txt", "b\n");
+    index::stage(r.p(), &["a.txt".into()]).unwrap();
+    assert!(hooks::commit_with_hooks(r.p(), "refusé", false, true, &runtime).is_err());
+
+    // Désactivé : le fichier reste, le hook n'est plus lancé ; réactivé, il bloque à nouveau.
+    hooks::set_hook_enabled(r.p(), "pre-commit", false).unwrap();
+    let info = hooks::hooks_info(r.p()).unwrap();
+    assert!(
+        !info
+            .installed
+            .iter()
+            .find(|h| h.name == "pre-commit")
+            .unwrap()
+            .enabled
+    );
+    assert!(hook.is_file());
+    hooks::commit_with_hooks(r.p(), "passe", false, true, &runtime).unwrap();
+    hooks::set_hook_enabled(r.p(), "pre-commit", true).unwrap();
+    assert!(hooks::hooks_info(r.p()).unwrap().installed[0].enabled);
+    r.write("a.txt", "c\n");
+    index::stage(r.p(), &["a.txt".into()]).unwrap();
+    assert!(hooks::commit_with_hooks(r.p(), "refusé", false, true, &runtime).is_err());
+}

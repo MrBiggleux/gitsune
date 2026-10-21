@@ -59,6 +59,7 @@ pub fn run() {
             commands::copy_hooks,
             commands::unset_hooks_path,
             commands::remove_hook,
+            commands::set_hook_enabled,
             commands::head_message,
             commands::checkout,
             commands::checkout_commit,
