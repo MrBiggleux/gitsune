@@ -14,6 +14,7 @@ import { spell } from './spell';
 import { stats } from './stats';
 import { hooks } from './hooks';
 import { labels } from './labels';
+import { issues } from './issues';
 
 /** Référence des traductions : son type définit les clés (voir i18n/index.ts). */
 export const fr = {
@@ -33,4 +34,5 @@ export const fr = {
   stats,
   hooks,
   labels,
+  issues,
 };

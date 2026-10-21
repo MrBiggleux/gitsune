@@ -49,4 +49,7 @@
   portable (`npm run git:bundle`, dugite-native, avec git-lfs) utilisée uniquement pour LFS ; à
   défaut, le Git installé sur le système.
 - **Hébergeurs** : appels REST / GraphQL depuis Rust (reqwest) pour lister les dépôts d'un compte,
-  les pull requests, leurs relectures et leurs vérifications.
+  les pull requests, leurs relectures et leurs vérifications, ainsi que les issues et les projets
+  GitHub (`providers/issues.rs` aiguille selon l'hébergeur ; `github_issues.rs` : GraphQL pour la
+  lecture et les projets v2, REST pour créer et modifier une issue). Une portée de jeton absente
+  (`read:project`, `project`) donne l'erreur `missingScope`, qui nomme la portée à ajouter.

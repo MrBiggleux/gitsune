@@ -75,6 +75,7 @@ export const errors: Messages['errors'] = {
   providerApi: '{subject} returned an error.',
   timeout: '{subject} is not responding (timeout).',
   unsupportedProvider: 'Not supported for {subject}.',
+  missingScope: 'The token lacks the required “{subject}” scope.',
   locked: 'The repository is locked by another program (.lock file).',
   alreadyExists: 'Already exists.',
   notFound: 'Not found.',

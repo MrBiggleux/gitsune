@@ -22,6 +22,17 @@ import type {
   FlowFinishOptions,
   FlowKind,
   Identity,
+  Issue,
+  IssueComment,
+  IssueDetail,
+  IssueList,
+  IssueMeta,
+  IssueQuery,
+  IssueUpdate,
+  NewIssue,
+  ProjectBoard,
+  ProjectItemMove,
+  ProjectList,
   LfsInfo,
   LogOptions,
   MergeOptions,
@@ -246,6 +257,39 @@ export interface Backend {
   remoteRepos(accountId: string): Promise<RemoteRepo[]>;
   /** `filter` : ouvertes par défaut. */
   pullRequests(path: string, accountId?: string, filter?: PrFilter): Promise<PullRequestList>;
+
+  /* Issues et projets (GitHub Issues, Projects v2 ; `supported: false` ailleurs) */
+  /** Issues du remote principal (50 plus récemment modifiées). */
+  issues(path: string, accountId?: string, query?: IssueQuery): Promise<IssueList>;
+  /** Détail : texte, commentaires, PR liées, projets. */
+  issueDetail(path: string, number: number, accountId?: string): Promise<IssueDetail>;
+  /** Étiquettes du dépôt et personnes assignables. */
+  issueMeta(path: string, accountId?: string): Promise<IssueMeta>;
+  createIssue(path: string, issue: NewIssue, accountId?: string): Promise<Issue>;
+  updateIssue(
+    path: string,
+    number: number,
+    update: IssueUpdate,
+    accountId?: string,
+  ): Promise<Issue>;
+  commentIssue(
+    path: string,
+    number: number,
+    body: string,
+    accountId?: string,
+  ): Promise<IssueComment>;
+  /** Projets liés au dépôt, puis ceux de son propriétaire (portée `read:project`). */
+  projects(path: string, accountId?: string): Promise<ProjectList>;
+  projectBoard(path: string, projectId: string, accountId?: string): Promise<ProjectBoard>;
+  /** Change la colonne d'un élément (portée `project`). */
+  moveProjectItem(path: string, target: ProjectItemMove, accountId?: string): Promise<void>;
+  /** Ajoute une issue à un projet ; renvoie l'identifiant de l'élément créé. */
+  addToProject(
+    path: string,
+    projectId: string,
+    contentId: string,
+    accountId?: string,
+  ): Promise<string>;
   sshKeys(): Promise<SshKey[]>;
   /** Crée une clé ed25519 dans ~/.ssh ; la phrase de passe est gardée dans le trousseau. */
   generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;

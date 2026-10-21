@@ -152,7 +152,7 @@ export function InitDialog({ open, onClose }: DialogProps<'init'>) {
 
 export function BranchDialog({ dialog, open, onClose }: DialogProps<'branch'>) {
   const t = useT();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(dialog.name ?? '');
   const [checkout, setCheckout] = useState(true);
   const error = name ? refNameError(name) : null;
   const exists = useRepos((s) =>

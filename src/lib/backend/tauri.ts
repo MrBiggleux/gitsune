@@ -142,6 +142,22 @@ export const tauriBackend: Backend = {
   remoteRepos: (accountId) => call<never>('remote_repos')({ accountId }),
   pullRequests: (path, accountId, filter = 'open') =>
     call<never>('pull_requests')({ path, accountId, filter }),
+  issues: (path, accountId, query) => call<never>('issues')({ path, accountId, query }),
+  issueDetail: (path, number, accountId) =>
+    call<never>('issue_detail')({ path, accountId, number }),
+  issueMeta: (path, accountId) => call<never>('issue_meta')({ path, accountId }),
+  createIssue: (path, issue, accountId) => call<never>('create_issue')({ path, accountId, issue }),
+  updateIssue: (path, number, update, accountId) =>
+    call<never>('update_issue')({ path, accountId, number, update }),
+  commentIssue: (path, number, body, accountId) =>
+    call<never>('comment_issue')({ path, accountId, number, body }),
+  projects: (path, accountId) => call<never>('projects')({ path, accountId }),
+  projectBoard: (path, projectId, accountId) =>
+    call<never>('project_board')({ path, accountId, projectId }),
+  moveProjectItem: (path, target, accountId) =>
+    call<void>('move_project_item')({ path, accountId, target }),
+  addToProject: (path, projectId, contentId, accountId) =>
+    call<string>('add_to_project')({ path, accountId, projectId, contentId }),
   sshKeys: () => call<never>('ssh_keys')(),
   generateSshKey: (name, comment, passphrase) =>
     call<never>('generate_ssh_key')({ name, comment, passphrase }),

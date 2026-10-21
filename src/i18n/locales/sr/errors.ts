@@ -75,6 +75,7 @@ export const errors: Messages['errors'] = {
   providerApi: 'Greška servisa {subject}.',
   timeout: '{subject} ne odgovara (isteklo vreme).',
   unsupportedProvider: 'Nije podržano za {subject}.',
+  missingScope: 'Tokenu nedostaje potrebna dozvola „{subject}”.',
   locked: 'Repozitorijum je zaključao drugi program (.lock fajl).',
   alreadyExists: 'Već postoji.',
   notFound: 'Nije pronađeno.',

@@ -1,9 +1,14 @@
-//! Hébergeurs : vérification d'un compte, liste des dépôts, pull requests et checks.
+//! Hébergeurs : vérification d'un compte, liste des dépôts, pull requests et checks,
+//! issues et projets (voir `issues.rs`).
 //! Les jetons restent côté Rust : l'interface ne les voit jamais.
 
 mod azure;
 mod github;
+mod github_issues;
 mod gitlab;
+mod issues;
+
+pub use issues::*;
 
 use gitsune_core::types::{HostedRepo, ProviderKind, UnixTime};
 use gitsune_core::{err, Error};
@@ -157,7 +162,7 @@ pub(crate) fn net_error(e: reqwest::Error) -> Error {
     }
 }
 
-fn unsupported(provider: ProviderKind) -> Error {
+pub(crate) fn unsupported(provider: ProviderKind) -> Error {
     err!(UnsupportedProvider, format!("{provider:?}").to_lowercase())
 }
 

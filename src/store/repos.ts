@@ -29,6 +29,7 @@ export type CenterView =
   | { kind: 'diff'; target: DiffTarget }
   | { kind: 'conflicts'; file: string | null }
   | { kind: 'prs' }
+  | { kind: 'issues' }
   | { kind: 'stats' };
 
 export interface RepoData {

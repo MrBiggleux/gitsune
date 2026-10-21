@@ -436,6 +436,197 @@ export interface PullRequestList {
   error: AppError | null;
 }
 
+/* ── Issues et projets (GitHub Issues, Projects v2) ────────────────────────── */
+
+export interface IssueUser {
+  login: string;
+  avatarUrl: string | null;
+}
+
+export interface IssueLabel {
+  name: string;
+  /** Couleur de l'hébergeur en hexadécimal sans `#` (donnée : affichée telle quelle). */
+  color: string;
+  description: string | null;
+}
+
+export type IssueState = 'open' | 'closed';
+export type IssueStateReason = 'completed' | 'not-planned' | 'reopened' | 'duplicate';
+
+export interface Issue {
+  /** Identifiant global (nœud GraphQL) : sert à l'ajout à un projet. */
+  id: string;
+  number: number;
+  title: string;
+  state: IssueState;
+  stateReason: IssueStateReason | null;
+  author: IssueUser | null;
+  labels: IssueLabel[];
+  assignees: IssueUser[];
+  comments: number;
+  milestone: string | null;
+  url: string;
+  createdAt: UnixTime;
+  updatedAt: UnixTime;
+  closedAt: UnixTime | null;
+}
+
+export interface IssueComment {
+  id: string;
+  author: IssueUser | null;
+  body: string;
+  url: string;
+  createdAt: UnixTime;
+}
+
+export interface LinkedPullRequest {
+  number: number;
+  title: string;
+  url: string;
+  state: 'open' | 'merged' | 'closed';
+}
+
+/** Place d'une issue dans un projet (colonne : nom de l'option « Status »). */
+export interface IssueProjectItem {
+  itemId: string;
+  projectId: string;
+  projectNumber: number;
+  projectTitle: string;
+  projectUrl: string;
+  status: string | null;
+}
+
+export interface IssueDetail {
+  issue: Issue;
+  body: string;
+  comments: IssueComment[];
+  linkedPullRequests: LinkedPullRequest[];
+  projects: IssueProjectItem[];
+  /** Projets illisibles (portée `read:project` absente…) : le reste du détail est là. */
+  projectsError: AppError | null;
+}
+
+/** Issues à lister : état, étiquettes (toutes requises), filtres « moi », texte libre. */
+export interface IssueQuery {
+  state: PrFilter;
+  labels: string[];
+  assignedToMe: boolean;
+  createdByMe: boolean;
+  search: string;
+}
+
+export interface IssueList {
+  /** L'hébergeur du remote gère les issues (GitHub) et un compte y est associé. */
+  supported: boolean;
+  hosted: HostedRepo | null;
+  accountId: string | null;
+  /** Identifiant du compte chez l'hébergeur. */
+  viewer: string | null;
+  items: Issue[];
+  /** Nombre total de résultats (la liste est limitée aux 50 plus récents). */
+  total: number;
+  error: AppError | null;
+}
+
+export interface IssueMeta {
+  labels: IssueLabel[];
+  assignees: IssueUser[];
+  viewer: string | null;
+}
+
+export interface NewIssue {
+  title: string;
+  body: string;
+  labels: string[];
+  assignees: string[];
+}
+
+/** Modification d'une issue : seuls les champs présents changent. */
+export interface IssueUpdate {
+  title?: string;
+  body?: string;
+  state?: IssueState;
+  stateReason?: IssueStateReason;
+  labels?: string[];
+  assignees?: string[];
+}
+
+export interface ProjectSummary {
+  id: string;
+  number: number;
+  title: string;
+  url: string;
+  owner: string;
+  description: string | null;
+  closed: boolean;
+  /** Projet lié au dépôt (sinon : un projet de son propriétaire). */
+  linked: boolean;
+  items: number;
+}
+
+export interface ProjectList {
+  supported: boolean;
+  hosted: HostedRepo | null;
+  accountId: string | null;
+  items: ProjectSummary[];
+  error: AppError | null;
+}
+
+export type ProjectFieldKind = 'single-select' | 'iteration' | 'other';
+
+export interface ProjectOption {
+  id: string;
+  name: string;
+  /** Couleur nommée de GitHub (`gray`, `blue`, `green`…), traduite en variable du thème. */
+  color: string | null;
+  description: string | null;
+}
+
+export interface ProjectField {
+  id: string;
+  name: string;
+  kind: ProjectFieldKind;
+  options: ProjectOption[];
+}
+
+export type ProjectItemKind = 'issue' | 'pull-request' | 'draft-issue' | 'redacted';
+
+export interface ProjectItem {
+  id: string;
+  kind: ProjectItemKind;
+  contentId: string | null;
+  number: number | null;
+  title: string;
+  url: string | null;
+  /** « open », « closed », « merged », « draft » (PR brouillon) ; `null` : brouillon d'issue. */
+  state: 'open' | 'closed' | 'merged' | 'draft' | null;
+  /** `owner/nom` du dépôt du contenu. */
+  repository: string | null;
+  labels: IssueLabel[];
+  assignees: IssueUser[];
+  /** Option du champ des colonnes ; `null` : sans statut. */
+  status: string | null;
+  iteration: string | null;
+}
+
+export interface ProjectBoard {
+  project: ProjectSummary;
+  /** Champ des colonnes : « Status », sinon le premier champ à choix unique. */
+  statusField: ProjectField | null;
+  fields: ProjectField[];
+  items: ProjectItem[];
+  /** Le projet a plus d'éléments que ceux chargés (500). */
+  truncated: boolean;
+}
+
+/** Déplacement d'un élément vers une option d'un champ à choix unique (`null` : aucune). */
+export interface ProjectItemMove {
+  projectId: string;
+  itemId: string;
+  fieldId: string;
+  optionId: string | null;
+}
+
 export interface SshKey {
   path: string;
   publicKey: string;

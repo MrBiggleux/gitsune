@@ -10,7 +10,8 @@ export type Dialog =
   | { kind: 'init' }
   | { kind: 'accounts'; accountId?: string; tab?: 'accounts' | 'ssh' }
   | { kind: 'settings' }
-  | { kind: 'branch'; path: string; from: string; fromLabel: string }
+  /** `name` : nom proposé (branche pour une issue). */
+  | { kind: 'branch'; path: string; from: string; fromLabel: string; name?: string }
   | { kind: 'rename-branch'; path: string; branch: string }
   | { kind: 'tag'; path: string; target: string }
   | { kind: 'stash'; path: string }
@@ -22,7 +23,9 @@ export type Dialog =
   | { kind: 'label'; id?: string; assignTo?: string }
   | { kind: 'repo-settings'; path: string; section?: RepoSettingsSection }
   /** Règles à ajouter au .gitignore (motif personnalisé), avec aperçu. */
-  | { kind: 'gitignore'; path: string; initial?: string };
+  | { kind: 'gitignore'; path: string; initial?: string }
+  /** Nouvelle issue chez l'hébergeur du dépôt (GitHub). */
+  | { kind: 'new-issue'; path: string };
 
 /** Demande de confirmation, affichée par-dessus le dialogue éventuellement ouvert. */
 export interface Confirmation {

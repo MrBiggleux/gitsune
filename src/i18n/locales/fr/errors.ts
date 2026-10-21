@@ -86,6 +86,7 @@ export const errors = {
   providerApi: 'Erreur de l’hébergeur {subject}.',
   timeout: '{subject} ne répond pas (délai dépassé).',
   unsupportedProvider: 'Fonction non prise en charge pour {subject}.',
+  missingScope: 'Le jeton n’a pas la portée « {subject} » requise.',
   // Génériques
   locked: 'Le dépôt est verrouillé par un autre programme (fichier .lock).',
   alreadyExists: 'Existe déjà.',

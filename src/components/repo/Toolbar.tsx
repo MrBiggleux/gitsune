@@ -5,6 +5,7 @@ import {
   ArchiveRestore,
   ChartColumnBig,
   ChevronDown,
+  CircleDot,
   FolderCog,
   FolderOpen,
   GitBranchPlus,
@@ -18,6 +19,7 @@ import type { ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
+import { useRepoIssues } from '../../store/issues';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
@@ -41,11 +43,13 @@ export function Toolbar({
   const repo = useRepo(path);
   const open = useUi((s) => s.open);
   const pullRebase = useSettings((s) => s.pullRebase);
+  const openIssues = useRepoIssues(path).open;
   const info = repo?.info;
   if (!info) return null;
   const head = info.head;
   const hasRemote = info.remotes.length > 0;
   const prsSupported = info.remotes.some((r) => r.hosted && r.hosted.provider !== 'generic');
+  const issuesSupported = info.remotes.some((r) => r.hosted?.provider === 'github');
   const stashCount = repo.stashes.length;
   const view = repo.view.kind;
 
@@ -236,6 +240,21 @@ export function Toolbar({
               useRepos
                 .getState()
                 .setView(path, view === 'prs' ? { kind: 'graph' } : { kind: 'prs' })
+            }
+          />
+        )}
+        {issuesSupported && (
+          <ToolButton
+            icon={<CircleDot size={17} />}
+            label={t('issues.title')}
+            title={t('issues.toolbarTitle')}
+            active={view === 'issues'}
+            count={openIssues?.supported ? openIssues.total : 0}
+            neutralCount
+            onClick={() =>
+              useRepos
+                .getState()
+                .setView(path, view === 'issues' ? { kind: 'graph' } : { kind: 'issues' })
             }
           />
         )}

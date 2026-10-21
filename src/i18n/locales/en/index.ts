@@ -15,6 +15,7 @@ import { spell } from './spell';
 import { stats } from './stats';
 import { hooks } from './hooks';
 import { labels } from './labels';
+import { issues } from './issues';
 
 export const en: Messages = {
   common,
@@ -33,4 +34,5 @@ export const en: Messages = {
   stats,
   hooks,
   labels,
+  issues,
 };

@@ -17,7 +17,10 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::accounts::{Account, AccountCheck, AccountInput, AccountStore};
 use crate::credentials::AppCredentials;
-use crate::providers::{self, PullRequestList, RemoteRepo};
+use crate::providers::{
+    self, Issue, IssueComment, IssueDetail, IssueList, IssueMeta, IssueQuery, IssueUpdate,
+    NewIssue, ProjectBoard, ProjectItemMove, ProjectList, PullRequestList, RemoteRepo,
+};
 use crate::watch::Watchers;
 
 pub const PROGRESS: &str = "gitsune://progress";
@@ -1054,6 +1057,225 @@ pub async fn pull_requests(
         Err(e) => out.error = Some(e),
     }
     Ok(out)
+}
+
+/* ── Issues et projets ────────────────────────────────────────────────────── */
+
+/// Hébergeur du remote principal (`origin`, sinon le premier hébergé) et compte retenu
+/// (choisi, sinon résolu d'après l'URL). Compte `None` : hébergeur sans issues, ou aucun
+/// compte pour cet hôte.
+async fn issue_target(
+    state: &AppState,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<(Option<HostedRepo>, Option<Account>)> {
+    let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
+    let Some(remote) = remotes
+        .iter()
+        .find(|r| r.name == "origin" && r.hosted.is_some())
+        .or_else(|| remotes.iter().find(|r| r.hosted.is_some()))
+    else {
+        return Ok((None, None));
+    };
+    let hosted = remote.hosted.clone();
+    if !hosted
+        .as_ref()
+        .is_some_and(|h| providers::supports_issues(h.provider))
+    {
+        return Ok((hosted, None));
+    }
+    let account = credentials(state, account_id).account(&remote.url);
+    Ok((hosted, account))
+}
+
+/// Hébergeur, compte et jeton pour une opération (erreur si l'un manque).
+async fn issue_session(
+    state: &AppState,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<(HostedRepo, Account, String)> {
+    let (hosted, account) = issue_target(state, path, account_id).await?;
+    let hosted = hosted.ok_or_else(|| err!(NoRemote))?;
+    let account = match account {
+        Some(account) => account,
+        None if providers::supports_issues(hosted.provider) => {
+            return Err(err!(AccountNotFound, hosted.host.clone()))
+        }
+        None => return Err(providers::unsupported(hosted.provider)),
+    };
+    let (account, token) = account_and_token(state, &account.id).await?;
+    Ok((hosted, account, token))
+}
+
+/// Issues du dépôt ; `supported` faux sans hébergeur compatible ni compte.
+#[tauri::command]
+pub async fn issues(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    query: Option<IssueQuery>,
+) -> CmdResult<IssueList> {
+    let (hosted, account) = issue_target(&state, path, account_id).await?;
+    let mut out = IssueList {
+        hosted: hosted.clone(),
+        ..Default::default()
+    };
+    let (Some(hosted), Some(account)) = (hosted, account) else {
+        return Ok(out);
+    };
+    out.supported = true;
+    out.account_id = Some(account.id.clone());
+    let result = match account_and_token(&state, &account.id).await {
+        Ok((account, token)) => {
+            let query = query.unwrap_or_default();
+            providers::issues(&state.http, &account, &token, &hosted, &query).await
+        }
+        Err(e) => Err(e),
+    };
+    match result {
+        Ok((items, total, viewer)) => {
+            out.items = items;
+            out.total = total;
+            out.viewer = viewer;
+        }
+        Err(e) => out.error = Some(e),
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn issue_detail(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    number: u64,
+) -> CmdResult<IssueDetail> {
+    let (hosted, account, token) = issue_session(&state, path, account_id).await?;
+    providers::issue_detail(&state.http, &account, &token, &hosted, number).await
+}
+
+/// Étiquettes du dépôt et personnes assignables (sélecteurs).
+#[tauri::command]
+pub async fn issue_meta(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<IssueMeta> {
+    let (hosted, account, token) = issue_session(&state, path, account_id).await?;
+    providers::issue_meta(&state.http, &account, &token, &hosted).await
+}
+
+#[tauri::command]
+pub async fn create_issue(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    issue: NewIssue,
+) -> CmdResult<Issue> {
+    if issue.title.trim().is_empty() {
+        return Err(err!(NameRequired));
+    }
+    let (hosted, account, token) = issue_session(&state, path, account_id).await?;
+    providers::create_issue(&state.http, &account, &token, &hosted, &issue).await
+}
+
+#[tauri::command]
+pub async fn update_issue(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    number: u64,
+    update: IssueUpdate,
+) -> CmdResult<Issue> {
+    let (hosted, account, token) = issue_session(&state, path, account_id).await?;
+    providers::update_issue(&state.http, &account, &token, &hosted, number, &update).await
+}
+
+#[tauri::command]
+pub async fn comment_issue(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    number: u64,
+    body: String,
+) -> CmdResult<IssueComment> {
+    if body.trim().is_empty() {
+        return Err(err!(EmptyMessage));
+    }
+    let (hosted, account, token) = issue_session(&state, path, account_id).await?;
+    providers::comment_issue(&state.http, &account, &token, &hosted, number, &body).await
+}
+
+/// Projets liés au dépôt et ceux de son propriétaire.
+#[tauri::command]
+pub async fn projects(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<ProjectList> {
+    let (hosted, account) = issue_target(&state, path, account_id).await?;
+    let mut out = ProjectList {
+        hosted: hosted.clone(),
+        ..Default::default()
+    };
+    let (Some(hosted), Some(account)) = (hosted, account) else {
+        return Ok(out);
+    };
+    out.supported = true;
+    out.account_id = Some(account.id.clone());
+    let result = match account_and_token(&state, &account.id).await {
+        Ok((account, token)) => providers::projects(&state.http, &account, &token, &hosted).await,
+        Err(e) => Err(e),
+    };
+    match result {
+        Ok(items) => out.items = items,
+        Err(e) => out.error = Some(e),
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn project_board(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    project_id: String,
+) -> CmdResult<ProjectBoard> {
+    let (hosted, account, token) = issue_session(&state, path, account_id).await?;
+    providers::project_board(&state.http, &account, &token, &hosted, &project_id).await
+}
+
+/// Change la colonne (option du champ « Status ») d'un élément de projet.
+#[tauri::command]
+pub async fn move_project_item(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    target: ProjectItemMove,
+) -> CmdResult<()> {
+    let (hosted, account, token) = issue_session(&state, path, account_id).await?;
+    providers::move_project_item(&state.http, &account, &token, &hosted, &target).await
+}
+
+/// Ajoute une issue à un projet ; renvoie l'identifiant de l'élément créé.
+#[tauri::command]
+pub async fn add_to_project(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    project_id: String,
+    content_id: String,
+) -> CmdResult<String> {
+    let (hosted, account, token) = issue_session(&state, path, account_id).await?;
+    providers::add_to_project(
+        &state.http,
+        &account,
+        &token,
+        &hosted,
+        &project_id,
+        &content_id,
+    )
+    .await
 }
 
 #[tauri::command]

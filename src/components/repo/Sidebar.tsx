@@ -10,6 +10,7 @@ import {
   Folder,
   GitBranch,
   GitPullRequest,
+  CircleDot,
   Monitor,
   Plus,
   Search,
@@ -22,7 +23,9 @@ import { git } from '../../lib/actions';
 import { groupStacks } from '../../lib/prStacks';
 import { sortTags, type TagSort } from '../../lib/refSort';
 import type { RefInfo, StashInfo } from '../../lib/types';
+import { useIssues, useRepoIssues } from '../../store/issues';
 import { useRepo, useRepos } from '../../store/repos';
+import { issueMenu } from './issueTools';
 import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
 import { openMenu, openMenuBelow } from '../Menu';
@@ -68,6 +71,7 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
   const repo = useRepo(path);
   const [filter, setFilter] = useState('');
   const prGroups = useMemo(() => groupStacks(repo?.prs?.items ?? []), [repo?.prs]);
+  const openIssues = useRepoIssues(path).open;
   const refs = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return (repo?.refs ?? []).filter((r) => !q || r.shorthand.toLowerCase().includes(q));
@@ -194,6 +198,39 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
                 <span className={`pr-dot ${pr.review}`} />
                 <span className="side-label">
                   <span className="faint">#{pr.number}</span> {pr.title}
+                </span>
+              </button>
+            ))}
+          </Section>
+        )}
+
+        {openIssues?.supported && openIssues.items.length > 0 && (
+          <Section
+            id="issues"
+            title={t('issues.sidebar')}
+            icon={<CircleDot size={14} />}
+            count={openIssues.total}
+            forced={false}
+          >
+            {openIssues.items.slice(0, 10).map((issue) => (
+              <button
+                key={issue.number}
+                type="button"
+                className="side-item"
+                style={{ paddingLeft: 26 }}
+                title={issue.title}
+                onClick={() => {
+                  const issues = useIssues.getState();
+                  issues.patch(path, { tab: 'issues' });
+                  issues.select(path, issue.number);
+                  useRepos.getState().setView(path, { kind: 'issues' });
+                  onNavigate?.();
+                }}
+                onContextMenu={(e) => issueMenu(e, path, issue, t)}
+              >
+                <span className="issue-dot" />
+                <span className="side-label">
+                  <span className="faint">#{issue.number}</span> {issue.title}
                 </span>
               </button>
             ))}

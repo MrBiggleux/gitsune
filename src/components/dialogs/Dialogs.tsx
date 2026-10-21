@@ -9,6 +9,7 @@ import { SettingsDialog } from './SettingsDialog';
 import { SubmoduleDialog } from './SubmoduleDialog';
 import { GitignoreDialog } from './GitignoreDialog';
 import { RepoSettingsDialog } from './RepoSettingsDialog';
+import { NewIssueDialog } from './NewIssueDialog';
 import {
   BranchDialog,
   ConfirmDialog,
@@ -104,5 +105,7 @@ function MainDialog() {
       return <FlowDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'lfs':
       return <LfsDialog key={key} dialog={shown} open={open} onClose={close} />;
+    case 'new-issue':
+      return <NewIssueDialog key={key} dialog={shown} open={open} onClose={close} />;
   }
 }

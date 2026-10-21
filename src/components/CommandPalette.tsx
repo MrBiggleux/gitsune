@@ -4,6 +4,9 @@ import {
   ArrowDownToLine,
   ChartColumnBig,
   ArrowUpFromLine,
+  CircleDot,
+  KanbanSquare,
+  Plus,
   Download,
   FolderCog,
   FolderGit2,
@@ -38,6 +41,7 @@ import { repoName, sortRecent, useRecent } from '../store/recent';
 import { useWorkspaces, workspaceRepos } from '../store/workspaces';
 import { ALL_BRANCHES, scopeOf } from '../store/graphScope';
 import { requestTogglePanel } from '../store/layout';
+import { useIssues } from '../store/issues';
 import { useRepos } from '../store/repos';
 import { useSettings } from '../store/settings';
 import { useTabs } from '../store/tabs';
@@ -335,6 +339,30 @@ function useCommands(close: () => void): Command[] {
         icon: <GitPullRequest size={15} />,
         run: act(() => useRepos.getState().setView(p, { kind: 'prs' })),
       });
+      if (repo.info.remotes.some((r) => r.hosted?.provider === 'github')) {
+        const openIssues = (tab: 'issues' | 'projects') => () => {
+          useIssues.getState().patch(p, { tab });
+          useRepos.getState().setView(p, { kind: 'issues' });
+        };
+        add({
+          id: 'issues',
+          label: label('issues.palette'),
+          icon: <CircleDot size={15} />,
+          run: act(openIssues('issues')),
+        });
+        add({
+          id: 'projects',
+          label: label('issues.paletteProjects'),
+          icon: <KanbanSquare size={15} />,
+          run: act(openIssues('projects')),
+        });
+        add({
+          id: 'new-issue',
+          label: label('issues.paletteNew'),
+          icon: <Plus size={15} />,
+          run: act(() => ui.open({ kind: 'new-issue', path: p })),
+        });
+      }
       add({
         id: 'stats',
         label: label('stats.title'),

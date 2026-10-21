@@ -22,6 +22,8 @@ import type {
   FlowKind,
   Identity,
   Hunk,
+  Issue,
+  ProjectSummary,
   MergeOutcome,
   ProgressEvent,
   RebaseOutcome,
@@ -35,6 +37,19 @@ import type {
 } from '../types';
 import { DEFAULT_DIFF_OPTIONS } from '../types';
 import { coveredHunks, rehunk } from './demoHunks';
+import {
+  addDemoItem,
+  commentDemoIssue,
+  createDemoIssue,
+  demoAssignees,
+  demoIssueDetail,
+  demoIssueStore,
+  demoLabels,
+  demoProjectBoard,
+  listDemoIssues,
+  moveDemoItem,
+  updateDemoIssue,
+} from './demoIssues';
 import { fakeCommitId, initialSubmodules } from './demoSubmodules';
 import type { Backend } from './index';
 import {
@@ -664,6 +679,31 @@ function accountFor(hostedHost: string, accountId?: string) {
     null
   );
 }
+
+/**
+ * Issues (démo) : hébergeur GitHub du remote principal et compte retenu, comme le moteur.
+ * `account` nul : pas de compte pour cet hôte (l'interface propose d'en ajouter un).
+ */
+function issueTarget(path: string, accountId?: string) {
+  const repo = repoAt(path);
+  const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
+  const hosted = remote ? parseHosted(remote.url) : null;
+  const account = hosted?.provider === 'github' ? accountFor(hosted.host, accountId) : null;
+  return { hosted, account };
+}
+
+/** Issues (démo) : compte et données, ou erreur structurée comme le moteur. */
+function issueSession(path: string, accountId?: string) {
+  const { hosted, account } = issueTarget(path, accountId);
+  if (!hosted) return fail('noRemote');
+  if (hosted.provider !== 'github') return fail('unsupportedProvider', hosted.provider);
+  if (!account) return fail('accountNotFound', hosted.host);
+  if (!account.hasToken) return fail('missingToken', account.label);
+  return { hosted, account, store: demoIssueStore(hosted) };
+}
+
+/** Démo : le compte « Travail » n'a pas la portée des projets (montre l'erreur dédiée). */
+const lacksProjectScope = (accountId: string) => accountId === 'acc-travail';
 
 /* ── Git Flow ──────────────────────────────────────────────────────────────── */
 
@@ -1853,6 +1893,105 @@ export const demoBackend: Backend = {
     const closed = closedFrom(open);
     const items = filter === 'open' ? open : filter === 'closed' ? closed : [...open, ...closed];
     return copy({ supported: true, hosted, accountId: account.id, items, error: null });
+  },
+  async issues(path, accountId, query) {
+    await sleep(300 + Math.floor(runtimeRng() * 400));
+    const { hosted, account } = issueTarget(path, accountId);
+    const list = {
+      supported: false,
+      hosted,
+      accountId: null as string | null,
+      viewer: null as string | null,
+      items: [] as Issue[],
+      total: 0,
+      error: null as AppError | null,
+    };
+    if (!hosted || !account) return copy(list);
+    list.supported = true;
+    list.accountId = account.id;
+    if (!account.hasToken)
+      return copy({ ...list, error: { code: 'missingToken', subject: account.label } });
+    const store = demoIssueStore(hosted);
+    const items = listDemoIssues(
+      store,
+      query ?? { state: 'open', labels: [], assignedToMe: false, createdByMe: false, search: '' },
+      account.username,
+    );
+    return copy({ ...list, viewer: account.username, items, total: items.length });
+  },
+  async issueDetail(path, number, accountId) {
+    await sleep(250 + Math.floor(runtimeRng() * 300));
+    const { store, account } = issueSession(path, accountId);
+    const detail = demoIssueDetail(store, number) ?? fail('providerNotFound', 'github.com');
+    if (lacksProjectScope(account.id)) {
+      detail.projects = [];
+      detail.projectsError = { code: 'missingScope', subject: 'read:project' };
+    }
+    return copy(detail);
+  },
+  async issueMeta(path, accountId) {
+    await read();
+    const { account } = issueSession(path, accountId);
+    return copy({ labels: demoLabels(), assignees: demoAssignees(), viewer: account.username });
+  },
+  async createIssue(path, issue, accountId) {
+    await sleep(500);
+    const { store, account } = issueSession(path, accountId);
+    if (!issue.title.trim()) fail('nameRequired');
+    return copy(createDemoIssue(store, issue, account.username));
+  },
+  async updateIssue(path, number, update, accountId) {
+    await write();
+    const { store } = issueSession(path, accountId);
+    return copy(updateDemoIssue(store, number, update) ?? fail('providerNotFound', 'github.com'));
+  },
+  async commentIssue(path, number, body, accountId) {
+    await write();
+    const { store, account } = issueSession(path, accountId);
+    if (!body.trim()) fail('emptyMessage');
+    return copy(
+      commentDemoIssue(store, number, body, account.username) ??
+        fail('providerNotFound', 'github.com'),
+    );
+  },
+  async projects(path, accountId) {
+    await sleep(300 + Math.floor(runtimeRng() * 300));
+    const { hosted, account } = issueTarget(path, accountId);
+    const list = {
+      supported: false,
+      hosted,
+      accountId: null as string | null,
+      items: [] as ProjectSummary[],
+      error: null as AppError | null,
+    };
+    if (!hosted || !account) return copy(list);
+    list.supported = true;
+    list.accountId = account.id;
+    if (lacksProjectScope(account.id)) {
+      return copy({ ...list, error: { code: 'missingScope', subject: 'read:project' } });
+    }
+    const items = demoIssueStore(hosted).projects.map((p) => ({
+      ...p.summary,
+      items: p.items.length,
+    }));
+    return copy({ ...list, items });
+  },
+  async projectBoard(path, projectId, accountId) {
+    await sleep(300 + Math.floor(runtimeRng() * 300));
+    const { store } = issueSession(path, accountId);
+    return copy(demoProjectBoard(store, projectId) ?? fail('providerNotFound', 'github.com'));
+  },
+  async moveProjectItem(path, target, accountId) {
+    await write();
+    const { store, account } = issueSession(path, accountId);
+    if (lacksProjectScope(account.id)) fail('missingScope', 'project');
+    if (!moveDemoItem(store, target)) fail('providerNotFound', 'github.com');
+  },
+  async addToProject(path, projectId, contentId, accountId) {
+    await write();
+    const { store, account } = issueSession(path, accountId);
+    if (lacksProjectScope(account.id)) fail('missingScope', 'project');
+    return addDemoItem(store, projectId, contentId) ?? fail('providerNotFound', 'github.com');
   },
   async sshKeys() {
     await read();

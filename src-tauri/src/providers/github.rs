@@ -11,7 +11,7 @@ use super::{
 };
 use crate::accounts::{Account, AccountCheck};
 
-fn api(account: &Account) -> String {
+pub(super) fn api(account: &Account) -> String {
     if account.host == "github.com" {
         "https://api.github.com".into()
     } else {
@@ -19,7 +19,7 @@ fn api(account: &Account) -> String {
     }
 }
 
-fn graphql(account: &Account) -> String {
+pub(super) fn graphql(account: &Account) -> String {
     if account.host == "github.com" {
         "https://api.github.com/graphql".into()
     } else {
@@ -27,7 +27,7 @@ fn graphql(account: &Account) -> String {
     }
 }
 
-async fn get(client: &reqwest::Client, url: &str, token: &str) -> Result<Value, Error> {
+pub(super) async fn get(client: &reqwest::Client, url: &str, token: &str) -> Result<Value, Error> {
     let response = client
         .get(url)
         .bearer_auth(token)

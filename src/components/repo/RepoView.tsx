@@ -30,6 +30,8 @@ import { DiffView } from './DiffView';
 import { OperationBanner } from './OperationBanner';
 import { HooksBanner } from './HooksBanner';
 import { PullRequests } from './PullRequests';
+import { IssuesView } from './Issues';
+import { useIssues } from '../../store/issues';
 import { Sidebar } from './Sidebar';
 import { Toolbar } from './Toolbar';
 
@@ -121,6 +123,10 @@ export function RepoView({ path }: { path: string }) {
         ) {
           void useRepos.getState().loadPullRequests(path, repoAccount(path));
         }
+        // Issues ouvertes (GitHub) : compteur de la barre d'outils, barre latérale.
+        if (r?.info?.remotes.some((remote) => remote.hosted?.provider === 'github')) {
+          void useIssues.getState().loadOpen(path);
+        }
       });
     } else {
       // Retour sur un onglet : il a pu changer en arrière-plan (fetch, autre outil).
@@ -207,6 +213,7 @@ export function RepoView({ path }: { path: string }) {
                 if (tab) tabs.close(tab.id);
                 useRecent.getState().remove(path);
                 useRepos.getState().forget(path);
+                useIssues.getState().forget(path);
               }}
             >
               {t('repo.view.closeAndForget')}
@@ -225,6 +232,8 @@ export function RepoView({ path }: { path: string }) {
       <ConflictView path={path} initialFile={view.file} />
     ) : view.kind === 'prs' ? (
       <PullRequests path={path} />
+    ) : view.kind === 'issues' ? (
+      <IssuesView path={path} />
     ) : view.kind === 'stats' ? (
       <RepoStatsView path={path} />
     ) : (
