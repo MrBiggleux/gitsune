@@ -8,6 +8,7 @@
  * erreur.
  */
 import type {
+  GlobalHooksInfo,
   IgnoreTarget,
   HookFolder,
   Account,
@@ -676,12 +677,33 @@ function flowBase(flow: FlowConfig, kind: FlowKind) {
 
 const demoHooks = new Map<
   string,
-  { hooksPath: string | null; gitDir: string[]; disabled: string[] }
+  { hooksPath: string | null; gitDir: string[]; disabled: string[]; useGlobal: boolean }
 >();
+
+/** Hooks globaux de la démo : dossier inventé, deux hooks. */
+const demoGlobal = {
+  dir: null as string | null,
+  hooks: ['commit-msg', 'post-checkout'],
+  disabled: [] as string[],
+};
+const globalInfo = (): GlobalHooksInfo => ({
+  dir: demoGlobal.dir,
+  hooks: demoGlobal.dir
+    ? demoGlobal.hooks.map((name) => ({
+        name,
+        path: `${demoGlobal.dir}/${name}`,
+        executable: true,
+        source: 'global' as const,
+        enabled: !demoGlobal.disabled.includes(name),
+        overridesGlobal: false,
+      }))
+    : [],
+});
 
 const hooksOf = (path: string) => {
   let state = demoHooks.get(path);
-  if (!state) demoHooks.set(path, (state = { hooksPath: null, gitDir: [], disabled: [] }));
+  if (!state)
+    demoHooks.set(path, (state = { hooksPath: null, gitDir: [], disabled: [], useGlobal: true }));
   return state;
 };
 
@@ -1016,18 +1038,53 @@ export const demoBackend: Backend = {
         : `${path}/${state.hooksPath}`
       : `${path}/.git/hooks`;
     const names = state.hooksPath ? (folder?.hooks ?? []) : state.gitDir;
+    const globals = state.useGlobal ? globalInfo().hooks.filter((h) => h.enabled) : [];
+    const own = names.map((name) => ({
+      name,
+      path: `${dir}/${name}`,
+      executable: true,
+      source: state.hooksPath ? ('hooks-path' as const) : ('git-dir' as const),
+      enabled: !state.disabled.includes(name),
+      overridesGlobal: globals.some((g) => g.name === name),
+    }));
+    const inherited = globals
+      .filter((g) => !names.includes(g.name))
+      .map((g) => ({ ...g, enabled: !state.disabled.includes(g.name) }));
     return {
       hooksPath: state.hooksPath,
       activeDir: dir,
-      installed: names.map((name) => ({
-        name,
-        path: `${dir}/${name}`,
-        executable: true,
-        source: state.hooksPath ? ('hooks-path' as const) : ('git-dir' as const),
-        enabled: !state.disabled.includes(name),
-      })),
+      installed: [...own, ...inherited].sort((a, b) => a.name.localeCompare(b.name)),
       candidates: providedHooks(path),
+      globalDir: demoGlobal.dir,
+      useGlobal: state.useGlobal,
     };
+  },
+  async trustRepository() {
+    await write();
+  },
+  async globalHooksInfo() {
+    await read();
+    return globalInfo();
+  },
+  async setGlobalHooksDir(dir) {
+    await write();
+    demoGlobal.dir = dir;
+    return globalInfo();
+  },
+  async defaultGlobalHooksDir() {
+    await write();
+    demoGlobal.dir = '/home/demo/.config/gitsune/hooks';
+    return globalInfo();
+  },
+  async setGlobalHookEnabled(name, enabled) {
+    await write();
+    demoGlobal.disabled = demoGlobal.disabled.filter((h) => h !== name);
+    if (!enabled) demoGlobal.disabled.push(name);
+    return globalInfo();
+  },
+  async setUseGlobalHooks(path, enabled) {
+    await write();
+    hooksOf(path).useGlobal = enabled;
   },
   async linkHooks(path, folder) {
     await write();

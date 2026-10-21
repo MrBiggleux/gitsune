@@ -64,4 +64,20 @@ export const hooks = {
   unusedBadge: 'non lancé par Gitsune',
   unusedHint:
     'Ce hook concerne une opération que Gitsune ne fait pas (git am, gc, côté serveur…) : seul git en ligne de commande peut le lancer.',
+  useGlobal: 'Utiliser les hooks globaux',
+  globalBadge: 'global',
+  globalHint: 'Hook global de Gitsune (Réglages → Hooks), appliqué à ce dépôt.',
+  overridesBadge: 'remplace le global',
+  overridesHint: 'Ce hook du dépôt est lancé à la place du hook global du même nom.',
+  globalIntro:
+    'Hooks appliqués à tous les dépôts dans Gitsune. Un hook du même nom dans un dépôt le remplace ; chaque dépôt peut aussi désactiver un hook ou ignorer les hooks globaux (paramètres du dépôt).',
+  globalNone: 'Aucun dossier de hooks globaux',
+  globalPick: 'Choisir un dossier…',
+  globalCreate: 'Créer le dossier par défaut',
+  globalOpen: 'Ouvrir le dossier',
+  globalClear: 'Ne plus utiliser de hooks globaux',
+  globalList: 'Hooks du dossier',
+  globalEmpty: 'Aucun hook dans ce dossier : ajoutez-y des scripts nommés pre-commit, commit-msg…',
+  globalCliNote:
+    'Ces hooks ne s’appliquent qu’aux opérations faites dans Gitsune : git en ligne de commande ne les connaît pas.',
 };

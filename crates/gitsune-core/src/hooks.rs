@@ -11,7 +11,9 @@ use git2::Repository;
 
 use crate::lfs::GitRuntime;
 use crate::repo::{self, open};
-use crate::types::{HookEntry, HookFolder, HookSource, HooksInfo, PushOptions};
+use crate::types::{
+    GlobalHooks, GlobalHooksInfo, HookEntry, HookFolder, HookSource, HooksInfo, PushOptions,
+};
 use crate::Result;
 
 /// Hooks reconnus par Git (côté client et serveur).
@@ -176,7 +178,7 @@ fn candidates(repo: &Repository) -> Vec<HookFolder> {
     out
 }
 
-pub fn hooks_info(path: &str) -> Result<HooksInfo> {
+pub fn hooks_info(path: &str, global: &GlobalHooks) -> Result<HooksInfo> {
     let repo = open(path)?;
     let raw = hooks_path(&repo);
     let dir = active_dir(&repo);
@@ -186,25 +188,123 @@ pub fn hooks_info(path: &str) -> Result<HooksInfo> {
         HookSource::GitDir
     };
     let disabled = disabled_hooks(&repo);
-    let installed = hooks_in(&dir)
-        .into_iter()
+    let use_global = uses_global(&repo);
+    let global_dir = global.dir.as_deref().map(PathBuf::from);
+    let global_names: Vec<String> = match (&global_dir, use_global) {
+        (Some(g), true) => hooks_in(g)
+            .into_iter()
+            .filter(|n| !global.disabled.contains(n))
+            .collect(),
+        _ => Vec::new(),
+    };
+    let own = hooks_in(&dir);
+    let mut installed: Vec<HookEntry> = own
+        .iter()
         .map(|name| {
-            let file = dir.join(&name);
+            let file = dir.join(name);
             HookEntry {
                 executable: is_executable(&file),
                 path: file.to_string_lossy().into_owned(),
-                enabled: !disabled.contains(&name),
-                name,
+                enabled: !disabled.contains(name),
+                overrides_global: global_names.contains(name),
+                name: name.clone(),
                 source,
             }
         })
         .collect();
+    if let Some(g) = &global_dir {
+        for name in global_names.iter().filter(|n| !own.contains(n)) {
+            let file = g.join(name);
+            installed.push(HookEntry {
+                executable: is_executable(&file),
+                path: file.to_string_lossy().into_owned(),
+                enabled: !disabled.contains(name),
+                overrides_global: false,
+                name: name.clone(),
+                source: HookSource::Global,
+            });
+        }
+    }
+    installed.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(HooksInfo {
         hooks_path: raw,
         active_dir: dir.to_string_lossy().into_owned(),
         installed,
         candidates: candidates(&repo),
+        global_dir: global.dir.clone(),
+        use_global,
     })
+}
+
+/// Hooks du dossier global (tous, activés ou non).
+pub fn global_hooks_info(global: &GlobalHooks) -> GlobalHooksInfo {
+    let hooks = global
+        .dir
+        .as_deref()
+        .map(|dir| {
+            let dir = PathBuf::from(dir);
+            hooks_in(&dir)
+                .into_iter()
+                .map(|name| {
+                    let file = dir.join(&name);
+                    HookEntry {
+                        executable: is_executable(&file),
+                        path: file.to_string_lossy().into_owned(),
+                        enabled: !global.disabled.contains(&name),
+                        overrides_global: false,
+                        name,
+                        source: HookSource::Global,
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    GlobalHooksInfo {
+        dir: global.dir.clone(),
+        hooks,
+    }
+}
+
+/// Clé locale : le dépôt utilise-t-il les hooks globaux de Gitsune (vrai par défaut) ?
+const USE_GLOBAL_KEY: &str = "gitsune.globalHooks";
+
+fn uses_global(repo: &Repository) -> bool {
+    repo.config()
+        .ok()
+        .and_then(|c| c.get_bool(USE_GLOBAL_KEY).ok())
+        .unwrap_or(true)
+}
+
+/// Le dépôt utilise (ou non) les hooks globaux de Gitsune.
+pub fn set_use_global_hooks(path: &str, enabled: bool) -> Result<()> {
+    let repo = open(path)?;
+    let mut config = repo.config()?.open_level(git2::ConfigLevel::Local)?;
+    if enabled {
+        // Valeur par défaut : la clé est retirée.
+        let _ = config.remove(USE_GLOBAL_KEY);
+    } else {
+        config.set_bool(USE_GLOBAL_KEY, false)?;
+    }
+    Ok(())
+}
+
+/// Fichier du hook `name` pour ce dépôt : désactivé → aucun ; sinon celui du dépôt
+/// (`.git/hooks` ou `core.hooksPath`), sinon le hook global (s'il s'applique).
+pub fn hook_file(repo: &Repository, name: &str) -> Option<PathBuf> {
+    if disabled_hooks(repo).iter().any(|n| n == name) {
+        return None;
+    }
+    let own = active_dir(repo).join(name);
+    if own.is_file() && is_executable(&own) {
+        return Some(own);
+    }
+    let ctx = context()?;
+    let dir = ctx.global.dir.as_deref()?;
+    if ctx.global.disabled.iter().any(|n| n == name) || !uses_global(repo) {
+        return None;
+    }
+    let file = Path::new(dir).join(name);
+    (file.is_file() && is_executable(&file)).then_some(file)
 }
 
 /// Clé de configuration locale des hooks désactivés dans Gitsune (une valeur par hook).
@@ -381,10 +481,9 @@ pub fn run_hook_with_input(
     args: &[&str],
     input: Option<&str>,
 ) -> Result<HookRun> {
-    let file = active_dir(repo).join(name);
-    if !file.is_file() || !is_executable(&file) || disabled_hooks(repo).iter().any(|n| n == name) {
+    let Some(file) = hook_file(repo, name) else {
         return Ok(HookRun::Missing);
-    }
+    };
     let Some(sh) = shell(runtime) else {
         return Ok(HookRun::NoShell);
     };
@@ -464,6 +563,8 @@ pub struct HookContext {
     /// Faux : comme `--no-verify`, les hooks qui peuvent refuser (`pre-commit`,
     /// `commit-msg`, `pre-merge-commit`, `pre-rebase`, `pre-push`) sont sautés.
     pub verify: bool,
+    /// Hooks globaux de Gitsune.
+    pub global: GlobalHooks,
 }
 
 thread_local! {
@@ -594,10 +695,12 @@ pub fn commit_with_hooks(
     verify: bool,
     runtime: &GitRuntime,
 ) -> Result<String> {
+    let global = context().map(|c| c.global).unwrap_or_default();
     with_hooks(
         HookContext {
             runtime: runtime.clone(),
             verify,
+            global,
         },
         || {
             let repo = open(path)?;
@@ -663,4 +766,92 @@ pub fn run_pre_push(path: &str, options: &PushOptions, runtime: &GitRuntime) -> 
         &[&plan.remote_name, &url],
         Some(&input),
     )
+}
+
+/* ── reference-transaction ─────────────────────────────────────────────── */
+
+/// Références (directes) du dépôt, et HEAD s'il est détaché.
+fn ref_snapshot(repo: &Repository) -> std::collections::BTreeMap<String, git2::Oid> {
+    let mut refs = std::collections::BTreeMap::new();
+    if let Ok(iter) = repo.references() {
+        for reference in iter.flatten() {
+            if let (Ok(name), Some(id)) = (reference.name(), reference.target()) {
+                refs.insert(name.to_string(), id);
+            }
+        }
+    }
+    if repo.head_detached().unwrap_or(false) {
+        if let Some(id) = head_id(repo) {
+            refs.insert("HEAD".into(), id);
+        }
+    }
+    refs
+}
+
+/// Opération qui modifie des références, encadrée par le hook `reference-transaction` :
+/// les changements sont présentés au hook (`prepared`) une fois faits ; s'il refuse, les
+/// références reviennent à leur état précédent (`aborted`) et l'opération échoue, sinon
+/// `committed`. Comme avec Git, un refus ne défait pas les fichiers de la copie de travail
+/// (checkout, fusion) : seules les références sont restaurées.
+pub fn ref_transaction<T>(path: &str, work: impl FnOnce() -> Result<T>) -> Result<T> {
+    let watched = open(path)
+        .ok()
+        .filter(|repo| hook_file(repo, "reference-transaction").is_some());
+    let Some(repo) = watched else {
+        return work();
+    };
+    let before = ref_snapshot(&repo);
+    let result = work()?;
+    let after = ref_snapshot(&repo);
+    let mut changes = Vec::new();
+    for (name, old) in &before {
+        match after.get(name) {
+            Some(new) if new == old => {}
+            Some(new) => changes.push((name.clone(), Some(*old), Some(*new))),
+            None => changes.push((name.clone(), Some(*old), None)),
+        }
+    }
+    for (name, new) in &after {
+        if !before.contains_key(name) {
+            changes.push((name.clone(), None, Some(*new)));
+        }
+    }
+    if changes.is_empty() {
+        return Ok(result);
+    }
+    let zero = "0".repeat(40);
+    let text = |id: Option<git2::Oid>| id.map(|i| i.to_string()).unwrap_or_else(|| zero.clone());
+    let input: String = changes
+        .iter()
+        .map(|(name, old, new)| format!("{} {} {name}\n", text(*old), text(*new)))
+        .collect();
+    let runtime = context().map(|c| c.runtime).unwrap_or_default();
+    let run = |state: &str| {
+        run_hook_with_input(
+            &repo,
+            &runtime,
+            "reference-transaction",
+            &[state],
+            Some(&input),
+        )
+    };
+    match run("prepared") {
+        Ok(_) => {
+            let _ = run("committed");
+            Ok(result)
+        }
+        Err(error) => {
+            for (name, old, _) in &changes {
+                let _ = match old {
+                    Some(id) if name == "HEAD" => repo.set_head_detached(*id),
+                    Some(id) => repo
+                        .reference(name, *id, true, "reference-transaction: aborted")
+                        .map(|_| ()),
+                    None => repo.find_reference(name).and_then(|mut r| r.delete()),
+                };
+            }
+            let _ = run("aborted");
+            Err(error)
+        }
+    }
 }

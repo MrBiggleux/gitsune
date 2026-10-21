@@ -6,6 +6,7 @@ import {
   PanelLeftOpen,
   PanelRight,
   PanelRightOpen,
+  ShieldCheck,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useWidth } from '../../hooks/useWidth';
@@ -17,6 +18,7 @@ import { PANELS, TOGGLE_PANEL_EVENT, useLayout, type PanelCommand } from '../../
 import { useRecent } from '../../store/recent';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
+import { attempt } from '../../store/toasts';
 import { useTabs } from '../../store/tabs';
 import { Splitter } from '../Splitter';
 import { RepoStatsView } from './RepoStatsView';
@@ -171,6 +173,23 @@ export function RepoView({ path }: { path: string }) {
         <Empty icon={<FolderX size={40} />} title={t('repo.view.openFailed')}>
           <p className="mono">{path}</p>
           <p>{repo.error}</p>
+          {repo.errorCode === 'dubiousOwnership' && (
+            <>
+              <p className="faint repo-error-hint">{t('repo.view.ownershipHint')}</p>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={async () => {
+                  const ok = await attempt(t('repo.view.trustFailed'), () =>
+                    backend.trustRepository(path),
+                  );
+                  if (ok !== undefined) await useRepos.getState().load(path);
+                }}
+              >
+                <ShieldCheck size={15} /> {t('repo.view.trust')}
+              </button>
+            </>
+          )}
           <div className="row-gap">
             <button
               type="button"

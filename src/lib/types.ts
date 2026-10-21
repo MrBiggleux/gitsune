@@ -526,7 +526,8 @@ export interface Identity {
 /* Hooks Git */
 
 /** Dossier des hooks actifs : `.git/hooks` ou celui de `core.hooksPath`. */
-export type HookSource = 'git-dir' | 'hooks-path';
+/** Origine d'un hook : `.git/hooks`, `core.hooksPath`, ou hooks globaux de Gitsune. */
+export type HookSource = 'git-dir' | 'hooks-path' | 'global';
 
 export interface HookEntry {
   name: string;
@@ -536,6 +537,8 @@ export interface HookEntry {
   source: HookSource;
   /** Désactivé dans Gitsune (`gitsune.disabledHooks`) : Gitsune ne le lance pas. */
   enabled: boolean;
+  /** Hook du dépôt qui remplace un hook global du même nom. */
+  overridesGlobal: boolean;
 }
 
 /** Dossier de hooks fourni par le dépôt (`.githooks/`, `.husky/`…) ou choisi ailleurs. */
@@ -553,6 +556,16 @@ export interface HooksInfo {
   installed: HookEntry[];
   /** Dossiers de hooks trouvés dans le dépôt. */
   candidates: HookFolder[];
+  /** Dossier des hooks globaux de Gitsune (s'il est défini). */
+  globalDir: string | null;
+  /** Le dépôt utilise les hooks globaux (vrai par défaut). */
+  useGlobal: boolean;
+}
+
+/** Hooks globaux de Gitsune : appliqués à tous les dépôts, sauf ceux du même nom du dépôt. */
+export interface GlobalHooksInfo {
+  dir: string | null;
+  hooks: HookEntry[];
 }
 
 export interface RepoIdentity {

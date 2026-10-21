@@ -7,6 +7,10 @@ export const repo: Messages['repo'] = {
     closeAndForget: 'Zatvori i ukloni iz nedavnih',
     branches: 'Grane',
     details: 'Detalji',
+    ownershipHint:
+      'Folder pripada drugom nalogu, često zato što ga je napravio program pokrenut kao administrator (ili sa sudo). Git ga iz bezbednosnih razloga odbija. Ako mu verujete, biće dodat u safe.directory u globalnoj Git konfiguraciji: prihvatiće ga i drugi Git alati.',
+    trust: 'Veruj ovom folderu',
+    trustFailed: 'Dodavanje foldera u safe.directory nije uspelo',
     toggleBranches: 'Prikaži / sakrij grane',
     goToChanges: 'Idi na izmene (staging, commit)',
     toggleDetails: 'Prikaži / sakrij desni panel',

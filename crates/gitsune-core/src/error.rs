@@ -35,6 +35,7 @@ pub enum ErrorCode {
     /* Opérations et conflits */
     Conflicts,
     DirtyWorktree,
+    DubiousOwnership,
     OperationInProgress,
     NoOperation,
     UnsupportedOperation,
@@ -149,6 +150,7 @@ impl From<git2::Error> for Error {
             G::Locked => ErrorCode::Locked,
             G::InvalidSpec => ErrorCode::InvalidRefName,
             G::Timeout => ErrorCode::Timeout,
+            G::Owner => ErrorCode::DubiousOwnership,
             _ => match e.class() {
                 C::Net | C::Ssh | C::Http | C::Ssl => ErrorCode::Network,
                 C::Os => ErrorCode::Io,
@@ -249,6 +251,9 @@ impl fmt::Display for Error {
             ErrorCode::HookFailed => format!("le hook « {s} » a refusé l'opération"),
             ErrorCode::HookExists => format!("hooks déjà présents et différents : {s}"),
             ErrorCode::NoHooks => format!("aucun hook dans « {s} »"),
+            ErrorCode::DubiousOwnership => {
+                format!("dossier « {s} » appartenant à un autre utilisateur (safe.directory)")
+            }
             ErrorCode::NotFound => "introuvable".into(),
             ErrorCode::Io => "erreur d'entrée-sortie".into(),
             ErrorCode::Task => "tâche interrompue".into(),

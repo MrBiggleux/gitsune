@@ -2131,3 +2131,10 @@
   top: -3px;
   right: -6px;
 }
+
+/* Dépôt refusé (propriétaire différent) : explication sous le message d'erreur. */
+.repo-error-hint {
+  max-width: 520px;
+  margin: 0 auto 12px;
+  font-size: 12.5px;
+}

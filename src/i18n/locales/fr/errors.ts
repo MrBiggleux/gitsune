@@ -41,6 +41,8 @@ export const errors = {
   upstreamGone: 'La branche suivie « {subject} » n’existe plus sur le serveur.',
   noRemote: 'Aucun remote : ajoutez-en un.',
   ambiguousRemote: 'Plusieurs remotes : choisissez celui à utiliser.',
+  dubiousOwnership:
+    'Ce dossier appartient à un autre utilisateur : Git refuse de l’ouvrir par sécurité ({subject}).',
   remoteNotFound: 'Remote introuvable : {subject}.',
   remoteExists: 'Le remote {subject} existe déjà.',
   rejected: 'Push refusé par le serveur.',

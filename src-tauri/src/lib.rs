@@ -5,6 +5,7 @@
 mod accounts;
 mod commands;
 mod credentials;
+mod global_hooks;
 mod providers;
 mod secrets;
 mod watch;
@@ -16,6 +17,7 @@ use tauri::Manager;
 
 use accounts::AccountStore;
 use commands::AppState;
+use global_hooks::GlobalHooksStore;
 use secrets::KeyringStore;
 use watch::Watchers;
 
@@ -29,8 +31,10 @@ pub fn run() {
                 AccountStore::load(config.join("accounts.json"), Arc::new(KeyringStore::new()));
             // Git et Git LFS embarqués (facultatifs, voir scripts/git-bundle.mjs).
             let bundled = app.path().resource_dir().ok().map(|d| d.join("git"));
+            let global_hooks = GlobalHooksStore::load(config.join("global-hooks.json"));
             app.manage(AppState {
                 accounts: Arc::new(accounts),
+                global_hooks,
                 runtime: GitRuntime::new(bundled),
                 http: providers::client(),
                 watchers: Watchers::default(),
@@ -41,6 +45,7 @@ pub fn run() {
             commands::default_clone_dir,
             commands::open_repo,
             commands::init_repo,
+            commands::trust_repository,
             commands::refs,
             commands::log,
             commands::commit_detail,
@@ -60,6 +65,11 @@ pub fn run() {
             commands::unset_hooks_path,
             commands::remove_hook,
             commands::set_hook_enabled,
+            commands::global_hooks_info,
+            commands::set_global_hooks_dir,
+            commands::default_global_hooks_dir,
+            commands::set_global_hook_enabled,
+            commands::set_use_global_hooks,
             commands::head_message,
             commands::checkout,
             commands::checkout_commit,

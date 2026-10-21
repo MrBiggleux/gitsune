@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use gitsune_core::gitignore;
 use gitsune_core::hooks;
+use gitsune_core::ownership;
 use gitsune_core::types::*;
 use gitsune_core::{
     conflicts, diff, err, flow, index, lfs, ops, remote, repo, ssh, stash, stats, Error,
@@ -23,6 +24,7 @@ pub const PROGRESS: &str = "gitsune://progress";
 
 pub struct AppState {
     pub accounts: Arc<AccountStore>,
+    pub global_hooks: crate::global_hooks::GlobalHooksStore,
     pub runtime: GitRuntime,
     pub http: reqwest::Client,
     pub watchers: Watchers,
@@ -47,7 +49,19 @@ fn hook_context(state: &AppState, verify: bool) -> hooks::HookContext {
     hooks::HookContext {
         runtime: state.runtime.clone(),
         verify,
+        global: state.global_hooks.get(),
     }
+}
+
+/// Opération qui modifie des références : hooks du dépôt, encadrés par le hook
+/// `reference-transaction` (qui peut refuser et faire revenir les références).
+async fn with_ref_hooks<T, F>(state: &AppState, verify: bool, path: String, work: F) -> CmdResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> CmdResult<T> + Send + 'static,
+{
+    let context = hook_context(state, verify);
+    blocking(move || hooks::with_hooks(context, || hooks::ref_transaction(&path, work))).await
 }
 
 /// Opération lancée avec les hooks du dépôt (post-checkout, post-merge, pre-rebase…).
@@ -96,7 +110,20 @@ pub async fn open_repo(path: String) -> CmdResult<RepoInfo> {
 
 #[tauri::command]
 pub async fn init_repo(path: String) -> CmdResult<RepoInfo> {
-    blocking(move || repo::init(&path)).await
+    blocking(move || {
+        let info = repo::init(&path)?;
+        // Gitsune lancé en administrateur (ou avec sudo) : le dépôt est rendu à l'utilisateur.
+        ownership::after_create(&path);
+        Ok(info)
+    })
+    .await
+}
+
+/// Ajoute le dépôt aux dossiers de confiance de Git (`safe.directory`, configuration
+/// globale) : il appartient à un autre utilisateur (créé en administrateur, par exemple).
+#[tauri::command]
+pub async fn trust_repository(path: String) -> CmdResult<()> {
+    blocking(move || ownership::trust(&path)).await
 }
 
 #[tauri::command]
@@ -143,7 +170,7 @@ pub fn unwatch(state: State<'_, AppState>, path: String) {
 
 #[tauri::command]
 pub async fn stage(state: State<'_, AppState>, path: String, files: Vec<String>) -> CmdResult<()> {
-    with_hooks(&state, true, move || {
+    with_ref_hooks(&state, true, path.clone(), move || {
         index::stage(&path, &files)?;
         hooks::after_index_change(&path, false);
         Ok(())
@@ -157,7 +184,7 @@ pub async fn unstage(
     path: String,
     files: Vec<String>,
 ) -> CmdResult<()> {
-    with_hooks(&state, true, move || {
+    with_ref_hooks(&state, true, path.clone(), move || {
         index::unstage(&path, &files)?;
         hooks::after_index_change(&path, false);
         Ok(())
@@ -171,7 +198,7 @@ pub async fn discard(
     path: String,
     files: Vec<String>,
 ) -> CmdResult<()> {
-    with_hooks(&state, true, move || {
+    with_ref_hooks(&state, true, path.clone(), move || {
         index::discard(&path, &files)?;
         hooks::after_index_change(&path, true);
         Ok(())
@@ -188,7 +215,7 @@ pub async fn stage_hunk(
     staged: bool,
     options: DiffOptions,
 ) -> CmdResult<()> {
-    with_hooks(&state, true, move || {
+    with_ref_hooks(&state, true, path.clone(), move || {
         index::stage_hunk(&path, &file, hunk, staged, &options)?;
         hooks::after_index_change(&path, false);
         Ok(())
@@ -204,7 +231,7 @@ pub async fn discard_hunk(
     hunk: usize,
     options: DiffOptions,
 ) -> CmdResult<()> {
-    with_hooks(&state, true, move || {
+    with_ref_hooks(&state, true, path.clone(), move || {
         index::discard_hunk(&path, &file, hunk, &options)?;
         hooks::after_index_change(&path, true);
         Ok(())
@@ -223,14 +250,69 @@ pub async fn commit(
     // Les hooks de commit (pre-commit, commit-msg, post-commit) passent par Gitsune.
     let runtime = state.runtime.clone();
     let verify = !no_verify.unwrap_or(false);
-    blocking(move || hooks::commit_with_hooks(&path, &message, amend, verify, &runtime)).await
+    with_ref_hooks(&state, verify, path.clone(), move || {
+        hooks::commit_with_hooks(&path, &message, amend, verify, &runtime)
+    })
+    .await
 }
 
 /* ── Hooks ────────────────────────────────────────────────────────────────── */
 
 #[tauri::command]
-pub async fn hooks_info(path: String) -> CmdResult<HooksInfo> {
-    blocking(move || hooks::hooks_info(&path)).await
+pub async fn hooks_info(state: State<'_, AppState>, path: String) -> CmdResult<HooksInfo> {
+    let global = state.global_hooks.get();
+    blocking(move || hooks::hooks_info(&path, &global)).await
+}
+
+#[tauri::command]
+pub fn global_hooks_info(state: State<'_, AppState>) -> GlobalHooksInfo {
+    hooks::global_hooks_info(&state.global_hooks.get())
+}
+
+/// Dossier des hooks globaux (`None` : aucun hook global).
+#[tauri::command]
+pub fn set_global_hooks_dir(
+    state: State<'_, AppState>,
+    dir: Option<String>,
+) -> CmdResult<GlobalHooksInfo> {
+    let dir = dir.map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
+    if let Some(d) = &dir {
+        if !std::path::Path::new(d).is_dir() {
+            return Err(err!(PathNotFound, d));
+        }
+    }
+    let global = state.global_hooks.update(|g| g.dir = dir)?;
+    Ok(hooks::global_hooks_info(&global))
+}
+
+/// Crée (si besoin) le dossier proposé par défaut et en fait le dossier global.
+#[tauri::command]
+pub fn default_global_hooks_dir(state: State<'_, AppState>) -> CmdResult<GlobalHooksInfo> {
+    let dir = state.global_hooks.default_dir();
+    std::fs::create_dir_all(&dir)?;
+    let path = dir.to_string_lossy().into_owned();
+    let global = state.global_hooks.update(|g| g.dir = Some(path))?;
+    Ok(hooks::global_hooks_info(&global))
+}
+
+#[tauri::command]
+pub fn set_global_hook_enabled(
+    state: State<'_, AppState>,
+    name: String,
+    enabled: bool,
+) -> CmdResult<GlobalHooksInfo> {
+    let global = state.global_hooks.update(|g| {
+        g.disabled.retain(|n| n != &name);
+        if !enabled {
+            g.disabled.push(name);
+        }
+    })?;
+    Ok(hooks::global_hooks_info(&global))
+}
+
+#[tauri::command]
+pub async fn set_use_global_hooks(path: String, enabled: bool) -> CmdResult<()> {
+    blocking(move || hooks::set_use_global_hooks(&path, enabled)).await
 }
 
 #[tauri::command]
@@ -271,7 +353,10 @@ pub async fn checkout(
     path: String,
     reference: String,
 ) -> CmdResult<()> {
-    with_hooks(&state, true, move || ops::checkout(&path, &reference)).await
+    with_ref_hooks(&state, true, path.clone(), move || {
+        ops::checkout(&path, &reference)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -280,7 +365,10 @@ pub async fn checkout_commit(
     path: String,
     id: String,
 ) -> CmdResult<()> {
-    with_hooks(&state, true, move || ops::checkout_commit(&path, &id)).await
+    with_ref_hooks(&state, true, path.clone(), move || {
+        ops::checkout_commit(&path, &id)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -291,20 +379,36 @@ pub async fn create_branch(
     from: String,
     checkout: bool,
 ) -> CmdResult<()> {
-    with_hooks(&state, true, move || {
+    with_ref_hooks(&state, true, path.clone(), move || {
         ops::create_branch(&path, &name, &from, checkout)
     })
     .await
 }
 
 #[tauri::command]
-pub async fn delete_branch(path: String, name: String, force: bool) -> CmdResult<()> {
-    blocking(move || ops::delete_branch(&path, &name, force)).await
+pub async fn delete_branch(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+    force: bool,
+) -> CmdResult<()> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        ops::delete_branch(&path, &name, force)
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn rename_branch(path: String, from: String, to: String) -> CmdResult<()> {
-    blocking(move || ops::rename_branch(&path, &from, &to)).await
+pub async fn rename_branch(
+    state: State<'_, AppState>,
+    path: String,
+    from: String,
+    to: String,
+) -> CmdResult<()> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        ops::rename_branch(&path, &from, &to)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -320,7 +424,7 @@ pub async fn merge(
     options: MergeOptions,
 ) -> CmdResult<MergeOutcome> {
     let verify = !options.no_verify;
-    with_hooks(&state, verify, move || {
+    with_ref_hooks(&state, verify, path.clone(), move || {
         ops::merge(&path, &reference, &options)
     })
     .await
@@ -334,7 +438,10 @@ pub async fn rebase(
     no_verify: Option<bool>,
 ) -> CmdResult<RebaseOutcome> {
     let verify = !no_verify.unwrap_or(false);
-    with_hooks(&state, verify, move || ops::rebase(&path, &onto)).await
+    with_ref_hooks(&state, verify, path.clone(), move || {
+        ops::rebase(&path, &onto)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -343,7 +450,10 @@ pub async fn cherry_pick(
     path: String,
     id: String,
 ) -> CmdResult<MergeOutcome> {
-    with_hooks(&state, true, move || ops::cherry_pick(&path, &id)).await
+    with_ref_hooks(&state, true, path.clone(), move || {
+        ops::cherry_pick(&path, &id)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -352,27 +462,42 @@ pub async fn revert(
     path: String,
     id: String,
 ) -> CmdResult<MergeOutcome> {
-    with_hooks(&state, true, move || ops::revert(&path, &id)).await
+    with_ref_hooks(&state, true, path.clone(), move || ops::revert(&path, &id)).await
 }
 
 #[tauri::command]
-pub async fn reset(path: String, id: String, mode: ResetMode) -> CmdResult<()> {
-    blocking(move || ops::reset(&path, &id, mode)).await
+pub async fn reset(
+    state: State<'_, AppState>,
+    path: String,
+    id: String,
+    mode: ResetMode,
+) -> CmdResult<()> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        ops::reset(&path, &id, mode)
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn create_tag(
+    state: State<'_, AppState>,
     path: String,
     name: String,
     target: String,
     message: Option<String>,
 ) -> CmdResult<()> {
-    blocking(move || ops::create_tag(&path, &name, &target, message.as_deref())).await
+    with_ref_hooks(&state, true, path.clone(), move || {
+        ops::create_tag(&path, &name, &target, message.as_deref())
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn delete_tag(path: String, name: String) -> CmdResult<()> {
-    blocking(move || ops::delete_tag(&path, &name)).await
+pub async fn delete_tag(state: State<'_, AppState>, path: String, name: String) -> CmdResult<()> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        ops::delete_tag(&path, &name)
+    })
+    .await
 }
 
 /* ── Opération en cours ───────────────────────────────────────────────────── */
@@ -385,15 +510,18 @@ pub async fn continue_operation(
     no_verify: Option<bool>,
 ) -> CmdResult<RebaseOutcome> {
     let verify = !no_verify.unwrap_or(false);
-    with_hooks(&state, verify, move || {
+    with_ref_hooks(&state, verify, path.clone(), move || {
         ops::continue_operation(&path, message.as_deref())
     })
     .await
 }
 
 #[tauri::command]
-pub async fn abort_operation(path: String) -> CmdResult<()> {
-    blocking(move || ops::abort_operation(&path)).await
+pub async fn abort_operation(state: State<'_, AppState>, path: String) -> CmdResult<()> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        ops::abort_operation(&path)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -401,7 +529,10 @@ pub async fn skip_rebase_step(
     state: State<'_, AppState>,
     path: String,
 ) -> CmdResult<RebaseOutcome> {
-    with_hooks(&state, true, move || ops::skip_rebase_step(&path)).await
+    with_ref_hooks(&state, true, path.clone(), move || {
+        ops::skip_rebase_step(&path)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -427,18 +558,37 @@ pub async fn stashes(path: String) -> CmdResult<Vec<StashInfo>> {
 }
 
 #[tauri::command]
-pub async fn stash_save(path: String, message: String, include_untracked: bool) -> CmdResult<()> {
-    blocking(move || stash::stash_save(&path, &message, include_untracked)).await
+pub async fn stash_save(
+    state: State<'_, AppState>,
+    path: String,
+    message: String,
+    include_untracked: bool,
+) -> CmdResult<()> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        stash::stash_save(&path, &message, include_untracked)
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn stash_apply(path: String, index: usize, pop: bool) -> CmdResult<MergeOutcome> {
-    blocking(move || stash::stash_apply(&path, index, pop)).await
+pub async fn stash_apply(
+    state: State<'_, AppState>,
+    path: String,
+    index: usize,
+    pop: bool,
+) -> CmdResult<MergeOutcome> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        stash::stash_apply(&path, index, pop)
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn stash_drop(path: String, index: usize) -> CmdResult<()> {
-    blocking(move || stash::stash_drop(&path, index)).await
+pub async fn stash_drop(state: State<'_, AppState>, path: String, index: usize) -> CmdResult<()> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        stash::stash_drop(&path, index)
+    })
+    .await
 }
 
 /* ── Remotes et réseau ────────────────────────────────────────────────────── */
@@ -449,20 +599,30 @@ pub async fn add_remote(path: String, name: String, url: String) -> CmdResult<()
 }
 
 #[tauri::command]
-pub async fn remove_remote(path: String, name: String) -> CmdResult<()> {
-    blocking(move || remote::remove_remote(&path, &name)).await
+pub async fn remove_remote(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+) -> CmdResult<()> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        remote::remove_remote(&path, &name)
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn update_remote(
+    state: State<'_, AppState>,
     path: String,
     name: String,
     new_name: String,
     url: String,
     push_url: Option<String>,
 ) -> CmdResult<()> {
-    blocking(move || remote::update_remote(&path, &name, &new_name, &url, push_url.as_deref()))
-        .await
+    with_ref_hooks(&state, true, path.clone(), move || {
+        remote::update_remote(&path, &name, &new_name, &url, push_url.as_deref())
+    })
+    .await
 }
 
 /* ── Fichiers d'exclusion (.gitignore) ────────────────────────────────────── */
@@ -506,7 +666,10 @@ pub async fn fetch(
 ) -> CmdResult<()> {
     let creds = credentials(&state, options.account_id.clone());
     let report = reporter(app, op_id);
-    blocking(move || remote::fetch(&path, &options, &creds, &report)).await
+    with_ref_hooks(&state, true, path.clone(), move || {
+        remote::fetch(&path, &options, &creds, &report)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -520,7 +683,7 @@ pub async fn pull(
     let creds = credentials(&state, options.account_id.clone());
     let report = reporter(app, op_id);
     let verify = !options.no_verify;
-    with_hooks(&state, verify, move || {
+    with_ref_hooks(&state, verify, path.clone(), move || {
         remote::pull(&path, &options, &creds, &report)
     })
     .await
@@ -537,7 +700,8 @@ pub async fn push(
     let creds = credentials(&state, options.account_id.clone());
     let report = reporter(app, op_id);
     let runtime = state.runtime.clone();
-    blocking(move || {
+    let verify = !options.no_verify;
+    with_ref_hooks(&state, verify, path.clone(), move || {
         // Hook pre-push d'abord (sauf --no-verify) : un refus arrête le push.
         if !options.no_verify {
             hooks::run_pre_push(&path, &options, &runtime)?;
@@ -556,7 +720,7 @@ pub async fn delete_remote_branch(
     account_id: Option<String>,
 ) -> CmdResult<()> {
     let creds = credentials(&state, account_id);
-    blocking(move || {
+    with_ref_hooks(&state, true, path.clone(), move || {
         remote::delete_remote_branch(&path, &remote, &branch, &creds, &|_: Progress| {})
     })
     .await
@@ -573,6 +737,8 @@ pub async fn clone(
     let report = reporter(app, op_id);
     with_hooks(&state, true, move || {
         let path = remote::clone(&options, &creds, &report)?;
+        // Gitsune lancé en administrateur (ou avec sudo) : le dépôt est rendu à l'utilisateur.
+        ownership::after_create(&path);
         // Comme `git clone` : post-checkout (HEAD vide → HEAD extrait), s'il est installé.
         if let Ok(repo) = repo::open(&path) {
             hooks::after_checkout(&repo, None, true);
@@ -646,8 +812,15 @@ pub async fn flow_config(path: String) -> CmdResult<FlowConfig> {
 }
 
 #[tauri::command]
-pub async fn flow_init(path: String, config: FlowConfig) -> CmdResult<FlowConfig> {
-    blocking(move || flow::flow_init(&path, &config)).await
+pub async fn flow_init(
+    state: State<'_, AppState>,
+    path: String,
+    config: FlowConfig,
+) -> CmdResult<FlowConfig> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        flow::flow_init(&path, &config)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -657,7 +830,10 @@ pub async fn flow_start(
     kind: FlowKind,
     name: String,
 ) -> CmdResult<String> {
-    with_hooks(&state, true, move || flow::flow_start(&path, kind, &name)).await
+    with_ref_hooks(&state, true, path.clone(), move || {
+        flow::flow_start(&path, kind, &name)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -668,7 +844,7 @@ pub async fn flow_finish(
     name: String,
     options: FlowFinishOptions,
 ) -> CmdResult<MergeOutcome> {
-    with_hooks(&state, true, move || {
+    with_ref_hooks(&state, true, path.clone(), move || {
         flow::flow_finish(&path, kind, &name, &options)
     })
     .await

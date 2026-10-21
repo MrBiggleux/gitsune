@@ -1887,3 +1887,15 @@
   margin: 6px 0 0;
   font-size: 12px;
 }
+
+/* Hooks globaux. */
+.hooks-global-dir {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+.hooks-global-actions {
+  margin-top: 8px;
+}

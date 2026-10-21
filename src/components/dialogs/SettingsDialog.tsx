@@ -17,6 +17,7 @@ import {
   Sun,
   Trash2,
   X,
+  Webhook,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
@@ -40,17 +41,19 @@ import type { DialogProps } from './Dialogs';
 import { LanguageSelect } from './LanguageSelect';
 import { FolderInput } from './SimpleDialogs';
 import { comboKeys, type Combo } from '../../lib/shortcuts';
+import { GlobalHooksSettings } from './GlobalHooksSettings';
 import { LinksSettings } from './LinksSettings';
 import { LabelSettings } from '../RepoLabels';
 import { SpellSettings } from './SpellSettings';
 import { SpellCheck } from 'lucide-react';
 import { GlobalIdentitySettings } from './IdentityForm';
 
-type Section = 'appearance' | 'git' | 'links' | 'spelling' | 'stats' | 'about';
+type Section = 'appearance' | 'git' | 'hooks' | 'links' | 'spelling' | 'stats' | 'about';
 
 const SECTIONS: { id: Section; icon: ReactNode }[] = [
   { id: 'appearance', icon: <Palette size={16} /> },
   { id: 'git', icon: <GitBranch size={16} /> },
+  { id: 'hooks', icon: <Webhook size={16} /> },
   { id: 'links', icon: <Link2 size={16} /> },
   { id: 'spelling', icon: <SpellCheck size={16} /> },
   { id: 'stats', icon: <BarChart3 size={16} /> },
@@ -98,6 +101,7 @@ export function SettingsDialog({ open, onClose }: DialogProps<'settings'>) {
             >
               {section === 'appearance' && <Appearance />}
               {section === 'git' && <GitSettings />}
+              {section === 'hooks' && <GlobalHooksSettings />}
               {section === 'links' && <LinksSettings />}
               {section === 'spelling' && <SpellSettings />}
               {section === 'stats' && <Stats />}

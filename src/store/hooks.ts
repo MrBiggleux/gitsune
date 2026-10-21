@@ -111,6 +111,11 @@ export const hooksActions = {
     });
   },
 
+  async setUseGlobal(path: string, enabled: boolean) {
+    await attempt(t('hooks.failed'), () => backend.setUseGlobalHooks(path, enabled));
+    await reload(path);
+  },
+
   async setEnabled(path: string, name: string, enabled: boolean) {
     await attempt(t('hooks.failed'), () => backend.setHookEnabled(path, name, enabled));
     await reload(path);

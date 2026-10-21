@@ -51,6 +51,13 @@ export const tauriBackend: Backend = {
   copyHooks: (path, folder, overwrite) => call<never>('copy_hooks')({ path, folder, overwrite }),
   unsetHooksPath: (path) => call<void>('unset_hooks_path')({ path }),
   removeHook: (path, name) => call<void>('remove_hook')({ path, name }),
+  trustRepository: (path) => call<void>('trust_repository')({ path }),
+  globalHooksInfo: () => call<never>('global_hooks_info')({}),
+  setGlobalHooksDir: (dir) => call<never>('set_global_hooks_dir')({ dir }),
+  defaultGlobalHooksDir: () => call<never>('default_global_hooks_dir')({}),
+  setGlobalHookEnabled: (name, enabled) =>
+    call<never>('set_global_hook_enabled')({ name, enabled }),
+  setUseGlobalHooks: (path, enabled) => call<void>('set_use_global_hooks')({ path, enabled }),
   setHookEnabled: (path, name, enabled) => call<void>('set_hook_enabled')({ path, name, enabled }),
   headMessage: (path) => call<string>('head_message')({ path }),
 

@@ -218,6 +218,7 @@ export const dialogs: Messages['dialogs'] = {
   settings: {
     title: 'Podešavanja',
     sections: {
+      hooks: 'Hookovi',
       appearance: 'Izgled',
       git: 'Git',
       stats: 'Statistika',

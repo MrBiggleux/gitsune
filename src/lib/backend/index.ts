@@ -1,4 +1,5 @@
 import type {
+  GlobalHooksInfo,
   Account,
   IgnorePreview,
   IgnoreTarget,
@@ -111,6 +112,17 @@ export interface Backend {
   removeHook(path: string, name: string): Promise<void>;
   /** Active ou désactive un hook dans Gitsune (le fichier n'est pas modifié). */
   setHookEnabled(path: string, name: string, enabled: boolean): Promise<void>;
+  /** Ajoute le dépôt aux dossiers de confiance de Git (`safe.directory`, global). */
+  trustRepository(path: string): Promise<void>;
+  /** Hooks globaux de Gitsune (dossier et hooks trouvés). */
+  globalHooksInfo(): Promise<GlobalHooksInfo>;
+  /** Dossier des hooks globaux (`null` : aucun). */
+  setGlobalHooksDir(dir: string | null): Promise<GlobalHooksInfo>;
+  /** Crée le dossier proposé par défaut et en fait le dossier global. */
+  defaultGlobalHooksDir(): Promise<GlobalHooksInfo>;
+  setGlobalHookEnabled(name: string, enabled: boolean): Promise<GlobalHooksInfo>;
+  /** Le dépôt utilise (ou non) les hooks globaux. */
+  setUseGlobalHooks(path: string, enabled: boolean): Promise<void>;
   /** Message du dernier commit (pour « Modifier le dernier commit »). */
   headMessage(path: string): Promise<string>;
 

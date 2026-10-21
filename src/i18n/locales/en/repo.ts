@@ -7,6 +7,10 @@ export const repo: Messages['repo'] = {
     closeAndForget: 'Close and remove from recents',
     branches: 'Branches',
     details: 'Details',
+    ownershipHint:
+      'The folder belongs to another account, often because it was created by a program run as administrator (or with sudo). Git refuses it for security. If you trust it, it will be added to safe.directory in your global Git config: other Git tools will accept it too.',
+    trust: 'Trust this folder',
+    trustFailed: 'Couldn’t add the folder to safe.directory',
     toggleBranches: 'Show / hide branches',
     goToChanges: 'Go to changes (staging, commit)',
     toggleDetails: 'Show / hide the right panel',

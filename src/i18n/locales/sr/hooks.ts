@@ -69,4 +69,20 @@ export const hooks: Messages['hooks'] = {
   unusedBadge: 'Gitsune ga ne pokreće',
   unusedHint:
     'Ovaj hook pripada operaciji koju Gitsune ne radi (git am, gc, serverska strana…): može ga pokrenuti samo git iz komandne linije.',
+  useGlobal: 'Koristi globalne hookove',
+  globalBadge: 'globalni',
+  globalHint: 'Globalni hook Gitsune-a (Podešavanja → Hookovi), primenjen na ovaj repozitorijum.',
+  overridesBadge: 'zamenjuje globalni',
+  overridesHint: 'Ovaj hook repozitorijuma se pokreće umesto globalnog hooka istog imena.',
+  globalIntro:
+    'Hookovi koji se primenjuju na sve repozitorijume u Gitsune-u. Hook istog imena u repozitorijumu ga zamenjuje; svaki repozitorijum može i da isključi hook ili da ignoriše globalne hookove (podešavanja repozitorijuma).',
+  globalNone: 'Nema foldera globalnih hookova',
+  globalPick: 'Izaberi folder…',
+  globalCreate: 'Napravi podrazumevani folder',
+  globalOpen: 'Otvori folder',
+  globalClear: 'Prestani da koristiš globalne hookove',
+  globalList: 'Hookovi u folderu',
+  globalEmpty: 'U ovom folderu nema hookova: dodajte skripte nazvane pre-commit, commit-msg…',
+  globalCliNote:
+    'Ovi hookovi važe samo za operacije u Gitsune-u: git iz komandne linije ne zna za njih.',
 };

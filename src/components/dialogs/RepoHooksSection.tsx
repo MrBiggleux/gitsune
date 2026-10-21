@@ -2,6 +2,7 @@ import {
   Copy,
   FolderOpen,
   FolderTree,
+  Globe,
   Link2,
   Link2Off,
   ShieldAlert,
@@ -13,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import type { HookFolder } from '../../lib/types';
+import { RUN_BY_GITSUNE } from '../../lib/hooks';
 import { hooksActions, useHooks } from '../../store/hooks';
 import { Spinner, Switch } from '../ui';
 
@@ -20,21 +22,6 @@ import { Spinner, Switch } from '../ui';
  * Paramètres du dépôt : hooks actifs, dossiers de hooks fournis par le dépôt ou choisis
  * ailleurs, à lier (`core.hooksPath`) ou à copier dans `.git/hooks`.
  */
-/** Hooks que Gitsune lance lors de ses propres opérations (voir crates/gitsune-core). */
-const RUN_BY_GITSUNE = new Set([
-  'pre-commit',
-  'prepare-commit-msg',
-  'commit-msg',
-  'post-commit',
-  'pre-merge-commit',
-  'post-merge',
-  'pre-rebase',
-  'post-rewrite',
-  'post-checkout',
-  'post-index-change',
-  'pre-push',
-]);
-
 export function RepoHooksSection({ path }: { path: string }) {
   const t = useT();
   const info = useHooks((s) => s.infos[path]);
@@ -68,7 +55,7 @@ export function RepoHooksSection({ path }: { path: string }) {
         <span className="grow">
           {linked
             ? t('hooks.modeLinked', { folder: linked })
-            : info.installed.length
+            : info.installed.some((h) => h.source !== 'global')
               ? t('hooks.modeCopied')
               : t('hooks.modeNone')}
         </span>
@@ -82,6 +69,22 @@ export function RepoHooksSection({ path }: { path: string }) {
           </button>
         )}
       </div>
+      {info.globalDir && (
+        <div className="hooks-mode">
+          <Globe size={15} />
+          <span className="grow">
+            {t('hooks.useGlobal')}
+            <span className="faint hooks-global-dir mono" title={info.globalDir}>
+              {info.globalDir}
+            </span>
+          </span>
+          <Switch
+            label={t('hooks.useGlobal')}
+            on={info.useGlobal}
+            onChange={(on) => void hooksActions.setUseGlobal(path, on)}
+          />
+        </div>
+      )}
       {info.installed.length > 0 && <p className="faint hooks-hint">{t('hooks.toggleHint')}</p>}
       {info.installed.length > 0 && (
         <ul className="hooks-list">
@@ -93,6 +96,16 @@ export function RepoHooksSection({ path }: { path: string }) {
                 onChange={(on) => void hooksActions.setEnabled(path, hook.name, on)}
               />
               <span className="mono">{hook.name}</span>
+              {hook.source === 'global' && (
+                <span className="badge accent" title={t('hooks.globalHint')}>
+                  {t('hooks.globalBadge')}
+                </span>
+              )}
+              {hook.overridesGlobal && (
+                <span className="badge" title={t('hooks.overridesHint')}>
+                  {t('hooks.overridesBadge')}
+                </span>
+              )}
               {!hook.enabled && <span className="badge">{t('hooks.disabledBadge')}</span>}
               {!RUN_BY_GITSUNE.has(hook.name) && (
                 <span className="badge" title={t('hooks.unusedHint')}>

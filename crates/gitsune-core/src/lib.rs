@@ -17,6 +17,7 @@ pub mod index;
 pub mod lfs;
 pub mod media;
 pub mod ops;
+pub mod ownership;
 pub mod remote;
 pub mod repo;
 pub mod repo_stats;

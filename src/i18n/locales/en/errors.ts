@@ -35,6 +35,8 @@ export const errors: Messages['errors'] = {
   upstreamGone: 'Upstream branch “{subject}” no longer exists on the server.',
   noRemote: 'No remote: add one first.',
   ambiguousRemote: 'Several remotes: choose which one to use.',
+  dubiousOwnership:
+    'This folder belongs to another user: Git refuses to open it for security ({subject}).',
   remoteNotFound: 'Remote not found: {subject}.',
   remoteExists: 'Remote {subject} already exists.',
   rejected: 'Push rejected by the server.',

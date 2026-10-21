@@ -35,6 +35,8 @@ export const errors: Messages['errors'] = {
   upstreamGone: 'Praćena grana „{subject}” više ne postoji na serveru.',
   noRemote: 'Nema remote-a: dodajte ga.',
   ambiguousRemote: 'Ima više remote-ova: izaberite koji da se koristi.',
+  dubiousOwnership:
+    'Ovaj folder pripada drugom korisniku: Git iz bezbednosnih razloga odbija da ga otvori ({subject}).',
   remoteNotFound: 'Remote nije pronađen: {subject}.',
   remoteExists: 'Remote {subject} već postoji.',
   rejected: 'Server je odbio push.',

@@ -6,6 +6,10 @@ export const repo = {
     closeAndForget: 'Fermer et retirer des récents',
     branches: 'Branches',
     details: 'Détails',
+    ownershipHint:
+      'Le dossier appartient à un autre compte, souvent parce qu’il a été créé par un programme lancé en administrateur (ou avec sudo). Git le refuse par sécurité. Si vous lui faites confiance, il sera ajouté à safe.directory dans votre configuration Git globale : les autres outils Git l’accepteront aussi.',
+    trust: 'Faire confiance à ce dossier',
+    trustFailed: 'Impossible d’ajouter le dossier à safe.directory',
     toggleBranches: 'Afficher / masquer les branches',
     goToChanges: 'Aller aux modifications (staging, commit)',
     toggleDetails: 'Afficher / masquer le panneau de droite',

@@ -783,6 +783,8 @@ pub enum HookSource {
     GitDir,
     /// Dossier désigné par `core.hooksPath`.
     HooksPath,
+    /// Hooks globaux de Gitsune, appliqués à tous les dépôts.
+    Global,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -796,6 +798,9 @@ pub struct HookEntry {
     pub source: HookSource,
     /// Désactivé dans Gitsune (`gitsune.disabledHooks`) : Gitsune ne le lance pas.
     pub enabled: bool,
+    /// Hook du dépôt qui remplace un hook global du même nom.
+    #[serde(default)]
+    pub overrides_global: bool,
 }
 
 /// Dossier de hooks fourni par le dépôt (`.githooks/`, `.husky/`…) ou choisi ailleurs.
@@ -818,4 +823,26 @@ pub struct HooksInfo {
     pub installed: Vec<HookEntry>,
     /// Dossiers de hooks trouvés dans le dépôt.
     pub candidates: Vec<HookFolder>,
+    /// Dossier des hooks globaux de Gitsune (s'il est défini).
+    pub global_dir: Option<String>,
+    /// Le dépôt utilise les hooks globaux (`gitsune.globalHooks`, vrai par défaut).
+    pub use_global: bool,
+}
+
+/// Hooks globaux de Gitsune : un dossier appliqué à tous les dépôts (un hook du dépôt du
+/// même nom le remplace), et les hooks globaux désactivés.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalHooks {
+    pub dir: Option<String>,
+    #[serde(default)]
+    pub disabled: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalHooksInfo {
+    pub dir: Option<String>,
+    /// Hooks du dossier global (source `global`, `enabled` selon la liste globale).
+    pub hooks: Vec<HookEntry>,
 }

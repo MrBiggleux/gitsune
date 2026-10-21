@@ -1143,7 +1143,7 @@ fn hooks_detection_deploiement_et_execution() {
     r.write(".githooks/README.md", "pas un hook");
 
     // Détection du dossier fourni par le dépôt.
-    let info = hooks::hooks_info(r.p()).unwrap();
+    let info = hooks::hooks_info(r.p(), &GlobalHooks::default()).unwrap();
     assert!(info.hooks_path.is_none());
     assert_eq!(
         info.candidates,
@@ -1156,7 +1156,7 @@ fn hooks_detection_deploiement_et_execution() {
 
     // Lien : core.hooksPath relatif, hooks exécutés au commit.
     hooks::link_hooks(r.p(), ".githooks").unwrap();
-    let info = hooks::hooks_info(r.p()).unwrap();
+    let info = hooks::hooks_info(r.p(), &GlobalHooks::default()).unwrap();
     assert_eq!(info.hooks_path.as_deref(), Some(".githooks"));
     assert_eq!(info.installed.len(), 2);
     assert!(info.installed.iter().all(|h| h.executable));
@@ -1191,7 +1191,7 @@ fn hooks_detection_deploiement_et_execution() {
         vec!["commit-msg".to_string(), "pre-commit".to_string()]
     );
     assert!(git_hooks.join("pre-commit.backup").is_file());
-    let info = hooks::hooks_info(r.p()).unwrap();
+    let info = hooks::hooks_info(r.p(), &GlobalHooks::default()).unwrap();
     assert!(info.hooks_path.is_none());
     assert_eq!(info.installed.len(), 2);
     assert!(info
@@ -1200,7 +1200,13 @@ fn hooks_detection_deploiement_et_execution() {
         .all(|h| h.source == HookSource::GitDir && h.executable));
 
     hooks::remove_hook(r.p(), "pre-commit").unwrap();
-    assert_eq!(hooks::hooks_info(r.p()).unwrap().installed.len(), 1);
+    assert_eq!(
+        hooks::hooks_info(r.p(), &GlobalHooks::default())
+            .unwrap()
+            .installed
+            .len(),
+        1
+    );
     assert!(hooks::remove_hook(r.p(), "pas-un-hook").is_err());
     hooks::unset_hooks_path(r.p()).unwrap();
 }
@@ -1325,7 +1331,7 @@ fn hook_desactive_dans_gitsune() {
 
     // Désactivé : le fichier reste, le hook n'est plus lancé ; réactivé, il bloque à nouveau.
     hooks::set_hook_enabled(r.p(), "pre-commit", false).unwrap();
-    let info = hooks::hooks_info(r.p()).unwrap();
+    let info = hooks::hooks_info(r.p(), &GlobalHooks::default()).unwrap();
     assert!(
         !info
             .installed
@@ -1337,7 +1343,12 @@ fn hook_desactive_dans_gitsune() {
     assert!(hook.is_file());
     hooks::commit_with_hooks(r.p(), "passe", false, true, &runtime).unwrap();
     hooks::set_hook_enabled(r.p(), "pre-commit", true).unwrap();
-    assert!(hooks::hooks_info(r.p()).unwrap().installed[0].enabled);
+    assert!(
+        hooks::hooks_info(r.p(), &GlobalHooks::default())
+            .unwrap()
+            .installed[0]
+            .enabled
+    );
     r.write("a.txt", "c\n");
     index::stage(r.p(), &["a.txt".into()]).unwrap();
     assert!(hooks::commit_with_hooks(r.p(), "refusé", false, true, &runtime).is_err());
@@ -1380,6 +1391,7 @@ fn tous_les_hooks_client() {
     let ctx = || hooks::HookContext {
         runtime: GitRuntime::new(None),
         verify: true,
+        global: GlobalHooks::default(),
     };
     let take = || {
         let text = std::fs::read_to_string(&log).unwrap_or_default();
@@ -1469,4 +1481,149 @@ fn tous_les_hooks_client() {
 #[cfg(unix)]
 fn a_repo_state(path: &str) -> git2::RepositoryState {
     repo::open(path).unwrap().state()
+}
+
+#[cfg(unix)]
+#[test]
+fn hooks_globaux_et_reference_transaction() {
+    use crate::lfs::GitRuntime;
+    use std::os::unix::fs::PermissionsExt;
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "premier");
+    let global = tempfile::tempdir().unwrap();
+    let log = r.path.join(".git").join("hooks.log");
+    let script = |file: &Path, body: &str| {
+        std::fs::write(file, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    // Hook global post-commit ; le dépôt remplace post-checkout.
+    script(
+        &global.path().join("post-commit"),
+        &format!("echo global-post-commit >> '{}'", log.display()),
+    );
+    script(
+        &global.path().join("post-checkout"),
+        &format!("echo global-post-checkout >> '{}'", log.display()),
+    );
+    script(
+        &r.path.join(".git").join("hooks").join("post-checkout"),
+        &format!("echo depot-post-checkout >> '{}'", log.display()),
+    );
+    let settings = GlobalHooks {
+        dir: Some(global.path().to_string_lossy().into_owned()),
+        disabled: Vec::new(),
+    };
+    let ctx = |global: &GlobalHooks| hooks::HookContext {
+        runtime: GitRuntime::new(None),
+        verify: true,
+        global: global.clone(),
+    };
+    let take = || {
+        let text = std::fs::read_to_string(&log).unwrap_or_default();
+        let _ = std::fs::remove_file(&log);
+        text
+    };
+    let runtime = GitRuntime::new(None);
+    let commit = |msg: &str| {
+        r.write("a.txt", msg);
+        index::stage(r.p(), &["a.txt".into()]).unwrap();
+        hooks::with_hooks(ctx(&settings), || {
+            hooks::commit_with_hooks(r.p(), msg, false, true, &runtime)
+        })
+    };
+    commit("deux").unwrap();
+    assert_eq!(take(), "global-post-commit\n");
+    hooks::with_hooks(ctx(&settings), || {
+        ops::create_branch(r.p(), "b", "HEAD", true)
+    })
+    .unwrap();
+    assert_eq!(take(), "depot-post-checkout\n");
+
+    let info = hooks::hooks_info(r.p(), &settings).unwrap();
+    let names: Vec<_> = info
+        .installed
+        .iter()
+        .map(|h| (h.name.as_str(), h.source, h.overrides_global))
+        .collect();
+    assert_eq!(
+        names,
+        vec![
+            ("post-checkout", HookSource::GitDir, true),
+            ("post-commit", HookSource::Global, false)
+        ]
+    );
+
+    // Désactivé globalement, puis pour ce dépôt seulement, puis hooks globaux ignorés.
+    let off = GlobalHooks {
+        disabled: vec!["post-commit".into()],
+        ..settings.clone()
+    };
+    r.write("a.txt", "trois");
+    index::stage(r.p(), &["a.txt".into()]).unwrap();
+    hooks::with_hooks(ctx(&off), || {
+        hooks::commit_with_hooks(r.p(), "trois", false, true, &runtime)
+    })
+    .unwrap();
+    assert_eq!(take(), "");
+    hooks::set_hook_enabled(r.p(), "post-commit", false).unwrap();
+    commit("quatre").unwrap();
+    assert_eq!(take(), "");
+    hooks::set_hook_enabled(r.p(), "post-commit", true).unwrap();
+    hooks::set_use_global_hooks(r.p(), false).unwrap();
+    commit("cinq").unwrap();
+    assert_eq!(take(), "");
+    assert!(!hooks::hooks_info(r.p(), &settings).unwrap().use_global);
+    hooks::set_use_global_hooks(r.p(), true).unwrap();
+
+    // reference-transaction : changements présentés, refus → références restaurées.
+    let refuse = r.path.join(".git").join("REFUSER");
+    script(
+        &r.path.join(".git").join("hooks").join("reference-transaction"),
+        &format!(
+            "echo \"rt $1\" >> '{0}'\ncat >> '{0}'\n[ \"$1\" = prepared ] && [ -f '{1}' ] && exit 1\nexit 0",
+            log.display(),
+            refuse.display()
+        ),
+    );
+    take();
+    let head = hooks::head_id(&repo::open(r.p()).unwrap()).unwrap();
+    hooks::with_hooks(ctx(&settings), || {
+        hooks::ref_transaction(r.p(), || ops::create_tag(r.p(), "v1", "HEAD", None))
+    })
+    .unwrap();
+    let zero = "0".repeat(40);
+    let line = format!("{zero} {head} refs/tags/v1\n");
+    assert_eq!(take(), format!("rt prepared\n{line}rt committed\n{line}"));
+
+    std::fs::write(&refuse, "").unwrap();
+    let result = hooks::with_hooks(ctx(&settings), || {
+        hooks::ref_transaction(r.p(), || ops::create_tag(r.p(), "v2", "HEAD", None))
+    });
+    assert!(result.is_err());
+    assert!(repo::open(r.p())
+        .unwrap()
+        .find_reference("refs/tags/v2")
+        .is_err());
+    let line = format!("{zero} {head} refs/tags/v2\n");
+    assert_eq!(take(), format!("rt prepared\n{line}rt aborted\n{line}"));
+}
+
+#[test]
+fn dossier_de_confiance() {
+    assert_eq!(
+        ownership::safe_directory_value("C:\\Users\\moi\\depot\\"),
+        "C:/Users/moi/depot"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("sub").join(".gitconfig");
+    ownership::trust_in(&file, "/srv/depot").unwrap();
+    ownership::trust_in(&file, "/srv/depot/").unwrap();
+    ownership::trust_in(&file, "/srv/autre").unwrap();
+    let config = git2::Config::open(&file).unwrap();
+    let mut values = Vec::new();
+    let mut entries = config.multivar("safe.directory", None).unwrap();
+    while let Some(Ok(entry)) = entries.next() {
+        values.push(entry.value().unwrap().to_string());
+    }
+    assert_eq!(values, vec!["/srv/depot", "/srv/autre"]);
 }

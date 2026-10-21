@@ -36,6 +36,8 @@ export interface RepoData {
   info: RepoInfo | null;
   /** Erreur d'ouverture (dossier supprimé, pas un dépôt…). */
   error: string | null;
+  /** Code de cette erreur (`dubiousOwnership` : propriétaire différent, voir RepoView). */
+  errorCode?: string;
   loading: boolean;
   refs: RefInfo[];
   commits: CommitSummary[];
@@ -185,7 +187,11 @@ export const useRepos = create<ReposState>()((set, get) => {
       if (selection?.kind === 'commit') void loadDetail(path, selection.id);
     } catch (error) {
       if (generations.get(path) !== generation) return;
-      patch(path, { loading: false, error: errorText(error) });
+      patch(path, {
+        loading: false,
+        error: errorText(error),
+        errorCode: isEngineError(error) ? error.code : undefined,
+      });
     }
   }
 

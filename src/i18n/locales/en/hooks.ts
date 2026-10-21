@@ -64,4 +64,20 @@ export const hooks: Messages['hooks'] = {
   unusedBadge: 'not run by Gitsune',
   unusedHint:
     'This hook belongs to an operation Gitsune doesn’t perform (git am, gc, server side…): only command-line git can run it.',
+  useGlobal: 'Use global hooks',
+  globalBadge: 'global',
+  globalHint: 'Gitsune global hook (Settings → Hooks), applied to this repository.',
+  overridesBadge: 'overrides global',
+  overridesHint: 'This repository hook runs instead of the global hook with the same name.',
+  globalIntro:
+    'Hooks applied to every repository in Gitsune. A hook with the same name in a repository overrides it; each repository can also disable a hook or ignore global hooks (repository settings).',
+  globalNone: 'No global hooks folder',
+  globalPick: 'Choose a folder…',
+  globalCreate: 'Create the default folder',
+  globalOpen: 'Open the folder',
+  globalClear: 'Stop using global hooks',
+  globalList: 'Hooks in the folder',
+  globalEmpty: 'No hooks in this folder: add scripts named pre-commit, commit-msg…',
+  globalCliNote:
+    'These hooks only apply to operations done in Gitsune: command-line git doesn’t know about them.',
 };

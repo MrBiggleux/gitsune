@@ -54,6 +54,10 @@ pub fn global_identity() -> Identity {
 
 /// Fichier de configuration globale : celui que Git utilise déjà (`~/.gitconfig` ou
 /// `~/.config/git/config`), sinon `~/.gitconfig`, créé à l'écriture.
+pub fn global_config_file() -> Option<PathBuf> {
+    global_path()
+}
+
 fn global_path() -> Option<PathBuf> {
     if let Ok(path) = Config::find_global() {
         return Some(path);
