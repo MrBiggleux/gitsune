@@ -1625,6 +1625,10 @@
   text-align: left;
   cursor: pointer;
 }
+.provider-select-chevron {
+  flex: none;
+  color: var(--text-muted);
+}
 .advanced-toggle {
   display: inline-flex;
   align-items: center;

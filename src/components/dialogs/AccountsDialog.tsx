@@ -6,6 +6,7 @@ import {
   ExternalLink,
   KeyRound,
   Plus,
+  ChevronDown,
   ChevronRight,
   ShieldCheck,
   Star,
@@ -675,6 +676,7 @@ function ProviderSelect({
     >
       <ProviderMark provider={value} size={18} />
       <span className="grow">{providerName(value)}</span>
+      <ChevronDown size={14} className="provider-select-chevron" aria-hidden />
     </button>
   );
 }
