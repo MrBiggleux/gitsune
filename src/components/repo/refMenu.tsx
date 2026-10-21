@@ -4,6 +4,7 @@ import {
   ExternalLink,
   GitBranchPlus,
   GitMerge,
+  ListFilter,
   Pencil,
   RefreshCw,
   Tag,
@@ -14,6 +15,7 @@ import { t } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import type { RefInfo } from '../../lib/types';
+import { ALL_BRANCHES, branchScope, scopeOf } from '../../store/graphScope';
 import { useRepos } from '../../store/repos';
 import { attempt, notify } from '../../store/toasts';
 import { confirm, useUi } from '../../store/ui';
@@ -101,6 +103,18 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
         onClick: () => void git.push(path),
       },
     { label: t('repo.refMenu.copyName'), icon: <Copy size={15} />, onClick: copy },
+    '-',
+    scopedTo(path, ref)
+      ? {
+          label: t('repo.graph.scopeReset'),
+          icon: <ListFilter size={15} />,
+          onClick: () => void useRepos.getState().setGraphScope(path, ALL_BRANCHES),
+        }
+      : {
+          label: t('repo.graph.scopeOnly'),
+          icon: <ListFilter size={15} />,
+          onClick: () => void useRepos.getState().setGraphScope(path, branchScope(ref)),
+        },
     !isCurrent && '-',
     !isCurrent && {
       label: t('repo.refMenu.delete'),
@@ -109,6 +123,15 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
       onClick: () => git.deleteBranch(path, ref),
     },
   ];
+}
+
+/** Le graphe n'affiche-t-il que cette branche (choisie, ou courante en portée « HEAD ») ? */
+function scopedTo(path: string, ref: RefInfo) {
+  const scope = scopeOf(path);
+  return (
+    (scope.kind === 'branch' && scope.ref === ref.name) ||
+    (scope.kind === 'current' && ref.kind === 'local' && ref.isHead)
+  );
 }
 
 /** Menu contextuel d'un remote : récupérer, copier l'URL, ouvrir sur l'hébergeur, supprimer. */

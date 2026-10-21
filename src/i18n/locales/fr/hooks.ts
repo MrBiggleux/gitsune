@@ -48,4 +48,8 @@ export const hooks = {
   cloneHint: 'Lie un dossier .githooks/, .husky/… s’il existe. Les hooks exécutent du code.',
   skip: 'Sans hooks',
   skipHint: 'Commit sans pre-commit ni commit-msg (comme git commit --no-verify)',
+  prePushRefused: 'Le hook pre-push a bloqué le push',
+  prePushRefusedMessage:
+    'Le hook a refusé l’envoi. Corrigez le problème signalé, ou poussez quand même sans exécuter le hook (--no-verify).',
+  pushWithoutHooks: 'Push sans hooks',
 };

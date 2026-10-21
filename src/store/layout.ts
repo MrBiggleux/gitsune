@@ -58,5 +58,7 @@ export const useLayout = create<LayoutState>()(
 
 /** Demande d'affichage / masquage d'un panneau (palette, raccourcis), traitée par la vue. */
 export const TOGGLE_PANEL_EVENT = 'gitsune:toggle-panel';
-export const requestTogglePanel = (panel: SidePanel) =>
-  window.dispatchEvent(new CustomEvent<SidePanel>(TOGGLE_PANEL_EVENT, { detail: panel }));
+/** Commande de panneau : afficher / masquer, ou aller aux modifications (staging, commit). */
+export type PanelCommand = SidePanel | 'changes';
+export const requestTogglePanel = (panel: PanelCommand) =>
+  window.dispatchEvent(new CustomEvent<PanelCommand>(TOGGLE_PANEL_EVENT, { detail: panel }));

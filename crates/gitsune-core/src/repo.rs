@@ -305,22 +305,44 @@ pub fn stash_ids(repo: &mut Repository) -> Vec<Oid> {
     ids
 }
 
-/// Historique de toutes les branches, tags et HEAD, du plus récent au plus ancien, dans
-/// un ordre topologique (un commit apparaît toujours avant ses parents).
+/// Historique de toutes les branches, tags et HEAD (ou d'une seule branche avec
+/// `options.branch`), du plus récent au plus ancien, dans un ordre topologique (un commit
+/// apparaît toujours avant ses parents).
 pub fn log(path: &str, options: &LogOptions) -> Result<CommitPage> {
     let mut repo = open(path)?;
-    let stashes: HashSet<Oid> = if options.include_stashes {
+    // Branche seule : son sommet, ou erreur `RefNotFound` (branche supprimée entre-temps).
+    let tip = match &options.branch {
+        Some(name) => Some(resolve_commit(&repo, name)?.id()),
+        None => None,
+    };
+    let mut stashes: HashSet<Oid> = if options.include_stashes {
         stash_ids(&mut repo).into_iter().collect()
     } else {
         HashSet::new()
     };
+    // Branche seule : on ne garde que les remises faites sur son historique.
+    if let Some(tip) = tip {
+        stashes.retain(|id| {
+            repo.find_commit(*id)
+                .ok()
+                .and_then(|c| c.parent_id(0).ok())
+                .is_some_and(|base| {
+                    base == tip || repo.graph_descendant_of(tip, base).unwrap_or(false)
+                })
+        });
+    }
     let mut walk = repo.revwalk()?;
     walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
-    walk.push_glob("refs/heads")?;
-    walk.push_glob("refs/remotes")?;
-    walk.push_glob("refs/tags")?;
-    if repo.head().is_ok() {
-        walk.push_head()?;
+    match tip {
+        Some(tip) => walk.push(tip)?,
+        None => {
+            walk.push_glob("refs/heads")?;
+            walk.push_glob("refs/remotes")?;
+            walk.push_glob("refs/tags")?;
+            if repo.head().is_ok() {
+                walk.push_head()?;
+            }
+        }
     }
     for id in &stashes {
         walk.push(*id)?;

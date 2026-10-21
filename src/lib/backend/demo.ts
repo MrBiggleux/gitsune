@@ -685,7 +685,7 @@ const hooksOf = (path: string) => {
 /** Dossiers de hooks fournis par un dépôt de démo. */
 const providedHooks = (path: string): HookFolder[] =>
   path.split('/').pop() === 'gitsune'
-    ? [{ path: '.githooks', hooks: ['commit-msg', 'pre-commit'] }]
+    ? [{ path: '.githooks', hooks: ['commit-msg', 'pre-commit', 'pre-push'] }]
     : [];
 
 /** Dossier de hooks : fourni par le dépôt, ou dossier extérieur (absolu) inventé. */
@@ -770,15 +770,25 @@ export const demoBackend: Backend = {
     }
     return copy(refs);
   },
-  async log(path, { skip, limit, includeStashes }) {
+  async log(path, { skip, limit, includeStashes, branch }) {
     await read();
     const repo = repoAt(path);
+    // Branche seule (comme le moteur) : son historique, et les remises faites dessus.
+    const tip = branch ? resolveRef(repo, branch).id : null;
+    const history = tip ? ancestors(repo, [tip]) : null;
+    const stashes = includeStashes
+      ? repo.stashes.filter((s) => !history || history.has(s.commit.parents[0]))
+      : [];
     const starts = [
-      headCommit(repo),
-      ...repo.branches.values(),
-      ...repo.remoteBranches.values(),
-      ...[...repo.tags.values()].map((t) => t.target),
-      ...(includeStashes ? repo.stashes.map((s) => s.commit.id) : []),
+      ...(tip
+        ? [tip]
+        : [
+            headCommit(repo),
+            ...repo.branches.values(),
+            ...repo.remoteBranches.values(),
+            ...[...repo.tags.values()].map((t) => t.target),
+          ]),
+      ...stashes.map((s) => s.commit.id),
     ];
     // Les rangs de création respectent l'ordre topologique : tri décroissant = enfants d'abord.
     const all = [...ancestors(repo, starts)]
@@ -1453,6 +1463,19 @@ export const demoBackend: Backend = {
   },
   async push(path, options, opId) {
     const repo = repoAt(path);
+    // Hook pre-push actif (dossier lié ou copié) : la démo le fait échouer, pour montrer
+    // le « Push sans hooks ».
+    const hooks = hooksOf(path);
+    const active = hooks.hooksPath ? (folderAt(path, hooks.hooksPath)?.hooks ?? []) : hooks.gitDir;
+    if (active.includes('pre-push') && !options.noVerify) {
+      await sleep(500);
+      throw {
+        code: 'hookFailed',
+        subject: 'pre-push',
+        detail:
+          'npm test\n\n  ✗ graph › calcule les voies (attendu 3, obtenu 2)\n\n1 test en échec',
+      } satisfies AppError;
+    }
     const branch = options.branch ?? repo.head.branch ?? fail('detachedHead');
     const tip = repo.branches.get(branch) ?? fail('branchNotFound', branch);
     const tracked = upstreamOf(repo, branch);

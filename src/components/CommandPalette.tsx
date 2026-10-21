@@ -23,6 +23,8 @@ import {
   Tag,
   UserRound,
   Workflow,
+  ListFilter,
+  GitCommitVertical,
   PanelLeft,
   PanelRight,
 } from 'lucide-react';
@@ -34,6 +36,7 @@ import { openRepo, openRepoFolder } from '../lib/open';
 import type { RefInfo } from '../lib/types';
 import { repoName, sortRecent, useRecent } from '../store/recent';
 import { useWorkspaces, workspaceRepos } from '../store/workspaces';
+import { ALL_BRANCHES, scopeOf } from '../store/graphScope';
 import { requestTogglePanel } from '../store/layout';
 import { useRepos } from '../store/repos';
 import { useSettings } from '../store/settings';
@@ -339,6 +342,13 @@ function useCommands(close: () => void): Command[] {
         run: act(() => useRepos.getState().setView(p, { kind: 'stats' })),
       });
       add({
+        id: 'go-to-changes',
+        label: label('repo.view.goToChanges'),
+        icon: <GitCommitVertical size={15} />,
+        shortcut: formatShortcut({ mod: true, shift: true, key: 'M' }, t),
+        run: act(() => requestTogglePanel('changes')),
+      });
+      add({
         id: 'toggle-branches',
         label: label('repo.view.toggleBranches'),
         icon: <PanelLeft size={15} />,
@@ -351,6 +361,17 @@ function useCommands(close: () => void): Command[] {
         icon: <PanelRight size={15} />,
         shortcut: formatShortcut({ mod: true, alt: true, key: 'B' }, t),
         run: act(() => requestTogglePanel('details')),
+      });
+      // Portée du graphe : bascule entre la branche courante seule et toutes les branches.
+      const scoped = scopeOf(p).kind !== 'all';
+      add({
+        id: 'graph-scope',
+        label: label(scoped ? 'repo.graph.scopeToggleAll' : 'repo.graph.scopeToggleCurrent'),
+        icon: <ListFilter size={15} />,
+        run: act(
+          () =>
+            void useRepos.getState().setGraphScope(p, scoped ? ALL_BRANCHES : { kind: 'current' }),
+        ),
       });
     }
 

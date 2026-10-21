@@ -504,16 +504,25 @@ fn remote_ref_id(
     Ok(id)
 }
 
-pub fn push(
-    path: &str,
-    options: &PushOptions,
-    creds: &dyn CredentialProvider,
-    progress: ProgressFn<'_>,
-) -> Result<()> {
-    let repo = open(path)?;
+/// Ce qu'un push enverra : branche locale, remote, branche distante et refspecs.
+pub(crate) struct PushPlan {
+    pub branch: String,
+    pub refname: String,
+    pub local: git2::Oid,
+    pub remote_name: String,
+    /// Référence visée sur le serveur (`refs/heads/x`).
+    pub target: String,
+    /// Branche de suivi locale (`refs/remotes/origin/x`).
+    pub tracking: String,
+    pub has_upstream: bool,
+    /// Tags poussés avec la branche (option `tags`).
+    pub tags: Vec<String>,
+}
+
+pub(crate) fn push_plan(repo: &Repository, options: &PushOptions) -> Result<PushPlan> {
     let branch = match &options.branch {
         Some(b) => b.clone(),
-        None => repo::head_info(&repo)?
+        None => repo::head_info(repo)?
             .branch
             .filter(|_| !repo.head_detached().unwrap_or(false))
             .ok_or_else(|| err!(DetachedHead))?,
@@ -524,7 +533,7 @@ pub fn push(
         .map_err(|_| err!(BranchNotFound, &branch))?;
     let remote_name = match &options.remote {
         Some(r) => r.clone(),
-        None => default_remote(&repo, &refname)?,
+        None => default_remote(repo, &refname)?,
     };
     let has_upstream = repo.branch_upstream_name(&refname).is_ok();
     // Nom de la branche sur le serveur : celui de la branche suivie s'il est sur ce remote.
@@ -538,6 +547,41 @@ pub fn push(
         .unwrap_or_else(|| refname.clone());
     let short_target = target.trim_start_matches("refs/heads/").to_string();
     let tracking = format!("refs/remotes/{remote_name}/{short_target}");
+    let tags = if options.tags {
+        repo::strings(&repo.tag_names(None)?)
+    } else {
+        Vec::new()
+    };
+    Ok(PushPlan {
+        branch,
+        refname,
+        local,
+        remote_name,
+        target,
+        tracking,
+        has_upstream,
+        tags,
+    })
+}
+
+pub fn push(
+    path: &str,
+    options: &PushOptions,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+) -> Result<()> {
+    let repo = open(path)?;
+    let PushPlan {
+        branch,
+        refname,
+        local,
+        remote_name,
+        target,
+        tracking,
+        has_upstream,
+        tags,
+    } = push_plan(&repo, options)?;
+    let short_target = target.trim_start_matches("refs/heads/").to_string();
 
     if options.force {
         // Équivalent de --force-with-lease : le serveur doit être là où on l'a vu.
@@ -552,10 +596,8 @@ pub fn push(
         "{}{refname}:{target}",
         if options.force { "+" } else { "" }
     )];
-    if options.tags {
-        for tag in repo::strings(&repo.tag_names(None)?) {
-            refspecs.push(format!("refs/tags/{tag}:refs/tags/{tag}"));
-        }
+    for tag in &tags {
+        refspecs.push(format!("refs/tags/{tag}:refs/tags/{tag}"));
     }
     push_refspecs(&repo, &remote_name, &refspecs, creds, progress)?;
 

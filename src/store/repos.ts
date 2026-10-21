@@ -14,6 +14,7 @@ import type {
   StashInfo,
   WorkingStatus,
 } from '../lib/types';
+import { ALL_BRANCHES, scopeBranch, scopeOf, useGraphScope, type GraphScope } from './graphScope';
 import { useSettings } from './settings';
 import { errorText } from './toasts';
 
@@ -91,6 +92,28 @@ interface ReposState {
   refreshExtras: (path: string) => Promise<void>;
   patch: (path: string, patch: Partial<RepoData>) => void;
   forget: (path: string) => void;
+  /** Change la portée du graphe (toutes les branches, courante, une branche) et recharge. */
+  setGraphScope: (path: string, scope: GraphScope) => Promise<void>;
+}
+
+/**
+ * Historique selon la portée du graphe. Une branche choisie qui n'existe plus (supprimée,
+ * renommée) ramène à toutes les branches ; un dépôt vide (HEAD sans commit) aussi, sans
+ * oublier la portée « branche courante ».
+ */
+async function logInScope(
+  path: string,
+  options: { skip: number; limit: number; includeStashes: boolean },
+) {
+  const scope = scopeOf(path);
+  const branch = scopeBranch(scope);
+  try {
+    return await backend.log(path, { ...options, branch });
+  } catch (error) {
+    if (!branch || !isEngineError(error) || error.code !== 'refNotFound') throw error;
+    if (scope.kind === 'branch') useGraphScope.getState().set(path, ALL_BRANCHES);
+    return backend.log(path, options);
+  }
 }
 
 // Dernier rechargement lancé par dépôt : une réponse plus ancienne est ignorée.
@@ -111,7 +134,7 @@ export const useRepos = create<ReposState>()((set, get) => {
     const [info, refs, page, stashes, status] = await Promise.all([
       backend.openRepo(path),
       backend.refs(path),
-      backend.log(path, { skip: 0, limit, includeStashes }),
+      logInScope(path, { skip: 0, limit, includeStashes }),
       backend.stashes(path),
       backend.status(path),
     ]);
@@ -195,7 +218,7 @@ export const useRepos = create<ReposState>()((set, get) => {
       if (!repo?.hasMore || repo.loading) return;
       patch(path, { loading: true });
       try {
-        const page = await backend.log(path, {
+        const page = await logInScope(path, {
           skip: repo.commits.length,
           limit: PAGE_SIZE,
           includeStashes: useSettings.getState().showStashesInGraph,
@@ -250,6 +273,11 @@ export const useRepos = create<ReposState>()((set, get) => {
     },
 
     patch: (path, p) => patch(path, p),
+
+    async setGraphScope(path, scope) {
+      useGraphScope.getState().set(path, scope);
+      await get().refresh(path);
+    },
 
     forget(path) {
       generations.delete(path);

@@ -48,4 +48,8 @@ export const hooks: Messages['hooks'] = {
   cloneHint: 'Links a .githooks/, .husky/… folder if there is one. Hooks run code.',
   skip: 'No hooks',
   skipHint: 'Commit without pre-commit or commit-msg (like git commit --no-verify)',
+  prePushRefused: 'The pre-push hook blocked the push',
+  prePushRefusedMessage:
+    'The hook refused to push. Fix the reported problem, or push anyway without running the hook (--no-verify).',
+  pushWithoutHooks: 'Push without hooks',
 };

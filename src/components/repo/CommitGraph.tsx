@@ -24,11 +24,13 @@ import { layoutGraph, type GraphRow } from '../../lib/graph';
 import type { CommitSummary, RefInfo, RepoInfo } from '../../lib/types';
 import { useAvatarUrl, useAvatars } from '../../store/avatars';
 import { useRepo, useRepos } from '../../store/repos';
+import { ALL_BRANCHES, scopeIncludesHead, useGraphScope } from '../../store/graphScope';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
 import { openMenu, type MenuItem } from '../Menu';
 import { Empty } from '../ui';
 import { GraphCell, graphWidth, type NodeKind } from './GraphCell';
+import { GraphScopeButton } from './GraphScopeButton';
 import { refMenu } from './refMenu';
 import { formatShortcut } from '../../lib/shortcuts';
 
@@ -103,7 +105,9 @@ export function CommitGraph({ path }: { path: string }) {
   const info = repo?.info;
   const commits = repo?.commits;
   const stashes = repo?.stashes;
-  const wip = !!info && info.changes > 0;
+  // Modifications en cours : seulement si la branche courante est dans la portée du graphe.
+  const scope = useGraphScope((s) => s.scopes[path] ?? ALL_BRANCHES);
+  const wip = !!info && info.changes > 0 && scopeIncludesHead(scope, info);
   const headCommit = info?.head.commit ?? null;
 
   // Disposition du graphe, recalculée seulement quand l'historique change (astuce React :
@@ -233,6 +237,7 @@ export function CommitGraph({ path }: { path: string }) {
         <div className="col-graph">{t('repo.graph.colGraph')}</div>
         <div className="col-message">
           {t('repo.graph.colMessage')}
+          <GraphScopeButton path={path} />
           <div className={`graph-search${searchOpen || query ? ' open' : ''}`}>
             <Search size={13} />
             <input

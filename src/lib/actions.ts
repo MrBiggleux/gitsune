@@ -4,6 +4,7 @@
  * les opérations qui modifient le dépôt.
  */
 import { t } from '../i18n';
+import { isEngineError, type EngineError } from '../i18n/errors';
 import { accountFor } from '../store/accounts';
 import { useRepos } from '../store/repos';
 import { useSettings } from '../store/settings';
@@ -86,14 +87,41 @@ export const git = {
       notify.error(t('repo.actions.pushDetached'));
       return;
     }
-    const send = async (forced: boolean) => {
+    const send = async (forced: boolean, noVerify = false) => {
+      let refused: EngineError | null = null;
       await withProgress(
         t(forced ? 'repo.actions.forcePushing' : 'repo.actions.pushing', { branch: head.branch! }),
         t('repo.actions.pushed'),
         (opId) =>
-          backend.push(path, { force: forced, tags: false, accountId: repoAccount(path) }, opId),
+          backend
+            .push(
+              path,
+              { force: forced, tags: false, accountId: repoAccount(path), noVerify },
+              opId,
+            )
+            .catch((error: unknown) => {
+              if (isEngineError(error) && error.code === 'hookFailed') refused = error;
+              throw error;
+            }),
       );
       await refresh(path);
+      // Hook pre-push bloquant : on propose de pousser quand même (--no-verify).
+      const hookError = refused as EngineError | null;
+      if (hookError) {
+        const output = (hookError.detail ?? '').trim();
+        confirm({
+          title: t('hooks.prePushRefused'),
+          message: [
+            t('hooks.prePushRefusedMessage'),
+            output && `\n${output.length > 800 ? `…${output.slice(-800)}` : output}`,
+          ]
+            .filter(Boolean)
+            .join('\n'),
+          confirm: t('hooks.pushWithoutHooks'),
+          danger: true,
+          onConfirm: () => send(forced, true),
+        });
+      }
     };
     if (force || head.behind > 0) {
       confirm({

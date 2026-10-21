@@ -2047,3 +2047,71 @@
 .commit-actions .check {
   white-space: nowrap;
 }
+
+/* Portée du graphe (en-tête) : toutes les branches, ou une branche mise en avant. */
+.graph-scope {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11.5px;
+  font-weight: 550;
+  overflow: hidden;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.graph-scope button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  padding: 0 8px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.graph-scope button:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.graph-scope-label {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.graph-scope.filtered {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--accent-soft);
+}
+.graph-scope.filtered button {
+  color: var(--accent-strong);
+}
+.graph-scope-btn {
+  min-width: 0;
+}
+.graph-scope-btn svg {
+  flex: none;
+}
+.graph-scope-reset {
+  flex: none;
+  padding: 0 6px 0 2px !important;
+}
+
+/* Bouton « Aller aux modifications » : nombre de fichiers modifiés en pastille. */
+.changes-btn {
+  position: relative;
+}
+.changes-btn .tool-count {
+  top: -3px;
+  right: -6px;
+}

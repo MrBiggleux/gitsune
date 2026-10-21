@@ -61,6 +61,7 @@ fn all_log(path: &str) -> Vec<CommitSummary> {
             skip: 0,
             limit: 1000,
             include_stashes: false,
+            branch: None,
         },
     )
     .unwrap()
@@ -126,6 +127,7 @@ fn historique_graphe_et_pagination() {
             skip: 1,
             limit: 2,
             include_stashes: false,
+            branch: None,
         },
     )
     .unwrap();
@@ -430,6 +432,7 @@ fn remises() {
             skip: 0,
             limit: 100,
             include_stashes: true,
+            branch: None,
         },
     )
     .unwrap();
@@ -1200,4 +1203,107 @@ fn hooks_detection_deploiement_et_execution() {
     assert_eq!(hooks::hooks_info(r.p()).unwrap().installed.len(), 1);
     assert!(hooks::remove_hook(r.p(), "pas-un-hook").is_err());
     hooks::unset_hooks_path(r.p()).unwrap();
+}
+
+#[test]
+fn historique_d_une_seule_branche() {
+    let r = Repo::new();
+    let base = r.commit("a.txt", "a\n", "base");
+    ops::create_branch(r.p(), "sujet", "HEAD", true).unwrap();
+    let sujet = r.commit("b.txt", "b\n", "sur sujet");
+    ops::checkout(r.p(), "main").unwrap();
+    let principal = r.commit("c.txt", "c\n", "sur main");
+    // Une remise faite sur main ne doit pas apparaître dans l'historique de « sujet ».
+    r.write("c.txt", "modifié\n");
+    stash::stash_save(r.p(), "en cours", false).unwrap();
+
+    let log = |branch: Option<&str>| {
+        repo::log(
+            r.p(),
+            &LogOptions {
+                skip: 0,
+                limit: 100,
+                include_stashes: true,
+                branch: branch.map(str::to_string),
+            },
+        )
+        .unwrap()
+        .commits
+        .into_iter()
+        .map(|c| c.id)
+        .collect::<Vec<_>>()
+    };
+    let all = log(None);
+    assert!(all.contains(&sujet) && all.contains(&principal));
+    assert_eq!(all.len(), 4, "base, sujet, main et la remise");
+    assert_eq!(
+        log(Some("refs/heads/sujet")),
+        vec![sujet.clone(), base.clone()]
+    );
+    let main_only = log(Some("main"));
+    assert_eq!(main_only.len(), 3, "la remise faite sur main est gardée");
+    assert!(!main_only.contains(&sujet));
+    assert_eq!(
+        repo::log(
+            r.p(),
+            &LogOptions {
+                skip: 0,
+                limit: 10,
+                include_stashes: false,
+                branch: Some("refs/heads/disparue".into()),
+            },
+        )
+        .unwrap_err()
+        .code,
+        ErrorCode::RefNotFound
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn hook_pre_push() {
+    use crate::lfs::GitRuntime;
+    use std::os::unix::fs::PermissionsExt;
+    let (_server, url) = bare_server();
+    let a = Repo::new();
+    let c1 = a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", &url).unwrap();
+    let hook = Path::new(a.p()).join(".git").join("hooks").join("pre-push");
+    let seen = Path::new(a.p()).join(".git").join("pre-push.txt");
+    // Le hook note ses arguments et son entrée, et refuse tant que REFUSER existe.
+    std::fs::write(
+        &hook,
+        format!(
+            "#!/bin/sh\necho \"$1 $2\" > '{0}'\ncat >> '{0}'\n[ -f '{1}' ] && echo 'push refusé' && exit 1\nexit 0\n",
+            seen.display(),
+            Path::new(a.p()).join("REFUSER").display(),
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(Path::new(a.p()).join("REFUSER"), "").unwrap();
+    let runtime = GitRuntime::new(None);
+    let options = PushOptions::default();
+
+    let error = hooks::run_pre_push(a.p(), &options, &runtime).unwrap_err();
+    assert_eq!(error.code, crate::ErrorCode::HookFailed);
+    assert!(error.detail.unwrap_or_default().contains("push refusé"));
+    let text = std::fs::read_to_string(&seen).unwrap();
+    assert!(text.starts_with(&format!("origin {url}\n")));
+    assert!(text.contains(&format!(
+        "refs/heads/main {c1} refs/heads/main {}",
+        "0".repeat(40)
+    )));
+
+    // --no-verify : le push passe sans hook ; une fois accepté, il passe aussi avec.
+    let progress = no_progress();
+    remote::push(a.p(), &options, &NoCredentials, &progress).unwrap();
+    std::fs::remove_file(Path::new(a.p()).join("REFUSER")).unwrap();
+    assert_eq!(
+        hooks::run_pre_push(a.p(), &options, &runtime).unwrap(),
+        hooks::HookRun::Passed
+    );
+    // Après le push, le SHA distant connu est celui de la branche de suivi.
+    let text = std::fs::read_to_string(&seen).unwrap();
+    assert!(text.contains(&format!("refs/heads/main {c1} refs/heads/main {c1}")));
 }

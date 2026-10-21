@@ -431,7 +431,15 @@ pub async fn push(
 ) -> CmdResult<()> {
     let creds = credentials(&state, options.account_id.clone());
     let report = reporter(app, op_id);
-    blocking(move || remote::push(&path, &options, &creds, &report)).await
+    let runtime = state.runtime.clone();
+    blocking(move || {
+        // Hook pre-push d'abord (sauf --no-verify) : un refus arrête le push.
+        if !options.no_verify {
+            hooks::run_pre_push(&path, &options, &runtime)?;
+        }
+        remote::push(&path, &options, &creds, &report)
+    })
+    .await
 }
 
 #[tauri::command]

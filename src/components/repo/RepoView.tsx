@@ -1,12 +1,19 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { FolderX, PanelLeft, PanelLeftOpen, PanelRight, PanelRightOpen } from 'lucide-react';
+import {
+  FolderX,
+  GitCommitVertical,
+  PanelLeft,
+  PanelLeftOpen,
+  PanelRight,
+  PanelRightOpen,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useWidth } from '../../hooks/useWidth';
 import { useT } from '../../i18n';
 import { git, repoAccount } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { formatShortcut } from '../../lib/shortcuts';
-import { PANELS, TOGGLE_PANEL_EVENT, useLayout, type SidePanel } from '../../store/layout';
+import { PANELS, TOGGLE_PANEL_EVENT, useLayout, type PanelCommand } from '../../store/layout';
 import { useRecent } from '../../store/recent';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
@@ -53,6 +60,7 @@ export function RepoView({ path }: { path: string }) {
   const sidebarRoom = width - (showDetails ? detailsWidth : 0) - CENTER_MIN;
   const narrowSidebar = width > 0 && sidebarRoom < PANELS.sidebar.min;
   const showSidebar = !narrowSidebar && !hidden.sidebar;
+  const onChanges = repo?.selection?.kind === 'wip' && (narrowDetails ? detailsOpen : showDetails);
   const sidebarWidth = width > 0 ? Math.min(sidebarPreferred, sidebarRoom) : sidebarPreferred;
   // La zone centrale garde sa largeur minimale ; seule la barre des branches la borne.
   const sidebarMax = sidebarRoom;
@@ -61,21 +69,31 @@ export function RepoView({ path }: { path: string }) {
   // Afficher / masquer un panneau : superposition sur écran étroit, sinon réglage mémorisé.
   // Astuce React : une ref garde la version à jour de la fonction pour l'écouteur posé
   // une seule fois, sans le réabonner à chaque rendu.
-  const togglePanel = (panel: SidePanel) => {
-    if (panel === 'details' && narrowDetails) setDetailsOpen((o) => !o);
+  const togglePanel = (panel: PanelCommand) => {
+    if (panel === 'changes') showChanges();
+    else if (panel === 'details' && narrowDetails) setDetailsOpen((o) => !o);
     else if (panel === 'sidebar' && narrowSidebar) setSidebarOpen((o) => !o);
     else useLayout.getState().toggle(panel);
+  };
+  // Modifications en cours (staging, commit) dans le panneau de droite, affiché au besoin.
+  const showChanges = () => {
+    useRepos.getState().select(path, { kind: 'wip' });
+    if (narrowDetails) setDetailsOpen(true);
+    else if (hidden.details) useLayout.getState().toggle('details');
   };
   const toggleRef = useRef(togglePanel);
   useEffect(() => {
     toggleRef.current = togglePanel;
   });
   useEffect(() => {
-    const onToggle = (e: Event) => toggleRef.current((e as CustomEvent<SidePanel>).detail);
+    const onToggle = (e: Event) => toggleRef.current((e as CustomEvent<PanelCommand>).detail);
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'b') return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === 'b' && !e.shiftKey) toggleRef.current(e.altKey ? 'details' : 'sidebar');
+      else if (key === 'm' && e.shiftKey && !e.altKey) toggleRef.current('changes');
+      else return;
       e.preventDefault();
-      toggleRef.current(e.altKey ? 'details' : 'sidebar');
     };
     window.addEventListener(TOGGLE_PANEL_EVENT, onToggle);
     window.addEventListener('keydown', onKey);
@@ -213,15 +231,35 @@ export function RepoView({ path }: { path: string }) {
           </button>
         }
         trailing={
-          <button
-            type="button"
-            className={`icon-btn${(narrowDetails ? detailsOpen : showDetails) ? ' active' : ''}`}
-            title={`${t('repo.view.toggleDetails')} (${formatShortcut({ mod: true, alt: true, key: 'B' }, t)})`}
-            aria-pressed={narrowDetails ? detailsOpen : showDetails}
-            onClick={() => togglePanel('details')}
-          >
-            {narrowDetails || showDetails ? <PanelRight size={17} /> : <PanelRightOpen size={17} />}
-          </button>
+          <>
+            <button
+              type="button"
+              className={`icon-btn changes-btn${onChanges ? ' active' : ''}`}
+              title={`${t('repo.view.goToChanges')} (${formatShortcut({ mod: true, shift: true, key: 'M' }, t)})`}
+              aria-pressed={onChanges}
+              onClick={showChanges}
+            >
+              <GitCommitVertical size={17} />
+              {!!repo?.info?.changes && (
+                <span className="tool-count neutral">
+                  {repo.info.changes > 99 ? '99+' : repo.info.changes}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              className={`icon-btn${(narrowDetails ? detailsOpen : showDetails) ? ' active' : ''}`}
+              title={`${t('repo.view.toggleDetails')} (${formatShortcut({ mod: true, alt: true, key: 'B' }, t)})`}
+              aria-pressed={narrowDetails ? detailsOpen : showDetails}
+              onClick={() => togglePanel('details')}
+            >
+              {narrowDetails || showDetails ? (
+                <PanelRight size={17} />
+              ) : (
+                <PanelRightOpen size={17} />
+              )}
+            </button>
+          </>
         }
       />
       <OperationBanner path={path} />

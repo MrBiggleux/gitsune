@@ -11,7 +11,7 @@ use git2::Repository;
 
 use crate::lfs::GitRuntime;
 use crate::repo::{self, open};
-use crate::types::{HookEntry, HookFolder, HookSource, HooksInfo};
+use crate::types::{HookEntry, HookFolder, HookSource, HooksInfo, PushOptions};
 use crate::Result;
 
 /// Hooks reconnus par Git (côté client et serveur).
@@ -328,6 +328,17 @@ pub fn run_hook(
     name: &str,
     args: &[&str],
 ) -> Result<HookRun> {
+    run_hook_with_input(repo, runtime, name, args, None)
+}
+
+/// Comme [`run_hook`], avec un texte sur l'entrée standard du hook (`pre-push`).
+pub fn run_hook_with_input(
+    repo: &Repository,
+    runtime: &GitRuntime,
+    name: &str,
+    args: &[&str],
+    input: Option<&str>,
+) -> Result<HookRun> {
     let file = active_dir(repo).join(name);
     if !file.is_file() || !is_executable(&file) {
         return Ok(HookRun::Missing);
@@ -349,7 +360,13 @@ pub fn run_hook(
         .env("GIT_DIR", repo.path())
         .env("GIT_INDEX_FILE", repo.path().join("index"))
         .env_remove("GIT_WORK_TREE")
-        .stdin(Stdio::null());
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     if let Some(git) = runtime
         .git()
         .and_then(|g| g.parent().map(Path::to_path_buf))
@@ -368,7 +385,13 @@ pub fn run_hook(
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    let out = cmd.output()?;
+    let mut child = cmd.spawn()?;
+    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
+        use std::io::Write;
+        // Un hook qui ne lit pas son entrée la ferme : l'erreur d'écriture est sans effet.
+        let _ = stdin.write_all(text.as_bytes());
+    }
+    let out = child.wait_with_output()?;
     if out.status.success() {
         return Ok(HookRun::Passed);
     }
@@ -422,4 +445,45 @@ pub fn commit_with_hooks(
     let id = crate::index::commit_in(&repo, &message, amend)?;
     let _ = run_hook(&repo, runtime, "post-commit", &[]);
     Ok(id)
+}
+
+/// Hook `pre-push` avant un push fait par Gitsune : arguments (remote, URL) et lignes
+/// « réf. locale, SHA local, réf. distante, SHA distant » sur l'entrée standard, comme Git.
+/// Le SHA distant est celui de la branche de suivi (dernier fetch), sinon des zéros.
+pub fn run_pre_push(path: &str, options: &PushOptions, runtime: &GitRuntime) -> Result<HookRun> {
+    let repo = open(path)?;
+    let plan = crate::remote::push_plan(&repo, options)?;
+    let zero = "0".repeat(40);
+    let remote_sha = repo
+        .refname_to_id(&plan.tracking)
+        .map(|id| id.to_string())
+        .unwrap_or_else(|_| zero.clone());
+    let mut input = format!(
+        "{} {} {} {}\n",
+        plan.refname, plan.local, plan.target, remote_sha
+    );
+    for tag in &plan.tags {
+        let name = format!("refs/tags/{tag}");
+        if let Ok(id) = repo.refname_to_id(&name) {
+            input.push_str(&format!("{name} {id} {name} {zero}\n"));
+        }
+    }
+    let url = repo
+        .find_remote(&plan.remote_name)
+        .ok()
+        .and_then(|r| {
+            r.pushurl()
+                .ok()
+                .flatten()
+                .or(r.url().ok())
+                .map(str::to_string)
+        })
+        .unwrap_or_default();
+    run_hook_with_input(
+        &repo,
+        runtime,
+        "pre-push",
+        &[&plan.remote_name, &url],
+        Some(&input),
+    )
 }

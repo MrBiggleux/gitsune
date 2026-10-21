@@ -107,6 +107,10 @@ pub struct LogOptions {
     pub limit: usize,
     #[serde(default)]
     pub include_stashes: bool,
+    /// Historique d'une seule branche (nom complet `refs/heads/x`, `refs/remotes/o/x`, ou
+    /// tout nom résolvable) : seuls ses commits et leurs ancêtres sont parcourus.
+    #[serde(default)]
+    pub branch: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -283,6 +287,9 @@ pub struct PushOptions {
     #[serde(default)]
     pub tags: bool,
     pub account_id: Option<String>,
+    /// Comme `git push --no-verify` : le hook `pre-push` ne s'exécute pas.
+    #[serde(default)]
+    pub no_verify: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

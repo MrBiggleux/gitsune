@@ -96,6 +96,11 @@ export interface LogOptions {
   limit: number;
   /** Inclure les remises (stash) dans le graphe. */
   includeStashes?: boolean;
+  /**
+   * Historique d'une seule branche (`refs/heads/x`, `refs/remotes/origin/x`…) : ses
+   * commits et leurs ancêtres ; les remises faites ailleurs sont écartées.
+   */
+  branch?: string | null;
 }
 
 export type ChangeStatus =
@@ -208,6 +213,8 @@ export interface PushOptions {
   /** Pousser aussi les tags. */
   tags: boolean;
   accountId?: string;
+  /** Comme `git push --no-verify` : le hook `pre-push` ne s'exécute pas. */
+  noVerify?: boolean;
 }
 
 export interface FetchOptions {

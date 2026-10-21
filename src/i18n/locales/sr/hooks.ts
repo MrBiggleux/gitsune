@@ -53,4 +53,8 @@ export const hooks: Messages['hooks'] = {
   cloneHint: 'Povezuje folder .githooks/, .husky/… ako postoji. Hookovi pokreću kod.',
   skip: 'Bez hookova',
   skipHint: 'Commit bez pre-commit i commit-msg (kao git commit --no-verify)',
+  prePushRefused: 'Hook pre-push je blokirao push',
+  prePushRefusedMessage:
+    'Hook je odbio slanje. Ispravite prijavljeni problem ili ipak uradite push bez pokretanja hooka (--no-verify).',
+  pushWithoutHooks: 'Push bez hookova',
 };
