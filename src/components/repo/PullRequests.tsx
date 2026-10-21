@@ -5,6 +5,7 @@ import {
   Check,
   CircleDashed,
   CircleDot,
+  Copy,
   CornerDownRight,
   ExternalLink,
   GitPullRequest,
@@ -26,7 +27,9 @@ import type { CheckRun, CheckState, PullRequest, ReviewState } from '../../lib/t
 import { accountsFor, providerName, useAccounts } from '../../store/accounts';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
+import { notify } from '../../store/toasts';
 import { useUi } from '../../store/ui';
+import { openMenu } from '../Menu';
 import { Avatar, Empty, Spinner } from '../ui';
 
 const REVIEW: Record<ReviewState, { key: MessageKey; tone: string }> = {
@@ -329,6 +332,36 @@ function PrCard({
       className={`pr-card${pr.draft ? ' draft' : ''}${stacked ? ' in-stack' : ''}${dimmed ? ' dimmed' : ''}`}
       variants={stacked ? undefined : { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } }}
       layout
+      onContextMenu={(e) => {
+        const copyText = (text: string) => {
+          void navigator.clipboard.writeText(text);
+          notify.info(t('repo.menus.copied'));
+        };
+        const branch = local ?? remote;
+        openMenu(e, [
+          `#${pr.number} · ${pr.title}`,
+          {
+            label: t('repo.prs.openInBrowser'),
+            icon: <ExternalLink size={15} />,
+            onClick: () => void backend.openUrl(pr.url),
+          },
+          branch && {
+            label: t('repo.prs.checkoutTitle', { branch: pr.sourceBranch }),
+            onClick: () => void git.checkoutRef(path, branch),
+          },
+          '-',
+          {
+            label: t('repo.menus.copyLink'),
+            icon: <Copy size={15} />,
+            onClick: () => copyText(pr.url),
+          },
+          { label: t('repo.menus.copyBranch'), onClick: () => copyText(pr.sourceBranch) },
+          {
+            label: t('repo.menus.copyTitle'),
+            onClick: () => copyText(`#${pr.number} ${pr.title}`),
+          },
+        ]);
+      }}
     >
       <div className="pr-main">
         <span className={`pr-state ${pr.draft ? 'draft' : 'open'}`}>

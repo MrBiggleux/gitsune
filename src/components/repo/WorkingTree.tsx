@@ -2,6 +2,10 @@ import {
   ArrowUpFromLine,
   ChevronsDown,
   ChevronsUp,
+  Copy,
+  FileDiff,
+  FileText,
+  FolderOpen,
   Minus,
   Plus,
   Swords,
@@ -11,11 +15,13 @@ import { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
+import type { DirNode } from '../../lib/fileTree';
 import type { FileChange } from '../../lib/types';
 import { useRepo, useRepos } from '../../store/repos';
+import { notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
 import { Kbd } from '../ui';
-import { FileList } from './FileList';
+import { FileList, FileViewToggle, type TreeControls } from './FileList';
 
 /** Brouillons de message de commit, par dépôt (gardés en changeant d'onglet). */
 const drafts = new Map<string, { summary: string; body: string }>();
@@ -77,8 +83,18 @@ export function WorkingTree({ path }: { path: string }) {
     if (push) await git.push(path, amend);
   };
 
+  const copyPath = (text: string) => {
+    void navigator.clipboard.writeText(text);
+    notify.info(t('repo.menus.copied'));
+  };
+
   const fileMenu = (staged: boolean) => (e: React.MouseEvent, file: FileChange) =>
     openMenu(e, [
+      {
+        label: t('repo.menus.showDiff'),
+        icon: <FileDiff size={15} />,
+        onClick: () => open(file, staged),
+      },
       staged
         ? {
             label: t('repo.wip.unstage'),
@@ -99,13 +115,64 @@ export function WorkingTree({ path }: { path: string }) {
       '-',
       {
         label: t('repo.wip.copyPath'),
-        onClick: () => void navigator.clipboard.writeText(file.path),
+        icon: <Copy size={15} />,
+        onClick: () => copyPath(file.path),
       },
       {
+        label: t('repo.menus.copyName'),
+        onClick: () => copyPath(file.path.split('/').pop() ?? file.path),
+      },
+      file.status !== 'deleted' && {
         label: t('repo.wip.openFile'),
+        icon: <FileText size={15} />,
         onClick: () => void backend.openPath(`${path}/${file.path}`),
       },
+      {
+        label: t('repo.menus.openFolder'),
+        icon: <FolderOpen size={15} />,
+        onClick: () =>
+          void backend.openPath(`${path}/${file.path.split('/').slice(0, -1).join('/')}`),
+      },
     ]);
+
+  /** Menu d'un dossier (arborescence) : indexer, désindexer ou abandonner tout le dossier. */
+  const dirMenu = (staged: boolean) => (e: React.MouseEvent, dir: DirNode, tree: TreeControls) => {
+    const files = dir.files.map((f) => f.path);
+    openMenu(e, [
+      `#${dir.path}`,
+      staged
+        ? {
+            label: t('repo.menus.unstageFolder'),
+            icon: <Minus size={15} />,
+            onClick: () => void git.unstage(path, files),
+          }
+        : {
+            label: t('repo.menus.stageFolder'),
+            icon: <Plus size={15} />,
+            onClick: () => void git.stage(path, files),
+          },
+      !staged && {
+        label: t('repo.menus.discardFolder'),
+        icon: <Undo2 size={15} />,
+        danger: true,
+        onClick: () => git.discard(path, files),
+      },
+      '-',
+      {
+        label: t('repo.menus.copyPath'),
+        icon: <Copy size={15} />,
+        onClick: () => copyPath(dir.path),
+      },
+      {
+        label: t('repo.menus.openFolder'),
+        icon: <FolderOpen size={15} />,
+        onClick: () => void backend.openPath(`${path}/${dir.path}`),
+      },
+      '-',
+      { label: t('repo.menus.expandAll'), onClick: tree.expandAll },
+      { label: t('repo.menus.collapseAll'), onClick: tree.collapseAll },
+    ]);
+  };
 
   return (
     <div className="wip-panel">
@@ -138,6 +205,7 @@ export function WorkingTree({ path }: { path: string }) {
           <span className="grow">
             {t('repo.wip.unstaged')} <span className="faint">{status.unstaged.length}</span>
           </span>
+          <FileViewToggle />
           {status.unstaged.length > 0 && (
             <>
               <button
@@ -174,6 +242,22 @@ export function WorkingTree({ path }: { path: string }) {
             selected={selected && !selected.staged ? selected.path : null}
             onOpen={(f) => open(f, false)}
             onContextMenu={fileMenu(false)}
+            onDirContextMenu={dirMenu(false)}
+            dirActions={(d) => (
+              <button
+                type="button"
+                className="icon-btn small"
+                title={t('repo.menus.stageFolder')}
+                onClick={() =>
+                  void git.stage(
+                    path,
+                    d.files.map((f) => f.path),
+                  )
+                }
+              >
+                <Plus size={14} />
+              </button>
+            )}
             actions={(f) => (
               <>
                 <button
@@ -225,6 +309,22 @@ export function WorkingTree({ path }: { path: string }) {
             selected={selected?.staged ? selected.path : null}
             onOpen={(f) => open(f, true)}
             onContextMenu={fileMenu(true)}
+            onDirContextMenu={dirMenu(true)}
+            dirActions={(d) => (
+              <button
+                type="button"
+                className="icon-btn small"
+                title={t('repo.menus.unstageFolder')}
+                onClick={() =>
+                  void git.unstage(
+                    path,
+                    d.files.map((f) => f.path),
+                  )
+                }
+              >
+                <Minus size={14} />
+              </button>
+            )}
             actions={(f) => (
               <button
                 type="button"

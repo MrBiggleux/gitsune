@@ -4,6 +4,8 @@ import {
   Check,
   ChevronsDownUp,
   CircleCheck,
+  Copy,
+  FileText,
   FileWarning,
   PencilLine,
   Swords,
@@ -23,6 +25,7 @@ import { splitPath } from '../../lib/format';
 import type { ConflictFile } from '../../lib/types';
 import { useRepo, useRepos } from '../../store/repos';
 import { attempt, errorText, notify } from '../../store/toasts';
+import { openMenu } from '../Menu';
 import { Empty, Spinner } from '../ui';
 
 /**
@@ -60,8 +63,10 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
   const back = () => useRepos.getState().setView(path, { kind: 'graph' });
   const file = files?.find((f) => f.path === current) ?? null;
 
-  const resolved = async (content: string | 'ours' | 'theirs') => {
-    if (!file) return;
+  const resolved = (content: string | 'ours' | 'theirs') =>
+    file ? resolveFile(file, content) : Promise.resolve();
+
+  const resolveFile = async (file: ConflictFile, content: string | 'ours' | 'theirs') => {
     const ok = await attempt(t('repo.conflicts.resolveFailed'), () =>
       content === 'ours' || content === 'theirs'
         ? backend.resolveWith(path, file.path, content)
@@ -135,6 +140,38 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
                   type="button"
                   className={`file-row${f.path === current ? ' selected' : ''}`}
                   onClick={() => setCurrent(f.path)}
+                  onContextMenu={(e) =>
+                    openMenu(e, [
+                      `#${f.path}`,
+                      {
+                        label: t('repo.menus.resolveFile'),
+                        icon: <Swords size={15} />,
+                        onClick: () => setCurrent(f.path),
+                      },
+                      {
+                        label: t('repo.menus.takeOurs'),
+                        onClick: () => void resolveFile(f, 'ours'),
+                      },
+                      {
+                        label: t('repo.menus.takeTheirs'),
+                        onClick: () => void resolveFile(f, 'theirs'),
+                      },
+                      '-',
+                      {
+                        label: t('repo.menus.copyPath'),
+                        icon: <Copy size={15} />,
+                        onClick: () => {
+                          void navigator.clipboard.writeText(f.path);
+                          notify.info(t('repo.menus.copied'));
+                        },
+                      },
+                      {
+                        label: t('repo.menus.openFile'),
+                        icon: <FileText size={15} />,
+                        onClick: () => void backend.openPath(`${path}/${f.path}`),
+                      },
+                    ])
+                  }
                   title={f.path}
                 >
                   <span className="status-letter conflicted">!</span>

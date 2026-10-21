@@ -54,6 +54,14 @@ export const git = {
     await refresh(path);
   },
 
+  /** Récupère un seul remote (menu contextuel d'un remote). */
+  async fetchRemote(path: string, remote: string) {
+    await withProgress(t('repo.actions.fetching'), t('repo.actions.fetched'), (opId) =>
+      backend.fetch(path, { remote, prune: true, accountId: repoAccount(path) }, opId),
+    );
+    await refresh(path);
+  },
+
   async pull(path: string, rebase = useSettings.getState().pullRebase) {
     const result = await withProgress<MergeOutcome>(
       rebase ? t('repo.actions.pullingRebase') : t('repo.actions.pulling'),

@@ -1,9 +1,22 @@
-import { Check, Copy, GitBranchPlus, GitMerge, Pencil, Tag, Trash2, Upload } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  GitBranchPlus,
+  GitMerge,
+  Pencil,
+  RefreshCw,
+  Tag,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { t } from '../../i18n';
 import { git } from '../../lib/actions';
+import { backend } from '../../lib/backend';
 import type { RefInfo } from '../../lib/types';
 import { useRepos } from '../../store/repos';
-import { useUi } from '../../store/ui';
+import { attempt, notify } from '../../store/toasts';
+import { confirm, useUi } from '../../store/ui';
 import type { MenuItem } from '../Menu';
 
 /** Menu contextuel d'une branche ou d'un tag (aussi utilisé par le graphe). */
@@ -94,6 +107,50 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
       icon: <Trash2 size={15} />,
       danger: true,
       onClick: () => git.deleteBranch(path, ref),
+    },
+  ];
+}
+
+/** Menu contextuel d'un remote : récupérer, copier l'URL, ouvrir sur l'hébergeur, supprimer. */
+export function remoteMenu(path: string, name: string): MenuItem[] {
+  const remote = useRepos.getState().repos[path]?.info?.remotes.find((r) => r.name === name);
+  const copyText = (text: string) => {
+    void navigator.clipboard.writeText(text);
+    notify.info(t('repo.menus.copied'));
+  };
+  return [
+    `#${name}`,
+    {
+      label: t('repo.menus.fetchRemote', { name }),
+      icon: <RefreshCw size={15} />,
+      onClick: () => void git.fetchRemote(path, name),
+    },
+    remote?.hosted && {
+      label: t('dialogs.menus.openWeb'),
+      icon: <ExternalLink size={15} />,
+      onClick: () => void backend.openUrl(remote.hosted!.webUrl),
+    },
+    remote && {
+      label: t('repo.menus.copyUrl'),
+      icon: <Copy size={15} />,
+      onClick: () => copyText(remote.url),
+    },
+    '-',
+    {
+      label: t('repo.menus.removeRemote'),
+      icon: <Trash2 size={15} />,
+      danger: true,
+      onClick: () =>
+        confirm({
+          title: t('repo.menus.removeRemoteTitle', { name }),
+          message: t('repo.menus.removeRemoteMessage'),
+          confirm: t('common.delete'),
+          danger: true,
+          onConfirm: async () => {
+            await attempt(t('repo.menus.removeRemote'), () => backend.removeRemote(path, name));
+            await useRepos.getState().refresh(path);
+          },
+        }),
     },
   ];
 }

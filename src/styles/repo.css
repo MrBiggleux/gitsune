@@ -1066,7 +1066,7 @@
   color: var(--text-faint);
   font-style: italic;
 }
-.diff-line.empty {
+.diff-line.blank {
   background: repeating-linear-gradient(
     -45deg,
     transparent 0 5px,
@@ -1528,4 +1528,110 @@
   border-left: 1.5px solid var(--border-strong);
   border-bottom: 1.5px solid var(--border-strong);
   border-bottom-left-radius: 4px;
+}
+
+/* ── Options du diff ─────────────────────────────────────────────────────── */
+
+.diff {
+  container-type: inline-size;
+}
+.diff-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 40px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  flex: none;
+}
+.diff-options-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--border);
+}
+.diff-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+.diff-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.diff-toggle.on {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent-strong);
+}
+.context-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.context-count {
+  min-width: 22px;
+  text-align: center;
+  font: 600 12px var(--font-code);
+  transition: opacity 0.15s;
+}
+.context-count.off {
+  opacity: 0.35;
+}
+.segmented .opt-label {
+  font-size: 12px;
+}
+@container (max-width: 760px) {
+  .opt-label {
+    display: none;
+  }
+}
+
+/* ── Arborescence des fichiers ───────────────────────────────────────────── */
+
+.file-row.dir {
+  color: var(--text-muted);
+}
+.file-row.dir .file-name {
+  font-weight: 550;
+}
+.file-row .tree-chevron {
+  flex: none;
+  color: var(--text-faint);
+  transition: transform 0.15s var(--ease);
+}
+.file-row .tree-chevron.open {
+  transform: rotate(90deg);
+}
+.file-row .tree-folder {
+  flex: none;
+  color: var(--text-faint);
+}
+.file-row .tree-count {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.view-toggle {
+  display: inline-flex;
+  gap: 1px;
+  margin-left: 4px;
 }

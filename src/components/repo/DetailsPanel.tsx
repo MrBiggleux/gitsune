@@ -1,13 +1,15 @@
 import { motion } from 'motion/react';
-import { Copy, GitCommitHorizontal } from 'lucide-react';
+import { Copy, FileDiff, FileText, FolderOpen, GitCommitHorizontal } from 'lucide-react';
 import { useT } from '../../i18n';
 import { absoluteTime, formatTime, shortId } from '../../lib/format';
-import type { CommitDetail } from '../../lib/types';
+import { backend } from '../../lib/backend';
+import type { CommitDetail, FileChange } from '../../lib/types';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { Avatar, Empty, Spinner } from '../ui';
-import { FileList } from './FileList';
+import { openMenu } from '../Menu';
+import { FileList, FileViewToggle } from './FileList';
 import { WorkingTree } from './WorkingTree';
 
 /** Panneau de droite : indexation et commit (modifications en cours) ou détails d'un commit. */
@@ -47,6 +49,15 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
     void navigator.clipboard.writeText(text);
     notify.info(t('repo.details.copied', { what }));
   };
+  const copyText = (text: string) => {
+    void navigator.clipboard.writeText(text);
+    notify.info(t('repo.menus.copied'));
+  };
+  const showDiff = (file: FileChange) =>
+    useRepos.getState().setView(path, {
+      kind: 'diff',
+      target: { kind: 'commit', id: detail.id, path: file.path },
+    });
   const goTo = (id: string) => useRepos.getState().select(path, { kind: 'commit', id });
 
   return (
@@ -108,20 +119,59 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
       </div>
       <div className="details-files-head">
         <span>{t('common.changedFiles', { count: detail.files.length })}</span>
+        <span className="grow" />
         <span className="file-stats">
           <span className="add">+{detail.additions}</span>
           <span className="del">−{detail.deletions}</span>
         </span>
+        <FileViewToggle />
       </div>
       <div className="details-files">
         <FileList
           files={detail.files}
           selected={selectedFile}
-          onOpen={(file) =>
-            useRepos.getState().setView(path, {
-              kind: 'diff',
-              target: { kind: 'commit', id: detail.id, path: file.path },
-            })
+          onOpen={showDiff}
+          onContextMenu={(e, file) =>
+            openMenu(e, [
+              {
+                label: t('repo.menus.showDiff'),
+                icon: <FileDiff size={15} />,
+                onClick: () => showDiff(file),
+              },
+              '-',
+              {
+                label: t('repo.menus.copyPath'),
+                icon: <Copy size={15} />,
+                onClick: () => copyText(file.path),
+              },
+              {
+                label: t('repo.menus.copyName'),
+                onClick: () => copyText(file.path.split('/').pop() ?? file.path),
+              },
+              file.status !== 'deleted' && {
+                label: t('repo.menus.openFile'),
+                icon: <FileText size={15} />,
+                onClick: () => void backend.openPath(`${path}/${file.path}`),
+              },
+            ])
+          }
+          onDirContextMenu={(e, dir, tree) =>
+            openMenu(e, [
+              `#${dir.path}`,
+              {
+                label: t('repo.menus.copyPath'),
+                icon: <Copy size={15} />,
+                onClick: () => copyText(dir.path),
+              },
+              {
+                label: t('repo.menus.openFolder'),
+                icon: <FolderOpen size={15} />,
+                onClick: () => void backend.openPath(`${path}/${dir.path}`),
+              },
+              '-',
+              { label: t('repo.menus.expandAll'), onClick: tree.expandAll },
+              { label: t('repo.menus.collapseAll'), onClick: tree.collapseAll },
+            ])
           }
         />
       </div>

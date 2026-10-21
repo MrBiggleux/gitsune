@@ -1,33 +1,59 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowLeft, Columns2, FileWarning, Minus, Plus, Rows3, Undo2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Columns2,
+  Copy,
+  FileText,
+  FileWarning,
+  FoldVertical,
+  Highlighter,
+  Minus,
+  Pilcrow,
+  Plus,
+  Rows3,
+  Space,
+  UnfoldVertical,
+  Undo2,
+} from 'lucide-react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { splitPath } from '../../lib/format';
-import type { DiffLine, DiffTarget, FileDiff } from '../../lib/types';
+import { highlightHunk, languageOf, revealWhitespace, type Token } from '../../lib/highlight';
+import {
+  WHOLE_FILE_CONTEXT,
+  type DiffLine,
+  type DiffOptions,
+  type DiffTarget,
+  type FileDiff,
+  type Hunk,
+} from '../../lib/types';
 import { useRepo, useRepos } from '../../store/repos';
-import { attempt, errorText } from '../../store/toasts';
+import { useSettings } from '../../store/settings';
+import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
+import { openMenu, type MenuItem } from '../Menu';
 import { Empty, Segmented, Spinner } from '../ui';
 import { StatusLetter } from './FileList';
 
-type Mode = 'inline' | 'split';
+/** Lignes de contexte proposées par les boutons − / +. */
+const CONTEXT_STEPS = [0, 1, 3, 5, 10, 25, 50];
 
 /** Élément affiché (une ligne de la liste virtualisée). */
 type Item =
   | { kind: 'hunk'; hunk: number; header: string }
-  | { kind: 'line'; line: DiffLine }
-  | { kind: 'pair'; left: DiffLine | null; right: DiffLine | null };
+  | { kind: 'line'; hunk: number; line: DiffLine }
+  | { kind: 'pair'; hunk: number; left: DiffLine | null; right: DiffLine | null };
 
 /** Côte à côte : on aligne chaque bloc de suppressions avec les ajouts qui le suivent. */
-function pairLines(lines: DiffLine[]): Item[] {
+function pairLines(lines: DiffLine[], hunk: number): Item[] {
   const items: Item[] = [];
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
     if (line.kind === 'context' || line.kind === 'meta') {
-      items.push({ kind: 'pair', left: line, right: line });
+      items.push({ kind: 'pair', hunk, left: line, right: line });
       i++;
       continue;
     }
@@ -36,28 +62,49 @@ function pairLines(lines: DiffLine[]): Item[] {
     while (lines[i]?.kind === 'del') dels.push(lines[i++]);
     while (lines[i]?.kind === 'add') adds.push(lines[i++]);
     for (let k = 0; k < Math.max(dels.length, adds.length); k++) {
-      items.push({ kind: 'pair', left: dels[k] ?? null, right: adds[k] ?? null });
+      items.push({ kind: 'pair', hunk, left: dels[k] ?? null, right: adds[k] ?? null });
     }
   }
   return items;
 }
 
-let preferredMode: Mode = 'inline';
+/** Texte d'un bloc au format patch (pour le presse-papiers). */
+const hunkPatch = (hunk: Hunk) =>
+  [
+    hunk.header,
+    ...hunk.lines.map((l) => `${l.kind === 'add' ? '+' : l.kind === 'del' ? '-' : ' '}${l.text}`),
+  ].join('\n');
 
-/** Différences d'un fichier, en ligne ou côte à côte, avec indexation bloc par bloc. */
+const copy = (text: string, done: string) => {
+  void navigator.clipboard.writeText(text);
+  notify.info(done);
+};
+
+/**
+ * Différences d'un fichier : unifiées ou côte à côte, coloration syntaxique, symboles
+ * invisibles, lignes de contexte réglables ou fichier entier, espaces ignorés, et
+ * indexation bloc par bloc (avec les mêmes options, pour que le bloc corresponde).
+ */
 export function DiffView({ path, target }: { path: string; target: DiffTarget }) {
   const t = useT();
+  const settings = useSettings();
+  const { diffMode: mode, diffContext, diffWholeFile, ignoreWhitespace } = settings;
+  const { showWhitespace, syntaxHighlight } = settings;
   const [diff, setDiff] = useState<FileDiff | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>(preferredMode);
   // Les modifications du dépôt (indexation d'un bloc…) rechargent le diff.
   const status = useRepo(path)?.status;
   const scrollRef = useRef<HTMLDivElement>(null);
   const key = JSON.stringify(target);
 
+  const options: DiffOptions = useMemo(
+    () => ({ contextLines: diffWholeFile ? WHOLE_FILE_CONTEXT : diffContext, ignoreWhitespace }),
+    [diffWholeFile, diffContext, ignoreWhitespace],
+  );
+
   useEffect(() => {
     let alive = true;
-    backend.diff(path, target).then(
+    backend.diff(path, target, options).then(
       (d) => alive && (setDiff(d), setError(null)),
       (e) => alive && setError(errorText(e)),
     );
@@ -66,15 +113,30 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
     };
     // `key` résume `target` (objet recréé à chaque rendu).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, key, status]);
+  }, [path, key, status, options]);
+
+  // Jetons colorés de chaque ligne, calculés une fois par diff (astuce React : une Map
+  // indexée par l'objet ligne évite de recalculer pendant le défilement).
+  const tokens = useMemo(() => {
+    const map = new Map<DiffLine, Token[]>();
+    if (!diff) return map;
+    const language = syntaxHighlight ? languageOf(diff.path) : null;
+    for (const hunk of diff.hunks) {
+      const lines = highlightHunk(hunk, language);
+      hunk.lines.forEach((line, i) =>
+        map.set(line, showWhitespace ? revealWhitespace(lines[i]) : lines[i]),
+      );
+    }
+    return map;
+  }, [diff, syntaxHighlight, showWhitespace]);
 
   const items = useMemo<Item[]>(() => {
     if (!diff) return [];
     return diff.hunks.flatMap((hunk, index) => [
       { kind: 'hunk' as const, hunk: index, header: hunk.header },
       ...(mode === 'split'
-        ? pairLines(hunk.lines)
-        : hunk.lines.map((line) => ({ kind: 'line' as const, line }))),
+        ? pairLines(hunk.lines, index)
+        : hunk.lines.map((line) => ({ kind: 'line' as const, hunk: index, line }))),
     ]);
   }, [diff, mode]);
 
@@ -94,6 +156,15 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
 
   const workdir = target.kind === 'workdir' ? target : null;
   const { dir, file } = splitPath(target.path);
+  const set = settings.set;
+  const stepIndex = CONTEXT_STEPS.findIndex((n) => n >= diffContext);
+  const changeContext = (step: 1 | -1) => {
+    const index = Math.max(
+      0,
+      Math.min(CONTEXT_STEPS.length - 1, (stepIndex < 0 ? 2 : stepIndex) + step),
+    );
+    set({ diffContext: CONTEXT_STEPS[index], diffWholeFile: false });
+  };
 
   const hunkAction = (hunk: number, action: 'stage' | 'unstage' | 'discard') => {
     if (action === 'discard') {
@@ -104,7 +175,7 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
         danger: true,
         onConfirm: async () => {
           await attempt(t('repo.diff.discardFailed'), () =>
-            backend.discardHunk(path, target.path, hunk),
+            backend.discardHunk(path, target.path, hunk, options),
           );
           await useRepos.getState().refresh(path);
         },
@@ -112,8 +183,56 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
       return;
     }
     void attempt(t('repo.diff.stageFailed'), () =>
-      backend.stageHunk(path, target.path, hunk, action === 'unstage'),
+      backend.stageHunk(path, target.path, hunk, action === 'unstage', options),
     ).then(() => useRepos.getState().refresh(path));
+  };
+
+  /** Menu d'un bloc ou d'une ligne : indexation, copie. */
+  const hunkMenu = (e: React.MouseEvent, hunkIndex: number, line?: DiffLine | null) => {
+    const hunk = diff?.hunks[hunkIndex];
+    if (!hunk) return;
+    const canStage = !!workdir && !ignoreWhitespace;
+    openMenu(e, [
+      canStage &&
+        !workdir.staged && {
+          label: t('repo.diff.stageHunk'),
+          icon: <Plus size={15} />,
+          onClick: () => hunkAction(hunkIndex, 'stage'),
+        },
+      canStage &&
+        workdir.staged && {
+          label: t('repo.diff.unstageHunk'),
+          icon: <Minus size={15} />,
+          onClick: () => hunkAction(hunkIndex, 'unstage'),
+        },
+      canStage &&
+        !workdir.staged && {
+          label: t('repo.diff.discard'),
+          icon: <Undo2 size={15} />,
+          danger: true,
+          onClick: () => hunkAction(hunkIndex, 'discard'),
+        },
+      canStage && '-',
+      line && {
+        label: t('repo.diff.copyLine'),
+        icon: <Copy size={15} />,
+        onClick: () => copy(line.text, t('repo.diff.copied')),
+      },
+      {
+        label: t('repo.diff.copyHunk'),
+        icon: <Copy size={15} />,
+        onClick: () => copy(hunkPatch(hunk), t('repo.diff.copied')),
+      },
+      {
+        label: t('repo.menus.copyPath'),
+        onClick: () => copy(target.path, t('repo.menus.copied')),
+      },
+      workdir && {
+        label: t('repo.menus.openFile'),
+        icon: <FileText size={15} />,
+        onClick: () => void backend.openPath(`${path}/${target.path}`),
+      },
+    ] as MenuItem[]);
   };
 
   return (
@@ -153,16 +272,81 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
               <Plus size={14} /> {t('repo.diff.stageFile')}
             </button>
           ))}
-        <Segmented<Mode>
+      </div>
+
+      <div className="diff-options">
+        <Segmented<'unified' | 'split'>
           value={mode}
-          onChange={(m) => {
-            preferredMode = m;
-            setMode(m);
-          }}
+          onChange={(m) => set({ diffMode: m })}
           options={[
-            { value: 'inline', label: <Rows3 size={14} />, title: t('repo.diff.inline') },
-            { value: 'split', label: <Columns2 size={14} />, title: t('repo.diff.split') },
+            {
+              value: 'unified',
+              label: (
+                <>
+                  <Rows3 size={14} />
+                  <span className="opt-label">{t('repo.diff.unified')}</span>
+                </>
+              ),
+              title: t('repo.diff.unified'),
+            },
+            {
+              value: 'split',
+              label: (
+                <>
+                  <Columns2 size={14} />
+                  <span className="opt-label">{t('repo.diff.split')}</span>
+                </>
+              ),
+              title: t('repo.diff.split'),
+            },
           ]}
+        />
+        <span className="diff-options-sep" />
+        <div className="context-stepper" title={t('repo.diff.context', { count: diffContext })}>
+          <button
+            type="button"
+            className="icon-btn small"
+            title={t('repo.diff.lessContext')}
+            disabled={diffWholeFile || diffContext <= CONTEXT_STEPS[0]}
+            onClick={() => changeContext(-1)}
+          >
+            <FoldVertical size={14} />
+          </button>
+          <span className={`context-count${diffWholeFile ? ' off' : ''}`}>{diffContext}</span>
+          <button
+            type="button"
+            className="icon-btn small"
+            title={t('repo.diff.moreContext')}
+            disabled={diffWholeFile || diffContext >= CONTEXT_STEPS[CONTEXT_STEPS.length - 1]}
+            onClick={() => changeContext(1)}
+          >
+            <UnfoldVertical size={14} />
+          </button>
+        </div>
+        <Toggle
+          on={diffWholeFile}
+          onChange={(v) => set({ diffWholeFile: v })}
+          icon={<FileText size={14} />}
+          label={t('repo.diff.wholeFile')}
+        />
+        <span className="diff-options-sep" />
+        <Toggle
+          on={ignoreWhitespace}
+          onChange={(v) => set({ ignoreWhitespace: v })}
+          icon={<Space size={14} />}
+          label={t('repo.diff.ignoreWhitespace')}
+        />
+        <Toggle
+          on={showWhitespace}
+          onChange={(v) => set({ showWhitespace: v })}
+          icon={<Pilcrow size={14} />}
+          label={t('repo.diff.showWhitespace')}
+        />
+        <Toggle
+          on={syntaxHighlight}
+          onChange={(v) => set({ syntaxHighlight: v })}
+          icon={<Highlighter size={14} />}
+          label={t('repo.diff.syntax')}
         />
       </div>
 
@@ -196,6 +380,17 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
                   ref={virtualizer.measureElement}
                   className="diff-item"
                   style={{ transform: `translateY(${v.start}px)` }}
+                  onContextMenu={(e) =>
+                    hunkMenu(
+                      e,
+                      item.hunk,
+                      item.kind === 'line'
+                        ? item.line
+                        : item.kind === 'pair'
+                          ? (item.right ?? item.left)
+                          : null,
+                    )
+                  }
                 >
                   {item.kind === 'hunk' ? (
                     <div className="diff-hunk">
@@ -206,6 +401,8 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
                           <button
                             type="button"
                             className="btn small ghost"
+                            disabled={ignoreWhitespace}
+                            title={ignoreWhitespace ? t('repo.diff.hunkDisabledWs') : undefined}
                             onClick={() => hunkAction(item.hunk, 'discard')}
                           >
                             <Undo2 size={13} /> {t('repo.diff.discard')}
@@ -213,6 +410,8 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
                           <button
                             type="button"
                             className="btn small"
+                            disabled={ignoreWhitespace}
+                            title={ignoreWhitespace ? t('repo.diff.hunkDisabledWs') : undefined}
                             onClick={() => hunkAction(item.hunk, 'stage')}
                           >
                             <Plus size={13} /> {t('repo.diff.stageHunk')}
@@ -223,6 +422,8 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
                         <button
                           type="button"
                           className="btn small"
+                          disabled={ignoreWhitespace}
+                          title={ignoreWhitespace ? t('repo.diff.hunkDisabledWs') : undefined}
                           onClick={() => hunkAction(item.hunk, 'unstage')}
                         >
                           <Minus size={13} /> {t('repo.diff.unstageHunk')}
@@ -236,12 +437,26 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
                       <span className="sign">
                         {item.line.kind === 'add' ? '+' : item.line.kind === 'del' ? '−' : ' '}
                       </span>
-                      <span className="code">{item.line.text}</span>
+                      <Code
+                        tokens={tokens.get(item.line)}
+                        fallback={item.line.text}
+                        eol={showWhitespace}
+                      />
                     </div>
                   ) : (
                     <div className="diff-pair">
-                      <Half line={item.left} side="old" />
-                      <Half line={item.right} side="new" />
+                      <Half
+                        line={item.left}
+                        side="old"
+                        tokens={item.left ? tokens.get(item.left) : undefined}
+                        eol={showWhitespace}
+                      />
+                      <Half
+                        line={item.right}
+                        side="new"
+                        tokens={item.right ? tokens.get(item.right) : undefined}
+                        eol={showWhitespace}
+                      />
                     </div>
                   )}
                 </div>
@@ -254,13 +469,76 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
   );
 }
 
-function Half({ line, side }: { line: DiffLine | null; side: 'old' | 'new' }) {
-  if (!line) return <div className="diff-line empty" />;
-  const kind = line.kind === 'context' || line.kind === 'meta' ? line.kind : line.kind;
+/** Bouton bascule de la barre d'options (icône + libellé masqué si la place manque). */
+function Toggle({
+  on,
+  onChange,
+  icon,
+  label,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  icon: ReactNode;
+  label: string;
+}) {
   return (
-    <div className={`diff-line ${kind}`}>
+    <button
+      type="button"
+      className={`diff-toggle${on ? ' on' : ''}`}
+      aria-pressed={on}
+      title={label}
+      onClick={() => onChange(!on)}
+    >
+      {icon}
+      <span className="opt-label">{label}</span>
+    </button>
+  );
+}
+
+/** Texte d'une ligne, coloré (astuce React : `memo` évite de redessiner les lignes inchangées). */
+const Code = memo(function Code({
+  tokens,
+  fallback,
+  eol,
+}: {
+  tokens?: Token[];
+  fallback: string;
+  eol: boolean;
+}) {
+  return (
+    <span className="code">
+      {tokens
+        ? tokens.map((token, i) =>
+            token.cls ? (
+              <span key={i} className={token.cls}>
+                {token.text}
+              </span>
+            ) : (
+              token.text
+            ),
+          )
+        : fallback}
+      {eol && <span className="eol">¬</span>}
+    </span>
+  );
+});
+
+function Half({
+  line,
+  side,
+  tokens,
+  eol,
+}: {
+  line: DiffLine | null;
+  side: 'old' | 'new';
+  tokens?: Token[];
+  eol: boolean;
+}) {
+  if (!line) return <div className="diff-line blank" />;
+  return (
+    <div className={`diff-line ${line.kind}`}>
       <span className="ln">{side === 'old' ? line.oldNo : line.newNo}</span>
-      <span className="code">{line.text}</span>
+      <Code tokens={tokens} fallback={line.text} eol={eol} />
     </div>
   );
 }

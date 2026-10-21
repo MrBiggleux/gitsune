@@ -23,7 +23,7 @@ import type { RefInfo, StashInfo } from '../../lib/types';
 import { useRepo, useRepos } from '../../store/repos';
 import { useUi } from '../../store/ui';
 import { openMenu } from '../Menu';
-import { refMenu } from './refMenu';
+import { refMenu, remoteMenu } from './refMenu';
 
 interface TreeNode {
   name: string;
@@ -144,6 +144,7 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
               depth={0}
               forced={forced}
               defaultOpen={remote === 'origin'}
+              onContextMenu={(e) => openMenu(e, remoteMenu(path, remote))}
             >
               <Tree
                 nodes={buildTree(
@@ -357,6 +358,7 @@ function Folderish({
   depth,
   forced,
   defaultOpen = true,
+  onContextMenu,
   children,
 }: {
   name: string;
@@ -364,6 +366,7 @@ function Folderish({
   depth: number;
   forced: boolean;
   defaultOpen?: boolean;
+  onContextMenu?: (e: React.MouseEvent) => void;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -375,6 +378,7 @@ function Folderish({
         className="side-item folder"
         style={{ paddingLeft: 12 + depth * 14 }}
         onClick={() => setOpen(!open)}
+        onContextMenu={onContextMenu}
       >
         <ChevronRight size={12} className={`chevron${shown ? ' open' : ''}`} />
         {icon}

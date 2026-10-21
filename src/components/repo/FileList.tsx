@@ -1,7 +1,10 @@
-import { memo, type ReactNode } from 'react';
+import { ChevronRight, Folder, FolderOpen, List, ListTree } from 'lucide-react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
+import { buildFileTree, visibleRows, type DirNode, type TreeNode } from '../../lib/fileTree';
 import { STATUS_LETTER, splitPath } from '../../lib/format';
 import type { FileChange } from '../../lib/types';
+import { useSettings } from '../../store/settings';
 
 /** Lettre de statut colorée (A, M, D, R…). */
 export function StatusLetter({ status }: { status: FileChange['status'] }) {
@@ -13,57 +16,212 @@ export function StatusLetter({ status }: { status: FileChange['status'] }) {
   );
 }
 
+/** Bascule liste / arborescence (réglage commun à toutes les listes de fichiers). */
+export function FileViewToggle() {
+  const t = useT();
+  const view = useSettings((s) => s.fileView);
+  const set = useSettings((s) => s.set);
+  return (
+    <span className="view-toggle">
+      <button
+        type="button"
+        className={`icon-btn small${view === 'list' ? ' active' : ''}`}
+        title={t('repo.menus.list')}
+        aria-pressed={view === 'list'}
+        onClick={() => set({ fileView: 'list' })}
+      >
+        <List size={14} />
+      </button>
+      <button
+        type="button"
+        className={`icon-btn small${view === 'tree' ? ' active' : ''}`}
+        title={t('repo.menus.tree')}
+        aria-pressed={view === 'tree'}
+        onClick={() => set({ fileView: 'tree' })}
+      >
+        <ListTree size={14} />
+      </button>
+    </span>
+  );
+}
+
+interface FileListProps {
+  files: FileChange[];
+  selected?: string | null;
+  onOpen: (file: FileChange) => void;
+  onContextMenu?: (e: React.MouseEvent, file: FileChange) => void;
+  /** Boutons affichés au survol d'un fichier. */
+  actions?: (file: FileChange) => ReactNode;
+  /** Arborescence : menu et boutons d'un dossier (reçoivent ses fichiers). */
+  onDirContextMenu?: (e: React.MouseEvent, dir: DirNode, tree: TreeControls) => void;
+  dirActions?: (dir: DirNode) => ReactNode;
+}
+
+/** Actions sur l'arbre, pour les menus contextuels des dossiers. */
+export interface TreeControls {
+  expandAll: () => void;
+  collapseAll: () => void;
+}
+
 /**
- * Liste de fichiers modifiés : statut, dossier discret et nom, nombre de lignes ajoutées
- * et supprimées. `actions` : boutons affichés au survol d'une ligne.
+ * Liste de fichiers modifiés, à plat (nom, dossier discret) ou en arborescence (dossiers
+ * repliables, totaux par dossier), selon le réglage `fileView`.
  */
-export const FileList = memo(function FileList({
+export const FileList = memo(function FileList(props: FileListProps) {
+  const view = useSettings((s) => s.fileView);
+  return view === 'tree' ? <FileTree {...props} /> : <FlatList {...props} />;
+});
+
+function FlatList({ files, selected, onOpen, onContextMenu, actions }: FileListProps) {
+  return (
+    <div className="file-list" role="list">
+      {files.map((file) => (
+        <FileRow
+          key={file.path}
+          file={file}
+          name={splitPath(file.path).file}
+          dir={splitPath(file.path).dir}
+          depth={-1}
+          selected={selected === file.path}
+          onOpen={onOpen}
+          onContextMenu={onContextMenu}
+          actions={actions}
+        />
+      ))}
+    </div>
+  );
+}
+
+function FileTree({
   files,
   selected,
   onOpen,
   onContextMenu,
   actions,
+  onDirContextMenu,
+  dirActions,
+}: FileListProps) {
+  const tree = useMemo(() => buildFileTree(files), [files]);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const rows = useMemo(() => visibleRows(tree, collapsed), [tree, collapsed]);
+  const toggle = (path: string) =>
+    setCollapsed((c) => {
+      const next = new Set(c);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  const controls: TreeControls = {
+    expandAll: () => setCollapsed(new Set()),
+    collapseAll: () => setCollapsed(new Set(allDirs(tree))),
+  };
+
+  return (
+    <div className="file-list tree" role="tree">
+      {rows.map(({ node, depth }) =>
+        node.kind === 'dir' ? (
+          <div
+            key={`d:${node.path}`}
+            role="treeitem"
+            aria-expanded={!collapsed.has(node.path)}
+            className="file-row dir"
+            style={{ paddingLeft: 8 + depth * 14 }}
+            onClick={() => toggle(node.path)}
+            onContextMenu={onDirContextMenu && ((e) => onDirContextMenu(e, node, controls))}
+            title={node.path}
+          >
+            <ChevronRight
+              size={13}
+              className={`tree-chevron${collapsed.has(node.path) ? '' : ' open'}`}
+            />
+            {collapsed.has(node.path) ? (
+              <Folder size={14} className="tree-folder" />
+            ) : (
+              <FolderOpen size={14} className="tree-folder" />
+            )}
+            <span className="file-path">
+              <span className="file-name">{node.name}</span>
+              <span className="tree-count">{node.files.length}</span>
+            </span>
+            <Stats additions={node.additions} deletions={node.deletions} />
+            {dirActions && (
+              <span className="file-actions" onClick={(e) => e.stopPropagation()}>
+                {dirActions(node)}
+              </span>
+            )}
+          </div>
+        ) : (
+          <FileRow
+            key={node.file.path}
+            file={node.file}
+            name={node.name}
+            depth={depth}
+            selected={selected === node.file.path}
+            onOpen={onOpen}
+            onContextMenu={onContextMenu}
+            actions={actions}
+          />
+        ),
+      )}
+    </div>
+  );
+}
+
+const allDirs = (nodes: TreeNode[]): string[] =>
+  nodes.flatMap((n) => (n.kind === 'dir' ? [n.path, ...allDirs(n.children)] : []));
+
+function Stats({ additions, deletions }: { additions: number; deletions: number }) {
+  if (!additions && !deletions) return null;
+  return (
+    <span className="file-stats">
+      {additions > 0 && <span className="add">+{additions}</span>}
+      {deletions > 0 && <span className="del">−{deletions}</span>}
+    </span>
+  );
+}
+
+function FileRow({
+  file,
+  name,
+  dir,
+  depth,
+  selected,
+  onOpen,
+  onContextMenu,
+  actions,
 }: {
-  files: FileChange[];
-  selected?: string | null;
+  file: FileChange;
+  name: string;
+  dir?: string;
+  /** Profondeur dans l'arbre (-1 : liste à plat). */
+  depth: number;
+  selected: boolean;
   onOpen: (file: FileChange) => void;
   onContextMenu?: (e: React.MouseEvent, file: FileChange) => void;
   actions?: (file: FileChange) => ReactNode;
 }) {
   const t = useT();
   return (
-    <div className="file-list" role="list">
-      {files.map((file) => {
-        const { dir, file: name } = splitPath(file.path);
-        return (
-          <div
-            key={file.path}
-            role="listitem"
-            className={`file-row${selected === file.path ? ' selected' : ''}`}
-            onClick={() => onOpen(file)}
-            onContextMenu={onContextMenu && ((e) => onContextMenu(e, file))}
-            title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
-          >
-            <StatusLetter status={file.status} />
-            <span className="file-path">
-              <span className="file-name">{name}</span>
-              {dir && <span className="file-dir">{dir}</span>}
-            </span>
-            {(file.additions > 0 || file.deletions > 0) && (
-              <span className="file-stats">
-                {file.additions > 0 && <span className="add">+{file.additions}</span>}
-                {file.deletions > 0 && <span className="del">−{file.deletions}</span>}
-              </span>
-            )}
-            {file.binary && <span className="badge">{t('common.binary')}</span>}
-            {actions && (
-              <span className="file-actions" onClick={(e) => e.stopPropagation()}>
-                {actions(file)}
-              </span>
-            )}
-          </div>
-        );
-      })}
+    <div
+      role={depth < 0 ? 'listitem' : 'treeitem'}
+      className={`file-row${selected ? ' selected' : ''}`}
+      style={depth >= 0 ? { paddingLeft: 8 + depth * 14 + 15 } : undefined}
+      onClick={() => onOpen(file)}
+      onContextMenu={onContextMenu && ((e) => onContextMenu(e, file))}
+      title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
+    >
+      <StatusLetter status={file.status} />
+      <span className="file-path">
+        <span className="file-name">{name}</span>
+        {dir && <span className="file-dir">{dir}</span>}
+      </span>
+      <Stats additions={file.additions} deletions={file.deletions} />
+      {file.binary && <span className="badge">{t('common.binary')}</span>}
+      {actions && (
+        <span className="file-actions" onClick={(e) => e.stopPropagation()}>
+          {actions(file)}
+        </span>
+      )}
     </div>
   );
-});
+}
