@@ -1,0 +1,393 @@
+//! Comptes (GitHub, Azure DevOps, GitLab…) : métadonnées dans `accounts.json` (dossier de
+//! configuration de l'application), secrets dans le trousseau du système.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use gitsune_core::hosted::{parse_remote_url, url_host};
+use gitsune_core::types::ProviderKind;
+use gitsune_core::{bail, err, Error};
+use serde::{Deserialize, Serialize};
+
+use crate::secrets::{passphrase_key, ssh_key_passphrase_key, token_key, SecretStore};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Account {
+    pub id: String,
+    pub provider: ProviderKind,
+    pub label: String,
+    pub host: String,
+    pub username: String,
+    pub email: Option<String>,
+    pub organization: Option<String>,
+    pub ssh_key_path: Option<String>,
+    pub avatar_url: Option<String>,
+    /// Copie de l'état du trousseau, pour ne pas l'interroger à chaque affichage.
+    #[serde(default)]
+    pub has_token: bool,
+    #[serde(default)]
+    pub has_ssh_passphrase: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountInput {
+    pub id: Option<String>,
+    pub provider: ProviderKind,
+    pub label: String,
+    pub host: String,
+    pub username: String,
+    pub email: Option<String>,
+    pub organization: Option<String>,
+    pub ssh_key_path: Option<String>,
+    /// `None` : inchangé ; chaîne vide : supprimé.
+    pub token: Option<String>,
+    pub ssh_passphrase: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountCheck {
+    pub ok: bool,
+    pub username: Option<String>,
+    pub name: Option<String>,
+    pub avatar_url: Option<String>,
+    pub error: Option<Error>,
+}
+
+pub fn default_host(provider: ProviderKind) -> &'static str {
+    match provider {
+        ProviderKind::Github => "github.com",
+        ProviderKind::Azure => "dev.azure.com",
+        ProviderKind::Gitlab => "gitlab.com",
+        ProviderKind::Bitbucket => "bitbucket.org",
+        ProviderKind::Generic => "",
+    }
+}
+
+/// Hôte normalisé : Azure DevOps a plusieurs noms (visualstudio.com, ssh.dev.azure.com).
+fn normalize_host(host: &str) -> String {
+    let host = host.trim().to_ascii_lowercase();
+    let host = host
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .trim_end_matches('/')
+        .to_string();
+    if host == "ssh.dev.azure.com"
+        || host == "vs-ssh.visualstudio.com"
+        || host.ends_with(".visualstudio.com")
+    {
+        "dev.azure.com".into()
+    } else {
+        host
+    }
+}
+
+pub struct AccountStore {
+    file: PathBuf,
+    accounts: Mutex<Vec<Account>>,
+    pub secrets: Arc<dyn SecretStore>,
+}
+
+impl AccountStore {
+    pub fn load(file: PathBuf, secrets: Arc<dyn SecretStore>) -> Self {
+        let accounts = std::fs::read_to_string(&file)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        Self {
+            file,
+            accounts: Mutex::new(accounts),
+            secrets,
+        }
+    }
+
+    pub fn list(&self) -> Vec<Account> {
+        self.accounts.lock().map(|a| a.clone()).unwrap_or_default()
+    }
+
+    pub fn get(&self, id: &str) -> Result<Account, Error> {
+        self.list()
+            .into_iter()
+            .find(|a| a.id == id)
+            .ok_or_else(|| err!(AccountNotFound, id))
+    }
+
+    fn persist(&self, accounts: &[Account]) -> Result<(), Error> {
+        if let Some(dir) = self.file.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let text = serde_json::to_string_pretty(accounts).map_err(|e| err!(Io).detail(e))?;
+        std::fs::write(&self.file, text)?;
+        Ok(())
+    }
+
+    pub fn save(&self, input: AccountInput) -> Result<Account, Error> {
+        let label = input.label.trim();
+        if label.is_empty() {
+            bail!(AccountLabelRequired);
+        }
+        let host = if input.host.trim().is_empty() {
+            default_host(input.provider).to_string()
+        } else {
+            normalize_host(&input.host)
+        };
+        if host.is_empty() {
+            bail!(AccountHostRequired);
+        }
+        if input.provider == ProviderKind::Azure
+            && input
+                .organization
+                .as_deref()
+                .is_none_or(|o| o.trim().is_empty())
+        {
+            bail!(AzureOrganizationRequired);
+        }
+        let mut accounts = self.accounts.lock().map_err(|e| err!(Task).detail(e))?;
+        let existing = input
+            .id
+            .as_ref()
+            .and_then(|id| accounts.iter().position(|a| &a.id == id));
+        let previous = existing.map(|i| accounts[i].clone());
+        let id = previous
+            .as_ref()
+            .map(|a| a.id.clone())
+            .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+
+        let mut has_token = previous.as_ref().is_some_and(|a| a.has_token);
+        if let Some(token) = &input.token {
+            if token.trim().is_empty() {
+                self.secrets.delete(&token_key(&id))?;
+                has_token = false;
+            } else {
+                self.secrets.set(&token_key(&id), token.trim())?;
+                has_token = true;
+            }
+        }
+        let mut has_pass = previous.as_ref().is_some_and(|a| a.has_ssh_passphrase);
+        if let Some(pass) = &input.ssh_passphrase {
+            if pass.is_empty() {
+                self.secrets.delete(&passphrase_key(&id))?;
+                has_pass = false;
+            } else {
+                self.secrets.set(&passphrase_key(&id), pass)?;
+                has_pass = true;
+            }
+        }
+        let clean = |s: Option<String>| s.map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+        let account = Account {
+            id: id.clone(),
+            provider: input.provider,
+            label: label.to_string(),
+            host,
+            username: input.username.trim().to_string(),
+            email: clean(input.email),
+            organization: clean(input.organization),
+            ssh_key_path: clean(input.ssh_key_path),
+            avatar_url: previous.and_then(|a| a.avatar_url),
+            has_token,
+            has_ssh_passphrase: has_pass,
+        };
+        match existing {
+            Some(i) => accounts[i] = account.clone(),
+            None => accounts.push(account.clone()),
+        }
+        self.persist(&accounts)?;
+        Ok(account)
+    }
+
+    pub fn delete(&self, id: &str) -> Result<(), Error> {
+        let mut accounts = self.accounts.lock().map_err(|e| err!(Task).detail(e))?;
+        accounts.retain(|a| a.id != id);
+        self.persist(&accounts)?;
+        drop(accounts);
+        self.secrets.delete(&token_key(id))?;
+        self.secrets.delete(&passphrase_key(id))?;
+        Ok(())
+    }
+
+    /// Mémorise l'avatar renvoyé par l'hébergeur.
+    pub fn set_avatar(&self, id: &str, avatar: Option<String>) -> Result<(), Error> {
+        let mut accounts = self.accounts.lock().map_err(|e| err!(Task).detail(e))?;
+        if let Some(a) = accounts.iter_mut().find(|a| a.id == id) {
+            if a.avatar_url != avatar {
+                a.avatar_url = avatar;
+                self.persist(&accounts)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn token(&self, account: &Account) -> Result<Option<String>, Error> {
+        if !account.has_token {
+            return Ok(None);
+        }
+        self.secrets.get(&token_key(&account.id))
+    }
+
+    pub fn require_token(&self, account: &Account) -> Result<String, Error> {
+        self.token(account)?
+            .ok_or_else(|| err!(MissingToken, &account.label))
+    }
+
+    /// Mémorise la phrase de passe d'une clé SSH (hors compte).
+    pub fn set_key_passphrase(&self, path: &Path, passphrase: &str) -> Result<(), Error> {
+        let key = ssh_key_passphrase_key(&path.to_string_lossy());
+        if passphrase.is_empty() {
+            self.secrets.delete(&key)
+        } else {
+            self.secrets.set(&key, passphrase)
+        }
+    }
+}
+
+/// Compte à utiliser pour une URL de remote : celui demandé, sinon le premier dont l'hôte
+/// correspond (et, pour Azure DevOps, l'organisation).
+pub fn account_for_url(accounts: &[Account], url: &str, explicit: Option<&str>) -> Option<Account> {
+    if let Some(id) = explicit {
+        if let Some(a) = accounts.iter().find(|a| a.id == id) {
+            return Some(a.clone());
+        }
+    }
+    let host = normalize_host(&url_host(url)?);
+    let hosted = parse_remote_url(url);
+    let candidates: Vec<&Account> = accounts
+        .iter()
+        .filter(|a| normalize_host(&a.host) == host)
+        .collect();
+    if let Some(org) = hosted
+        .as_ref()
+        .filter(|h| h.provider == ProviderKind::Azure)
+        .map(|h| h.owner.to_ascii_lowercase())
+    {
+        if let Some(a) = candidates.iter().find(|a| {
+            a.organization
+                .as_deref()
+                .is_some_and(|o| o.to_ascii_lowercase() == org)
+        }) {
+            return Some((*a).clone());
+        }
+    }
+    // Préfère un compte dont l'utilisateur correspond au propriétaire du dépôt.
+    if let Some(owner) = hosted.as_ref().map(|h| h.owner.to_ascii_lowercase()) {
+        if let Some(a) = candidates
+            .iter()
+            .find(|a| a.username.to_ascii_lowercase() == owner)
+        {
+            return Some((*a).clone());
+        }
+    }
+    candidates.first().map(|a| (*a).clone())
+}
+
+/// Nom d'utilisateur HTTPS attendu par l'hébergeur avec un jeton.
+pub fn https_username(account: &Account) -> String {
+    match account.provider {
+        ProviderKind::Github => "x-access-token".into(),
+        ProviderKind::Gitlab => "oauth2".into(),
+        ProviderKind::Azure => {
+            if account.username.is_empty() {
+                "pat".into()
+            } else {
+                account.username.clone()
+            }
+        }
+        _ => account.username.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::secrets::MemoryStore;
+
+    fn input(provider: ProviderKind, label: &str) -> AccountInput {
+        AccountInput {
+            id: None,
+            provider,
+            label: label.into(),
+            host: String::new(),
+            username: "moi".into(),
+            email: None,
+            organization: None,
+            ssh_key_path: None,
+            token: Some("secret".into()),
+            ssh_passphrase: None,
+        }
+    }
+
+    #[test]
+    fn enregistrement_secrets_et_association() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("accounts.json");
+        let store = AccountStore::load(file.clone(), Arc::new(MemoryStore::default()));
+        let perso = store.save(input(ProviderKind::Github, "Perso")).unwrap();
+        assert_eq!(perso.host, "github.com");
+        assert!(perso.has_token);
+        let mut pro_input = input(ProviderKind::Github, "Pro");
+        pro_input.username = "Entreprise".into();
+        let pro = store.save(pro_input).unwrap();
+        assert!(store
+            .save(AccountInput {
+                organization: None,
+                ..input(ProviderKind::Azure, "Azure")
+            })
+            .is_err());
+        let azure = store
+            .save(AccountInput {
+                organization: Some("org".into()),
+                ..input(ProviderKind::Azure, "Azure")
+            })
+            .unwrap();
+
+        // Le jeton n'est jamais écrit dans le fichier.
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(!text.contains("secret"));
+        assert_eq!(store.token(&perso).unwrap().as_deref(), Some("secret"));
+
+        let accounts = store.list();
+        let pick = |url: &str| account_for_url(&accounts, url, None).map(|a| a.label);
+        assert_eq!(
+            pick("https://github.com/moi/x.git").as_deref(),
+            Some("Perso")
+        );
+        assert_eq!(
+            pick("git@github.com:entreprise/x.git").as_deref(),
+            Some("Pro")
+        );
+        assert_eq!(
+            pick("https://org.visualstudio.com/P/_git/r").as_deref(),
+            Some("Azure")
+        );
+        assert_eq!(pick("https://gitlab.com/a/b.git"), None);
+        assert_eq!(
+            account_for_url(&accounts, "https://github.com/moi/x", Some(&pro.id)).map(|a| a.id),
+            Some(pro.id.clone())
+        );
+
+        // Mise à jour sans toucher au jeton, puis suppression du jeton.
+        let updated = store
+            .save(AccountInput {
+                id: Some(perso.id.clone()),
+                token: None,
+                ..input(ProviderKind::Github, "Perso 2")
+            })
+            .unwrap();
+        assert!(updated.has_token);
+        let updated = store
+            .save(AccountInput {
+                id: Some(perso.id.clone()),
+                token: Some(String::new()),
+                ..input(ProviderKind::Github, "Perso 2")
+            })
+            .unwrap();
+        assert!(!updated.has_token);
+        assert_eq!(store.token(&updated).unwrap(), None);
+
+        store.delete(&azure.id).unwrap();
+        let reloaded = AccountStore::load(file, Arc::new(MemoryStore::default()));
+        assert_eq!(reloaded.list().len(), 2);
+        assert_eq!(https_username(&perso), "x-access-token");
+    }
+}

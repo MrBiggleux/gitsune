@@ -1,0 +1,297 @@
+//! Erreurs du moteur. Plutôt qu'un message dans une langue donnée, une erreur porte un
+//! code stable que l'interface traduit (français, anglais, serbe), le sujet concerné
+//! (branche, chemin, hôte…) et un détail technique éventuel (message de libgit2, HTTP…).
+//! Sérialisée telle quelle pour Tauri : `{ code, subject?, detail? }`.
+
+use std::fmt;
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ErrorCode {
+    /* Dépôt */
+    NotARepo,
+    BareRepo,
+    AlreadyRepo,
+    PathNotFound,
+    /* Références et branches */
+    RefNotFound,
+    BranchNotFound,
+    BranchExists,
+    InvalidRefName,
+    CurrentBranch,
+    NotMerged,
+    DetachedHead,
+    UnbornHead,
+    /* Index et commits */
+    NothingToCommit,
+    EmptyMessage,
+    NoIdentity,
+    HunkNotFound,
+    HunkWithIgnoredWhitespace,
+    FileNotInCommit,
+    NothingToStash,
+    /* Opérations et conflits */
+    Conflicts,
+    DirtyWorktree,
+    OperationInProgress,
+    NoOperation,
+    UnsupportedOperation,
+    MergeCommit,
+    NotConflicted,
+    InvalidSide,
+    /* Remotes et réseau */
+    NoUpstream,
+    UpstreamGone,
+    NoRemote,
+    AmbiguousRemote,
+    RemoteNotFound,
+    Rejected,
+    RejectedNonFastForward,
+    StaleLease,
+    AuthFailed,
+    SshKey,
+    Certificate,
+    Network,
+    DestinationExists,
+    /* Git Flow, LFS, outils */
+    FlowNotEnabled,
+    FlowSameBranches,
+    FlowSupportFinish,
+    NameRequired,
+    InvalidPattern,
+    GitUnavailable,
+    LfsUnavailable,
+    CommandFailed,
+    /* Clés SSH */
+    InvalidKeyName,
+    KeyExists,
+    SshKeyFailed,
+    /* Comptes, trousseau, hébergeurs */
+    KeyringUnavailable,
+    AccountNotFound,
+    MissingToken,
+    AccountLabelRequired,
+    AccountHostRequired,
+    AzureOrganizationRequired,
+    TokenRejected,
+    Forbidden,
+    ProviderNotFound,
+    ProviderApi,
+    Timeout,
+    UnsupportedProvider,
+    /* Génériques */
+    Locked,
+    AlreadyExists,
+    NotFound,
+    Io,
+    Task,
+    Git,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Error {
+    pub code: ErrorCode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+pub type Result<T, E = Error> = std::result::Result<T, E>;
+
+impl Error {
+    pub fn new(code: ErrorCode) -> Self {
+        Self {
+            code,
+            subject: None,
+            detail: None,
+        }
+    }
+
+    pub fn subject(mut self, subject: impl Into<String>) -> Self {
+        self.subject = Some(subject.into());
+        self
+    }
+
+    pub fn detail(mut self, detail: impl fmt::Display) -> Self {
+        let text = detail.to_string();
+        if !text.trim().is_empty() {
+            self.detail = Some(text.trim().to_string());
+        }
+        self
+    }
+}
+
+impl From<ErrorCode> for Error {
+    fn from(code: ErrorCode) -> Self {
+        Self::new(code)
+    }
+}
+
+impl From<git2::Error> for Error {
+    fn from(e: git2::Error) -> Self {
+        use git2::{ErrorClass as C, ErrorCode as G};
+        let code = match e.code() {
+            G::NotFound => ErrorCode::NotFound,
+            G::Exists => ErrorCode::AlreadyExists,
+            G::Conflict | G::Uncommitted | G::Modified => ErrorCode::DirtyWorktree,
+            G::NotFastForward => ErrorCode::RejectedNonFastForward,
+            G::Auth => ErrorCode::AuthFailed,
+            G::Certificate => ErrorCode::Certificate,
+            G::UnbornBranch => ErrorCode::UnbornHead,
+            G::Locked => ErrorCode::Locked,
+            G::InvalidSpec => ErrorCode::InvalidRefName,
+            G::Timeout => ErrorCode::Timeout,
+            _ => match e.class() {
+                C::Net | C::Ssh | C::Http | C::Ssl => ErrorCode::Network,
+                C::Os => ErrorCode::Io,
+                _ => ErrorCode::Git,
+            },
+        };
+        Error::new(code).detail(e.message())
+    }
+}
+
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Self {
+        Error::new(ErrorCode::Io).detail(e)
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// Message français, pour les journaux et les tests (l'interface traduit le code).
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = self.subject.as_deref().unwrap_or("");
+        let message = match self.code {
+            ErrorCode::NotARepo => format!("« {s} » n'est pas un dépôt Git"),
+            ErrorCode::BareRepo => "dépôt sans copie de travail non pris en charge".into(),
+            ErrorCode::AlreadyRepo => format!("« {s} » est déjà un dépôt Git"),
+            ErrorCode::PathNotFound => format!("chemin introuvable « {s} »"),
+            ErrorCode::RefNotFound => format!("référence introuvable « {s} »"),
+            ErrorCode::BranchNotFound => format!("branche introuvable « {s} »"),
+            ErrorCode::BranchExists => format!("la branche « {s} » existe déjà"),
+            ErrorCode::InvalidRefName => format!("nom invalide « {s} »"),
+            ErrorCode::CurrentBranch => format!("« {s} » est la branche courante"),
+            ErrorCode::NotMerged => format!("la branche « {s} » n'est pas fusionnée"),
+            ErrorCode::DetachedHead => "HEAD est détachée".into(),
+            ErrorCode::UnbornHead => "le dépôt ne contient encore aucun commit".into(),
+            ErrorCode::NothingToCommit => "rien à valider".into(),
+            ErrorCode::EmptyMessage => "message de commit vide".into(),
+            ErrorCode::NoIdentity => "identité Git manquante (user.name, user.email)".into(),
+            ErrorCode::HunkNotFound => "bloc introuvable, le fichier a changé".into(),
+            ErrorCode::HunkWithIgnoredWhitespace => {
+                "indexation d'un bloc impossible quand les espaces sont ignorés".into()
+            }
+            ErrorCode::FileNotInCommit => format!("« {s} » n'est pas modifié par ce commit"),
+            ErrorCode::NothingToStash => "aucune modification à remiser".into(),
+            ErrorCode::Conflicts => "des conflits restent à résoudre".into(),
+            ErrorCode::DirtyWorktree => "des modifications locales seraient écrasées".into(),
+            ErrorCode::OperationInProgress => "une opération est déjà en cours".into(),
+            ErrorCode::NoOperation => "aucune opération en cours".into(),
+            ErrorCode::UnsupportedOperation => {
+                format!("opération « {s} » à terminer en ligne de commande")
+            }
+            ErrorCode::MergeCommit => format!("{s} impossible sur un commit de fusion"),
+            ErrorCode::NotConflicted => format!("« {s} » n'est pas en conflit"),
+            ErrorCode::InvalidSide => format!("côté inconnu « {s} »"),
+            ErrorCode::NoUpstream => format!("la branche « {s} » ne suit aucune branche distante"),
+            ErrorCode::UpstreamGone => format!("la branche suivie « {s} » n'existe plus"),
+            ErrorCode::NoRemote => "aucun remote".into(),
+            ErrorCode::AmbiguousRemote => "plusieurs remotes : choisissez-en un".into(),
+            ErrorCode::RemoteNotFound => format!("remote introuvable « {s} »"),
+            ErrorCode::Rejected => "poussée refusée par le serveur".into(),
+            ErrorCode::RejectedNonFastForward => {
+                "refusé : la branche distante a des commits absents en local".into()
+            }
+            ErrorCode::StaleLease => "la branche distante a changé depuis la récupération".into(),
+            ErrorCode::AuthFailed => format!("authentification refusée par « {s} »"),
+            ErrorCode::SshKey => format!("aucune clé SSH acceptée par « {s} »"),
+            ErrorCode::Certificate => "certificat refusé".into(),
+            ErrorCode::Network => "erreur réseau".into(),
+            ErrorCode::DestinationExists => format!("le dossier « {s} » existe et n'est pas vide"),
+            ErrorCode::FlowNotEnabled => "Git Flow n'est pas activé".into(),
+            ErrorCode::FlowSameBranches => {
+                "branches de production et de développement identiques".into()
+            }
+            ErrorCode::FlowSupportFinish => "une branche de support ne se termine pas".into(),
+            ErrorCode::NameRequired => "nom requis".into(),
+            ErrorCode::InvalidPattern => format!("motif invalide « {s} »"),
+            ErrorCode::GitUnavailable => "Git introuvable".into(),
+            ErrorCode::LfsUnavailable => "Git LFS introuvable".into(),
+            ErrorCode::CommandFailed => format!("la commande « {s} » a échoué"),
+            ErrorCode::InvalidKeyName => format!("nom de clé invalide « {s} »"),
+            ErrorCode::KeyExists => format!("la clé « {s} » existe déjà"),
+            ErrorCode::SshKeyFailed => "création de la clé SSH impossible".into(),
+            ErrorCode::KeyringUnavailable => "trousseau du système indisponible".into(),
+            ErrorCode::AccountNotFound => format!("compte introuvable « {s} »"),
+            ErrorCode::MissingToken => format!("aucun jeton pour le compte « {s} »"),
+            ErrorCode::AccountLabelRequired => "nom du compte requis".into(),
+            ErrorCode::AccountHostRequired => "hôte du serveur requis".into(),
+            ErrorCode::AzureOrganizationRequired => "organisation Azure DevOps requise".into(),
+            ErrorCode::TokenRejected => format!("jeton refusé par « {s} »"),
+            ErrorCode::Forbidden => format!("accès refusé par « {s} »"),
+            ErrorCode::ProviderNotFound => format!("introuvable chez « {s} »"),
+            ErrorCode::ProviderApi => format!("erreur de l'hébergeur « {s} »"),
+            ErrorCode::Timeout => "délai dépassé".into(),
+            ErrorCode::UnsupportedProvider => format!("non pris en charge pour « {s} »"),
+            ErrorCode::Locked => "dépôt verrouillé (fichier .lock)".into(),
+            ErrorCode::AlreadyExists => "existe déjà".into(),
+            ErrorCode::NotFound => "introuvable".into(),
+            ErrorCode::Io => "erreur d'entrée-sortie".into(),
+            ErrorCode::Task => "tâche interrompue".into(),
+            ErrorCode::Git => "erreur Git".into(),
+        };
+        f.write_str(&message)?;
+        if let Some(detail) = &self.detail {
+            write!(f, " : {detail}")?;
+        }
+        Ok(())
+    }
+}
+
+/// Sortie anticipée : `bail!(Code)` ou `bail!(Code, sujet)`.
+#[macro_export]
+macro_rules! bail {
+    ($code:ident) => {
+        return Err($crate::error::Error::new($crate::error::ErrorCode::$code))
+    };
+    ($code:ident, $subject:expr) => {
+        return Err($crate::error::Error::new($crate::error::ErrorCode::$code).subject($subject))
+    };
+}
+
+/// Construit une erreur : `err!(Code)` ou `err!(Code, sujet)`.
+#[macro_export]
+macro_rules! err {
+    ($code:ident) => {
+        $crate::error::Error::new($crate::error::ErrorCode::$code)
+    };
+    ($code:ident, $subject:expr) => {
+        $crate::error::Error::new($crate::error::ErrorCode::$code).subject($subject)
+    };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serialisation() {
+        let e = Error::new(ErrorCode::BranchExists).subject("main");
+        assert_eq!(
+            serde_json::to_value(&e).unwrap(),
+            serde_json::json!({"code": "branchExists", "subject": "main"})
+        );
+        let e: Error = git2::Error::from_str("boom").into();
+        assert_eq!(e.code, ErrorCode::Git);
+        assert_eq!(e.detail.as_deref(), Some("boom"));
+        assert_eq!(
+            serde_json::to_value(Error::new(ErrorCode::RejectedNonFastForward)).unwrap()["code"],
+            "rejectedNonFastForward"
+        );
+    }
+}

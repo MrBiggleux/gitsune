@@ -1,0 +1,631 @@
+//! Commandes Tauri : une par méthode de `src/lib/backend/index.ts` (même nom en
+//! snake_case). Le travail Git tourne hors du fil principal (`spawn_blocking`) pour ne
+//! jamais figer l'interface.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use gitsune_core::types::*;
+use gitsune_core::{
+    conflicts, diff, err, flow, index, lfs, ops, remote, repo, ssh, stash, stats, Error,
+    GitRuntime, Progress,
+};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::accounts::{Account, AccountCheck, AccountInput, AccountStore};
+use crate::credentials::AppCredentials;
+use crate::providers::{self, PullRequestList, RemoteRepo};
+use crate::watch::Watchers;
+
+pub const PROGRESS: &str = "gitsune://progress";
+
+pub struct AppState {
+    pub accounts: Arc<AccountStore>,
+    pub runtime: GitRuntime,
+    pub http: reqwest::Client,
+    pub watchers: Watchers,
+}
+
+/// Erreurs structurées `{ code, subject?, detail? }`, traduites par l'interface.
+type CmdResult<T> = Result<T, Error>;
+
+/// Exécute du travail Git bloquant sur un fil dédié.
+async fn blocking<T, F>(work: F) -> CmdResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> gitsune_core::Result<T> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| err!(Task).detail(e))?
+}
+
+/// Rapporteur de progression vers l'interface pour l'opération `op_id`.
+fn reporter(app: AppHandle, op_id: String) -> impl Fn(Progress) + Sync + Send + 'static {
+    move |p: Progress| {
+        let _ = app.emit(
+            PROGRESS,
+            ProgressEvent {
+                op_id: op_id.clone(),
+                phase: p.phase,
+                current: p.current,
+                total: p.total,
+                bytes: p.bytes,
+            },
+        );
+    }
+}
+
+fn credentials(state: &AppState, account_id: Option<String>) -> AppCredentials {
+    AppCredentials::new(state.accounts.clone(), account_id)
+}
+
+/* ── Système ──────────────────────────────────────────────────────────────── */
+
+#[tauri::command]
+pub fn default_clone_dir() -> String {
+    stats::default_clone_dir()
+}
+
+/* ── Dépôt ────────────────────────────────────────────────────────────────── */
+
+#[tauri::command]
+pub async fn open_repo(path: String) -> CmdResult<RepoInfo> {
+    blocking(move || repo::info(&path)).await
+}
+
+#[tauri::command]
+pub async fn init_repo(path: String) -> CmdResult<RepoInfo> {
+    blocking(move || repo::init(&path)).await
+}
+
+#[tauri::command]
+pub async fn refs(path: String) -> CmdResult<Vec<RefInfo>> {
+    blocking(move || repo::refs(&path)).await
+}
+
+#[tauri::command]
+pub async fn log(path: String, options: LogOptions) -> CmdResult<CommitPage> {
+    blocking(move || repo::log(&path, &options)).await
+}
+
+#[tauri::command]
+pub async fn commit_detail(path: String, id: String) -> CmdResult<CommitDetail> {
+    blocking(move || diff::commit_detail(&path, &id)).await
+}
+
+#[tauri::command]
+pub async fn diff(path: String, target: DiffTarget, options: DiffOptions) -> CmdResult<FileDiff> {
+    blocking(move || diff::diff(&path, &target, &options)).await
+}
+
+#[tauri::command]
+pub async fn status(path: String) -> CmdResult<WorkingStatus> {
+    blocking(move || diff::status(&path)).await
+}
+
+/// Asynchrone : la surveillance récursive d'un gros dépôt peut prendre un moment.
+#[tauri::command]
+pub async fn watch(app: AppHandle, path: String) -> CmdResult<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<AppState>().watchers.watch(&app, &path)
+    })
+    .await
+    .map_err(|e| err!(Task).detail(e))?
+}
+
+#[tauri::command]
+pub fn unwatch(state: State<'_, AppState>, path: String) {
+    state.watchers.unwatch(&path);
+}
+
+/* ── Index et commits ─────────────────────────────────────────────────────── */
+
+#[tauri::command]
+pub async fn stage(path: String, files: Vec<String>) -> CmdResult<()> {
+    blocking(move || index::stage(&path, &files)).await
+}
+
+#[tauri::command]
+pub async fn unstage(path: String, files: Vec<String>) -> CmdResult<()> {
+    blocking(move || index::unstage(&path, &files)).await
+}
+
+#[tauri::command]
+pub async fn discard(path: String, files: Vec<String>) -> CmdResult<()> {
+    blocking(move || index::discard(&path, &files)).await
+}
+
+#[tauri::command]
+pub async fn stage_hunk(
+    path: String,
+    file: String,
+    hunk: usize,
+    staged: bool,
+    options: DiffOptions,
+) -> CmdResult<()> {
+    blocking(move || index::stage_hunk(&path, &file, hunk, staged, &options)).await
+}
+
+#[tauri::command]
+pub async fn discard_hunk(
+    path: String,
+    file: String,
+    hunk: usize,
+    options: DiffOptions,
+) -> CmdResult<()> {
+    blocking(move || index::discard_hunk(&path, &file, hunk, &options)).await
+}
+
+#[tauri::command]
+pub async fn commit(path: String, message: String, amend: bool) -> CmdResult<String> {
+    blocking(move || index::commit(&path, &message, amend)).await
+}
+
+#[tauri::command]
+pub async fn head_message(path: String) -> CmdResult<String> {
+    blocking(move || index::head_message(&path)).await
+}
+
+/* ── Branches et historique ───────────────────────────────────────────────── */
+
+#[tauri::command]
+pub async fn checkout(path: String, reference: String) -> CmdResult<()> {
+    blocking(move || ops::checkout(&path, &reference)).await
+}
+
+#[tauri::command]
+pub async fn checkout_commit(path: String, id: String) -> CmdResult<()> {
+    blocking(move || ops::checkout_commit(&path, &id)).await
+}
+
+#[tauri::command]
+pub async fn create_branch(
+    path: String,
+    name: String,
+    from: String,
+    checkout: bool,
+) -> CmdResult<()> {
+    blocking(move || ops::create_branch(&path, &name, &from, checkout)).await
+}
+
+#[tauri::command]
+pub async fn delete_branch(path: String, name: String, force: bool) -> CmdResult<()> {
+    blocking(move || ops::delete_branch(&path, &name, force)).await
+}
+
+#[tauri::command]
+pub async fn rename_branch(path: String, from: String, to: String) -> CmdResult<()> {
+    blocking(move || ops::rename_branch(&path, &from, &to)).await
+}
+
+#[tauri::command]
+pub async fn set_upstream(path: String, branch: String, upstream: Option<String>) -> CmdResult<()> {
+    blocking(move || ops::set_upstream(&path, &branch, upstream.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn merge(
+    path: String,
+    reference: String,
+    options: MergeOptions,
+) -> CmdResult<MergeOutcome> {
+    blocking(move || ops::merge(&path, &reference, &options)).await
+}
+
+#[tauri::command]
+pub async fn rebase(path: String, onto: String) -> CmdResult<RebaseOutcome> {
+    blocking(move || ops::rebase(&path, &onto)).await
+}
+
+#[tauri::command]
+pub async fn cherry_pick(path: String, id: String) -> CmdResult<MergeOutcome> {
+    blocking(move || ops::cherry_pick(&path, &id)).await
+}
+
+#[tauri::command]
+pub async fn revert(path: String, id: String) -> CmdResult<MergeOutcome> {
+    blocking(move || ops::revert(&path, &id)).await
+}
+
+#[tauri::command]
+pub async fn reset(path: String, id: String, mode: ResetMode) -> CmdResult<()> {
+    blocking(move || ops::reset(&path, &id, mode)).await
+}
+
+#[tauri::command]
+pub async fn create_tag(
+    path: String,
+    name: String,
+    target: String,
+    message: Option<String>,
+) -> CmdResult<()> {
+    blocking(move || ops::create_tag(&path, &name, &target, message.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn delete_tag(path: String, name: String) -> CmdResult<()> {
+    blocking(move || ops::delete_tag(&path, &name)).await
+}
+
+/* ── Opération en cours ───────────────────────────────────────────────────── */
+
+#[tauri::command]
+pub async fn continue_operation(path: String, message: Option<String>) -> CmdResult<RebaseOutcome> {
+    blocking(move || ops::continue_operation(&path, message.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn abort_operation(path: String) -> CmdResult<()> {
+    blocking(move || ops::abort_operation(&path)).await
+}
+
+#[tauri::command]
+pub async fn skip_rebase_step(path: String) -> CmdResult<RebaseOutcome> {
+    blocking(move || ops::skip_rebase_step(&path)).await
+}
+
+#[tauri::command]
+pub async fn conflicts(path: String) -> CmdResult<Vec<ConflictFile>> {
+    blocking(move || conflicts::conflicts(&path)).await
+}
+
+#[tauri::command]
+pub async fn resolve_conflict(path: String, file: String, content: String) -> CmdResult<()> {
+    blocking(move || conflicts::resolve_conflict(&path, &file, &content)).await
+}
+
+#[tauri::command]
+pub async fn resolve_with(path: String, file: String, side: String) -> CmdResult<()> {
+    blocking(move || conflicts::resolve_with(&path, &file, &side)).await
+}
+
+/* ── Remises ──────────────────────────────────────────────────────────────── */
+
+#[tauri::command]
+pub async fn stashes(path: String) -> CmdResult<Vec<StashInfo>> {
+    blocking(move || stash::stashes(&path)).await
+}
+
+#[tauri::command]
+pub async fn stash_save(path: String, message: String, include_untracked: bool) -> CmdResult<()> {
+    blocking(move || stash::stash_save(&path, &message, include_untracked)).await
+}
+
+#[tauri::command]
+pub async fn stash_apply(path: String, index: usize, pop: bool) -> CmdResult<MergeOutcome> {
+    blocking(move || stash::stash_apply(&path, index, pop)).await
+}
+
+#[tauri::command]
+pub async fn stash_drop(path: String, index: usize) -> CmdResult<()> {
+    blocking(move || stash::stash_drop(&path, index)).await
+}
+
+/* ── Remotes et réseau ────────────────────────────────────────────────────── */
+
+#[tauri::command]
+pub async fn add_remote(path: String, name: String, url: String) -> CmdResult<()> {
+    blocking(move || remote::add_remote(&path, &name, &url)).await
+}
+
+#[tauri::command]
+pub async fn remove_remote(path: String, name: String) -> CmdResult<()> {
+    blocking(move || remote::remove_remote(&path, &name)).await
+}
+
+#[tauri::command]
+pub async fn fetch(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    options: FetchOptions,
+    op_id: String,
+) -> CmdResult<()> {
+    let creds = credentials(&state, options.account_id.clone());
+    let report = reporter(app, op_id);
+    blocking(move || remote::fetch(&path, &options, &creds, &report)).await
+}
+
+#[tauri::command]
+pub async fn pull(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    options: PullOptions,
+    op_id: String,
+) -> CmdResult<MergeOutcome> {
+    let creds = credentials(&state, options.account_id.clone());
+    let report = reporter(app, op_id);
+    blocking(move || remote::pull(&path, &options, &creds, &report)).await
+}
+
+#[tauri::command]
+pub async fn push(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    options: PushOptions,
+    op_id: String,
+) -> CmdResult<()> {
+    let creds = credentials(&state, options.account_id.clone());
+    let report = reporter(app, op_id);
+    blocking(move || remote::push(&path, &options, &creds, &report)).await
+}
+
+#[tauri::command]
+pub async fn delete_remote_branch(
+    state: State<'_, AppState>,
+    path: String,
+    remote: String,
+    branch: String,
+    account_id: Option<String>,
+) -> CmdResult<()> {
+    let creds = credentials(&state, account_id);
+    blocking(move || {
+        remote::delete_remote_branch(&path, &remote, &branch, &creds, &|_: Progress| {})
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn clone(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    options: CloneOptions,
+    op_id: String,
+) -> CmdResult<String> {
+    let creds = credentials(&state, options.account_id.clone());
+    let report = reporter(app, op_id);
+    blocking(move || remote::clone(&options, &creds, &report)).await
+}
+
+/* ── Git Flow et LFS ──────────────────────────────────────────────────────── */
+
+#[tauri::command]
+pub async fn flow_config(path: String) -> CmdResult<FlowConfig> {
+    blocking(move || flow::flow_config(&path)).await
+}
+
+#[tauri::command]
+pub async fn flow_init(path: String, config: FlowConfig) -> CmdResult<FlowConfig> {
+    blocking(move || flow::flow_init(&path, &config)).await
+}
+
+#[tauri::command]
+pub async fn flow_start(path: String, kind: FlowKind, name: String) -> CmdResult<String> {
+    blocking(move || flow::flow_start(&path, kind, &name)).await
+}
+
+#[tauri::command]
+pub async fn flow_finish(
+    path: String,
+    kind: FlowKind,
+    name: String,
+    options: FlowFinishOptions,
+) -> CmdResult<MergeOutcome> {
+    blocking(move || flow::flow_finish(&path, kind, &name, &options)).await
+}
+
+#[tauri::command]
+pub async fn lfs_info(state: State<'_, AppState>, path: String) -> CmdResult<LfsInfo> {
+    let runtime = state.runtime.clone();
+    blocking(move || lfs::lfs_info(&path, &runtime)).await
+}
+
+#[tauri::command]
+pub async fn lfs_track(
+    state: State<'_, AppState>,
+    path: String,
+    pattern: String,
+) -> CmdResult<LfsInfo> {
+    let runtime = state.runtime.clone();
+    blocking(move || lfs::lfs_track(&path, &pattern, &runtime)).await
+}
+
+#[tauri::command]
+pub async fn lfs_untrack(
+    state: State<'_, AppState>,
+    path: String,
+    pattern: String,
+) -> CmdResult<LfsInfo> {
+    let runtime = state.runtime.clone();
+    blocking(move || lfs::lfs_untrack(&path, &pattern, &runtime)).await
+}
+
+#[tauri::command]
+pub async fn lfs_pull(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<()> {
+    let runtime = state.runtime.clone();
+    let creds = credentials(&state, account_id);
+    blocking(move || {
+        // Jeton du compte associé au remote principal, pour les transferts HTTPS.
+        let auth = repo::open(&path)
+            .ok()
+            .and_then(|r| repo::remotes(&r).ok())
+            .and_then(|remotes| {
+                remotes
+                    .iter()
+                    .find(|r| r.name == "origin")
+                    .or(remotes.first())
+                    .map(|r| r.url.clone())
+            })
+            .and_then(|url| gitsune_core::CredentialProvider::https(&creds, &url));
+        lfs::lfs_pull(&path, &runtime, auth)
+    })
+    .await
+}
+
+/* ── Comptes, secrets, hébergeurs ─────────────────────────────────────────── */
+
+#[tauri::command]
+pub fn accounts(state: State<'_, AppState>) -> Vec<Account> {
+    state.accounts.list()
+}
+
+#[tauri::command]
+pub async fn save_account(state: State<'_, AppState>, input: AccountInput) -> CmdResult<Account> {
+    let store = state.accounts.clone();
+    tauri::async_runtime::spawn_blocking(move || store.save(input))
+        .await
+        .map_err(|e| err!(Task).detail(e))?
+}
+
+#[tauri::command]
+pub async fn delete_account(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    let store = state.accounts.clone();
+    tauri::async_runtime::spawn_blocking(move || store.delete(&id))
+        .await
+        .map_err(|e| err!(Task).detail(e))?
+}
+
+/// Compte et jeton (lu dans le trousseau hors du fil principal).
+async fn account_and_token(state: &AppState, id: &str) -> CmdResult<(Account, String)> {
+    let store = state.accounts.clone();
+    let id = id.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let account = store.get(&id)?;
+        let token = store.require_token(&account)?;
+        Ok((account, token))
+    })
+    .await
+    .map_err(|e| err!(Task).detail(e))?
+}
+
+#[tauri::command]
+pub async fn check_account(state: State<'_, AppState>, id: String) -> CmdResult<AccountCheck> {
+    let (account, token) = match account_and_token(&state, &id).await {
+        Ok(v) => v,
+        Err(error) => {
+            return Ok(AccountCheck {
+                ok: false,
+                error: Some(error),
+                ..Default::default()
+            })
+        }
+    };
+    let check = providers::check_account(&state.http, &account, &token).await;
+    if check.ok {
+        state.accounts.set_avatar(&id, check.avatar_url.clone())?;
+    }
+    Ok(check)
+}
+
+#[tauri::command]
+pub async fn remote_repos(
+    state: State<'_, AppState>,
+    account_id: String,
+) -> CmdResult<Vec<RemoteRepo>> {
+    let (account, token) = account_and_token(&state, &account_id).await?;
+    providers::remote_repos(&state.http, &account, &token).await
+}
+
+#[tauri::command]
+pub async fn pull_requests(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<PullRequestList> {
+    let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
+    let Some(remote) = remotes
+        .iter()
+        .find(|r| r.name == "origin" && r.hosted.is_some())
+        .or_else(|| remotes.iter().find(|r| r.hosted.is_some()))
+    else {
+        return Ok(PullRequestList {
+            supported: false,
+            hosted: None,
+            account_id: None,
+            items: Vec::new(),
+            error: None,
+        });
+    };
+    let hosted = remote.hosted.clone();
+    let mut out = PullRequestList {
+        supported: false,
+        hosted: hosted.clone(),
+        account_id: None,
+        items: Vec::new(),
+        error: None,
+    };
+    let Some(hosted) = hosted.filter(|h| providers::supports_pull_requests(h.provider)) else {
+        return Ok(out);
+    };
+    let creds = credentials(&state, account_id);
+    let Some(account) = creds.account(&remote.url) else {
+        return Ok(out);
+    };
+    out.supported = true;
+    out.account_id = Some(account.id.clone());
+    match account_and_token(&state, &account.id).await {
+        Ok((account, token)) => {
+            match providers::pull_requests(&state.http, &account, &token, &hosted).await {
+                Ok(items) => out.items = items,
+                Err(e) => out.error = Some(e),
+            }
+        }
+        Err(e) => out.error = Some(e),
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn ssh_keys() -> CmdResult<Vec<SshKey>> {
+    blocking(ssh::list_keys).await
+}
+
+#[tauri::command]
+pub async fn generate_ssh_key(
+    state: State<'_, AppState>,
+    name: String,
+    comment: String,
+    passphrase: String,
+) -> CmdResult<SshKey> {
+    let key = blocking({
+        let passphrase = passphrase.clone();
+        move || ssh::generate_key(&name, &comment, &passphrase)
+    })
+    .await?;
+    if !passphrase.is_empty() {
+        state
+            .accounts
+            .set_key_passphrase(Path::new(&key.path), &passphrase)?;
+    }
+    Ok(key)
+}
+
+#[tauri::command]
+pub async fn upload_ssh_key(
+    state: State<'_, AppState>,
+    account_id: String,
+    key_path: String,
+    title: String,
+) -> CmdResult<()> {
+    let (account, token) = account_and_token(&state, &account_id).await?;
+    let key = blocking(move || ssh::public_key_of(&key_path)).await?;
+    providers::upload_ssh_key(&state.http, &account, &token, &title, &key).await
+}
+
+/* ── Accueil ──────────────────────────────────────────────────────────────── */
+
+#[tauri::command]
+pub async fn summaries(paths: Vec<String>) -> CmdResult<Vec<RepoSummary>> {
+    blocking(move || Ok(stats::summaries(&paths))).await
+}
+
+#[tauri::command]
+pub async fn activity(
+    paths: Vec<String>,
+    emails: Vec<String>,
+    days: u32,
+) -> CmdResult<ActivityStats> {
+    blocking(move || Ok(stats::activity(&paths, &emails, days))).await
+}
+
+#[tauri::command]
+pub async fn global_identity() -> CmdResult<Identity> {
+    blocking(|| Ok(repo::global_identity())).await
+}

@@ -59,6 +59,7 @@ jobs:
         run: node scripts/git-bundle.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITSUNE_GIT_ARCH: ${{ contains(matrix.args, 'x86_64') && 'x64' || '' }}
 
       - uses: tauri-apps/tauri-action@v0
         env:

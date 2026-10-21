@@ -1,0 +1,864 @@
+//! Tests du moteur sur des dépôts créés à la volée.
+
+use std::path::{Path, PathBuf};
+
+use tempfile::TempDir;
+
+use crate::types::*;
+use crate::*;
+
+struct Repo {
+    _dir: TempDir,
+    path: PathBuf,
+}
+
+impl Repo {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("depot");
+        repo::init(path.to_str().unwrap()).unwrap();
+        configure(&path);
+        Self { _dir: dir, path }
+    }
+
+    fn p(&self) -> &str {
+        self.path.to_str().unwrap()
+    }
+
+    fn write(&self, file: &str, content: &str) {
+        let full = self.path.join(file);
+        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+        std::fs::write(full, content).unwrap();
+    }
+
+    fn read(&self, file: &str) -> String {
+        std::fs::read_to_string(self.path.join(file)).unwrap()
+    }
+
+    /// Écrit, indexe et valide ; renvoie l'identifiant du commit.
+    fn commit(&self, file: &str, content: &str, message: &str) -> String {
+        self.write(file, content);
+        index::stage(self.p(), &[file.to_string()]).unwrap();
+        index::commit(self.p(), message, false).unwrap()
+    }
+
+    fn info(&self) -> RepoInfo {
+        repo::info(self.p()).unwrap()
+    }
+}
+
+fn configure(path: &Path) {
+    let repo = git2::Repository::open(path).unwrap();
+    let mut config = repo.config().unwrap();
+    config.set_str("user.name", "Testeur").unwrap();
+    config.set_str("user.email", "testeur@exemple.fr").unwrap();
+}
+
+fn all_log(path: &str) -> Vec<CommitSummary> {
+    repo::log(
+        path,
+        &LogOptions {
+            skip: 0,
+            limit: 1000,
+            include_stashes: false,
+        },
+    )
+    .unwrap()
+    .commits
+}
+
+/// Réglages de diff par défaut (3 lignes de contexte).
+const D: DiffOptions = DiffOptions {
+    context_lines: 3,
+    ignore_whitespace: false,
+};
+
+fn no_progress() -> impl Fn(Progress) + Sync {
+    |_| {}
+}
+
+#[test]
+fn depot_vide_puis_premier_commit() {
+    let r = Repo::new();
+    let info = r.info();
+    assert!(info.head.unborn);
+    assert_eq!(info.head.branch.as_deref(), Some("main"));
+    assert_eq!(info.state, RepoState::Clean);
+    r.write("a.txt", "a\n");
+    assert_eq!(r.info().changes, 1);
+    assert!(
+        index::commit(r.p(), "vide", false).is_err(),
+        "rien d'indexé"
+    );
+    let id = r.commit("a.txt", "a\n", "Premier");
+    let info = r.info();
+    assert!(!info.head.unborn);
+    assert_eq!(info.head.commit.as_deref(), Some(id.as_str()));
+    assert_eq!(index::head_message(r.p()).unwrap(), "Premier");
+    index::commit(r.p(), "Premier (corrigé)", true).unwrap();
+    assert_eq!(index::head_message(r.p()).unwrap(), "Premier (corrigé)");
+    assert_eq!(all_log(r.p()).len(), 1);
+}
+
+#[test]
+fn historique_graphe_et_pagination() {
+    let r = Repo::new();
+    let c1 = r.commit("a.txt", "1\n", "c1");
+    ops::create_branch(r.p(), "feature", "main", true).unwrap();
+    let c2 = r.commit("b.txt", "2\n", "c2");
+    ops::checkout(r.p(), "main").unwrap();
+    let c3 = r.commit("c.txt", "3\n", "c3");
+    let outcome = ops::merge(r.p(), "feature", &MergeOptions::default()).unwrap();
+    assert_eq!(outcome, MergeOutcome::Merged);
+
+    let log = all_log(r.p());
+    assert_eq!(log.len(), 4);
+    let merge = &log[0];
+    assert_eq!(merge.parents, vec![c3.clone(), c2.clone()]);
+    assert_eq!(merge.summary, "Merge branch 'feature' into main");
+    // Ordre topologique : chaque commit avant ses parents.
+    let pos = |id: &str| log.iter().position(|c| c.id == id).unwrap();
+    assert!(pos(&c2) < pos(&c1) && pos(&c3) < pos(&c1));
+
+    let page = repo::log(
+        r.p(),
+        &LogOptions {
+            skip: 1,
+            limit: 2,
+            include_stashes: false,
+        },
+    )
+    .unwrap();
+    assert_eq!(page.commits.len(), 2);
+    assert!(page.has_more);
+    assert_eq!(page.commits[0].id, log[1].id);
+
+    let refs = repo::refs(r.p()).unwrap();
+    let main = refs.iter().find(|r| r.shorthand == "main").unwrap();
+    assert!(main.is_head && main.kind == RefKind::Local);
+    assert_eq!(main.target, merge.id);
+    assert!(refs.iter().any(|r| r.shorthand == "feature" && !r.is_head));
+
+    let detail = diff::commit_detail(r.p(), &c2).unwrap();
+    assert_eq!(detail.files.len(), 1);
+    assert_eq!(detail.files[0].path, "b.txt");
+    assert_eq!(detail.files[0].status, ChangeStatus::Added);
+    assert_eq!(detail.additions, 1);
+}
+
+#[test]
+fn etat_et_blocs() {
+    let r = Repo::new();
+    let lines: Vec<String> = (1..=30).map(|i| format!("ligne {i}")).collect();
+    r.commit("f.txt", &(lines.join("\n") + "\n"), "base");
+    let mut changed = lines.clone();
+    changed[1] = "DEUX".into();
+    changed[27] = "VINGT-HUIT".into();
+    r.write("f.txt", &(changed.join("\n") + "\n"));
+    r.write("nouveau.txt", "x\n");
+
+    let status = diff::status(r.p()).unwrap();
+    assert_eq!(status.staged.len(), 0);
+    assert_eq!(status.unstaged.len(), 2);
+    let f = status.unstaged.iter().find(|c| c.path == "f.txt").unwrap();
+    assert_eq!((f.additions, f.deletions), (2, 2));
+    assert!(status
+        .unstaged
+        .iter()
+        .any(|c| c.path == "nouveau.txt" && c.status == ChangeStatus::Untracked));
+
+    let target = |staged| DiffTarget::Workdir {
+        path: "f.txt".into(),
+        staged,
+    };
+    let d = diff::diff(r.p(), &target(false), &D).unwrap();
+    assert_eq!(d.hunks.len(), 2);
+    assert!(d.hunks[1]
+        .lines
+        .iter()
+        .any(|l| l.kind == DiffLineKind::Add && l.text == "VINGT-HUIT"));
+
+    // Indexe le second bloc seulement.
+    index::stage_hunk(r.p(), "f.txt", 1, false, &D).unwrap();
+    let staged = diff::diff(r.p(), &target(true), &D).unwrap();
+    assert_eq!(staged.hunks.len(), 1);
+    assert!(staged.hunks[0].lines.iter().any(|l| l.text == "VINGT-HUIT"));
+    let unstaged = diff::diff(r.p(), &target(false), &D).unwrap();
+    assert_eq!(unstaged.hunks.len(), 1);
+    assert!(unstaged.hunks[0].lines.iter().any(|l| l.text == "DEUX"));
+
+    // Désindexe ce bloc : tout redevient non indexé.
+    index::stage_hunk(r.p(), "f.txt", 0, true, &D).unwrap();
+    assert_eq!(diff::diff(r.p(), &target(true), &D).unwrap().hunks.len(), 0);
+    assert_eq!(
+        diff::diff(r.p(), &target(false), &D).unwrap().hunks.len(),
+        2
+    );
+
+    // Abandonne le premier bloc dans la copie de travail.
+    index::discard_hunk(r.p(), "f.txt", 0, &D).unwrap();
+    let text = r.read("f.txt");
+    assert!(!text.contains("DEUX") && text.contains("VINGT-HUIT"));
+
+    // Fichiers entiers.
+    index::stage(r.p(), &["f.txt".into(), "nouveau.txt".into()]).unwrap();
+    let status = diff::status(r.p()).unwrap();
+    assert_eq!(status.staged.len(), 2);
+    index::unstage(r.p(), &["f.txt".into()]).unwrap();
+    let status = diff::status(r.p()).unwrap();
+    assert_eq!(status.staged.len(), 1);
+    index::discard(r.p(), &["f.txt".into()]).unwrap();
+    assert_eq!(r.read("f.txt"), lines.join("\n") + "\n");
+    index::unstage(r.p(), &["nouveau.txt".into()]).unwrap();
+    index::discard(r.p(), &["nouveau.txt".into()]).unwrap();
+    assert!(!r.path.join("nouveau.txt").exists());
+    assert_eq!(r.info().changes, 0);
+}
+
+/// Deux branches qui modifient la même ligne.
+fn conflicting(r: &Repo) {
+    r.commit("f.txt", "a\nb\nc\n", "base");
+    ops::create_branch(r.p(), "feature", "main", true).unwrap();
+    r.commit("f.txt", "a\nFEATURE\nc\n", "feature");
+    ops::checkout(r.p(), "main").unwrap();
+    r.commit("f.txt", "a\nMAIN\nc\n", "main");
+}
+
+#[test]
+fn fusion_avance_rapide() {
+    let r = Repo::new();
+    r.commit("f.txt", "1\n", "c1");
+    ops::create_branch(r.p(), "feature", "main", true).unwrap();
+    let c2 = r.commit("f.txt", "2\n", "c2");
+    ops::checkout(r.p(), "main").unwrap();
+    assert_eq!(
+        ops::merge(r.p(), "feature", &MergeOptions::default()).unwrap(),
+        MergeOutcome::FastForward
+    );
+    assert_eq!(r.info().head.commit.as_deref(), Some(c2.as_str()));
+    assert_eq!(r.read("f.txt"), "2\n");
+    assert_eq!(
+        ops::merge(r.p(), "feature", &MergeOptions::default()).unwrap(),
+        MergeOutcome::UpToDate
+    );
+}
+
+#[test]
+fn fusion_avec_conflit_resolution_et_suite() {
+    let r = Repo::new();
+    conflicting(&r);
+    let outcome = ops::merge(r.p(), "feature", &MergeOptions::default()).unwrap();
+    assert_eq!(outcome, MergeOutcome::Conflicts);
+    let info = r.info();
+    assert_eq!(info.state, RepoState::Merge);
+    assert_eq!(info.conflicts, 1);
+
+    let files = conflicts::conflicts(r.p()).unwrap();
+    assert_eq!(files.len(), 1);
+    let f = &files[0];
+    assert_eq!(f.path, "f.txt");
+    assert_eq!(f.base.as_deref(), Some("a\nb\nc\n"));
+    assert_eq!(f.ours.as_deref(), Some("a\nMAIN\nc\n"));
+    assert_eq!(f.theirs.as_deref(), Some("a\nFEATURE\nc\n"));
+    assert!(f.current.contains("<<<<<<<") && f.current.contains(">>>>>>>"));
+    assert_eq!(f.ours_label, "main");
+    assert_eq!(f.theirs_label, "feature");
+    assert_eq!(diff::status(r.p()).unwrap().conflicted.len(), 1);
+
+    assert!(
+        ops::continue_operation(r.p(), None).is_err(),
+        "conflit non résolu"
+    );
+    conflicts::resolve_conflict(r.p(), "f.txt", "a\nMAIN+FEATURE\nc\n").unwrap();
+    assert_eq!(r.info().conflicts, 0);
+    assert_eq!(
+        ops::continue_operation(r.p(), None).unwrap(),
+        RebaseOutcome::Done
+    );
+    let info = r.info();
+    assert_eq!(info.state, RepoState::Clean);
+    let head = &all_log(r.p())[0];
+    assert_eq!(head.parents.len(), 2);
+    assert_eq!(head.summary, "Merge branch 'feature' into main");
+}
+
+#[test]
+fn fusion_annulee_et_resolution_par_cote() {
+    let r = Repo::new();
+    conflicting(&r);
+    ops::merge(r.p(), "feature", &MergeOptions::default()).unwrap();
+    ops::abort_operation(r.p()).unwrap();
+    assert_eq!(r.info().state, RepoState::Clean);
+    assert_eq!(r.read("f.txt"), "a\nMAIN\nc\n");
+
+    ops::merge(r.p(), "feature", &MergeOptions::default()).unwrap();
+    conflicts::resolve_with(r.p(), "f.txt", "theirs").unwrap();
+    assert_eq!(r.read("f.txt"), "a\nFEATURE\nc\n");
+    ops::continue_operation(r.p(), Some("Fusion manuelle")).unwrap();
+    assert_eq!(all_log(r.p())[0].summary, "Fusion manuelle");
+}
+
+#[test]
+fn rebase_simple_et_avec_conflit() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "base");
+    ops::create_branch(r.p(), "feature", "main", true).unwrap();
+    r.commit("b.txt", "b\n", "feature 1");
+    r.commit("b.txt", "bb\n", "feature 2");
+    ops::checkout(r.p(), "main").unwrap();
+    let m = r.commit("c.txt", "c\n", "main");
+    ops::checkout(r.p(), "feature").unwrap();
+    assert_eq!(ops::rebase(r.p(), "main").unwrap(), RebaseOutcome::Done);
+    let log = all_log(r.p());
+    assert_eq!(log[0].summary, "feature 2");
+    assert_eq!(log[1].summary, "feature 1");
+    assert_eq!(log[1].parents, vec![m]);
+    assert_eq!(r.info().head.branch.as_deref(), Some("feature"));
+    assert_eq!(ops::rebase(r.p(), "main").unwrap(), RebaseOutcome::UpToDate);
+
+    // Conflit : abandon, puis résolution et suite.
+    let r = Repo::new();
+    conflicting(&r);
+    ops::checkout(r.p(), "feature").unwrap();
+    let before = r.info().head.commit;
+    assert_eq!(
+        ops::rebase(r.p(), "main").unwrap(),
+        RebaseOutcome::Conflicts
+    );
+    assert_eq!(r.info().state, RepoState::Rebase);
+    let files = conflicts::conflicts(r.p()).unwrap();
+    assert_eq!(files[0].ours_label, "main");
+    assert_eq!(files[0].theirs_label, "feature");
+    ops::abort_operation(r.p()).unwrap();
+    let info = r.info();
+    assert_eq!(info.state, RepoState::Clean);
+    assert_eq!(info.head.commit, before);
+    assert_eq!(info.head.branch.as_deref(), Some("feature"));
+
+    assert_eq!(
+        ops::rebase(r.p(), "main").unwrap(),
+        RebaseOutcome::Conflicts
+    );
+    conflicts::resolve_conflict(r.p(), "f.txt", "a\nMAIN\nFEATURE\nc\n").unwrap();
+    assert_eq!(
+        ops::continue_operation(r.p(), None).unwrap(),
+        RebaseOutcome::Done
+    );
+    let info = r.info();
+    assert_eq!(info.state, RepoState::Clean);
+    assert_eq!(info.head.branch.as_deref(), Some("feature"));
+    let log = all_log(r.p());
+    assert_eq!(log[0].summary, "feature");
+    assert_eq!(log[1].summary, "main");
+    assert_eq!(r.read("f.txt"), "a\nMAIN\nFEATURE\nc\n");
+}
+
+#[test]
+fn cherry_pick_revert_reset_tags() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "base");
+    ops::create_branch(r.p(), "feature", "main", true).unwrap();
+    let pick = r.commit("b.txt", "b\n", "à reprendre");
+    ops::checkout(r.p(), "main").unwrap();
+    assert_eq!(
+        ops::cherry_pick(r.p(), &pick).unwrap(),
+        MergeOutcome::Merged
+    );
+    assert_eq!(r.read("b.txt"), "b\n");
+    let log = all_log(r.p());
+    let head = log
+        .iter()
+        .find(|c| c.id == r.info().head.commit.clone().unwrap())
+        .unwrap();
+    assert_eq!(head.summary, "à reprendre");
+    assert_eq!(r.info().state, RepoState::Clean);
+
+    assert_eq!(ops::revert(r.p(), &head.id).unwrap(), MergeOutcome::Merged);
+    assert!(!r.path.join("b.txt").exists());
+    assert_eq!(
+        index::head_message(r.p()).unwrap().lines().next(),
+        Some("Revert \"à reprendre\"")
+    );
+
+    ops::create_tag(r.p(), "v1.0", "HEAD", Some("Version 1")).unwrap();
+    ops::create_tag(r.p(), "leger", "main", None).unwrap();
+    let refs = repo::refs(r.p()).unwrap();
+    let tag = refs.iter().find(|r| r.shorthand == "v1.0").unwrap();
+    assert_eq!(tag.kind, RefKind::Tag);
+    assert_eq!(Some(tag.target.clone()), r.info().head.commit);
+    ops::delete_tag(r.p(), "leger").unwrap();
+    assert!(!repo::refs(r.p())
+        .unwrap()
+        .iter()
+        .any(|r| r.shorthand == "leger"));
+
+    let base = all_log(r.p()).last().unwrap().id.clone();
+    ops::reset(r.p(), &base, ResetMode::Hard).unwrap();
+    assert_eq!(r.info().head.commit, Some(base.clone()));
+
+    // Branches : suppression protégée, renommage, extraction détachée.
+    let err = ops::delete_branch(r.p(), "feature", false).unwrap_err();
+    assert_eq!(
+        (err.code, err.subject.as_deref()),
+        (ErrorCode::NotMerged, Some("feature"))
+    );
+    ops::rename_branch(r.p(), "feature", "feature-2").unwrap();
+    ops::delete_branch(r.p(), "feature-2", true).unwrap();
+    ops::checkout_commit(r.p(), &base).unwrap();
+    assert!(r.info().head.detached);
+}
+
+#[test]
+fn remises() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "base");
+    assert_eq!(
+        stash::stash_save(r.p(), "rien", false).unwrap_err().code,
+        ErrorCode::NothingToStash
+    );
+    r.write("a.txt", "modifié\n");
+    r.write("neuf.txt", "neuf\n");
+    stash::stash_save(r.p(), "travail en cours", true).unwrap();
+    assert_eq!(r.info().changes, 0);
+    let list = stash::stashes(r.p()).unwrap();
+    assert_eq!(list.len(), 1);
+    assert!(list[0].message.contains("travail en cours"));
+
+    let page = repo::log(
+        r.p(),
+        &LogOptions {
+            skip: 0,
+            limit: 100,
+            include_stashes: true,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        page.commits.len(),
+        2,
+        "la remise, sans ses commits internes"
+    );
+    assert_eq!(page.commits[0].id, list[0].id);
+    assert_eq!(page.commits[0].parents.len(), 1);
+
+    assert_eq!(
+        stash::stash_apply(r.p(), 0, true).unwrap(),
+        MergeOutcome::Merged
+    );
+    assert_eq!(r.read("a.txt"), "modifié\n");
+    assert_eq!(r.read("neuf.txt"), "neuf\n");
+    assert!(stash::stashes(r.p()).unwrap().is_empty());
+
+    stash::stash_save(r.p(), "", true).unwrap();
+    stash::stash_drop(r.p(), 0).unwrap();
+    assert!(stash::stashes(r.p()).unwrap().is_empty());
+}
+
+#[test]
+fn git_flow() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "base");
+    let cfg = flow::flow_config(r.p()).unwrap();
+    assert!(!cfg.enabled);
+    assert_eq!(cfg.master, "main");
+    let cfg = flow::flow_init(
+        r.p(),
+        &FlowConfig {
+            version_tag: "v".into(),
+            ..cfg
+        },
+    )
+    .unwrap();
+    assert!(cfg.enabled);
+    assert_eq!(cfg.develop, "develop");
+
+    let branch = flow::flow_start(r.p(), FlowKind::Feature, "login").unwrap();
+    assert_eq!(branch, "feature/login");
+    assert_eq!(r.info().head.branch.as_deref(), Some("feature/login"));
+    r.commit("login.txt", "login\n", "Connexion");
+    let outcome = flow::flow_finish(
+        r.p(),
+        FlowKind::Feature,
+        "login",
+        &FlowFinishOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(outcome, MergeOutcome::Merged);
+    assert_eq!(r.info().head.branch.as_deref(), Some("develop"));
+    let refs = repo::refs(r.p()).unwrap();
+    assert!(!refs.iter().any(|r| r.shorthand == "feature/login"));
+    let head = &all_log(r.p())[0];
+    assert_eq!(head.parents.len(), 2, "fusion sans avance rapide");
+
+    flow::flow_start(r.p(), FlowKind::Release, "1.0").unwrap();
+    r.commit("version.txt", "1.0\n", "Version 1.0");
+    flow::flow_finish(
+        r.p(),
+        FlowKind::Release,
+        "1.0",
+        &FlowFinishOptions {
+            tag_message: Some("Version 1.0".into()),
+            keep_branch: false,
+        },
+    )
+    .unwrap();
+    let refs = repo::refs(r.p()).unwrap();
+    let tag = refs.iter().find(|r| r.shorthand == "v1.0").unwrap();
+    let main = refs.iter().find(|r| r.shorthand == "main").unwrap();
+    assert_eq!(tag.target, main.target);
+    assert_eq!(r.info().head.branch.as_deref(), Some("develop"));
+    assert!(r.path.join("version.txt").exists());
+}
+
+#[test]
+fn lfs_attributs() {
+    let r = Repo::new();
+    let runtime = GitRuntime::new(None);
+    let info = lfs::lfs_track(r.p(), "*.psd", &runtime).unwrap();
+    assert!(info.enabled);
+    assert_eq!(info.patterns, vec!["*.psd"]);
+    lfs::lfs_track(r.p(), "*.psd", &runtime).unwrap();
+    lfs::lfs_track(r.p(), "assets/**", &runtime).unwrap();
+    assert_eq!(
+        r.read(".gitattributes"),
+        "*.psd filter=lfs diff=lfs merge=lfs -text\nassets/** filter=lfs diff=lfs merge=lfs -text\n"
+    );
+    let info = lfs::lfs_untrack(r.p(), "*.psd", &runtime).unwrap();
+    assert_eq!(info.patterns, vec!["assets/**"]);
+    assert!(lfs::lfs_track(r.p(), "a b", &runtime).is_err());
+}
+
+/// Dépôt « serveur » nu et URL file:// pour le joindre.
+fn bare_server() -> (TempDir, String) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("serveur.git");
+    let mut opts = git2::RepositoryInitOptions::new();
+    opts.bare(true).initial_head("main");
+    git2::Repository::init_opts(&path, &opts).unwrap();
+    let url = path.to_string_lossy().into_owned();
+    (dir, url)
+}
+
+#[test]
+fn clonage_poussee_recuperation_tirage() {
+    let (_server, url) = bare_server();
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", &url).unwrap();
+    let progress = no_progress();
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    let info = a.info();
+    assert_eq!(info.head.upstream.as_deref(), Some("origin/main"));
+    assert_eq!((info.head.ahead, info.head.behind), (0, 0));
+    assert_eq!(info.remotes[0].name, "origin");
+
+    // Clone dans un autre dossier.
+    let parent = tempfile::tempdir().unwrap();
+    let events = std::sync::Mutex::new(Vec::new());
+    let record = |p: Progress| events.lock().unwrap().push(p.phase);
+    let cloned = remote::clone(
+        &CloneOptions {
+            url: url.clone(),
+            parent: parent.path().to_string_lossy().into_owned(),
+            name: Some("b".into()),
+            account_id: None,
+        },
+        &NoCredentials,
+        &record,
+    )
+    .unwrap();
+    assert!(events.lock().unwrap().contains(&ProgressPhase::Done));
+    configure(Path::new(&cloned));
+    assert_eq!(
+        std::fs::read_to_string(Path::new(&cloned).join("a.txt")).unwrap(),
+        "a\n"
+    );
+    assert!(remote::clone(
+        &CloneOptions {
+            url: url.clone(),
+            parent: parent.path().to_string_lossy().into_owned(),
+            name: Some("b".into()),
+            account_id: None,
+        },
+        &NoCredentials,
+        &progress,
+    )
+    .is_err());
+
+    // Nouveau commit poussé depuis A, récupéré puis tiré dans B.
+    let c2 = a.commit("a.txt", "a2\n", "second");
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    remote::fetch(&cloned, &FetchOptions::default(), &NoCredentials, &progress).unwrap();
+    let b_info = repo::info(&cloned).unwrap();
+    assert_eq!(b_info.head.behind, 1);
+    let outcome =
+        remote::pull(&cloned, &PullOptions::default(), &NoCredentials, &progress).unwrap();
+    assert_eq!(outcome, MergeOutcome::FastForward);
+    assert_eq!(repo::info(&cloned).unwrap().head.commit, Some(c2));
+
+    // B pousse ; A n'a pas récupéré : la poussée simple est refusée, la poussée forcée
+    // aussi (protection « lease »), puis A tire et pousse.
+    let b = Repo {
+        _dir: tempfile::tempdir().unwrap(),
+        path: PathBuf::from(&cloned),
+    };
+    b.commit("b.txt", "b\n", "depuis B");
+    remote::push(b.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    a.commit("c.txt", "c\n", "depuis A");
+    let err = remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap_err();
+    assert_eq!(err.code, ErrorCode::RejectedNonFastForward, "{err}");
+    let forced = PushOptions {
+        force: true,
+        ..Default::default()
+    };
+    let err = remote::push(a.p(), &forced, &NoCredentials, &progress).unwrap_err();
+    assert_eq!(err.code, ErrorCode::StaleLease, "{err}");
+    let outcome = remote::pull(a.p(), &PullOptions::default(), &NoCredentials, &progress).unwrap();
+    assert_eq!(outcome, MergeOutcome::Merged);
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+
+    // Tirage avec rebase dans B.
+    b.commit("d.txt", "d\n", "local B");
+    let outcome = remote::pull(
+        b.p(),
+        &PullOptions {
+            rebase: true,
+            ..Default::default()
+        },
+        &NoCredentials,
+        &progress,
+    )
+    .unwrap();
+    assert_eq!(outcome, MergeOutcome::Merged);
+    let log = all_log(b.p());
+    assert_eq!(log[0].summary, "local B");
+    assert_eq!(log[0].parents.len(), 1);
+
+    // Branche distante : extraction avec suivi, puis suppression sur le serveur.
+    ops::create_branch(a.p(), "topic", "main", true).unwrap();
+    remote::push(
+        a.p(),
+        &PushOptions {
+            tags: true,
+            ..Default::default()
+        },
+        &NoCredentials,
+        &progress,
+    )
+    .unwrap();
+    remote::fetch(
+        b.p(),
+        &FetchOptions {
+            remote: None,
+            prune: true,
+            account_id: None,
+        },
+        &NoCredentials,
+        &progress,
+    )
+    .unwrap();
+    ops::checkout(b.p(), "origin/topic").unwrap();
+    let info = b.info();
+    assert_eq!(info.head.branch.as_deref(), Some("topic"));
+    assert_eq!(info.head.upstream.as_deref(), Some("origin/topic"));
+    remote::delete_remote_branch(a.p(), "origin", "topic", &NoCredentials, &progress).unwrap();
+    remote::fetch(
+        b.p(),
+        &FetchOptions {
+            remote: None,
+            prune: true,
+            account_id: None,
+        },
+        &NoCredentials,
+        &progress,
+    )
+    .unwrap();
+    assert!(!repo::refs(b.p())
+        .unwrap()
+        .iter()
+        .any(|r| r.shorthand == "origin/topic"));
+}
+
+#[test]
+fn accueil_resumes_et_activite() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "un");
+    r.commit("a.txt", "b\n", "deux");
+    r.write("a.txt", "c\n");
+    let paths = vec![r.p().to_string(), "/chemin/inexistant".to_string()];
+    let summaries = stats::summaries(&paths);
+    assert!(summaries[0].exists);
+    assert_eq!(summaries[0].branch.as_deref(), Some("main"));
+    assert_eq!(summaries[0].changes, 1);
+    assert_eq!(summaries[0].last_commit.as_ref().unwrap().summary, "deux");
+    assert!(!summaries[1].exists);
+
+    let stats = stats::activity(&paths, &["TESTEUR@exemple.fr".into()], 7);
+    assert_eq!(stats.days.len(), 7);
+    assert_eq!(stats.total, 2);
+    assert_eq!(stats.days.last().unwrap().count, 2);
+    assert_eq!(stats.repos[0].count, 2);
+    let none = stats::activity(&paths, &["autre@exemple.fr".into()], 7);
+    assert_eq!(none.total, 0);
+}
+
+#[test]
+fn ouverture_depuis_un_sous_dossier() {
+    let r = Repo::new();
+    r.commit("dossier/a.txt", "a\n", "un");
+    let sub = r.path.join("dossier");
+    let info = repo::info(sub.to_str().unwrap()).unwrap();
+    assert_eq!(info.name, "depot");
+    assert_eq!(Path::new(&info.path), r.path.as_path());
+    assert_eq!(
+        repo::open("/chemin/inexistant/vraiment")
+            .err()
+            .map(|e| e.code),
+        Some(ErrorCode::NotARepo)
+    );
+    assert_eq!(repo::init(r.p()).unwrap_err().code, ErrorCode::AlreadyRepo);
+}
+
+#[test]
+fn nom_depuis_url() {
+    assert_eq!(
+        remote::name_from_url("https://github.com/a/gitsune.git"),
+        "gitsune"
+    );
+    assert_eq!(remote::name_from_url("git@github.com:a/b.git"), "b");
+    assert_eq!(remote::name_from_url("/srv/git/depot/"), "depot");
+}
+
+#[test]
+fn conflits_de_remise_et_de_cherry_pick() {
+    let r = Repo::new();
+    r.commit("f.txt", "a\nb\nc\n", "base");
+    r.write("f.txt", "a\nREMISE\nc\n");
+    stash::stash_save(r.p(), "remise", false).unwrap();
+    r.commit("f.txt", "a\nCOMMIT\nc\n", "commit");
+    assert_eq!(
+        stash::stash_apply(r.p(), 0, true).unwrap(),
+        MergeOutcome::Conflicts
+    );
+    assert_eq!(
+        stash::stashes(r.p()).unwrap().len(),
+        1,
+        "remise gardée en cas de conflit"
+    );
+    let files = conflicts::conflicts(r.p()).unwrap();
+    assert_eq!(files.len(), 1);
+    conflicts::resolve_with(r.p(), "f.txt", "ours").unwrap();
+    assert_eq!(r.info().conflicts, 0);
+    ops::reset(r.p(), "HEAD", ResetMode::Hard).unwrap();
+
+    let r = Repo::new();
+    conflicting(&r);
+    let feature = repo::refs(r.p())
+        .unwrap()
+        .into_iter()
+        .find(|x| x.shorthand == "feature")
+        .unwrap()
+        .target;
+    assert_eq!(
+        ops::cherry_pick(r.p(), &feature).unwrap(),
+        MergeOutcome::Conflicts
+    );
+    assert_eq!(r.info().state, RepoState::CherryPick);
+    let files = conflicts::conflicts(r.p()).unwrap();
+    assert!(files[0].theirs_label.starts_with("cherry-pick "));
+    conflicts::resolve_conflict(r.p(), "f.txt", "a\nMAIN\nFEATURE\nc\n").unwrap();
+    assert_eq!(
+        ops::continue_operation(r.p(), None).unwrap(),
+        RebaseOutcome::Done
+    );
+    assert_eq!(r.info().state, RepoState::Clean);
+    assert_eq!(index::head_message(r.p()).unwrap(), "feature");
+}
+
+#[test]
+fn reglages_de_diff() {
+    let r = Repo::new();
+    let lines: Vec<String> = (1..=20).map(|i| format!("ligne {i}")).collect();
+    r.commit("f.txt", &(lines.join("\n") + "\n"), "base");
+    let mut changed = lines.clone();
+    changed[2] = "TROIS".into();
+    changed[7] = "HUIT".into();
+    changed[15] = "  ligne 16".into();
+    r.write("f.txt", &(changed.join("\n") + "\n"));
+    let target = |staged| DiffTarget::Workdir {
+        path: "f.txt".into(),
+        staged,
+    };
+    let view = |context_lines, ignore_whitespace| DiffOptions {
+        context_lines,
+        ignore_whitespace,
+    };
+
+    // Sans contexte : trois blocs, uniquement des lignes modifiées.
+    let d = diff::diff(r.p(), &target(false), &view(0, false)).unwrap();
+    assert_eq!(d.hunks.len(), 3);
+    assert!(d
+        .hunks
+        .iter()
+        .flat_map(|h| &h.lines)
+        .all(|l| l.kind != DiffLineKind::Context));
+
+    // Fichier entier : un seul bloc qui couvre tout le fichier.
+    let d = diff::diff(r.p(), &target(false), &view(100_000, false)).unwrap();
+    assert_eq!(d.hunks.len(), 1);
+    let context = d.hunks[0]
+        .lines
+        .iter()
+        .filter(|l| l.kind == DiffLineKind::Context)
+        .count();
+    assert_eq!(context, 17);
+    assert_eq!(d.hunks[0].old_start, 1);
+
+    // Espaces ignorés : la ligne 16 disparaît du diff ; indexer un bloc est refusé.
+    let d = diff::diff(r.p(), &target(false), &view(0, true)).unwrap();
+    assert_eq!(d.hunks.len(), 2);
+    assert_eq!(
+        index::stage_hunk(r.p(), "f.txt", 0, false, &view(0, true))
+            .unwrap_err()
+            .code,
+        ErrorCode::HunkWithIgnoredWhitespace
+    );
+
+    // Contexte 1 : les lignes 3 et 8 restent séparées ; on indexe le bloc du milieu.
+    let one = view(1, false);
+    let d = diff::diff(r.p(), &target(false), &one).unwrap();
+    assert_eq!(d.hunks.len(), 3);
+    index::stage_hunk(r.p(), "f.txt", 1, false, &one).unwrap();
+    let staged = diff::diff(r.p(), &target(true), &one).unwrap();
+    assert_eq!(staged.hunks.len(), 1);
+    assert!(staged.hunks[0].lines.iter().any(|l| l.text == "HUIT"));
+    let rest = diff::diff(r.p(), &target(false), &one).unwrap();
+    assert_eq!(rest.hunks.len(), 2);
+    // Désindexation avec le même réglage.
+    index::stage_hunk(r.p(), "f.txt", 0, true, &one).unwrap();
+    assert!(diff::diff(r.p(), &target(true), &one)
+        .unwrap()
+        .hunks
+        .is_empty());
+
+    // Sans contexte aussi, un bloc s'indexe seul.
+    let zero = view(0, false);
+    index::stage_hunk(r.p(), "f.txt", 2, false, &zero).unwrap();
+    let staged = diff::diff(r.p(), &target(true), &zero).unwrap();
+    assert_eq!(staged.hunks.len(), 1);
+    assert!(staged.hunks[0].lines.iter().any(|l| l.text == "  ligne 16"));
+    index::stage_hunk(r.p(), "f.txt", 0, true, &zero).unwrap();
+
+    // Le détail d'un commit accepte aussi les réglages.
+    let id = r.info().head.commit.unwrap();
+    let d = diff::diff(
+        r.p(),
+        &DiffTarget::Commit {
+            id,
+            path: "f.txt".into(),
+        },
+        &view(100_000, false),
+    )
+    .unwrap();
+    assert_eq!(d.hunks.len(), 1);
+}

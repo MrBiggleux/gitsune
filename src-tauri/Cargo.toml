@@ -1,0 +1,46 @@
+[package]
+name = "gitsune"
+version = "0.1.0"
+description = "Client Git de bureau : graphe, comptes multiples, PR, résolution de conflits"
+authors = ["MrBiggleux"]
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+# staticlib/cdylib sont requis par Tauri pour les builds mobiles.
+name = "gitsune_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+gitsune-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots", "http2"] }
+futures = "0.3"
+notify-debouncer-mini = "0.7"
+uuid = { version = "1", features = ["v4"] }
+git2 = { version = "0.21", default-features = false }
+keyring = "3"
+
+# Trousseau du système : Gestionnaire d'identification (Windows), Trousseau (macOS),
+# Secret Service (Linux : GNOME Keyring, KWallet…), avec cache noyau.
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["linux-native-sync-persistent", "crypto-rust"] }
+
+[dev-dependencies]
+tempfile.workspace = true

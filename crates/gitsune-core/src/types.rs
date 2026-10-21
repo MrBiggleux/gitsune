@@ -1,0 +1,510 @@
+//! Types échangés avec l'interface : miroir exact de `src/lib/types.ts` (camelCase,
+//! énumérations en kebab-case). Garder les deux côtés alignés.
+
+use serde::{Deserialize, Serialize};
+
+/// Secondes Unix.
+pub type UnixTime = i64;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Signature {
+    pub name: String,
+    pub email: String,
+    pub time: UnixTime,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum RepoState {
+    Clean,
+    Merge,
+    Rebase,
+    CherryPick,
+    Revert,
+    Bisect,
+    ApplyMailbox,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct HeadInfo {
+    pub branch: Option<String>,
+    pub commit: Option<String>,
+    pub detached: bool,
+    pub unborn: bool,
+    pub upstream: Option<String>,
+    pub ahead: usize,
+    pub behind: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteInfo {
+    pub name: String,
+    pub url: String,
+    pub hosted: Option<HostedRepo>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoInfo {
+    pub path: String,
+    pub name: String,
+    pub head: HeadInfo,
+    pub state: RepoState,
+    pub remotes: Vec<RemoteInfo>,
+    pub changes: usize,
+    pub conflicts: usize,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum RefKind {
+    Local,
+    Remote,
+    Tag,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RefInfo {
+    pub name: String,
+    pub shorthand: String,
+    pub kind: RefKind,
+    pub target: String,
+    pub is_head: bool,
+    pub upstream: Option<String>,
+    pub ahead: usize,
+    pub behind: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitSummary {
+    pub id: String,
+    pub parents: Vec<String>,
+    pub author: Signature,
+    pub committer: Signature,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitPage {
+    pub commits: Vec<CommitSummary>,
+    pub has_more: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LogOptions {
+    pub skip: usize,
+    pub limit: usize,
+    #[serde(default)]
+    pub include_stashes: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "kebab-case")]
+pub enum ChangeStatus {
+    Added,
+    Modified,
+    Deleted,
+    Renamed,
+    Copied,
+    Typechange,
+    Untracked,
+    Conflicted,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FileChange {
+    pub path: String,
+    pub old_path: Option<String>,
+    pub status: ChangeStatus,
+    pub additions: usize,
+    pub deletions: usize,
+    pub binary: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitDetail {
+    pub id: String,
+    pub parents: Vec<String>,
+    pub author: Signature,
+    pub committer: Signature,
+    pub summary: String,
+    pub message: String,
+    pub files: Vec<FileChange>,
+    pub additions: usize,
+    pub deletions: usize,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkingStatus {
+    pub staged: Vec<FileChange>,
+    pub unstaged: Vec<FileChange>,
+    pub conflicted: Vec<FileChange>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum DiffLineKind {
+    Context,
+    Add,
+    Del,
+    Meta,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffLine {
+    pub kind: DiffLineKind,
+    pub old_no: Option<u32>,
+    pub new_no: Option<u32>,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Hunk {
+    pub header: String,
+    pub old_start: u32,
+    pub old_lines: u32,
+    pub new_start: u32,
+    pub new_lines: u32,
+    pub lines: Vec<DiffLine>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FileDiff {
+    pub path: String,
+    pub old_path: Option<String>,
+    pub status: ChangeStatus,
+    pub binary: bool,
+    pub too_large: bool,
+    pub hunks: Vec<Hunk>,
+}
+
+/// Ce que l'on compare : un fichier d'un commit, ou de la copie de travail.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum DiffTarget {
+    Commit { id: String, path: String },
+    Workdir { path: String, staged: bool },
+}
+
+/// Réglages d'affichage d'un diff : lignes de contexte (« fichier entier » : très grand
+/// nombre, borné à 100 000) et espaces ignorés.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffOptions {
+    pub context_lines: u32,
+    #[serde(default)]
+    pub ignore_whitespace: bool,
+}
+
+impl Default for DiffOptions {
+    fn default() -> Self {
+        Self {
+            context_lines: 3,
+            ignore_whitespace: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct StashInfo {
+    pub index: usize,
+    pub id: String,
+    pub message: String,
+    pub time: UnixTime,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum MergeOutcome {
+    UpToDate,
+    FastForward,
+    Merged,
+    Conflicts,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum RebaseOutcome {
+    UpToDate,
+    Done,
+    Conflicts,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeOptions {
+    #[serde(default)]
+    pub no_fast_forward: bool,
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ResetMode {
+    Soft,
+    Mixed,
+    Hard,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PullOptions {
+    pub remote: Option<String>,
+    #[serde(default)]
+    pub rebase: bool,
+    pub account_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PushOptions {
+    pub remote: Option<String>,
+    pub branch: Option<String>,
+    #[serde(default)]
+    pub force: bool,
+    #[serde(default)]
+    pub tags: bool,
+    pub account_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FetchOptions {
+    pub remote: Option<String>,
+    #[serde(default)]
+    pub prune: bool,
+    pub account_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CloneOptions {
+    pub url: String,
+    pub parent: String,
+    pub name: Option<String>,
+    pub account_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ProgressPhase {
+    Counting,
+    Receiving,
+    Resolving,
+    Checkout,
+    Pushing,
+    Done,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProgressEvent {
+    pub op_id: String,
+    pub phase: ProgressPhase,
+    pub current: usize,
+    pub total: usize,
+    pub bytes: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictFile {
+    pub path: String,
+    pub base: Option<String>,
+    pub ours: Option<String>,
+    pub theirs: Option<String>,
+    pub current: String,
+    pub binary: bool,
+    pub ours_label: String,
+    pub theirs_label: String,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum FlowKind {
+    Feature,
+    Release,
+    Hotfix,
+    Bugfix,
+    Support,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowPrefixes {
+    pub feature: String,
+    pub release: String,
+    pub hotfix: String,
+    pub bugfix: String,
+    pub support: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowConfig {
+    pub enabled: bool,
+    pub master: String,
+    pub develop: String,
+    pub prefixes: FlowPrefixes,
+    pub version_tag: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowFinishOptions {
+    pub tag_message: Option<String>,
+    #[serde(default)]
+    pub keep_branch: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LfsInfo {
+    pub available: bool,
+    pub version: Option<String>,
+    pub enabled: bool,
+    pub patterns: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "kebab-case")]
+pub enum ProviderKind {
+    Github,
+    Azure,
+    Gitlab,
+    Bitbucket,
+    Generic,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct HostedRepo {
+    pub provider: ProviderKind,
+    pub host: String,
+    pub owner: String,
+    pub name: String,
+    pub project: Option<String>,
+    pub web_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SshKey {
+    pub path: String,
+    pub public_key: String,
+    pub kind: String,
+    pub comment: String,
+    pub fingerprint: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LastCommit {
+    pub summary: String,
+    pub time: UnixTime,
+    pub author: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoSummary {
+    pub path: String,
+    pub name: String,
+    pub exists: bool,
+    pub branch: Option<String>,
+    pub changes: usize,
+    pub ahead: usize,
+    pub behind: usize,
+    pub last_commit: Option<LastCommit>,
+    pub hosted: Option<HostedRepo>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DayCount {
+    pub date: String,
+    pub count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoActivity {
+    pub path: String,
+    pub name: String,
+    pub count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityStats {
+    pub days: Vec<DayCount>,
+    pub total: usize,
+    pub repos: Vec<RepoActivity>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Identity {
+    pub name: Option<String>,
+    pub email: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn enumerations_en_kebab_case() {
+        assert_eq!(json!(MergeOutcome::UpToDate), json!("up-to-date"));
+        assert_eq!(json!(RepoState::CherryPick), json!("cherry-pick"));
+        assert_eq!(json!(RepoState::ApplyMailbox), json!("apply-mailbox"));
+        assert_eq!(json!(ChangeStatus::Typechange), json!("typechange"));
+        assert_eq!(json!(ProviderKind::Github), json!("github"));
+    }
+
+    #[test]
+    fn cible_de_diff_taguee() {
+        let t: DiffTarget =
+            serde_json::from_value(json!({"kind": "workdir", "path": "a.txt", "staged": true}))
+                .unwrap();
+        assert_eq!(
+            t,
+            DiffTarget::Workdir {
+                path: "a.txt".into(),
+                staged: true
+            }
+        );
+        let t: DiffTarget =
+            serde_json::from_value(json!({"kind": "commit", "id": "abc", "path": "b"})).unwrap();
+        assert!(matches!(t, DiffTarget::Commit { .. }));
+    }
+
+    #[test]
+    fn options_facultatives() {
+        let o: PushOptions = serde_json::from_value(json!({"force": false, "tags": true})).unwrap();
+        assert!(o.tags && o.remote.is_none() && o.account_id.is_none());
+        let l: LogOptions = serde_json::from_value(json!({"skip": 0, "limit": 10})).unwrap();
+        assert!(!l.include_stashes);
+        let c = serde_json::to_value(CommitPage {
+            commits: vec![],
+            has_more: true,
+        })
+        .unwrap();
+        assert_eq!(c, json!({"commits": [], "hasMore": true}));
+    }
+}

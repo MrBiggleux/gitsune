@@ -1,0 +1,111 @@
+//! Application de bureau Gitsune : fenêtre, plugins, état et commandes Tauri.
+//! Le moteur Git est dans `crates/gitsune-core` ; ce crate ajoute les comptes, le
+//! trousseau, les hébergeurs (API) et la surveillance des dépôts.
+
+mod accounts;
+mod commands;
+mod credentials;
+mod providers;
+mod secrets;
+mod watch;
+
+use std::sync::Arc;
+
+use gitsune_core::GitRuntime;
+use tauri::Manager;
+
+use accounts::AccountStore;
+use commands::AppState;
+use secrets::KeyringStore;
+use watch::Watchers;
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let config = app.path().app_config_dir()?;
+            let accounts =
+                AccountStore::load(config.join("accounts.json"), Arc::new(KeyringStore::new()));
+            // Git et Git LFS embarqués (facultatifs, voir scripts/git-bundle.mjs).
+            let bundled = app.path().resource_dir().ok().map(|d| d.join("git"));
+            app.manage(AppState {
+                accounts: Arc::new(accounts),
+                runtime: GitRuntime::new(bundled),
+                http: providers::client(),
+                watchers: Watchers::default(),
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::default_clone_dir,
+            commands::open_repo,
+            commands::init_repo,
+            commands::refs,
+            commands::log,
+            commands::commit_detail,
+            commands::diff,
+            commands::status,
+            commands::watch,
+            commands::unwatch,
+            commands::stage,
+            commands::unstage,
+            commands::discard,
+            commands::stage_hunk,
+            commands::discard_hunk,
+            commands::commit,
+            commands::head_message,
+            commands::checkout,
+            commands::checkout_commit,
+            commands::create_branch,
+            commands::delete_branch,
+            commands::rename_branch,
+            commands::set_upstream,
+            commands::merge,
+            commands::rebase,
+            commands::cherry_pick,
+            commands::revert,
+            commands::reset,
+            commands::create_tag,
+            commands::delete_tag,
+            commands::continue_operation,
+            commands::abort_operation,
+            commands::skip_rebase_step,
+            commands::conflicts,
+            commands::resolve_conflict,
+            commands::resolve_with,
+            commands::stashes,
+            commands::stash_save,
+            commands::stash_apply,
+            commands::stash_drop,
+            commands::add_remote,
+            commands::remove_remote,
+            commands::fetch,
+            commands::pull,
+            commands::push,
+            commands::delete_remote_branch,
+            commands::clone,
+            commands::flow_config,
+            commands::flow_init,
+            commands::flow_start,
+            commands::flow_finish,
+            commands::lfs_info,
+            commands::lfs_track,
+            commands::lfs_untrack,
+            commands::lfs_pull,
+            commands::accounts,
+            commands::save_account,
+            commands::delete_account,
+            commands::check_account,
+            commands::remote_repos,
+            commands::pull_requests,
+            commands::ssh_keys,
+            commands::generate_ssh_key,
+            commands::upload_ssh_key,
+            commands::summaries,
+            commands::activity,
+            commands::global_identity,
+        ])
+        .run(tauri::generate_context!())
+        .expect("erreur au lancement de Gitsune");
+}

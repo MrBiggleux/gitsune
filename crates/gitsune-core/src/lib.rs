@@ -1,0 +1,28 @@
+//! Moteur Git de Gitsune : libgit2 embarqué, sans dépendance à Tauri (testable seul).
+//!
+//! Les fonctions publiques prennent le chemin du dépôt et l'ouvrent à chaque appel
+//! (`git2::Repository` n'est pas partageable entre fils ; l'ouverture est peu coûteuse).
+
+// En premier : les macros `bail!` et `err!` servent à tous les modules.
+#[macro_use]
+pub mod error;
+pub mod conflicts;
+pub mod diff;
+pub mod flow;
+pub mod hosted;
+pub mod index;
+pub mod lfs;
+pub mod ops;
+pub mod remote;
+pub mod repo;
+pub mod ssh;
+pub mod stash;
+pub mod stats;
+pub mod types;
+
+pub use error::{Error, ErrorCode, Result};
+pub use lfs::GitRuntime;
+pub use remote::{CredentialProvider, NoCredentials, Progress};
+
+#[cfg(test)]
+mod tests;
