@@ -219,6 +219,9 @@ export const dialogs = {
       'Transitions de l’interface (désactivées aussi si le système réduit les animations).',
     relativeDates: 'Dates relatives',
     relativeDatesDesc: '« il y a 3 heures » plutôt que la date complète.',
+    fileIcons: 'Icônes des fichiers',
+    fileIconsDesc:
+      'Une icône colorée selon le type de fichier dans les listes et l’arborescence des changements.',
     sync: 'Synchronisation',
     pullRebase: 'Pull avec rebase',
     pullRebaseDesc:

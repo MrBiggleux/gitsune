@@ -433,6 +433,7 @@ export const repo: Messages['repo'] = {
     collapseAll: 'Collapse all',
     list: 'List',
     tree: 'Tree',
+    fileIcons: 'File icons',
     copied: 'Copied to clipboard',
     takeOurs: 'Keep ours',
     takeTheirs: 'Keep theirs',

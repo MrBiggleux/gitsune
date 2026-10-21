@@ -37,7 +37,7 @@ import { openMenu, type MenuItem } from '../Menu';
 import { Empty, Segmented, Spinner } from '../ui';
 import { buildFileTree, type TreeNode } from '../../lib/fileTree';
 import { formatShortcut } from '../../lib/shortcuts';
-import { StatusLetter } from './FileList';
+import { FileIcon, StatusLetter } from './FileList';
 import { isMedia, MediaDiff } from './MediaDiff';
 
 /** Lignes de contexte proposées par les boutons − / +. */
@@ -189,6 +189,7 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
   // l'ordre affiché (liste ou arborescence).
   const repoData = useRepo(path);
   const fileView = useSettings((s) => s.fileView);
+  const fileIcons = useSettings((s) => s.fileIcons);
   const siblings = useMemo(() => {
     const files =
       target.kind === 'commit'
@@ -319,6 +320,7 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
           <ArrowLeft size={17} />
         </button>
         {diff && <StatusLetter status={diff.status} />}
+        {fileIcons && <FileIcon path={target.path} size={15} />}
         <div className="diff-title">
           <span className="file-name">{file}</span>
           <span className="file-dir">

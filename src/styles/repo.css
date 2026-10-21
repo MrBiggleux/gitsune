@@ -1612,14 +1612,53 @@
   flex: none;
   color: var(--text-faint);
 }
+.file-icon {
+  flex: none;
+  color: var(--ft-grey);
+}
+.file-icon.blue {
+  color: var(--ft-blue);
+}
+.file-icon.cyan {
+  color: var(--ft-cyan);
+}
+.file-icon.green {
+  color: var(--ft-green);
+}
+.file-icon.yellow {
+  color: var(--ft-yellow);
+}
+.file-icon.orange {
+  color: var(--ft-orange);
+}
+.file-icon.red {
+  color: var(--ft-red);
+}
+.file-icon.pink {
+  color: var(--ft-pink);
+}
+.file-icon.purple {
+  color: var(--ft-purple);
+}
+.file-row .tree-folder.colored {
+  color: var(--ft-yellow);
+  opacity: 0.85;
+}
 .file-row .tree-count {
   font-size: 11px;
   color: var(--text-faint);
 }
 .view-toggle {
   display: inline-flex;
+  align-items: center;
   gap: 1px;
   margin-left: 4px;
+}
+.view-toggle-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: var(--border);
 }
 .diff-toggle.icon-only {
   width: 30px;

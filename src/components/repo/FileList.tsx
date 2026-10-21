@@ -1,6 +1,33 @@
-import { ChevronRight, Folder, FolderOpen, List, ListTree } from 'lucide-react';
+import {
+  ChevronRight,
+  File,
+  FileArchive,
+  FileBox,
+  FileBraces,
+  FileCheck,
+  FileCode,
+  FileCog,
+  FileImage,
+  FileKey,
+  FileLock,
+  FileMusic,
+  FilePlay,
+  FileSpreadsheet,
+  FileTerminal,
+  FileText,
+  FileType,
+  Folder,
+  FolderOpen,
+  GitFork,
+  Database,
+  List,
+  ListTree,
+  Shapes,
+  type LucideIcon,
+} from 'lucide-react';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
+import { fileIcon, type FileIconKind } from '../../lib/fileIcons';
 import { buildFileTree, visibleRows, type DirNode, type TreeNode } from '../../lib/fileTree';
 import { STATUS_LETTER, splitPath } from '../../lib/format';
 import type { FileChange } from '../../lib/types';
@@ -16,13 +43,59 @@ export function StatusLetter({ status }: { status: FileChange['status'] }) {
   );
 }
 
-/** Bascule liste / arborescence (réglage commun à toutes les listes de fichiers). */
+const KIND_ICONS: Record<FileIconKind, LucideIcon> = {
+  code: FileCode,
+  braces: FileBraces,
+  markup: FileCode,
+  style: FileCode,
+  image: FileImage,
+  video: FilePlay,
+  audio: FileMusic,
+  archive: FileArchive,
+  text: FileText,
+  doc: FileText,
+  table: FileSpreadsheet,
+  config: FileCog,
+  lock: FileLock,
+  key: FileKey,
+  terminal: FileTerminal,
+  database: Database,
+  font: FileType,
+  git: GitFork,
+  package: FileBox,
+  test: FileCheck,
+  file: File,
+};
+
+/** Icône colorée selon le type du fichier (lib/fileIcons.ts). */
+export function FileIcon({ path, size = 14 }: { path: string; size?: number }) {
+  const { kind, tone } = fileIcon(path);
+  const Icon = KIND_ICONS[kind];
+  return <Icon size={size} className={`file-icon ${tone}`} aria-hidden />;
+}
+
+/**
+ * Bascules des listes de fichiers : icônes des fichiers, puis liste / arborescence
+ * (réglages communs à toutes les listes).
+ */
 export function FileViewToggle() {
   const t = useT();
   const view = useSettings((s) => s.fileView);
+  const icons = useSettings((s) => s.fileIcons);
   const set = useSettings((s) => s.set);
   return (
     <span className="view-toggle">
+      <button
+        type="button"
+        className={`icon-btn small${icons ? ' active' : ''}`}
+        data-tip={t('repo.menus.fileIcons')}
+        aria-label={t('repo.menus.fileIcons')}
+        aria-pressed={icons}
+        onClick={() => set({ fileIcons: !icons })}
+      >
+        <Shapes size={14} />
+      </button>
+      <span className="view-toggle-sep" />
       <button
         type="button"
         className={`icon-btn small${view === 'list' ? ' active' : ''}`}
@@ -101,6 +174,7 @@ function FileTree({
   onDirContextMenu,
   dirActions,
 }: FileListProps) {
+  const icons = useSettings((s) => s.fileIcons);
   const tree = useMemo(() => buildFileTree(files), [files]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const rows = useMemo(() => visibleRows(tree, collapsed), [tree, collapsed]);
@@ -135,9 +209,9 @@ function FileTree({
               className={`tree-chevron${collapsed.has(node.path) ? '' : ' open'}`}
             />
             {collapsed.has(node.path) ? (
-              <Folder size={14} className="tree-folder" />
+              <Folder size={14} className={`tree-folder${icons ? ' colored' : ''}`} />
             ) : (
-              <FolderOpen size={14} className="tree-folder" />
+              <FolderOpen size={14} className={`tree-folder${icons ? ' colored' : ''}`} />
             )}
             <span className="file-path">
               <span className="file-name">{node.name}</span>
@@ -201,6 +275,7 @@ function FileRow({
   actions?: (file: FileChange) => ReactNode;
 }) {
   const t = useT();
+  const icons = useSettings((s) => s.fileIcons);
   return (
     <div
       role={depth < 0 ? 'listitem' : 'treeitem'}
@@ -211,6 +286,7 @@ function FileRow({
       title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
     >
       <StatusLetter status={file.status} />
+      {icons && <FileIcon path={file.path} />}
       <span className="file-path">
         <span className="file-name">{name}</span>
         {dir && <span className="file-dir">{dir}</span>}

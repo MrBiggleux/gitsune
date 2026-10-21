@@ -63,6 +63,8 @@ export interface SettingsState {
   tagSort: TagSort;
   /** Fichiers modifiés : liste à plat ou arborescence. */
   fileView: 'list' | 'tree';
+  /** Icônes colorées selon le type de fichier dans les listes de fichiers. */
+  fileIcons: boolean;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -91,6 +93,7 @@ export const useSettings = create<SettingsState>()(
       showWhitespace: false,
       syntaxHighlight: true,
       fileView: 'list',
+      fileIcons: true,
       tagSort: 'version',
       autoIssueLinks: true,
       issueTrackers: [],

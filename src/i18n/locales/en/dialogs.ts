@@ -219,6 +219,8 @@ export const dialogs: Messages['dialogs'] = {
     animationsDesc: 'Interface transitions (also off when the system reduces motion).',
     relativeDates: 'Relative dates',
     relativeDatesDesc: '“3 hours ago” rather than the full date.',
+    fileIcons: 'File icons',
+    fileIconsDesc: 'A colored icon matching the file type in change lists and trees.',
     sync: 'Sync',
     pullRebase: 'Pull with rebase',
     pullRebaseDesc:

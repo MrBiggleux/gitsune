@@ -47,6 +47,16 @@
   --lane-7: #7986cb;
   --lane-8: #dce775;
   --lane-9: #a1887f;
+  /* Icônes des fichiers (lib/fileIcons.ts) : couleurs usuelles des langages. */
+  --ft-blue: #6aa8f0;
+  --ft-cyan: #56c8d8;
+  --ft-green: #8bc77b;
+  --ft-yellow: #e8c552;
+  --ft-orange: #f0965a;
+  --ft-red: #ec6f6f;
+  --ft-pink: #ef82b4;
+  --ft-purple: #b18cf0;
+  --ft-grey: #8a92a6;
   color-scheme: dark;
 }
 
@@ -79,6 +89,15 @@
   --lane-7: #3949ab;
   --lane-8: #9e9d24;
   --lane-9: #6d4c41;
+  --ft-blue: #2f74d0;
+  --ft-cyan: #0a8a9e;
+  --ft-green: #3c8a2e;
+  --ft-yellow: #b58a00;
+  --ft-orange: #d0661c;
+  --ft-red: #cc3d3d;
+  --ft-pink: #c8407e;
+  --ft-purple: #7d4fd0;
+  --ft-grey: #6b7285;
   color-scheme: light;
 }
 

@@ -219,6 +219,8 @@ export const dialogs: Messages['dialogs'] = {
     animationsDesc: 'Prelazi u interfejsu (isključeni i kada sistem smanjuje animacije).',
     relativeDates: 'Relativni datumi',
     relativeDatesDesc: '„pre 3 sata” umesto punog datuma.',
+    fileIcons: 'Ikone fajlova',
+    fileIconsDesc: 'Obojena ikona prema tipu fajla u listama i stablu izmena.',
     sync: 'Sinhronizacija',
     pullRebase: 'Pull sa rebase-om',
     pullRebaseDesc:

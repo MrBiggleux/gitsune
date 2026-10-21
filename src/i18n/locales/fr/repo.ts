@@ -434,6 +434,7 @@ export const repo = {
     collapseAll: 'Tout replier',
     list: 'Liste',
     tree: 'Arborescence',
+    fileIcons: 'Icônes des fichiers',
     copied: 'Copié dans le presse-papiers',
     takeOurs: 'Garder la nôtre',
     takeTheirs: 'Garder la leur',

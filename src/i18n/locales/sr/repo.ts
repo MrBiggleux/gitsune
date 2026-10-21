@@ -465,6 +465,7 @@ export const repo: Messages['repo'] = {
     collapseAll: 'Skupi sve',
     list: 'Lista',
     tree: 'Stablo',
+    fileIcons: 'Ikone fajlova',
     copied: 'Kopirano u privremenu memoriju',
     takeOurs: 'Zadrži našu',
     takeTheirs: 'Zadrži njihovu',

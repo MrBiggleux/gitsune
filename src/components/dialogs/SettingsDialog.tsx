@@ -292,6 +292,9 @@ function Appearance() {
       >
         <Switch on={s.relativeDates} onChange={(relativeDates) => s.set({ relativeDates })} />
       </Setting>
+      <Setting title={t('dialogs.settings.fileIcons')} desc={t('dialogs.settings.fileIconsDesc')}>
+        <Switch on={s.fileIcons} onChange={(fileIcons) => s.set({ fileIcons })} />
+      </Setting>
     </div>
   );
 }
