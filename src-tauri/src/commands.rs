@@ -42,6 +42,24 @@ where
         .map_err(|e| err!(Task).detail(e))?
 }
 
+/// Contexte des hooks pour une opération (`verify` faux : comme `--no-verify`).
+fn hook_context(state: &AppState, verify: bool) -> hooks::HookContext {
+    hooks::HookContext {
+        runtime: state.runtime.clone(),
+        verify,
+    }
+}
+
+/// Opération lancée avec les hooks du dépôt (post-checkout, post-merge, pre-rebase…).
+async fn with_hooks<T, F>(state: &AppState, verify: bool, work: F) -> CmdResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> CmdResult<T> + Send + 'static,
+{
+    let context = hook_context(state, verify);
+    blocking(move || hooks::with_hooks(context, work)).await
+}
+
 /// Rapporteur de progression vers l'interface pour l'opération `op_id`.
 fn reporter(app: AppHandle, op_id: String) -> impl Fn(Progress) + Sync + Send + 'static {
     move |p: Progress| {
@@ -124,39 +142,74 @@ pub fn unwatch(state: State<'_, AppState>, path: String) {
 /* ── Index et commits ─────────────────────────────────────────────────────── */
 
 #[tauri::command]
-pub async fn stage(path: String, files: Vec<String>) -> CmdResult<()> {
-    blocking(move || index::stage(&path, &files)).await
+pub async fn stage(state: State<'_, AppState>, path: String, files: Vec<String>) -> CmdResult<()> {
+    with_hooks(&state, true, move || {
+        index::stage(&path, &files)?;
+        hooks::after_index_change(&path, false);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn unstage(path: String, files: Vec<String>) -> CmdResult<()> {
-    blocking(move || index::unstage(&path, &files)).await
+pub async fn unstage(
+    state: State<'_, AppState>,
+    path: String,
+    files: Vec<String>,
+) -> CmdResult<()> {
+    with_hooks(&state, true, move || {
+        index::unstage(&path, &files)?;
+        hooks::after_index_change(&path, false);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn discard(path: String, files: Vec<String>) -> CmdResult<()> {
-    blocking(move || index::discard(&path, &files)).await
+pub async fn discard(
+    state: State<'_, AppState>,
+    path: String,
+    files: Vec<String>,
+) -> CmdResult<()> {
+    with_hooks(&state, true, move || {
+        index::discard(&path, &files)?;
+        hooks::after_index_change(&path, true);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn stage_hunk(
+    state: State<'_, AppState>,
     path: String,
     file: String,
     hunk: usize,
     staged: bool,
     options: DiffOptions,
 ) -> CmdResult<()> {
-    blocking(move || index::stage_hunk(&path, &file, hunk, staged, &options)).await
+    with_hooks(&state, true, move || {
+        index::stage_hunk(&path, &file, hunk, staged, &options)?;
+        hooks::after_index_change(&path, false);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn discard_hunk(
+    state: State<'_, AppState>,
     path: String,
     file: String,
     hunk: usize,
     options: DiffOptions,
 ) -> CmdResult<()> {
-    blocking(move || index::discard_hunk(&path, &file, hunk, &options)).await
+    with_hooks(&state, true, move || {
+        index::discard_hunk(&path, &file, hunk, &options)?;
+        hooks::after_index_change(&path, true);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -213,23 +266,35 @@ pub async fn head_message(path: String) -> CmdResult<String> {
 /* ── Branches et historique ───────────────────────────────────────────────── */
 
 #[tauri::command]
-pub async fn checkout(path: String, reference: String) -> CmdResult<()> {
-    blocking(move || ops::checkout(&path, &reference)).await
+pub async fn checkout(
+    state: State<'_, AppState>,
+    path: String,
+    reference: String,
+) -> CmdResult<()> {
+    with_hooks(&state, true, move || ops::checkout(&path, &reference)).await
 }
 
 #[tauri::command]
-pub async fn checkout_commit(path: String, id: String) -> CmdResult<()> {
-    blocking(move || ops::checkout_commit(&path, &id)).await
+pub async fn checkout_commit(
+    state: State<'_, AppState>,
+    path: String,
+    id: String,
+) -> CmdResult<()> {
+    with_hooks(&state, true, move || ops::checkout_commit(&path, &id)).await
 }
 
 #[tauri::command]
 pub async fn create_branch(
+    state: State<'_, AppState>,
     path: String,
     name: String,
     from: String,
     checkout: bool,
 ) -> CmdResult<()> {
-    blocking(move || ops::create_branch(&path, &name, &from, checkout)).await
+    with_hooks(&state, true, move || {
+        ops::create_branch(&path, &name, &from, checkout)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -249,26 +314,45 @@ pub async fn set_upstream(path: String, branch: String, upstream: Option<String>
 
 #[tauri::command]
 pub async fn merge(
+    state: State<'_, AppState>,
     path: String,
     reference: String,
     options: MergeOptions,
 ) -> CmdResult<MergeOutcome> {
-    blocking(move || ops::merge(&path, &reference, &options)).await
+    let verify = !options.no_verify;
+    with_hooks(&state, verify, move || {
+        ops::merge(&path, &reference, &options)
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn rebase(path: String, onto: String) -> CmdResult<RebaseOutcome> {
-    blocking(move || ops::rebase(&path, &onto)).await
+pub async fn rebase(
+    state: State<'_, AppState>,
+    path: String,
+    onto: String,
+    no_verify: Option<bool>,
+) -> CmdResult<RebaseOutcome> {
+    let verify = !no_verify.unwrap_or(false);
+    with_hooks(&state, verify, move || ops::rebase(&path, &onto)).await
 }
 
 #[tauri::command]
-pub async fn cherry_pick(path: String, id: String) -> CmdResult<MergeOutcome> {
-    blocking(move || ops::cherry_pick(&path, &id)).await
+pub async fn cherry_pick(
+    state: State<'_, AppState>,
+    path: String,
+    id: String,
+) -> CmdResult<MergeOutcome> {
+    with_hooks(&state, true, move || ops::cherry_pick(&path, &id)).await
 }
 
 #[tauri::command]
-pub async fn revert(path: String, id: String) -> CmdResult<MergeOutcome> {
-    blocking(move || ops::revert(&path, &id)).await
+pub async fn revert(
+    state: State<'_, AppState>,
+    path: String,
+    id: String,
+) -> CmdResult<MergeOutcome> {
+    with_hooks(&state, true, move || ops::revert(&path, &id)).await
 }
 
 #[tauri::command]
@@ -294,8 +378,17 @@ pub async fn delete_tag(path: String, name: String) -> CmdResult<()> {
 /* ── Opération en cours ───────────────────────────────────────────────────── */
 
 #[tauri::command]
-pub async fn continue_operation(path: String, message: Option<String>) -> CmdResult<RebaseOutcome> {
-    blocking(move || ops::continue_operation(&path, message.as_deref())).await
+pub async fn continue_operation(
+    state: State<'_, AppState>,
+    path: String,
+    message: Option<String>,
+    no_verify: Option<bool>,
+) -> CmdResult<RebaseOutcome> {
+    let verify = !no_verify.unwrap_or(false);
+    with_hooks(&state, verify, move || {
+        ops::continue_operation(&path, message.as_deref())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -304,8 +397,11 @@ pub async fn abort_operation(path: String) -> CmdResult<()> {
 }
 
 #[tauri::command]
-pub async fn skip_rebase_step(path: String) -> CmdResult<RebaseOutcome> {
-    blocking(move || ops::skip_rebase_step(&path)).await
+pub async fn skip_rebase_step(
+    state: State<'_, AppState>,
+    path: String,
+) -> CmdResult<RebaseOutcome> {
+    with_hooks(&state, true, move || ops::skip_rebase_step(&path)).await
 }
 
 #[tauri::command]
@@ -423,7 +519,11 @@ pub async fn pull(
 ) -> CmdResult<MergeOutcome> {
     let creds = credentials(&state, options.account_id.clone());
     let report = reporter(app, op_id);
-    blocking(move || remote::pull(&path, &options, &creds, &report)).await
+    let verify = !options.no_verify;
+    with_hooks(&state, verify, move || {
+        remote::pull(&path, &options, &creds, &report)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -471,7 +571,15 @@ pub async fn clone(
 ) -> CmdResult<String> {
     let creds = credentials(&state, options.account_id.clone());
     let report = reporter(app, op_id);
-    blocking(move || remote::clone(&options, &creds, &report)).await
+    with_hooks(&state, true, move || {
+        let path = remote::clone(&options, &creds, &report)?;
+        // Comme `git clone` : post-checkout (HEAD vide → HEAD extrait), s'il est installé.
+        if let Ok(repo) = repo::open(&path) {
+            hooks::after_checkout(&repo, None, true);
+        }
+        Ok(path)
+    })
+    .await
 }
 
 /* ── Sous-modules ─────────────────────────────────────────────────────────── */
@@ -543,18 +651,27 @@ pub async fn flow_init(path: String, config: FlowConfig) -> CmdResult<FlowConfig
 }
 
 #[tauri::command]
-pub async fn flow_start(path: String, kind: FlowKind, name: String) -> CmdResult<String> {
-    blocking(move || flow::flow_start(&path, kind, &name)).await
+pub async fn flow_start(
+    state: State<'_, AppState>,
+    path: String,
+    kind: FlowKind,
+    name: String,
+) -> CmdResult<String> {
+    with_hooks(&state, true, move || flow::flow_start(&path, kind, &name)).await
 }
 
 #[tauri::command]
 pub async fn flow_finish(
+    state: State<'_, AppState>,
     path: String,
     kind: FlowKind,
     name: String,
     options: FlowFinishOptions,
 ) -> CmdResult<MergeOutcome> {
-    blocking(move || flow::flow_finish(&path, kind, &name, &options)).await
+    with_hooks(&state, true, move || {
+        flow::flow_finish(&path, kind, &name, &options)
+    })
+    .await
 }
 
 #[tauri::command]

@@ -35,6 +35,52 @@ function outcome(path: string, result: MergeOutcome | RebaseOutcome | undefined,
   else notify.success(t('repo.actions.finished', { what }));
 }
 
+/**
+ * Opération que des hooks peuvent refuser (`pre-merge-commit`, `commit-msg`, `pre-rebase`) :
+ * en cas de refus, la sortie du hook s'affiche et l'on peut continuer sans hooks
+ * (`--no-verify`). Une fusion refusée reste en cours : on la valide alors directement.
+ */
+async function hooked(
+  path: string,
+  title: string,
+  what: string,
+  action: (noVerify: boolean) => Promise<MergeOutcome | RebaseOutcome>,
+) {
+  try {
+    const result = await action(false);
+    await refresh(path);
+    outcome(path, result, what);
+  } catch (error) {
+    await refresh(path);
+    if (isEngineError(error) && error.code === 'hookFailed') offerSkipHooks(error, retry);
+    else notify.error(title, error);
+  }
+  async function retry() {
+    const inMerge = repo(path)?.info?.state === 'merge';
+    const result = await run(path, title, () =>
+      inMerge ? backend.continueOperation(path, null, true) : action(true),
+    );
+    outcome(path, result, what);
+  }
+}
+
+/** Hook bloquant : sa sortie, et la possibilité de continuer sans les hooks. */
+function offerSkipHooks(error: EngineError, retry: () => void | Promise<void>) {
+  const output = (error.detail ?? '').trim();
+  confirm({
+    title: t('hooks.refused', { name: error.subject ?? 'hook' }),
+    message: [
+      t('hooks.refusedMessage'),
+      output && `\n${output.length > 800 ? `…${output.slice(-800)}` : output}`,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    confirm: t('hooks.continueWithoutHooks'),
+    danger: true,
+    onConfirm: retry,
+  });
+}
+
 async function run<T>(path: string, title: string, action: () => Promise<T>) {
   const result = await attempt(title, action);
   await refresh(path);
@@ -65,7 +111,8 @@ export const git = {
     await refresh(path);
   },
 
-  async pull(path: string, rebase = useSettings.getState().pullRebase) {
+  async pull(path: string, rebase = useSettings.getState().pullRebase, noVerify = false) {
+    let refused: EngineError | null = null;
     const result = await withProgress<MergeOutcome>(
       rebase ? t('repo.actions.pullingRebase') : t('repo.actions.pulling'),
       (r) =>
@@ -74,11 +121,26 @@ export const git = {
           : r === 'conflicts'
             ? t('repo.actions.pullConflicts')
             : t('repo.actions.branchUpToDate'),
-      (opId) => backend.pull(path, { rebase, accountId: repoAccount(path) }, opId),
+      (opId) =>
+        backend
+          .pull(path, { rebase, accountId: repoAccount(path), noVerify }, opId)
+          .catch((error: unknown) => {
+            if (isEngineError(error) && error.code === 'hookFailed') refused = error;
+            throw error;
+          }),
     );
     if (result === 'conflicts')
       useRepos.getState().setView(path, { kind: 'conflicts', file: null });
     await refresh(path);
+    // Hook de fusion ou pre-rebase bloquant : continuer sans hooks.
+    const hookError = refused as EngineError | null;
+    if (hookError) {
+      offerSkipHooks(hookError, async () => {
+        if (repo(path)?.info?.state === 'merge') {
+          await git.continueOperation(path, null);
+        } else await git.pull(path, rebase, true);
+      });
+    }
   },
 
   async push(path: string, force = false) {
@@ -200,19 +262,18 @@ export const git = {
     });
   },
 
-  async merge(path: string, ref: string, noFastForward = false) {
-    const result = await run(path, t('repo.actions.mergeFailed'), () =>
-      backend.merge(path, ref, { noFastForward }),
-    );
-    outcome(path, result, t('repo.actions.mergeOf', { ref }));
-  },
+  merge: (path: string, ref: string, noFastForward = false) =>
+    hooked(path, t('repo.actions.mergeFailed'), t('repo.actions.mergeOf', { ref }), (noVerify) =>
+      backend.merge(path, ref, { noFastForward, noVerify }),
+    ),
 
-  async rebase(path: string, onto: string) {
-    const result = await run(path, t('repo.actions.rebaseFailed'), () =>
-      backend.rebase(path, onto),
-    );
-    outcome(path, result, t('repo.actions.rebaseOnto', { ref: onto }));
-  },
+  rebase: (path: string, onto: string) =>
+    hooked(
+      path,
+      t('repo.actions.rebaseFailed'),
+      t('repo.actions.rebaseOnto', { ref: onto }),
+      (noVerify) => backend.rebase(path, onto, noVerify),
+    ),
 
   async cherryPick(path: string, id: string) {
     const result = await run(path, t('repo.actions.cherryPickFailed'), () =>
@@ -239,12 +300,10 @@ export const git = {
     });
   },
 
-  async continueOperation(path: string, message: string | null) {
-    const result = await run(path, t('repo.actions.continueFailed'), () =>
-      backend.continueOperation(path, message),
-    );
-    outcome(path, result, t('repo.actions.operation'));
-  },
+  continueOperation: (path: string, message: string | null) =>
+    hooked(path, t('repo.actions.continueFailed'), t('repo.actions.operation'), (noVerify) =>
+      backend.continueOperation(path, message, noVerify),
+    ),
 
   abortOperation(path: string) {
     confirm({

@@ -130,6 +130,7 @@ pub fn flow_finish(
     let no_ff = |into: &str| MergeOptions {
         no_fast_forward: true,
         message: Some(format!("Merge branch '{branch}' into {into}")),
+        no_verify: false,
     };
     match kind {
         FlowKind::Support => bail!(FlowSupportFinish),

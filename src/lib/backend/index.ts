@@ -122,7 +122,8 @@ export interface Backend {
   renameBranch(path: string, from: string, to: string): Promise<void>;
   setUpstream(path: string, branch: string, upstream: string | null): Promise<void>;
   merge(path: string, ref: string, options: MergeOptions): Promise<MergeOutcome>;
-  rebase(path: string, onto: string): Promise<RebaseOutcome>;
+  /** `noVerify` : comme `--no-verify`, le hook `pre-rebase` est sauté. */
+  rebase(path: string, onto: string, noVerify?: boolean): Promise<RebaseOutcome>;
   cherryPick(path: string, id: string): Promise<MergeOutcome>;
   revert(path: string, id: string): Promise<MergeOutcome>;
   reset(path: string, id: string, mode: ResetMode): Promise<void>;
@@ -130,7 +131,12 @@ export interface Backend {
   deleteTag(path: string, name: string): Promise<void>;
 
   /* Opération en cours (fusion, rebase…) */
-  continueOperation(path: string, message: string | null): Promise<RebaseOutcome>;
+  /** Termine l'opération en cours ; `noVerify` : hooks pre-commit et commit-msg sautés. */
+  continueOperation(
+    path: string,
+    message: string | null,
+    noVerify?: boolean,
+  ): Promise<RebaseOutcome>;
   abortOperation(path: string): Promise<void>;
   skipRebaseStep(path: string): Promise<RebaseOutcome>;
   conflicts(path: string): Promise<ConflictFile[]>;

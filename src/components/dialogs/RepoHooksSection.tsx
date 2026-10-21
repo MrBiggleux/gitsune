@@ -20,6 +20,21 @@ import { Spinner, Switch } from '../ui';
  * Paramètres du dépôt : hooks actifs, dossiers de hooks fournis par le dépôt ou choisis
  * ailleurs, à lier (`core.hooksPath`) ou à copier dans `.git/hooks`.
  */
+/** Hooks que Gitsune lance lors de ses propres opérations (voir crates/gitsune-core). */
+const RUN_BY_GITSUNE = new Set([
+  'pre-commit',
+  'prepare-commit-msg',
+  'commit-msg',
+  'post-commit',
+  'pre-merge-commit',
+  'post-merge',
+  'pre-rebase',
+  'post-rewrite',
+  'post-checkout',
+  'post-index-change',
+  'pre-push',
+]);
+
 export function RepoHooksSection({ path }: { path: string }) {
   const t = useT();
   const info = useHooks((s) => s.infos[path]);
@@ -79,6 +94,11 @@ export function RepoHooksSection({ path }: { path: string }) {
               />
               <span className="mono">{hook.name}</span>
               {!hook.enabled && <span className="badge">{t('hooks.disabledBadge')}</span>}
+              {!RUN_BY_GITSUNE.has(hook.name) && (
+                <span className="badge" title={t('hooks.unusedHint')}>
+                  {t('hooks.unusedBadge')}
+                </span>
+              )}
               {!hook.executable && (
                 <span className="badge warn" title={t('hooks.notExecutableHint')}>
                   <TriangleAlert size={11} /> {t('hooks.notExecutable')}

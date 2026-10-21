@@ -62,7 +62,8 @@ export const tauriBackend: Backend = {
   renameBranch: (path, from, to) => call<void>('rename_branch')({ path, from, to }),
   setUpstream: (path, branch, upstream) => call<void>('set_upstream')({ path, branch, upstream }),
   merge: (path, ref, options) => call<never>('merge')({ path, reference: ref, options }),
-  rebase: (path, onto) => call<never>('rebase')({ path, onto }),
+  rebase: (path, onto, noVerify) =>
+    call<never>('rebase')({ path, onto, noVerify: noVerify ?? false }),
   cherryPick: (path, id) => call<never>('cherry_pick')({ path, id }),
   revert: (path, id) => call<never>('revert')({ path, id }),
   reset: (path, id, mode) => call<void>('reset')({ path, id, mode }),
@@ -70,7 +71,8 @@ export const tauriBackend: Backend = {
     call<void>('create_tag')({ path, name, target, message }),
   deleteTag: (path, name) => call<void>('delete_tag')({ path, name }),
 
-  continueOperation: (path, message) => call<never>('continue_operation')({ path, message }),
+  continueOperation: (path, message, noVerify) =>
+    call<never>('continue_operation')({ path, message, noVerify: noVerify ?? false }),
   abortOperation: (path) => call<void>('abort_operation')({ path }),
   skipRebaseStep: (path) => call<never>('skip_rebase_step')({ path }),
   conflicts: (path) => call<never>('conflicts')({ path }),

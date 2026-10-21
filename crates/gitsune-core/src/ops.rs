@@ -1,5 +1,6 @@
 //! Branches, fusion, rebase, cherry-pick, revert, reset, tags et opérations en cours.
 
+use crate::hooks;
 use git2::{
     build::CheckoutBuilder, AnnotatedCommit, BranchType, Commit, ErrorCode, Oid, RebaseOptions,
     Repository, RepositoryState, ResetType,
@@ -34,6 +35,13 @@ pub fn checkout(path: &str, reference: &str) -> Result<()> {
 }
 
 pub fn checkout_in(repo: &Repository, reference: &str) -> Result<()> {
+    let previous = hooks::head_id(repo);
+    checkout_ref(repo, reference)?;
+    hooks::after_checkout(repo, previous, true);
+    Ok(())
+}
+
+fn checkout_ref(repo: &Repository, reference: &str) -> Result<()> {
     let short = reference.strip_prefix("refs/heads/").unwrap_or(reference);
     if let Ok(branch) = repo.find_branch(short, BranchType::Local) {
         let name = branch.get().name()?.to_string();
@@ -67,7 +75,10 @@ fn checkout_detached(repo: &Repository, id: Oid) -> Result<()> {
 pub fn checkout_commit(path: &str, id: &str) -> Result<()> {
     let repo = open(path)?;
     let commit = repo::resolve_commit(&repo, id)?;
-    checkout_detached(&repo, commit.id())
+    let previous = hooks::head_id(&repo);
+    checkout_detached(&repo, commit.id())?;
+    hooks::after_checkout(&repo, previous, true);
+    Ok(())
 }
 
 pub fn create_branch(path: &str, name: &str, from: &str, checkout: bool) -> Result<()> {
@@ -86,7 +97,9 @@ pub fn create_branch_in(repo: &Repository, name: &str, from: &str, checkout: boo
     let commit = repo::resolve_commit(repo, from)?;
     repo.branch(name, &commit, false)?;
     if checkout {
+        let previous = hooks::head_id(repo);
         checkout_branch(repo, &format!("refs/heads/{name}"))?;
+        hooks::after_checkout(repo, previous, true);
     }
     Ok(())
 }
@@ -197,12 +210,9 @@ pub fn merge_in(
     if analysis.is_up_to_date() {
         return Ok(MergeOutcome::UpToDate);
     }
-    if analysis.is_unborn() {
+    if analysis.is_unborn() || (analysis.is_fast_forward() && !options.no_fast_forward) {
         fast_forward(repo, their_id, reference)?;
-        return Ok(MergeOutcome::FastForward);
-    }
-    if analysis.is_fast_forward() && !options.no_fast_forward {
-        fast_forward(repo, their_id, reference)?;
+        hooks::notify_hook(repo, "post-merge", &["0"], None);
         return Ok(MergeOutcome::FastForward);
     }
     let message = options
@@ -211,12 +221,17 @@ pub fn merge_in(
         .filter(|m| !m.trim().is_empty())
         .unwrap_or_else(|| merge_message(repo, reference));
     repo.merge(&[&their], None, Some(&mut safe_checkout()))?;
+    // Message proposé à la fin de la résolution (MERGE_MSG), comme le ferait Git ; il
+    // sert aussi si un hook refuse la fusion (elle reste en cours, à valider ensuite).
+    std::fs::write(repo.path().join("MERGE_MSG"), format!("{message}\n"))?;
     if has_conflicts(repo)? {
-        // Message proposé à la fin de la résolution (MERGE_MSG), comme le ferait Git.
-        std::fs::write(repo.path().join("MERGE_MSG"), format!("{message}\n"))?;
         return Ok(MergeOutcome::Conflicts);
     }
+    hooks::verify_hook(repo, "pre-merge-commit", &[])?;
+    let message = hooks::commit_message(repo, &message, "merge", None)?;
     commit_in(repo, &message, false)?;
+    repo.cleanup_state()?;
+    hooks::notify_hook(repo, "post-merge", &["0"], None);
     Ok(MergeOutcome::Merged)
 }
 
@@ -262,7 +277,25 @@ fn run_rebase(
         commit_rebase_step(repo, rebase, &sig)?;
     }
     rebase.finish(Some(&sig))?;
+    // Commits réécrits (notés étape par étape, même après une interruption) : post-rewrite.
+    let pairs = take_rewritten(repo);
+    hooks::after_rewrite(repo, "rebase", &pairs);
     Ok(RebaseOutcome::Done)
+}
+
+/// Fichier des commits réécrits par le rebase en cours (`ancien nouveau` par ligne).
+fn rewritten_file(repo: &Repository) -> std::path::PathBuf {
+    repo.path().join("gitsune-rewritten")
+}
+
+fn take_rewritten(repo: &Repository) -> Vec<(String, String)> {
+    let file = rewritten_file(repo);
+    let text = std::fs::read_to_string(&file).unwrap_or_default();
+    let _ = std::fs::remove_file(&file);
+    text.lines()
+        .filter_map(|l| l.split_once(' '))
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect()
 }
 
 fn commit_rebase_step(
@@ -273,8 +306,22 @@ fn commit_rebase_step(
     if has_conflicts(repo)? {
         bail!(Conflicts);
     }
+    let original = rebase
+        .operation_current()
+        .and_then(|i| rebase.nth(i))
+        .map(|op| op.id());
     match rebase.commit(None, sig, None) {
-        Ok(_) => Ok(()),
+        Ok(new) => {
+            if let Some(old) = original {
+                use std::io::Write;
+                let mut file = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(rewritten_file(repo))?;
+                writeln!(file, "{old} {new}")?;
+            }
+            Ok(())
+        }
         // Changement déjà présent dans la base : l'étape est simplement sautée.
         Err(e) if e.code() == ErrorCode::Applied => Ok(()),
         Err(e) => Err(e.into()),
@@ -297,6 +344,8 @@ pub fn rebase_in(repo: &Repository, onto: &str) -> Result<RebaseOutcome> {
     if head.id() == up_id || repo.graph_descendant_of(head.id(), up_id).unwrap_or(false) {
         return Ok(RebaseOutcome::UpToDate);
     }
+    hooks::verify_hook(repo, "pre-rebase", &[onto])?;
+    let _ = std::fs::remove_file(rewritten_file(repo));
     let mut opts = rebase_options();
     let mut rebase = repo.rebase(None, Some(&upstream), None, Some(&mut opts))?;
     run_rebase(repo, &mut rebase, false)
@@ -335,6 +384,7 @@ fn finish_pick(repo: &Repository, original: &Commit<'_>) -> Result<()> {
     let tree = repo.find_tree(index.write_tree()?)?;
     let head = repo::head_commit(repo)?.ok_or_else(|| err!(UnbornHead))?;
     let message = String::from_utf8_lossy(original.message_bytes()).into_owned();
+    let message = hooks::commit_message(repo, &message, "message", None)?;
     repo.commit(
         Some("HEAD"),
         &original.author(),
@@ -344,6 +394,7 @@ fn finish_pick(repo: &Repository, original: &Commit<'_>) -> Result<()> {
         &[&head],
     )?;
     repo.cleanup_state()?;
+    hooks::notify_hook(repo, "post-commit", &[], None);
     Ok(())
 }
 
@@ -367,8 +418,10 @@ pub fn revert(path: &str, id: &str) -> Result<MergeOutcome> {
             commit.id()
         )
     });
+    let message = hooks::commit_message(&repo, &message, "message", None)?;
     commit_in(&repo, &message, false)?;
     repo.cleanup_state()?;
+    hooks::notify_hook(&repo, "post-commit", &[], None);
     Ok(MergeOutcome::Merged)
 }
 
@@ -448,7 +501,12 @@ pub fn continue_operation(path: &str, message: Option<&str>) -> Result<RebaseOut
             if merge_heads(&repo).is_empty() {
                 bail!(NoOperation);
             }
+            // Comme `git commit` qui conclut une fusion.
+            hooks::verify_hook(&repo, "pre-commit", &[])?;
+            let message = hooks::commit_message(&repo, &message, "merge", None)?;
             commit_in(&repo, &message, false)?;
+            repo.cleanup_state()?;
+            hooks::notify_hook(&repo, "post-commit", &[], None);
             Ok(RebaseOutcome::Done)
         }
         RepositoryState::CherryPick | RepositoryState::CherryPickSequence => {
@@ -463,8 +521,10 @@ pub fn continue_operation(path: &str, message: Option<&str>) -> Result<RebaseOut
                 .map(str::to_string)
                 .or_else(|| prepared_message(&repo))
                 .unwrap_or_else(|| String::from_utf8_lossy(pick.message_bytes()).into_owned());
+            let text = hooks::commit_message(&repo, &text, "message", None)?;
             repo.commit(Some("HEAD"), &pick.author(), &sig, &text, &tree, &[&head])?;
             repo.cleanup_state()?;
+            hooks::notify_hook(&repo, "post-commit", &[], None);
             Ok(RebaseOutcome::Done)
         }
         RepositoryState::Revert | RepositoryState::RevertSequence => {
@@ -472,8 +532,10 @@ pub fn continue_operation(path: &str, message: Option<&str>) -> Result<RebaseOut
                 .map(str::to_string)
                 .or_else(|| prepared_message(&repo))
                 .unwrap_or_else(|| "Revert".into());
+            let text = hooks::commit_message(&repo, &text, "message", None)?;
             commit_in(&repo, &text, false)?;
             repo.cleanup_state()?;
+            hooks::notify_hook(&repo, "post-commit", &[], None);
             Ok(RebaseOutcome::Done)
         }
         RepositoryState::Rebase
@@ -515,6 +577,7 @@ pub fn abort_operation(path: &str) -> Result<()> {
                 .open_rebase(Some(&mut opts))
                 .map_err(|_| err!(UnsupportedOperation, "rebase"))?;
             rebase.abort()?;
+            let _ = std::fs::remove_file(rewritten_file(&repo));
             Ok(())
         }
         _ => {

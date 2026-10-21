@@ -1342,3 +1342,131 @@ fn hook_desactive_dans_gitsune() {
     index::stage(r.p(), &["a.txt".into()]).unwrap();
     assert!(hooks::commit_with_hooks(r.p(), "refusé", false, true, &runtime).is_err());
 }
+
+#[cfg(unix)]
+#[test]
+fn tous_les_hooks_client() {
+    use crate::lfs::GitRuntime;
+    use std::os::unix::fs::PermissionsExt;
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "premier");
+    let log = r.path.join(".git").join("hooks.log");
+    let names = [
+        "pre-commit",
+        "prepare-commit-msg",
+        "commit-msg",
+        "post-commit",
+        "post-checkout",
+        "post-merge",
+        "pre-merge-commit",
+        "pre-rebase",
+        "post-rewrite",
+        "post-index-change",
+    ];
+    for name in names {
+        let file = r.path.join(".git").join("hooks").join(name);
+        // Chaque hook note son nom, ses arguments (sans le chemin du message) et son entrée.
+        std::fs::write(
+            &file,
+            format!(
+                "#!/bin/sh\nargs=\"$*\"\ncase \"$1\" in */COMMIT_EDITMSG) shift; args=\"MSG $*\";; esac\necho \"{name} $args\" >> '{0}'\n[ \"{name}\" = post-rewrite ] && cat >> '{0}'\n[ \"{name}\" = pre-merge-commit ] && [ -f '{1}' ] && exit 1\nexit 0\n",
+                log.display(),
+                r.path.join(".git").join("REFUSER").display(),
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let ctx = || hooks::HookContext {
+        runtime: GitRuntime::new(None),
+        verify: true,
+    };
+    let take = || {
+        let text = std::fs::read_to_string(&log).unwrap_or_default();
+        let _ = std::fs::remove_file(&log);
+        text
+    };
+    let runtime = GitRuntime::new(None);
+
+    // Commit, puis amend.
+    r.write("a.txt", "b\n");
+    hooks::with_hooks(ctx(), || {
+        index::stage(r.p(), &["a.txt".into()]).unwrap();
+        hooks::after_index_change(r.p(), false);
+    });
+    assert_eq!(take(), "post-index-change 0 0\n");
+    let c2 = hooks::commit_with_hooks(r.p(), "second", false, true, &runtime).unwrap();
+    assert_eq!(
+        take(),
+        "pre-commit \nprepare-commit-msg MSG message\ncommit-msg MSG \npost-commit \n"
+    );
+    let c2b = hooks::commit_with_hooks(r.p(), "second bis", true, true, &runtime).unwrap();
+    assert_eq!(
+        take(),
+        format!(
+            "pre-commit \nprepare-commit-msg MSG commit {c2}\ncommit-msg MSG \npost-commit \npost-rewrite amend\n{c2} {c2b}\n"
+        )
+    );
+
+    // Branche extraite, avance rapide, fusion avec commit.
+    hooks::with_hooks(ctx(), || ops::create_branch(r.p(), "f", "HEAD", true)).unwrap();
+    assert_eq!(take(), format!("post-checkout {c2b} {c2b} 1\n"));
+    let f1 = r.commit("f.txt", "f\n", "sur f");
+    take();
+    hooks::with_hooks(ctx(), || ops::checkout(r.p(), "main")).unwrap();
+    assert_eq!(take(), format!("post-checkout {f1} {c2b} 1\n"));
+    hooks::with_hooks(ctx(), || ops::merge(r.p(), "f", &MergeOptions::default())).unwrap();
+    assert_eq!(take(), "post-merge 0\n");
+    ops::checkout(r.p(), "f").unwrap();
+    r.commit("g.txt", "g\n", "encore sur f");
+    ops::checkout(r.p(), "main").unwrap();
+    r.commit("h.txt", "h\n", "sur main");
+    take();
+    let merge = || {
+        hooks::with_hooks(ctx(), || {
+            ops::merge(
+                r.p(),
+                "f",
+                &MergeOptions {
+                    no_fast_forward: true,
+                    ..Default::default()
+                },
+            )
+        })
+    };
+    // pre-merge-commit refuse : la fusion reste en cours, validée ensuite sans hooks.
+    std::fs::write(r.path.join(".git").join("REFUSER"), "").unwrap();
+    assert!(merge().is_err());
+    assert_eq!(take(), "pre-merge-commit \n");
+    hooks::with_hooks(
+        hooks::HookContext {
+            verify: false,
+            ..ctx()
+        },
+        || ops::continue_operation(r.p(), None),
+    )
+    .unwrap();
+    assert_eq!(take(), "prepare-commit-msg MSG merge\npost-commit \n");
+    assert_eq!(a_repo_state(r.p()), git2::RepositoryState::Clean);
+
+    // Rebase : pre-rebase, puis post-rewrite avec les commits réécrits.
+    std::fs::remove_file(r.path.join(".git").join("REFUSER")).unwrap();
+    ops::create_branch(r.p(), "g", "HEAD~1", true).unwrap();
+    let old = r.commit("i.txt", "i\n", "à rejouer");
+    take();
+    hooks::with_hooks(ctx(), || ops::rebase(r.p(), "main")).unwrap();
+    let text = take();
+    let new = repo::head_commit(&repo::open(r.p()).unwrap())
+        .unwrap()
+        .unwrap()
+        .id();
+    assert_eq!(
+        text,
+        format!("pre-rebase main\npost-rewrite rebase\n{old} {new}\n")
+    );
+}
+
+#[cfg(unix)]
+fn a_repo_state(path: &str) -> git2::RepositoryState {
+    repo::open(path).unwrap().state()
+}

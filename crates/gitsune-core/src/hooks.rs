@@ -454,9 +454,139 @@ pub fn run_hook_with_input(
     }))
 }
 
-/// Commit avec les hooks de Git : `pre-commit`, puis `commit-msg` (qui peut réécrire le
-/// message), puis le commit, puis `post-commit` (son échec n'annule rien). `verify` faux :
-/// comme `git commit --no-verify`, seuls `post-commit` s'exécute.
+/* ── Contexte des hooks ─────────────────────────────────────────────────── */
+
+/// Hooks actifs pour les opérations lancées sur ce fil (commit, fusion, rebase,
+/// checkout…). Sans contexte (tests, outils), aucune opération ne lance de hook.
+#[derive(Debug, Clone)]
+pub struct HookContext {
+    pub runtime: GitRuntime,
+    /// Faux : comme `--no-verify`, les hooks qui peuvent refuser (`pre-commit`,
+    /// `commit-msg`, `pre-merge-commit`, `pre-rebase`, `pre-push`) sont sautés.
+    pub verify: bool,
+}
+
+thread_local! {
+    static CONTEXT: std::cell::RefCell<Option<HookContext>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Exécute `work` avec les hooks de `context` (rétablit le contexte précédent ensuite).
+pub fn with_hooks<T>(context: HookContext, work: impl FnOnce() -> T) -> T {
+    let previous = CONTEXT.with(|c| c.replace(Some(context)));
+    let result = work();
+    CONTEXT.with(|c| *c.borrow_mut() = previous);
+    result
+}
+
+fn context() -> Option<HookContext> {
+    CONTEXT.with(|c| c.borrow().clone())
+}
+
+/// Hook qui peut refuser l'opération (sauté avec `--no-verify`).
+pub fn verify_hook(repo: &Repository, name: &str, args: &[&str]) -> Result<()> {
+    if let Some(ctx) = context().filter(|c| c.verify) {
+        run_hook(repo, &ctx.runtime, name, args)?;
+    }
+    Ok(())
+}
+
+/// Hook de notification (`post-*`) : son échec n'annule rien.
+pub fn notify_hook(repo: &Repository, name: &str, args: &[&str], input: Option<&str>) {
+    if let Some(ctx) = context() {
+        let _ = run_hook_with_input(repo, &ctx.runtime, name, args, input);
+    }
+}
+
+/// Message d'un commit à créer : `prepare-commit-msg` (toujours), puis `commit-msg` (sauf
+/// `--no-verify`), qui peuvent le réécrire. `source` : `message`, `merge`, `commit`…
+/// (comme Git), avec le commit d'origine pour `commit` (amend).
+pub fn commit_message(
+    repo: &Repository,
+    message: &str,
+    source: &str,
+    origin: Option<&str>,
+) -> Result<String> {
+    let Some(ctx) = context() else {
+        return Ok(message.to_string());
+    };
+    let file = repo.path().join("COMMIT_EDITMSG");
+    fs::write(&file, format!("{}\n", message.trim_end()))?;
+    let arg = file.to_string_lossy().replace('\\', "/");
+    let mut args = vec![arg.as_str(), source];
+    if let Some(origin) = origin {
+        args.push(origin);
+    }
+    let mut ran = run_hook(repo, &ctx.runtime, "prepare-commit-msg", &args)? == HookRun::Passed;
+    if ctx.verify {
+        ran |= run_hook(repo, &ctx.runtime, "commit-msg", &[&arg])? == HookRun::Passed;
+    }
+    if !ran {
+        return Ok(message.to_string());
+    }
+    let text = fs::read_to_string(&file)?
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_string();
+    if text.is_empty() {
+        bail!(EmptyMessage);
+    }
+    Ok(text)
+}
+
+/// `post-checkout` après un changement de HEAD (`branch` : changement de branche).
+pub fn after_checkout(repo: &Repository, previous: Option<git2::Oid>, branch: bool) {
+    let zero = "0".repeat(40);
+    let old = previous
+        .map(|o| o.to_string())
+        .unwrap_or_else(|| zero.clone());
+    let new = repo::head_commit(repo)
+        .ok()
+        .flatten()
+        .map(|c| c.id().to_string())
+        .unwrap_or(zero);
+    notify_hook(
+        repo,
+        "post-checkout",
+        &[&old, &new, if branch { "1" } else { "0" }],
+        None,
+    );
+}
+
+/// Commit actuel de HEAD (avant une opération, pour `post-checkout` et `post-rewrite`).
+pub fn head_id(repo: &Repository) -> Option<git2::Oid> {
+    repo::head_commit(repo).ok().flatten().map(|c| c.id())
+}
+
+/// `post-rewrite` : couples « ancien nouveau » réécrits par `amend` ou `rebase`.
+pub fn after_rewrite(repo: &Repository, command: &str, pairs: &[(String, String)]) {
+    if pairs.is_empty() {
+        return;
+    }
+    let input: String = pairs
+        .iter()
+        .map(|(old, new)| format!("{old} {new}\n"))
+        .collect();
+    notify_hook(repo, "post-rewrite", &[command], Some(&input));
+}
+
+/// `post-index-change` après une écriture de l'index (`workdir` : fichiers aussi modifiés).
+pub fn after_index_change(path: &str, workdir: bool) {
+    if let Ok(repo) = open(path) {
+        notify_hook(
+            &repo,
+            "post-index-change",
+            &[if workdir { "1" } else { "0" }, "0"],
+            None,
+        );
+    }
+}
+
+/// Commit avec les hooks de Git : `pre-commit`, `prepare-commit-msg`, `commit-msg` (qui
+/// peuvent réécrire le message), le commit, puis `post-commit` et, pour un amend,
+/// `post-rewrite`. `verify` faux : comme `git commit --no-verify`.
 pub fn commit_with_hooks(
     path: &str,
     message: &str,
@@ -464,29 +594,34 @@ pub fn commit_with_hooks(
     verify: bool,
     runtime: &GitRuntime,
 ) -> Result<String> {
-    let repo = open(path)?;
-    let mut message = message.trim().to_string();
-    if message.is_empty() {
-        bail!(EmptyMessage);
-    }
-    if verify {
-        run_hook(&repo, runtime, "pre-commit", &[])?;
-        let file = repo.path().join("COMMIT_EDITMSG");
-        fs::write(&file, format!("{message}\n"))?;
-        let arg = file.to_string_lossy().replace('\\', "/");
-        if run_hook(&repo, runtime, "commit-msg", &[&arg])? == HookRun::Passed {
-            message = fs::read_to_string(&file)?
-                .lines()
-                .filter(|l| !l.starts_with('#'))
-                .collect::<Vec<_>>()
-                .join("\n")
-                .trim()
-                .to_string();
-        }
-    }
-    let id = crate::index::commit_in(&repo, &message, amend)?;
-    let _ = run_hook(&repo, runtime, "post-commit", &[]);
-    Ok(id)
+    with_hooks(
+        HookContext {
+            runtime: runtime.clone(),
+            verify,
+        },
+        || {
+            let repo = open(path)?;
+            let message = message.trim().to_string();
+            if message.is_empty() {
+                bail!(EmptyMessage);
+            }
+            verify_hook(&repo, "pre-commit", &[])?;
+            let previous = head_id(&repo);
+            let origin = previous.filter(|_| amend).map(|o| o.to_string());
+            let message = commit_message(
+                &repo,
+                &message,
+                if amend { "commit" } else { "message" },
+                origin.as_deref(),
+            )?;
+            let id = crate::index::commit_in(&repo, &message, amend)?;
+            notify_hook(&repo, "post-commit", &[], None);
+            if let Some(old) = origin {
+                after_rewrite(&repo, "amend", &[(old, id.clone())]);
+            }
+            Ok(id)
+        },
+    )
 }
 
 /// Hook `pre-push` avant un push fait par Gitsune : arguments (remote, URL) et lignes

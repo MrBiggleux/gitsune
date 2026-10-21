@@ -3,7 +3,7 @@ import type { Messages } from '../../index';
 export const hooks: Messages['hooks'] = {
   section: 'Hookovi',
   intro:
-    'Hookovi su skripte koje Git pokreće u određenim trenucima (pre commita, pre pusha…). Gitsune pokreće pre-commit, commit-msg i post-commit za svoje commitove, i pre-push pre svojih pusheva.',
+    'Hookovi su skripte koje Git pokreće u određenim trenucima (pre commita, pre pusha…). Gitsune pokreće hookove svojih operacija: commit (pre-commit, prepare-commit-msg, commit-msg, post-commit), spajanje (pre-merge-commit, post-merge), rebase (pre-rebase, post-rewrite), checkout i clone (post-checkout), indeks (post-index-change) i push (pre-push).',
   active: 'Aktivni hookovi',
   activeFrom: 'Folder: {dir}',
   modeNone: 'Nema aktivnih hookova',
@@ -62,4 +62,11 @@ export const hooks: Messages['hooks'] = {
   disabledBadge: 'isključen',
   toggleHint:
     'Isključen hook se preskače samo u Gitsune-u (lokalno podešavanje na ovom računaru); fajl ostaje i git iz komandne linije ga i dalje pokreće.',
+  refused: 'Hook {name} je blokirao operaciju',
+  refusedMessage:
+    'Ispravite prijavljeni problem ili nastavite bez hookova koji mogu da odbiju (kao --no-verify).',
+  continueWithoutHooks: 'Nastavi bez hookova',
+  unusedBadge: 'Gitsune ga ne pokreće',
+  unusedHint:
+    'Ovaj hook pripada operaciji koju Gitsune ne radi (git am, gc, serverska strana…): može ga pokrenuti samo git iz komandne linije.',
 };

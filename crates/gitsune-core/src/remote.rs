@@ -425,6 +425,7 @@ pub fn pull(
         &MergeOptions {
             no_fast_forward: false,
             message: Some(message),
+            no_verify: options.no_verify,
         },
     )
 }

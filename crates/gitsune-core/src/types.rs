@@ -258,6 +258,9 @@ pub struct MergeOptions {
     #[serde(default)]
     pub no_fast_forward: bool,
     pub message: Option<String>,
+    /// Comme `--no-verify` : `pre-merge-commit` et `commit-msg` sont sautés.
+    #[serde(default)]
+    pub no_verify: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -275,6 +278,9 @@ pub struct PullOptions {
     #[serde(default)]
     pub rebase: bool,
     pub account_id: Option<String>,
+    /// Comme `--no-verify` : hooks de fusion ou `pre-rebase` sautés.
+    #[serde(default)]
+    pub no_verify: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

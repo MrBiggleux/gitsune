@@ -193,6 +193,8 @@ export interface MergeOptions {
   noFastForward: boolean;
   /** Message du commit de fusion (défaut : « Merge branch 'x' »). */
   message?: string;
+  /** Comme `--no-verify` : `pre-merge-commit` et `commit-msg` sont sautés. */
+  noVerify?: boolean;
 }
 
 export type ResetMode = 'soft' | 'mixed' | 'hard';
@@ -202,6 +204,8 @@ export interface PullOptions {
   /** Rebaser plutôt que fusionner. */
   rebase: boolean;
   accountId?: string;
+  /** Comme `--no-verify` : hooks de fusion ou `pre-rebase` sautés. */
+  noVerify?: boolean;
 }
 
 export interface PushOptions {
