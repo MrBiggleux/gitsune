@@ -85,6 +85,13 @@ export const repo: Messages['repo'] = {
     stashApply: 'Apply',
     stashPop: 'Pop (apply, pa drop)',
     stashDrop: 'Drop',
+    tagSort: {
+      title: 'Sortiraj tagove',
+      version: 'Po verziji',
+      'name-asc': 'Naziv (A → Z)',
+      'name-desc': 'Naziv (Z → A)',
+      date: 'Po datumu dodavanja',
+    },
   },
   refMenu: {
     tag: 'Tag {name}',
@@ -224,6 +231,24 @@ export const repo: Messages['repo'] = {
       'Ignoriši razmake: sakriva linije u kojima su promenjeni samo razmaci ili uvlačenje',
     showWhitespaceHint:
       'Skriveni simboli: prikazuje razmake (·), tabove (→) i krajeve linija (¬); razmaci na kraju linije su istaknuti',
+    media: {
+      side: 'Uporedo',
+      swipe: 'Klizač',
+      onion: 'Preklapanje',
+      before: 'Pre',
+      after: 'Posle',
+      added: 'Dodat fajl: nema prethodne verzije',
+      deleted: 'Obrisan fajl',
+      tooLarge: 'Prevelik za pregled ({size})',
+      dimensions: '{w} × {h} px',
+    },
+    nav: {
+      prevChange: 'Prethodna izmena',
+      nextChange: 'Sledeća izmena',
+      prevFile: 'Prethodni fajl',
+      nextFile: 'Sledeći fajl',
+      position: '{current} / {total}',
+    },
   },
   conflicts: {
     back: 'Nazad na graf',
@@ -260,6 +285,10 @@ export const repo: Messages['repo'] = {
     wholeFile: 'Ceo fajl',
     takeAllOurs: 'Uzmi sve iz naše',
     takeAllTheirs: 'Uzmi sve iz njihove',
+    takeSideTitle: 'Zadržati verziju „{label}“?',
+    takeSideMessage:
+      '{file} biće zamenjen ovom verzijom i označen kao rešen: izmene druge strane, kao i izmene napravljene ovde, biće izgubljene.',
+    takeSideConfirm: 'Zadrži ovu verziju',
     noMarkers:
       'U fajlu nema oznaka konflikta: možda je već ispravljen ručno. Proverite rezultat, pa ga označite kao razrešen.',
     result: 'Rezultat',

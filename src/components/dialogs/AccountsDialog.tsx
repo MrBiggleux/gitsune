@@ -441,7 +441,17 @@ function AccountForm({
               type="button"
               className="btn ghost"
               disabled={saving}
-              onClick={() => void submit(true)}
+              onClick={() =>
+                confirm({
+                  title: t('dialogs.accounts.removeTokenConfirmTitle', {
+                    name: account.label || account.username,
+                  }),
+                  message: t('dialogs.accounts.removeTokenConfirmMessage'),
+                  confirm: t('common.remove'),
+                  danger: true,
+                  onConfirm: () => submit(true),
+                })
+              }
               title={t('dialogs.accounts.removeTokenTitle')}
             >
               <Trash2 size={14} />

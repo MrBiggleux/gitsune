@@ -250,6 +250,10 @@ pub fn refs(path: &str) -> Result<Vec<RefInfo>> {
             upstream: None,
             ahead: 0,
             behind: 0,
+            time: repo
+                .find_commit(target)
+                .ok()
+                .map(|c| c.committer().when().seconds()),
         };
         if kind == BranchType::Local {
             if let Some((upstream, ahead, behind)) = upstream_of(&repo, name) {
@@ -270,6 +274,11 @@ pub fn refs(path: &str) -> Result<Vec<RefInfo>> {
         let Ok(commit) = reference.peel_to_commit() else {
             continue;
         };
+        // Date d'ajout : celle du tag annoté (tagger), sinon celle du commit.
+        let tagged = reference
+            .peel_to_tag()
+            .ok()
+            .and_then(|tag| tag.tagger().map(|t| t.when().seconds()));
         out.push(RefInfo {
             name: full,
             shorthand: name,
@@ -279,6 +288,7 @@ pub fn refs(path: &str) -> Result<Vec<RefInfo>> {
             upstream: None,
             ahead: 0,
             behind: 0,
+            time: Some(tagged.unwrap_or_else(|| commit.committer().when().seconds())),
         });
     }
     Ok(out)

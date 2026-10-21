@@ -26,6 +26,7 @@ import type { ConflictFile } from '../../lib/types';
 import { useLayout } from '../../store/layout';
 import { useRepo, useRepos } from '../../store/repos';
 import { attempt, errorText, notify } from '../../store/toasts';
+import { confirm } from '../../store/ui';
 import { openMenu } from '../Menu';
 import { Splitter } from '../Splitter';
 import { Empty, Spinner } from '../ui';
@@ -70,6 +71,23 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
     file ? resolveFile(file, content) : Promise.resolve();
 
   const resolveFile = async (file: ConflictFile, content: string | 'ours' | 'theirs') => {
+    // Garder un côté entier écrase l'autre (et les retouches faites ici) : on confirme.
+    if (content === 'ours' || content === 'theirs') {
+      confirm({
+        title: t('repo.conflicts.takeSideTitle', {
+          label: content === 'ours' ? file.oursLabel : file.theirsLabel,
+        }),
+        message: t('repo.conflicts.takeSideMessage', { file: splitPath(file.path).file }),
+        confirm: t('repo.conflicts.takeSideConfirm'),
+        danger: true,
+        onConfirm: () => apply(file, content),
+      });
+      return;
+    }
+    await apply(file, content);
+  };
+
+  const apply = async (file: ConflictFile, content: string | 'ours' | 'theirs') => {
     const ok = await attempt(t('repo.conflicts.resolveFailed'), () =>
       content === 'ours' || content === 'theirs'
         ? backend.resolveWith(path, file.path, content)

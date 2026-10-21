@@ -1,0 +1,53 @@
+import { useMemo } from 'react';
+import { backend } from '../lib/backend';
+import { hostedRules, linkify, trackerRules, type LinkRule } from '../lib/links';
+import { useRepos } from '../store/repos';
+import { useSettings } from '../store/settings';
+
+/**
+ * Règles de liens d'un dépôt : automatiques (hébergeur du remote `origin`) et ajoutées dans
+ * les réglages (selon leur portée : chemin du dépôt ou URL des remotes).
+ */
+export function useLinkRules(path: string): LinkRule[] {
+  const remotes = useRepos((s) => s.repos[path]?.info?.remotes);
+  const auto = useSettings((s) => s.autoIssueLinks);
+  const trackers = useSettings((s) => s.issueTrackers);
+  return useMemo(() => {
+    const hosted =
+      remotes?.find((r) => r.name === 'origin')?.hosted ?? remotes?.[0]?.hosted ?? null;
+    const context = [path, ...(remotes ?? []).map((r) => r.url)];
+    return [...trackerRules(trackers, context), ...(auto ? hostedRules(hosted) : [])];
+  }, [path, remotes, auto, trackers]);
+}
+
+/**
+ * Texte avec ses adresses web et références de tickets cliquables (ouvertes dans le
+ * navigateur). Astuce React : le découpage est mémorisé tant que le texte et les règles
+ * ne changent pas.
+ */
+export function LinkedText({ text, rules }: { text: string; rules: LinkRule[] }) {
+  const segments = useMemo(() => linkify(text, rules), [text, rules]);
+  return (
+    <>
+      {segments.map((segment, i) =>
+        segment.href ? (
+          <a
+            key={i}
+            className="text-link"
+            href={segment.href}
+            title={segment.href}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              void backend.openUrl(segment.href);
+            }}
+          >
+            {segment.text}
+          </a>
+        ) : (
+          segment.text
+        ),
+      )}
+    </>
+  );
+}

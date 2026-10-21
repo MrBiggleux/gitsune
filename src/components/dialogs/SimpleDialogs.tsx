@@ -15,6 +15,7 @@ import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { initRepo } from '../../lib/open';
 import { useRepos } from '../../store/repos';
+import type { Confirmation } from '../../store/ui';
 import { attempt } from '../../store/toasts';
 import { Field, Modal } from '../ui';
 import type { DialogProps } from './Dialogs';
@@ -366,7 +367,15 @@ export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
   );
 }
 
-export function ConfirmDialog({ dialog, open, onClose }: DialogProps<'confirm'>) {
+export function ConfirmDialog({
+  dialog,
+  open,
+  onClose,
+}: {
+  dialog: Confirmation;
+  open: boolean;
+  onClose: () => void;
+}) {
   const [option, setOption] = useState(false);
   const [busy, setBusy] = useState(false);
   return (

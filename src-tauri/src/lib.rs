@@ -85,6 +85,11 @@ pub fn run() {
             commands::push,
             commands::delete_remote_branch,
             commands::clone,
+            commands::submodules,
+            commands::submodule_update,
+            commands::submodule_add,
+            commands::submodule_remove,
+            commands::submodule_sync,
             commands::flow_config,
             commands::flow_init,
             commands::flow_start,
@@ -107,6 +112,7 @@ pub fn run() {
             commands::global_identity,
             commands::scan_workspace,
             commands::avatars,
+            commands::file_blob,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Gitsune");

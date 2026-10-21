@@ -1113,3 +1113,15 @@ body.resizing-y * {
   font-size: 11.5px;
   color: var(--text-faint);
 }
+
+/* Liens dans les textes (messages de commit, PR) : adresses et tickets. */
+.text-link {
+  color: var(--accent-strong);
+  text-decoration: none;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.text-link:hover {
+  text-decoration: underline;
+  background: var(--accent-soft);
+}

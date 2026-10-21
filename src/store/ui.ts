@@ -14,38 +14,45 @@ export type Dialog =
   | { kind: 'flow'; path: string; start?: FlowKind }
   | { kind: 'lfs'; path: string }
   | { kind: 'remote'; path: string }
-  | {
-      kind: 'confirm';
-      title: string;
-      message: string;
-      confirm: string;
-      danger?: boolean;
-      /** Case à cocher facultative (« Forcer », « Supprimer aussi sur le remote »…). */
-      option?: string;
-      onConfirm: (option: boolean) => void | Promise<void>;
-    };
+  | { kind: 'submodule'; path: string };
+
+/** Demande de confirmation, affichée par-dessus le dialogue éventuellement ouvert. */
+export interface Confirmation {
+  title: string;
+  message: string;
+  confirm: string;
+  danger?: boolean;
+  /** Case à cocher facultative (« Forcer », « Supprimer aussi sur le remote »…). */
+  option?: string;
+  onConfirm: (option: boolean) => void | Promise<void>;
+}
 
 interface UiState {
   dialog: Dialog | null;
+  /** Confirmation en cours : s'empile sur `dialog` sans le fermer (Paramètres, Comptes…). */
+  confirmation: Confirmation | null;
   palette: boolean;
   /** Ouverture rapide (bouton « + » des onglets) : position du coin haut gauche. */
   quickOpen: { x: number; y: number } | null;
   setQuickOpen: (at: { x: number; y: number } | null) => void;
   open: (dialog: Dialog) => void;
   close: () => void;
+  closeConfirmation: () => void;
   setPalette: (open: boolean) => void;
 }
 
 export const useUi = create<UiState>()((set) => ({
   dialog: null,
+  confirmation: null,
   palette: false,
   quickOpen: null,
   setQuickOpen: (quickOpen) => set({ quickOpen }),
   open: (dialog) => set({ dialog, palette: false }),
   close: () => set({ dialog: null }),
+  closeConfirmation: () => set({ confirmation: null }),
   setPalette: (palette) => set({ palette }),
 }));
 
 /** Demande une confirmation ; `onConfirm` reçoit l'état de la case à cocher. */
-export const confirm = (dialog: Omit<Extract<Dialog, { kind: 'confirm' }>, 'kind'>) =>
-  useUi.getState().open({ kind: 'confirm', ...dialog });
+export const confirm = (confirmation: Confirmation) =>
+  useUi.setState({ confirmation, palette: false });

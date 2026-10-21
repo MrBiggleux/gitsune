@@ -71,6 +71,8 @@ export interface RefInfo {
   upstream: string | null;
   ahead: number;
   behind: number;
+  /** Date : tags annotés, date du tag ; sinon, date du commit visé. */
+  time: UnixTime | null;
 }
 
 export interface CommitSummary {
@@ -220,6 +222,26 @@ export interface CloneOptions {
   /** Nom du dossier (défaut : déduit de l'URL). */
   name?: string;
   accountId?: string;
+  /** Initialiser et récupérer aussi les sous-modules (récursivement). */
+  submodules?: boolean;
+}
+
+/** État d'un sous-module dans la copie de travail. */
+export type SubmoduleStatus = 'uninitialized' | 'up-to-date' | 'modified' | 'dirty' | 'missing';
+
+export interface SubmoduleInfo {
+  name: string;
+  /** Chemin relatif au dépôt principal (séparateur « / »). */
+  path: string;
+  url: string | null;
+  branch: string | null;
+  /** Commit enregistré dans HEAD du dépôt principal. */
+  headId: string | null;
+  /** Commit enregistré dans l'index du dépôt principal. */
+  indexId: string | null;
+  /** Commit extrait dans le sous-module. */
+  workdirId: string | null;
+  status: SubmoduleStatus;
 }
 
 /** Progression d'une opération réseau (évènement `gitsune://progress`). */
@@ -457,4 +479,17 @@ export interface AvatarResult {
   email: string;
   /** `null` : aucun compte de l'hébergeur ne correspond à cette adresse. */
   url: string | null;
+}
+
+/* ── Fichiers médias ──────────────────────────────────────────────────────── */
+
+/** Côté d'une comparaison : avant ou après la modification. */
+export type FileSide = 'old' | 'new';
+
+/** Contenu binaire d'un fichier (images, vidéos), encodé en base64. */
+export interface FileBlob {
+  /** `null` : fichier trop volumineux pour être transmis. */
+  data: string | null;
+  size: number;
+  mime: string | null;
 }

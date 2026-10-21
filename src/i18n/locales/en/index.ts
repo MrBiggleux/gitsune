@@ -6,6 +6,19 @@ import { repo } from './repo';
 import { dialogs } from './dialogs';
 import { errors } from './errors';
 import { layout } from './layout';
+import { links } from './links';
 import { workspaces } from './workspaces';
+import { submodules } from './submodules';
 
-export const en: Messages = { common, app, home, repo, dialogs, errors, workspaces, layout };
+export const en: Messages = {
+  common,
+  app,
+  home,
+  repo,
+  dialogs,
+  errors,
+  workspaces,
+  layout,
+  links,
+  submodules,
+};

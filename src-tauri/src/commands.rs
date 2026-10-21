@@ -380,6 +380,62 @@ pub async fn clone(
     blocking(move || remote::clone(&options, &creds, &report)).await
 }
 
+/* ── Sous-modules ─────────────────────────────────────────────────────────── */
+
+#[tauri::command]
+pub async fn submodules(path: String) -> CmdResult<Vec<SubmoduleInfo>> {
+    blocking(move || gitsune_core::submodule::list(&path)).await
+}
+
+/// Init + récupération + extraction du commit enregistré, récursivement (`names` : tous si
+/// absent).
+#[tauri::command]
+pub async fn submodule_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    names: Option<Vec<String>>,
+    account_id: Option<String>,
+    op_id: String,
+) -> CmdResult<()> {
+    let creds = credentials(&state, account_id);
+    let report = reporter(app, op_id);
+    blocking(move || {
+        gitsune_core::submodule::update(&path, names.as_deref(), true, true, &creds, &report)
+    })
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn submodule_add(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    url: String,
+    sub_path: String,
+    branch: Option<String>,
+    account_id: Option<String>,
+    op_id: String,
+) -> CmdResult<()> {
+    let creds = credentials(&state, account_id);
+    let report = reporter(app, op_id);
+    blocking(move || {
+        gitsune_core::submodule::add(&path, &url, &sub_path, branch.as_deref(), &creds, &report)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn submodule_remove(path: String, name: String) -> CmdResult<()> {
+    blocking(move || gitsune_core::submodule::remove(&path, &name)).await
+}
+
+#[tauri::command]
+pub async fn submodule_sync(path: String) -> CmdResult<()> {
+    blocking(move || gitsune_core::submodule::sync(&path)).await
+}
+
 /* ── Git Flow et LFS ──────────────────────────────────────────────────────── */
 
 #[tauri::command]
@@ -616,6 +672,16 @@ pub async fn upload_ssh_key(
     let (account, token) = account_and_token(&state, &account_id).await?;
     let key = blocking(move || ssh::public_key_of(&key_path)).await?;
     providers::upload_ssh_key(&state.http, &account, &token, &title, &key).await
+}
+
+/// Contenu d'un fichier avant ou après une modification (comparaison d'images, vidéos).
+#[tauri::command]
+pub async fn file_blob(
+    path: String,
+    target: DiffTarget,
+    side: FileSide,
+) -> CmdResult<Option<FileBlob>> {
+    blocking(move || gitsune_core::media::file_blob(&path, &target, side)).await
 }
 
 /* ── Avatars ──────────────────────────────────────────────────────────────── */

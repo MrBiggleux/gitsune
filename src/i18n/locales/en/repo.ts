@@ -76,6 +76,13 @@ export const repo: Messages['repo'] = {
     stashApply: 'Apply',
     stashPop: 'Apply and drop (pop)',
     stashDrop: 'Drop',
+    tagSort: {
+      title: 'Sort tags',
+      version: 'By version',
+      'name-asc': 'Name (A → Z)',
+      'name-desc': 'Name (Z → A)',
+      date: 'By date added',
+    },
   },
   refMenu: {
     tag: 'Tag {name}',
@@ -201,6 +208,24 @@ export const repo: Messages['repo'] = {
     ignoreWhitespaceHint: 'Ignore whitespace: hides lines where only spaces or indentation changed',
     showWhitespaceHint:
       'Show hidden symbols: displays spaces (·), tabs (→) and line endings (¬); trailing spaces are highlighted',
+    media: {
+      side: 'Side by side',
+      swipe: 'Swipe',
+      onion: 'Onion skin',
+      before: 'Before',
+      after: 'After',
+      added: 'Added file: no previous version',
+      deleted: 'Deleted file',
+      tooLarge: 'Too large to preview ({size})',
+      dimensions: '{w} × {h} px',
+    },
+    nav: {
+      prevChange: 'Previous change',
+      nextChange: 'Next change',
+      prevFile: 'Previous file',
+      nextFile: 'Next file',
+      position: '{current} / {total}',
+    },
   },
   conflicts: {
     back: 'Back to graph',
@@ -237,6 +262,10 @@ export const repo: Messages['repo'] = {
     wholeFile: 'Whole file',
     takeAllOurs: 'Take all from ours',
     takeAllTheirs: 'Take all from theirs',
+    takeSideTitle: 'Keep the “{label}” version?',
+    takeSideMessage:
+      '{file} will be replaced by this version and marked as resolved: the other side’s changes, and any edits made here, will be lost.',
+    takeSideConfirm: 'Keep this version',
     noMarkers:
       'No conflict markers in this file: it may already have been fixed by hand. Check the result, then mark it as resolved.',
     result: 'Result',

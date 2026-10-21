@@ -12,12 +12,14 @@ pub mod flow;
 pub mod hosted;
 pub mod index;
 pub mod lfs;
+pub mod media;
 pub mod ops;
 pub mod remote;
 pub mod repo;
 pub mod ssh;
 pub mod stash;
 pub mod stats;
+pub mod submodule;
 pub mod types;
 pub mod workspace;
 

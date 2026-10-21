@@ -75,6 +75,13 @@ export const repo = {
     stashApply: 'Apply',
     stashPop: 'Pop (apply puis drop)',
     stashDrop: 'Drop',
+    tagSort: {
+      title: 'Trier les tags',
+      version: 'Par version',
+      'name-asc': 'Nom (A → Z)',
+      'name-desc': 'Nom (Z → A)',
+      date: 'Par date d’ajout',
+    },
   },
   refMenu: {
     tag: 'Tag {name}',
@@ -201,6 +208,24 @@ export const repo = {
       'Ignorer les espaces : masque les lignes dont seuls les espaces ou l’indentation ont changé',
     showWhitespaceHint:
       'Symboles invisibles : affiche les espaces (·), les tabulations (→) et les fins de ligne (¬) ; les espaces en fin de ligne sont surlignés',
+    media: {
+      side: 'Côte à côte',
+      swipe: 'Glissière',
+      onion: 'Superposition',
+      before: 'Avant',
+      after: 'Après',
+      added: 'Fichier ajouté : pas de version précédente',
+      deleted: 'Fichier supprimé',
+      tooLarge: 'Trop volumineux pour l’aperçu ({size})',
+      dimensions: '{w} × {h} px',
+    },
+    nav: {
+      prevChange: 'Changement précédent',
+      nextChange: 'Changement suivant',
+      prevFile: 'Fichier précédent',
+      nextFile: 'Fichier suivant',
+      position: '{current} / {total}',
+    },
   },
   conflicts: {
     back: 'Retour au graphe',
@@ -237,6 +262,10 @@ export const repo = {
     wholeFile: 'Tout le fichier',
     takeAllOurs: 'Tout prendre de la nôtre',
     takeAllTheirs: 'Tout prendre de la leur',
+    takeSideTitle: 'Garder la version « {label} » ?',
+    takeSideMessage:
+      '{file} sera remplacé par cette version et marqué comme résolu : les modifications de l’autre côté, et celles faites ici dans l’éditeur, seront perdues.',
+    takeSideConfirm: 'Garder cette version',
     noMarkers:
       'Aucun marqueur de conflit dans le fichier : il a peut-être déjà été corrigé à la main. Vérifiez le résultat puis marquez-le comme résolu.',
     result: 'Résultat',

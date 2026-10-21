@@ -66,6 +66,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
   const [url, setUrl] = useState(dialog.url ?? '');
   const [parent, setParent] = useState(cloneDir);
   const [name, setName] = useState<string | null>(null);
+  const [withSubmodules, setWithSubmodules] = useState(true);
 
   useEffect(() => {
     if (!loaded) void load();
@@ -161,6 +162,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
             parent: parent.trim(),
             name: dirName,
             accountId: effectiveSource === 'repos' ? (effectiveAccount ?? undefined) : undefined,
+            submodules: withSubmodules,
           },
           opId,
         ),
@@ -408,6 +410,14 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
           </Field>
         )}
       </div>
+      <label className="check" title={t('submodules.cloneHelp')}>
+        <input
+          type="checkbox"
+          checked={withSubmodules}
+          onChange={(e) => setWithSubmodules(e.target.checked)}
+        />
+        {t('submodules.clone')}
+      </label>
     </Modal>
   );
 }

@@ -77,6 +77,8 @@ pub struct RefInfo {
     pub upstream: Option<String>,
     pub ahead: usize,
     pub behind: usize,
+    /// Date de la référence : tags annotés, date du tag ; sinon, date du commit visé.
+    pub time: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -297,6 +299,9 @@ pub struct CloneOptions {
     pub parent: String,
     pub name: Option<String>,
     pub account_id: Option<String>,
+    /// Initialiser et récupérer aussi les sous-modules (récursivement).
+    #[serde(default)]
+    pub submodules: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -525,4 +530,57 @@ pub struct WorkspaceScan {
     pub repos: Vec<WorkspaceRepo>,
     /// Parcours interrompu : trop de dépôts (racine trop large).
     pub truncated: bool,
+}
+
+/* ── Sous-modules ─────────────────────────────────────────────────────────── */
+
+/// État d'un sous-module dans la copie de travail.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum SubmoduleStatus {
+    /// Déclaré mais pas encore initialisé ni récupéré.
+    Uninitialized,
+    /// Au commit enregistré dans le dépôt principal, sans modification.
+    UpToDate,
+    /// Extrait à un autre commit que celui enregistré.
+    Modified,
+    /// Modifications non commitées (ou fichiers non suivis) dans le sous-module.
+    Dirty,
+    /// Dossier du sous-module absent.
+    Missing,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SubmoduleInfo {
+    pub name: String,
+    /// Chemin relatif au dépôt principal (séparateur « / »).
+    pub path: String,
+    pub url: Option<String>,
+    pub branch: Option<String>,
+    /// Commit enregistré dans HEAD du dépôt principal.
+    pub head_id: Option<String>,
+    /// Commit enregistré dans l'index du dépôt principal.
+    pub index_id: Option<String>,
+    /// Commit extrait dans le sous-module.
+    pub workdir_id: Option<String>,
+    pub status: SubmoduleStatus,
+}
+
+/// Côté d'une comparaison : avant ou après la modification.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum FileSide {
+    Old,
+    New,
+}
+
+/// Contenu binaire d'un fichier (images, vidéos), encodé en base64.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FileBlob {
+    /// `None` : fichier trop volumineux pour être transmis.
+    pub data: Option<String>,
+    pub size: u64,
+    pub mime: Option<String>,
 }

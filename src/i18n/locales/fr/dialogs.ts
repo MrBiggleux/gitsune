@@ -142,6 +142,9 @@ export const dialogs = {
     tokenPlaceholder: 'Coller le jeton',
     removeToken: 'Retirer',
     removeTokenTitle: 'Retirer le jeton du trousseau',
+    removeTokenConfirmTitle: 'Retirer le jeton de {name} ?',
+    removeTokenConfirmMessage:
+      'Le jeton est effacé du trousseau du système : il faudra le saisir de nouveau pour les pull requests, le clonage privé et les avatars.',
     checking: 'Vérification…',
     connectedAs: 'Connecté en tant que',
     checkFailed: 'Échec de la connexion',
@@ -182,6 +185,7 @@ export const dialogs = {
       git: 'Git',
       stats: 'Statistiques',
       about: 'À propos',
+      links: 'Liens et tickets',
     },
     language: 'Langue',
     languageDesc: 'Langue de l’interface ; le changement est immédiat.',

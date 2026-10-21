@@ -32,6 +32,7 @@ export const tauriBackend: Backend = {
   commitDetail: (path, id) => call<never>('commit_detail')({ path, id }),
   diff: (path, target, options = DEFAULT_DIFF_OPTIONS) =>
     call<never>('diff')({ path, target, options }),
+  fileBlob: (path, target, side) => call<never>('file_blob')({ path, target, side }),
   status: (path) => call<never>('status')({ path }),
   watch: (path) => call<void>('watch')({ path }),
   unwatch: (path) => call<void>('unwatch')({ path }),
@@ -83,6 +84,13 @@ export const tauriBackend: Backend = {
   deleteRemoteBranch: (path, remote, branch, accountId) =>
     call<void>('delete_remote_branch')({ path, remote, branch, accountId }),
   clone: (options, opId) => call<string>('clone')({ options, opId }),
+  submodules: (path) => call<never>('submodules')({ path }),
+  submoduleUpdate: (path, names, accountId, opId) =>
+    call<void>('submodule_update')({ path, names, accountId, opId }),
+  submoduleAdd: (path, url, subPath, branch, accountId, opId) =>
+    call<void>('submodule_add')({ path, url, subPath, branch, accountId, opId }),
+  submoduleRemove: (path, name) => call<void>('submodule_remove')({ path, name }),
+  submoduleSync: (path) => call<void>('submodule_sync')({ path }),
   onProgress(listener) {
     const unlisten = listen<ProgressEvent>('gitsune://progress', (e) => listener(e.payload));
     return () => void unlisten.then((f) => f());

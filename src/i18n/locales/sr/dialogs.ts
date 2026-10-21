@@ -143,6 +143,9 @@ export const dialogs: Messages['dialogs'] = {
     tokenPlaceholder: 'Nalepi token',
     removeToken: 'Ukloni',
     removeTokenTitle: 'Ukloni token iz priveska ključeva',
+    removeTokenConfirmTitle: 'Ukloniti token naloga {name}?',
+    removeTokenConfirmMessage:
+      'Token se briše iz sistemskog priveska ključeva: moraćete ponovo da ga unesete za pull requestove, kloniranje privatnih repozitorijuma i avatare.',
     checking: 'Provera…',
     connectedAs: 'Prijavljen kao',
     checkFailed: 'Povezivanje nije uspelo',
@@ -183,6 +186,7 @@ export const dialogs: Messages['dialogs'] = {
       git: 'Git',
       stats: 'Statistika',
       about: 'O programu',
+      links: 'Linkovi i tiketi',
     },
     language: 'Jezik',
     languageDesc: 'Jezik interfejsa; promena je trenutna.',

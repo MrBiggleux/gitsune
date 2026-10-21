@@ -31,6 +31,7 @@ import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { useUi } from '../../store/ui';
+import { LinkedText, useLinkRules } from '../LinkedText';
 import { openMenu } from '../Menu';
 import { Avatar, Empty, Segmented, Spinner } from '../ui';
 
@@ -342,6 +343,7 @@ function PrCard({
   /** Ne correspond pas au filtre (mais sa pile, si) : atténuée. */
   dimmed?: boolean;
 }) {
+  const rules = useLinkRules(path);
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -408,7 +410,9 @@ function PrCard({
         </span>
         <div className="pr-text">
           <div className="pr-title">
-            <span>{pr.title}</span>
+            <span>
+              <LinkedText text={pr.title} rules={rules} />
+            </span>
             <span className="faint">#{pr.number}</span>
             {pr.draft && pr.state === 'open' && (
               <span className="badge">{t('repo.prs.draft')}</span>

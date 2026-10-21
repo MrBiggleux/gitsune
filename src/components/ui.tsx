@@ -147,6 +147,9 @@ export function Empty({
 
 export const Kbd = ({ children }: { children: ReactNode }) => <kbd className="kbd">{children}</kbd>;
 
+/** Fenêtres ouvertes, de la plus ancienne à celle du dessus (Échap ne ferme que celle-ci). */
+const openModals: object[] = [];
+
 /**
  * Fenêtre de dialogue animée (fond assombri, Échap pour fermer). Le contenu est dans
  * `children` ; `footer` reçoit les boutons.
@@ -173,15 +176,22 @@ export function Modal({
   const t = useT();
   useEffect(() => {
     if (!open) return;
+    const token = {};
+    openModals.push(token);
     const onKey = (e: KeyboardEvent) => {
-      // Un élément qui gère lui-même Échap (liste déroulante ouverte) passe en premier.
+      // Seule la fenêtre du dessus (confirmation empilée) réagit ; un élément qui gère
+      // lui-même Échap (liste déroulante ouverte) passe en premier.
+      if (openModals.at(-1) !== token) return;
       if (e.key === 'Escape' && !(e.target as Element | null)?.closest?.('[data-own-escape]')) {
         e.stopPropagation();
         onClose();
       }
     };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      openModals.splice(openModals.indexOf(token), 1);
+    };
   }, [open, onClose]);
 
   return (

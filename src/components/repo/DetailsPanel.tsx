@@ -10,6 +10,7 @@ import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { Avatar, Empty, Spinner } from '../ui';
+import { LinkedText, useLinkRules } from '../LinkedText';
 import { openMenu } from '../Menu';
 import { FileList, FileViewToggle } from './FileList';
 import { WorkingTree } from './WorkingTree';
@@ -51,6 +52,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
     void navigator.clipboard.writeText(text);
     notify.info(t('repo.details.copied', { what }));
   };
+  const rules = useLinkRules(path);
   const copyText = (text: string) => {
     void navigator.clipboard.writeText(text);
     notify.info(t('repo.menus.copied'));
@@ -105,8 +107,14 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
             </span>
           )}
         </div>
-        <h3 className="details-title">{title}</h3>
-        {body && <pre className="details-body">{body}</pre>}
+        <h3 className="details-title">
+          <LinkedText text={title} rules={rules} />
+        </h3>
+        {body && (
+          <pre className="details-body">
+            <LinkedText text={body} rules={rules} />
+          </pre>
+        )}
         <div className="details-people">
           <Person
             label={t('repo.details.author')}

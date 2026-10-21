@@ -35,7 +35,10 @@ import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { openMenu, type MenuItem } from '../Menu';
 import { Empty, Segmented, Spinner } from '../ui';
+import { buildFileTree, type TreeNode } from '../../lib/fileTree';
+import { formatShortcut } from '../../lib/shortcuts';
 import { StatusLetter } from './FileList';
+import { isMedia, MediaDiff } from './MediaDiff';
 
 /** Lignes de contexte proposées par les boutons − / +. */
 const CONTEXT_STEPS = [0, 1, 3, 5, 10, 25, 50];
@@ -148,8 +151,82 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
   });
 
   const close = () => useRepos.getState().setView(path, { kind: 'graph' });
+
+  // Navigation entre les changements : début de chaque suite de lignes ajoutées/supprimées.
+  const changes = useMemo(() => {
+    const starts: number[] = [];
+    const changed = (item: Item) =>
+      item.kind === 'line'
+        ? item.line.kind === 'add' || item.line.kind === 'del'
+        : item.kind === 'pair' &&
+          (item.left?.kind === 'add' ||
+            item.left?.kind === 'del' ||
+            item.right?.kind === 'add' ||
+            item.right?.kind === 'del');
+    items.forEach((item, i) => {
+      if (changed(item) && (i === 0 || !changed(items[i - 1]))) starts.push(i);
+    });
+    return starts;
+  }, [items]);
+  // Changement courant, valable pour ces lignes-là (astuce React : plutôt qu'un effet qui
+  // remet l'état à zéro, on mémorise la liste à laquelle il se rapporte).
+  const [nav, setNav] = useState<{ items: Item[]; index: number }>({ items: [], index: -1 });
+  const change = nav.items === items ? nav.index : -1;
+  const setChange = (index: number) => setNav({ items, index });
+  const goToChange = (step: 1 | -1) => {
+    if (!changes.length) return;
+    const next =
+      change < 0
+        ? step > 0
+          ? 0
+          : changes.length - 1
+        : (change + step + changes.length) % changes.length;
+    setChange(next);
+    virtualizer.scrollToIndex(changes[next], { align: 'center' });
+  };
+
+  // Navigation entre les fichiers de la même liste (commit, staged ou unstaged), dans
+  // l'ordre affiché (liste ou arborescence).
+  const repoData = useRepo(path);
+  const fileView = useSettings((s) => s.fileView);
+  const siblings = useMemo(() => {
+    const files =
+      target.kind === 'commit'
+        ? repoData?.detail?.id === target.id
+          ? repoData.detail.files
+          : []
+        : target.staged
+          ? (repoData?.status?.staged ?? [])
+          : (repoData?.status?.unstaged ?? []);
+    if (fileView === 'list') return files.map((f) => f.path);
+    const leaves = (nodes: TreeNode[]): string[] =>
+      nodes.flatMap((n) => (n.kind === 'file' ? [n.file.path] : leaves(n.children)));
+    return leaves(buildFileTree(files));
+  }, [repoData?.detail, repoData?.status, target, fileView]);
+  const fileIndex = siblings.indexOf(target.path);
+  const goToFile = (step: 1 | -1) => {
+    const next = siblings[fileIndex + step];
+    if (!next) return;
+    useRepos.getState().setView(path, {
+      kind: 'diff',
+      target: target.kind === 'commit' ? { ...target, path: next } : { ...target, path: next },
+    });
+  };
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return close();
+      const typing = (e.target as Element | null)?.closest?.('input, textarea, select');
+      if (!e.altKey || typing) return;
+      const moves: Record<string, () => void> = {
+        ArrowDown: () => (e.shiftKey ? goToFile(1) : goToChange(1)),
+        ArrowUp: () => (e.shiftKey ? goToFile(-1) : goToChange(-1)),
+      };
+      const move = moves[e.key];
+      if (!move) return;
+      e.preventDefault();
+      move();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
@@ -254,6 +331,64 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
           </span>
         )}
         <span className="grow" />
+        <div className="diff-nav">
+          {changes.length > 0 && (
+            <>
+              <button
+                type="button"
+                className="btn small ghost"
+                disabled={!changes.length}
+                data-tip={formatShortcut({ alt: true, key: '↑' }, t)}
+                onClick={() => goToChange(-1)}
+              >
+                {t('repo.diff.nav.prevChange')}
+              </button>
+              <span className="diff-nav-count">
+                {changes.length
+                  ? t('repo.diff.nav.position', {
+                      current: change < 0 ? '–' : change + 1,
+                      total: changes.length,
+                    })
+                  : '0'}
+              </span>
+              <button
+                type="button"
+                className="btn small ghost"
+                disabled={!changes.length}
+                data-tip={formatShortcut({ alt: true, key: '↓' }, t)}
+                onClick={() => goToChange(1)}
+              >
+                {t('repo.diff.nav.nextChange')}
+              </button>
+            </>
+          )}
+          {siblings.length > 1 && (
+            <>
+              {changes.length > 0 && <span className="diff-nav-sep" />}
+              <button
+                type="button"
+                className="btn small ghost"
+                disabled={fileIndex <= 0}
+                data-tip={formatShortcut({ alt: true, shift: true, key: '↑' }, t)}
+                onClick={() => goToFile(-1)}
+              >
+                {t('repo.diff.nav.prevFile')}
+              </button>
+              <span className="diff-nav-count">
+                {t('repo.diff.nav.position', { current: fileIndex + 1, total: siblings.length })}
+              </span>
+              <button
+                type="button"
+                className="btn small ghost"
+                disabled={fileIndex < 0 || fileIndex >= siblings.length - 1}
+                data-tip={formatShortcut({ alt: true, shift: true, key: '↓' }, t)}
+                onClick={() => goToFile(1)}
+              >
+                {t('repo.diff.nav.nextFile')}
+              </button>
+            </>
+          )}
+        </div>
         {workdir &&
           (workdir.staged ? (
             <button
@@ -274,85 +409,87 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
           ))}
       </div>
 
-      <div className="diff-options">
-        <Segmented<'unified' | 'split'>
-          value={mode}
-          onChange={(m) => set({ diffMode: m })}
-          options={[
-            {
-              value: 'unified',
-              label: (
-                <>
-                  <Rows3 size={14} />
-                  <span className="opt-label">{t('repo.diff.unified')}</span>
-                </>
-              ),
-              title: t('repo.diff.unified'),
-            },
-            {
-              value: 'split',
-              label: (
-                <>
-                  <Columns2 size={14} />
-                  <span className="opt-label">{t('repo.diff.split')}</span>
-                </>
-              ),
-              title: t('repo.diff.split'),
-            },
-          ]}
-        />
-        <span className="diff-options-sep" />
-        <div className="context-stepper" title={t('repo.diff.context', { count: diffContext })}>
-          <button
-            type="button"
-            className="icon-btn small"
-            title={t('repo.diff.lessContext')}
-            disabled={diffWholeFile || diffContext <= CONTEXT_STEPS[0]}
-            onClick={() => changeContext(-1)}
-          >
-            <FoldVertical size={14} />
-          </button>
-          <span className={`context-count${diffWholeFile ? ' off' : ''}`}>{diffContext}</span>
-          <button
-            type="button"
-            className="icon-btn small"
-            title={t('repo.diff.moreContext')}
-            disabled={diffWholeFile || diffContext >= CONTEXT_STEPS[CONTEXT_STEPS.length - 1]}
-            onClick={() => changeContext(1)}
-          >
-            <UnfoldVertical size={14} />
-          </button>
+      {!diff?.binary && (
+        <div className="diff-options">
+          <Segmented<'unified' | 'split'>
+            value={mode}
+            onChange={(m) => set({ diffMode: m })}
+            options={[
+              {
+                value: 'unified',
+                label: (
+                  <>
+                    <Rows3 size={14} />
+                    <span className="opt-label">{t('repo.diff.unified')}</span>
+                  </>
+                ),
+                title: t('repo.diff.unified'),
+              },
+              {
+                value: 'split',
+                label: (
+                  <>
+                    <Columns2 size={14} />
+                    <span className="opt-label">{t('repo.diff.split')}</span>
+                  </>
+                ),
+                title: t('repo.diff.split'),
+              },
+            ]}
+          />
+          <span className="diff-options-sep" />
+          <div className="context-stepper" title={t('repo.diff.context', { count: diffContext })}>
+            <button
+              type="button"
+              className="icon-btn small"
+              title={t('repo.diff.lessContext')}
+              disabled={diffWholeFile || diffContext <= CONTEXT_STEPS[0]}
+              onClick={() => changeContext(-1)}
+            >
+              <FoldVertical size={14} />
+            </button>
+            <span className={`context-count${diffWholeFile ? ' off' : ''}`}>{diffContext}</span>
+            <button
+              type="button"
+              className="icon-btn small"
+              title={t('repo.diff.moreContext')}
+              disabled={diffWholeFile || diffContext >= CONTEXT_STEPS[CONTEXT_STEPS.length - 1]}
+              onClick={() => changeContext(1)}
+            >
+              <UnfoldVertical size={14} />
+            </button>
+          </div>
+          <Toggle
+            on={diffWholeFile}
+            onChange={(v) => set({ diffWholeFile: v })}
+            icon={<FileText size={14} />}
+            label={t('repo.diff.wholeFile')}
+          />
+          <span className="diff-options-sep" />
+          <Toggle
+            on={ignoreWhitespace}
+            onChange={(v) => set({ ignoreWhitespace: v })}
+            icon={<Space size={14} />}
+            label={t('repo.diff.ignoreWhitespace')}
+            tip={t('repo.diff.ignoreWhitespaceHint')}
+            iconOnly
+          />
+          <Toggle
+            on={showWhitespace}
+            onChange={(v) => set({ showWhitespace: v })}
+            icon={<Pilcrow size={14} />}
+            label={t('repo.diff.showWhitespace')}
+            tip={t('repo.diff.showWhitespaceHint')}
+            iconOnly
+          />
+          <Toggle
+            on={syntaxHighlight}
+            onChange={(v) => set({ syntaxHighlight: v })}
+            icon={<Highlighter size={14} />}
+            label={t('repo.diff.syntax')}
+          />
         </div>
-        <Toggle
-          on={diffWholeFile}
-          onChange={(v) => set({ diffWholeFile: v })}
-          icon={<FileText size={14} />}
-          label={t('repo.diff.wholeFile')}
-        />
-        <span className="diff-options-sep" />
-        <Toggle
-          on={ignoreWhitespace}
-          onChange={(v) => set({ ignoreWhitespace: v })}
-          icon={<Space size={14} />}
-          label={t('repo.diff.ignoreWhitespace')}
-          tip={t('repo.diff.ignoreWhitespaceHint')}
-          iconOnly
-        />
-        <Toggle
-          on={showWhitespace}
-          onChange={(v) => set({ showWhitespace: v })}
-          icon={<Pilcrow size={14} />}
-          label={t('repo.diff.showWhitespace')}
-          tip={t('repo.diff.showWhitespaceHint')}
-          iconOnly
-        />
-        <Toggle
-          on={syntaxHighlight}
-          onChange={(v) => set({ syntaxHighlight: v })}
-          icon={<Highlighter size={14} />}
-          label={t('repo.diff.syntax')}
-        />
-      </div>
+      )}
 
       {error ? (
         <Empty icon={<FileWarning size={36} />} title={t('repo.diff.unavailable')}>
@@ -362,6 +499,8 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
         <div className="details-loading">
           <Spinner />
         </div>
+      ) : (diff.binary || diff.tooLarge) && isMedia(diff.path) ? (
+        <MediaDiff path={path} target={target} watch={status} />
       ) : diff.binary ? (
         <Empty icon={<FileWarning size={36} />} title={t('repo.diff.binaryTitle')}>
           {t('repo.diff.binaryBody')}
@@ -382,7 +521,7 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
                   key={v.key}
                   data-index={v.index}
                   ref={virtualizer.measureElement}
-                  className="diff-item"
+                  className={`diff-item${change >= 0 && v.index === changes[change] ? ' current-change' : ''}`}
                   style={{ transform: `translateY(${v.start}px)` }}
                   onContextMenu={(e) =>
                     hunkMenu(

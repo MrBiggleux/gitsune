@@ -3,8 +3,9 @@ import { persist } from 'zustand/middleware';
 
 /** Panneaux redimensionnables et leurs tailles, en px (bornes : `PANELS`). */
 export const PANELS = {
-  sidebar: { initial: 250, min: 180, max: 520 },
-  details: { initial: 380, min: 280, max: 760 },
+  sidebar: { initial: 250, min: 180, max: 10_000 },
+  // Pas de vraie limite : la vue du dépôt borne le panneau à la place disponible.
+  details: { initial: 380, min: 280, max: 10_000 },
   conflictFiles: { initial: 230, min: 150, max: 480 },
   resolverResult: { initial: 260, min: 120, max: 900 },
 } as const;

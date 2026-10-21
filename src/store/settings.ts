@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { systemLanguage, type Language } from '../i18n/languages';
+import type { IssueTracker } from '../lib/links';
+import type { TagSort } from '../lib/refSort';
 import { DEFAULT_THEMES } from '../lib/themes';
 
 export type ThemeMode = 'system' | 'dark' | 'light';
@@ -53,6 +55,12 @@ export interface SettingsState {
    * adresses à gravatar.com : désactivé par défaut).
    */
   gravatar: boolean;
+  /** Références de tickets en liens, d'après l'hébergeur du dépôt (#12, AB#34, !5…). */
+  autoIssueLinks: boolean;
+  /** Règles de suivi de tickets ajoutées (Jira, Linear…). */
+  issueTrackers: IssueTracker[];
+  /** Tri des tags dans la barre latérale. */
+  tagSort: TagSort;
   /** Fichiers modifiés : liste à plat ou arborescence. */
   fileView: 'list' | 'tree';
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
@@ -83,6 +91,9 @@ export const useSettings = create<SettingsState>()(
       showWhitespace: false,
       syntaxHighlight: true,
       fileView: 'list',
+      tagSort: 'version',
+      autoIssueLinks: true,
+      issueTrackers: [],
       gravatar: false,
       set: (patch) => set(patch),
     }),

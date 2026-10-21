@@ -12,7 +12,9 @@ import type {
   DiffOptions,
   DiffTarget,
   FetchOptions,
+  FileBlob,
   FileDiff,
+  FileSide,
   FlowConfig,
   FlowFinishOptions,
   FlowKind,
@@ -33,6 +35,7 @@ import type {
   ResetMode,
   SshKey,
   StashInfo,
+  SubmoduleInfo,
   WorkingStatus,
   WorkspaceScan,
 } from '../types';
@@ -65,6 +68,8 @@ export interface Backend {
   /** `options` : défaut DEFAULT_DIFF_OPTIONS (3 lignes de contexte). */
   diff(path: string, target: DiffTarget, options?: DiffOptions): Promise<FileDiff>;
   status(path: string): Promise<WorkingStatus>;
+  /** Contenu avant (`old`) ou après (`new`) d'un fichier, pour comparer images et vidéos. */
+  fileBlob(path: string, target: DiffTarget, side: FileSide): Promise<FileBlob | null>;
   /** Surveille le dossier : `onRepoChanged` est appelé après chaque modification. */
   watch(path: string): Promise<void>;
   unwatch(path: string): Promise<void>;
@@ -132,6 +137,29 @@ export interface Backend {
   clone(options: CloneOptions, opId: string): Promise<string>;
   onProgress(listener: (event: ProgressEvent) => void): () => void;
   onRepoChanged(listener: (path: string) => void): () => void;
+
+  /* Sous-modules */
+  submodules(path: string): Promise<SubmoduleInfo[]>;
+  /** Init + récupération + extraction du commit enregistré, récursivement (tous si `names` absent). */
+  submoduleUpdate(
+    path: string,
+    names: string[] | null,
+    accountId: string | undefined,
+    opId: string,
+  ): Promise<void>;
+  /** Clone `url` dans `subPath` et le déclare comme sous-module (indexé, prêt à commiter). */
+  submoduleAdd(
+    path: string,
+    url: string,
+    subPath: string,
+    branch: string | null,
+    accountId: string | undefined,
+    opId: string,
+  ): Promise<void>;
+  /** Comme `git submodule deinit` + `git rm` : changements indexés. */
+  submoduleRemove(path: string, name: string): Promise<void>;
+  /** Recopie les URL de .gitmodules dans la configuration locale. */
+  submoduleSync(path: string): Promise<void>;
 
   /* Git Flow et LFS */
   flowConfig(path: string): Promise<FlowConfig>;

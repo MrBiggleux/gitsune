@@ -1,0 +1,25 @@
+import type { Messages } from '../../index';
+
+export const links: Messages['links'] = {
+  title: 'Links and issues',
+  auto: 'Host references',
+  autoDesc:
+    'GitHub: #12, GH-12, owner/repo#12 · GitLab: #12, !34 · Azure DevOps: AB#12, !34 · Bitbucket: #12. Web addresses are always clickable.',
+  trackers: 'Issue tracker rules',
+  trackersDesc:
+    'A regular expression finds the reference; the issue URL reuses its groups ($1, $2…). The scope limits the rule to repositories whose path or remote URL contains that text.',
+  enabled: 'Enabled',
+  name: 'Name (Jira, Linear…)',
+  pattern: 'Pattern',
+  url: 'Issue URL',
+  scope: 'Scope',
+  scopePlaceholder: 'All repositories (or: contoso, ~/work…)',
+  invalid: 'Invalid regular expression.',
+  add: 'Add a rule',
+  deleteTitle: 'Delete the “{name}” rule?',
+  deleteMessage: 'Its references will no longer become links.',
+  unnamed: 'unnamed',
+  presets: 'Templates…',
+  test: 'Try it',
+  sampleText: 'PROJ-42: fix the computation (see https://example.com/doc)',
+};

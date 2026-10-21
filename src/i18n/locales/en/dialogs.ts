@@ -143,6 +143,9 @@ export const dialogs: Messages['dialogs'] = {
     tokenPlaceholder: 'Paste the token',
     removeToken: 'Remove',
     removeTokenTitle: 'Remove the token from the keychain',
+    removeTokenConfirmTitle: 'Remove the token of {name}?',
+    removeTokenConfirmMessage:
+      'The token is erased from the system keychain: you will have to enter it again for pull requests, private cloning and avatars.',
     checking: 'Checking…',
     connectedAs: 'Signed in as',
     checkFailed: 'Connection failed',
@@ -183,6 +186,7 @@ export const dialogs: Messages['dialogs'] = {
       git: 'Git',
       stats: 'Statistics',
       about: 'About',
+      links: 'Links and issues',
     },
     language: 'Language',
     languageDesc: 'Interface language; the change is immediate.',

@@ -5,6 +5,7 @@ import {
   FolderGit2,
   FolderPlus,
   GitBranch,
+  Link2,
   Info,
   Monitor,
   Moon,
@@ -31,18 +32,22 @@ import {
   type Density,
   type ThemeMode,
 } from '../../store/settings';
+import { repoName } from '../../store/recent';
 import { notify } from '../../store/toasts';
+import { confirm } from '../../store/ui';
 import { Kbd, Modal, Segmented, Setting, Switch } from '../ui';
 import type { DialogProps } from './Dialogs';
 import { LanguageSelect } from './LanguageSelect';
 import { FolderInput } from './SimpleDialogs';
 import { comboKeys, type Combo } from '../../lib/shortcuts';
+import { LinksSettings } from './LinksSettings';
 
-type Section = 'appearance' | 'git' | 'stats' | 'about';
+type Section = 'appearance' | 'git' | 'links' | 'stats' | 'about';
 
 const SECTIONS: { id: Section; icon: ReactNode }[] = [
   { id: 'appearance', icon: <Palette size={16} /> },
   { id: 'git', icon: <GitBranch size={16} /> },
+  { id: 'links', icon: <Link2 size={16} /> },
   { id: 'stats', icon: <BarChart3 size={16} /> },
   { id: 'about', icon: <Info size={16} /> },
 ];
@@ -88,6 +93,7 @@ export function SettingsDialog({ open, onClose }: DialogProps<'settings'>) {
             >
               {section === 'appearance' && <Appearance />}
               {section === 'git' && <GitSettings />}
+              {section === 'links' && <LinksSettings />}
               {section === 'stats' && <Stats />}
               {section === 'about' && <About />}
             </motion.div>
@@ -469,7 +475,15 @@ function WorkspaceSettings() {
                 type="button"
                 className="icon-btn small"
                 title={t('workspaces.remove')}
-                onClick={() => useWorkspaces.getState().remove(w.path)}
+                onClick={() =>
+                  confirm({
+                    title: t('workspaces.removeTitle', { name: repoName(w.path) }),
+                    message: t('workspaces.removeMessage'),
+                    confirm: t('common.remove'),
+                    danger: true,
+                    onConfirm: () => useWorkspaces.getState().remove(w.path),
+                  })
+                }
               >
                 <Trash2 size={13} />
               </button>

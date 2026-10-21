@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Archive,
+  ArrowUpDown,
   ArrowDown,
   ArrowUp,
   Check,
@@ -19,11 +20,14 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { groupStacks } from '../../lib/prStacks';
+import { sortTags, type TagSort } from '../../lib/refSort';
 import type { RefInfo, StashInfo } from '../../lib/types';
 import { useRepo, useRepos } from '../../store/repos';
+import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
-import { openMenu } from '../Menu';
+import { openMenu, openMenuBelow } from '../Menu';
 import { refMenu, remoteMenu } from './refMenu';
+import { SubmodulesSection } from './SubmodulesSection';
 
 interface TreeNode {
   name: string;
@@ -68,6 +72,7 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
     const q = filter.trim().toLowerCase();
     return (repo?.refs ?? []).filter((r) => !q || r.shorthand.toLowerCase().includes(q));
   }, [repo?.refs, filter]);
+  const tagSort = useSettings((s) => s.tagSort);
   if (!repo?.info) return null;
 
   const locals = refs.filter((r) => r.kind === 'local');
@@ -130,6 +135,7 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
           icon={<Cloud size={14} />}
           count={remoteRefs.length}
           forced={forced}
+          defaultOpen={false}
           action={{
             icon: <Plus size={14} />,
             title: t('repo.sidebar.addRemote'),
@@ -194,6 +200,8 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
           </Section>
         )}
 
+        <SubmodulesSection path={path} />
+
         <Section
           id="tags"
           title={t('repo.sidebar.tags')}
@@ -201,20 +209,30 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
           count={tags.length}
           forced={forced}
           defaultOpen={false}
+          action={{
+            icon: <ArrowUpDown size={14} />,
+            title: t('repo.sidebar.tagSort.title'),
+            onClick: (e) =>
+              openMenuBelow(e.currentTarget, [
+                `#${t('repo.sidebar.tagSort.title')}`,
+                ...TAG_SORTS.map((mode) => ({
+                  label: t(`repo.sidebar.tagSort.${mode}`),
+                  icon: tagSort === mode ? <Check size={15} /> : undefined,
+                  onClick: () => useSettings.getState().set({ tagSort: mode }),
+                })),
+              ]),
+          }}
         >
-          {tags
-            .slice()
-            .reverse()
-            .map((ref) => (
-              <RefItem
-                key={ref.name}
-                refInfo={ref}
-                label={ref.shorthand}
-                path={path}
-                depth={0}
-                onSelect={select}
-              />
-            ))}
+          {sortTags(tags, tagSort).map((ref) => (
+            <RefItem
+              key={ref.name}
+              refInfo={ref}
+              label={ref.shorthand}
+              path={path}
+              depth={0}
+              onSelect={select}
+            />
+          ))}
         </Section>
 
         <Section
@@ -232,6 +250,9 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
     </div>
   );
 }
+
+/** Modes de tri des tags, dans l'ordre du menu. */
+const TAG_SORTS: TagSort[] = ['version', 'name-asc', 'name-desc', 'date'];
 
 // Sections repliées, mémorisées pour toute la session (tous dépôts confondus).
 const closedSections = new Set<string>(['tags']);
@@ -253,7 +274,7 @@ function Section({
   children: ReactNode;
   forced: boolean;
   defaultOpen?: boolean;
-  action?: { icon: ReactNode; title: string; onClick: () => void };
+  action?: { icon: ReactNode; title: string; onClick: (e: React.MouseEvent<HTMLElement>) => void };
 }) {
   const [open, setOpen] = useState(() =>
     defaultOpen ? !closedSections.has(id) : closedSections.has(`+${id}`),
@@ -281,7 +302,7 @@ function Section({
             title={action.title}
             onClick={(e) => {
               e.stopPropagation();
-              action.onClick();
+              action.onClick(e);
             }}
           >
             {action.icon}

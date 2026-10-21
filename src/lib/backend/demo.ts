@@ -26,10 +26,12 @@ import type {
   RepoInfo,
   RepoSummary,
   SshKey,
+  SubmoduleInfo,
   WorkingStatus,
 } from '../types';
 import { DEFAULT_DIFF_OPTIONS } from '../types';
 import { coveredHunks, rehunk } from './demoHunks';
+import { fakeCommitId, initialSubmodules } from './demoSubmodules';
 import type { Backend } from './index';
 import {
   ancestors,
@@ -119,6 +121,19 @@ function closedFrom(open: PullRequest[]): PullRequest[] {
       updatedAt: model.updatedAt - (i + 2) * 6 * day,
     } as PullRequest;
   });
+}
+
+/** Image de démonstration : un petit graphe de commits, aux couleurs changées après. */
+function demoImage(path: string, side: 'old' | 'new') {
+  const hue = hashString(path) % 360;
+  const colors =
+    side === 'old'
+      ? [`hsl(${hue} 70% 55%)`, `hsl(${(hue + 120) % 360} 60% 55%)`, '#888']
+      : [`hsl(${(hue + 40) % 360} 80% 60%)`, `hsl(${(hue + 200) % 360} 70% 60%)`, '#f5b700'];
+  const dots = [40, 100, 160, 220]
+    .map((y, i) => `<circle cx="${i % 2 ? 150 : 90}" cy="${y}" r="16" fill="${colors[i % 3]}"/>`)
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="260" viewBox="0 0 320 260"><rect width="320" height="260" rx="18" fill="#1d2130"/><path d="M90 40V220M90 70C90 100 150 80 150 100V220" stroke="${colors[0]}" stroke-width="6" fill="none"/>${dots}<text x="200" y="135" fill="#e3e6ee" font-family="sans-serif" font-size="22">${side === 'old' ? 'v1' : 'v2'}</text></svg>`;
 }
 
 /* ── État ──────────────────────────────────────────────────────────────────── */
@@ -540,6 +555,14 @@ async function transfer(opId: string, kind: 'fetch' | 'push' | 'clone', duration
 
 const networkDelay = () => 600 + Math.floor(runtimeRng() * 1900);
 
+/** Sous-modules simulés, par dépôt (créés à la première lecture). */
+const submoduleState = new Map<string, SubmoduleInfo[]>();
+function submodulesOf(repo: DemoRepo): SubmoduleInfo[] {
+  let list = submoduleState.get(repo.path);
+  if (!list) submoduleState.set(repo.path, (list = initialSubmodules(repo.path)));
+  return list;
+}
+
 function remoteNamed(repo: DemoRepo, name?: string) {
   if (!repo.remotes.length) fail('noRemote');
   return name
@@ -612,6 +635,7 @@ export const demoBackend: Backend = {
         target,
         isHead: repo.head.branch === name,
         upstream,
+        time: repo.commits.get(target)?.committer.time ?? null,
         ...aheadBehind(repo, target, upstream && repo.remoteBranches.get(upstream)!),
       });
     }
@@ -625,6 +649,7 @@ export const demoBackend: Backend = {
         upstream: null,
         ahead: 0,
         behind: 0,
+        time: repo.commits.get(target)?.committer.time ?? null,
       });
     }
     for (const [name, { target }] of repo.tags) {
@@ -637,6 +662,7 @@ export const demoBackend: Backend = {
         upstream: null,
         ahead: 0,
         behind: 0,
+        time: repo.commits.get(target)?.committer.time ?? null,
       });
     }
     return copy(refs);
@@ -736,6 +762,23 @@ export const demoBackend: Backend = {
             hashString(file.path),
           ),
     });
+  },
+  async fileBlob(path, target, side) {
+    await read();
+    const repo = repoAt(path);
+    // Démo : une image dessinée à la volée, différente avant et après ; rien avant pour un
+    // fichier ajouté, rien après pour un fichier supprimé.
+    if (!/\.(png|jpe?g|gif|webp|svg)$/i.test(target.path)) return null;
+    const status =
+      target.kind === 'workdir'
+        ? repo.work.find((f) => f.path === target.path)?.status
+        : repo.commits
+            .get(resolveRef(repo, target.id).id)
+            ?.files.find((f) => f.path === target.path)?.status;
+    if (side === 'old' && (status === 'added' || status === 'untracked')) return null;
+    if (side === 'new' && status === 'deleted') return null;
+    const svg = demoImage(target.path, side);
+    return { data: btoa(svg), size: svg.length, mime: 'image/svg+xml' };
   },
   async status(path) {
     await read();
@@ -1226,6 +1269,56 @@ export const demoBackend: Backend = {
     const repo = buildSmall(path, options.url, 12 + (hashString(options.url) % 30));
     repos.set(path, repo);
     return path;
+  },
+
+  async submodules(path) {
+    await read();
+    return copy(submodulesOf(repoAt(path)));
+  },
+  async submoduleUpdate(path, names, _accountId, opId) {
+    const repo = repoAt(path);
+    const list = submodulesOf(repo);
+    await transfer(opId, 'fetch', networkDelay());
+    for (const sub of list) {
+      if (names && !names.includes(sub.name) && !names.includes(sub.path)) continue;
+      sub.status = 'up-to-date';
+      sub.workdirId = sub.indexId;
+    }
+    changed(repo);
+  },
+  async submoduleAdd(path, url, subPath, branch, _accountId, opId) {
+    const repo = repoAt(path);
+    const list = submodulesOf(repo);
+    const rel = subPath.trim().replace(/^\/+|\/+$/g, '');
+    if (!rel || !url.trim()) fail('nameRequired');
+    if (list.some((s) => s.path === rel)) fail('destinationExists', rel);
+    await transfer(opId, 'clone', networkDelay());
+    const commit = fakeCommitId(url + rel);
+    list.push({
+      name: rel,
+      path: rel,
+      url: url.trim(),
+      branch: branch?.trim() || null,
+      headId: null,
+      indexId: commit,
+      workdirId: commit,
+      status: 'up-to-date',
+    });
+    list.sort((a, b) => a.path.localeCompare(b.path));
+    changed(repo);
+  },
+  async submoduleRemove(path, name) {
+    await write();
+    const repo = repoAt(path);
+    const list = submodulesOf(repo);
+    const index = list.findIndex((s) => s.name === name || s.path === name);
+    if (index < 0) fail('notFound', name);
+    list.splice(index, 1);
+    changed(repo);
+  },
+  async submoduleSync(path) {
+    await write();
+    repoAt(path);
   },
   onProgress(listener) {
     progressListeners.add(listener);

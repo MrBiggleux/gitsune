@@ -1636,3 +1636,215 @@
   background: color-mix(in srgb, var(--lane-3) 18%, transparent);
   color: var(--lane-3);
 }
+
+/* ── Avant / après des images et vidéos ──────────────────────────────────── */
+
+.media-diff {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.media-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.media-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.media-slider input {
+  width: 180px;
+  accent-color: var(--accent);
+}
+.media-side {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.media-pane {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.media-pane figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  background: var(--bg-elev);
+  border-bottom: 2px solid var(--pane-tone);
+}
+.media-pane.del {
+  --pane-tone: color-mix(in srgb, var(--error) 70%, transparent);
+}
+.media-pane.add {
+  --pane-tone: color-mix(in srgb, var(--ok) 70%, transparent);
+}
+.media-label {
+  font-weight: 650;
+}
+.media-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  padding: 12px;
+}
+.media-stage img,
+.media-stage video {
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+}
+.media-empty {
+  color: var(--text-faint);
+  font-size: 12.5px;
+}
+/* Damier : la transparence des images reste visible, en clair comme en sombre. */
+.checker {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(45deg, var(--bg-elev-2) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--bg-elev-2) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--bg-elev-2) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--bg-elev-2) 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+}
+.media-overlay-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.media-overlay {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  user-select: none;
+}
+.media-overlay.swipe {
+  cursor: ew-resize;
+}
+.media-before {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+}
+.media-after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: opacity 0.1s;
+}
+.media-handle {
+  position: absolute;
+  top: -8px;
+  bottom: -8px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+.media-handle-label {
+  position: absolute;
+  top: -22px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  white-space: nowrap;
+  background: var(--bg-elev-2);
+  color: var(--text-muted);
+}
+.media-handle-label.left {
+  right: 6px;
+}
+.media-handle-label.right {
+  left: 6px;
+}
+
+/* Navigation entre changements et fichiers (en-tête du diff). */
+.diff-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.diff-nav-count {
+  min-width: 42px;
+  text-align: center;
+  font: 11.5px var(--font-code);
+  color: var(--text-faint);
+}
+.diff-nav-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--border);
+}
+.diff-item.current-change .diff-line,
+.diff-item.current-change .diff-pair {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* ── Sous-modules (barre latérale) ───────────────────────────────────────── */
+
+.side-empty {
+  padding: 4px 12px 6px 30px;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.submodule-dot {
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  flex: none;
+  background: var(--text-faint);
+}
+.submodule-dot.up-to-date {
+  background: var(--ok);
+}
+.submodule-dot.modified {
+  background: var(--warn);
+}
+.submodule-dot.dirty {
+  background: var(--info);
+}
+.submodule-dot.missing {
+  background: var(--error);
+}
+.submodule-dot.uninitialized {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--text-faint);
+}
+/* Infobulle vers la gauche : la barre latérale coupe ce qui dépasse à droite. */
+.submodule-dot[data-tip]::after {
+  left: auto;
+  right: -6px;
+  transform: translateY(-3px);
+}
+.submodule-dot[data-tip]:hover::after {
+  transform: none;
+}

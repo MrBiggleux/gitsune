@@ -255,6 +255,23 @@ pub fn diff(path: &str, target: &DiffTarget, view: &DiffOptions) -> Result<FileD
     }
 }
 
+/// Diff d'un commit avec les options par défaut (contexte inutile : seuls les fichiers comptent).
+pub fn commit_diff_default<'r>(
+    repo: &'r Repository,
+    commit: &git2::Commit<'r>,
+) -> Result<Diff<'r>> {
+    commit_diff(repo, commit, &DiffOptions::default())
+}
+
+/// Diff d'un fichier de la copie de travail avec les options par défaut.
+pub fn workdir_diff_default<'r>(
+    repo: &'r Repository,
+    file: &str,
+    staged: bool,
+) -> Result<Diff<'r>> {
+    workdir_diff(repo, file, staged, false, &DiffOptions::default())
+}
+
 /// Lignes ajoutées/supprimées par fichier, pour l'état de la copie de travail.
 fn line_counts(diff: &Diff<'_>) -> HashMap<String, (usize, usize, bool)> {
     let mut out = HashMap::new();

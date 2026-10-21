@@ -976,6 +976,7 @@ export function buildGitsune(): DemoRepo {
   repo.work = [
     workFile('w', 'src/components/CommitGraph.tsx', 'modified', 14, 5, [true, false]),
     workFile('w', 'docs/captures/graphe.png', 'added', 0, 0, true),
+    workFile('w', 'public/logo.png', 'modified', 0, 0, false),
     workFile('w', 'src/styles/app.css', 'modified', 22, 9, false),
     workFile('w', 'src/lib/graph.ts', 'modified', 3, 1, false),
     workFile('w', 'notes/todo.md', 'untracked', 9, 0, false),

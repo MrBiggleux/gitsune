@@ -22,7 +22,7 @@ import { Sidebar } from './Sidebar';
 import { Toolbar } from './Toolbar';
 
 /** Largeur minimale de la zone centrale : en dessous, les panneaux passent en superposition. */
-const CENTER_MIN = 440;
+const CENTER_MIN = 320;
 
 /**
  * Vue d'un dépôt : barre d'outils, branches à gauche, graphe (ou diff, conflits, PR) au
@@ -43,6 +43,9 @@ export function RepoView({ path }: { path: string }) {
   const detailsWidth = useLayout((s) => s.sizes.details);
   const narrowSidebar = width > 0 && width < sidebarWidth + detailsWidth + CENTER_MIN;
   const narrowDetails = width > 0 && width < detailsWidth + CENTER_MIN;
+  // Les panneaux s'élargissent tant que la zone centrale garde sa largeur minimale.
+  const sidebarMax = width - (narrowDetails ? 0 : detailsWidth) - CENTER_MIN;
+  const detailsMax = width - (narrowSidebar ? 0 : sidebarWidth) - CENTER_MIN;
 
   // Premier affichage : chargement, surveillance des fichiers, récupération des remotes.
   useEffect(() => {
@@ -187,13 +190,13 @@ export function RepoView({ path }: { path: string }) {
             <aside className="repo-sidebar" style={{ width: sidebarWidth }}>
               {sidebar}
             </aside>
-            <Splitter panel="sidebar" edge="end" />
+            <Splitter panel="sidebar" edge="end" max={sidebarMax} />
           </>
         )}
         <section className="repo-center">{center}</section>
         {!narrowDetails && (
           <>
-            <Splitter panel="details" edge="start" />
+            <Splitter panel="details" edge="start" max={detailsMax} />
             <aside className="repo-details" style={{ width: detailsWidth }}>
               {details}
             </aside>
@@ -202,12 +205,22 @@ export function RepoView({ path }: { path: string }) {
 
         <AnimatePresence>
           {narrowSidebar && sidebarOpen && (
-            <Overlay key="sidebar" side="left" onClose={() => setSidebarOpen(false)}>
+            <Overlay
+              key="sidebar"
+              side="left"
+              width={sidebarWidth}
+              onClose={() => setSidebarOpen(false)}
+            >
               {sidebar}
             </Overlay>
           )}
           {narrowDetails && detailsOpen && (
-            <Overlay key="details" side="right" onClose={() => setDetailsOpen(false)}>
+            <Overlay
+              key="details"
+              side="right"
+              width={detailsWidth}
+              onClose={() => setDetailsOpen(false)}
+            >
               {details}
             </Overlay>
           )}
@@ -220,10 +233,13 @@ export function RepoView({ path }: { path: string }) {
 /** Panneau latéral en superposition (écrans étroits). */
 function Overlay({
   side,
+  width,
   onClose,
   children,
 }: {
   side: 'left' | 'right';
+  /** Largeur choisie pour le panneau (bornée à 92 % de la vue). */
+  width: number;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -239,6 +255,7 @@ function Overlay({
       />
       <motion.aside
         className={`repo-overlay ${side}`}
+        style={{ width: `min(${width}px, 92%)` }}
         initial={{ x }}
         animate={{ x: 0 }}
         exit={{ x }}

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useUi, type Dialog } from '../../store/ui';
+import { useUi, type Confirmation, type Dialog } from '../../store/ui';
 import { AccountsDialog } from './AccountsDialog';
 import { CloneDialog } from './CloneDialog';
 import { FlowDialog } from './FlowDialog';
 import { LfsDialog } from './LfsDialog';
 import { SettingsDialog } from './SettingsDialog';
+import { SubmoduleDialog } from './SubmoduleDialog';
 import {
   BranchDialog,
   ConfirmDialog,
@@ -23,10 +24,35 @@ export interface DialogProps<K extends Dialog['kind']> {
 }
 
 /**
- * Point d'entrée des fenêtres de dialogue : une seule ouverte à la fois (`useUi().dialog`).
+ * Point d'entrée des fenêtres de dialogue : une seule ouverte à la fois (`useUi().dialog`), plus une confirmation
+ * éventuelle par-dessus (`useUi().confirmation`).
  * Le dernier dialogue reste rendu, fermé, le temps de son animation de sortie.
  */
 export function Dialogs() {
+  return (
+    <>
+      <MainDialog />
+      <ConfirmLayer />
+    </>
+  );
+}
+
+/** Confirmation empilée par-dessus le dialogue courant (même suivi de sortie animée). */
+function ConfirmLayer() {
+  const confirmation = useUi((s) => s.confirmation);
+  const close = useUi((s) => s.closeConfirmation);
+  const [last, setLast] = useState<Confirmation | null>(confirmation);
+  const [serial, setSerial] = useState(0);
+  if (confirmation && confirmation !== last) {
+    setLast(confirmation);
+    setSerial(serial + 1);
+  }
+  const shown = confirmation ?? last;
+  if (!shown) return null;
+  return <ConfirmDialog key={serial} dialog={shown} open={confirmation !== null} onClose={close} />;
+}
+
+function MainDialog() {
   const dialog = useUi((s) => s.dialog);
   const close = useUi((s) => s.close);
 
@@ -63,11 +89,11 @@ export function Dialogs() {
       return <StashDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'remote':
       return <RemoteDialog key={key} dialog={shown} open={open} onClose={close} />;
+    case 'submodule':
+      return <SubmoduleDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'flow':
       return <FlowDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'lfs':
       return <LfsDialog key={key} dialog={shown} open={open} onClose={close} />;
-    case 'confirm':
-      return <ConfirmDialog key={key} dialog={shown} open={open} onClose={close} />;
   }
 }

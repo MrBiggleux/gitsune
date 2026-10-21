@@ -58,7 +58,7 @@ pub type ProgressFn<'a> = &'a (dyn Fn(Progress) + Sync);
 /// État partagé par les rappels d'une opération réseau : progression (au plus un
 /// évènement toutes les 80 ms par phase) et cause précise d'un échec d'authentification,
 /// que libgit2 ne sait transmettre que sous forme de texte.
-struct Throttle<'a> {
+pub(crate) struct Throttle<'a> {
     report: ProgressFn<'a>,
     last: RefCell<Option<(ProgressPhase, Instant)>>,
     failure: RefCell<Option<Error>>,
@@ -66,7 +66,7 @@ struct Throttle<'a> {
 }
 
 impl<'a> Throttle<'a> {
-    fn new(report: ProgressFn<'a>) -> Self {
+    pub(crate) fn new(report: ProgressFn<'a>) -> Self {
         Self {
             report,
             last: RefCell::new(None),
@@ -84,7 +84,7 @@ impl<'a> Throttle<'a> {
 
     /// Erreur à remonter : la cause notée par un rappel, sinon celle de libgit2 (avec
     /// l'hôte pour les erreurs d'authentification et de réseau).
-    fn error(&self, e: git2::Error) -> Error {
+    pub(crate) fn error(&self, e: git2::Error) -> Error {
         if let Some(failure) = self.failure.borrow_mut().take() {
             return failure;
         }
@@ -100,7 +100,7 @@ impl<'a> Throttle<'a> {
         error
     }
 
-    fn emit(&self, phase: ProgressPhase, current: usize, total: usize, bytes: usize) {
+    pub(crate) fn emit(&self, phase: ProgressPhase, current: usize, total: usize, bytes: usize) {
         let now = Instant::now();
         let mut last = self.last.borrow_mut();
         let due = match *last {
@@ -168,7 +168,7 @@ fn ssh_candidates(creds: &dyn CredentialProvider, url: &str) -> Vec<(PathBuf, Op
 }
 
 /// Rappels libgit2 : authentification (avec un nombre d'essais borné) et progression.
-fn callbacks<'a>(
+pub(crate) fn callbacks<'a>(
     creds: &'a dyn CredentialProvider,
     throttle: &'a Throttle<'a>,
 ) -> RemoteCallbacks<'a> {
@@ -251,7 +251,7 @@ fn callbacks<'a>(
     cb
 }
 
-fn fetch_options<'a>(
+pub(crate) fn fetch_options<'a>(
     creds: &'a dyn CredentialProvider,
     throttle: &'a Throttle<'a>,
 ) -> git2::FetchOptions<'a> {
@@ -323,7 +323,7 @@ pub fn fetch(
     Ok(())
 }
 
-fn done(progress: ProgressFn<'_>) {
+pub(crate) fn done(progress: ProgressFn<'_>) {
     progress(Progress {
         phase: ProgressPhase::Done,
         current: 1,
@@ -589,8 +589,14 @@ pub fn clone(
         .clone(options.url.trim(), &dest);
     match result {
         Ok(_) => {
+            let dest = dest.to_string_lossy().into_owned();
+            // Sous-modules : au mieux. Le dépôt est cloné même si l'un d'eux échoue (droits,
+            // réseau) ; il reste « non initialisé » et se met à jour depuis l'interface.
+            if options.submodules {
+                let _ = crate::submodule::update(&dest, None, true, true, creds, progress);
+            }
             done(progress);
-            Ok(dest.to_string_lossy().into_owned())
+            Ok(dest)
         }
         Err(e) => {
             if created {

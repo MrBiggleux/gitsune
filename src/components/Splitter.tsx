@@ -11,14 +11,19 @@ export function Splitter({
   panel,
   edge,
   orientation = 'vertical',
+  max,
 }: {
   panel: Panel;
   edge: 'start' | 'end';
   orientation?: 'vertical' | 'horizontal';
+  /** Taille maximale du moment (place disponible), en plus des bornes du panneau. */
+  max?: number;
 }) {
   const t = useT();
   const size = useLayout((s) => s.sizes[panel]);
-  const { resize, reset } = useLayout.getState();
+  const { reset } = useLayout.getState();
+  const resize = (target: Panel, value: number) =>
+    useLayout.getState().resize(target, max === undefined ? value : Math.min(value, max));
   // Astuce React : une ref garde l'état du glissement sans redessiner à chaque pixel.
   const drag = useRef<{ start: number; size: number } | null>(null);
   const vertical = orientation === 'vertical';
@@ -31,7 +36,7 @@ export function Splitter({
       aria-orientation={orientation}
       aria-valuenow={size}
       aria-valuemin={PANELS[panel].min}
-      aria-valuemax={PANELS[panel].max}
+      aria-valuemax={max ?? PANELS[panel].max}
       tabIndex={0}
       title={t('layout.resize')}
       onPointerDown={(e) => {
