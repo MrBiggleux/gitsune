@@ -1173,3 +1173,22 @@ button.text-link {
     animation: none;
   }
 }
+
+/* Glisser-déposer des onglets : l'élément saisi suit le pointeur, au-dessus des autres. */
+.tab.dragging {
+  background: var(--bg-elev-2);
+  border-radius: var(--radius);
+}
+.tab.dragging,
+.group-chip.dragging {
+  position: relative;
+  z-index: 5;
+  cursor: grabbing;
+  box-shadow: var(--shadow);
+  opacity: 0.92;
+}
+body.dragging-tab,
+body.dragging-tab * {
+  cursor: grabbing !important;
+  user-select: none;
+}

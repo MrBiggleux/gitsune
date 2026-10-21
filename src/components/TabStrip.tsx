@@ -1,6 +1,8 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, type MotionStyle } from 'motion/react';
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   ChevronDown,
   Download,
@@ -17,7 +19,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useState, type DragEvent } from 'react';
+import { useRef, useState, type HTMLAttributes } from 'react';
 import { openRepoFolder } from '../lib/open';
 import { repoName } from '../store/recent';
 import { t, useT } from '../i18n';
@@ -47,15 +49,51 @@ export function toggleQuickOpen(button?: Element | null) {
 /** Glisser-déposer : onglet ou groupe en cours de déplacement. */
 type Drag = { kind: 'tab'; id: number } | { kind: 'group'; id: string } | null;
 
+/** Propriétés posées sur un onglet ou une étiquette de groupe pour le glisser-déposer. */
+type ReorderProps = Pick<
+  HTMLAttributes<HTMLDivElement>,
+  'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel'
+> & {
+  'data-reorder': string;
+  'data-before': number;
+  'data-next': number | 'end';
+  /** Étiquette d'un groupe ouvert : sa moitié droite insère en tête du groupe. */
+  'data-chip-right'?: string;
+  /** Premier onglet d'un groupe ouvert : sa moitié gauche insère aussi en tête du groupe. */
+  'data-chip-left'?: string;
+};
+
+/** Clé d'une position d'insertion (avant `before`, dans le groupe `chipOf` ou non). */
+const dropKey = (before: number | 'end', chipOf?: string) =>
+  chipOf ? `${before}:${chipOf}` : `${before}`;
+
+/** Cible sous le pointeur : insertion avant `before` (dans le groupe `chipOf` s'il est donné). */
+function dropTargetAt(x: number, y: number) {
+  for (const el of document.elementsFromPoint(x, y)) {
+    if (el.classList.contains('tab-drop-end')) return { before: 'end' as const };
+    const item = el.closest<HTMLElement>('[data-reorder]');
+    if (!item || item.classList.contains('dragging')) continue;
+    const rect = item.getBoundingClientRect();
+    const left = x < rect.left + rect.width / 2;
+    // Entre l'étiquette d'un groupe ouvert et son premier onglet : en tête du groupe.
+    const chipOf = left ? item.dataset.chipLeft : item.dataset.chipRight;
+    const raw = left || item.dataset.chipRight ? item.dataset.before : item.dataset.next;
+    return { before: raw === 'end' ? ('end' as const) : Number(raw), chipOf };
+  }
+  return null;
+}
+
 /**
  * Barre d'onglets : accueil, dépôts ouverts et groupes d'onglets (à la Chromium : nom,
- * couleur, repli), réordonnables par glisser-déposer.
+ * couleur, repli), réordonnables en les faisant glisser. Le glisser-déposer est fait au
+ * pointeur plutôt qu'en HTML5 : Tauri intercepte ce dernier sous Windows (dépôt de
+ * fichiers), et le pointeur permet de suivre l'onglet sous la souris.
  */
 export function TabStrip() {
   const t = useT();
   const { tabs, groups, activeId, activate, close, move, moveGroup, toggleGroup } = useTabs();
   const [drag, setDrag] = useState<Drag>(null);
-  const [dropBefore, setDropBefore] = useState<number | 'end' | null>(null);
+  const [dropAt, setDropAt] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const open = useUi((s) => s.open);
   const setPalette = useUi((s) => s.setPalette);
@@ -67,7 +105,7 @@ export function TabStrip() {
     tabs.find((tab) => tab.id === activeId)?.path ?? null,
   );
 
-  const onDrop = (beforeId: number | null, chipOf?: string) => {
+  const onDrop = (drag: Drag, beforeId: number | null, chipOf?: string) => {
     if (drag?.kind === 'tab') {
       const dragged = tabs.find((t) => t.id === drag.id);
       if (dragged) {
@@ -79,15 +117,74 @@ export function TabStrip() {
     } else if (drag?.kind === 'group') {
       moveGroup(drag.id, beforeId);
     }
-    setDrag(null);
-    setDropBefore(null);
   };
 
-  const dragOver = (e: DragEvent, target: number | 'end') => {
-    if (!drag) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    setDropBefore(target);
+  // Glisser au pointeur. Astuce React : l'état du geste vit dans une ref (pas de rendu à
+  // chaque pixel pour lui) ; seuls le décalage affiché et la cible sont des états.
+  const gesture = useRef<{
+    drag: NonNullable<Drag>;
+    startX: number;
+    moved: boolean;
+    before: number | 'end' | null;
+    chipOf?: string;
+  } | null>(null);
+  const [dx, setDx] = useState(0);
+  // Un glisser se termine par un « click » sur l'onglet : il ne doit pas l'activer.
+  const justDragged = useRef(false);
+
+  const reorder = (
+    drag: NonNullable<Drag>,
+    before: number,
+    next: number | 'end',
+    chip?: { left?: string; right?: string },
+  ): ReorderProps => ({
+    'data-reorder': '',
+    'data-before': before,
+    'data-next': next,
+    'data-chip-left': chip?.left,
+    'data-chip-right': chip?.right,
+    onPointerDown: (e) => {
+      if (e.button !== 0 || (e.target as Element).closest('.tab-close, input')) return;
+      gesture.current = { drag, startX: e.clientX, moved: false, before: null };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerMove: (e) => {
+      const g = gesture.current;
+      if (!g) return;
+      const delta = e.clientX - g.startX;
+      if (!g.moved) {
+        if (Math.abs(delta) < 5) return;
+        g.moved = true;
+        setDrag(g.drag);
+        document.body.classList.add('dragging-tab');
+      }
+      setDx(delta);
+      const target = dropTargetAt(e.clientX, e.clientY);
+      g.before = target?.before ?? null;
+      g.chipOf = target?.chipOf;
+      setDropAt(g.before === null ? null : dropKey(g.before, g.chipOf));
+    },
+    onPointerUp: (e) => finish(e, true),
+    onPointerCancel: (e) => finish(e, false),
+  });
+
+  const finish = (e: React.PointerEvent<HTMLDivElement>, drop: boolean) => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (!g?.moved) return;
+    justDragged.current = true;
+    setTimeout(() => (justDragged.current = false));
+    document.body.classList.remove('dragging-tab');
+    if (drop && g.before !== null) onDrop(g.drag, g.before === 'end' ? null : g.before, g.chipOf);
+    setDrag(null);
+    setDropAt(null);
+    setDx(0);
+  };
+  const unlessDragged = (action: () => void) => () => {
+    if (!justDragged.current) action();
   };
 
   const items: (
@@ -99,9 +196,20 @@ export function TabStrip() {
       items.push({ kind: 'chip', group, before: tab.id });
     if (!group?.collapsed) items.push({ kind: 'tab', tab });
   });
+  // Insertion « après » un élément : avant le suivant (onglet ou étiquette), sinon à la fin.
+  // Premier onglet d'un groupe ouvert (juste après son étiquette) : identifiant du groupe.
+  const firstOf = (i: number) => {
+    const item = items[i];
+    const prev = items[i - 1];
+    return item.kind === 'tab' && prev?.kind === 'chip' ? prev.group.id : undefined;
+  };
+  const nextOf = (i: number): number | 'end' => {
+    const next = items[i + 1];
+    return !next ? 'end' : next.kind === 'tab' ? next.tab.id : next.before;
+  };
 
   return (
-    <div className="tabstrip" onDragEnd={() => (setDrag(null), setDropBefore(null))}>
+    <div className="tabstrip">
       <button
         type="button"
         className={`tab tab-home${activeId === null ? ' active' : ''}`}
@@ -160,24 +268,29 @@ export function TabStrip() {
         }}
       >
         <AnimatePresence initial={false}>
-          {items.map((item) =>
+          {items.map((item, i) =>
             item.kind === 'chip' ? (
               <GroupChip
                 key={`g-${item.group.id}`}
                 group={item.group}
                 editing={editing === item.group.id}
                 onEditDone={() => setEditing(null)}
-                dropTarget={dropBefore === item.before}
-                onToggle={() => toggleGroup(item.group.id)}
+                dropTarget={dropAt === dropKey(item.before)}
+                dragging={drag?.kind === 'group' && drag.id === item.group.id}
+                dx={dx}
+                reorder={reorder(
+                  { kind: 'group', id: item.group.id },
+                  item.before,
+                  nextOf(i),
+                  item.group.collapsed ? undefined : { right: item.group.id },
+                )}
+                onToggle={unlessDragged(() => toggleGroup(item.group.id))}
                 onMenu={(e) =>
                   openMenu(
                     e,
                     groupMenu(item.group, () => setEditing(item.group.id)),
                   )
                 }
-                onDragStart={() => setDrag({ kind: 'group', id: item.group.id })}
-                onDragOver={(e) => dragOver(e, item.before)}
-                onDrop={() => onDrop(item.before, item.group.id)}
               />
             ) : (
               <RepoTabButton
@@ -185,22 +298,20 @@ export function TabStrip() {
                 tab={item.tab}
                 group={groupOf(item.tab.groupId)}
                 active={item.tab.id === activeId}
-                dropTarget={dropBefore === item.tab.id}
-                onClick={() => activate(item.tab.id)}
+                dropTarget={dropAt === dropKey(item.tab.id, firstOf(i))}
+                dragging={drag?.kind === 'tab' && drag.id === item.tab.id}
+                dx={dx}
+                reorder={reorder({ kind: 'tab', id: item.tab.id }, item.tab.id, nextOf(i), {
+                  left: firstOf(i),
+                })}
+                onClick={unlessDragged(() => activate(item.tab.id))}
                 onClose={() => close(item.tab.id)}
                 onMenu={(e) => openMenu(e, tabMenu(item.tab))}
-                onDragStart={() => setDrag({ kind: 'tab', id: item.tab.id })}
-                onDragOver={(e) => dragOver(e, item.tab.id)}
-                onDrop={() => onDrop(item.tab.id)}
               />
             ),
           )}
         </AnimatePresence>
-        <div
-          className={`tab-drop-end${dropBefore === 'end' ? ' drop' : ''}`}
-          onDragOver={(e) => dragOver(e, 'end')}
-          onDrop={() => onDrop(null)}
-        />
+        <div className={`tab-drop-end${dropAt === 'end' ? ' drop' : ''}`} />
         <button
           type="button"
           className="icon-btn tab-new"
@@ -248,23 +359,24 @@ function RepoTabButton({
   group,
   active,
   dropTarget,
+  dragging,
+  dx,
+  reorder,
   onClick,
   onClose,
   onMenu,
-  onDragStart,
-  onDragOver,
-  onDrop,
 }: {
   tab: RepoTab;
   group?: TabGroup;
   active: boolean;
   dropTarget: boolean;
+  /** Onglet en cours de glisser : il suit le pointeur (`dx`). */
+  dragging: boolean;
+  dx: number;
+  reorder: ReorderProps;
   onClick: () => void;
   onClose: () => void;
   onMenu: (e: React.MouseEvent) => void;
-  onDragStart: () => void;
-  onDragOver: (e: DragEvent) => void;
-  onDrop: () => void;
 }) {
   const t = useT();
   const info = useTabInfo(tab.path, active);
@@ -289,15 +401,14 @@ function RepoTabButton({
       animate={{ opacity: 1, width: 'auto' }}
       exit={{ opacity: 0, width: 0 }}
       transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
-      className={`tab${active ? ' active' : ''}${dropTarget ? ' drop' : ''}${group ? ' grouped' : ''}`}
-      style={group ? ({ '--group': `var(--tg-${group.color})` } as React.CSSProperties) : undefined}
-      draggable
-      onDragStart={(e) => {
-        (e as unknown as DragEvent).dataTransfer.effectAllowed = 'move';
-        onDragStart();
-      }}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
+      className={`tab${active ? ' active' : ''}${dropTarget ? ' drop' : ''}${group ? ' grouped' : ''}${dragging ? ' dragging' : ''}`}
+      style={
+        {
+          ...(group ? { '--group': `var(--tg-${group.color})` } : {}),
+          x: dragging ? dx : 0,
+        } as MotionStyle
+      }
+      {...reorder}
       onClick={onClick}
       onAuxClick={(e) => e.button === 1 && onClose()}
       onContextMenu={onMenu}
@@ -399,21 +510,21 @@ function GroupChip({
   editing,
   onEditDone,
   dropTarget,
+  dragging,
+  dx,
+  reorder,
   onToggle,
   onMenu,
-  onDragStart,
-  onDragOver,
-  onDrop,
 }: {
   group: TabGroup;
   editing: boolean;
   onEditDone: () => void;
   dropTarget: boolean;
+  dragging: boolean;
+  dx: number;
+  reorder: ReorderProps;
   onToggle: () => void;
   onMenu: (e: React.MouseEvent) => void;
-  onDragStart: () => void;
-  onDragOver: (e: DragEvent) => void;
-  onDrop: () => void;
 }) {
   const t = useT();
   const updateGroup = useTabs((s) => s.updateGroup);
@@ -424,12 +535,9 @@ function GroupChip({
       initial={{ opacity: 0, scale: 0.8 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.8 }}
-      className={`group-chip${group.collapsed ? ' collapsed' : ''}${dropTarget ? ' drop' : ''}`}
-      style={{ '--group': `var(--tg-${group.color})` } as React.CSSProperties}
-      draggable={!editing}
-      onDragStart={onDragStart}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
+      className={`group-chip${group.collapsed ? ' collapsed' : ''}${dropTarget ? ' drop' : ''}${dragging ? ' dragging' : ''}`}
+      style={{ '--group': `var(--tg-${group.color})`, x: dragging ? dx : 0 } as MotionStyle}
+      {...(editing ? {} : reorder)}
       onClick={() => !editing && onToggle()}
       onContextMenu={onMenu}
       title={
@@ -469,6 +577,21 @@ function tabMenu(tab: RepoTab): MenuItem[] {
       onClick: () => s.close(tab.id),
     },
     { label: t('app.tabs.closeOthers'), onClick: () => s.closeOthers(tab.id) },
+    '-',
+    {
+      label: t('app.tabs.moveLeft'),
+      icon: <ArrowLeft size={15} />,
+      shortcut: formatShortcut({ mod: true, shift: true, key: 'PageUp' }, t),
+      disabled: s.tabs[0]?.id === tab.id && !tab.groupId,
+      onClick: () => s.shift(tab.id, -1),
+    },
+    {
+      label: t('app.tabs.moveRight'),
+      icon: <ArrowRight size={15} />,
+      shortcut: formatShortcut({ mod: true, shift: true, key: 'PageDown' }, t),
+      disabled: s.tabs.at(-1)?.id === tab.id && !tab.groupId,
+      onClick: () => s.shift(tab.id, 1),
+    },
     '-',
     !tab.groupId && {
       label: t('app.tabs.newGroup'),

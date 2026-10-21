@@ -1,0 +1,10 @@
+
+> gitsune@0.1.0 dev
+> vite --port 1420 --strictPort
+
+
+  VITE v8.3.5  ready in 343 ms
+
+  ➜  Local:   http://localhost:1420/
+5:55:19 PM [vite] (client) hmr update /src/components/TabStrip.tsx
+5:55:48 PM [vite] (client) hmr update /src/styles/app.css

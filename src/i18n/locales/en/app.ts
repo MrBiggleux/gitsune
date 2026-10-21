@@ -17,6 +17,8 @@ export const app: Messages['app'] = {
     conflicts: { one: '{count} conflicted file', other: '{count} conflicted files' },
     fetching: 'Fetching…',
     lastFetch: 'Last fetch: {time}',
+    moveLeft: 'Move left',
+    moveRight: 'Move right',
     closeTab: 'Close tab',
     close: 'Close',
     closeOthers: 'Close other tabs',

@@ -8,6 +8,8 @@ export const layout: Messages['layout'] = {
     alt: 'Alt',
     enter: 'Enter',
     tab: 'Tab',
+    pageUp: 'PgUp',
+    pageDown: 'PgDn',
     escape: 'Esc',
   },
 };

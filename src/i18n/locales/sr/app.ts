@@ -33,6 +33,8 @@ export const app: Messages['app'] = {
     },
     fetching: 'Fetch u toku…',
     lastFetch: 'Poslednji fetch: {time}',
+    moveLeft: 'Pomeri levo',
+    moveRight: 'Pomeri desno',
     closeTab: 'Zatvori karticu',
     close: 'Zatvori',
     closeOthers: 'Zatvori ostale kartice',

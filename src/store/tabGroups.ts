@@ -59,6 +59,33 @@ export function moveTab<T extends Tabbed>(
   return rest;
 }
 
+/**
+ * Décale un onglet d'un cran (clavier, menu) : il quitte d'abord son groupe s'il en est
+ * au bord, et passe par-dessus un autre groupe entier plutôt que d'y entrer.
+ */
+export function shiftTab<T extends Tabbed>(tabs: T[], id: number, delta: -1 | 1): T[] {
+  const i = tabs.findIndex((t) => t.id === id);
+  if (i < 0) return tabs;
+  const tab = tabs[i];
+  const neighbor = tabs[i + delta];
+  if (tab.groupId && neighbor?.groupId !== tab.groupId) {
+    return tabs.map((t) => (t.id === id ? withGroup(t, null) : t));
+  }
+  if (!neighbor) return tabs;
+  const rest = tabs.filter((t) => t.id !== id);
+  // Voisin dans un autre groupe : on saute tout le groupe.
+  const skip = (j: number) => {
+    const g = rest[j].groupId;
+    if (!g || g === tab.groupId) return j;
+    let k = j;
+    while (rest[k + delta]?.groupId === g) k += delta;
+    return k;
+  };
+  const j = skip(rest.indexOf(neighbor));
+  rest.splice(delta < 0 ? j : j + 1, 0, tab);
+  return rest;
+}
+
 /** Déplace tous les onglets d'un groupe juste avant `beforeId` (`null` : à la fin). */
 export function moveGroup<T extends Tabbed>(tabs: T[], groupId: string, beforeId: number | null) {
   const members = tabsOf(tabs, groupId);

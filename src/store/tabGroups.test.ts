@@ -5,6 +5,7 @@ import {
   moveGroup,
   moveTab,
   nearestOutside,
+  shiftTab,
   nextColor,
   pruneGroups,
   type TabGroup,
@@ -62,5 +63,14 @@ describe('groupes d’onglets', () => {
     expect(pruneGroups([group('a'), group('b')], tabs).map((g) => g.id)).toEqual(['a']);
     expect(nextColor([])).toBe('grey');
     expect(nextColor([{ ...group('a'), color: 'grey' }])).toBe('blue');
+  });
+
+  it('décale un onglet au clavier', () => {
+    expect(ids(shiftTab(tabs, 4, -1))).toEqual(['1', '4', '2a', '3a']);
+    expect(ids(shiftTab(tabs, 1, 1))).toEqual(['2a', '3a', '1', '4']);
+    expect(ids(shiftTab(tabs, 3, -1))).toEqual(['1', '3a', '2a', '4']);
+    // Au bord de son groupe : il en sort d'abord, sans bouger.
+    expect(ids(shiftTab(tabs, 3, 1))).toEqual(['1', '2a', '3', '4']);
+    expect(ids(shiftTab(tabs, 1, -1))).toEqual(['1', '2a', '3a', '4']);
   });
 });

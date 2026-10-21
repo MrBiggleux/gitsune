@@ -17,6 +17,10 @@ export function useShortcuts() {
       if (key === 'k' || (key === 'p' && e.shiftKey)) ui.setPalette(!ui.palette);
       else if (key === 't') toggleQuickOpen();
       else if (key === 'tab') tabs.cycle(e.shiftKey ? -1 : 1);
+      else if (e.shiftKey && (key === 'pageup' || key === 'pagedown')) {
+        // Ctrl+Maj+Page préc. / suiv. : déplace l'onglet actif (comme les navigateurs).
+        if (tabs.activeId !== null) tabs.shift(tabs.activeId, key === 'pageup' ? -1 : 1);
+      }
       else if (key === 'w' && tabs.activeId !== null) tabs.close(tabs.activeId);
       else if (key === 'o' && e.shiftKey) ui.open({ kind: 'clone' });
       else if (key === 'o') void openRepoFolder();

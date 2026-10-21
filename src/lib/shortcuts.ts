@@ -22,10 +22,15 @@ export interface Combo {
 }
 
 /** Touches nommées : symbole macOS et clé de traduction (`layout.keys.*`) ailleurs. */
-const NAMED: Record<string, { mac: string; key: 'enter' | 'tab' | 'escape' }> = {
+const NAMED: Record<
+  string,
+  { mac: string; key: 'enter' | 'tab' | 'escape' | 'pageUp' | 'pageDown' }
+> = {
   Enter: { mac: '↩', key: 'enter' },
   Tab: { mac: '⇥', key: 'tab' },
   Escape: { mac: '⎋', key: 'escape' },
+  PageUp: { mac: '⇞', key: 'pageUp' },
+  PageDown: { mac: '⇟', key: 'pageDown' },
 };
 
 /** Touches d'un raccourci, une par une (pour des `<kbd>` séparés). */

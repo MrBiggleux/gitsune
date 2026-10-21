@@ -7,6 +7,8 @@ export const layout = {
     alt: 'Alt',
     enter: 'Entrée',
     tab: 'Tab',
+    pageUp: 'Pg préc',
+    pageDown: 'Pg suiv',
     escape: 'Échap',
   },
 };

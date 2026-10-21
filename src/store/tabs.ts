@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import {
   moveGroup,
   moveTab,
+  shiftTab,
   nearestOutside,
   nextColor,
   pruneGroups,
@@ -31,6 +32,8 @@ interface TabsState {
   cycle: (step: 1 | -1) => void;
   move: (id: number, beforeId: number | null, groupId: string | null) => void;
   moveGroup: (groupId: string, beforeId: number | null) => void;
+  /** Décale un onglet d'un cran vers la gauche (-1) ou la droite (1). */
+  shift: (id: number, delta: -1 | 1) => void;
   /** Crée un groupe avec ces onglets ; renvoie son identifiant. */
   createGroup: (tabIds: number[], name?: string) => string;
   updateGroup: (groupId: string, patch: Partial<Omit<TabGroup, 'id'>>) => void;
@@ -117,6 +120,12 @@ export const useTabs = create<TabsState>()(
 
       moveGroup: (groupId, beforeId) =>
         set((s) => ({ tabs: moveGroup(s.tabs, groupId, beforeId) })),
+
+      shift: (id, delta) =>
+        set((s) => {
+          const tabs = shiftTab(s.tabs, id, delta);
+          return { tabs, groups: pruneGroups(s.groups, tabs) };
+        }),
 
       createGroup(tabIds, name = '') {
         const id = `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

@@ -16,6 +16,8 @@ export const app = {
     conflicts: { one: '{count} fichier en conflit', other: '{count} fichiers en conflit' },
     fetching: 'Fetch en cours…',
     lastFetch: 'Dernier fetch : {time}',
+    moveLeft: 'Déplacer vers la gauche',
+    moveRight: 'Déplacer vers la droite',
     closeTab: 'Fermer l’onglet',
     close: 'Fermer',
     closeOthers: 'Fermer les autres onglets',
