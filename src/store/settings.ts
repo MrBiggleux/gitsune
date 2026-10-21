@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { systemLanguage, type Language } from '../i18n/languages';
 import { DEFAULT_THEMES } from '../lib/themes';
 
 export type ThemeMode = 'system' | 'dark' | 'light';
@@ -17,6 +18,8 @@ export type CodeFont = keyof typeof CODE_FONTS;
 export const ROW_HEIGHTS: Record<Density, number> = { compact: 24, normal: 30, comfortable: 36 };
 
 export interface SettingsState {
+  /** Langue de l'interface (par défaut : celle du système si disponible, sinon l'anglais). */
+  language: Language;
   theme: ThemeMode;
   darkTheme: string;
   lightTheme: string;
@@ -44,6 +47,7 @@ export interface SettingsState {
 export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
+      language: systemLanguage(),
       theme: 'system',
       darkTheme: DEFAULT_THEMES.dark,
       lightTheme: DEFAULT_THEMES.light,
