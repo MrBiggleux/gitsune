@@ -274,6 +274,22 @@ pub async fn issues(
     Ok((items, total, me))
 }
 
+/// Titres d'issues par numéro interne (`iids[]`), en une requête.
+pub async fn issue_titles(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    numbers: &[u64],
+) -> Result<Vec<IssueTitle>, Error> {
+    let iids: String = numbers.iter().map(|n| format!("&iids[]={n}")).collect();
+    let url = format!("{}/issues?per_page=100{iids}", project_url(account, hosted));
+    let list = get(client, &url, token).await?;
+    Ok(array(&list)
+        .map(|n| IssueTitle::of(&parse_issue(n)))
+        .collect())
+}
+
 /// Un 404 sur les issues d'un projet existant : le suivi des issues y est désactivé.
 fn disabled(error: Error, hosted: &HostedRepo) -> Error {
     if error.code == gitsune_core::ErrorCode::ProviderNotFound {

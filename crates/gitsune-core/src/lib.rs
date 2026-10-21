@@ -17,6 +17,7 @@ pub mod identity;
 pub mod index;
 pub mod lfs;
 pub mod media;
+pub mod mentions;
 pub mod ops;
 pub mod ownership;
 pub mod remote;

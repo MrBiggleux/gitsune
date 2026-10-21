@@ -69,3 +69,11 @@
   Une portée de jeton absente (`read:project`, `api`, « Work Items (Read) », `issue:write`…)
   donne l'erreur `missingScope`, qui nomme la portée à ajouter ; un suivi d'issues désactivé
   donne `issuesDisabled`.
+- **Issues citées par les commits** (`mentions.rs`) : en lisant une page d'historique, le moteur
+  relève dans le message complet `#12`, `owner/depot#12`, `GH-12`, `AB#123` et les URL d'issues
+  (`CommitSummary.issues`, avec `closes` après « Fixes », « Closes »…), sans réseau. L'interface
+  (colonne « Issues » du graphe, détail d'un commit) prend titres et états dans ce que la vue
+  Issues a déjà chargé (`store/issueTitles.ts`), puis demande les numéros inconnus visibles par
+  lots (`issue_titles` : une requête GraphQL à alias chez GitHub, `iids[]` chez GitLab,
+  `workitemsbatch` chez Azure, un filtre BBQL chez Bitbucket). Le moteur de démo porte le même
+  analyseur (`lib/issueMentions.ts`).

@@ -18,8 +18,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::accounts::{Account, AccountCheck, AccountInput, AccountStore};
 use crate::credentials::AppCredentials;
 use crate::providers::{
-    self, Issue, IssueComment, IssueDetail, IssueList, IssueMeta, IssueQuery, IssueUpdate,
-    NewIssue, ProjectBoard, ProjectItemMove, ProjectList, PullRequestList, RemoteRepo,
+    self, Issue, IssueComment, IssueDetail, IssueList, IssueMeta, IssueQuery, IssueTitle,
+    IssueUpdate, NewIssue, ProjectBoard, ProjectItemMove, ProjectList, PullRequestList, RemoteRepo,
 };
 use crate::watch::Watchers;
 
@@ -1152,6 +1152,18 @@ pub async fn issue_detail(
 ) -> CmdResult<IssueDetail> {
     let (hosted, account, token) = issue_session(&state, path, account_id).await?;
     providers::issue_detail(&state.http, &account, &token, &hosted, number).await
+}
+
+/// Titres et états des issues citées par des commits (colonne « Issues » du graphe).
+#[tauri::command]
+pub async fn issue_titles(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    numbers: Vec<u64>,
+) -> CmdResult<Vec<IssueTitle>> {
+    let (hosted, account, token) = issue_session(&state, path, account_id).await?;
+    providers::issue_titles(&state.http, &account, &token, &hosted, &numbers).await
 }
 
 /// Étiquettes du dépôt et personnes assignables (sélecteurs).

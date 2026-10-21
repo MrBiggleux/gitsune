@@ -257,6 +257,9 @@ export const dialogs = {
       'Transitions de l’interface (désactivées aussi si le système réduit les animations).',
     relativeDates: 'Dates relatives',
     relativeDatesDesc: '« il y a 3 heures » plutôt que la date complète.',
+    graphIssues: 'Colonne « Issues » du graphe',
+    graphIssuesDesc:
+      'Les issues citées dans les messages de commit (#12, Fixes #34, AB#56…), avec leur titre et leur état.',
     fileIcons: 'Icônes des fichiers',
     fileIconsDesc:
       'Une icône colorée selon le type de fichier dans les listes et l’arborescence des changements.',

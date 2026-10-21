@@ -18,7 +18,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createPortal } from 'react-dom';
 import { useT } from '../../i18n';
 import { describeError, type EngineError } from '../../i18n/errors';
-import { issueStateInfo, labelColors, userName } from '../../lib/issues';
+import { issueStateInfo, labelColors, userName, useWorkItemLabel } from '../../lib/issues';
 import { openLink } from '../../lib/openLink';
 import type { HostedRepo, Issue, IssueLabel, IssueUser, ProviderKind } from '../../lib/types';
 import { tokenSettingsUrl } from '../../store/accounts';
@@ -61,10 +61,11 @@ function workItemFamily(kind: string) {
 /** Type d'un élément de travail (Azure : Bug, User Story… ; Bitbucket : bug, task…). */
 export function WorkItemType({ kind, compact }: { kind: string; compact?: boolean }) {
   const { tone, Icon } = workItemFamily(kind);
+  const label = useWorkItemLabel()(kind);
   return (
-    <span className={`work-item-type ${tone}${compact ? ' compact' : ''}`} title={kind}>
+    <span className={`work-item-type ${tone}${compact ? ' compact' : ''}`} title={label}>
       <Icon size={11} />
-      {!compact && kind}
+      {!compact && label}
     </span>
   );
 }

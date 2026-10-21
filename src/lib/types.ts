@@ -84,6 +84,20 @@ export interface CommitSummary {
   committer: Signature;
   /** Première ligne du message. */
   summary: string;
+  /** Issues citées dans le message complet (titre et corps). */
+  issues: IssueMention[];
+}
+
+/** Forme d'une mention : `#12` (ou URL d'issue), `GH-12`, `AB#123` (Azure Boards). */
+export type IssueMentionKind = 'hash' | 'github' | 'azure';
+
+export interface IssueMention {
+  number: number;
+  /** `owner/depot` quand la mention vise un autre dépôt (forme qualifiée ou URL). */
+  repo: string | null;
+  kind: IssueMentionKind;
+  /** Précédée d'un mot-clé de fermeture (`Fixes`, `Closes`, `Resolves`…). */
+  closes: boolean;
 }
 
 export interface CommitPage {
@@ -546,6 +560,17 @@ export interface IssueMeta {
   workItemTypes?: string[];
   /** Une seule personne assignée à la fois (Azure, Bitbucket). */
   singleAssignee?: boolean;
+}
+
+/** Titre et état d'une issue (ou d'une pull request) citée par un commit. */
+export interface IssueTitle {
+  number: number;
+  title: string;
+  state: 'open' | 'closed' | 'merged';
+  /** Le numéro désigne une pull request (GitHub : même numérotation que les issues). */
+  pullRequest: boolean;
+  url: string;
+  workItemType: string | null;
 }
 
 export interface NewIssue {

@@ -13,6 +13,9 @@ import { Avatar, Empty, Spinner } from '../ui';
 import { LinkedText, useLinkRules } from '../LinkedText';
 import { openMenu } from '../Menu';
 import { FileList, FileViewToggle } from './FileList';
+import { CommitMentions } from './IssueMentions';
+import { useHosted } from './issueTools';
+import { supportsIssues } from '../../lib/issues';
 import { WorkingTree } from './WorkingTree';
 
 /** Panneau de droite : indexation et commit (modifications en cours) ou détails d'un commit. */
@@ -53,6 +56,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
     notify.info(t('repo.details.copied', { what }));
   };
   const rules = useLinkRules(path);
+  const hosted = useHosted(path);
   const copyText = (text: string) => {
     void navigator.clipboard.writeText(text);
     notify.info(t('repo.menus.copied'));
@@ -133,6 +137,9 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
             />
           )}
         </div>
+        {supportsIssues(hosted?.provider) && (
+          <CommitMentions path={path} mentions={detail.issues ?? []} hosted={hosted} />
+        )}
       </div>
       <div className="details-files-head">
         <span>{t('common.changedFiles', { count: detail.files.length })}</span>

@@ -33,6 +33,7 @@ import { HooksBanner } from './HooksBanner';
 import { PullRequests } from './PullRequests';
 import { IssuesView } from './Issues';
 import { useIssues } from '../../store/issues';
+import { useIssueTitles } from '../../store/issueTitles';
 import { Sidebar } from './Sidebar';
 import { Toolbar } from './Toolbar';
 
@@ -217,6 +218,7 @@ export function RepoView({ path }: { path: string }) {
                 useRecent.getState().remove(path);
                 useRepos.getState().forget(path);
                 useIssues.getState().forget(path);
+                useIssueTitles.getState().forget(path);
               }}
             >
               {t('repo.view.closeAndForget')}

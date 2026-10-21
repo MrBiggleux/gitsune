@@ -68,6 +68,8 @@ export interface SettingsState {
   fileView: 'list' | 'tree';
   /** Icônes colorées selon le type de fichier dans les listes de fichiers. */
   fileIcons: boolean;
+  /** Colonne « Issues » du graphe (issues citées dans les messages de commit). */
+  graphIssues: boolean;
   /** Vérification orthographique des messages de commit (dictionnaires embarqués). */
   spellCheck: boolean;
   /** Langues vérifiées : un mot est correct s'il l'est dans l'une d'elles. */
@@ -104,6 +106,7 @@ export const useSettings = create<SettingsState>()(
       syntaxHighlight: true,
       fileView: 'list',
       fileIcons: true,
+      graphIssues: true,
       spellCheck: true,
       spellLanguages: defaultSpellLanguages(systemLanguage()),
       spellWords: [],

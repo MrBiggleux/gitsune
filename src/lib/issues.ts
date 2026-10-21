@@ -2,7 +2,7 @@
  * Outils des issues et des projets : ce que chaque hébergeur permet, couleurs des
  * étiquettes (données de l'hébergeur), nom de branche pour une issue, colonnes d'un tableau.
  */
-import type { MessageKey } from '../i18n';
+import { useT, type MessageKey } from '../i18n';
 import type {
   Issue,
   IssueQuery,
@@ -181,4 +181,18 @@ export function issueStateInfo(issue: Pick<Issue, 'state' | 'stateReason'>): {
     default:
       return { key: 'issues.state.closed', tone: 'completed' };
   }
+}
+
+const BITBUCKET_KINDS = ['bug', 'enhancement', 'proposal', 'task'] as const;
+
+/**
+ * Libellé d'un type : les sortes Bitbucket (en minuscules) sont traduites ; les types Azure
+ * (Bug, User Story…) restent tels que l'organisation les a nommés.
+ */
+export function useWorkItemLabel() {
+  const t = useT();
+  return (kind: string) =>
+    (BITBUCKET_KINDS as readonly string[]).includes(kind)
+      ? t(`issues.bitbucketKinds.${kind as (typeof BITBUCKET_KINDS)[number]}`)
+      : kind;
 }

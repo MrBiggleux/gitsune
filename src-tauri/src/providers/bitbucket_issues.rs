@@ -311,6 +311,31 @@ fn parse_comment(n: &Value, issue_url: &str) -> IssueComment {
     }
 }
 
+/// Requête BBQL des numéros donnés : `(id = 1 OR id = 2)`.
+pub(crate) fn ids_query(numbers: &[u64]) -> String {
+    let ids: Vec<String> = numbers.iter().map(|n| format!("id = {n}")).collect();
+    format!("({})", ids.join(" OR "))
+}
+
+/// Titres d'issues, en une requête filtrée par numéro.
+pub async fn issue_titles(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    numbers: &[u64],
+) -> Result<Vec<IssueTitle>, Error> {
+    let url = format!(
+        "{}/issues?pagelen=50&q={}",
+        repo_url(hosted),
+        query_value(&ids_query(numbers))
+    );
+    let list = get(client, account, &url, token).await?;
+    Ok(array(&list["values"])
+        .map(|n| IssueTitle::of(&parse_issue(n, hosted)))
+        .collect())
+}
+
 pub async fn issue_detail(
     client: &reqwest::Client,
     account: &Account,
@@ -664,5 +689,10 @@ mod tests {
             is_default: false,
         };
         assert_eq!(logins(&account), ["moi", "moi@exemple.org"]);
+    }
+
+    #[test]
+    fn requete_des_numeros() {
+        assert_eq!(ids_query(&[3, 14]), "(id = 3 OR id = 14)");
     }
 }

@@ -116,6 +116,7 @@ export const repo = {
     colAuthor: 'Auteur',
     colDate: 'Date',
     colSha: 'SHA',
+    colIssues: 'Issues',
     search: 'Rechercher (message, auteur, SHA)',
     previous: 'Précédent ({shortcut})',
     next: 'Suivant ({shortcut})',

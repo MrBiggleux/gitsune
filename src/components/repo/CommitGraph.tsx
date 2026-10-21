@@ -21,7 +21,8 @@ import { t as translate, useLocale, useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { formatTime, shortId } from '../../lib/format';
 import { layoutGraph, type GraphRow } from '../../lib/graph';
-import type { CommitSummary, RefInfo, RepoInfo } from '../../lib/types';
+import { supportsIssues } from '../../lib/issues';
+import type { CommitSummary, HostedRepo, RefInfo, RepoInfo } from '../../lib/types';
 import { useAvatarUrl, useAvatars } from '../../store/avatars';
 import { useRepo, useRepos } from '../../store/repos';
 import { ALL_BRANCHES, scopeIncludesHead, useGraphScope } from '../../store/graphScope';
@@ -31,11 +32,14 @@ import { openMenu, type MenuItem } from '../Menu';
 import { Empty } from '../ui';
 import { GraphCell, graphWidth, type NodeKind } from './GraphCell';
 import { GraphScopeButton } from './GraphScopeButton';
+import { MentionChips } from './IssueMentions';
 import { refMenu } from './refMenu';
 import { formatShortcut } from '../../lib/shortcuts';
 
 /** Identifiant de la ligne « modifications en cours » en tête du graphe. */
 const WIP = '__wip__';
+/** Largeur minimale de la colonne du graphe (titre de l'en-tête lisible). */
+const MIN_GRAPH_WIDTH = 76;
 /** Nombre de voies au-delà duquel le graphe défile horizontalement dans sa colonne. */
 const MAX_LANES = 14;
 
@@ -129,8 +133,19 @@ export function CommitGraph({ path }: { path: string }) {
   }, [commits, stashes, wip, headCommit]);
 
   const labels = useMemo(() => labelsByCommit(repo?.refs ?? []), [repo?.refs]);
+  // Colonne « Issues » : hébergeur qui gère les issues, et au moins une mention chargée.
+  const graphIssues = useSettings((s) => s.graphIssues);
+  const remotes = info?.remotes;
+  const hosted = useMemo(
+    () => remotes?.find((r) => r.name === 'origin')?.hosted ?? remotes?.[0]?.hosted ?? null,
+    [remotes],
+  );
+  const issuesHost = supportsIssues(hosted?.provider);
+  const hasMentions = useMemo(() => !!commits?.some((c) => c.issues?.length), [commits]);
+  const showIssues = graphIssues && issuesHost && hasMentions;
   const stashIds = useMemo(() => new Set((stashes ?? []).map((s) => s.id)), [stashes]);
-  const width = graphWidth(Math.min(lanes, MAX_LANES));
+  // Largeur minimale : le titre « Graphe » de l'en-tête doit tenir avec une seule voie.
+  const width = Math.max(graphWidth(Math.min(lanes, MAX_LANES)), MIN_GRAPH_WIDTH);
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -235,10 +250,22 @@ export function CommitGraph({ path }: { path: string }) {
 
   return (
     <div
-      className="graph"
+      className={`graph${showIssues ? ' with-issues' : ''}`}
       style={{ '--graph-width': `${width}px`, '--row-h': `${rowHeight}px` } as React.CSSProperties}
     >
-      <div className="graph-header">
+      <div
+        className="graph-header"
+        onContextMenu={(e) => {
+          if (!issuesHost) return;
+          openMenu(e, [
+            {
+              label: t('issues.mentions.showColumn'),
+              icon: graphIssues ? <Check size={15} /> : undefined,
+              onClick: () => useSettings.getState().set({ graphIssues: !graphIssues }),
+            },
+          ]);
+        }}
+      >
         <div className="col-graph">{t('repo.graph.colGraph')}</div>
         <div className="col-message">
           {t('repo.graph.colMessage')}
@@ -291,6 +318,7 @@ export function CommitGraph({ path }: { path: string }) {
             )}
           </div>
         </div>
+        {showIssues && <div className="col-issues">{t('repo.graph.colIssues')}</div>}
         <div className="col-author">{t('repo.graph.colAuthor')}</div>
         <div className="col-date">{t('repo.graph.colDate')}</div>
         <div className="col-sha">{t('repo.graph.colSha')}</div>
@@ -315,6 +343,8 @@ export function CommitGraph({ path }: { path: string }) {
                 dimmed={!!matches && (!id || !matches.has(id))}
                 relative={relative}
                 path={path}
+                issues={showIssues}
+                hosted={hosted}
               />
             );
           })}
@@ -337,6 +367,8 @@ const CommitRow = memo(function CommitRow({
   dimmed,
   relative,
   path,
+  issues,
+  hosted,
 }: {
   top: number;
   row: Row;
@@ -349,6 +381,9 @@ const CommitRow = memo(function CommitRow({
   dimmed: boolean;
   relative: boolean;
   path: string;
+  /** Colonne « Issues » affichée. */
+  issues: boolean;
+  hosted: HostedRepo | null;
 }) {
   // Astuce React : un hook dans un composant `memo` l'abonne quand même à la langue.
   const t = useT();
@@ -396,6 +431,7 @@ const CommitRow = memo(function CommitRow({
             </span>
           )}
         </div>
+        {issues && <div className="col-issues" />}
         <div className="col-author" />
         <div className="col-date" />
         <div className="col-sha" />
@@ -438,6 +474,13 @@ const CommitRow = memo(function CommitRow({
           {commit.summary}
         </span>
       </div>
+      {issues && (
+        <div className="col-issues">
+          {commit.issues.length > 0 && (
+            <MentionChips path={path} mentions={commit.issues} hosted={hosted} />
+          )}
+        </div>
+      )}
       <div className="col-author" title={commit.author.email}>
         {commit.author.name}
       </div>

@@ -256,6 +256,9 @@ export const dialogs: Messages['dialogs'] = {
     animationsDesc: 'Interface transitions (also off when the system reduces motion).',
     relativeDates: 'Relative dates',
     relativeDatesDesc: '“3 hours ago” rather than the full date.',
+    graphIssues: 'Graph “Issues” column',
+    graphIssuesDesc:
+      'Issues mentioned in commit messages (#12, Fixes #34, AB#56…), with their title and state.',
     fileIcons: 'File icons',
     fileIconsDesc: 'A colored icon matching the file type in change lists and trees.',
     sync: 'Sync',

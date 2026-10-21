@@ -146,6 +146,8 @@ export const tauriBackend: Backend = {
   issueDetail: (path, number, accountId) =>
     call<never>('issue_detail')({ path, accountId, number }),
   issueMeta: (path, accountId) => call<never>('issue_meta')({ path, accountId }),
+  issueTitles: (path, numbers, accountId) =>
+    call<never>('issue_titles')({ path, numbers, accountId }),
   createIssue: (path, issue, accountId) => call<never>('create_issue')({ path, accountId, issue }),
   updateIssue: (path, number, update, accountId) =>
     call<never>('update_issue')({ path, accountId, number, update }),

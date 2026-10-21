@@ -351,6 +351,70 @@ pub async fn issues(
     ))
 }
 
+/// Titres d'issues ou de pull requests : une seule requête, un alias par numéro. Un numéro
+/// inconnu donne une erreur `NOT_FOUND` pour son alias seulement : les autres restent lus.
+pub async fn issue_titles(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    numbers: &[u64],
+) -> Result<Vec<IssueTitle>, Error> {
+    let fields: String = numbers
+        .iter()
+        .map(|n| {
+            format!(
+                "i{n}: issueOrPullRequest(number: {n}) {{ __typename \
+                 ... on Issue {{ number title url state }} \
+                 ... on PullRequest {{ number title url state }} }} "
+            )
+        })
+        .collect();
+    let gql = format!(
+        "query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ {fields}}} }}"
+    );
+    let response = client
+        .post(graphql(account))
+        .bearer_auth(token)
+        .json(&json!({ "query": gql, "variables": { "owner": hosted.owner, "name": hosted.name } }))
+        .send()
+        .await
+        .map_err(net_error)?;
+    let body: Value = check_status(response)
+        .await?
+        .json()
+        .await
+        .map_err(net_error)?;
+    let repository = &body["data"]["repository"];
+    if repository.is_null() {
+        return Err(graphql_error(&account.host, &body, None)
+            .unwrap_or_else(|| err!(ProviderNotFound, account.host.clone())));
+    }
+    Ok(parse_titles(repository))
+}
+
+/// Titres d'une réponse à alias (`i12: issueOrPullRequest(…)`).
+pub(crate) fn parse_titles(repository: &Value) -> Vec<IssueTitle> {
+    let Some(map) = repository.as_object() else {
+        return Vec::new();
+    };
+    let mut titles: Vec<IssueTitle> = map
+        .values()
+        .filter(|n| n.is_object())
+        .map(|n| IssueTitle {
+            number: n["number"].as_u64().unwrap_or(0),
+            title: text(&n["title"]).unwrap_or_default(),
+            state: n["state"].as_str().unwrap_or("open").to_ascii_lowercase(),
+            pull_request: n["__typename"].as_str() == Some("PullRequest"),
+            url: text(&n["url"]).unwrap_or_default(),
+            work_item_type: None,
+        })
+        .filter(|t| t.number > 0)
+        .collect();
+    titles.sort_by_key(|t| t.number);
+    titles
+}
+
 pub async fn issue_detail(
     client: &reqwest::Client,
     account: &Account,
@@ -1155,5 +1219,20 @@ mod tests {
         let projects = parse_issue_projects(&items);
         assert_eq!(projects.len(), 1);
         assert_eq!(projects[0].status.as_deref(), Some("Todo"));
+    }
+
+    #[test]
+    fn titres_par_alias() {
+        let repository = json!({
+            "i12": { "__typename": "Issue", "number": 12, "title": "Graphe", "url": "u12", "state": "CLOSED" },
+            "i40": { "__typename": "PullRequest", "number": 40, "title": "fix", "url": "u40", "state": "MERGED" },
+            "i99": null
+        });
+        let titles = parse_titles(&repository);
+        assert_eq!(titles.len(), 2);
+        assert_eq!(titles[0].state, "closed");
+        assert!(!titles[0].pull_request);
+        assert_eq!(titles[1].state, "merged");
+        assert!(titles[1].pull_request);
     }
 }

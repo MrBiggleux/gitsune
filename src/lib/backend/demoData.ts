@@ -71,7 +71,7 @@ export function base64Noise(rng: Rng, length: number) {
 
 /* ── Modèle interne ────────────────────────────────────────────────────────── */
 
-export interface DemoCommit extends CommitSummary {
+export interface DemoCommit extends Omit<CommitSummary, 'issues'> {
   message: string;
   files: FileChange[];
   /** Ordre de création : un parent a toujours un rang inférieur à ses enfants. */
@@ -731,6 +731,35 @@ export function ancestors(repo: DemoRepo, starts: (string | null | undefined)[])
 
 /* ── Dépôts de démonstration ───────────────────────────────────────────────── */
 
+/**
+ * Des messages de commit citent des issues de la démo : « (#12) » à la fin du titre, ou
+ * « Fixes #12 » en pied de message. Le choix dépend de l'identifiant du commit (pas du
+ * tirage aléatoire : l'historique reste le même).
+ */
+export function mentionIssues(
+  repo: DemoRepo,
+  numbers: number[],
+  ref: (n: number) => string = (n) => `#${n}`,
+  every = 4,
+) {
+  for (const c of repo.commits.values()) {
+    if (c.stash || c.parents.length !== 1 || c.author.email === DEPENDABOT.email) continue;
+    if (!/^(feat|fix|refactor|perf|test)\b/.test(c.summary)) continue;
+    const h = hashString(c.id);
+    if (h % every) continue;
+    const n = numbers[(h >>> 3) % numbers.length];
+    if ((h >>> 8) % 2) {
+      c.summary = `${c.summary} (${ref(n)})`;
+      c.message = c.message.replace(/^[^\n]*/, c.summary);
+    } else {
+      const other = numbers[(h >>> 12) % numbers.length];
+      const refs = (h >>> 16) % 4 === 0 && other !== n ? `\nRefs ${ref(other)}` : '';
+      c.message = `${c.message.trimEnd()}\n\nFixes ${ref(n)}${refs}\n`;
+    }
+  }
+  return repo;
+}
+
 function featureMessage(rng: Rng, scope: string) {
   const r = rng();
   if (r < 0.55) return `feat(${scope}): ${pick(rng, FEAT)}`;
@@ -922,7 +951,7 @@ export function buildGitsune(): DemoRepo {
   repo.branches.set('develop', base);
   b.commit(
     'develop',
-    'feat(graphe): survol des voies et mise en évidence',
+    'feat(graphe): survol des voies et mise en évidence (#62)',
     b.changes(['src/components/CommitGraph.tsx', 'src/lib/graph.ts']),
     { author: me },
   );
@@ -965,6 +994,22 @@ export function buildGitsune(): DemoRepo {
   ]);
 
   b.finish(300);
+  // Issues citées (colonne « Issues » du graphe) : quelques pieds de message explicites,
+  // puis des mentions réparties dans l'historique (#47 et #48 sont des pull requests).
+  const addBody = (summary: string, body: string) => {
+    for (const c of repo.commits.values())
+      if (c.summary === summary) c.message = `${c.message.trimEnd()}\n\n${body}\n`;
+  };
+  addBody(
+    'fix(push): message clair quand le remote refuse',
+    'Le jeton expiré est signalé tel quel.\n\nFixes #60',
+  );
+  addBody(
+    'feat(graphe): survol des voies et mise en évidence (#62)',
+    'Voir aussi MrBiggleux/loggy#3 pour le même calcul.\n\nRefs #57, #50',
+  );
+  addBody('feat(palette): palette de commandes (Ctrl+K)', 'Closes #59');
+  mentionIssues(repo, [39, 40, 41, 43, 44, 46, 54, 55, 56, 58, 61, 47, 48]);
   // Les remises sont récentes.
   const now = Math.floor(Date.now() / 1000);
   repo.stashes.forEach((s, i) => {
@@ -1221,6 +1266,12 @@ export function buildNotylus(): DemoRepo {
   repo.upstreams.set('main', 'origin/main');
   repo.upstreams.set(theirs, `origin/${theirs}`);
   b.finish(120, 5);
+  mentionIssues(
+    repo,
+    [1205, 1206, 1207, 1208, 1209, 1210, 1211, 1212, 1213, 1214],
+    (n) => `AB#${n}`,
+    3,
+  );
   repo.head = { branch: 'main', commit: null };
   repo.op = {
     kind: 'merge',

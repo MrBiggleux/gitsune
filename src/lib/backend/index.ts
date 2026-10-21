@@ -28,6 +28,7 @@ import type {
   IssueList,
   IssueMeta,
   IssueQuery,
+  IssueTitle,
   IssueUpdate,
   NewIssue,
   ProjectBoard,
@@ -265,6 +266,8 @@ export interface Backend {
   issueDetail(path: string, number: number, accountId?: string): Promise<IssueDetail>;
   /** Étiquettes du dépôt et personnes assignables. */
   issueMeta(path: string, accountId?: string): Promise<IssueMeta>;
+  /** Titres et états des numéros cités par des commits (50 au plus ; inconnus absents). */
+  issueTitles(path: string, numbers: number[], accountId?: string): Promise<IssueTitle[]>;
   createIssue(path: string, issue: NewIssue, accountId?: string): Promise<Issue>;
   updateIssue(
     path: string,

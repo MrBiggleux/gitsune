@@ -290,6 +290,43 @@ pub struct ProjectBoard {
     pub truncated: bool,
 }
 
+/* ── Titres des issues citées par les commits ─────────────────────────────── */
+
+/// Numéros demandés au plus par appel (colonne « Issues » du graphe).
+pub const MAX_TITLES: usize = 50;
+
+/// Titre et état d'une issue (ou d'une pull request) citée dans un message de commit.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct IssueTitle {
+    pub number: u64,
+    pub title: String,
+    /// « open », « closed », « merged » (pull request fusionnée).
+    pub state: String,
+    /// Le numéro désigne une pull request (GitHub : même numérotation que les issues).
+    pub pull_request: bool,
+    pub url: String,
+    /// Type de work item (Azure Boards), sorte (Bitbucket).
+    pub work_item_type: Option<String>,
+}
+
+impl IssueTitle {
+    pub fn of(issue: &Issue) -> Self {
+        Self {
+            number: issue.number,
+            title: issue.title.clone(),
+            state: match issue.state {
+                IssueState::Open => "open",
+                IssueState::Closed => "closed",
+            }
+            .into(),
+            pull_request: false,
+            url: issue.url.clone(),
+            work_item_type: issue.work_item_type.clone(),
+        }
+    }
+}
+
 /* ── Aiguillage selon l'hébergeur ─────────────────────────────────────────── */
 
 pub fn supports_issues(provider: ProviderKind) -> bool {
@@ -318,6 +355,24 @@ macro_rules! route {
             other => Err(unsupported(other)),
         }
     };
+}
+
+/// Titres et états des numéros donnés (ceux qui n'existent pas sont absents du résultat).
+pub async fn issue_titles(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    numbers: &[u64],
+) -> Result<Vec<IssueTitle>, Error> {
+    if numbers.is_empty() {
+        return Ok(Vec::new());
+    }
+    let numbers = &numbers[..numbers.len().min(MAX_TITLES)];
+    route!(
+        hosted,
+        issue_titles(client, account, token, hosted, numbers)
+    )
 }
 
 /// Issues et identifiant du compte chez l'hébergeur : `(issues, total, viewer)`.

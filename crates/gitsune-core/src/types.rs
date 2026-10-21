@@ -91,6 +91,31 @@ pub struct CommitSummary {
     pub author: Signature,
     pub committer: Signature,
     pub summary: String,
+    /// Issues citées dans le message complet (titre et corps).
+    pub issues: Vec<IssueMention>,
+}
+
+/// Forme d'une mention d'issue dans un message de commit.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum IssueMentionKind {
+    /// `#12`, `owner/depot#12` ou URL d'issue.
+    Hash,
+    /// `GH-12`.
+    Github,
+    /// `AB#123` ou URL d'un work item (Azure Boards).
+    Azure,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct IssueMention {
+    pub number: u64,
+    /// `owner/depot` quand la mention vise un autre dépôt (forme qualifiée ou URL).
+    pub repo: Option<String>,
+    pub kind: IssueMentionKind,
+    /// Précédée d'un mot-clé de fermeture (`Fixes`, `Closes`, `Resolves`…).
+    pub closes: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

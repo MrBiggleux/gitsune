@@ -131,6 +131,7 @@ pub fn run() {
             commands::issues,
             commands::issue_detail,
             commands::issue_meta,
+            commands::issue_titles,
             commands::create_issue,
             commands::update_issue,
             commands::comment_issue,

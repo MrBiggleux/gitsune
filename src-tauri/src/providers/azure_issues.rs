@@ -493,6 +493,23 @@ async fn fetch_items(
     Ok(items)
 }
 
+/// Titres de work items, par lots (`workitemsbatch`, numéros inconnus omis).
+pub async fn issue_titles(
+    client: &reqwest::Client,
+    _account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    numbers: &[u64],
+) -> Result<Vec<IssueTitle>, Error> {
+    let c = ctx(hosted);
+    let types = types(client, token, &c).await?;
+    let items = fetch_items(client, token, &c, numbers, &[]).await?;
+    Ok(items
+        .iter()
+        .map(|n| IssueTitle::of(&parse_work_item(n, &types, &c.project)))
+        .collect())
+}
+
 /// Adresse de la personne connectée (sert à « M'assigner »).
 async fn viewer(client: &reqwest::Client, token: &str, c: &Ctx) -> Option<String> {
     let data = get(

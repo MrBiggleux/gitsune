@@ -17,6 +17,7 @@ import type {
   ChangeStatus,
   CommitDetail,
   CommitSummary,
+  IssueTitle,
   FileChange,
   FlowConfig,
   FlowKind,
@@ -35,6 +36,7 @@ import type {
   SubmoduleInfo,
   WorkingStatus,
 } from '../types';
+import { issueMentions } from '../issueMentions';
 import { DEFAULT_DIFF_OPTIONS } from '../types';
 import { coveredHunks, rehunk } from './demoHunks';
 import {
@@ -56,6 +58,7 @@ import {
   buildGitsune,
   buildNotylus,
   buildSmall,
+  mentionIssues,
   DEMO_ROOT,
   emptyRepo,
   fileChangeOf,
@@ -163,8 +166,26 @@ for (const repo of [
   buildNotylus(),
   buildDotfiles(),
   // Dépôts GitLab et Bitbucket (issues et tableaux de ces hébergeurs).
-  buildSmall(`${DEMO_ROOT}/kitsune-themes`, 'https://gitlab.com/MrBiggleux/kitsune-themes.git', 24),
-  buildSmall(`${DEMO_ROOT}/kitsune-docs`, 'https://bitbucket.org/mrbiggleux/kitsune-docs.git', 18),
+  mentionIssues(
+    buildSmall(
+      `${DEMO_ROOT}/kitsune-themes`,
+      'https://gitlab.com/MrBiggleux/kitsune-themes.git',
+      24,
+    ),
+    [6, 7, 8, 9, 10, 11, 12, 13, 14],
+    undefined,
+    3,
+  ),
+  mentionIssues(
+    buildSmall(
+      `${DEMO_ROOT}/kitsune-docs`,
+      'https://bitbucket.org/mrbiggleux/kitsune-docs.git',
+      18,
+    ),
+    [18, 19, 20, 21, 22, 23],
+    undefined,
+    3,
+  ),
 ])
   repos.set(repo.path, repo);
 let accounts: Account[] = initialAccounts();
@@ -400,6 +421,8 @@ const summaryOf = (c: DemoCommit): CommitSummary => ({
   author: { ...c.author },
   committer: { ...c.committer },
   summary: c.summary,
+  // Comme le moteur : mentions lues dans le message complet.
+  issues: issueMentions(c.message),
 });
 
 /* ── Copie de travail ──────────────────────────────────────────────────────── */
@@ -1954,6 +1977,36 @@ export const demoBackend: Backend = {
       workItemTypes: store.kinds,
       singleAssignee: store.singleAssignee,
     });
+  },
+  async issueTitles(path, numbers, accountId) {
+    await sleep(200 + Math.floor(runtimeRng() * 200));
+    const { store, hosted } = issueSession(path, accountId);
+    const wanted = new Set(numbers.slice(0, 50));
+    const titles: IssueTitle[] = store.issues
+      .filter((i) => wanted.has(i.number))
+      .map((i) => ({
+        number: i.number,
+        title: i.title,
+        state: i.state,
+        pullRequest: false,
+        url: i.url,
+        workItemType: i.workItemType ?? null,
+      }));
+    // GitHub : issues et pull requests partagent la même numérotation.
+    if (hosted.provider === 'github') {
+      const prs = pullRequestsFor(hosted);
+      for (const pr of [...prs, ...closedFrom(prs)])
+        if (wanted.has(pr.number) && !titles.some((t) => t.number === pr.number))
+          titles.push({
+            number: pr.number,
+            title: pr.title,
+            state: pr.state,
+            pullRequest: true,
+            url: pr.url,
+            workItemType: null,
+          });
+    }
+    return copy(titles);
   },
   async createIssue(path, issue, accountId) {
     await sleep(500);

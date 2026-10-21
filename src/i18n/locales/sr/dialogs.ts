@@ -257,6 +257,9 @@ export const dialogs: Messages['dialogs'] = {
     animationsDesc: 'Prelazi u interfejsu (isključeni i kada sistem smanjuje animacije).',
     relativeDates: 'Relativni datumi',
     relativeDatesDesc: '„pre 3 sata” umesto punog datuma.',
+    graphIssues: 'Kolona „Issues” u grafu',
+    graphIssuesDesc:
+      'Issues pomenuti u porukama commit-ova (#12, Fixes #34, AB#56…), sa naslovom i stanjem.',
     fileIcons: 'Ikone fajlova',
     fileIconsDesc: 'Obojena ikona prema tipu fajla u listama i stablu izmena.',
     sync: 'Sinhronizacija',

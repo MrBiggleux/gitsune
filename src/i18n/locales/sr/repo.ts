@@ -126,6 +126,7 @@ export const repo: Messages['repo'] = {
     colAuthor: 'Autor',
     colDate: 'Datum',
     colSha: 'SHA',
+    colIssues: 'Issues',
     search: 'Pretraga (poruka, autor, SHA)',
     previous: 'Prethodni ({shortcut})',
     next: 'Sledeći ({shortcut})',

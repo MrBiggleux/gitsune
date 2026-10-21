@@ -7,6 +7,7 @@ use git2::{BranchType, Oid, Repository, RepositoryState, StatusOptions};
 
 use crate::error::Result;
 use crate::hosted::parse_remote_url;
+use crate::mentions;
 use crate::types::{
     CommitPage, CommitSummary, HeadInfo, LogOptions, RefInfo, RefKind, RemoteInfo, RepoInfo,
     RepoState, Signature,
@@ -98,6 +99,7 @@ pub fn summary_of(commit: &git2::Commit<'_>) -> CommitSummary {
             .summary_bytes()
             .map(|s| String::from_utf8_lossy(s).into_owned())
             .unwrap_or_default(),
+        issues: mentions::mentions(&String::from_utf8_lossy(commit.message_bytes())),
     }
 }
 

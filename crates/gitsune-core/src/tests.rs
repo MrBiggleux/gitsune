@@ -1704,3 +1704,69 @@ fn historique_en_cache_suit_les_references() {
     assert_eq!(page.commits[0].summary, "un");
     assert!(!page.has_more);
 }
+
+fn mention(number: u64, repo: Option<&str>, kind: IssueMentionKind, closes: bool) -> IssueMention {
+    IssueMention {
+        number,
+        repo: repo.map(str::to_string),
+        kind,
+        closes,
+    }
+}
+
+#[test]
+fn mentions_d_issues_dans_un_message() {
+    use IssueMentionKind::*;
+    let found = mentions::mentions(
+        "fix(graph): voies compactes (#12)\n\nFixes #34, voir aussi MrBiggleux/gitsune#5 et GH-7.\n\
+         Closes: AB#1214\nRefs: https://github.com/contoso/web/issues/88#issuecomment-1\n\
+         https://gitlab.com/groupe/sous/depot/-/issues/9 https://dev.azure.com/o/p/_workitems/edit/77\n\
+         Fixes #12",
+    );
+    assert_eq!(
+        found,
+        vec![
+            mention(12, None, Hash, true),
+            mention(34, None, Hash, true),
+            mention(5, Some("MrBiggleux/gitsune"), Hash, false),
+            mention(7, None, Github, false),
+            mention(1214, None, Azure, true),
+            mention(88, Some("contoso/web"), Hash, false),
+            mention(9, Some("groupe/sous/depot"), Hash, false),
+            mention(77, None, Azure, false),
+        ]
+    );
+}
+
+#[test]
+fn faux_amis_des_mentions() {
+    for message in [
+        "couleur #fff et #12ab",
+        "entité &#169; et a#12",
+        "https://example.com/doc#12 et http://x.org/pull/3",
+        "identifiant #12345678",
+        "C# 12 et F#",
+        "#0",
+        "https://github.com/a/b/issues/notanumber",
+        "lien:/#4 et ://a/b#3",
+    ] {
+        assert_eq!(mentions::mentions(message), vec![], "{message}");
+    }
+    // Au début d'une ligne ou entre parenthèses.
+    assert_eq!(mentions::mentions("#3")[0].number, 3);
+    assert_eq!(mentions::mentions("(voir #4)")[0].number, 4);
+}
+
+#[test]
+fn le_journal_porte_les_mentions() {
+    let r = Repo::new();
+    r.commit("a.txt", "1", "feat: export (#3)\n\nCloses #8");
+    let log = all_log(r.p());
+    assert_eq!(
+        log[0].issues,
+        vec![
+            mention(3, None, IssueMentionKind::Hash, false),
+            mention(8, None, IssueMentionKind::Hash, true)
+        ]
+    );
+}

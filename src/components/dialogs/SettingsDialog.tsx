@@ -305,6 +305,12 @@ function Appearance() {
       <Setting title={t('dialogs.settings.fileIcons')} desc={t('dialogs.settings.fileIconsDesc')}>
         <Switch on={s.fileIcons} onChange={(fileIcons) => s.set({ fileIcons })} />
       </Setting>
+      <Setting
+        title={t('dialogs.settings.graphIssues')}
+        desc={t('dialogs.settings.graphIssuesDesc')}
+      >
+        <Switch on={s.graphIssues} onChange={(graphIssues) => s.set({ graphIssues })} />
+      </Setting>
       <h3>{t('labels.title')}</h3>
       <LabelSettings />
     </div>
