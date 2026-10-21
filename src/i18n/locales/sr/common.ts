@@ -65,5 +65,14 @@ export const common: Messages['common'] = {
     done: 'Gotovo',
     failed: '{title}: neuspeh',
   },
+  themes: {
+    'gitsune-dark': 'Gitsune tamna',
+    'solarized-dark': 'Solarized tamna',
+    'github-dark': 'GitHub tamna',
+    'gitsune-light': 'Gitsune svetla',
+    'intellij-light': 'IntelliJ svetla',
+    'github-light': 'GitHub svetla',
+    'solarized-light': 'Solarized svetla',
+  },
   language: 'Jezik',
 };

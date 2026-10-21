@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { Flag, GitBranch, GitMerge, Play, Workflow } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import type { FlowConfig, FlowKind } from '../../lib/types';
 import { useRepo, useRepos } from '../../store/repos';
@@ -9,37 +10,13 @@ import { Empty, Field, Modal, Segmented, Spinner } from '../ui';
 import type { DialogProps } from './Dialogs';
 import { refNameError } from './refName';
 
-const KINDS: { kind: FlowKind; label: string; from: 'develop' | 'master'; desc: string }[] = [
-  {
-    kind: 'feature',
-    label: 'Feature',
-    from: 'develop',
-    desc: 'Nouvelle fonctionnalité, fusionnée dans develop.',
-  },
-  {
-    kind: 'bugfix',
-    label: 'Bugfix',
-    from: 'develop',
-    desc: 'Correction pour la prochaine version, dans develop.',
-  },
-  {
-    kind: 'release',
-    label: 'Release',
-    from: 'develop',
-    desc: 'Préparation d’une version : fusionnée dans la production et develop, avec un tag.',
-  },
-  {
-    kind: 'hotfix',
-    label: 'Hotfix',
-    from: 'master',
-    desc: 'Correctif urgent de la production : fusionné dans la production et develop, avec un tag.',
-  },
-  {
-    kind: 'support',
-    label: 'Support',
-    from: 'master',
-    desc: 'Maintenance d’une ancienne version, à partir de la production.',
-  },
+/** Types de branches Git Flow et branche de départ (libellés : `dialogs.flow.kinds.*`). */
+const KINDS: { kind: FlowKind; from: 'develop' | 'master' }[] = [
+  { kind: 'feature', from: 'develop' },
+  { kind: 'bugfix', from: 'develop' },
+  { kind: 'release', from: 'develop' },
+  { kind: 'hotfix', from: 'master' },
+  { kind: 'support', from: 'master' },
 ];
 
 const DEFAULT_CONFIG: FlowConfig = {
@@ -59,6 +36,7 @@ const DEFAULT_CONFIG: FlowConfig = {
 type Tab = 'start' | 'finish';
 
 export function FlowDialog({ dialog, open, onClose }: DialogProps<'flow'>) {
+  const t = useT();
   const [config, setConfig] = useState<FlowConfig | null>(null);
 
   useEffect(() => {
@@ -69,14 +47,14 @@ export function FlowDialog({ dialog, open, onClose }: DialogProps<'flow'>) {
     <Modal
       open={open}
       onClose={onClose}
-      title="Git Flow"
+      title={t('dialogs.flow.title')}
       icon={<Workflow size={18} />}
       width={580}
       className="flow-dialog"
     >
       {!config ? (
         <div className="list-placeholder">
-          <Spinner size={16} /> Lecture de la configuration…
+          <Spinner size={16} /> {t('dialogs.flow.reading')}
         </div>
       ) : config.enabled ? (
         <FlowActions path={dialog.path} config={config} start={dialog.start} onClose={onClose} />
@@ -96,6 +74,7 @@ function FlowInit({
   initial: FlowConfig;
   onDone: (config: FlowConfig) => void;
 }) {
+  const t = useT();
   const refs = useRepo(path)?.refs ?? [];
   // Branche de production : main ou master, selon ce qui existe.
   const hasMain = refs.some((r) => r.kind === 'local' && r.shorthand === 'main');
@@ -113,29 +92,28 @@ function FlowInit({
     <div className="flow-init">
       <div className="flow-explain">
         <GitBranch size={18} />
-        <p>
-          Git Flow organise le travail en deux branches permanentes — la <strong>production</strong>{' '}
-          et <strong>develop</strong> — et des branches temporaires (features, releases, hotfixes)
-          créées et fusionnées pour vous. Configuration compatible avec <code>git flow</code> (AVH).
-        </p>
+        <p>{t('dialogs.flow.explain')}</p>
       </div>
       <div className="form-grid">
-        <Field label="Branche de production">
+        <Field label={t('dialogs.flow.master')}>
           <input
             className="input mono"
             value={config.master}
             onChange={(e) => setConfig({ ...config, master: e.target.value })}
           />
         </Field>
-        <Field label="Branche de développement" help="Créée depuis la production si absente">
+        <Field label={t('dialogs.flow.develop')} help={t('dialogs.flow.developHelp')}>
           <input
             className="input mono"
             value={config.develop}
             onChange={(e) => setConfig({ ...config, develop: e.target.value })}
           />
         </Field>
-        {KINDS.map(({ kind, label }) => (
-          <Field key={kind} label={`Préfixe ${label}`}>
+        {KINDS.map(({ kind }) => (
+          <Field
+            key={kind}
+            label={t('dialogs.flow.prefix', { kind: t(`dialogs.flow.kinds.${kind}`) })}
+          >
             <input
               className="input mono"
               value={config.prefixes[kind]}
@@ -143,7 +121,7 @@ function FlowInit({
             />
           </Field>
         ))}
-        <Field label="Préfixe des tags de version" help="Ex. v → v1.2.0">
+        <Field label={t('dialogs.flow.versionTag')} help={t('dialogs.flow.versionTagHelp')}>
           <input
             className="input mono"
             value={config.versionTag}
@@ -159,20 +137,20 @@ function FlowInit({
           disabled={busy || !!refNameError(config.master) || !!refNameError(config.develop)}
           onClick={async () => {
             setBusy(true);
-            const result = await attempt('Initialisation de Git Flow impossible', () =>
+            const result = await attempt(t('dialogs.flow.initFailed'), () =>
               backend.flowInit(path, { ...config, enabled: true }),
             );
             setBusy(false);
             await useRepos.getState().refresh(path);
             void useRepos.getState().refreshExtras(path);
             if (result) {
-              notify.success('Git Flow activé');
+              notify.success(t('dialogs.flow.enabled'));
               onDone(result);
             }
           }}
         >
           {busy ? <Spinner size={13} /> : <Workflow size={15} />}
-          Activer Git Flow
+          {t('dialogs.flow.enable')}
         </button>
       </div>
     </div>
@@ -190,6 +168,7 @@ function FlowActions({
   start?: FlowKind;
   onClose: () => void;
 }) {
+  const t = useT();
   const refs = useRepo(path)?.refs ?? [];
   const flowBranches = refs.filter(
     (r) =>
@@ -206,6 +185,8 @@ function FlowActions({
   const [keepBranch, setKeepBranch] = useState(false);
 
   const info = KINDS.find((k) => k.kind === kind)!;
+  const kindLabel = (k: FlowKind) => t(`dialogs.flow.kinds.${k}`);
+  const base = info.from === 'develop' ? config.develop : config.master;
   const fullName = `${config.prefixes[kind]}${name}`;
   const error = name ? refNameError(fullName) : null;
   const exists = refs.some((r) => r.kind === 'local' && r.shorthand === fullName);
@@ -217,9 +198,9 @@ function FlowActions({
     <div className="flow-actions">
       <div className="flow-branches-line">
         <span className="ref-pill">{config.master}</span>
-        <span className="faint">production</span>
+        <span className="faint">{t('dialogs.flow.production')}</span>
         <span className="ref-pill">{config.develop}</span>
-        <span className="faint">développement</span>
+        <span className="faint">{t('dialogs.flow.development')}</span>
         <span className="grow" />
         <Segmented<Tab>
           value={tab}
@@ -229,7 +210,7 @@ function FlowActions({
               value: 'start',
               label: (
                 <>
-                  <Play size={12} /> Démarrer
+                  <Play size={12} /> {t('dialogs.flow.start')}
                 </>
               ),
             },
@@ -237,7 +218,7 @@ function FlowActions({
               value: 'finish',
               label: (
                 <>
-                  <Flag size={12} /> Terminer ({flowBranches.length})
+                  <Flag size={12} /> {t('dialogs.flow.finish', { count: flowBranches.length })}
                 </>
               ),
             },
@@ -251,14 +232,14 @@ function FlowActions({
             e.preventDefault();
             if (!name || error || exists) return;
             onClose();
-            const branch = await attempt('Démarrage impossible', () =>
+            const branch = await attempt(t('dialogs.flow.startFailed'), () =>
               backend.flowStart(path, kind, name),
             );
             await useRepos.getState().refresh(path);
             if (branch)
               notify.success(
-                `Branche ${branch} créée`,
-                `depuis ${info.from === 'develop' ? config.develop : config.master}`,
+                t('dialogs.flow.created', { branch }),
+                t('dialogs.flow.createdFrom', { base }),
               );
           }}
         >
@@ -273,18 +254,22 @@ function FlowActions({
                 {kind === k.kind && (
                   <motion.span layoutId="flow-kind-pill" className="flow-kind-pill" />
                 )}
-                <span>{k.label}</span>
+                <span>{kindLabel(k.kind)}</span>
               </button>
             ))}
           </div>
-          <p className="muted flow-desc">{info.desc}</p>
+          <p className="muted flow-desc">{t(`dialogs.flow.desc.${kind}`)}</p>
           <Field
-            label="Nom"
+            label={t('dialogs.flow.name')}
             help={
-              error ??
-              (exists
-                ? 'Cette branche existe déjà'
-                : `Branche ${fullName || config.prefixes[kind] + '…'} depuis ${info.from === 'develop' ? config.develop : config.master}`)
+              error
+                ? t(error)
+                : exists
+                  ? t('dialogs.flow.exists')
+                  : t('dialogs.flow.nameHelp', {
+                      branch: fullName || `${config.prefixes[kind]}…`,
+                      base,
+                    })
             }
           >
             <div className="prefixed-input">
@@ -294,7 +279,11 @@ function FlowActions({
                 className={`input mono${error || exists ? ' invalid' : ''}`}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={kind === 'release' || kind === 'hotfix' ? '1.4.0' : 'connexion-oauth'}
+                placeholder={
+                  kind === 'release' || kind === 'hotfix'
+                    ? '1.4.0'
+                    : t('dialogs.flow.namePlaceholder')
+                }
                 spellCheck={false}
               />
             </div>
@@ -303,12 +292,12 @@ function FlowActions({
             <span className="grow" />
             <button type="submit" className="btn primary" disabled={!name || !!error || exists}>
               <Play size={14} />
-              Démarrer {info.label.toLowerCase()}
+              {t('dialogs.flow.startKind', { kind: kindLabel(kind) })}
             </button>
           </div>
         </form>
       ) : flowBranches.length === 0 ? (
-        <Empty icon={<GitBranch size={26} />} title="Aucune branche Git Flow en cours" />
+        <Empty icon={<GitBranch size={26} />} title={t('dialogs.flow.noBranches')} />
       ) : (
         <div className="flow-finish">
           {flowBranches.map((b) => {
@@ -316,7 +305,7 @@ function FlowActions({
             const tagged = k === 'release' || k === 'hotfix';
             const selected = finishing === b.shorthand;
             const into = tagged
-              ? `${config.master} et ${config.develop}`
+              ? t('dialogs.flow.intoBoth', { master: config.master, develop: config.develop })
               : k === 'support'
                 ? '—'
                 : config.develop;
@@ -330,9 +319,9 @@ function FlowActions({
                     setTagMessage('');
                   }}
                 >
-                  <span className="badge">{KINDS.find((x) => x.kind === k)!.label}</span>
+                  <span className="badge">{kindLabel(k)}</span>
                   <span className="mono ellipsis grow">{b.shorthand}</span>
-                  {b.isHead && <span className="badge accent">actuelle</span>}
+                  {b.isHead && <span className="badge accent">{t('dialogs.flow.current')}</span>}
                   <span className="faint">→ {into}</span>
                 </button>
                 {selected && k !== 'support' && (
@@ -343,14 +332,18 @@ function FlowActions({
                   >
                     {tagged && (
                       <Field
-                        label="Message du tag"
-                        help={`Tag ${config.versionTag}${b.shorthand.slice(config.prefixes[k].length)} ; vide : pas de tag`}
+                        label={t('dialogs.flow.tagMessage')}
+                        help={t('dialogs.flow.tagHelp', {
+                          tag: `${config.versionTag}${b.shorthand.slice(config.prefixes[k].length)}`,
+                        })}
                       >
                         <input
                           className="input"
                           value={tagMessage}
                           onChange={(e) => setTagMessage(e.target.value)}
-                          placeholder={`Version ${b.shorthand.slice(config.prefixes[k].length)}`}
+                          placeholder={t('dialogs.flow.tagPlaceholder', {
+                            version: b.shorthand.slice(config.prefixes[k].length),
+                          })}
                         />
                       </Field>
                     )}
@@ -360,7 +353,7 @@ function FlowActions({
                         checked={keepBranch}
                         onChange={(e) => setKeepBranch(e.target.checked)}
                       />
-                      Garder la branche après la fusion
+                      {t('dialogs.flow.keepBranch')}
                     </label>
                     <div className="form-actions">
                       <span className="grow" />
@@ -370,7 +363,7 @@ function FlowActions({
                         onClick={async () => {
                           onClose();
                           const name = b.shorthand.slice(config.prefixes[k].length);
-                          const result = await attempt('Fin de branche impossible', () =>
+                          const result = await attempt(t('dialogs.flow.finishFailed'), () =>
                             backend.flowFinish(path, k, name, {
                               tagMessage: tagged ? tagMessage.trim() || undefined : undefined,
                               keepBranch,
@@ -378,15 +371,18 @@ function FlowActions({
                           );
                           await useRepos.getState().refresh(path);
                           if (result === 'conflicts') {
-                            notify.error(`${b.shorthand} : conflits à résoudre`);
+                            notify.error(t('dialogs.flow.conflicts', { branch: b.shorthand }));
                             useRepos.getState().setView(path, { kind: 'conflicts', file: null });
                           } else if (result) {
-                            notify.success(`${b.shorthand} terminée`, `fusionnée dans ${into}`);
+                            notify.success(
+                              t('dialogs.flow.finished', { branch: b.shorthand }),
+                              t('dialogs.flow.mergedInto', { into }),
+                            );
                           }
                         }}
                       >
                         <GitMerge size={14} />
-                        Terminer et fusionner
+                        {t('dialogs.flow.finishAndMerge')}
                       </button>
                     </div>
                   </motion.div>

@@ -45,7 +45,8 @@ export const common = {
     generic: 'Autre (Git)',
   },
   tokenHelp: {
-    github: 'Jeton d’accès personnel (fine-grained ou classique) avec les droits « repo » et « read:org ».',
+    github:
+      'Jeton d’accès personnel (fine-grained ou classique) avec les droits « repo » et « read:org ».',
     azure: 'Personal Access Token avec les droits Code (Read & Write).',
     gitlab: 'Jeton d’accès personnel avec les droits « api » et « write_repository ».',
     bitbucket: 'Mot de passe d’application (App password) avec les droits Repositories.',
@@ -59,6 +60,15 @@ export const common = {
     pushing: 'Envoi des objets…',
     done: 'Terminé',
     failed: '{title} : échec',
+  },
+  themes: {
+    'gitsune-dark': 'Gitsune sombre',
+    'solarized-dark': 'Solarized sombre',
+    'github-dark': 'GitHub sombre',
+    'gitsune-light': 'Gitsune clair',
+    'intellij-light': 'IntelliJ clair',
+    'github-light': 'GitHub clair',
+    'solarized-light': 'Solarized clair',
   },
   language: 'Langue',
 };

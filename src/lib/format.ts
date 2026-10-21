@@ -1,14 +1,31 @@
+import { currentLocale, t } from '../i18n';
 import type { ChangeStatus, UnixTime } from './types';
 
-const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
-const dateFmt = new Intl.DateTimeFormat('fr', { dateStyle: 'medium', timeStyle: 'short' });
-const dayFmt = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'short', year: 'numeric' });
+// Formats de date selon la langue de l'interface, gardés en cache par locale.
+const formats = new Map<
+  string,
+  { rtf: Intl.RelativeTimeFormat; date: Intl.DateTimeFormat; day: Intl.DateTimeFormat }
+>();
+function fmt() {
+  const locale = currentLocale();
+  let f = formats.get(locale);
+  if (!f) {
+    f = {
+      rtf: new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }),
+      date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+      day: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }),
+    };
+    formats.set(locale, f);
+  }
+  return f;
+}
 
-/** « il y a 3 heures », « hier »… */
+/** « il y a 3 heures », « hier »… dans la langue de l'interface. */
 export function relativeTime(time: UnixTime, now = Date.now()) {
+  const { rtf } = fmt();
   const seconds = Math.round(time - now / 1000);
   const abs = Math.abs(seconds);
-  if (abs < 45) return 'à l’instant';
+  if (abs < 45) return t('common.justNow');
   if (abs < 3600) return rtf.format(Math.round(seconds / 60), 'minute');
   if (abs < 86400) return rtf.format(Math.round(seconds / 3600), 'hour');
   if (abs < 86400 * 30) return rtf.format(Math.round(seconds / 86400), 'day');
@@ -16,8 +33,8 @@ export function relativeTime(time: UnixTime, now = Date.now()) {
   return rtf.format(Math.round(seconds / (86400 * 365)), 'year');
 }
 
-export const absoluteTime = (time: UnixTime) => dateFmt.format(new Date(time * 1000));
-export const shortDate = (time: UnixTime) => dayFmt.format(new Date(time * 1000));
+export const absoluteTime = (time: UnixTime) => fmt().date.format(new Date(time * 1000));
+export const shortDate = (time: UnixTime) => fmt().day.format(new Date(time * 1000));
 
 export const formatTime = (time: UnixTime, relative: boolean) =>
   relative ? relativeTime(time) : absoluteTime(time);
@@ -52,16 +69,8 @@ export const STATUS_LETTER: Record<ChangeStatus, string> = {
   conflicted: '!',
 };
 
-export const STATUS_LABEL: Record<ChangeStatus, string> = {
-  added: 'Ajouté',
-  modified: 'Modifié',
-  deleted: 'Supprimé',
-  renamed: 'Renommé',
-  copied: 'Copié',
-  typechange: 'Type modifié',
-  untracked: 'Non suivi',
-  conflicted: 'En conflit',
-};
+/** Libellé d'un statut de fichier, dans la langue de l'interface. */
+export const statusLabel = (status: ChangeStatus) => t(`common.status.${status}`);
 
 /** Sépare un chemin en dossier et nom de fichier. */
 export function splitPath(path: string) {
@@ -71,5 +80,15 @@ export function splitPath(path: string) {
     : { dir: path.slice(0, index + 1), file: path.slice(index + 1) };
 }
 
-export const plural = (n: number, one: string, many = `${one}s`) =>
-  `${n.toLocaleString('fr')} ${n > 1 ? many : one}`;
+/** Taille lisible (o, Ko, Mo… selon la langue). */
+export function formatBytes(bytes: number) {
+  const units = t('common.bytes').split(',');
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  const digits = unit === 0 ? 0 : value < 10 ? 1 : 0;
+  return `${value.toLocaleString(currentLocale(), { maximumFractionDigits: digits })} ${units[unit]}`;
+}

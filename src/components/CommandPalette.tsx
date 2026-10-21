@@ -12,6 +12,7 @@ import {
   GitPullRequest,
   HardDrive,
   House,
+  Languages,
   Moon,
   RefreshCw,
   Search,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeKind } from '../hooks/useTheme';
+import { LANGUAGES, languageInfo, useT, type MessageKey } from '../i18n';
 import { git } from '../lib/actions';
 import { openRepo, openRepoFolder } from '../lib/open';
 import type { RefInfo } from '../lib/types';
@@ -33,9 +35,11 @@ import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { Kbd } from './ui';
 
+type Section = 'actions' | 'branches' | 'tabs' | 'recent';
+
 interface Command {
   id: string;
-  section: string;
+  section: Section;
   label: string;
   hint?: string;
   icon: ReactNode;
@@ -87,6 +91,7 @@ export function CommandPalette() {
 }
 
 function Palette({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -100,7 +105,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       return commands.filter((c) => {
         const n = (bySection.get(c.section) ?? 0) + 1;
         bySection.set(c.section, n);
-        return c.section === 'Actions' || n <= 6;
+        return c.section === 'actions' || n <= 6;
       });
     }
     return commands
@@ -148,7 +153,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       <motion.div
         className="palette"
         role="dialog"
-        aria-label="Palette de commandes"
+        aria-label={t('dialogs.palette.label')}
         initial={{ opacity: 0, y: -12, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -8, scale: 0.98 }}
@@ -164,20 +169,26 @@ function Palette({ onClose }: { onClose: () => void }) {
               setIndex(0);
             }}
             onKeyDown={onKey}
-            placeholder="Action, branche, dépôt…"
+            placeholder={t('dialogs.palette.placeholder')}
             spellCheck={false}
           />
-          <Kbd>Échap</Kbd>
+          <Kbd>{t('dialogs.palette.escape')}</Kbd>
         </div>
         <div className="palette-list" ref={listRef} role="listbox">
-          {results.length === 0 && <div className="palette-empty">Aucun résultat</div>}
+          {results.length === 0 && (
+            <div className="palette-empty">{t('dialogs.palette.empty')}</div>
+          )}
           {results.map((c, i) => {
             // Titre de section au changement de section ; avec une requête, les résultats sont
             // triés par pertinence : pas de titres.
             const showHeader = !query.trim() && c.section !== results[i - 1]?.section;
             return (
               <div key={c.id}>
-                {showHeader && <div className="palette-section">{c.section}</div>}
+                {showHeader && (
+                  <div className="palette-section">
+                    {t(`dialogs.palette.sections.${c.section}`)}
+                  </div>
+                )}
                 <button
                   type="button"
                   role="option"
@@ -206,10 +217,10 @@ function Palette({ onClose }: { onClose: () => void }) {
         </div>
         <div className="palette-footer faint">
           <span>
-            <Kbd>↑</Kbd> <Kbd>↓</Kbd> naviguer
+            <Kbd>↑</Kbd> <Kbd>↓</Kbd> {t('dialogs.palette.navigate')}
           </span>
           <span>
-            <Kbd>Entrée</Kbd> valider
+            <Kbd>{t('dialogs.palette.enter')}</Kbd> {t('dialogs.palette.validate')}
           </span>
         </div>
       </motion.div>
@@ -224,6 +235,8 @@ function useCommands(close: () => void): Command[] {
   const repo = useRepos((s) => (activePath ? s.repos[activePath] : undefined));
   const recent = useRecent((s) => s.repos);
   const kind = useThemeKind();
+  const t = useT();
+  const language = useSettings((s) => s.language);
 
   return useMemo(() => {
     const ui = useUi.getState();
@@ -232,34 +245,36 @@ function useCommands(close: () => void): Command[] {
       fn();
     };
     const list: Command[] = [];
-    const add = (c: Omit<Command, 'section'>, section = 'Actions') => list.push({ ...c, section });
+    const add = (c: Omit<Command, 'section'>, section: Section = 'actions') =>
+      list.push({ ...c, section });
+    const label = (key: MessageKey) => t(key);
 
     if (activePath && repo?.info) {
       const p = activePath;
       const head = repo.info.head;
       add({
         id: 'fetch',
-        label: 'Récupérer (fetch)',
+        label: label('dialogs.palette.fetch'),
         icon: <RefreshCw size={15} />,
         run: act(() => void git.fetch(p)),
       });
       add({
         id: 'pull',
-        label: 'Tirer (pull)',
+        label: label('dialogs.palette.pull'),
         hint: head.upstream ?? undefined,
         icon: <ArrowDownToLine size={15} />,
         run: act(() => void git.pull(p)),
       });
       add({
         id: 'push',
-        label: 'Pousser (push)',
+        label: label('dialogs.palette.push'),
         hint: head.branch ?? undefined,
         icon: <ArrowUpFromLine size={15} />,
         run: act(() => void git.push(p)),
       });
       add({
         id: 'branch',
-        label: 'Nouvelle branche…',
+        label: label('dialogs.palette.branch'),
         icon: <GitBranchPlus size={15} />,
         run: act(() =>
           ui.open({
@@ -272,33 +287,33 @@ function useCommands(close: () => void): Command[] {
       });
       add({
         id: 'stash',
-        label: 'Remiser les modifications…',
+        label: label('dialogs.palette.stash'),
         icon: <Archive size={15} />,
         run: act(() => ui.open({ kind: 'stash', path: p })),
       });
       if (head.commit) {
         add({
           id: 'tag',
-          label: 'Nouveau tag…',
+          label: label('dialogs.palette.tag'),
           icon: <Tag size={15} />,
           run: act(() => ui.open({ kind: 'tag', path: p, target: head.commit! })),
         });
       }
       add({
         id: 'flow',
-        label: 'Git Flow…',
+        label: label('dialogs.palette.flow'),
         icon: <Workflow size={15} />,
         run: act(() => ui.open({ kind: 'flow', path: p })),
       });
       add({
         id: 'lfs',
-        label: 'Git LFS…',
+        label: label('dialogs.palette.lfs'),
         icon: <HardDrive size={15} />,
         run: act(() => ui.open({ kind: 'lfs', path: p })),
       });
       add({
         id: 'prs',
-        label: 'Pull requests',
+        label: label('dialogs.palette.prs'),
         icon: <GitPullRequest size={15} />,
         run: act(() => useRepos.getState().setView(p, { kind: 'prs' })),
       });
@@ -306,61 +321,77 @@ function useCommands(close: () => void): Command[] {
 
     add({
       id: 'open',
-      label: 'Ouvrir un dépôt…',
+      label: label('dialogs.palette.open'),
       icon: <FolderOpen size={15} />,
-      shortcut: 'Ctrl+O',
+      shortcut: label('dialogs.palette.shortcutOpen'),
       run: act(() => void openRepoFolder()),
     });
     add({
       id: 'clone',
-      label: 'Cloner un dépôt…',
+      label: label('dialogs.palette.clone'),
       icon: <Download size={15} />,
-      shortcut: 'Ctrl+Maj+O',
+      shortcut: label('dialogs.palette.shortcutClone'),
       run: act(() => ui.open({ kind: 'clone' })),
     });
     add({
       id: 'init',
-      label: 'Créer un dépôt…',
+      label: label('dialogs.palette.init'),
       icon: <FolderPlus size={15} />,
       run: act(() => ui.open({ kind: 'init' })),
     });
     add({
       id: 'accounts',
-      label: 'Comptes et clés SSH',
+      label: label('dialogs.palette.accounts'),
       icon: <UserRound size={15} />,
       run: act(() => ui.open({ kind: 'accounts' })),
     });
     add({
       id: 'settings',
-      label: 'Réglages',
+      label: label('dialogs.palette.settings'),
       icon: <Settings size={15} />,
-      shortcut: 'Ctrl+,',
+      shortcut: label('dialogs.palette.shortcutSettings'),
       run: act(() => ui.open({ kind: 'settings' })),
     });
     add({
       id: 'home',
-      label: 'Accueil',
+      label: label('dialogs.palette.home'),
       icon: <House size={15} />,
-      shortcut: 'Ctrl+Maj+H',
+      shortcut: label('dialogs.palette.shortcutHome'),
       run: act(() => useTabs.getState().activate(null)),
     });
     add({
       id: 'theme',
-      label: kind === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre',
+      label: label(kind === 'dark' ? 'dialogs.palette.lightTheme' : 'dialogs.palette.darkTheme'),
       icon: kind === 'dark' ? <Sun size={15} /> : <Moon size={15} />,
       run: act(() => useSettings.getState().set({ theme: kind === 'dark' ? 'light' : 'dark' })),
+    });
+    // Langue suivante, en boucle (le nom est affiché dans sa propre langue).
+    const next =
+      LANGUAGES[(LANGUAGES.findIndex((l) => l.code === language) + 1) % LANGUAGES.length];
+    add({
+      id: 'language',
+      label: t('dialogs.palette.language', { language: next.name }),
+      hint: languageInfo(language).name,
+      icon: <Languages size={15} />,
+      run: act(() => useSettings.getState().set({ language: next.code })),
     });
 
     if (activePath && repo) {
       const branches = repo.refs.filter((r) => r.kind !== 'tag');
-      const label = (r: RefInfo) =>
-        r.kind === 'remote' ? 'distante' : r.isHead ? 'actuelle' : 'locale';
+      const refKind = (r: RefInfo) =>
+        t(
+          r.kind === 'remote'
+            ? 'dialogs.palette.remote'
+            : r.isHead
+              ? 'dialogs.palette.current'
+              : 'dialogs.palette.local',
+        );
       for (const r of branches) {
         list.push({
           id: `ref-${r.name}`,
-          section: 'Branches',
+          section: 'branches',
           label: r.shorthand,
-          hint: label(r),
+          hint: refKind(r),
           icon: <GitBranch size={15} />,
           run: act(() => void git.checkoutRef(activePath, r)),
         });
@@ -370,7 +401,7 @@ function useCommands(close: () => void): Command[] {
     for (const t of tabs) {
       list.push({
         id: `tab-${t.id}`,
-        section: 'Onglets ouverts',
+        section: 'tabs',
         label: repoName(t.path),
         hint: t.path,
         icon: <FolderGit2 size={15} />,
@@ -382,7 +413,7 @@ function useCommands(close: () => void): Command[] {
       if (tabs.some((t) => t.path === r.path)) continue;
       list.push({
         id: `recent-${r.path}`,
-        section: 'Dépôts récents',
+        section: 'recent',
         label: r.name,
         hint: r.path,
         icon: <FolderGit2 size={15} />,
@@ -390,5 +421,5 @@ function useCommands(close: () => void): Command[] {
       });
     }
     return list;
-  }, [activePath, repo, recent, tabs, kind, close]);
+  }, [activePath, repo, recent, tabs, kind, close, t, language]);
 }

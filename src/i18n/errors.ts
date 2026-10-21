@@ -16,9 +16,9 @@ export function describeError(error: unknown, t: Translate): string {
     const key = `errors.${error.code}` as MessageKey;
     const message = t(key, { subject: error.subject ?? '' });
     const known = message !== key;
-    const text = known ? message : t('errors.unknown' as MessageKey);
+    const text = known ? message : t('errors.unknown');
     if (!error.detail || error.detail === text) return text;
-    return t('errors.withDetail' as MessageKey, { message: text, detail: error.detail });
+    return t('errors.withDetail', { message: text, detail: error.detail });
   }
   if (error instanceof Error) return error.message;
   return String(error);

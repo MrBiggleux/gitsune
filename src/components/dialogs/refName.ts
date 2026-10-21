@@ -1,24 +1,23 @@
+import type { MessageKey } from '../../i18n';
+
 /**
- * Validation simple d'un nom de référence Git (`git check-ref-format`) : renvoie l'erreur,
- * ou `null` si le nom convient.
+ * Validation simple d'un nom de référence Git (`git check-ref-format`) : renvoie la clé de
+ * traduction de l'erreur, ou `null` si le nom convient.
  */
-export function refNameError(name: string): string | null {
-  if (!name.trim()) return 'Nom requis';
-  if (/\s/.test(name)) return 'Pas d’espace dans un nom de branche';
+export function refNameError(name: string): MessageKey | null {
+  if (!name.trim()) return 'dialogs.refName.required';
+  if (/\s/.test(name)) return 'dialogs.refName.noSpace';
   if (/[~^:?*[\\]/.test(name) || [...name].some((c) => c.charCodeAt(0) < 32 || c === '\x7f')) {
-    return 'Caractères interdits : ~ ^ : ? * [ \\';
+    return 'dialogs.refName.forbidden';
   }
-  if (name.includes('..')) return 'Pas de « .. »';
-  if (name.includes('@{')) return 'Pas de « @{ »';
-  if (name === '@') return '« @ » seul est réservé';
-  if (name.startsWith('-')) return 'Ne doit pas commencer par « - »';
+  if (name.includes('..')) return 'dialogs.refName.doubleDot';
+  if (name.includes('@{')) return 'dialogs.refName.atBrace';
+  if (name === '@') return 'dialogs.refName.atAlone';
+  if (name.startsWith('-')) return 'dialogs.refName.leadingDash';
   if (name.startsWith('/') || name.endsWith('/') || name.includes('//')) {
-    return 'Barres obliques mal placées';
+    return 'dialogs.refName.slashes';
   }
-  if (name.endsWith('.') || name.endsWith('.lock'))
-    return 'Ne doit pas finir par « . » ou « .lock »';
-  if (name.split('/').some((part) => part.startsWith('.'))) {
-    return 'Aucun segment ne doit commencer par « . »';
-  }
+  if (name.endsWith('.') || name.endsWith('.lock')) return 'dialogs.refName.badEnd';
+  if (name.split('/').some((part) => part.startsWith('.'))) return 'dialogs.refName.dotSegment';
   return null;
 }

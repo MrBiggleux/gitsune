@@ -13,6 +13,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { useRepo, useRepos } from '../../store/repos';
@@ -33,6 +34,7 @@ export function Toolbar({
   leading?: ReactNode;
   trailing?: ReactNode;
 }) {
+  const t = useT();
   const repo = useRepo(path);
   const open = useUi((s) => s.open);
   const pullRebase = useSettings((s) => s.pullRebase);
@@ -52,11 +54,11 @@ export function Toolbar({
         <button
           type="button"
           className="toolbar-branch"
-          title="Changer de branche"
+          title={t('repo.toolbar.switchBranch')}
           onClick={(e) => {
             const locals = repo.refs.filter((r) => r.kind === 'local');
             openMenuBelow(e.currentTarget, [
-              '#Branches locales',
+              `#${t('repo.toolbar.localBranches')}` as const,
               ...locals.slice(0, 18).map((r) => ({
                 label: r.shorthand,
                 icon: r.isHead ? (
@@ -65,12 +67,12 @@ export function Toolbar({
                 onClick: () => void git.checkoutRef(path, r),
               })),
               locals.length > 18 && {
-                label: 'Toutes les branches… (Ctrl+K)',
+                label: t('repo.toolbar.allBranches'),
                 onClick: () => useUi.getState().setPalette(true),
               },
               '-',
               {
-                label: 'Nouvelle branche…',
+                label: t('repo.toolbar.newBranchEllipsis'),
                 icon: <GitBranchPlus size={15} />,
                 onClick: () =>
                   open({
@@ -83,7 +85,10 @@ export function Toolbar({
             ]);
           }}
         >
-          {head.branch ?? (head.commit ? `détachée @ ${head.commit.slice(0, 7)}` : 'aucun commit')}
+          {head.branch ??
+            (head.commit
+              ? t('repo.toolbar.detached', { id: head.commit.slice(0, 7) })
+              : t('repo.toolbar.noCommit'))}
           <ChevronDown size={13} />
         </button>
       </div>
@@ -91,26 +96,26 @@ export function Toolbar({
       <div className="toolbar-actions">
         <ToolButton
           icon={<RefreshCw size={17} />}
-          label="Récupérer"
-          title="Récupérer tous les remotes (fetch --prune)"
+          label={t('repo.toolbar.fetch')}
+          title={t('repo.toolbar.fetchTitle')}
           disabled={!hasRemote}
           onClick={() => void git.fetch(path)}
         />
         <ToolButton
           icon={<ArrowDownToLine size={17} />}
-          label="Tirer"
-          title={pullRebase ? 'Tirer (rebase)' : 'Tirer (fusion)'}
+          label={t('repo.toolbar.pull')}
+          title={t(pullRebase ? 'repo.toolbar.pullRebase' : 'repo.toolbar.pullMerge')}
           count={head.behind}
           disabled={!hasRemote || !head.upstream}
           onClick={() => void git.pull(path)}
           menu={(el) =>
             openMenuBelow(el, [
-              { label: 'Tirer (fusion)', onClick: () => void git.pull(path, false) },
-              { label: 'Tirer (rebase)', onClick: () => void git.pull(path, true) },
+              { label: t('repo.toolbar.pullMerge'), onClick: () => void git.pull(path, false) },
+              { label: t('repo.toolbar.pullRebase'), onClick: () => void git.pull(path, true) },
               '-',
-              { label: 'Récupérer tous les remotes', onClick: () => void git.fetch(path) },
+              { label: t('repo.toolbar.fetchAll'), onClick: () => void git.fetch(path) },
               {
-                label: `Par défaut : ${pullRebase ? 'rebase' : 'fusion'} (changer)`,
+                label: t(pullRebase ? 'repo.toolbar.defaultRebase' : 'repo.toolbar.defaultMerge'),
                 onClick: () => useSettings.getState().set({ pullRebase: !pullRebase }),
               },
             ])
@@ -118,20 +123,20 @@ export function Toolbar({
         />
         <ToolButton
           icon={<ArrowUpFromLine size={17} />}
-          label="Pousser"
+          label={t('repo.toolbar.push')}
           count={head.ahead}
           disabled={!hasRemote || !head.branch}
           onClick={() => void git.push(path)}
           menu={(el) =>
             openMenuBelow(el, [
-              { label: 'Pousser', onClick: () => void git.push(path) },
+              { label: t('repo.toolbar.push'), onClick: () => void git.push(path) },
               {
-                label: 'Pousser en forçant…',
+                label: t('repo.toolbar.forcePush'),
                 danger: true,
                 onClick: () => void git.push(path, true),
               },
               {
-                label: 'Pousser les tags',
+                label: t('repo.toolbar.pushTags'),
                 icon: <Tag size={15} />,
                 onClick: () => void git.pushTags(path),
               },
@@ -141,7 +146,7 @@ export function Toolbar({
         <span className="toolbar-sep" />
         <ToolButton
           icon={<GitBranchPlus size={17} />}
-          label="Branche"
+          label={t('repo.toolbar.branch')}
           disabled={head.unborn}
           onClick={() =>
             open({
@@ -154,15 +159,15 @@ export function Toolbar({
         />
         <ToolButton
           icon={<Archive size={17} />}
-          label="Remiser"
-          title="Remiser les modifications (stash)"
+          label={t('repo.toolbar.stash')}
+          title={t('repo.toolbar.stashTitle')}
           disabled={info.changes === 0}
           onClick={() => open({ kind: 'stash', path })}
         />
         <ToolButton
           icon={<ArchiveRestore size={17} />}
-          label="Réappliquer"
-          title="Appliquer et supprimer la dernière remise (stash pop)"
+          label={t('repo.toolbar.pop')}
+          title={t('repo.toolbar.popTitle')}
           count={stashCount}
           neutralCount
           disabled={stashCount === 0}
@@ -178,25 +183,28 @@ export function Toolbar({
             repo.flow?.enabled
               ? (el) =>
                   openMenuBelow(el, [
-                    '#Démarrer',
+                    `#${t('repo.toolbar.flowStart')}` as const,
                     {
-                      label: 'Feature…',
+                      label: t('repo.toolbar.flowFeature'),
                       onClick: () => open({ kind: 'flow', path, start: 'feature' }),
                     },
                     {
-                      label: 'Release…',
+                      label: t('repo.toolbar.flowRelease'),
                       onClick: () => open({ kind: 'flow', path, start: 'release' }),
                     },
                     {
-                      label: 'Hotfix…',
+                      label: t('repo.toolbar.flowHotfix'),
                       onClick: () => open({ kind: 'flow', path, start: 'hotfix' }),
                     },
                     {
-                      label: 'Bugfix…',
+                      label: t('repo.toolbar.flowBugfix'),
                       onClick: () => open({ kind: 'flow', path, start: 'bugfix' }),
                     },
                     '-',
-                    { label: 'Terminer une branche…', onClick: () => open({ kind: 'flow', path }) },
+                    {
+                      label: t('repo.toolbar.flowFinish'),
+                      onClick: () => open({ kind: 'flow', path }),
+                    },
                   ])
               : undefined
           }
@@ -204,14 +212,14 @@ export function Toolbar({
         <ToolButton
           icon={<HardDriveDownload size={17} />}
           label="LFS"
-          title="Git LFS : fichiers volumineux"
+          title={t('repo.toolbar.lfsTitle')}
           active={!!repo.lfs?.enabled}
           onClick={() => open({ kind: 'lfs', path })}
         />
         {prsSupported && (
           <ToolButton
             icon={<GitPullRequest size={17} />}
-            label="Pull requests"
+            label={t('repo.toolbar.pullRequests')}
             active={view === 'prs'}
             count={repo.prs?.items.length ?? 0}
             neutralCount
@@ -228,7 +236,7 @@ export function Toolbar({
         <button
           type="button"
           className="icon-btn"
-          title="Ouvrir le dossier"
+          title={t('repo.toolbar.openFolder')}
           onClick={() => void backend.openPath(path)}
         >
           <FolderOpen size={17} />
@@ -261,6 +269,7 @@ function ToolButton({
   onClick: () => void;
   menu?: (el: HTMLElement) => void;
 }) {
+  const t = useT();
   return (
     <div className={`tool${active ? ' active' : ''}${menu ? ' has-menu' : ''}`}>
       <button
@@ -284,7 +293,7 @@ function ToolButton({
         <button
           type="button"
           className="tool-menu"
-          aria-label={`${label} : options`}
+          aria-label={t('repo.toolbar.options', { label })}
           disabled={disabled}
           onClick={(e) => menu(e.currentTarget.parentElement!)}
         >

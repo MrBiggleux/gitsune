@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { t as translate, useLocale, useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { formatTime, shortId } from '../../lib/format';
 import { layoutGraph, type GraphRow } from '../../lib/graph';
@@ -87,6 +88,8 @@ function labelsByCommit(refs: RefInfo[]) {
 
 /** Graphe des commits, virtualisé (des dizaines de milliers de lignes restent fluides). */
 export function CommitGraph({ path }: { path: string }) {
+  const t = useT();
+  const locale = useLocale();
   const repo = useRepo(path);
   const density = useSettings((s) => s.density);
   const relative = useSettings((s) => s.relativeDates);
@@ -198,9 +201,8 @@ export function CommitGraph({ path }: { path: string }) {
 
   if (!rows.length) {
     return (
-      <Empty icon={<GitCommitHorizontal size={40} />} title="Aucun commit">
-        Ce dépôt est vide. Ajoutez des fichiers puis créez le premier commit dans le panneau de
-        droite.
+      <Empty icon={<GitCommitHorizontal size={40} />} title={t('repo.graph.emptyTitle')}>
+        {t('repo.graph.emptyBody')}
       </Empty>
     );
   }
@@ -211,13 +213,13 @@ export function CommitGraph({ path }: { path: string }) {
       style={{ '--graph-width': `${width}px`, '--row-h': `${rowHeight}px` } as React.CSSProperties}
     >
       <div className="graph-header">
-        <div className="col-graph">Graphe</div>
+        <div className="col-graph">{t('repo.graph.colGraph')}</div>
         <div className="col-message">
-          Message
+          {t('repo.graph.colMessage')}
           <div className={`graph-search${searchOpen || query ? ' open' : ''}`}>
             <Search size={13} />
             <input
-              placeholder="Rechercher (message, auteur, SHA)"
+              placeholder={t('repo.graph.search')}
               value={query}
               onFocus={() => setSearchOpen(true)}
               onBlur={() => setSearchOpen(false)}
@@ -229,13 +231,13 @@ export function CommitGraph({ path }: { path: string }) {
             />
             {matches && (
               <>
-                <span className="graph-search-count">{matches.size}</span>
+                <span className="graph-search-count">{matches.size.toLocaleString(locale)}</span>
                 <button
                   type="button"
                   className="icon-btn small"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => jumpToMatch(-1)}
-                  title="Précédent (Maj+Entrée)"
+                  title={t('repo.graph.previous')}
                 >
                   <ArrowUp size={13} />
                 </button>
@@ -244,7 +246,7 @@ export function CommitGraph({ path }: { path: string }) {
                   className="icon-btn small"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => jumpToMatch(1)}
-                  title="Suivant (Entrée)"
+                  title={t('repo.graph.next')}
                 >
                   <ArrowDown size={13} />
                 </button>
@@ -252,7 +254,7 @@ export function CommitGraph({ path }: { path: string }) {
                   type="button"
                   className="icon-btn small"
                   onClick={() => setQuery('')}
-                  title="Effacer"
+                  title={t('repo.graph.clear')}
                 >
                   <X size={13} />
                 </button>
@@ -260,9 +262,9 @@ export function CommitGraph({ path }: { path: string }) {
             )}
           </div>
         </div>
-        <div className="col-author">Auteur</div>
-        <div className="col-date">Date</div>
-        <div className="col-sha">SHA</div>
+        <div className="col-author">{t('repo.graph.colAuthor')}</div>
+        <div className="col-date">{t('repo.graph.colDate')}</div>
+        <div className="col-sha">{t('repo.graph.colSha')}</div>
       </div>
       <div className="graph-scroll" ref={scrollRef} tabIndex={0} onKeyDown={onKey}>
         <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
@@ -289,7 +291,7 @@ export function CommitGraph({ path }: { path: string }) {
             );
           })}
         </div>
-        {repo.hasMore && <div className="graph-more">Chargement de l’historique…</div>}
+        {repo.hasMore && <div className="graph-more">{t('repo.graph.loadingMore')}</div>}
       </div>
     </div>
   );
@@ -322,6 +324,8 @@ const CommitRow = memo(function CommitRow({
   path: string;
   onSelect: () => void;
 }) {
+  // Astuce React : un hook dans un composant `memo` l'abonne quand même à la langue.
+  const t = useT();
   const commit = row.commit;
   const kind: NodeKind = !commit
     ? 'wip'
@@ -352,9 +356,13 @@ const CommitRow = memo(function CommitRow({
           />
         </div>
         <div className="col-message">
-          <span className="wip-label">// Modifications en cours</span>
+          <span className="wip-label">{t('repo.graph.wip')}</span>
           <span className="badge accent">{info.changes}</span>
-          {info.conflicts > 0 && <span className="badge error">{info.conflicts} en conflit</span>}
+          {info.conflicts > 0 && (
+            <span className="badge error">
+              {t('repo.graph.conflicted', { count: info.conflicts })}
+            </span>
+          )}
         </div>
         <div className="col-author" />
         <div className="col-date" />
@@ -392,7 +400,7 @@ const CommitRow = memo(function CommitRow({
           <RefLabel key={label.name} label={label} path={path} />
         ))}
         <span className="commit-summary" title={commit.summary}>
-          {stash && <span className="faint">Remise : </span>}
+          {stash && <span className="faint">{t('repo.graph.stashPrefix')} </span>}
           {commit.summary}
         </span>
       </div>
@@ -433,70 +441,74 @@ function RefLabel({ label, path }: { label: Label; path: string }) {
 }
 
 function commitMenu(path: string, commit: CommitSummary, info: RepoInfo): MenuItem[] {
+  const t = translate;
   const open = useUi.getState().open;
   const branch = info.head.branch;
   const isHead = commit.id === info.head.commit;
   return [
     `#${shortId(commit.id)} · ${commit.summary.slice(0, 40)}`,
     !isHead && {
-      label: 'Extraire ce commit (HEAD détachée)',
+      label: t('repo.commitMenu.checkout'),
       icon: <Check size={15} />,
       onClick: () => void git.checkoutCommit(path, commit.id),
     },
     {
-      label: 'Nouvelle branche ici…',
+      label: t('repo.commitMenu.newBranchHere'),
       icon: <GitBranchPlus size={15} />,
       onClick: () => open({ kind: 'branch', path, from: commit.id, fromLabel: shortId(commit.id) }),
     },
     {
-      label: 'Nouveau tag ici…',
+      label: t('repo.commitMenu.newTagHere'),
       icon: <Tag size={15} />,
       onClick: () => open({ kind: 'tag', path, target: commit.id }),
     },
     '-',
     !isHead && {
-      label: `Cherry-pick dans ${branch ?? 'HEAD'}`,
+      label: t('repo.commitMenu.cherryPickInto', { branch: branch ?? 'HEAD' }),
       icon: <GitCommitHorizontal size={15} />,
       onClick: () => void git.cherryPick(path, commit.id),
     },
     !isHead && {
-      label: `Fusionner dans ${branch ?? 'HEAD'}`,
+      label: t('repo.commitMenu.mergeInto', { branch: branch ?? 'HEAD' }),
       icon: <GitMerge size={15} />,
       onClick: () => void git.merge(path, commit.id),
     },
     !isHead &&
-      branch && { label: `Rebaser ${branch} ici`, onClick: () => void git.rebase(path, commit.id) },
+      branch && {
+        label: t('repo.commitMenu.rebaseHere', { branch }),
+        onClick: () => void git.rebase(path, commit.id),
+      },
     {
-      label: 'Annuler ce commit (revert)',
+      label: t('repo.commitMenu.revert'),
       icon: <Undo2 size={15} />,
       onClick: () => void git.revert(path, commit.id),
     },
-    branch && !isHead && '#Réinitialiser ' + branch + ' ici',
+    branch && !isHead && `#${t('repo.commitMenu.resetHere', { branch })}`,
     branch &&
       !isHead && {
-        label: 'Soft (garder l’index)',
+        label: t('repo.commitMenu.resetSoft'),
         icon: <RotateCcw size={15} />,
         onClick: () => git.reset(path, commit.id, 'soft'),
       },
     branch &&
       !isHead && {
-        label: 'Mixed (garder les fichiers)',
+        label: t('repo.commitMenu.resetMixed'),
         onClick: () => git.reset(path, commit.id, 'mixed'),
       },
     branch &&
       !isHead && {
-        label: 'Hard (tout abandonner)',
+        label: t('repo.commitMenu.resetHard'),
         danger: true,
         onClick: () => git.reset(path, commit.id, 'hard'),
       },
     '-',
     {
-      label: 'Copier le SHA',
+      label: t('repo.commitMenu.copySha'),
       icon: <Copy size={15} />,
       onClick: () => void navigator.clipboard.writeText(commit.id),
     },
     {
-      label: 'Copier le message',
+      label: t('repo.commitMenu.copyMessage'),
       onClick: () => void navigator.clipboard.writeText(commit.summary),
     },
   ] as MenuItem[];

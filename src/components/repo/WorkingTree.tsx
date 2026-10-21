@@ -8,9 +8,9 @@ import {
   Undo2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
-import { plural } from '../../lib/format';
 import type { FileChange } from '../../lib/types';
 import { useRepo, useRepos } from '../../store/repos';
 import { openMenu } from '../Menu';
@@ -25,6 +25,7 @@ const drafts = new Map<string, { summary: string; body: string }>();
  * indexer…), conflits, et zone de commit (résumé, description, modifier le dernier commit).
  */
 export function WorkingTree({ path }: { path: string }) {
+  const t = useT();
   const repo = useRepo(path);
   const [summary, setSummary] = useState(() => drafts.get(path)?.summary ?? '');
   const [body, setBody] = useState(() => drafts.get(path)?.body ?? '');
@@ -80,24 +81,30 @@ export function WorkingTree({ path }: { path: string }) {
     openMenu(e, [
       staged
         ? {
-            label: 'Désindexer',
+            label: t('repo.wip.unstage'),
             icon: <Minus size={15} />,
             onClick: () => void git.unstage(path, [file.path]),
           }
         : {
-            label: 'Indexer',
+            label: t('repo.wip.stage'),
             icon: <Plus size={15} />,
             onClick: () => void git.stage(path, [file.path]),
           },
       !staged && {
-        label: 'Abandonner les modifications…',
+        label: t('repo.wip.discardChanges'),
         icon: <Undo2 size={15} />,
         danger: true,
         onClick: () => git.discard(path, [file.path]),
       },
       '-',
-      { label: 'Copier le chemin', onClick: () => void navigator.clipboard.writeText(file.path) },
-      { label: 'Ouvrir le fichier', onClick: () => void backend.openPath(`${path}/${file.path}`) },
+      {
+        label: t('repo.wip.copyPath'),
+        onClick: () => void navigator.clipboard.writeText(file.path),
+      },
+      {
+        label: t('repo.wip.openFile'),
+        onClick: () => void backend.openPath(`${path}/${file.path}`),
+      },
     ]);
 
   return (
@@ -107,14 +114,14 @@ export function WorkingTree({ path }: { path: string }) {
           <div className="wip-section-head">
             <Swords size={14} />
             <span className="grow">
-              {plural(status.conflicted.length, 'fichier en conflit', 'fichiers en conflit')}
+              {t('repo.wip.conflicted', { count: status.conflicted.length })}
             </span>
             <button
               type="button"
               className="btn small primary"
               onClick={() => useRepos.getState().setView(path, { kind: 'conflicts', file: null })}
             >
-              Résoudre
+              {t('repo.wip.resolve')}
             </button>
           </div>
           <FileList
@@ -129,14 +136,14 @@ export function WorkingTree({ path }: { path: string }) {
       <div className="wip-section">
         <div className="wip-section-head">
           <span className="grow">
-            Non indexés <span className="faint">{status.unstaged.length}</span>
+            {t('repo.wip.unstaged')} <span className="faint">{status.unstaged.length}</span>
           </span>
           {status.unstaged.length > 0 && (
             <>
               <button
                 type="button"
                 className="btn small ghost"
-                title="Tout abandonner"
+                title={t('repo.wip.discardAll')}
                 onClick={() =>
                   git.discard(
                     path,
@@ -156,7 +163,7 @@ export function WorkingTree({ path }: { path: string }) {
                   )
                 }
               >
-                <ChevronsDown size={14} /> Tout indexer
+                <ChevronsDown size={14} /> {t('repo.wip.stageAll')}
               </button>
             </>
           )}
@@ -172,7 +179,7 @@ export function WorkingTree({ path }: { path: string }) {
                 <button
                   type="button"
                   className="icon-btn small"
-                  title="Abandonner"
+                  title={t('repo.wip.discard')}
                   onClick={() => git.discard(path, [f.path])}
                 >
                   <Undo2 size={13} />
@@ -180,7 +187,7 @@ export function WorkingTree({ path }: { path: string }) {
                 <button
                   type="button"
                   className="icon-btn small"
-                  title="Indexer"
+                  title={t('repo.wip.stage')}
                   onClick={() => void git.stage(path, [f.path])}
                 >
                   <Plus size={14} />
@@ -188,16 +195,14 @@ export function WorkingTree({ path }: { path: string }) {
               </>
             )}
           />
-          {!status.unstaged.length && (
-            <div className="wip-empty">Aucune modification non indexée</div>
-          )}
+          {!status.unstaged.length && <div className="wip-empty">{t('repo.wip.noUnstaged')}</div>}
         </div>
       </div>
 
       <div className="wip-section">
         <div className="wip-section-head">
           <span className="grow">
-            Indexés <span className="faint">{status.staged.length}</span>
+            {t('repo.wip.staged')} <span className="faint">{status.staged.length}</span>
           </span>
           {status.staged.length > 0 && (
             <button
@@ -210,7 +215,7 @@ export function WorkingTree({ path }: { path: string }) {
                 )
               }
             >
-              <ChevronsUp size={14} /> Tout désindexer
+              <ChevronsUp size={14} /> {t('repo.wip.unstageAll')}
             </button>
           )}
         </div>
@@ -224,16 +229,14 @@ export function WorkingTree({ path }: { path: string }) {
               <button
                 type="button"
                 className="icon-btn small"
-                title="Désindexer"
+                title={t('repo.wip.unstage')}
                 onClick={() => void git.unstage(path, [f.path])}
               >
                 <Minus size={14} />
               </button>
             )}
           />
-          {!status.staged.length && (
-            <div className="wip-empty">Indexez des fichiers pour les commiter</div>
-          )}
+          {!status.staged.length && <div className="wip-empty">{t('repo.wip.noStaged')}</div>}
         </div>
       </div>
 
@@ -244,7 +247,7 @@ export function WorkingTree({ path }: { path: string }) {
         <div className="commit-summary-field">
           <input
             className="input"
-            placeholder={info.state === 'merge' ? 'Message de fusion' : 'Résumé du commit'}
+            placeholder={t(info.state === 'merge' ? 'repo.wip.mergeMessage' : 'repo.wip.summary')}
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
           />
@@ -255,19 +258,19 @@ export function WorkingTree({ path }: { path: string }) {
         <textarea
           className="textarea"
           rows={3}
-          placeholder="Description (facultative)"
+          placeholder={t('repo.wip.description')}
           value={body}
           onChange={(e) => setBody(e.target.value)}
         />
         <div className="commit-actions">
-          <label className="check" title="Remplacer le dernier commit (amend)">
+          <label className="check" title={t('repo.wip.amendTitle')}>
             <input
               type="checkbox"
               checked={amend}
               disabled={info.head.unborn}
               onChange={(e) => void toggleAmend(e.target.checked)}
             />
-            Modifier le dernier
+            {t('repo.wip.amend')}
           </label>
           <span className="grow" />
           {info.remotes.length > 0 && (
@@ -275,7 +278,7 @@ export function WorkingTree({ path }: { path: string }) {
               type="button"
               className="btn small ghost"
               disabled={!canCommit}
-              title="Commiter puis pousser"
+              title={t('repo.wip.commitAndPush')}
               onClick={() => void commit(true)}
             >
               <ArrowUpFromLine size={14} />
@@ -286,13 +289,13 @@ export function WorkingTree({ path }: { path: string }) {
             className="btn primary"
             disabled={!canCommit}
             onClick={() => void commit(false)}
-            title="Ctrl+Entrée"
+            title={t('repo.wip.commitShortcut')}
           >
             {amend
-              ? 'Modifier'
+              ? t('repo.wip.amendButton')
               : status.staged.length
-                ? `Commiter ${status.staged.length}`
-                : 'Commiter'}
+                ? t('repo.wip.commitCount', { count: status.staged.length })
+                : t('repo.wip.commit')}
             <Kbd>Ctrl ↵</Kbd>
           </button>
         </div>

@@ -1,2 +1,54 @@
-/** Textes : zone « app » (à compléter). */
-export const app = {};
+/** Textes de la coquille : barre d'onglets, groupes, ouverture de dépôt. */
+export const app = {
+  tabs: {
+    home: 'Accueil',
+    newRepo: 'Ouvrir, cloner ou créer un dépôt',
+    openRepo: 'Ouvrir un dépôt…',
+    cloneRepo: 'Cloner un dépôt…',
+    createRepo: 'Créer un dépôt…',
+    search: 'Rechercher une action, une branche…',
+    palette: 'Palette de commandes',
+    accounts: 'Comptes et clés SSH',
+    settings: 'Réglages',
+    closeTab: 'Fermer l’onglet',
+    close: 'Fermer',
+    closeOthers: 'Fermer les autres onglets',
+    newGroup: 'Nouveau groupe avec cet onglet',
+    addToGroup: 'Ajouter au groupe « {name} »',
+    removeFromGroup: 'Retirer du groupe',
+    closeAll: 'Fermer tous les onglets',
+    collapseGroups: 'Replier tous les groupes',
+    expandGroups: 'Déplier tous les groupes',
+  },
+  groups: {
+    rename: 'Renommer le groupe',
+    expand: 'Déplier',
+    collapse: 'Replier',
+    expandCount: { one: 'Déplier ({count} onglet)', other: 'Déplier ({count} onglets)' },
+    collapseGroup: 'Replier le groupe',
+    namePlaceholder: 'Nom du groupe',
+    color: 'Couleur',
+    ungroup: 'Dissocier les onglets',
+    close: 'Fermer le groupe',
+    colors: {
+      grey: 'Gris',
+      blue: 'Bleu',
+      red: 'Rouge',
+      yellow: 'Jaune',
+      green: 'Vert',
+      pink: 'Rose',
+      purple: 'Violet',
+      cyan: 'Cyan',
+      orange: 'Orange',
+    },
+  },
+  keys: {
+    ctrl: 'Ctrl',
+    shift: 'Maj',
+  },
+  open: {
+    failed: 'Ouverture impossible',
+    pickTitle: 'Ouvrir un dépôt Git',
+    createFailed: 'Création impossible',
+  },
+};

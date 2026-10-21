@@ -41,6 +41,15 @@ export interface SettingsState {
   cloneDir: string;
   /** Adresses comptées comme « moi » dans les statistiques de l'accueil. */
   myEmails: string[];
+  /** Diff : côte à côte ou unifié, lignes de contexte, fichier entier, espaces. */
+  diffMode: 'unified' | 'split';
+  diffContext: number;
+  diffWholeFile: boolean;
+  ignoreWhitespace: boolean;
+  showWhitespace: boolean;
+  syntaxHighlight: boolean;
+  /** Fichiers modifiés : liste à plat ou arborescence. */
+  fileView: 'list' | 'tree';
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -62,6 +71,13 @@ export const useSettings = create<SettingsState>()(
       relativeDates: true,
       cloneDir: '',
       myEmails: [],
+      diffMode: 'unified',
+      diffContext: 3,
+      diffWholeFile: false,
+      ignoreWhitespace: false,
+      showWhitespace: false,
+      syntaxHighlight: true,
+      fileView: 'list',
       set: (patch) => set(patch),
     }),
     { name: 'gitsune.settings', version: 1 },

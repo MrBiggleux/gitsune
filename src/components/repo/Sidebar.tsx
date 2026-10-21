@@ -16,7 +16,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
+import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
+import { groupStacks } from '../../lib/prStacks';
 import type { RefInfo, StashInfo } from '../../lib/types';
 import { useRepo, useRepos } from '../../store/repos';
 import { useUi } from '../../store/ui';
@@ -58,8 +60,10 @@ function buildTree(refs: RefInfo[], strip = 0): TreeNode[] {
 
 /** Panneau gauche : branches locales, remotes, tags, remises, pull requests. */
 export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () => void }) {
+  const t = useT();
   const repo = useRepo(path);
   const [filter, setFilter] = useState('');
+  const prGroups = useMemo(() => groupStacks(repo?.prs?.items ?? []), [repo?.prs]);
   const refs = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return (repo?.refs ?? []).filter((r) => !q || r.shorthand.toLowerCase().includes(q));
@@ -71,6 +75,14 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
   const tags = refs.filter((r) => r.kind === 'tag');
   const remotes = repo.info.remotes.map((r) => r.name);
   const prs = repo.prs?.items ?? [];
+  // PR empilées : la base, puis celles posées dessus, indentées sous elle.
+  const prRows = prGroups
+    .flatMap((g) =>
+      g.kind === 'single'
+        ? [{ pr: g.pr, depth: 0, stacked: false }]
+        : g.entries.map((e) => ({ pr: e.pr, depth: e.depth, stacked: true })),
+    )
+    .slice(0, 12);
   const forced = filter.trim().length > 0;
 
   const select = (id: string) => {
@@ -84,7 +96,7 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
         <Search size={14} />
         <input
           className="sidebar-filter-input"
-          placeholder="Filtrer les branches et tags"
+          placeholder={t('repo.sidebar.filter')}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           onKeyDown={(e) => e.key === 'Escape' && setFilter('')}
@@ -93,13 +105,13 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
       <div className="sidebar-scroll">
         <Section
           id="local"
-          title="Branches locales"
+          title={t('repo.sidebar.localBranches')}
           icon={<Monitor size={14} />}
           count={locals.length}
           forced={forced}
           action={{
             icon: <Plus size={14} />,
-            title: 'Nouvelle branche',
+            title: t('repo.sidebar.newBranch'),
             onClick: () =>
               useUi.getState().open({
                 kind: 'branch',
@@ -114,13 +126,13 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
 
         <Section
           id="remote"
-          title="Remotes"
+          title={t('repo.sidebar.remotes')}
           icon={<Cloud size={14} />}
           count={remoteRefs.length}
           forced={forced}
           action={{
             icon: <Plus size={14} />,
-            title: 'Ajouter un remote',
+            title: t('repo.sidebar.addRemote'),
             onClick: () => useUi.getState().open({ kind: 'remote', path }),
           }}
         >
@@ -150,17 +162,22 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
         {prs.length > 0 && (
           <Section
             id="prs"
-            title="Pull requests"
+            title={t('repo.sidebar.pullRequests')}
             icon={<GitPullRequest size={14} />}
             count={prs.length}
             forced={false}
           >
-            {prs.slice(0, 12).map((pr) => (
+            {prRows.map(({ pr, depth, stacked }) => (
               <button
                 key={pr.id}
                 type="button"
-                className="side-item"
-                style={{ paddingLeft: 26 }}
+                className={`side-item${stacked ? ' stacked' : ''}${depth ? ' stacked-child' : ''}`}
+                style={
+                  {
+                    paddingLeft: 26 + depth * 14,
+                    '--indent': `${Math.max(0, depth - 1) * 14}px`,
+                  } as React.CSSProperties
+                }
                 title={pr.title}
                 onClick={() => {
                   useRepos.getState().setView(path, { kind: 'prs' });
@@ -178,7 +195,7 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
 
         <Section
           id="tags"
-          title="Tags"
+          title={t('repo.sidebar.tags')}
           icon={<Tag size={14} />}
           count={tags.length}
           forced={forced}
@@ -201,7 +218,7 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
 
         <Section
           id="stashes"
-          title="Remises"
+          title={t('repo.sidebar.stashes')}
           icon={<Archive size={14} />}
           count={repo.stashes.length}
           forced={false}
@@ -381,6 +398,7 @@ function RefItem({
   depth: number;
   onSelect: (id: string) => void;
 }) {
+  const t = useT();
   const selected = useRepos((s) => {
     const sel = s.repos[path]?.selection;
     return sel?.kind === 'commit' && sel.id === ref.target;
@@ -398,7 +416,7 @@ function RefItem({
       type="button"
       className={`side-item${ref.isHead ? ' head' : ''}${selected ? ' selected' : ''}`}
       style={{ paddingLeft: 26 + depth * 14 }}
-      title={`${ref.shorthand}${ref.upstream ? ` → ${ref.upstream}` : ''}\nDouble-clic : extraire`}
+      title={`${ref.shorthand}${ref.upstream ? ` → ${ref.upstream}` : ''}\n${t('repo.sidebar.doubleClickCheckout')}`}
       onClick={() => onSelect(ref.target)}
       onDoubleClick={() => void git.checkoutRef(path, ref)}
       onContextMenu={(e) => openMenu(e, refMenu(path, ref))}
@@ -406,13 +424,13 @@ function RefItem({
       <span className="side-icon">{icon}</span>
       <span className="side-label">{label}</span>
       {ref.ahead > 0 && (
-        <span className="side-track" title={`${ref.ahead} commit(s) à pousser`}>
+        <span className="side-track" title={t('repo.sidebar.toPush', { count: ref.ahead })}>
           <ArrowUp size={11} />
           {ref.ahead}
         </span>
       )}
       {ref.behind > 0 && (
-        <span className="side-track" title={`${ref.behind} commit(s) à tirer`}>
+        <span className="side-track" title={t('repo.sidebar.toPull', { count: ref.behind })}>
           <ArrowDown size={11} />
           {ref.behind}
         </span>
@@ -430,24 +448,28 @@ function StashItem({
   path: string;
   onSelect: (id: string) => void;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
       className="side-item"
       style={{ paddingLeft: 26 }}
-      title={`${stash.message}\nDouble-clic : appliquer`}
+      title={`${stash.message}\n${t('repo.sidebar.doubleClickApply')}`}
       onClick={() => onSelect(stash.id)}
       onDoubleClick={() => void git.stashApply(path, stash.index, false)}
       onContextMenu={(e) =>
         openMenu(e, [
-          { label: 'Appliquer', onClick: () => void git.stashApply(path, stash.index, false) },
           {
-            label: 'Appliquer et supprimer (pop)',
+            label: t('repo.sidebar.stashApply'),
+            onClick: () => void git.stashApply(path, stash.index, false),
+          },
+          {
+            label: t('repo.sidebar.stashPop'),
             onClick: () => void git.stashApply(path, stash.index, true),
           },
           '-',
           {
-            label: 'Supprimer',
+            label: t('repo.sidebar.stashDrop'),
             icon: <Trash2 size={15} />,
             danger: true,
             onClick: () => git.stashDrop(path, stash.index, stash.message),

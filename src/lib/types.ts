@@ -4,6 +4,13 @@
  * deux côtés alignés.
  */
 
+/** Erreur structurée du moteur : `code` traduit côté interface (i18n, namespace `errors`). */
+export interface AppError {
+  code: string;
+  subject?: string;
+  detail?: string;
+}
+
 /** Horodatages : secondes Unix. */
 export type UnixTime = number;
 
@@ -146,6 +153,17 @@ export interface FileDiff {
   tooLarge: boolean;
   hunks: Hunk[];
 }
+
+/** Présentation d'un diff (les blocs dépendent de ces options : indexation comprise). */
+export interface DiffOptions {
+  /** Lignes de contexte autour des modifications (très grand : fichier entier). */
+  contextLines: number;
+  ignoreWhitespace: boolean;
+}
+
+/** Contexte « fichier entier ». */
+export const WHOLE_FILE_CONTEXT = 100_000;
+export const DEFAULT_DIFF_OPTIONS: DiffOptions = { contextLines: 3, ignoreWhitespace: false };
 
 /** Ce que l'on compare. */
 export type DiffTarget =
@@ -306,7 +324,7 @@ export interface AccountCheck {
   username: string | null;
   name: string | null;
   avatarUrl: string | null;
-  error: string | null;
+  error: AppError | null;
 }
 
 export interface RemoteRepo {
@@ -370,7 +388,7 @@ export interface PullRequestList {
   hosted: HostedRepo | null;
   accountId: string | null;
   items: PullRequest[];
-  error: string | null;
+  error: AppError | null;
 }
 
 export interface SshKey {

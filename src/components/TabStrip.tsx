@@ -17,23 +17,18 @@ import {
 import { useState, type DragEvent } from 'react';
 import { openRepoFolder } from '../lib/open';
 import { repoName } from '../store/recent';
+import { t, useT } from '../i18n';
 import { useRepos } from '../store/repos';
-import { TAB_GROUP_COLORS, dropGroup, type TabGroup } from '../store/tabGroups';
+import { TAB_GROUP_COLORS, dropGroup, type TabGroup, type TabGroupColor } from '../store/tabGroups';
 import { useTabs, type RepoTab } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { openMenu, openMenuBelow, type MenuItem } from './Menu';
 
-const GROUP_COLOR_NAMES: Record<string, string> = {
-  grey: 'Gris',
-  blue: 'Bleu',
-  red: 'Rouge',
-  yellow: 'Jaune',
-  green: 'Vert',
-  pink: 'Rose',
-  purple: 'Violet',
-  cyan: 'Cyan',
-  orange: 'Orange',
-};
+/** Raccourci affiché (« Ctrl+Maj+O » en français, « Ctrl+Shift+O » en anglais). */
+const keys = (key: string, shift = false) =>
+  [t('app.keys.ctrl'), ...(shift ? [t('app.keys.shift')] : []), key].join('+');
+
+const colorName = (color: TabGroupColor) => t(`app.groups.colors.${color}`);
 
 /** Glisser-déposer : onglet ou groupe en cours de déplacement. */
 type Drag = { kind: 'tab'; id: number } | { kind: 'group'; id: string } | null;
@@ -43,6 +38,7 @@ type Drag = { kind: 'tab'; id: number } | { kind: 'group'; id: string } | null;
  * couleur, repli), réordonnables par glisser-déposer.
  */
 export function TabStrip() {
+  const t = useT();
   const { tabs, groups, activeId, activate, close, move, moveGroup, toggleGroup } = useTabs();
   const [drag, setDrag] = useState<Drag>(null);
   const [dropBefore, setDropBefore] = useState<number | 'end' | null>(null);
@@ -91,13 +87,59 @@ export function TabStrip() {
         type="button"
         className={`tab tab-home${activeId === null ? ' active' : ''}`}
         onClick={() => activate(null)}
-        title="Accueil (Ctrl+Maj+H)"
+        title={`${t('app.tabs.home')} (${keys('H', true)})`}
       >
         <img src="/gitsune.svg" alt="" className="tab-logo" draggable={false} />
         <House size={15} className="tab-home-icon" />
       </button>
 
-      <div className="tabs-scroll">
+      <div
+        className="tabs-scroll"
+        onContextMenu={(e) => {
+          // Clic droit dans l'espace libre de la barre (pas sur un onglet).
+          if (
+            e.target !== e.currentTarget &&
+            !(e.target as Element).classList.contains('tab-drop-end')
+          )
+            return;
+          const s = useTabs.getState();
+          openMenu(e, [
+            {
+              label: t('app.tabs.openRepo'),
+              icon: <FolderOpen size={15} />,
+              shortcut: keys('O'),
+              onClick: () => void openRepoFolder(),
+            },
+            {
+              label: t('app.tabs.cloneRepo'),
+              icon: <Download size={15} />,
+              shortcut: keys('O', true),
+              onClick: () => open({ kind: 'clone' }),
+            },
+            {
+              label: t('app.tabs.createRepo'),
+              icon: <FolderPlus size={15} />,
+              onClick: () => open({ kind: 'init' }),
+            },
+            s.groups.length > 0 && '-',
+            s.groups.some((g) => !g.collapsed) && {
+              label: t('app.tabs.collapseGroups'),
+              onClick: () => s.groups.forEach((g) => !g.collapsed && s.toggleGroup(g.id)),
+            },
+            s.groups.some((g) => g.collapsed) && {
+              label: t('app.tabs.expandGroups'),
+              onClick: () => s.groups.forEach((g) => g.collapsed && s.toggleGroup(g.id)),
+            },
+            s.tabs.length > 0 && '-',
+            s.tabs.length > 0 && {
+              label: t('app.tabs.closeAll'),
+              icon: <X size={15} />,
+              danger: true,
+              onClick: () => s.tabs.forEach((tab) => useTabs.getState().close(tab.id)),
+            },
+          ]);
+        }}
+      >
         <AnimatePresence initial={false}>
           {items.map((item) =>
             item.kind === 'chip' ? (
@@ -143,23 +185,23 @@ export function TabStrip() {
         <button
           type="button"
           className="icon-btn tab-new"
-          title="Ouvrir, cloner ou créer un dépôt"
+          title={t('app.tabs.newRepo')}
           onClick={(e) =>
             openMenuBelow(e.currentTarget, [
               {
-                label: 'Ouvrir un dépôt…',
+                label: t('app.tabs.openRepo'),
                 icon: <FolderOpen size={15} />,
-                shortcut: 'Ctrl+O',
+                shortcut: keys('O'),
                 onClick: () => void openRepoFolder(),
               },
               {
-                label: 'Cloner un dépôt…',
+                label: t('app.tabs.cloneRepo'),
                 icon: <Download size={15} />,
-                shortcut: 'Ctrl+Maj+O',
+                shortcut: keys('O', true),
                 onClick: () => open({ kind: 'clone' }),
               },
               {
-                label: 'Créer un dépôt…',
+                label: t('app.tabs.createRepo'),
                 icon: <FolderPlus size={15} />,
                 onClick: () => open({ kind: 'init' }),
               },
@@ -175,16 +217,16 @@ export function TabStrip() {
           type="button"
           className="palette-btn"
           onClick={() => setPalette(true)}
-          title="Palette de commandes"
+          title={t('app.tabs.palette')}
         >
           <Search size={14} />
-          <span>Rechercher une action, une branche…</span>
+          <span>{t('app.tabs.search')}</span>
           <kbd className="kbd">Ctrl K</kbd>
         </button>
         <button
           type="button"
           className="icon-btn"
-          title="Comptes et clés SSH"
+          title={t('app.tabs.accounts')}
           onClick={() => open({ kind: 'accounts' })}
         >
           <UserRound size={16} />
@@ -192,7 +234,7 @@ export function TabStrip() {
         <button
           type="button"
           className="icon-btn"
-          title="Réglages (Ctrl+,)"
+          title={`${t('app.tabs.settings')} (${keys(',')})`}
           onClick={() => open({ kind: 'settings' })}
         >
           <Settings size={16} />
@@ -225,6 +267,7 @@ function RepoTabButton({
   onDragOver: (e: DragEvent) => void;
   onDrop: () => void;
 }) {
+  const t = useT();
   const info = useRepos((s) => s.repos[tab.path]?.info);
   const branch = info?.head.branch ?? (info?.head.commit ? info.head.commit.slice(0, 7) : null);
   const busy = info && info.state !== 'clean';
@@ -260,7 +303,7 @@ function RepoTabButton({
       <button
         type="button"
         className="tab-close"
-        aria-label="Fermer l’onglet"
+        aria-label={t('app.tabs.closeTab')}
         onClick={(e) => {
           e.stopPropagation();
           onClose();
@@ -293,6 +336,7 @@ function GroupChip({
   onDragOver: (e: DragEvent) => void;
   onDrop: () => void;
 }) {
+  const t = useT();
   const updateGroup = useTabs((s) => s.updateGroup);
   const count = useTabs((s) => s.tabs.filter((t) => t.groupId === group.id).length);
   return (
@@ -309,13 +353,15 @@ function GroupChip({
       onDrop={onDrop}
       onClick={() => !editing && onToggle()}
       onContextMenu={onMenu}
-      title={group.collapsed ? `Déplier (${count} onglets)` : 'Replier le groupe'}
+      title={
+        group.collapsed ? t('app.groups.expandCount', { count }) : t('app.groups.collapseGroup')
+      }
     >
       {editing ? (
         <input
           autoFocus
           defaultValue={group.name}
-          placeholder="Nom du groupe"
+          placeholder={t('app.groups.namePlaceholder')}
           onClick={(e) => e.stopPropagation()}
           onBlur={(e) => {
             updateGroup(group.id, { name: e.target.value.trim() });
@@ -337,16 +383,21 @@ function tabMenu(tab: RepoTab): MenuItem[] {
   const s = useTabs.getState();
   const others = s.groups.filter((g) => g.id !== tab.groupId);
   return [
-    { label: 'Fermer', icon: <X size={15} />, shortcut: 'Ctrl+W', onClick: () => s.close(tab.id) },
-    { label: 'Fermer les autres onglets', onClick: () => s.closeOthers(tab.id) },
+    {
+      label: t('app.tabs.close'),
+      icon: <X size={15} />,
+      shortcut: keys('W'),
+      onClick: () => s.close(tab.id),
+    },
+    { label: t('app.tabs.closeOthers'), onClick: () => s.closeOthers(tab.id) },
     '-',
     !tab.groupId && {
-      label: 'Nouveau groupe avec cet onglet',
+      label: t('app.tabs.newGroup'),
       icon: <Group size={15} />,
       onClick: () => s.createGroup([tab.id]),
     },
     ...others.map((g) => ({
-      label: `Ajouter au groupe « ${g.name || GROUP_COLOR_NAMES[g.color]} »`,
+      label: t('app.tabs.addToGroup', { name: g.name || colorName(g.color) }),
       icon: <span className="menu-dot" style={{ background: `var(--tg-${g.color})` }} />,
       onClick: () => {
         const last = s.tabs.findLast((t) => t.groupId === g.id);
@@ -355,7 +406,7 @@ function tabMenu(tab: RepoTab): MenuItem[] {
       },
     })),
     tab.groupId && {
-      label: 'Retirer du groupe',
+      label: t('app.tabs.removeFromGroup'),
       icon: <Ungroup size={15} />,
       onClick: () => s.move(tab.id, null, null),
     },
@@ -365,26 +416,26 @@ function tabMenu(tab: RepoTab): MenuItem[] {
 function groupMenu(group: TabGroup, rename: () => void): MenuItem[] {
   const s = useTabs.getState();
   return [
-    { label: 'Renommer le groupe', onClick: rename },
+    { label: t('app.groups.rename'), onClick: rename },
     {
-      label: group.collapsed ? 'Déplier' : 'Replier',
+      label: group.collapsed ? t('app.groups.expand') : t('app.groups.collapse'),
       icon: <ChevronDown size={15} />,
       onClick: () => s.toggleGroup(group.id),
     },
-    '#Couleur',
+    `#${t('app.groups.color')}`,
     ...TAB_GROUP_COLORS.map((color) => ({
-      label: GROUP_COLOR_NAMES[color],
+      label: colorName(color),
       icon: <span className="menu-dot" style={{ background: `var(--tg-${color})` }} />,
       onClick: () => s.updateGroup(group.id, { color }),
     })),
     '-',
     {
-      label: 'Dissocier les onglets',
+      label: t('app.groups.ungroup'),
       icon: <Ungroup size={15} />,
       onClick: () => s.ungroup(group.id),
     },
     {
-      label: 'Fermer le groupe',
+      label: t('app.groups.close'),
       icon: <X size={15} />,
       danger: true,
       onClick: () => s.closeGroup(group.id),

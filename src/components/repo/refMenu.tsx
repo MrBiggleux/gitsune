@@ -1,4 +1,5 @@
 import { Check, Copy, GitBranchPlus, GitMerge, Pencil, Tag, Trash2, Upload } from 'lucide-react';
+import { t } from '../../i18n';
 import { git } from '../../lib/actions';
 import type { RefInfo } from '../../lib/types';
 import { useRepos } from '../../store/repos';
@@ -15,27 +16,27 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
 
   if (ref.kind === 'tag') {
     return [
-      `#Tag ${ref.shorthand}`,
-      { label: 'Extraire (HEAD détachée)', onClick: () => void git.checkoutRef(path, ref) },
+      `#${t('repo.refMenu.tag', { name: ref.shorthand })}`,
+      { label: t('repo.refMenu.checkoutDetached'), onClick: () => void git.checkoutRef(path, ref) },
       {
-        label: `Fusionner dans ${current}`,
+        label: t('repo.refMenu.mergeInto', { branch: current }),
         icon: <GitMerge size={15} />,
         onClick: () => void git.merge(path, ref.shorthand),
       },
       {
-        label: 'Nouvelle branche ici…',
+        label: t('repo.refMenu.newBranchHere'),
         icon: <GitBranchPlus size={15} />,
         onClick: () => open({ kind: 'branch', path, from: ref.target, fromLabel: ref.shorthand }),
       },
       {
-        label: 'Pousser les tags',
+        label: t('repo.refMenu.pushTags'),
         icon: <Upload size={15} />,
         onClick: () => void git.pushTags(path),
       },
-      { label: 'Copier le nom', icon: <Copy size={15} />, onClick: copy },
+      { label: t('repo.refMenu.copyName'), icon: <Copy size={15} />, onClick: copy },
       '-',
       {
-        label: 'Supprimer le tag',
+        label: t('repo.refMenu.deleteTag'),
         icon: <Trash2 size={15} />,
         danger: true,
         onClick: () => git.deleteTag(path, ref.shorthand),
@@ -47,49 +48,49 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
   return [
     `#${ref.shorthand}`,
     !isCurrent && {
-      label: ref.kind === 'remote' ? 'Extraire (branche de suivi)' : 'Extraire',
+      label: t(ref.kind === 'remote' ? 'repo.refMenu.checkoutTracking' : 'repo.refMenu.checkout'),
       icon: <Check size={15} />,
       onClick: () => void git.checkoutRef(path, ref),
     },
     !isCurrent && {
-      label: `Fusionner dans ${current}`,
+      label: t('repo.refMenu.mergeInto', { branch: current }),
       icon: <GitMerge size={15} />,
       onClick: () => void git.merge(path, ref.shorthand),
     },
     !isCurrent && {
-      label: `Fusionner dans ${current} (--no-ff)`,
+      label: t('repo.refMenu.mergeIntoNoFf', { branch: current }),
       onClick: () => void git.merge(path, ref.shorthand, true),
     },
     !isCurrent && {
-      label: `Rebaser ${current} sur ${ref.shorthand}`,
+      label: t('repo.refMenu.rebaseOnto', { branch: current, onto: ref.shorthand }),
       onClick: () => void git.rebase(path, ref.shorthand),
     },
     '-',
     {
-      label: 'Nouvelle branche ici…',
+      label: t('repo.refMenu.newBranchHere'),
       icon: <GitBranchPlus size={15} />,
       onClick: () => open({ kind: 'branch', path, from: ref.target, fromLabel: ref.shorthand }),
     },
     {
-      label: 'Nouveau tag ici…',
+      label: t('repo.refMenu.newTagHere'),
       icon: <Tag size={15} />,
       onClick: () => open({ kind: 'tag', path, target: ref.target }),
     },
     ref.kind === 'local' && {
-      label: 'Renommer…',
+      label: t('repo.refMenu.rename'),
       icon: <Pencil size={15} />,
       onClick: () => open({ kind: 'rename-branch', path, branch: ref.shorthand }),
     },
     isCurrent &&
       head?.upstream && {
-        label: 'Pousser',
+        label: t('repo.refMenu.push'),
         icon: <Upload size={15} />,
         onClick: () => void git.push(path),
       },
-    { label: 'Copier le nom', icon: <Copy size={15} />, onClick: copy },
+    { label: t('repo.refMenu.copyName'), icon: <Copy size={15} />, onClick: copy },
     !isCurrent && '-',
     !isCurrent && {
-      label: 'Supprimer…',
+      label: t('repo.refMenu.delete'),
       icon: <Trash2 size={15} />,
       danger: true,
       onClick: () => git.deleteBranch(path, ref),

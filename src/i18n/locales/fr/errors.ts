@@ -1,2 +1,90 @@
-/** Textes : zone « errors » (à compléter). */
-export const errors = {};
+/** Erreurs du moteur, par code (voir crates/gitsune-core/src/error.rs). */
+export const errors = {
+  unknown: 'Erreur inattendue.',
+  withDetail: '{message} ({detail})',
+  // Dépôt
+  notARepo: '« {subject} » n’est pas un dépôt Git.',
+  bareRepo: 'Les dépôts sans copie de travail ne sont pas pris en charge ({subject}).',
+  alreadyRepo: '« {subject} » est déjà un dépôt Git.',
+  pathNotFound: 'Chemin introuvable : {subject}.',
+  // Branches et références
+  refNotFound: 'Référence introuvable : {subject}.',
+  branchNotFound: 'La branche « {subject} » est introuvable.',
+  branchExists: 'La branche « {subject} » existe déjà.',
+  invalidRefName: 'Nom invalide : « {subject} ».',
+  currentBranch: 'Impossible de supprimer « {subject} » : c’est la branche courante.',
+  notMerged: 'La branche « {subject} » n’est pas fusionnée dans la branche courante.',
+  detachedHead: 'HEAD est détachée : extrayez d’abord une branche.',
+  unbornHead: 'Le dépôt ne contient encore aucun commit.',
+  // Commits et index
+  nothingToCommit: 'Rien à valider : indexez d’abord des modifications.',
+  emptyMessage: 'Le message du commit est vide.',
+  noIdentity:
+    'Identité Git manquante : renseignez votre nom et votre adresse (user.name, user.email).',
+  hunkNotFound: 'Bloc introuvable : le fichier a changé, rafraîchissez l’affichage.',
+  hunkWithIgnoredWhitespace: 'Impossible d’indexer un bloc quand les espaces sont ignorés.',
+  fileNotInCommit: '« {subject} » n’est pas modifié par ce commit.',
+  nothingToStash: 'Aucune modification à remiser.',
+  // Opérations et conflits
+  conflicts: 'Des conflits restent à résoudre.',
+  dirtyWorktree:
+    'Des modifications locales seraient écrasées : validez-les ou remisez-les d’abord.',
+  operationInProgress: 'Une opération est déjà en cours : terminez-la ou annulez-la.',
+  noOperation: 'Aucune opération en cours.',
+  unsupportedOperation:
+    'Cette opération ({subject}) a été démarrée par un autre outil : terminez-la en ligne de commande.',
+  mergeCommit: '{subject} impossible sur un commit de fusion.',
+  notConflicted: '« {subject} » n’est pas en conflit.',
+  invalidSide: 'Côté inconnu : {subject}.',
+  // Remotes et réseau
+  noUpstream: 'La branche « {subject} » ne suit aucune branche distante : poussez-la d’abord.',
+  upstreamGone: 'La branche suivie « {subject} » n’existe plus sur le serveur.',
+  noRemote: 'Aucun remote : ajoutez-en un.',
+  ambiguousRemote: 'Plusieurs remotes : choisissez celui à utiliser.',
+  remoteNotFound: 'Remote introuvable : {subject}.',
+  rejected: 'Poussée refusée par le serveur.',
+  rejectedNonFastForward:
+    'Refusé : la branche distante contient des commits absents en local (récupérez d’abord).',
+  staleLease:
+    'La branche distante a changé depuis la dernière récupération : récupérez avant de forcer.',
+  authFailed: 'Authentification refusée par {subject} : ajoutez un compte avec un jeton.',
+  sshKey:
+    'Aucune clé SSH acceptée par {subject} : ajoutez votre clé à l’agent SSH ou associez-la à un compte.',
+  certificate: 'Certificat refusé ({subject}).',
+  network: 'Erreur réseau ({subject}).',
+  destinationExists: 'Le dossier « {subject} » existe déjà et n’est pas vide.',
+  // Git Flow, LFS, outils
+  flowNotEnabled: 'Git Flow n’est pas activé dans ce dépôt.',
+  flowSameBranches: 'Les branches de production et de développement doivent être différentes.',
+  flowSupportFinish: 'Une branche de support ne se termine pas.',
+  nameRequired: 'Indiquez un nom.',
+  invalidPattern: 'Motif invalide : « {subject} ».',
+  gitUnavailable: 'Git est introuvable : Git LFS en a besoin (embarqué ou installé).',
+  lfsUnavailable: 'Git LFS est introuvable.',
+  commandFailed: 'La commande « {subject} » a échoué.',
+  // Clés SSH
+  invalidKeyName: 'Nom de clé invalide : « {subject} ».',
+  keyExists: 'La clé « {subject} » existe déjà.',
+  sshKeyFailed: 'Impossible de créer la clé SSH.',
+  // Comptes et hébergeurs
+  keyringUnavailable: 'Le trousseau du système est indisponible.',
+  accountNotFound: 'Compte introuvable : {subject}.',
+  missingToken: 'Aucun jeton pour le compte « {subject} » : ajoutez-en un.',
+  accountLabelRequired: 'Donnez un nom au compte.',
+  accountHostRequired: 'Indiquez l’hôte du serveur Git.',
+  azureOrganizationRequired: 'Indiquez l’organisation Azure DevOps.',
+  tokenRejected: 'Jeton refusé par {subject} : il est invalide ou expiré.',
+  forbidden: 'Accès refusé par {subject} : les droits du jeton sont insuffisants.',
+  providerNotFound:
+    'Introuvable chez {subject} : vérifiez l’hôte, l’organisation ou les droits du jeton.',
+  providerApi: 'Erreur de l’hébergeur {subject}.',
+  timeout: '{subject} ne répond pas (délai dépassé).',
+  unsupportedProvider: 'Fonction non prise en charge pour {subject}.',
+  // Génériques
+  locked: 'Le dépôt est verrouillé par un autre programme (fichier .lock).',
+  alreadyExists: 'Existe déjà.',
+  notFound: 'Introuvable.',
+  io: 'Erreur d’entrée-sortie.',
+  task: 'Tâche interrompue.',
+  git: 'Erreur Git.',
+};

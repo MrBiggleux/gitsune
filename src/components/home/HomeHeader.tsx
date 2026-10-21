@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { Download, FolderOpen, FolderPlus, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useLocale, useT, type MessageKey } from '../../i18n';
 import { openRepoFolder } from '../../lib/open';
 import { useAccounts } from '../../store/accounts';
 import { useUi } from '../../store/ui';
@@ -12,27 +13,28 @@ export interface Identity {
   email: string | null;
 }
 
-const dateFmt = new Intl.DateTimeFormat('fr', { weekday: 'long', day: 'numeric', month: 'long' });
-
-function greeting(hour: number) {
-  if (hour >= 5 && hour < 12) return 'Bonjour';
-  if (hour >= 12 && hour < 18) return 'Bon après-midi';
-  return 'Bonsoir';
+/** Salutation selon l'heure. */
+function greeting(hour: number): MessageKey {
+  if (hour >= 5 && hour < 12) return 'home.greeting.morning';
+  if (hour >= 12 && hour < 18) return 'home.greeting.afternoon';
+  return 'home.greeting.evening';
 }
 
 /** Salutation, date du jour et actions rapides. */
 export function HomeHeader({ identity, compact }: { identity: Identity | null; compact: boolean }) {
+  const t = useT();
+  const locale = useLocale();
   const open = useUi((s) => s.open);
   const accounts = useAccounts((s) => s.accounts);
   const now = new Date();
   const firstName = identity?.name?.trim().split(/\s+/)[0];
-  const date = dateFmt.format(now);
+  const date = now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <motion.header className="home-header" variants={rise}>
       <div className="home-hello">
         <h1>
-          {greeting(now.getHours())}
+          {t(greeting(now.getHours()))}
           {firstName ? (
             <>
               , <span className="home-name">{firstName}</span>
@@ -46,25 +48,29 @@ export function HomeHeader({ identity, compact }: { identity: Identity | null; c
         <div className="quick-actions">
           <QuickAction
             icon={<FolderOpen size={18} />}
-            title="Ouvrir"
-            hint={<Kbd>Ctrl O</Kbd>}
+            title={t('home.actions.open')}
+            hint={<Kbd>{t('app.keys.ctrl')} O</Kbd>}
             onClick={() => void openRepoFolder()}
           />
           <QuickAction
             icon={<Download size={18} />}
-            title="Cloner"
-            hint={<Kbd>Ctrl Maj O</Kbd>}
+            title={t('home.actions.clone')}
+            hint={
+              <Kbd>
+                {t('app.keys.ctrl')} {t('app.keys.shift')} O
+              </Kbd>
+            }
             onClick={() => open({ kind: 'clone' })}
           />
           <QuickAction
             icon={<FolderPlus size={18} />}
-            title="Créer"
-            hint={<span className="faint">Nouveau dépôt</span>}
+            title={t('home.actions.create')}
+            hint={<span className="faint">{t('home.actions.newRepo')}</span>}
             onClick={() => open({ kind: 'init' })}
           />
           <QuickAction
             icon={<Users size={18} />}
-            title="Comptes"
+            title={t('home.actions.accounts')}
             hint={
               accounts.length ? (
                 <span className="avatar-stack">
@@ -74,7 +80,7 @@ export function HomeHeader({ identity, compact }: { identity: Identity | null; c
                   <span className="faint">{accounts.length}</span>
                 </span>
               ) : (
-                <span className="faint">Aucun compte</span>
+                <span className="faint">{t('home.actions.noAccount')}</span>
               )
             }
             onClick={() => open({ kind: 'accounts' })}

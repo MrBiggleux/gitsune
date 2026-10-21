@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl } from '@tauri-apps/plugin-opener';
-import type { ProgressEvent } from '../types';
+import { DEFAULT_DIFF_OPTIONS, type ProgressEvent } from '../types';
 import type { Backend } from './index';
 
 /**
@@ -30,7 +30,8 @@ export const tauriBackend: Backend = {
   refs: (path) => call<never>('refs')({ path }),
   log: (path, options) => call<never>('log')({ path, options }),
   commitDetail: (path, id) => call<never>('commit_detail')({ path, id }),
-  diff: (path, target) => call<never>('diff')({ path, target }),
+  diff: (path, target, options = DEFAULT_DIFF_OPTIONS) =>
+    call<never>('diff')({ path, target, options }),
   status: (path) => call<never>('status')({ path }),
   watch: (path) => call<void>('watch')({ path }),
   unwatch: (path) => call<void>('unwatch')({ path }),
@@ -38,8 +39,10 @@ export const tauriBackend: Backend = {
   stage: (path, files) => call<void>('stage')({ path, files }),
   unstage: (path, files) => call<void>('unstage')({ path, files }),
   discard: (path, files) => call<void>('discard')({ path, files }),
-  stageHunk: (path, file, hunk, staged) => call<void>('stage_hunk')({ path, file, hunk, staged }),
-  discardHunk: (path, file, hunk) => call<void>('discard_hunk')({ path, file, hunk }),
+  stageHunk: (path, file, hunk, staged, options = DEFAULT_DIFF_OPTIONS) =>
+    call<void>('stage_hunk')({ path, file, hunk, staged, options }),
+  discardHunk: (path, file, hunk, options = DEFAULT_DIFF_OPTIONS) =>
+    call<void>('discard_hunk')({ path, file, hunk, options }),
   commit: (path, message, amend) => call<string>('commit')({ path, message, amend }),
   headMessage: (path) => call<string>('head_message')({ path }),
 

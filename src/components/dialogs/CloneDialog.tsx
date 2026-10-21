@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CircleAlert,
+  Copy,
   Download,
+  ExternalLink,
   GitFork,
   Link2,
   Lock,
@@ -10,13 +12,15 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { hueOf, relativeTime } from '../../lib/format';
 import { openRepo } from '../../lib/open';
 import type { RemoteRepo } from '../../lib/types';
 import { useAccounts } from '../../store/accounts';
 import { useSettings } from '../../store/settings';
-import { errorText, withProgress } from '../../store/toasts';
+import { errorText, notify, withProgress } from '../../store/toasts';
+import { openMenu } from '../Menu';
 import { useUi } from '../../store/ui';
 import { Empty, Field, Modal, Segmented, Spinner } from '../ui';
 import type { DialogProps } from './Dialogs';
@@ -43,6 +47,7 @@ type Protocol = 'https' | 'ssh';
 const repoCache = new Map<string, RemoteRepo[]>();
 
 export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
+  const t = useT();
   const { accounts, loaded, load } = useAccounts();
   const cloneDir = useSettings((s) => s.cloneDir);
   const openDialog = useUi((s) => s.open);
@@ -125,7 +130,9 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
     const list = (repos ?? []).slice().sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
     if (!q) return list;
     return list.filter((r) =>
-      [r.fullName, r.description ?? '', r.language ?? ''].some((t) => t.toLowerCase().includes(q)),
+      [r.fullName, r.description ?? '', r.language ?? ''].some((text) =>
+        text.toLowerCase().includes(q),
+      ),
     );
   }, [repos, deferredQuery]);
 
@@ -144,16 +151,19 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
     const dirName = name ?? folderFromUrl(target);
     if (!target || !parent.trim() || !dirName) return;
     onClose();
-    const path = await withProgress(`Clonage de ${dirName}`, `${dirName} cloné`, (opId) =>
-      backend.clone(
-        {
-          url: target,
-          parent: parent.trim(),
-          name: dirName,
-          accountId: effectiveSource === 'repos' ? (effectiveAccount ?? undefined) : undefined,
-        },
-        opId,
-      ),
+    const path = await withProgress(
+      t('dialogs.clone.progress', { name: dirName }),
+      t('dialogs.clone.done', { name: dirName }),
+      (opId) =>
+        backend.clone(
+          {
+            url: target,
+            parent: parent.trim(),
+            name: dirName,
+            accountId: effectiveSource === 'repos' ? (effectiveAccount ?? undefined) : undefined,
+          },
+          opId,
+        ),
     );
     if (path) await openRepo(path);
   };
@@ -162,7 +172,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
     <Modal
       open={open}
       onClose={onClose}
-      title="Cloner un dépôt"
+      title={t('dialogs.clone.title')}
       icon={<Download size={18} />}
       width={720}
       className="clone-dialog"
@@ -172,7 +182,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
             {cloneUrl}
           </span>
           <button type="button" className="btn ghost" onClick={onClose}>
-            Annuler
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -181,7 +191,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
             onClick={() => void clone()}
           >
             <Download size={15} />
-            Cloner
+            {t('dialogs.clone.submit')}
           </button>
         </>
       }
@@ -191,8 +201,8 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
           value={effectiveSource}
           onChange={setSource}
           options={[
-            { value: 'repos', label: 'Mes dépôts' },
-            { value: 'url', label: 'URL' },
+            { value: 'repos', label: t('dialogs.clone.myRepos') },
+            { value: 'url', label: t('dialogs.clone.url') },
           ]}
         />
         {effectiveSource === 'repos' && accounts.length > 0 && (
@@ -209,7 +219,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
             <button
               type="button"
               className="icon-btn"
-              title="Recharger la liste"
+              title={t('dialogs.clone.reload')}
               disabled={loading || !effectiveAccount}
               onClick={refetch}
             >
@@ -221,18 +231,15 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
 
       {effectiveSource === 'repos' ? (
         accounts.length === 0 ? (
-          <Empty icon={<UserPlus size={30} />} title="Aucun compte configuré">
-            <p>
-              Ajoutez un compte GitHub, Azure DevOps ou GitLab pour retrouver vos dépôts ici, ou
-              collez une URL.
-            </p>
+          <Empty icon={<UserPlus size={30} />} title={t('dialogs.clone.noAccount')}>
+            <p>{t('dialogs.clone.noAccountBody')}</p>
             <button
               type="button"
               className="btn primary"
               onClick={() => openDialog({ kind: 'accounts' })}
             >
               <UserPlus size={15} />
-              Ajouter un compte
+              {t('dialogs.clone.addAccount')}
             </button>
           </Empty>
         ) : (
@@ -244,7 +251,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
                 className="search-input"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Rechercher un dépôt, une description, un langage…"
+                placeholder={t('dialogs.clone.search')}
                 spellCheck={false}
               />
               {repos && (
@@ -256,14 +263,14 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
             <div className="repo-list" role="listbox">
               {loading && !repos ? (
                 <div className="list-placeholder">
-                  <Spinner size={18} /> Chargement des dépôts…
+                  <Spinner size={18} /> {t('dialogs.clone.loading')}
                 </div>
               ) : error ? (
                 <div className="list-placeholder error-text">
                   <CircleAlert size={16} /> {error}
                 </div>
               ) : filtered.length === 0 ? (
-                <div className="list-placeholder faint">Aucun dépôt ne correspond.</div>
+                <div className="list-placeholder faint">{t('dialogs.clone.noMatch')}</div>
               ) : (
                 <AnimatePresence initial={false}>
                   {filtered.map((r) => (
@@ -286,19 +293,51 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
                         setSelected(r);
                         void clone(protocol === 'ssh' && r.sshUrl ? r.sshUrl : r.httpsUrl);
                       }}
+                      onContextMenu={(e) => {
+                        setSelected(r);
+                        const copy = (text: string) => {
+                          void navigator.clipboard.writeText(text);
+                          notify.info(t('dialogs.menus.copied'));
+                        };
+                        openMenu(e, [
+                          `#${r.fullName}`,
+                          {
+                            label: t('dialogs.menus.clone'),
+                            icon: <Download size={15} />,
+                            onClick: () =>
+                              void clone(protocol === 'ssh' && r.sshUrl ? r.sshUrl : r.httpsUrl),
+                          },
+                          {
+                            label: t('dialogs.menus.openWeb'),
+                            icon: <ExternalLink size={15} />,
+                            onClick: () => void backend.openUrl(r.webUrl),
+                          },
+                          '-',
+                          {
+                            label: t('dialogs.menus.copyHttps'),
+                            icon: <Copy size={15} />,
+                            onClick: () => copy(r.httpsUrl),
+                          },
+                          r.sshUrl && {
+                            label: t('dialogs.menus.copySsh'),
+                            icon: <Copy size={15} />,
+                            onClick: () => copy(r.sshUrl!),
+                          },
+                        ]);
+                      }}
                     >
                       <div className="repo-item-main">
                         <div className="repo-item-name">
                           <span className="faint">{r.owner}/</span>
                           <strong>{r.name}</strong>
                           {r.private && (
-                            <span className="badge" title="Privé">
-                              <Lock size={10} /> privé
+                            <span className="badge" title={t('dialogs.clone.privateTitle')}>
+                              <Lock size={10} /> {t('dialogs.clone.private')}
                             </span>
                           )}
                           {r.fork && (
                             <span className="badge" title="Fork">
-                              <GitFork size={10} /> fork
+                              <GitFork size={10} /> {t('dialogs.clone.fork')}
                             </span>
                           )}
                         </div>
@@ -326,10 +365,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
           </div>
         )
       ) : (
-        <Field
-          label="URL du dépôt"
-          help="HTTPS (https://hôte/propriétaire/dépôt.git) ou SSH (git@hôte:propriétaire/dépôt.git). Le compte correspondant à l’hôte est utilisé automatiquement."
-        >
+        <Field label={t('dialogs.clone.urlLabel')} help={t('dialogs.clone.urlHelp')}>
           <div className="input-icon">
             <Link2 size={15} />
             <input
@@ -341,17 +377,17 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
                 setName(null);
               }}
               spellCheck={false}
-              placeholder="https://github.com/propriétaire/dépôt.git"
+              placeholder={t('dialogs.clone.urlPlaceholder')}
             />
           </div>
         </Field>
       )}
 
       <div className="clone-target">
-        <Field label="Dossier parent">
-          <FolderInput value={parent} onChange={setParent} title="Dossier où cloner" />
+        <Field label={t('dialogs.clone.parent')}>
+          <FolderInput value={parent} onChange={setParent} title={t('dialogs.clone.parentPick')} />
         </Field>
-        <Field label="Nom du dossier">
+        <Field label={t('dialogs.clone.folderName')}>
           <input
             className="input mono"
             value={folder}
@@ -360,13 +396,13 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
           />
         </Field>
         {effectiveSource === 'repos' && (
-          <Field label="Protocole">
+          <Field label={t('dialogs.clone.protocol')}>
             <Segmented<Protocol>
               value={protocol}
               onChange={setProtocol}
               options={[
-                { value: 'https', label: 'HTTPS', title: 'Authentification par jeton (trousseau)' },
-                { value: 'ssh', label: 'SSH', title: 'Authentification par clé SSH' },
+                { value: 'https', label: 'HTTPS', title: t('dialogs.clone.httpsTitle') },
+                { value: 'ssh', label: 'SSH', title: t('dialogs.clone.sshTitle') },
               ]}
             />
           </Field>

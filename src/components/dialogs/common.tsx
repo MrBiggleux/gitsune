@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react';
-import { PROVIDERS } from '../../store/accounts';
+import { useT } from '../../i18n';
+import { providerName } from '../../store/accounts';
 import type { Account, ProviderKind } from '../../lib/types';
 import { openMenuBelow } from '../Menu';
 import { Avatar } from '../ui';
@@ -18,7 +19,7 @@ export function ProviderMark({ provider, size = 18 }: { provider: ProviderKind; 
     <span
       className={`provider-mark provider-${provider}`}
       style={{ width: size, height: size, fontSize: size * 0.42 }}
-      title={PROVIDERS[provider].name}
+      title={providerName(provider)}
     >
       {PROVIDER_LETTERS[provider]}
     </span>
@@ -45,6 +46,7 @@ export function AccountPicker({
   value: string | null;
   onChange: (id: string) => void;
 }) {
+  const t = useT();
   const current = accounts.find((a) => a.id === value);
   return (
     <button
@@ -67,12 +69,12 @@ export function AccountPicker({
           <span className="account-picker-text">
             <span className="account-picker-label">{current.label}</span>
             <span className="account-picker-sub">
-              {current.username} · {PROVIDERS[current.provider].name}
+              {current.username} · {providerName(current.provider)}
             </span>
           </span>
         </>
       ) : (
-        <span className="account-picker-text muted">Choisir un compte</span>
+        <span className="account-picker-text muted">{t('dialogs.accountPicker.choose')}</span>
       )}
       <ChevronDown size={15} className="faint" />
     </button>

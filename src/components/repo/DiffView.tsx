@@ -1,6 +1,7 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowLeft, Columns2, FileWarning, Minus, Plus, Rows3, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { splitPath } from '../../lib/format';
@@ -45,6 +46,7 @@ let preferredMode: Mode = 'inline';
 
 /** Différences d'un fichier, en ligne ou côte à côte, avec indexation bloc par bloc. */
 export function DiffView({ path, target }: { path: string; target: DiffTarget }) {
+  const t = useT();
   const [diff, setDiff] = useState<FileDiff | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>(preferredMode);
@@ -96,18 +98,20 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
   const hunkAction = (hunk: number, action: 'stage' | 'unstage' | 'discard') => {
     if (action === 'discard') {
       confirm({
-        title: 'Abandonner ce bloc ?',
-        message: 'Les modifications de ce bloc seront perdues.',
-        confirm: 'Abandonner',
+        title: t('repo.diff.discardHunkTitle'),
+        message: t('repo.diff.discardHunkMessage'),
+        confirm: t('repo.diff.discard'),
         danger: true,
         onConfirm: async () => {
-          await attempt('Abandon impossible', () => backend.discardHunk(path, target.path, hunk));
+          await attempt(t('repo.diff.discardFailed'), () =>
+            backend.discardHunk(path, target.path, hunk),
+          );
           await useRepos.getState().refresh(path);
         },
       });
       return;
     }
-    void attempt('Indexation impossible', () =>
+    void attempt(t('repo.diff.stageFailed'), () =>
       backend.stageHunk(path, target.path, hunk, action === 'unstage'),
     ).then(() => useRepos.getState().refresh(path));
   };
@@ -115,7 +119,7 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
   return (
     <div className="diff">
       <div className="diff-header">
-        <button type="button" className="icon-btn" title="Retour au graphe (Échap)" onClick={close}>
+        <button type="button" className="icon-btn" title={t('repo.diff.back')} onClick={close}>
           <ArrowLeft size={17} />
         </button>
         {diff && <StatusLetter status={diff.status} />}
@@ -127,7 +131,7 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
         </div>
         {workdir && (
           <span className={`badge ${workdir.staged ? 'ok' : 'warn'}`}>
-            {workdir.staged ? 'indexé' : 'non indexé'}
+            {t(workdir.staged ? 'repo.diff.staged' : 'repo.diff.unstaged')}
           </span>
         )}
         <span className="grow" />
@@ -138,7 +142,7 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
               className="btn small"
               onClick={() => void git.unstage(path, [target.path]).then(close)}
             >
-              <Minus size={14} /> Désindexer le fichier
+              <Minus size={14} /> {t('repo.diff.unstageFile')}
             </button>
           ) : (
             <button
@@ -146,7 +150,7 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
               className="btn small"
               onClick={() => void git.stage(path, [target.path]).then(close)}
             >
-              <Plus size={14} /> Indexer le fichier
+              <Plus size={14} /> {t('repo.diff.stageFile')}
             </button>
           ))}
         <Segmented<Mode>
@@ -156,14 +160,14 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
             setMode(m);
           }}
           options={[
-            { value: 'inline', label: <Rows3 size={14} />, title: 'En ligne' },
-            { value: 'split', label: <Columns2 size={14} />, title: 'Côte à côte' },
+            { value: 'inline', label: <Rows3 size={14} />, title: t('repo.diff.inline') },
+            { value: 'split', label: <Columns2 size={14} />, title: t('repo.diff.split') },
           ]}
         />
       </div>
 
       {error ? (
-        <Empty icon={<FileWarning size={36} />} title="Différences indisponibles">
+        <Empty icon={<FileWarning size={36} />} title={t('repo.diff.unavailable')}>
           {error}
         </Empty>
       ) : !diff ? (
@@ -171,17 +175,15 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
           <Spinner />
         </div>
       ) : diff.binary ? (
-        <Empty icon={<FileWarning size={36} />} title="Fichier binaire">
-          Le contenu de ce fichier n’est pas affichable.
+        <Empty icon={<FileWarning size={36} />} title={t('repo.diff.binaryTitle')}>
+          {t('repo.diff.binaryBody')}
         </Empty>
       ) : diff.tooLarge ? (
-        <Empty icon={<FileWarning size={36} />} title="Fichier trop volumineux">
-          Les différences de ce fichier sont trop longues pour être affichées.
+        <Empty icon={<FileWarning size={36} />} title={t('repo.diff.tooLargeTitle')}>
+          {t('repo.diff.tooLargeBody')}
         </Empty>
       ) : !diff.hunks.length ? (
-        <Empty title="Aucune différence de contenu">
-          Seuls le mode ou le nom du fichier ont changé.
-        </Empty>
+        <Empty title={t('repo.diff.noContentTitle')}>{t('repo.diff.noContentBody')}</Empty>
       ) : (
         <div className={`diff-scroll ${mode}`} ref={scrollRef}>
           <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
@@ -206,14 +208,14 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
                             className="btn small ghost"
                             onClick={() => hunkAction(item.hunk, 'discard')}
                           >
-                            <Undo2 size={13} /> Abandonner
+                            <Undo2 size={13} /> {t('repo.diff.discard')}
                           </button>
                           <button
                             type="button"
                             className="btn small"
                             onClick={() => hunkAction(item.hunk, 'stage')}
                           >
-                            <Plus size={13} /> Indexer le bloc
+                            <Plus size={13} /> {t('repo.diff.stageHunk')}
                           </button>
                         </>
                       )}
@@ -223,7 +225,7 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
                           className="btn small"
                           onClick={() => hunkAction(item.hunk, 'unstage')}
                         >
-                          <Minus size={13} /> Désindexer le bloc
+                          <Minus size={13} /> {t('repo.diff.unstageHunk')}
                         </button>
                       )}
                     </div>

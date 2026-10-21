@@ -3,6 +3,7 @@
  * puis rechargement du dépôt. Les composants n'appellent pas le moteur directement pour
  * les opérations qui modifient le dépôt.
  */
+import { t } from '../i18n';
 import { accountFor } from '../store/accounts';
 import { useRepos } from '../store/repos';
 import { useSettings } from '../store/settings';
@@ -25,10 +26,10 @@ export function repoAccount(path: string) {
 function outcome(path: string, result: MergeOutcome | RebaseOutcome | undefined, what: string) {
   if (!result) return;
   if (result === 'conflicts') {
-    notify.error(`${what} : conflits à résoudre`);
+    notify.error(t('repo.actions.conflictsToResolve', { what }));
     useRepos.getState().setView(path, { kind: 'conflicts', file: null });
-  } else if (result === 'up-to-date') notify.info('Déjà à jour');
-  else notify.success(`${what} : terminé`);
+  } else if (result === 'up-to-date') notify.info(t('repo.actions.upToDate'));
+  else notify.success(t('repo.actions.finished', { what }));
 }
 
 async function run<T>(path: string, title: string, action: () => Promise<T>) {
@@ -45,7 +46,7 @@ export const git = {
           () => true,
           () => undefined,
         )
-      : await withProgress('Récupération', 'Remotes récupérés', async (opId) => {
+      : await withProgress(t('repo.actions.fetching'), t('repo.actions.fetched'), async (opId) => {
           await backend.fetch(path, options, opId);
           return true;
         });
@@ -55,13 +56,13 @@ export const git = {
 
   async pull(path: string, rebase = useSettings.getState().pullRebase) {
     const result = await withProgress<MergeOutcome>(
-      rebase ? 'Tirage (rebase)' : 'Tirage',
+      rebase ? t('repo.actions.pullingRebase') : t('repo.actions.pulling'),
       (r) =>
         r === 'up-to-date'
-          ? 'Déjà à jour'
+          ? t('repo.actions.upToDate')
           : r === 'conflicts'
-            ? 'Tirage : conflits'
-            : 'Branche à jour',
+            ? t('repo.actions.pullConflicts')
+            : t('repo.actions.branchUpToDate'),
       (opId) => backend.pull(path, { rebase, accountId: repoAccount(path) }, opId),
     );
     if (result === 'conflicts')
@@ -72,13 +73,13 @@ export const git = {
   async push(path: string, force = false) {
     const head = repo(path)?.info?.head;
     if (!head?.branch) {
-      notify.error('Impossible de pousser : HEAD est détachée');
+      notify.error(t('repo.actions.pushDetached'));
       return;
     }
     const send = async (forced: boolean) => {
       await withProgress(
-        forced ? `Poussée forcée de ${head.branch}` : `Poussée de ${head.branch}`,
-        'Branche poussée',
+        t(forced ? 'repo.actions.forcePushing' : 'repo.actions.pushing', { branch: head.branch! }),
+        t('repo.actions.pushed'),
         (opId) =>
           backend.push(path, { force: forced, tags: false, accountId: repoAccount(path) }, opId),
       );
@@ -86,11 +87,17 @@ export const git = {
     };
     if (force || head.behind > 0) {
       confirm({
-        title: 'Forcer la poussée ?',
+        title: t('repo.actions.forcePushTitle'),
         message: force
-          ? `Remplacer ${head.upstream ?? 'la branche distante'} par ${head.branch} ? Les commits distants absents en local seront perdus (vérification de l’état connu, comme --force-with-lease).`
-          : `${head.upstream} a ${head.behind} commit(s) absents en local. Tirez d’abord, ou forcez la poussée (vérification de l’état connu, comme --force-with-lease).`,
-        confirm: 'Forcer',
+          ? t('repo.actions.forcePushMessage', {
+              upstream: head.upstream ?? t('repo.actions.remoteBranch'),
+              branch: head.branch,
+            })
+          : t('repo.actions.behindMessage', {
+              upstream: head.upstream ?? t('repo.actions.remoteBranch'),
+              count: head.behind,
+            }),
+        confirm: t('repo.actions.force'),
         danger: true,
         onConfirm: () => send(true),
       });
@@ -100,17 +107,17 @@ export const git = {
   },
 
   async pushTags(path: string) {
-    await withProgress('Poussée des tags', 'Tags poussés', (opId) =>
+    await withProgress(t('repo.actions.pushingTags'), t('repo.actions.tagsPushed'), (opId) =>
       backend.push(path, { force: false, tags: true, accountId: repoAccount(path) }, opId),
     );
     await refresh(path);
   },
 
   checkout: (path: string, ref: string) =>
-    run(path, 'Extraction impossible', () => backend.checkout(path, ref)),
+    run(path, t('repo.actions.checkoutFailed'), () => backend.checkout(path, ref)),
 
   checkoutCommit: (path: string, id: string) =>
-    run(path, 'Extraction impossible', () => backend.checkoutCommit(path, id)),
+    run(path, t('repo.actions.checkoutFailed'), () => backend.checkoutCommit(path, id)),
 
   async checkoutRef(path: string, ref: RefInfo) {
     if (ref.kind === 'local' && ref.isHead) return;
@@ -119,9 +126,9 @@ export const git = {
   },
 
   createBranch: (path: string, name: string, from: string, checkout: boolean) =>
-    run(path, 'Création de branche impossible', async () => {
+    run(path, t('repo.actions.createBranchFailed'), async () => {
       await backend.createBranch(path, name, from, checkout);
-      notify.success(`Branche ${name} créée`);
+      notify.success(t('repo.actions.branchCreated', { name }));
     }),
 
   deleteBranch(path: string, ref: RefInfo) {
@@ -129,120 +136,117 @@ export const git = {
       const [remote, ...rest] = ref.shorthand.split('/');
       const branch = rest.join('/');
       confirm({
-        title: 'Supprimer la branche distante ?',
-        message: `La branche ${branch} sera supprimée sur ${remote}, pour tout le monde.`,
-        confirm: 'Supprimer',
+        title: t('repo.actions.deleteRemoteTitle'),
+        message: t('repo.actions.deleteRemoteMessage', { branch, remote }),
+        confirm: t('repo.actions.delete'),
         danger: true,
         onConfirm: () =>
-          run(path, 'Suppression impossible', async () => {
+          run(path, t('repo.actions.deleteFailed'), async () => {
             await backend.deleteRemoteBranch(path, remote, branch, repoAccount(path));
-            notify.success(`${ref.shorthand} supprimée`);
+            notify.success(t('repo.actions.branchDeleted', { name: ref.shorthand }));
           }).then(() => undefined),
       });
       return;
     }
     confirm({
-      title: `Supprimer ${ref.shorthand} ?`,
-      message:
-        'La branche locale sera supprimée. Ses commits restent accessibles s’ils sont fusionnés ou poussés.',
-      confirm: 'Supprimer',
+      title: t('repo.actions.deleteBranchTitle', { name: ref.shorthand }),
+      message: t('repo.actions.deleteBranchMessage'),
+      confirm: t('repo.actions.delete'),
       danger: true,
-      option: 'Forcer (même si elle n’est pas fusionnée)',
+      option: t('repo.actions.deleteBranchForce'),
       onConfirm: (force) =>
-        run(path, 'Suppression impossible', async () => {
+        run(path, t('repo.actions.deleteFailed'), async () => {
           await backend.deleteBranch(path, ref.shorthand, force);
-          notify.success(`Branche ${ref.shorthand} supprimée`);
+          notify.success(t('repo.actions.branchDeleted', { name: ref.shorthand }));
         }).then(() => undefined),
     });
   },
 
   async merge(path: string, ref: string, noFastForward = false) {
-    const result = await run(path, 'Fusion impossible', () =>
+    const result = await run(path, t('repo.actions.mergeFailed'), () =>
       backend.merge(path, ref, { noFastForward }),
     );
-    outcome(path, result, `Fusion de ${ref}`);
+    outcome(path, result, t('repo.actions.mergeOf', { ref }));
   },
 
   async rebase(path: string, onto: string) {
-    const result = await run(path, 'Rebase impossible', () => backend.rebase(path, onto));
-    outcome(path, result, `Rebase sur ${onto}`);
+    const result = await run(path, t('repo.actions.rebaseFailed'), () =>
+      backend.rebase(path, onto),
+    );
+    outcome(path, result, t('repo.actions.rebaseOnto', { ref: onto }));
   },
 
   async cherryPick(path: string, id: string) {
-    const result = await run(path, 'Cherry-pick impossible', () => backend.cherryPick(path, id));
-    outcome(path, result, 'Cherry-pick');
+    const result = await run(path, t('repo.actions.cherryPickFailed'), () =>
+      backend.cherryPick(path, id),
+    );
+    outcome(path, result, t('repo.actions.cherryPick'));
   },
 
   async revert(path: string, id: string) {
-    const result = await run(path, 'Revert impossible', () => backend.revert(path, id));
-    outcome(path, result, 'Revert');
+    const result = await run(path, t('repo.actions.revertFailed'), () => backend.revert(path, id));
+    outcome(path, result, t('repo.actions.revert'));
   },
 
   reset(path: string, id: string, mode: ResetMode) {
-    const labels: Record<ResetMode, string> = {
-      soft: 'Soft : les modifications restent indexées.',
-      mixed: 'Mixed : les modifications restent dans la copie de travail, non indexées.',
-      hard: 'Hard : toutes les modifications non commitées seront PERDUES.',
-    };
     confirm({
-      title: `Réinitialiser sur ${id.slice(0, 7)} (${mode}) ?`,
-      message: labels[mode],
-      confirm: 'Réinitialiser',
+      title: t('repo.actions.resetTitle', { id: id.slice(0, 7), mode }),
+      message: t(`repo.actions.resetModes.${mode}`),
+      confirm: t('repo.actions.resetConfirm'),
       danger: mode === 'hard',
       onConfirm: () =>
-        run(path, 'Réinitialisation impossible', () => backend.reset(path, id, mode)).then(
+        run(path, t('repo.actions.resetFailed'), () => backend.reset(path, id, mode)).then(
           () => undefined,
         ),
     });
   },
 
   async continueOperation(path: string, message: string | null) {
-    const result = await run(path, 'Impossible de continuer', () =>
+    const result = await run(path, t('repo.actions.continueFailed'), () =>
       backend.continueOperation(path, message),
     );
-    outcome(path, result, 'Opération');
+    outcome(path, result, t('repo.actions.operation'));
   },
 
   abortOperation(path: string) {
     confirm({
-      title: 'Annuler l’opération en cours ?',
-      message:
-        'Le dépôt revient à son état d’avant la fusion / le rebase. Les résolutions faites seront perdues.',
-      confirm: 'Annuler l’opération',
+      title: t('repo.actions.abortTitle'),
+      message: t('repo.actions.abortMessage'),
+      confirm: t('repo.actions.abortConfirm'),
       danger: true,
       onConfirm: () =>
-        run(path, 'Annulation impossible', async () => {
+        run(path, t('repo.actions.abortFailed'), async () => {
           await backend.abortOperation(path);
-          notify.info('Opération annulée');
+          notify.info(t('repo.actions.aborted'));
           useRepos.getState().setView(path, { kind: 'graph' });
         }).then(() => undefined),
     });
   },
 
   async skipRebaseStep(path: string) {
-    const result = await run(path, 'Impossible de passer ce commit', () =>
+    const result = await run(path, t('repo.actions.skipFailed'), () =>
       backend.skipRebaseStep(path),
     );
-    outcome(path, result, 'Rebase');
+    outcome(path, result, t('repo.actions.rebase'));
   },
 
   stash: (path: string) => useUi.getState().open({ kind: 'stash', path }),
 
   async stashApply(path: string, index: number, pop: boolean) {
-    const result = await run(path, 'Application de la remise impossible', () =>
+    const result = await run(path, t('repo.actions.stashApplyFailed'), () =>
       backend.stashApply(path, index, pop),
     );
-    outcome(path, result, pop ? 'Remise appliquée et supprimée' : 'Remise appliquée');
+    outcome(path, result, t(pop ? 'repo.actions.stashPopped' : 'repo.actions.stashApplied'));
   },
 
   stashDrop(path: string, index: number, message: string) {
     confirm({
-      title: 'Supprimer la remise ?',
-      message: `« ${message} » sera définitivement supprimée.`,
-      confirm: 'Supprimer',
+      title: t('repo.actions.stashDropTitle'),
+      message: t('repo.actions.stashDropMessage', { message }),
+      confirm: t('repo.actions.delete'),
       danger: true,
       onConfirm: () =>
-        run(path, 'Suppression impossible', () => backend.stashDrop(path, index)).then(
+        run(path, t('repo.actions.deleteFailed'), () => backend.stashDrop(path, index)).then(
           () => undefined,
         ),
     });
@@ -250,38 +254,47 @@ export const git = {
 
   deleteTag(path: string, name: string) {
     confirm({
-      title: `Supprimer le tag ${name} ?`,
-      message: 'Le tag local sera supprimé (pas sur les remotes).',
-      confirm: 'Supprimer',
+      title: t('repo.actions.deleteTagTitle', { name }),
+      message: t('repo.actions.deleteTagMessage'),
+      confirm: t('repo.actions.delete'),
       danger: true,
       onConfirm: () =>
-        run(path, 'Suppression impossible', () => backend.deleteTag(path, name)).then(
+        run(path, t('repo.actions.deleteFailed'), () => backend.deleteTag(path, name)).then(
           () => undefined,
         ),
     });
   },
 
   stage: (path: string, files: string[]) =>
-    run(path, 'Indexation impossible', () => backend.stage(path, files)),
+    run(path, t('repo.actions.stageFailed'), () => backend.stage(path, files)),
   unstage: (path: string, files: string[]) =>
-    run(path, 'Désindexation impossible', () => backend.unstage(path, files)),
+    run(path, t('repo.actions.unstageFailed'), () => backend.unstage(path, files)),
 
   discard(path: string, files: string[]) {
     confirm({
       title:
-        files.length > 1 ? `Abandonner ${files.length} fichiers ?` : `Abandonner ${files[0]} ?`,
-      message: 'Les modifications non commitées seront perdues (fichiers non suivis : supprimés).',
-      confirm: 'Abandonner',
+        files.length > 1
+          ? t('repo.actions.discardMany', { count: files.length })
+          : t('repo.actions.discardOne', { file: files[0] }),
+      message: t('repo.actions.discardMessage'),
+      confirm: t('repo.actions.discardConfirm'),
       danger: true,
       onConfirm: () =>
-        run(path, 'Abandon impossible', () => backend.discard(path, files)).then(() => undefined),
+        run(path, t('repo.actions.discardFailed'), () => backend.discard(path, files)).then(
+          () => undefined,
+        ),
     });
   },
 
   async commit(path: string, message: string, amend: boolean) {
-    const id = await run(path, 'Commit impossible', () => backend.commit(path, message, amend));
+    const id = await run(path, t('repo.actions.commitFailed'), () =>
+      backend.commit(path, message, amend),
+    );
     if (id)
-      notify.success(amend ? 'Dernier commit modifié' : 'Commit créé', message.split('\n')[0]);
+      notify.success(
+        t(amend ? 'repo.actions.amended' : 'repo.actions.committed'),
+        message.split('\n')[0],
+      );
     return id;
   },
 };

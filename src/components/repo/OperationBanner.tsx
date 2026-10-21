@@ -1,23 +1,26 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { CircleAlert, Swords } from 'lucide-react';
+import { useT, type MessageKey } from '../../i18n';
 import { git } from '../../lib/actions';
 import type { RepoState } from '../../lib/types';
 import { useRepo, useRepos } from '../../store/repos';
 
-const LABELS: Record<Exclude<RepoState, 'clean'>, string> = {
-  merge: 'Fusion en cours',
-  rebase: 'Rebase en cours',
-  'cherry-pick': 'Cherry-pick en cours',
-  revert: 'Revert en cours',
-  bisect: 'Bisect en cours',
-  'apply-mailbox': 'Application de patchs en cours',
-};
+/** Clé du libellé de chaque opération en cours. */
+const LABELS = {
+  merge: 'repo.banner.merge',
+  rebase: 'repo.banner.rebase',
+  'cherry-pick': 'repo.banner.cherryPick',
+  revert: 'repo.banner.revert',
+  bisect: 'repo.banner.bisect',
+  'apply-mailbox': 'repo.banner.applyMailbox',
+} as const satisfies Record<Exclude<RepoState, 'clean'>, MessageKey>;
 
 /**
  * Bandeau des opérations en cours (fusion, rebase…) : état des conflits et actions
  * Résoudre / Continuer / Passer / Annuler.
  */
 export function OperationBanner({ path }: { path: string }) {
+  const t = useT();
   const repo = useRepo(path);
   const info = repo?.info;
   const state = info?.state ?? 'clean';
@@ -34,11 +37,11 @@ export function OperationBanner({ path }: { path: string }) {
         >
           <div className="op-banner-inner">
             {conflicts ? <Swords size={16} /> : <CircleAlert size={16} />}
-            <strong>{LABELS[state]}</strong>
+            <strong>{t(LABELS[state])}</strong>
             <span className="muted">
               {conflicts
-                ? `${conflicts} fichier${conflicts > 1 ? 's' : ''} en conflit à résoudre`
-                : 'Tous les conflits sont résolus : vous pouvez continuer.'}
+                ? t('repo.banner.conflicts', { count: conflicts })
+                : t('repo.banner.resolved')}
             </span>
             <span className="grow" />
             {conflicts > 0 && repo.view.kind !== 'conflicts' && (
@@ -47,7 +50,7 @@ export function OperationBanner({ path }: { path: string }) {
                 className="btn small primary"
                 onClick={() => useRepos.getState().setView(path, { kind: 'conflicts', file: null })}
               >
-                Résoudre
+                {t('repo.banner.resolve')}
               </button>
             )}
             {state === 'rebase' && (
@@ -56,24 +59,24 @@ export function OperationBanner({ path }: { path: string }) {
                 className="btn small"
                 onClick={() => void git.skipRebaseStep(path)}
               >
-                Passer ce commit
+                {t('repo.banner.skip')}
               </button>
             )}
             <button
               type="button"
               className={`btn small${conflicts ? '' : ' primary'}`}
               disabled={conflicts > 0}
-              title={conflicts ? 'Résolvez d’abord les conflits' : undefined}
+              title={conflicts ? t('repo.banner.resolveFirst') : undefined}
               onClick={() => void git.continueOperation(path, null)}
             >
-              Continuer
+              {t('repo.banner.continue')}
             </button>
             <button
               type="button"
               className="btn small ghost danger-text"
               onClick={() => git.abortOperation(path)}
             >
-              Annuler l’opération
+              {t('repo.banner.abort')}
             </button>
           </div>
         </motion.div>

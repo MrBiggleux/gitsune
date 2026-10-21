@@ -68,7 +68,7 @@ describe('moteur de démonstration', () => {
     const conflicts = await b.conflicts(NOTYLUS);
     expect(conflicts.map((c) => c.path)).toEqual(['src/editor/Toolbar.tsx', 'src/i18n/fr.json']);
     expect(conflicts[1].current).toContain('||||||| base');
-    await expect(b.continueOperation(NOTYLUS, null)).rejects.toThrow(/conflit/);
+    await expect(b.continueOperation(NOTYLUS, null)).rejects.toMatchObject({ code: 'conflicts' });
     await b.resolveWith(NOTYLUS, 'src/editor/Toolbar.tsx', 'theirs');
     await b.resolveConflict(NOTYLUS, 'src/i18n/fr.json', conflicts[1].ours!);
     expect(await b.conflicts(NOTYLUS)).toEqual([]);

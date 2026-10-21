@@ -2,6 +2,7 @@ import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { Activity, CalendarDays, Flame, GitCommitHorizontal } from 'lucide-react';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { useAnimations } from '../../hooks/useTheme';
+import { useLocale, useT } from '../../i18n';
 import type { ActivityStats } from '../../lib/types';
 import { dayKey } from './shared';
 
@@ -48,6 +49,7 @@ export function StatsCards({
   activity: ActivityStats | null;
   recentCount: number;
 }) {
+  const t = useT();
   // Astuce React : `useMemo` ne recalcule que si `activity` change.
   const stats = useMemo(() => (activity ? computeStats(activity) : null), [activity]);
   return (
@@ -56,29 +58,29 @@ export function StatsCards({
         icon={<GitCommitHorizontal size={17} />}
         tone="--lane-0"
         value={stats?.week}
-        label="Commits"
-        sub="7 derniers jours"
+        label={t('home.stats.commits')}
+        sub={t('home.stats.last7')}
       />
       <StatCard
         icon={<CalendarDays size={17} />}
         tone="--lane-2"
         value={stats?.month}
-        label="Commits"
-        sub="30 derniers jours"
+        label={t('home.stats.commits')}
+        sub={t('home.stats.last30')}
       />
       <StatCard
         icon={<Flame size={17} />}
         tone="--lane-1"
         value={stats?.streak}
-        label={stats?.streak === 1 ? 'Jour de suite' : 'Jours de suite'}
-        sub="Série en cours"
+        label={t('home.stats.streak', { count: stats?.streak ?? 0 })}
+        sub={t('home.stats.streakSub')}
       />
       <StatCard
         icon={<Activity size={17} />}
         tone="--lane-3"
         value={stats?.activeRepos}
-        label="Dépôts actifs"
-        sub={`sur ${recentCount} récent${recentCount > 1 ? 's' : ''}, 12 semaines`}
+        label={t('home.stats.activeRepos')}
+        sub={t('home.stats.activeReposSub', { count: recentCount })}
       />
     </div>
   );
@@ -120,8 +122,9 @@ function StatCard({
  */
 function CountUp({ value }: { value: number }) {
   const animations = useAnimations();
+  const locale = useLocale();
   const count = useMotionValue(0);
-  const text = useTransform(count, (v) => Math.round(v).toLocaleString('fr'));
+  const text = useTransform(count, (v) => Math.round(v).toLocaleString(locale));
   useEffect(() => {
     if (!animations) {
       count.set(value);

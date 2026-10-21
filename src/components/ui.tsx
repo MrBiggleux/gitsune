@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
+import { useT } from '../i18n';
 import { hueOf, initials } from '../lib/format';
 
 export function Switch({
@@ -96,9 +97,16 @@ export function Avatar({
   );
 }
 
-export const Spinner = ({ size = 14 }: { size?: number }) => (
-  <span className="spinner" style={{ width: size, height: size }} aria-label="Chargement" />
-);
+export function Spinner({ size = 14 }: { size?: number }) {
+  const t = useT();
+  return (
+    <span
+      className="spinner"
+      style={{ width: size, height: size }}
+      aria-label={t('common.loading')}
+    />
+  );
+}
 
 export function Empty({
   icon,
@@ -143,10 +151,12 @@ export function Modal({
   width?: number;
   className?: string;
 }) {
+  const t = useT();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      // Un élément qui gère lui-même Échap (liste déroulante ouverte) passe en premier.
+      if (e.key === 'Escape' && !(e.target as Element | null)?.closest?.('[data-own-escape]')) {
         e.stopPropagation();
         onClose();
       }
@@ -179,7 +189,12 @@ export function Modal({
             <header className="modal-header">
               {icon && <span className="modal-icon">{icon}</span>}
               <h2>{title}</h2>
-              <button type="button" className="icon-btn" onClick={onClose} aria-label="Fermer">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={onClose}
+                aria-label={t('common.close')}
+              >
                 <X size={16} />
               </button>
             </header>

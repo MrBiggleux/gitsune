@@ -9,6 +9,7 @@ import {
   Swords,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import {
@@ -30,6 +31,7 @@ import { Empty, Spinner } from '../ui';
  * résultat est modifiable à la main avant de marquer le fichier comme résolu.
  */
 export function ConflictView({ path, initialFile }: { path: string; initialFile: string | null }) {
+  const t = useT();
   const repo = useRepo(path);
   const [files, setFiles] = useState<ConflictFile[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,13 +62,13 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
 
   const resolved = async (content: string | 'ours' | 'theirs') => {
     if (!file) return;
-    const ok = await attempt('Résolution impossible', () =>
+    const ok = await attempt(t('repo.conflicts.resolveFailed'), () =>
       content === 'ours' || content === 'theirs'
         ? backend.resolveWith(path, file.path, content)
         : backend.resolveConflict(path, file.path, content),
     );
     if (ok === undefined) return;
-    notify.success(`${splitPath(file.path).file} résolu`);
+    notify.success(t('repo.conflicts.resolvedFile', { file: splitPath(file.path).file }));
     await useRepos.getState().refresh(path);
     setVersion((v) => v + 1);
   };
@@ -74,21 +76,21 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
   return (
     <div className="conflicts">
       <div className="conflicts-header">
-        <button type="button" className="icon-btn" title="Retour au graphe" onClick={back}>
+        <button type="button" className="icon-btn" title={t('repo.conflicts.back')} onClick={back}>
           <ArrowLeft size={17} />
         </button>
         <Swords size={16} className="conflicts-icon" />
-        <h3>Résolution des conflits</h3>
+        <h3>{t('repo.conflicts.title')}</h3>
         <span className="grow" />
         {files && files.length > 0 && (
           <span className="badge error">
-            {files.length} restant{files.length > 1 ? 's' : ''}
+            {t('repo.conflicts.remaining', { count: files.length })}
           </span>
         )}
       </div>
 
       {error ? (
-        <Empty icon={<FileWarning size={36} />} title="Conflits indisponibles">
+        <Empty icon={<FileWarning size={36} />} title={t('repo.conflicts.unavailable')}>
           {error}
         </Empty>
       ) : !files ? (
@@ -98,9 +100,9 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
       ) : files.length === 0 ? (
         <Empty
           icon={<CircleCheck size={44} className="ok-icon" />}
-          title="Tous les conflits sont résolus"
+          title={t('repo.conflicts.allResolved')}
         >
-          <p>Les fichiers résolus sont indexés. Terminez l’opération pour créer le commit.</p>
+          <p>{t('repo.conflicts.allResolvedBody')}</p>
           {state !== 'clean' && (
             <div className="row-gap">
               <button
@@ -108,11 +110,16 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
                 className="btn primary"
                 onClick={() => void git.continueOperation(path, null)}
               >
-                Continuer{' '}
-                {state === 'merge' ? 'la fusion' : state === 'rebase' ? 'le rebase' : 'l’opération'}
+                {t(
+                  state === 'merge'
+                    ? 'repo.conflicts.continueMerge'
+                    : state === 'rebase'
+                      ? 'repo.conflicts.continueRebase'
+                      : 'repo.conflicts.continueOperation',
+                )}
               </button>
               <button type="button" className="btn ghost" onClick={back}>
-                Retour au graphe
+                {t('repo.conflicts.backToGraph')}
               </button>
             </div>
           )}
@@ -146,12 +153,13 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
   );
 }
 
-const CHOICES: { value: ConflictChoice; label: string; title: string }[] = [
-  { value: 'ours', label: 'La nôtre', title: 'Garder la version de la branche courante' },
-  { value: 'theirs', label: 'La leur', title: 'Garder la version de la branche fusionnée' },
-  { value: 'ours-theirs', label: 'Les deux', title: 'La nôtre puis la leur' },
-  { value: 'theirs-ours', label: 'Les deux (inversé)', title: 'La leur puis la nôtre' },
-];
+/** Choix proposés pour chaque conflit (libellés : `repo.conflicts.choices.<clé>`). */
+const CHOICES = [
+  { value: 'ours', key: 'ours' },
+  { value: 'theirs', key: 'theirs' },
+  { value: 'ours-theirs', key: 'both' },
+  { value: 'theirs-ours', key: 'bothReversed' },
+] as const satisfies readonly { value: ConflictChoice; key: string }[];
 
 function Resolver({
   file,
@@ -160,6 +168,7 @@ function Resolver({
   file: ConflictFile;
   onResolved: (content: string | 'ours' | 'theirs') => Promise<void>;
 }) {
+  const t = useT();
   const text = file.current;
   const parsed = useMemo(() => parseConflicts(text), [text]);
   const [choices, setChoices] = useState<ConflictChoice[]>([]);
@@ -172,14 +181,14 @@ function Resolver({
   if (file.binary) {
     return (
       <div className="resolver">
-        <Empty icon={<FileWarning size={36} />} title="Fichier binaire en conflit">
-          <p>Choisissez la version à garder.</p>
+        <Empty icon={<FileWarning size={36} />} title={t('repo.conflicts.binaryTitle')}>
+          <p>{t('repo.conflicts.binaryBody')}</p>
           <div className="row-gap">
             <button type="button" className="btn" onClick={() => void onResolved('ours')}>
-              Garder la nôtre ({file.oursLabel})
+              {t('repo.conflicts.keepOurs', { label: file.oursLabel })}
             </button>
             <button type="button" className="btn" onClick={() => void onResolved('theirs')}>
-              Garder la leur ({file.theirsLabel})
+              {t('repo.conflicts.keepTheirs', { label: file.theirsLabel })}
             </button>
           </div>
         </Empty>
@@ -190,8 +199,12 @@ function Resolver({
   return (
     <div className="resolver">
       <div className="resolver-toolbar">
-        <span className="resolver-side ours">Nôtre · {file.oursLabel}</span>
-        <span className="resolver-side theirs">Leur · {file.theirsLabel}</span>
+        <span className="resolver-side ours">
+          {t('repo.conflicts.oursSide', { label: file.oursLabel })}
+        </span>
+        <span className="resolver-side theirs">
+          {t('repo.conflicts.theirsSide', { label: file.theirsLabel })}
+        </span>
         <span className="grow" />
         {hasBase && (
           <button
@@ -199,34 +212,29 @@ function Resolver({
             className={`btn small ghost${showBase ? ' active' : ''}`}
             onClick={() => setShowBase(!showBase)}
           >
-            <ChevronsDownUp size={13} /> Origine
+            <ChevronsDownUp size={13} /> {t('repo.conflicts.showBase')}
           </button>
         )}
         <button
           type="button"
           className="btn small"
           onClick={() => void onResolved('ours')}
-          title="Tout le fichier"
+          title={t('repo.conflicts.wholeFile')}
         >
-          Tout prendre de la nôtre
+          {t('repo.conflicts.takeAllOurs')}
         </button>
         <button
           type="button"
           className="btn small"
           onClick={() => void onResolved('theirs')}
-          title="Tout le fichier"
+          title={t('repo.conflicts.wholeFile')}
         >
-          Tout prendre de la leur
+          {t('repo.conflicts.takeAllTheirs')}
         </button>
       </div>
 
       <div className="resolver-scroll">
-        {parsed.count === 0 && (
-          <div className="resolver-note">
-            Aucun marqueur de conflit dans le fichier : il a peut-être déjà été corrigé à la main.
-            Vérifiez le résultat puis marquez-le comme résolu.
-          </div>
-        )}
+        {parsed.count === 0 && <div className="resolver-note">{t('repo.conflicts.noMarkers')}</div>}
         {parsed.chunks.map((chunk, i) =>
           chunk.kind === 'common' ? (
             <CommonLines
@@ -256,32 +264,32 @@ function Resolver({
 
       <div className="resolver-result">
         <div className="resolver-result-head">
-          <strong>Résultat</strong>
+          <strong>{t('repo.conflicts.result')}</strong>
           <span className="muted">
             {edited !== null
-              ? 'modifié à la main'
+              ? t('repo.conflicts.editedByHand')
               : left
-                ? `${left} conflit${left > 1 ? 's' : ''} sans choix`
-                : 'prêt'}
+                ? t('repo.conflicts.unresolved', { count: left })
+                : t('repo.conflicts.ready')}
           </span>
           <span className="grow" />
           {edited === null ? (
             <button type="button" className="btn small ghost" onClick={() => setEdited(result)}>
-              <PencilLine size={13} /> Éditer
+              <PencilLine size={13} /> {t('repo.conflicts.edit')}
             </button>
           ) : (
             <button type="button" className="btn small ghost" onClick={() => setEdited(null)}>
-              Revenir aux choix
+              {t('repo.conflicts.backToChoices')}
             </button>
           )}
           <button
             type="button"
             className="btn small primary"
             disabled={left > 0}
-            title={left ? 'Faites un choix pour chaque conflit, ou éditez le résultat' : undefined}
+            title={left ? t('repo.conflicts.chooseEach') : undefined}
             onClick={() => void onResolved(result)}
           >
-            <Check size={14} /> Marquer comme résolu
+            <Check size={14} /> {t('repo.conflicts.markResolved')}
           </button>
         </div>
         {edited !== null ? (
@@ -300,6 +308,7 @@ function Resolver({
 }
 
 function CommonLines({ lines, first, last }: { lines: string[]; first: boolean; last: boolean }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const context = 3;
   if (open || lines.length <= context * 2 + 1)
@@ -311,7 +320,7 @@ function CommonLines({ lines, first, last }: { lines: string[]; first: boolean; 
     <div>
       {head.length > 0 && <pre className="common-lines">{head.join('\n')}</pre>}
       <button type="button" className="common-toggle" onClick={() => setOpen(true)}>
-        ··· {hidden} lignes identiques ···
+        ··· {t('repo.conflicts.identicalLines', { count: hidden })} ···
       </button>
       {tail.length > 0 && <pre className="common-lines">{tail.join('\n')}</pre>}
     </div>
@@ -331,34 +340,35 @@ function ConflictCard({
   disabled: boolean;
   onChoose: (choice: ConflictChoice) => void;
 }) {
+  const t = useT();
   const picked = (side: 'ours' | 'theirs') =>
     choice === side || choice === 'ours-theirs' || choice === 'theirs-ours';
   return (
     <motion.div className={`conflict-card${choice !== 'none' ? ' done' : ''}`} layout>
       <div className="conflict-card-head">
-        <span>Conflit {chunk.index + 1}</span>
+        <span>{t('repo.conflicts.conflictN', { n: chunk.index + 1 })}</span>
         <span className="grow" />
         {CHOICES.map((c) => (
           <button
             key={c.value}
             type="button"
             className={`btn small${choice === c.value ? ' primary' : ' ghost'}`}
-            title={c.title}
+            title={t(`repo.conflicts.choices.${c.key}Title`)}
             disabled={disabled}
             onClick={() => onChoose(c.value)}
           >
-            {c.label}
+            {t(`repo.conflicts.choices.${c.key}`)}
           </button>
         ))}
         {chunk.base && (
           <button
             type="button"
             className={`btn small${choice === 'base' ? ' primary' : ' ghost'}`}
-            title="Revenir à la version d’origine"
+            title={t('repo.conflicts.choices.baseTitle')}
             disabled={disabled}
             onClick={() => onChoose('base')}
           >
-            Origine
+            {t('repo.conflicts.choices.base')}
           </button>
         )}
       </div>

@@ -1,3 +1,59 @@
 import type { Messages } from '../../index';
 
-export const app: Messages['app'] = {};
+export const app: Messages['app'] = {
+  tabs: {
+    home: 'Početna',
+    newRepo: 'Otvori, kloniraj ili kreiraj repozitorijum',
+    openRepo: 'Otvori repozitorijum…',
+    cloneRepo: 'Kloniraj repozitorijum…',
+    createRepo: 'Kreiraj repozitorijum…',
+    search: 'Pretraži akcije, grane…',
+    palette: 'Paleta komandi',
+    accounts: 'Nalozi i SSH ključevi',
+    settings: 'Podešavanja',
+    closeTab: 'Zatvori karticu',
+    close: 'Zatvori',
+    closeOthers: 'Zatvori ostale kartice',
+    newGroup: 'Nova grupa sa ovom karticom',
+    addToGroup: 'Dodaj u grupu „{name}”',
+    removeFromGroup: 'Ukloni iz grupe',
+    closeAll: 'Zatvori sve kartice',
+    collapseGroups: 'Skupi sve grupe',
+    expandGroups: 'Raširi sve grupe',
+  },
+  groups: {
+    rename: 'Preimenuj grupu',
+    expand: 'Proširi',
+    collapse: 'Skupi',
+    expandCount: {
+      one: 'Proširi ({count} kartica)',
+      few: 'Proširi ({count} kartice)',
+      other: 'Proširi ({count} kartica)',
+    },
+    collapseGroup: 'Skupi grupu',
+    namePlaceholder: 'Naziv grupe',
+    color: 'Boja',
+    ungroup: 'Razgrupiši kartice',
+    close: 'Zatvori grupu',
+    colors: {
+      grey: 'Siva',
+      blue: 'Plava',
+      red: 'Crvena',
+      yellow: 'Žuta',
+      green: 'Zelena',
+      pink: 'Roze',
+      purple: 'Ljubičasta',
+      cyan: 'Tirkizna',
+      orange: 'Narandžasta',
+    },
+  },
+  keys: {
+    ctrl: 'Ctrl',
+    shift: 'Shift',
+  },
+  open: {
+    failed: 'Otvaranje nije uspelo',
+    pickTitle: 'Otvori Git repozitorijum',
+    createFailed: 'Kreiranje nije uspelo',
+  },
+};

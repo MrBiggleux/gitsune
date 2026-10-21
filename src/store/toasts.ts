@@ -1,6 +1,8 @@
 import { create } from 'zustand';
+import { t } from '../i18n';
+import { describeError } from '../i18n/errors';
 import { backend } from '../lib/backend';
-import type { ProgressEvent } from '../lib/types';
+import { formatBytes } from '../lib/format';
 
 export type ToastKind = 'info' | 'success' | 'error' | 'progress';
 
@@ -51,9 +53,8 @@ export const useToasts = create<ToastsState>()((set, get) => ({
   },
 }));
 
-/** Message d'une erreur du moteur (chaîne côté Tauri, `Error` côté démo). */
-export const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : typeof error === 'string' ? error : String(error);
+/** Message d'une erreur du moteur (erreur structurée côté Tauri, `Error` côté démo), traduit. */
+export const errorText = (error: unknown) => describeError(error, t);
 
 export const notify = {
   info: (title: string, detail?: string) =>
@@ -82,15 +83,6 @@ export async function attempt<T>(title: string, action: () => Promise<T>): Promi
   }
 }
 
-const PHASES: Record<ProgressEvent['phase'], string> = {
-  counting: 'Préparation…',
-  receiving: 'Réception des objets…',
-  resolving: 'Résolution des deltas…',
-  checkout: 'Extraction des fichiers…',
-  pushing: 'Envoi des objets…',
-  done: 'Terminé',
-};
-
 const progressToasts = new Map<string, string>();
 backend.onProgress((event) => {
   const toastId = progressToasts.get(event.opId);
@@ -99,7 +91,7 @@ backend.onProgress((event) => {
   const size = event.bytes > 0 ? ` · ${formatBytes(event.bytes)}` : '';
   useToasts
     .getState()
-    .update(toastId, { progress: ratio, detail: `${PHASES[event.phase]}${size}` });
+    .update(toastId, { progress: ratio, detail: `${t(`common.progress.${event.phase}`)}${size}` });
 });
 
 /**
@@ -131,18 +123,16 @@ export async function withProgress<T>(
   } catch (error) {
     store.update(
       toastId,
-      { kind: 'error', title: `${title} : échec`, detail: errorText(error), progress: undefined },
+      {
+        kind: 'error',
+        title: t('common.progress.failed', { title }),
+        detail: errorText(error),
+        progress: undefined,
+      },
       9000,
     );
     return undefined;
   } finally {
     progressToasts.delete(opId);
   }
-}
-
-export function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} Ko`;
-  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} Mo`;
-  return `${(bytes / 1024 ** 3).toFixed(2)} Go`;
 }

@@ -14,7 +14,9 @@ import {
   X,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { useT, type MessageKey } from '../../i18n';
 import { backend } from '../../lib/backend';
+import { themeName } from '../../lib/themeName';
 import { THEMES, type ThemeInfo } from '../../lib/themes';
 import { useThemeKind } from '../../hooks/useTheme';
 import {
@@ -27,24 +29,26 @@ import {
 import { notify } from '../../store/toasts';
 import { Kbd, Modal, Segmented, Setting, Switch } from '../ui';
 import type { DialogProps } from './Dialogs';
+import { LanguageSelect } from './LanguageSelect';
 import { FolderInput } from './SimpleDialogs';
 
 type Section = 'appearance' | 'git' | 'stats' | 'about';
 
-const SECTIONS: { id: Section; label: string; icon: ReactNode }[] = [
-  { id: 'appearance', label: 'Apparence', icon: <Palette size={16} /> },
-  { id: 'git', label: 'Git', icon: <GitBranch size={16} /> },
-  { id: 'stats', label: 'Statistiques', icon: <BarChart3 size={16} /> },
-  { id: 'about', label: 'À propos', icon: <Info size={16} /> },
+const SECTIONS: { id: Section; icon: ReactNode }[] = [
+  { id: 'appearance', icon: <Palette size={16} /> },
+  { id: 'git', icon: <GitBranch size={16} /> },
+  { id: 'stats', icon: <BarChart3 size={16} /> },
+  { id: 'about', icon: <Info size={16} /> },
 ];
 
 export function SettingsDialog({ open, onClose }: DialogProps<'settings'>) {
+  const t = useT();
   const [section, setSection] = useState<Section>('appearance');
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Réglages"
+      title={t('dialogs.settings.title')}
       icon={<Settings size={18} />}
       width={860}
       className="settings-dialog"
@@ -63,7 +67,7 @@ export function SettingsDialog({ open, onClose }: DialogProps<'settings'>) {
                 <motion.span layoutId="settings-nav-pill" className="settings-nav-pill" />
               )}
               <span className="settings-nav-icon">{s.icon}</span>
-              <span>{s.label}</span>
+              <span>{t(`dialogs.settings.sections.${s.id}`)}</span>
             </button>
           ))}
         </nav>
@@ -102,15 +106,19 @@ const ACCENTS = [
 ];
 
 function Appearance() {
+  const t = useT();
   const s = useSettings();
   const kind = useThemeKind();
-  const dark = THEMES.filter((t) => t.kind === 'dark');
-  const light = THEMES.filter((t) => t.kind === 'light');
+  const dark = THEMES.filter((theme) => theme.kind === 'dark');
+  const light = THEMES.filter((theme) => theme.kind === 'light');
 
   return (
     <div className="settings-section">
-      <h3>Thème</h3>
-      <Setting title="Mode" desc="Le mode Système suit le réglage clair/sombre de l’OS.">
+      <Setting title={t('dialogs.settings.language')} desc={t('dialogs.settings.languageDesc')}>
+        <LanguageSelect />
+      </Setting>
+      <h3>{t('dialogs.settings.theme')}</h3>
+      <Setting title={t('dialogs.settings.mode')} desc={t('dialogs.settings.modeDesc')}>
         <Segmented<ThemeMode>
           value={s.theme}
           onChange={(theme) => s.set({ theme })}
@@ -119,7 +127,7 @@ function Appearance() {
               value: 'system',
               label: (
                 <>
-                  <Monitor size={13} /> Système
+                  <Monitor size={13} /> {t('dialogs.settings.modeSystem')}
                 </>
               ),
             },
@@ -127,7 +135,7 @@ function Appearance() {
               value: 'dark',
               label: (
                 <>
-                  <Moon size={13} /> Sombre
+                  <Moon size={13} /> {t('dialogs.settings.modeDark')}
                 </>
               ),
             },
@@ -135,7 +143,7 @@ function Appearance() {
               value: 'light',
               label: (
                 <>
-                  <Sun size={13} /> Clair
+                  <Sun size={13} /> {t('dialogs.settings.modeLight')}
                 </>
               ),
             },
@@ -144,17 +152,17 @@ function Appearance() {
       </Setting>
       <div className="theme-family">
         <div className="theme-family-title">
-          <Moon size={13} /> Thèmes sombres
-          {kind === 'dark' && <span className="badge accent">affiché</span>}
+          <Moon size={13} /> {t('dialogs.settings.darkThemes')}
+          {kind === 'dark' && <span className="badge accent">{t('dialogs.settings.shown')}</span>}
         </div>
         <div className="theme-grid">
-          {dark.map((t) => (
+          {dark.map((theme) => (
             <ThemeCard
-              key={t.id}
-              theme={t}
-              selected={s.darkTheme === t.id}
+              key={theme.id}
+              theme={theme}
+              selected={s.darkTheme === theme.id}
               onSelect={() =>
-                s.set({ darkTheme: t.id, ...(s.theme === 'light' && { theme: 'dark' }) })
+                s.set({ darkTheme: theme.id, ...(s.theme === 'light' && { theme: 'dark' }) })
               }
             />
           ))}
@@ -162,29 +170,29 @@ function Appearance() {
       </div>
       <div className="theme-family">
         <div className="theme-family-title">
-          <Sun size={13} /> Thèmes clairs
-          {kind === 'light' && <span className="badge accent">affiché</span>}
+          <Sun size={13} /> {t('dialogs.settings.lightThemes')}
+          {kind === 'light' && <span className="badge accent">{t('dialogs.settings.shown')}</span>}
         </div>
         <div className="theme-grid">
-          {light.map((t) => (
+          {light.map((theme) => (
             <ThemeCard
-              key={t.id}
-              theme={t}
-              selected={s.lightTheme === t.id}
+              key={theme.id}
+              theme={theme}
+              selected={s.lightTheme === theme.id}
               onSelect={() =>
-                s.set({ lightTheme: t.id, ...(s.theme === 'dark' && { theme: 'light' }) })
+                s.set({ lightTheme: theme.id, ...(s.theme === 'dark' && { theme: 'light' }) })
               }
             />
           ))}
         </div>
       </div>
 
-      <Setting title="Couleur d’accent" desc="Boutons, sélection, focus.">
+      <Setting title={t('dialogs.settings.accent')} desc={t('dialogs.settings.accentDesc')}>
         <div className="accent-swatches">
           <button
             type="button"
             className={`swatch theme-accent${!s.accent ? ' selected' : ''}`}
-            title="Celle du thème"
+            title={t('dialogs.settings.accentTheme')}
             onClick={() => s.set({ accent: '' })}
           >
             {!s.accent && <Check size={12} />}
@@ -204,7 +212,7 @@ function Appearance() {
               </button>
             );
           })}
-          <label className="swatch custom" title="Couleur personnalisée">
+          <label className="swatch custom" title={t('dialogs.settings.accentCustom')}>
             <input
               type="color"
               value={s.accent || readVar('--accent') || '#888888'}
@@ -216,7 +224,7 @@ function Appearance() {
             <button
               type="button"
               className="icon-btn small"
-              title="Réinitialiser"
+              title={t('dialogs.settings.reset')}
               onClick={() => s.set({ accent: '' })}
             >
               <RotateCcw size={13} />
@@ -225,30 +233,33 @@ function Appearance() {
         </div>
       </Setting>
 
-      <h3>Affichage</h3>
-      <Setting title="Densité" desc="Hauteur des lignes du graphe et des listes.">
+      <h3>{t('dialogs.settings.display')}</h3>
+      <Setting title={t('dialogs.settings.density')} desc={t('dialogs.settings.densityDesc')}>
         <Segmented<Density>
           value={s.density}
           onChange={(density) => s.set({ density })}
           options={[
-            { value: 'compact', label: 'Compacte' },
-            { value: 'normal', label: 'Normale' },
-            { value: 'comfortable', label: 'Aérée' },
+            { value: 'compact', label: t('dialogs.settings.densityCompact') },
+            { value: 'normal', label: t('dialogs.settings.densityNormal') },
+            { value: 'comfortable', label: t('dialogs.settings.densityComfortable') },
           ]}
         />
       </Setting>
-      <Setting title="Police du code" desc="Différences, conflits, identifiants.">
+      <Setting title={t('dialogs.settings.codeFont')} desc={t('dialogs.settings.codeFontDesc')}>
         <select
           className="select settings-select"
           value={s.codeFont}
           onChange={(e) => s.set({ codeFont: e.target.value as CodeFont })}
         >
-          <option value="system">Système (monospace)</option>
+          <option value="system">{t('dialogs.settings.codeFontSystem')}</option>
           <option value="jetbrains">JetBrains Mono</option>
           <option value="fira">Fira Code</option>
         </select>
       </Setting>
-      <Setting title="Taille du code" desc={`${s.codeSize} px`}>
+      <Setting
+        title={t('dialogs.settings.codeSize')}
+        desc={t('dialogs.settings.codeSizeValue', { size: s.codeSize })}
+      >
         <input
           className="range"
           type="range"
@@ -260,13 +271,13 @@ function Appearance() {
           style={{ fontFamily: CODE_FONTS[s.codeFont] }}
         />
       </Setting>
-      <Setting
-        title="Animations"
-        desc="Transitions de l’interface (désactivées aussi si le système réduit les animations)."
-      >
+      <Setting title={t('dialogs.settings.animations')} desc={t('dialogs.settings.animationsDesc')}>
         <Switch on={s.animations} onChange={(animations) => s.set({ animations })} />
       </Setting>
-      <Setting title="Dates relatives" desc="« il y a 3 heures » plutôt que la date complète.">
+      <Setting
+        title={t('dialogs.settings.relativeDates')}
+        desc={t('dialogs.settings.relativeDatesDesc')}
+      >
         <Switch on={s.relativeDates} onChange={(relativeDates) => s.set({ relativeDates })} />
       </Setting>
     </div>
@@ -343,7 +354,7 @@ function ThemeCard({
         </div>
       </div>
       <div className="theme-card-name">
-        {theme.name}
+        {themeName(theme)}
         {selected && (
           <motion.span
             className="theme-check"
@@ -362,51 +373,45 @@ function ThemeCard({
 /* ── Git ─────────────────────────────────────────────────────────────────── */
 
 function GitSettings() {
+  const t = useT();
   const s = useSettings();
   return (
     <div className="settings-section">
-      <h3>Synchronisation</h3>
-      <Setting
-        title="Tirer en rebasant"
-        desc="Rejoue vos commits locaux sur la branche distante plutôt que de créer un commit de fusion."
-      >
+      <h3>{t('dialogs.settings.sync')}</h3>
+      <Setting title={t('dialogs.settings.pullRebase')} desc={t('dialogs.settings.pullRebaseDesc')}>
         <Switch on={s.pullRebase} onChange={(pullRebase) => s.set({ pullRebase })} />
       </Setting>
-      <Setting
-        title="Récupération automatique"
-        desc="Récupère les remotes à l’ouverture d’un dépôt puis à intervalle régulier."
-      >
+      <Setting title={t('dialogs.settings.autoFetch')} desc={t('dialogs.settings.autoFetchDesc')}>
         <Segmented<string>
           value={String(s.autoFetchMinutes)}
           onChange={(v) => s.set({ autoFetchMinutes: Number(v) })}
           options={[
-            { value: '0', label: 'Jamais' },
-            { value: '5', label: '5 min' },
-            { value: '10', label: '10 min' },
-            { value: '30', label: '30 min' },
+            { value: '0', label: t('dialogs.settings.never') },
+            ...[5, 10, 30].map((count) => ({
+              value: String(count),
+              label: t('dialogs.settings.minutes', { count }),
+            })),
           ]}
         />
       </Setting>
-      <h3>Graphe</h3>
-      <Setting title="Remises dans le graphe" desc="Affiche les stash comme des commits à part.">
+      <h3>{t('dialogs.settings.graph')}</h3>
+      <Setting title={t('dialogs.settings.stashes')} desc={t('dialogs.settings.stashesDesc')}>
         <Switch
           on={s.showStashesInGraph}
           onChange={(showStashesInGraph) => s.set({ showStashesInGraph })}
         />
       </Setting>
-      <h3>Clonage</h3>
+      <h3>{t('dialogs.settings.cloning')}</h3>
       <div className="setting column">
         <div>
-          <div>Dossier de clonage par défaut</div>
-          <div className="desc">
-            Vide : ~/source ou ~/Projects s’il existe, sinon le dossier personnel.
-          </div>
+          <div>{t('dialogs.settings.cloneDir')}</div>
+          <div className="desc">{t('dialogs.settings.cloneDirDesc')}</div>
         </div>
         <FolderInput
           value={s.cloneDir}
           onChange={(cloneDir) => s.set({ cloneDir })}
-          title="Dossier de clonage par défaut"
-          placeholder="Automatique"
+          title={t('dialogs.settings.cloneDir')}
+          placeholder={t('dialogs.settings.cloneDirAuto')}
         />
       </div>
     </div>
@@ -416,6 +421,7 @@ function GitSettings() {
 /* ── Statistiques ────────────────────────────────────────────────────────── */
 
 function Stats() {
+  const t = useT();
   const { myEmails, set } = useSettings();
   const [email, setEmail] = useState('');
   const add = (value: string) => {
@@ -426,11 +432,8 @@ function Stats() {
   };
   return (
     <div className="settings-section">
-      <h3>Mes adresses</h3>
-      <p className="muted section-desc">
-        Les commits signés avec ces adresses comptent comme les vôtres dans l’activité de l’accueil
-        (tous les commits sont comptés si la liste est vide).
-      </p>
+      <h3>{t('dialogs.settings.myEmails')}</h3>
+      <p className="muted section-desc">{t('dialogs.settings.myEmailsDesc')}</p>
       <div className="email-list">
         <AnimatePresence initial={false}>
           {myEmails.map((e) => (
@@ -446,7 +449,7 @@ function Stats() {
               <button
                 type="button"
                 className="icon-btn small"
-                aria-label={`Retirer ${e}`}
+                aria-label={t('dialogs.settings.removeEmail', { email: e })}
                 onClick={() => set({ myEmails: myEmails.filter((x) => x !== e) })}
               >
                 <X size={12} />
@@ -467,10 +470,10 @@ function Stats() {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="prenom.nom@exemple.com"
+          placeholder={t('dialogs.settings.emailPlaceholder')}
         />
         <button type="submit" className="btn" disabled={!email.trim()}>
-          <Plus size={14} /> Ajouter
+          <Plus size={14} /> {t('dialogs.settings.add')}
         </button>
         <button
           type="button"
@@ -478,10 +481,10 @@ function Stats() {
           onClick={async () => {
             const identity = await backend.globalIdentity().catch(() => null);
             if (identity?.email) add(identity.email);
-            else notify.info('Aucune adresse dans la configuration Git globale (user.email)');
+            else notify.info(t('dialogs.settings.noIdentity'));
           }}
         >
-          Mon identité Git
+          {t('dialogs.settings.myIdentity')}
         </button>
       </form>
     </div>
@@ -490,45 +493,51 @@ function Stats() {
 
 /* ── À propos ────────────────────────────────────────────────────────────── */
 
-const SHORTCUTS: [string, string][] = [
-  ['Ctrl K', 'Palette de commandes'],
-  ['Ctrl O', 'Ouvrir un dépôt'],
-  ['Ctrl Maj O', 'Cloner un dépôt'],
-  ['Ctrl W', 'Fermer l’onglet'],
-  ['Ctrl Tab', 'Onglet suivant (Maj : précédent)'],
-  ['Ctrl 1…9', 'Aller à l’onglet n (9 : le dernier)'],
-  ['Ctrl ,', 'Réglages'],
-  ['Ctrl Maj H', 'Accueil'],
-  ['Ctrl Entrée', 'Valider le commit'],
+/** Raccourcis : touches (clés `dialogs.settings.keys.*` ou texte tel quel) et description. */
+const SHORTCUTS: [string[], MessageKey][] = [
+  [['ctrl', 'K'], 'dialogs.settings.shortcut.palette'],
+  [['ctrl', 'O'], 'dialogs.settings.shortcut.open'],
+  [['ctrl', 'shift', 'O'], 'dialogs.settings.shortcut.clone'],
+  [['ctrl', 'W'], 'dialogs.settings.shortcut.close'],
+  [['ctrl', 'Tab'], 'dialogs.settings.shortcut.next'],
+  [['ctrl', '1…9'], 'dialogs.settings.shortcut.goto'],
+  [['ctrl', ','], 'dialogs.settings.shortcut.settings'],
+  [['ctrl', 'shift', 'H'], 'dialogs.settings.shortcut.home'],
+  [['ctrl', 'enter'], 'dialogs.settings.shortcut.commit'],
 ];
 
+const NAMED_KEYS = ['ctrl', 'shift', 'enter'] as const;
+
 function About() {
+  const t = useT();
+  const key = (k: string) =>
+    (NAMED_KEYS as readonly string[]).includes(k)
+      ? t(`dialogs.settings.keys.${k as (typeof NAMED_KEYS)[number]}`)
+      : k;
   return (
     <div className="settings-section about">
       <div className="about-head">
         <img src="/gitsune.svg" alt="" width={64} height={64} />
         <div>
           <div className="about-name">Gitsune</div>
-          <div className="muted">Version 0.1.0 · licence MIT</div>
-          <div className="faint">
-            Client Git de bureau — moteur libgit2 embarqué, rien d’autre à installer.
-          </div>
+          <div className="muted">{t('dialogs.settings.version', { version: '0.1.0' })}</div>
+          <div className="faint">{t('dialogs.settings.tagline')}</div>
         </div>
       </div>
-      <h3>Raccourcis clavier</h3>
+      <h3>{t('dialogs.settings.shortcuts')}</h3>
       <div className="shortcuts">
         {SHORTCUTS.map(([keys, label]) => (
-          <div key={keys} className="shortcut">
-            <span>{label}</span>
+          <div key={label} className="shortcut">
+            <span>{t(label)}</span>
             <span className="shortcut-keys">
-              {keys.split(' ').map((k) => (
-                <Kbd key={k}>{k}</Kbd>
+              {keys.map((k) => (
+                <Kbd key={k}>{key(k)}</Kbd>
               ))}
             </span>
           </div>
         ))}
       </div>
-      <p className="faint about-note">Sur macOS, Ctrl correspond à ⌘.</p>
+      <p className="faint about-note">{t('dialogs.settings.macNote')}</p>
     </div>
   );
 }

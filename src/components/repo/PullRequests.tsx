@@ -5,39 +5,44 @@ import {
   Check,
   CircleDashed,
   CircleDot,
+  CornerDownRight,
   ExternalLink,
   GitPullRequest,
   GitPullRequestDraft,
+  Layers,
   MessageSquare,
   RefreshCw,
   UserRoundPlus,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useLocale, useT, type MessageKey } from '../../i18n';
+import { describeError } from '../../i18n/errors';
 import { git, repoAccount } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { formatTime } from '../../lib/format';
+import { groupStacks, stackSummary, type StackEntry } from '../../lib/prStacks';
 import type { CheckRun, CheckState, PullRequest, ReviewState } from '../../lib/types';
-import { accountsFor, useAccounts, PROVIDERS } from '../../store/accounts';
+import { accountsFor, providerName, useAccounts } from '../../store/accounts';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
 import { Avatar, Empty, Spinner } from '../ui';
 
-const REVIEW: Record<ReviewState, { label: string; tone: string }> = {
-  approved: { label: 'Approuvée', tone: 'ok' },
-  'changes-requested': { label: 'Changements demandés', tone: 'error' },
-  'review-required': { label: 'Relecture requise', tone: 'warn' },
-  commented: { label: 'Commentée', tone: 'info' },
-  none: { label: 'Sans relecture', tone: '' },
+const REVIEW: Record<ReviewState, { key: MessageKey; tone: string }> = {
+  approved: { key: 'repo.prs.review.approved', tone: 'ok' },
+  'changes-requested': { key: 'repo.prs.review.changesRequested', tone: 'error' },
+  'review-required': { key: 'repo.prs.review.required', tone: 'warn' },
+  commented: { key: 'repo.prs.review.commented', tone: 'info' },
+  none: { key: 'repo.prs.review.none', tone: '' },
 };
 
-const CHECK: Record<CheckState, { label: string; tone: string }> = {
-  success: { label: 'Vérifications réussies', tone: 'ok' },
-  failure: { label: 'Vérifications en échec', tone: 'error' },
-  pending: { label: 'Vérifications en cours', tone: 'warn' },
-  neutral: { label: 'Vérifications neutres', tone: '' },
-  none: { label: 'Aucune vérification', tone: '' },
+const CHECK: Record<CheckState, { key: MessageKey; tone: string }> = {
+  success: { key: 'repo.prs.checks.success', tone: 'ok' },
+  failure: { key: 'repo.prs.checks.failure', tone: 'error' },
+  pending: { key: 'repo.prs.checks.pending', tone: 'warn' },
+  neutral: { key: 'repo.prs.checks.neutral', tone: '' },
+  none: { key: 'repo.prs.checks.none', tone: '' },
 };
 
 export const CheckIcon = ({ state, size = 14 }: { state: CheckState; size?: number }) =>
@@ -51,8 +56,20 @@ export const CheckIcon = ({ state, size = 14 }: { state: CheckState; size?: numb
     <CircleDashed size={size} className="faint" />
   );
 
-/** Pull requests ouvertes du dépôt, avec relectures et vérifications (CI). */
+/** Une PR correspond-elle au filtre (titre, auteur, branche, numéro) ? */
+const matchesFilter = (pr: PullRequest, query: string) =>
+  !query ||
+  pr.title.toLowerCase().includes(query) ||
+  pr.author.toLowerCase().includes(query) ||
+  pr.sourceBranch.toLowerCase().includes(query) ||
+  String(pr.number) === query.replace('#', '');
+
+/**
+ * Pull requests ouvertes du dépôt, avec relectures et vérifications (CI). Les PR empilées
+ * (l'une vise la branche de l'autre) sont regroupées en piles, dans l'ordre de fusion.
+ */
 export function PullRequests({ path }: { path: string }) {
+  const t = useT();
   const repo = useRepo(path);
   const accounts = useAccounts((s) => s.accounts);
   const setRepoAccount = useAccounts((s) => s.setRepoAccount);
@@ -72,17 +89,19 @@ export function PullRequests({ path }: { path: string }) {
     if (!prs && !loading) void useRepos.getState().loadPullRequests(path, accountId);
   }, [path, prs, loading, accountId]);
 
-  const items = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    return (prs?.items ?? []).filter(
-      (p) =>
-        !q ||
-        p.title.toLowerCase().includes(q) ||
-        p.author.toLowerCase().includes(q) ||
-        p.sourceBranch.toLowerCase().includes(q) ||
-        String(p.number) === q.replace('#', ''),
-    );
-  }, [prs, filter]);
+  // Astuce React : deux `useMemo` en chaîne ; le regroupement ne dépend pas du filtre, il
+  // n'est recalculé que quand la liste des PR change.
+  const groups = useMemo(() => groupStacks(prs?.items ?? []), [prs]);
+  const query = filter.trim().toLowerCase();
+  const visible = useMemo(
+    () =>
+      groups.filter((g) =>
+        g.kind === 'single'
+          ? matchesFilter(g.pr, query)
+          : g.entries.some((e) => matchesFilter(e.pr, query)),
+      ),
+    [groups, query],
+  );
 
   const reload = () => void useRepos.getState().loadPullRequests(path, repoAccount(path));
 
@@ -92,16 +111,16 @@ export function PullRequests({ path }: { path: string }) {
         <button
           type="button"
           className="icon-btn"
-          title="Retour au graphe"
+          title={t('repo.prs.back')}
           onClick={() => useRepos.getState().setView(path, { kind: 'graph' })}
         >
           <ArrowLeft size={17} />
         </button>
         <GitPullRequest size={16} className="accent-icon" />
-        <h3>Pull requests</h3>
+        <h3>{t('repo.prs.title')}</h3>
         {hosted && (
           <span className="badge">
-            {PROVIDERS[hosted.provider].name} · {hosted.owner}/{hosted.name}
+            {providerName(hosted.provider)} · {hosted.owner}/{hosted.name}
           </span>
         )}
         <span className="grow" />
@@ -123,14 +142,14 @@ export function PullRequests({ path }: { path: string }) {
         )}
         <input
           className="input prs-filter"
-          placeholder="Filtrer"
+          placeholder={t('repo.prs.filter')}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
         <button
           type="button"
           className="icon-btn"
-          title="Actualiser"
+          title={t('repo.prs.refresh')}
           onClick={reload}
           disabled={loading}
         >
@@ -144,11 +163,15 @@ export function PullRequests({ path }: { path: string }) {
             <Spinner />
           </div>
         ) : !prs.supported ? (
-          <Empty icon={<GitPullRequest size={40} />} title="Pull requests indisponibles">
-            {prs.error ??
-              (hosted
-                ? `Ajoutez un compte ${PROVIDERS[hosted.provider].name} pour ${hosted.host} afin d’afficher les pull requests.`
-                : 'Le remote de ce dépôt n’est pas hébergé sur un service connu (GitHub, Azure DevOps, GitLab).')}
+          <Empty icon={<GitPullRequest size={40} />} title={t('repo.prs.unavailable')}>
+            {prs.error
+              ? describeError(prs.error, t)
+              : hosted
+                ? t('repo.prs.addAccountHint', {
+                    provider: providerName(hosted.provider),
+                    host: hosted.host,
+                  })
+                : t('repo.prs.unknownHost')}
             {hosted && (
               <div className="row-gap">
                 <button
@@ -156,19 +179,19 @@ export function PullRequests({ path }: { path: string }) {
                   className="btn primary"
                   onClick={() => useUi.getState().open({ kind: 'accounts' })}
                 >
-                  <UserRoundPlus size={15} /> Ajouter un compte
+                  <UserRoundPlus size={15} /> {t('repo.prs.addAccount')}
                 </button>
               </div>
             )}
           </Empty>
         ) : prs.error ? (
-          <Empty icon={<GitPullRequest size={40} />} title="Erreur de l’hébergeur">
-            {prs.error}
+          <Empty icon={<GitPullRequest size={40} />} title={t('repo.prs.hostError')}>
+            {describeError(prs.error, t)}
           </Empty>
-        ) : !items.length ? (
+        ) : !visible.length ? (
           <Empty
             icon={<GitPullRequest size={40} />}
-            title={filter ? 'Aucune PR ne correspond' : 'Aucune pull request ouverte'}
+            title={t(filter ? 'repo.prs.noMatch' : 'repo.prs.noOpen')}
           />
         ) : (
           <motion.div
@@ -177,9 +200,19 @@ export function PullRequests({ path }: { path: string }) {
             animate="show"
             variants={{ show: { transition: { staggerChildren: 0.03 } } }}
           >
-            {items.map((pr) => (
-              <PrCard key={pr.id} pr={pr} path={path} />
-            ))}
+            {visible.map((group) =>
+              group.kind === 'single' ? (
+                <PrCard key={group.pr.id} pr={group.pr} path={path} />
+              ) : (
+                <PrStack
+                  key={`stack-${group.id}`}
+                  target={group.target}
+                  entries={group.entries}
+                  path={path}
+                  query={query}
+                />
+              ),
+            )}
           </motion.div>
         )}
       </div>
@@ -187,7 +220,98 @@ export function PullRequests({ path }: { path: string }) {
   );
 }
 
-function PrCard({ pr, path }: { pr: PullRequest; path: string }) {
+/**
+ * Pile de PR : en-tête avec l'état d'ensemble, puis les PR de la base (1, à fusionner en
+ * premier) vers le sommet, reliées par un rail vertical numéroté.
+ */
+function PrStack({
+  target,
+  entries,
+  path,
+  query,
+}: {
+  target: string;
+  entries: StackEntry[];
+  path: string;
+  query: string;
+}) {
+  const t = useT();
+  const summary = stackSummary(entries);
+  const check = CHECK[summary.checks];
+  const allApproved = summary.approved === summary.total;
+  return (
+    <motion.div
+      className="pr-stack"
+      variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } }}
+      layout
+    >
+      <div className="pr-stack-head">
+        <Layers size={15} className="accent-icon" />
+        <strong>{t('repo.prs.stack.title')}</strong>
+        <span className="muted pr-stack-meta">
+          {t('repo.prs.stack.count', { count: summary.total })}
+          <ArrowRight size={12} />
+          <span className="mono pr-stack-target" title={t('repo.prs.stack.targetTitle')}>
+            {target}
+          </span>
+        </span>
+        <span className="grow" />
+        <span
+          className={`badge ${allApproved ? 'ok' : summary.approved ? 'warn' : ''}`}
+          title={t('repo.prs.stack.approvedTitle')}
+        >
+          <Check size={11} strokeWidth={3} />
+          {t('repo.prs.stack.approved', { approved: summary.approved, total: summary.total })}
+        </span>
+        <span className={`badge ${check.tone}`} title={t(check.key)}>
+          <CheckIcon state={summary.checks} size={12} />
+          {summary.failing
+            ? t('repo.prs.stack.failing', { count: summary.failing })
+            : summary.pending
+              ? t('repo.prs.stack.pending', { count: summary.pending })
+              : t(check.key)}
+        </span>
+      </div>
+      <div className="pr-stack-body">
+        {entries.map((entry, i) => (
+          <div
+            key={entry.pr.id}
+            className={`pr-stack-item${i === 0 ? ' first' : ''}${i === entries.length - 1 ? ' last' : ''}`}
+            style={{ '--indent': entry.indent } as React.CSSProperties}
+          >
+            <div className="pr-stack-rail" aria-hidden>
+              <span className="pr-stack-step" title={t('repo.prs.stack.stepTitle')}>
+                {entry.position}
+              </span>
+            </div>
+            <PrCard
+              pr={entry.pr}
+              path={path}
+              parent={entry.parent}
+              dimmed={!matchesFilter(entry.pr, query)}
+            />
+          </div>
+        ))}
+      </div>
+    </motion.div>
+  );
+}
+
+function PrCard({
+  pr,
+  path,
+  parent,
+  dimmed,
+}: {
+  pr: PullRequest;
+  path: string;
+  /** PR sur laquelle celle-ci est empilée (`null` : base de sa pile ; absent : PR isolée). */
+  parent?: PullRequest | null;
+  /** Ne correspond pas au filtre (mais sa pile, si) : atténuée. */
+  dimmed?: boolean;
+}) {
+  const t = useT();
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const relative = useSettings((s) => s.relativeDates);
   const refs = useRepo(path)?.refs ?? [];
@@ -198,11 +322,12 @@ function PrCard({ pr, path }: { pr: PullRequest; path: string }) {
   const review = REVIEW[pr.review];
   const check = CHECK[pr.checks];
   const passed = pr.checkRuns.filter((c) => c.state === 'success').length;
+  const stacked = parent !== undefined;
 
   return (
     <motion.div
-      className={`pr-card${pr.draft ? ' draft' : ''}`}
-      variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } }}
+      className={`pr-card${pr.draft ? ' draft' : ''}${stacked ? ' in-stack' : ''}${dimmed ? ' dimmed' : ''}`}
+      variants={stacked ? undefined : { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } }}
       layout
     >
       <div className="pr-main">
@@ -213,7 +338,7 @@ function PrCard({ pr, path }: { pr: PullRequest; path: string }) {
           <div className="pr-title">
             <span>{pr.title}</span>
             <span className="faint">#{pr.number}</span>
-            {pr.draft && <span className="badge">Brouillon</span>}
+            {pr.draft && <span className="badge">{t('repo.prs.draft')}</span>}
           </div>
           <div className="pr-meta">
             <Avatar name={pr.author} url={pr.authorAvatar} size={16} />
@@ -221,15 +346,23 @@ function PrCard({ pr, path }: { pr: PullRequest; path: string }) {
             <span className="pr-branches mono">
               {pr.sourceBranch} <ArrowRight size={11} /> {pr.targetBranch}
             </span>
-            <span className="faint">mise à jour {formatTime(pr.updatedAt, relative)}</span>
+            {parent && (
+              <span className="pr-on" title={parent.title}>
+                <CornerDownRight size={11} />
+                {t('repo.prs.stack.on', { number: parent.number })}
+              </span>
+            )}
+            <span className="faint">
+              {t('repo.prs.updated', { when: formatTime(pr.updatedAt, relative) })}
+            </span>
           </div>
         </div>
         <div className="pr-badges">
-          <span className={`badge ${review.tone}`}>{review.label}</span>
+          <span className={`badge ${review.tone}`}>{t(review.key)}</span>
           <button
             type="button"
             className={`badge ${check.tone} pr-checks-btn`}
-            title={check.label}
+            title={t(check.key)}
             disabled={!pr.checkRuns.length}
             onClick={() => setOpen(!open)}
           >
@@ -237,14 +370,14 @@ function PrCard({ pr, path }: { pr: PullRequest; path: string }) {
             {pr.checkRuns.length ? `${passed}/${pr.checkRuns.length}` : '—'}
           </button>
           {pr.comments > 0 && (
-            <span className="badge" title="Commentaires">
-              <MessageSquare size={11} /> {pr.comments}
+            <span className="badge" title={t('repo.prs.comments')}>
+              <MessageSquare size={11} /> {pr.comments.toLocaleString(locale)}
             </span>
           )}
           {pr.additions !== null && (
             <span className="file-stats">
-              <span className="add">+{pr.additions}</span>
-              <span className="del">−{pr.deletions}</span>
+              <span className="add">+{pr.additions.toLocaleString(locale)}</span>
+              <span className="del">−{(pr.deletions ?? 0).toLocaleString(locale)}</span>
             </span>
           )}
         </div>
@@ -255,7 +388,10 @@ function PrCard({ pr, path }: { pr: PullRequest; path: string }) {
                 <span
                   key={r.name}
                   className={`pr-reviewer ${r.state}`}
-                  title={`${r.name} : ${REVIEW[r.state].label}`}
+                  title={t('repo.prs.reviewerState', {
+                    name: r.name,
+                    state: t(REVIEW[r.state].key),
+                  })}
                 >
                   <Avatar name={r.name} url={r.avatarUrl} size={20} />
                 </span>
@@ -266,16 +402,16 @@ function PrCard({ pr, path }: { pr: PullRequest; path: string }) {
             <button
               type="button"
               className="btn small"
-              title={`Extraire ${pr.sourceBranch}`}
+              title={t('repo.prs.checkoutTitle', { branch: pr.sourceBranch })}
               onClick={() => void git.checkoutRef(path, (local ?? remote)!)}
             >
-              Extraire
+              {t('repo.prs.checkout')}
             </button>
           )}
           <button
             type="button"
             className="icon-btn"
-            title="Ouvrir dans le navigateur"
+            title={t('repo.prs.openInBrowser')}
             onClick={() => void backend.openUrl(pr.url)}
           >
             <ExternalLink size={15} />
@@ -298,7 +434,7 @@ function PrCard({ pr, path }: { pr: PullRequest; path: string }) {
                   <button
                     type="button"
                     className="icon-btn small"
-                    title="Détails"
+                    title={t('repo.prs.checkDetails')}
                     onClick={() => void backend.openUrl(run.url!)}
                   >
                     <ExternalLink size={13} />

@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
+import { useLocale, useT } from '../../i18n';
 import { openRepo } from '../../lib/open';
-import { plural } from '../../lib/format';
 import type { ActivityStats } from '../../lib/types';
 import { dayKey } from './shared';
 
 const WEEKS = 12;
-const monthFmt = new Intl.DateTimeFormat('fr', { month: 'short' });
-const dayFmt = new Intl.DateTimeFormat('fr', { weekday: 'long', day: 'numeric', month: 'long' });
+/** Lundi de référence (5 janvier 2026) pour les noms courts des jours de la semaine. */
+const MONDAY = new Date(2026, 0, 5);
 
 interface Cell {
   key: string;
@@ -51,16 +51,35 @@ function buildWeeks(activity: ActivityStats | null) {
 
 /** Carte d'activité sur 12 semaines (à la GitHub) et dépôts les plus actifs. */
 export function ActivityCard({ activity }: { activity: ActivityStats | null }) {
+  const t = useT();
+  const locale = useLocale();
   const weeks = useMemo(() => buildWeeks(activity), [activity]);
+  // Formats de dates de la langue courante (astuce React : recréés seulement si elle change).
+  const { monthFmt, dayFmt, weekdays } = useMemo(() => {
+    const short = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+    return {
+      monthFmt: new Intl.DateTimeFormat(locale, { month: 'short' }),
+      dayFmt: new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }),
+      // Lundi, mercredi et vendredi seulement, comme sur GitHub.
+      weekdays: [0, 2, 4].map((offset) => {
+        const day = new Date(MONDAY);
+        day.setDate(day.getDate() + offset);
+        return short.format(day);
+      }),
+    };
+  }, [locale]);
+  const commits = (count: number) =>
+    count ? t('common.commits', { count }) : t('home.activity.noCommit');
   const topRepos = (activity?.repos ?? []).filter((r) => r.count > 0).slice(0, 5);
   const topMax = Math.max(1, ...topRepos.map((r) => r.count));
 
   return (
     <section className="home-card activity-card">
       <header className="home-card-header">
-        <h2>Activité</h2>
+        <h2>{t('home.activity.title')}</h2>
         <span className="faint">
-          {activity ? plural(activity.total, 'commit') : '…'} · 12 semaines
+          {activity ? t('common.commits', { count: activity.total }) : '…'} ·{' '}
+          {t('home.activity.period')}
         </span>
       </header>
 
@@ -77,11 +96,11 @@ export function ActivityCard({ activity }: { activity: ActivityStats | null }) {
             </div>
             <div className="heatmap-body">
               <div className="heatmap-days">
-                <span>lun</span>
+                <span>{weekdays[0]}</span>
                 <span />
-                <span>mer</span>
+                <span>{weekdays[1]}</span>
                 <span />
-                <span>ven</span>
+                <span>{weekdays[2]}</span>
                 <span />
                 <span />
               </div>
@@ -94,7 +113,10 @@ export function ActivityCard({ activity }: { activity: ActivityStats | null }) {
                       title={
                         cell.level < 0
                           ? undefined
-                          : `${dayFmt.format(cell.date)} : ${cell.count ? plural(cell.count, 'commit') : 'aucun commit'}`
+                          : t('home.activity.day', {
+                              date: dayFmt.format(cell.date),
+                              commits: commits(cell.count),
+                            })
                       }
                     />
                   )),
@@ -102,18 +124,18 @@ export function ActivityCard({ activity }: { activity: ActivityStats | null }) {
               </div>
             </div>
             <div className="heatmap-legend">
-              <span>Moins</span>
+              <span>{t('home.activity.less')}</span>
               {[0, 1, 2, 3, 4].map((l) => (
                 <span key={l} className={`heat l${l}`} />
               ))}
-              <span>Plus</span>
+              <span>{t('home.activity.more')}</span>
             </div>
           </div>
         </div>
 
         {topRepos.length > 0 && (
           <div className="top-repos">
-            <h3>Dépôts les plus actifs</h3>
+            <h3>{t('home.activity.top')}</h3>
             {topRepos.map((repo, i) => (
               <button
                 key={repo.path}

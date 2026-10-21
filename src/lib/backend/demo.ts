@@ -9,6 +9,7 @@
  */
 import type {
   Account,
+  AppError,
   ChangeStatus,
   CommitDetail,
   CommitSummary,
@@ -26,6 +27,8 @@ import type {
   SshKey,
   WorkingStatus,
 } from '../types';
+import { DEFAULT_DIFF_OPTIONS } from '../types';
+import { coveredHunks, rehunk } from './demoHunks';
 import type { Backend } from './index';
 import {
   ancestors,
@@ -66,8 +69,9 @@ const read = () => sleep(30 + Math.floor(runtimeRng() * 90));
 const write = () => sleep(60 + Math.floor(runtimeRng() * 140));
 const now = () => Math.floor(Date.now() / 1000);
 const copy = <T>(value: T): T => structuredClone(value);
-const fail = (message: string): never => {
-  throw new Error(message);
+/** Erreur structurée, comme celles du moteur Rust (traduite par l'interface). */
+const fail = (code: string, subject?: string): never => {
+  throw { code, subject } satisfies AppError;
 };
 
 /* ── État ──────────────────────────────────────────────────────────────────── */
@@ -82,7 +86,7 @@ const changeListeners = new Set<(path: string) => void>();
 const normalize = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
 
 function repoAt(path: string): DemoRepo {
-  return repos.get(normalize(path)) ?? fail(`Dépôt introuvable : ${path}`);
+  return repos.get(normalize(path)) ?? fail('notARepo', path);
 }
 
 /** Prévient l'interface, comme le ferait la surveillance des fichiers. */
@@ -97,7 +101,7 @@ function headCommit(repo: DemoRepo): string | null {
 }
 
 function requireHead(repo: DemoRepo): string {
-  return headCommit(repo) ?? fail('Le dépôt ne contient encore aucun commit.');
+  return headCommit(repo) ?? fail('unbornHead');
 }
 
 /** Déplace HEAD (la branche courante, ou HEAD détachée). */
@@ -126,7 +130,7 @@ function resolveRef(repo: DemoRepo, ref: string): Resolved {
       if (id.startsWith(ref)) return { kind: 'commit', name: id, id };
     }
   }
-  return fail(`Référence introuvable : ${ref}`);
+  return fail('refNotFound', ref);
 }
 
 function aheadBehind(repo: DemoRepo, local: string | null, upstream: string | null) {
@@ -179,12 +183,12 @@ function info(repo: DemoRepo): RepoInfo {
 
 function checkBranchName(name: string) {
   if (!name || /\s|\.\.|[~^:?*[\\]|^\/|\/$|\.lock$|^-/.test(name)) {
-    fail(`Nom de branche invalide : « ${name} »`);
+    fail('invalidRefName', name);
   }
 }
 
 function requireClean(repo: DemoRepo) {
-  if (repo.op) fail('Une opération est en cours : terminez-la ou annulez-la d’abord.');
+  if (repo.op) fail('operationInProgress');
 }
 
 /* ── Commits ───────────────────────────────────────────────────────────────── */
@@ -266,7 +270,7 @@ function workingStatus(repo: DemoRepo): WorkingStatus {
 }
 
 function findWork(repo: DemoRepo, path: string) {
-  return repo.work.find((f) => f.path === path) ?? fail(`Aucune modification sur ${path}`);
+  return repo.work.find((f) => f.path === path) ?? fail('pathNotFound', path);
 }
 
 /** Retire les fichiers qui n'ont plus aucun bloc. */
@@ -409,9 +413,9 @@ function rebaseOnto(repo: DemoRepo, onto: Resolved): RebaseOutcome {
 
 /** Termine l'opération en cours (tous les conflits résolus). */
 function finishOperation(repo: DemoRepo, message: string | null): RebaseOutcome {
-  const op = repo.op ?? fail('Aucune opération en cours.');
+  const op = repo.op ?? fail('noOperation');
   if (unresolved(repo).length) {
-    fail(`Il reste ${unresolved(repo).length} fichier(s) en conflit à résoudre.`);
+    fail('conflicts');
   }
   const head = requireHead(repo);
   const staged = repo.work.filter((f) => f.hunks.some((h) => h.staged));
@@ -490,9 +494,9 @@ async function transfer(opId: string, kind: 'fetch' | 'push' | 'clone', duration
 const networkDelay = () => 600 + Math.floor(runtimeRng() * 1900);
 
 function remoteNamed(repo: DemoRepo, name?: string) {
-  if (!repo.remotes.length) fail('Aucun remote configuré : ajoutez-en un d’abord.');
+  if (!repo.remotes.length) fail('noRemote');
   return name
-    ? (repo.remotes.find((r) => r.name === name) ?? fail(`Remote introuvable : ${name}`))
+    ? (repo.remotes.find((r) => r.name === name) ?? fail('remoteNotFound', name))
     : (repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0]);
 }
 
@@ -538,7 +542,7 @@ export const demoBackend: Backend = {
   async openRepo(path) {
     await read();
     const key = normalize(path);
-    if (key.includes('pas-un-depot')) fail(`Ce dossier n'est pas un dépôt Git : ${path}`);
+    if (key.includes('pas-un-depot')) fail('notARepo', path);
     if (!repos.has(key)) repos.set(key, buildSmall(key, null, 5));
     return copy(info(repos.get(key)!));
   },
@@ -622,14 +626,12 @@ export const demoBackend: Backend = {
     };
     return detail;
   },
-  async diff(path, target) {
+  async diff(path, target, options = DEFAULT_DIFF_OPTIONS) {
     await read();
     const repo = repoAt(path);
     if (target.kind === 'commit') {
       const c = repo.commits.get(resolveRef(repo, target.id).id)!;
-      const f =
-        c.files.find((x) => x.path === target.path) ??
-        fail(`Fichier absent de ce commit : ${target.path}`);
+      const f = c.files.find((x) => x.path === target.path) ?? fail('fileNotInCommit', target.path);
       return copy({
         path: f.path,
         oldPath: f.oldPath,
@@ -638,7 +640,11 @@ export const demoBackend: Backend = {
         tooLarge: false,
         hunks: f.binary
           ? []
-          : (c.hunks?.[f.path] ?? makeHunks(c.id, f.path, f.status, f.additions, f.deletions)),
+          : rehunk(
+              c.hunks?.[f.path] ?? makeHunks(c.id, f.path, f.status, f.additions, f.deletions),
+              options.contextLines,
+              hashString(f.path),
+            ),
       });
     }
     const conflict = unresolved(repo).find((f) => f.path === target.path);
@@ -677,7 +683,11 @@ export const demoBackend: Backend = {
       tooLarge: false,
       hunks: file.binary
         ? []
-        : file.hunks.filter((h) => h.staged === target.staged).map((h) => h.hunk),
+        : rehunk(
+            file.hunks.filter((h) => h.staged === target.staged).map((h) => h.hunk),
+            options.contextLines,
+            hashString(file.path),
+          ),
     });
   },
   async status(path) {
@@ -719,30 +729,44 @@ export const demoBackend: Backend = {
     prune(repo);
     changed(repo);
   },
-  async stageHunk(path, file, hunk, staged) {
+  async stageHunk(path, file, hunk, staged, options = DEFAULT_DIFF_OPTIONS) {
     await write();
     const repo = repoAt(path);
     const side = findWork(repo, file).hunks.filter((h) => h.staged === staged);
-    const target = side[hunk] ?? fail(`Bloc introuvable : ${hunk}`);
-    target.staged = !staged;
+    const covered = coveredHunks(
+      side.map((h) => h.hunk),
+      options.contextLines,
+      hunk,
+      hashString(file),
+    );
+    if (!covered.length) fail('hunkNotFound', String(hunk));
+    for (const i of covered) side[i].staged = !staged;
     changed(repo);
   },
-  async discardHunk(path, file, hunk) {
+  async discardHunk(path, file, hunk, options = DEFAULT_DIFF_OPTIONS) {
     await write();
     const repo = repoAt(path);
     const work = findWork(repo, file);
-    const target = work.hunks.filter((h) => !h.staged)[hunk] ?? fail(`Bloc introuvable : ${hunk}`);
-    work.hunks = work.hunks.filter((h) => h !== target);
+    const side = work.hunks.filter((h) => !h.staged);
+    const covered = coveredHunks(
+      side.map((h) => h.hunk),
+      options.contextLines,
+      hunk,
+      hashString(file),
+    );
+    if (!covered.length) fail('hunkNotFound', String(hunk));
+    const targets = new Set(covered.map((i) => side[i]));
+    work.hunks = work.hunks.filter((h) => !targets.has(h));
     prune(repo);
     changed(repo);
   },
   async commit(path, message, amend) {
     await write();
     const repo = repoAt(path);
-    if (!message.trim()) fail('Le message du commit est vide.');
-    if (repo.op) fail('Une opération est en cours : utilisez « Continuer » pour la terminer.');
+    if (!message.trim()) fail('emptyMessage');
+    if (repo.op) fail('operationInProgress');
     const staged = repo.work.filter((f) => f.hunks.some((h) => h.staged));
-    if (!staged.length && !amend) fail('Rien à valider : indexez d’abord des modifications.');
+    if (!staged.length && !amend) fail('nothingToCommit');
     const files = staged.map((f) => fileChangeOf(f, 'staged'));
     const hunks = Object.fromEntries(
       staged.map((f) => [
@@ -753,7 +777,7 @@ export const demoBackend: Backend = {
     const head = headCommit(repo);
     let commit: DemoCommit;
     if (amend) {
-      const old = repo.commits.get(head ?? '') ?? fail('Aucun commit à modifier.');
+      const old = repo.commits.get(head ?? '') ?? fail('unbornHead');
       const merged = [...new Map([...old.files, ...files].map((f) => [f.path, f])).values()];
       commit = newCommit(repo, message, [...old.parents], merged, { ...old.hunks, ...hunks });
     } else {
@@ -812,7 +836,7 @@ export const demoBackend: Backend = {
     await write();
     const repo = repoAt(path);
     checkBranchName(name);
-    if (repo.branches.has(name)) fail(`La branche « ${name} » existe déjà.`);
+    if (repo.branches.has(name)) fail('branchExists', name);
     const target = resolveRef(repo, from);
     repo.branches.set(name, target.id);
     if (checkout) {
@@ -825,15 +849,15 @@ export const demoBackend: Backend = {
     await write();
     const repo = repoAt(path);
     const branch = name.replace(/^refs\/heads\//, '');
-    const target = repo.branches.get(branch) ?? fail(`Branche introuvable : ${branch}`);
-    if (repo.head.branch === branch) fail('Impossible de supprimer la branche courante.');
+    const target = repo.branches.get(branch) ?? fail('branchNotFound', branch);
+    if (repo.head.branch === branch) fail('currentBranch', branch);
     const head = headCommit(repo);
     const upstream = upstreamOf(repo, branch);
     const merged =
       ancestors(repo, [head]).has(target) ||
       (!!upstream && ancestors(repo, [repo.remoteBranches.get(upstream)]).has(target));
     if (!merged && !force) {
-      fail(`La branche « ${branch} » n'est pas fusionnée : forcez la suppression pour la perdre.`);
+      fail('notMerged', branch);
     }
     repo.branches.delete(branch);
     repo.upstreams.delete(branch);
@@ -843,8 +867,8 @@ export const demoBackend: Backend = {
     await write();
     const repo = repoAt(path);
     checkBranchName(to);
-    const target = repo.branches.get(from) ?? fail(`Branche introuvable : ${from}`);
-    if (repo.branches.has(to)) fail(`La branche « ${to} » existe déjà.`);
+    const target = repo.branches.get(from) ?? fail('branchNotFound', from);
+    if (repo.branches.has(to)) fail('branchExists', to);
     repo.branches.delete(from);
     repo.branches.set(to, target);
     const upstream = repo.upstreams.get(from);
@@ -856,11 +880,11 @@ export const demoBackend: Backend = {
   async setUpstream(path, branch, upstream) {
     await write();
     const repo = repoAt(path);
-    if (!repo.branches.has(branch)) fail(`Branche introuvable : ${branch}`);
+    if (!repo.branches.has(branch)) fail('branchNotFound', branch);
     if (upstream === null) repo.upstreams.delete(branch);
     else {
       const remote = upstream.replace(/^refs\/remotes\//, '');
-      if (!repo.remoteBranches.has(remote)) fail(`Branche distante introuvable : ${remote}`);
+      if (!repo.remoteBranches.has(remote)) fail('refNotFound', remote);
       repo.upstreams.set(branch, remote);
     }
     changed(repo);
@@ -945,15 +969,15 @@ export const demoBackend: Backend = {
   async createTag(path, name, target, message) {
     await write();
     const repo = repoAt(path);
-    if (!name || /\s/.test(name)) fail(`Nom de tag invalide : « ${name} »`);
-    if (repo.tags.has(name)) fail(`Le tag « ${name} » existe déjà.`);
+    if (!name || /\s/.test(name)) fail('invalidRefName', name);
+    if (repo.tags.has(name)) fail('alreadyExists', name);
     repo.tags.set(name, { target: resolveRef(repo, target).id, message: message || null });
     changed(repo);
   },
   async deleteTag(path, name) {
     await write();
     const repo = repoAt(path);
-    if (!repo.tags.delete(name.replace(/^refs\/tags\//, ''))) fail(`Tag introuvable : ${name}`);
+    if (!repo.tags.delete(name.replace(/^refs\/tags\//, ''))) fail('refNotFound', name);
     changed(repo);
   },
 
@@ -964,7 +988,7 @@ export const demoBackend: Backend = {
   async abortOperation(path) {
     await write();
     const repo = repoAt(path);
-    if (!repo.op) fail('Aucune opération en cours.');
+    if (!repo.op) fail('noOperation');
     // Les fichiers apportés par l'opération disparaissent ; le reste de la copie est gardé.
     const brought = new Set([...repo.op!.paths, ...repo.op!.files.map((f) => f.path)]);
     repo.work = repo.work.filter((f) => !brought.has(f.path));
@@ -975,7 +999,7 @@ export const demoBackend: Backend = {
     await write();
     const repo = repoAt(path);
     const op = repo.op;
-    if (op?.kind !== 'rebase' || !op.rebase) fail('Aucun rebase en cours.');
+    if (op?.kind !== 'rebase' || !op.rebase) fail('noOperation');
     repo.op = null;
     moveHead(repo, op!.rebase!.onto);
     changed(repo);
@@ -988,8 +1012,8 @@ export const demoBackend: Backend = {
   async resolveConflict(path, file, content) {
     await write();
     const repo = repoAt(path);
-    const op = repo.op ?? fail('Aucune opération en cours.');
-    if (!op.files.some((f) => f.path === file)) fail(`Ce fichier n'est pas en conflit : ${file}`);
+    const op = repo.op ?? fail('noOperation');
+    if (!op.files.some((f) => f.path === file)) fail('notConflicted', file);
     op.resolved.set(file, content);
     putWork(repo, resolvedWork(file, content));
     changed(repo);
@@ -997,9 +1021,8 @@ export const demoBackend: Backend = {
   async resolveWith(path, file, side) {
     await write();
     const repo = repoAt(path);
-    const op = repo.op ?? fail('Aucune opération en cours.');
-    const conflict =
-      op.files.find((f) => f.path === file) ?? fail(`Ce fichier n'est pas en conflit : ${file}`);
+    const op = repo.op ?? fail('noOperation');
+    const conflict = op.files.find((f) => f.path === file) ?? fail('notConflicted', file);
     const content = side === 'ours' ? conflict.ours : conflict.theirs;
     op.resolved.set(file, content);
     putWork(repo, resolvedWork(file, content));
@@ -1022,7 +1045,7 @@ export const demoBackend: Backend = {
     const repo = repoAt(path);
     requireClean(repo);
     const files = repo.work.filter((f) => includeUntracked || f.status !== 'untracked');
-    if (!files.length) fail('Aucune modification à remiser.');
+    if (!files.length) fail('nothingToStash');
     const head = requireHead(repo);
     const where = repo.head.branch ?? '(HEAD détachée)';
     const summary = message.trim()
@@ -1051,7 +1074,7 @@ export const demoBackend: Backend = {
   async stashApply(path, index, pop) {
     await write();
     const repo = repoAt(path);
-    const entry = repo.stashes[index] ?? fail(`Remise introuvable : stash@{${index}}`);
+    const entry = repo.stashes[index] ?? fail('refNotFound', `stash@{${index}}`);
     for (const f of copy(entry.files)) putWork(repo, f);
     if (pop) repo.stashes.splice(index, 1);
     changed(repo);
@@ -1060,7 +1083,7 @@ export const demoBackend: Backend = {
   async stashDrop(path, index) {
     await write();
     const repo = repoAt(path);
-    if (!repo.stashes[index]) fail(`Remise introuvable : stash@{${index}}`);
+    if (!repo.stashes[index]) fail('refNotFound', `stash@{${index}}`);
     repo.stashes.splice(index, 1);
     changed(repo);
   },
@@ -1068,15 +1091,15 @@ export const demoBackend: Backend = {
   async addRemote(path, name, url) {
     await write();
     const repo = repoAt(path);
-    if (!name || /\s/.test(name)) fail(`Nom de remote invalide : « ${name} »`);
-    if (repo.remotes.some((r) => r.name === name)) fail(`Le remote « ${name} » existe déjà.`);
+    if (!name || /\s/.test(name)) fail('invalidRefName', name);
+    if (repo.remotes.some((r) => r.name === name)) fail('alreadyExists', name);
     repo.remotes.push({ name, url });
     changed(repo);
   },
   async removeRemote(path, name) {
     await write();
     const repo = repoAt(path);
-    if (!repo.remotes.some((r) => r.name === name)) fail(`Remote introuvable : ${name}`);
+    if (!repo.remotes.some((r) => r.name === name)) fail('remoteNotFound', name);
     repo.remotes = repo.remotes.filter((r) => r.name !== name);
     for (const ref of [...repo.remoteBranches.keys()]) {
       if (ref.startsWith(`${name}/`)) repo.remoteBranches.delete(ref);
@@ -1097,12 +1120,11 @@ export const demoBackend: Backend = {
   async pull(path, options, opId) {
     const repo = repoAt(path);
     requireClean(repo);
-    const branch = repo.head.branch ?? fail('HEAD est détachée : extrayez une branche pour tirer.');
+    const branch = repo.head.branch ?? fail('detachedHead');
     remoteNamed(repo, options.remote);
     await transfer(opId, 'fetch', networkDelay());
     applyFetch(repo, options.remote);
-    const upstream =
-      upstreamOf(repo, branch) ?? fail(`La branche « ${branch} » ne suit aucune branche distante.`);
+    const upstream = upstreamOf(repo, branch) ?? fail('noUpstream', branch);
     const target: Resolved = {
       kind: 'remote',
       name: upstream,
@@ -1116,20 +1138,15 @@ export const demoBackend: Backend = {
   },
   async push(path, options, opId) {
     const repo = repoAt(path);
-    const branch =
-      options.branch ??
-      repo.head.branch ??
-      fail('HEAD est détachée : choisissez une branche à pousser.');
-    const tip = repo.branches.get(branch) ?? fail(`Branche introuvable : ${branch}`);
+    const branch = options.branch ?? repo.head.branch ?? fail('detachedHead');
+    const tip = repo.branches.get(branch) ?? fail('branchNotFound', branch);
     const tracked = upstreamOf(repo, branch);
     const remote = remoteNamed(repo, options.remote ?? tracked?.split('/')[0]);
     const ref =
       tracked && tracked.startsWith(`${remote.name}/`) ? tracked : `${remote.name}/${branch}`;
     const current = repo.remoteBranches.get(ref);
     if (current && !ancestors(repo, [tip]).has(current) && !options.force) {
-      fail(
-        'Poussée refusée : la branche distante contient des commits absents en local. Tirez d’abord (pull) ou forcez.',
-      );
+      fail('rejectedNonFastForward');
     }
     await transfer(opId, 'push', networkDelay());
     repo.remoteBranches.set(ref, tip);
@@ -1139,7 +1156,7 @@ export const demoBackend: Backend = {
   async deleteRemoteBranch(path, remote, branch) {
     const repo = repoAt(path);
     const ref = `${remote}/${branch}`;
-    if (!repo.remoteBranches.has(ref)) fail(`Branche distante introuvable : ${ref}`);
+    if (!repo.remoteBranches.has(ref)) fail('refNotFound', ref);
     await sleep(networkDelay());
     repo.remoteBranches.delete(ref);
     for (const [local, upstream] of [...repo.upstreams]) {
@@ -1155,9 +1172,9 @@ export const demoBackend: Backend = {
         .split(/[/:]/)
         .filter(Boolean)
         .pop() ||
-      fail(`URL invalide : ${options.url}`);
+      fail('notFound', options.url);
     const path = normalize(`${normalize(options.parent)}/${name}`);
-    if (repos.has(path)) fail(`Le dossier existe déjà : ${path}`);
+    if (repos.has(path)) fail('destinationExists', path);
     await transfer(opId, 'clone', networkDelay() + 800);
     const repo = buildSmall(path, options.url, 12 + (hashString(options.url) % 30));
     repos.set(path, repo);
@@ -1179,8 +1196,7 @@ export const demoBackend: Backend = {
   async flowInit(path, config) {
     await write();
     const repo = repoAt(path);
-    const master =
-      repo.branches.get(config.master) ?? fail(`Branche principale introuvable : ${config.master}`);
+    const master = repo.branches.get(config.master) ?? fail('branchNotFound', config.master);
     if (!repo.branches.has(config.develop)) repo.branches.set(config.develop, master);
     repo.flow = { ...copy(config), enabled: true };
     changed(repo);
@@ -1190,12 +1206,12 @@ export const demoBackend: Backend = {
     await write();
     const repo = repoAt(path);
     requireClean(repo);
-    if (!repo.flow.enabled) fail('Git Flow n’est pas activé dans ce dépôt.');
+    if (!repo.flow.enabled) fail('flowNotEnabled');
     const branch = `${repo.flow.prefixes[kind]}${name}`;
     checkBranchName(branch);
-    if (repo.branches.has(branch)) fail(`La branche « ${branch} » existe déjà.`);
+    if (repo.branches.has(branch)) fail('branchExists', branch);
     const base = flowBase(repo.flow, kind);
-    repo.branches.set(branch, repo.branches.get(base) ?? fail(`Branche introuvable : ${base}`));
+    repo.branches.set(branch, repo.branches.get(base) ?? fail('branchNotFound', base));
     repo.head = { branch, commit: null };
     changed(repo);
     return branch;
@@ -1205,9 +1221,9 @@ export const demoBackend: Backend = {
     const repo = repoAt(path);
     requireClean(repo);
     const flow = repo.flow;
-    if (!flow.enabled) fail('Git Flow n’est pas activé dans ce dépôt.');
+    if (!flow.enabled) fail('flowNotEnabled');
     const branch = `${flow.prefixes[kind]}${name}`;
-    const tip = repo.branches.get(branch) ?? fail(`Branche introuvable : ${branch}`);
+    const tip = repo.branches.get(branch) ?? fail('branchNotFound', branch);
     const source: Resolved = { kind: 'local', name: branch, id: tip };
     const targets =
       kind === 'release' || kind === 'hotfix' ? [flow.master, flow.develop] : [flow.develop];
@@ -1248,7 +1264,7 @@ export const demoBackend: Backend = {
   async lfsTrack(path, pattern) {
     await write();
     const repo = repoAt(path);
-    if (!pattern.trim()) fail('Motif vide.');
+    if (!pattern.trim()) fail('invalidPattern');
     if (!repo.lfs.includes(pattern)) {
       repo.lfs.push(pattern);
       putWork(repo, workFile(`lfs${repo.lfs.join()}`, '.gitattributes', 'modified', 1, 0, false));
@@ -1266,7 +1282,7 @@ export const demoBackend: Backend = {
   },
   async lfsPull(path, _accountId) {
     const repo = repoAt(path);
-    if (!repo.lfs.length) fail('Ce dépôt n’utilise pas Git LFS.');
+    if (!repo.lfs.length) fail('lfsUnavailable');
     await sleep(networkDelay());
   },
 
@@ -1277,8 +1293,8 @@ export const demoBackend: Backend = {
   async saveAccount(input) {
     await write();
     const existing = input.id ? accounts.find((a) => a.id === input.id) : undefined;
-    if (input.id && !existing) fail(`Compte introuvable : ${input.id}`);
-    if (!input.label.trim()) fail('Le libellé du compte est obligatoire.');
+    if (input.id && !existing) fail('accountNotFound', input.id);
+    if (!input.label.trim()) fail('accountLabelRequired');
     const account: Account = {
       id: existing?.id ?? `acc-${hexId(runtimeRng, 8)}`,
       provider: input.provider,
@@ -1306,14 +1322,14 @@ export const demoBackend: Backend = {
   },
   async checkAccount(id) {
     await sleep(600);
-    const account = accounts.find((a) => a.id === id) ?? fail(`Compte introuvable : ${id}`);
+    const account = accounts.find((a) => a.id === id) ?? fail('accountNotFound', id);
     if (!account.hasToken) {
       return {
         ok: false,
         username: null,
         name: null,
         avatarUrl: null,
-        error: 'Aucun jeton enregistré pour ce compte.',
+        error: { code: 'missingToken', subject: account.label },
       };
     }
     return {
@@ -1326,10 +1342,8 @@ export const demoBackend: Backend = {
   },
   async remoteRepos(accountId) {
     await sleep(400 + Math.floor(runtimeRng() * 500));
-    const account =
-      accounts.find((a) => a.id === accountId) ?? fail(`Compte introuvable : ${accountId}`);
-    if (!account.hasToken)
-      fail('Ce compte n’a pas de jeton : ajoutez-en un pour lister ses dépôts.');
+    const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
+    if (!account.hasToken) fail('missingToken', account.label);
     return copy(remoteReposFor(account));
   },
   async pullRequests(path, accountId) {
@@ -1337,7 +1351,7 @@ export const demoBackend: Backend = {
     const repo = repoAt(path);
     const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
     const hosted = remote ? parseHosted(remote.url) : null;
-    const none = (error: string | null) => ({
+    const none = (error: AppError | null) => ({
       supported: false,
       hosted,
       accountId: null,
@@ -1353,8 +1367,8 @@ export const demoBackend: Backend = {
       return none(null);
     }
     const account = accountFor(hosted.host, accountId);
-    if (!account)
-      return none(`Aucun compte ${hosted.host} : ajoutez-en un pour voir les pull requests.`);
+    // Sans compte pour cet hôte : l'interface propose d'en ajouter un.
+    if (!account) return none(null);
     const items =
       repo.path.endsWith('/gitsune') || repo.path.endsWith('/notylus-web')
         ? pullRequestsFor(hosted)
@@ -1368,19 +1382,18 @@ export const demoBackend: Backend = {
   async generateSshKey(name, comment, passphrase) {
     await sleep(500);
     void passphrase;
-    if (!/^[\w.-]+$/.test(name)) fail(`Nom de clé invalide : « ${name} »`);
+    if (!/^[\w.-]+$/.test(name)) fail('invalidKeyName', name);
     const path = `/home/demo/.ssh/${name}`;
-    if (sshKeys.some((k) => k.path === path)) fail(`La clé existe déjà : ${path}`);
+    if (sshKeys.some((k) => k.path === path)) fail('keyExists', path);
     const key = sshKey(makeRng(hashString(path)), path, comment);
     sshKeys = [...sshKeys, key];
     return copy(key);
   },
   async uploadSshKey(accountId, keyPath) {
     await sleep(800);
-    const account =
-      accounts.find((a) => a.id === accountId) ?? fail(`Compte introuvable : ${accountId}`);
-    if (account.provider !== 'github') fail('Seul GitHub permet d’ajouter une clé depuis Gitsune.');
-    if (!sshKeys.some((k) => k.path === keyPath)) fail(`Clé introuvable : ${keyPath}`);
+    const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
+    if (account.provider !== 'github') fail('unsupportedProvider', account.provider);
+    if (!sshKeys.some((k) => k.path === keyPath)) fail('notFound', keyPath);
   },
 
   async summaries(paths) {

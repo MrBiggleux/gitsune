@@ -1,13 +1,17 @@
 import { memo, type ReactNode } from 'react';
-import { STATUS_LABEL, STATUS_LETTER, splitPath } from '../../lib/format';
+import { useT } from '../../i18n';
+import { STATUS_LETTER, splitPath } from '../../lib/format';
 import type { FileChange } from '../../lib/types';
 
 /** Lettre de statut colorée (A, M, D, R…). */
-export const StatusLetter = ({ status }: { status: FileChange['status'] }) => (
-  <span className={`status-letter ${status}`} title={STATUS_LABEL[status]}>
-    {STATUS_LETTER[status]}
-  </span>
-);
+export function StatusLetter({ status }: { status: FileChange['status'] }) {
+  const t = useT();
+  return (
+    <span className={`status-letter ${status}`} title={t(`common.status.${status}`)}>
+      {STATUS_LETTER[status]}
+    </span>
+  );
+}
 
 /**
  * Liste de fichiers modifiés : statut, dossier discret et nom, nombre de lignes ajoutées
@@ -26,6 +30,7 @@ export const FileList = memo(function FileList({
   onContextMenu?: (e: React.MouseEvent, file: FileChange) => void;
   actions?: (file: FileChange) => ReactNode;
 }) {
+  const t = useT();
   return (
     <div className="file-list" role="list">
       {files.map((file) => {
@@ -50,7 +55,7 @@ export const FileList = memo(function FileList({
                 {file.deletions > 0 && <span className="del">−{file.deletions}</span>}
               </span>
             )}
-            {file.binary && <span className="badge">binaire</span>}
+            {file.binary && <span className="badge">{t('common.binary')}</span>}
             {actions && (
               <span className="file-actions" onClick={(e) => e.stopPropagation()}>
                 {actions(file)}

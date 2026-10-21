@@ -1,3 +1,55 @@
 import type { Messages } from '../../index';
 
-export const app: Messages['app'] = {};
+export const app: Messages['app'] = {
+  tabs: {
+    home: 'Home',
+    newRepo: 'Open, clone or create a repository',
+    openRepo: 'Open a repository…',
+    cloneRepo: 'Clone a repository…',
+    createRepo: 'Create a repository…',
+    search: 'Search for an action, a branch…',
+    palette: 'Command palette',
+    accounts: 'Accounts and SSH keys',
+    settings: 'Settings',
+    closeTab: 'Close tab',
+    close: 'Close',
+    closeOthers: 'Close other tabs',
+    newGroup: 'New group with this tab',
+    addToGroup: 'Add to group “{name}”',
+    removeFromGroup: 'Remove from group',
+    closeAll: 'Close all tabs',
+    collapseGroups: 'Collapse all groups',
+    expandGroups: 'Expand all groups',
+  },
+  groups: {
+    rename: 'Rename group',
+    expand: 'Expand',
+    collapse: 'Collapse',
+    expandCount: { one: 'Expand ({count} tab)', other: 'Expand ({count} tabs)' },
+    collapseGroup: 'Collapse group',
+    namePlaceholder: 'Group name',
+    color: 'Colour',
+    ungroup: 'Ungroup tabs',
+    close: 'Close group',
+    colors: {
+      grey: 'Grey',
+      blue: 'Blue',
+      red: 'Red',
+      yellow: 'Yellow',
+      green: 'Green',
+      pink: 'Pink',
+      purple: 'Purple',
+      cyan: 'Cyan',
+      orange: 'Orange',
+    },
+  },
+  keys: {
+    ctrl: 'Ctrl',
+    shift: 'Shift',
+  },
+  open: {
+    failed: 'Could not open the repository',
+    pickTitle: 'Open a Git repository',
+    createFailed: 'Could not create the repository',
+  },
+};

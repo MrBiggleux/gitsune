@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { Copy, GitCommitHorizontal } from 'lucide-react';
-import { absoluteTime, formatTime, plural, shortId } from '../../lib/format';
+import { useT } from '../../i18n';
+import { absoluteTime, formatTime, shortId } from '../../lib/format';
 import type { CommitDetail } from '../../lib/types';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
@@ -11,13 +12,14 @@ import { WorkingTree } from './WorkingTree';
 
 /** Panneau de droite : indexation et commit (modifications en cours) ou détails d'un commit. */
 export function DetailsPanel({ path }: { path: string }) {
+  const t = useT();
   const repo = useRepo(path);
   const selection = repo?.selection;
   if (!repo) return null;
   if (selection?.kind === 'wip' || (!selection && repo.info?.head.unborn))
     return <WorkingTree path={path} />;
   if (selection?.kind !== 'commit') {
-    return <Empty icon={<GitCommitHorizontal size={36} />} title="Aucun commit sélectionné" />;
+    return <Empty icon={<GitCommitHorizontal size={36} />} title={t('repo.details.noSelection')} />;
   }
   if (!repo.detail || repo.detail.id !== selection.id) {
     return (
@@ -30,6 +32,7 @@ export function DetailsPanel({ path }: { path: string }) {
 }
 
 function CommitDetails({ path, detail }: { path: string; detail: CommitDetail }) {
+  const t = useT();
   const relative = useSettings((s) => s.relativeDates);
   const view = useRepo(path)?.view;
   const commits = useRepo(path)?.commits;
@@ -42,7 +45,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
     Math.abs(detail.committer.time - detail.author.time) < 60;
   const copy = (text: string, what: string) => {
     void navigator.clipboard.writeText(text);
-    notify.info(`${what} copié`);
+    notify.info(t('repo.details.copied', { what }));
   };
   const goTo = (id: string) => useRepos.getState().select(path, { kind: 'commit', id });
 
@@ -60,14 +63,14 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
           <button
             type="button"
             className="icon-btn small"
-            title="Copier le SHA complet"
+            title={t('repo.details.copySha')}
             onClick={() => copy(detail.id, 'SHA')}
           >
             <Copy size={13} />
           </button>
           {detail.parents.length > 0 && (
             <span className="details-parents">
-              {detail.parents.length > 1 ? 'parents' : 'parent'}
+              {t('repo.details.parents', { count: detail.parents.length })}
               {detail.parents.map((p) => (
                 <button
                   key={p}
@@ -86,7 +89,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
         {body && <pre className="details-body">{body}</pre>}
         <div className="details-people">
           <Person
-            label="Auteur"
+            label={t('repo.details.author')}
             name={detail.author.name}
             email={detail.author.email}
             time={detail.author.time}
@@ -94,7 +97,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
           />
           {!sameCommitter && (
             <Person
-              label="Commité par"
+              label={t('repo.details.committedBy')}
               name={detail.committer.name}
               email={detail.committer.email}
               time={detail.committer.time}
@@ -104,7 +107,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
         </div>
       </div>
       <div className="details-files-head">
-        <span>{plural(detail.files.length, 'fichier modifié', 'fichiers modifiés')}</span>
+        <span>{t('common.changedFiles', { count: detail.files.length })}</span>
         <span className="file-stats">
           <span className="add">+{detail.additions}</span>
           <span className="del">−{detail.deletions}</span>
@@ -139,12 +142,13 @@ function Person({
   time: number;
   relative: boolean;
 }) {
+  useT(); // redessine les dates relatives au changement de langue
   return (
     <div className="person">
       <Avatar name={name} email={email} size={30} />
       <div className="person-text">
         <div>
-          <strong>{name}</strong> <span className="faint">{label.toLowerCase()}</span>
+          <strong>{name}</strong> <span className="faint">{label}</span>
         </div>
         <div className="faint" title={absoluteTime(time)}>
           {email} · {formatTime(time, relative)}

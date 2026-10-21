@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { FolderX, PanelLeft, PanelRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useWidth } from '../../hooks/useWidth';
+import { useT } from '../../i18n';
 import { git, repoAccount } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { useRecent } from '../../store/recent';
@@ -28,6 +29,7 @@ const NARROW_DETAILS = 820;
  * latéraux s'ouvrent par-dessus le centre.
  */
 export function RepoView({ path }: { path: string }) {
+  const t = useT();
   const repo = useRepo(path);
   const ref = useRef<HTMLDivElement>(null);
   const width = useWidth(ref);
@@ -99,7 +101,7 @@ export function RepoView({ path }: { path: string }) {
   if (repo.error && !repo.info) {
     return (
       <div ref={ref} className="repo-error">
-        <Empty icon={<FolderX size={40} />} title="Impossible d’ouvrir ce dépôt">
+        <Empty icon={<FolderX size={40} />} title={t('repo.view.openFailed')}>
           <p className="mono">{path}</p>
           <p>{repo.error}</p>
           <div className="row-gap">
@@ -108,7 +110,7 @@ export function RepoView({ path }: { path: string }) {
               className="btn"
               onClick={() => void useRepos.getState().load(path)}
             >
-              Réessayer
+              {t('repo.view.retry')}
             </button>
             <button
               type="button"
@@ -121,7 +123,7 @@ export function RepoView({ path }: { path: string }) {
                 useRepos.getState().forget(path);
               }}
             >
-              Fermer et retirer des récents
+              {t('repo.view.closeAndForget')}
             </button>
           </div>
         </Empty>
@@ -153,7 +155,7 @@ export function RepoView({ path }: { path: string }) {
             <button
               type="button"
               className={`icon-btn${sidebarOpen ? ' active' : ''}`}
-              title="Branches"
+              title={t('repo.view.branches')}
               onClick={() => setSidebarOpen((o) => !o)}
             >
               <PanelLeft size={17} />
@@ -165,7 +167,7 @@ export function RepoView({ path }: { path: string }) {
             <button
               type="button"
               className={`icon-btn${detailsOpen ? ' active' : ''}`}
-              title="Détails"
+              title={t('repo.view.details')}
               onClick={() => setDetailsOpen((o) => !o)}
             >
               <PanelRight size={17} />

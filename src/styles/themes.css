@@ -11,7 +11,7 @@
  *   --text, --text-muted, --text-faint        texte principal, secondaire, discret
  *   --highlight, --highlight-text             résultat de recherche
  *   --accent                                  accent par défaut (un réglage le remplace)
- *   --syn-*                                   coloration syntaxique (Détail, piles, SQL)
+ *   --syn-*                                   coloration syntaxique (diffs, conflits)
  */
 
 /* Famille sombre (par défaut, avant que le thème ne soit appliqué). */

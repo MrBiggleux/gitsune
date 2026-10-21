@@ -19,9 +19,11 @@ import {
 import { useState } from 'react';
 import { useAnimations } from '../../hooks/useTheme';
 import { backend } from '../../lib/backend';
-import { formatTime, hueOf, plural } from '../../lib/format';
+import { t as translate, useT } from '../../i18n';
+import { formatTime, hueOf } from '../../lib/format';
 import { openRepo } from '../../lib/open';
-import type { HostedRepo, ProviderKind, RepoSummary } from '../../lib/types';
+import type { HostedRepo, RepoSummary } from '../../lib/types';
+import { providerName } from '../../store/accounts';
 import { useRecent, type RecentRepo } from '../../store/recent';
 import { useSettings } from '../../store/settings';
 import { useTabs } from '../../store/tabs';
@@ -31,14 +33,6 @@ import { middleEllipsis, shortenPath } from './shared';
 
 type ViewMode = 'grid' | 'list';
 const VIEW_KEY = 'gitsune.home.view';
-
-const PROVIDER_LABELS: Record<ProviderKind, string> = {
-  github: 'GitHub',
-  azure: 'Azure DevOps',
-  gitlab: 'GitLab',
-  bitbucket: 'Bitbucket',
-  generic: 'Git',
-};
 
 function readView(): ViewMode {
   try {
@@ -56,6 +50,7 @@ export function RecentRepos({
   recents: RecentRepo[];
   summaries: Record<string, RepoSummary>;
 }) {
+  const t = useT();
   const [filter, setFilter] = useState('');
   // Astuce React : l'initialisation paresseuse (`useState(fonction)`) ne lit le stockage
   // qu'au premier rendu.
@@ -84,15 +79,15 @@ export function RecentRepos({
   return (
     <section className="home-card recent-card">
       <header className="home-card-header recent-header">
-        <h2>Dépôts récents</h2>
+        <h2>{t('home.recent.title')}</h2>
         <div className="recent-tools">
           <label className="recent-search">
             <Search size={14} />
             <input
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder="Filtrer…"
-              aria-label="Filtrer les dépôts récents"
+              placeholder={t('home.recent.filter')}
+              aria-label={t('home.recent.filterLabel')}
               onKeyDown={(e) => e.key === 'Escape' && setFilter('')}
             />
             {filter && (
@@ -100,7 +95,7 @@ export function RecentRepos({
                 type="button"
                 className="icon-btn small"
                 onClick={() => setFilter('')}
-                aria-label="Effacer"
+                aria-label={t('home.recent.clear')}
               >
                 <X size={13} />
               </button>
@@ -111,8 +106,8 @@ export function RecentRepos({
               type="button"
               className={view === 'grid' ? 'active' : ''}
               onClick={() => changeView('grid')}
-              title="Cartes"
-              aria-label="Afficher en cartes"
+              title={t('home.recent.cards')}
+              aria-label={t('home.recent.showCards')}
             >
               <LayoutGrid size={14} />
             </button>
@@ -120,8 +115,8 @@ export function RecentRepos({
               type="button"
               className={view === 'list' ? 'active' : ''}
               onClick={() => changeView('list')}
-              title="Liste compacte"
-              aria-label="Afficher en liste"
+              title={t('home.recent.list')}
+              aria-label={t('home.recent.showList')}
             >
               <List size={14} />
             </button>
@@ -130,14 +125,19 @@ export function RecentRepos({
       </header>
 
       {visible.length === 0 && (
-        <div className="recent-none faint">Aucun dépôt ne correspond à « {filter} ».</div>
+        <div className="recent-none faint">{t('home.recent.noMatch', { filter })}</div>
       )}
       {pinned.length > 0 && (
-        <RepoSection title="Épinglés" repos={pinned} summaries={summaries} view={view} />
+        <RepoSection
+          title={t('home.recent.pinned')}
+          repos={pinned}
+          summaries={summaries}
+          view={view}
+        />
       )}
       {others.length > 0 && (
         <RepoSection
-          title={pinned.length ? 'Récents' : null}
+          title={pinned.length ? t('home.recent.others') : null}
           repos={others}
           summaries={summaries}
           view={view}
@@ -193,23 +193,23 @@ function repoMenu(repo: RecentRepo, missing: boolean) {
   const { togglePin, remove } = useRecent.getState();
   return [
     !missing && {
-      label: 'Ouvrir',
+      label: translate('home.recent.open'),
       icon: <ExternalLink size={15} />,
       onClick: () => void openRepo(repo.path),
     },
     {
-      label: repo.pinned ? 'Désépingler' : 'Épingler',
+      label: repo.pinned ? translate('home.recent.unpin') : translate('home.recent.pin'),
       icon: repo.pinned ? <StarOff size={15} /> : <Star size={15} />,
       onClick: () => togglePin(repo.path),
     },
     !missing && {
-      label: 'Ouvrir le dossier',
+      label: translate('home.recent.openFolder'),
       icon: <FolderOpen size={15} />,
       onClick: () => void backend.openPath(repo.path),
     },
     '-' as const,
     {
-      label: 'Retirer de la liste',
+      label: translate('home.recent.removeFromList'),
       icon: <Trash2 size={15} />,
       danger: true,
       onClick: () => remove(repo.path),
@@ -228,7 +228,9 @@ function RepoItem({
   view: ViewMode;
   isOpen: boolean;
 }) {
+  const t = useT();
   const relative = useSettings((s) => s.relativeDates);
+  const pinLabel = repo.pinned ? t('home.recent.unpin') : t('home.recent.pin');
   const { togglePin, remove } = useRecent.getState();
   const missing = summary?.exists === false;
   const path = middleEllipsis(shortenPath(repo.path), view === 'grid' ? 44 : 60);
@@ -242,8 +244,8 @@ function RepoItem({
     <button
       type="button"
       className={`icon-btn small repo-star${repo.pinned ? ' on' : ''}`}
-      title={repo.pinned ? 'Désépingler' : 'Épingler'}
-      aria-label={repo.pinned ? 'Désépingler' : 'Épingler'}
+      title={pinLabel}
+      aria-label={pinLabel}
       onClick={(e) => {
         e.stopPropagation();
         togglePin(repo.path);
@@ -256,27 +258,24 @@ function RepoItem({
   const badges = summary && !missing && (
     <span className="repo-badges">
       {summary.branch && (
-        <span className="repo-branch" title={`Branche ${summary.branch}`}>
+        <span className="repo-branch" title={t('home.recent.branch', { name: summary.branch })}>
           <GitBranch size={12} />
           <span className="ellipsis">{summary.branch}</span>
         </span>
       )}
       {summary.changes > 0 && (
-        <span
-          className="badge warn"
-          title={plural(summary.changes, 'fichier modifié', 'fichiers modifiés')}
-        >
+        <span className="badge warn" title={t('common.changedFiles', { count: summary.changes })}>
           {summary.changes}
         </span>
       )}
       {summary.ahead > 0 && (
-        <span className="badge info" title={`${plural(summary.ahead, 'commit')} à pousser`}>
+        <span className="badge info" title={t('home.recent.toPush', { count: summary.ahead })}>
           <ArrowUp size={11} />
           {summary.ahead}
         </span>
       )}
       {summary.behind > 0 && (
-        <span className="badge accent" title={`${plural(summary.behind, 'commit')} à tirer`}>
+        <span className="badge accent" title={t('home.recent.toPull', { count: summary.behind })}>
           <ArrowDown size={11} />
           {summary.behind}
         </span>
@@ -300,10 +299,10 @@ function RepoItem({
         </span>
         <span className="repo-row-name ellipsis">
           {repo.name}
-          {isOpen && <span className="repo-open-dot" title="Ouvert dans un onglet" />}
+          {isOpen && <span className="repo-open-dot" title={t('home.recent.openInTab')} />}
         </span>
         <span className="repo-row-path ellipsis faint">
-          {missing ? 'Dossier introuvable' : path}
+          {missing ? t('home.recent.missing') : path}
         </span>
         {badges}
         <span className="repo-row-time faint">
@@ -330,7 +329,7 @@ function RepoItem({
         <div className="grow">
           <div className="repo-card-name ellipsis">
             {repo.name}
-            {isOpen && <span className="repo-open-dot" title="Ouvert dans un onglet" />}
+            {isOpen && <span className="repo-open-dot" title={t('home.recent.openInTab')} />}
           </div>
           <div className="repo-card-path ellipsis" title={repo.path}>
             {path}
@@ -341,7 +340,7 @@ function RepoItem({
 
       {missing ? (
         <div className="repo-missing">
-          <span>Dossier introuvable</span>
+          <span>{t('home.recent.missing')}</span>
           <button
             type="button"
             className="btn small"
@@ -351,7 +350,7 @@ function RepoItem({
             }}
           >
             <Trash2 size={13} />
-            Retirer
+            {t('home.recent.remove')}
           </button>
         </div>
       ) : (
@@ -372,7 +371,7 @@ function RepoItem({
                 </span>
               </>
             ) : summary ? (
-              <span className="faint">Aucun commit</span>
+              <span className="faint">{t('home.recent.noCommit')}</span>
             ) : (
               <span className="skeleton repo-skeleton wide" />
             )}
@@ -391,7 +390,7 @@ function HostedPill({ hosted }: { hosted: HostedRepo }) {
       title={`${hosted.host} · ${hosted.owner}/${hosted.name}`}
     >
       <Icon size={12} />
-      {PROVIDER_LABELS[hosted.provider]}
+      {hosted.provider === 'generic' ? 'Git' : providerName(hosted.provider)}
     </span>
   );
 }

@@ -5,20 +5,21 @@ export type ThemeKind = 'light' | 'dark';
 export interface ThemeInfo {
   id: string;
   kind: ThemeKind;
-  name: string;
+  /** Nom propre (Darcula, Nord…) ; sinon traduit (`common.themes.<id>`, voir themeName.ts). */
+  name?: string;
 }
 
 export const THEMES: ThemeInfo[] = [
-  { id: 'gitsune-dark', kind: 'dark', name: 'Gitsune sombre' },
+  { id: 'gitsune-dark', kind: 'dark' },
   { id: 'darcula', kind: 'dark', name: 'Darcula' },
   { id: 'one-dark', kind: 'dark', name: 'One Dark' },
   { id: 'nord', kind: 'dark', name: 'Nord' },
-  { id: 'solarized-dark', kind: 'dark', name: 'Solarized sombre' },
-  { id: 'github-dark', kind: 'dark', name: 'GitHub sombre' },
-  { id: 'gitsune-light', kind: 'light', name: 'Gitsune clair' },
-  { id: 'intellij-light', kind: 'light', name: 'IntelliJ clair' },
-  { id: 'github-light', kind: 'light', name: 'GitHub clair' },
-  { id: 'solarized-light', kind: 'light', name: 'Solarized clair' },
+  { id: 'solarized-dark', kind: 'dark' },
+  { id: 'github-dark', kind: 'dark' },
+  { id: 'gitsune-light', kind: 'light' },
+  { id: 'intellij-light', kind: 'light' },
+  { id: 'github-light', kind: 'light' },
+  { id: 'solarized-light', kind: 'light' },
 ];
 
 export const DEFAULT_THEMES: Record<ThemeKind, string> = {

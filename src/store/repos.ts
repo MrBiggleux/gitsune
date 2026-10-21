@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isEngineError } from '../i18n/errors';
 import { backend } from '../lib/backend';
 import type {
   CommitDetail,
@@ -225,7 +226,7 @@ export const useRepos = create<ReposState>()((set, get) => {
             hosted: null,
             accountId: null,
             items: [],
-            error: errorText(error),
+            error: isEngineError(error) ? error : { code: 'unknown', detail: errorText(error) },
           },
         });
       }

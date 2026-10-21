@@ -1400,3 +1400,132 @@
 .pr-check + .pr-check {
   border-top: 1px solid var(--border);
 }
+
+/* ── Piles de PR (stacks) ─────────────────────────────────────────────────── */
+
+.pr-stack {
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--accent) 5%, var(--bg-elev));
+  overflow: hidden;
+}
+.pr-stack-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg-elev));
+  font-size: 12.5px;
+}
+.pr-stack-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pr-stack-target {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 11px;
+}
+.pr-stack-body {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px 8px 0;
+}
+.pr-stack-item {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  /* Arbre : une PR sœur (deuxième PR posée sur la même base) est décalée d'un cran. */
+  padding-left: calc(var(--indent, 0) * 22px);
+}
+.pr-stack-rail {
+  position: relative;
+  flex: none;
+  width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* Rail vertical : relie les pastilles, de la base (en haut) au sommet. */
+.pr-stack-rail::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.pr-stack-item.first .pr-stack-rail::before {
+  top: 50%;
+}
+/* Le rail franchit l'espace entre deux PR. */
+.pr-stack-item:not(.first) .pr-stack-rail::before {
+  top: -6px;
+}
+.pr-stack-item.last .pr-stack-rail::before {
+  bottom: 50%;
+}
+.pr-stack-item.first.last .pr-stack-rail::before {
+  display: none;
+}
+.pr-stack-step {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 5%, var(--bg-elev));
+}
+.pr-stack-item + .pr-stack-item {
+  margin-top: 6px;
+}
+.pr-card.in-stack {
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.pr-card.dimmed {
+  opacity: 0.45;
+}
+.pr-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Barre latérale : PR empilées indentées sous leur base, avec un petit connecteur. */
+.side-item.stacked {
+  position: relative;
+}
+.side-item.stacked-child::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--indent, 0px) + 30px);
+  top: -8px;
+  width: 9px;
+  height: calc(50% + 8px);
+  border-left: 1.5px solid var(--border-strong);
+  border-bottom: 1.5px solid var(--border-strong);
+  border-bottom-left-radius: 4px;
+}

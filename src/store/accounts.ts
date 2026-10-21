@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { t } from '../i18n';
 import { backend } from '../lib/backend';
 import type { Account, AccountInput, HostedRepo, ProviderKind } from '../lib/types';
 
@@ -81,31 +82,14 @@ export function accountFor(path: string, hosted: HostedRepo | null): string | un
   return accountsFor(accounts, hosted)[0]?.id;
 }
 
-export const PROVIDERS: Record<ProviderKind, { name: string; host: string; tokenHelp: string }> = {
-  github: {
-    name: 'GitHub',
-    host: 'github.com',
-    tokenHelp:
-      'Jeton d’accès personnel (fine-grained ou classique) avec les droits « repo » et « read:org ».',
-  },
-  azure: {
-    name: 'Azure DevOps',
-    host: 'dev.azure.com',
-    tokenHelp: 'Personal Access Token avec les droits Code (Read & Write).',
-  },
-  gitlab: {
-    name: 'GitLab',
-    host: 'gitlab.com',
-    tokenHelp: 'Jeton d’accès personnel avec les droits « api » et « write_repository ».',
-  },
-  bitbucket: {
-    name: 'Bitbucket',
-    host: 'bitbucket.org',
-    tokenHelp: 'Mot de passe d’application (App password) avec les droits Repositories.',
-  },
-  generic: {
-    name: 'Autre (Git)',
-    host: '',
-    tokenHelp: 'Mot de passe ou jeton du serveur Git (HTTPS).',
-  },
+/** Hébergeurs : hôte par défaut. Noms et aides : `common.providers.*`, `common.tokenHelp.*`. */
+export const PROVIDERS: Record<ProviderKind, { host: string }> = {
+  github: { host: 'github.com' },
+  azure: { host: 'dev.azure.com' },
+  gitlab: { host: 'gitlab.com' },
+  bitbucket: { host: 'bitbucket.org' },
+  generic: { host: '' },
 };
+
+export const providerName = (provider: ProviderKind) => t(`common.providers.${provider}`);
+export const tokenHelp = (provider: ProviderKind) => t(`common.tokenHelp.${provider}`);

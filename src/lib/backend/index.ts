@@ -7,6 +7,7 @@ import type {
   CommitDetail,
   CommitPage,
   ConflictFile,
+  DiffOptions,
   DiffTarget,
   FetchOptions,
   FileDiff,
@@ -57,7 +58,8 @@ export interface Backend {
   refs(path: string): Promise<RefInfo[]>;
   log(path: string, options: LogOptions): Promise<CommitPage>;
   commitDetail(path: string, id: string): Promise<CommitDetail>;
-  diff(path: string, target: DiffTarget): Promise<FileDiff>;
+  /** `options` : défaut DEFAULT_DIFF_OPTIONS (3 lignes de contexte). */
+  diff(path: string, target: DiffTarget, options?: DiffOptions): Promise<FileDiff>;
   status(path: string): Promise<WorkingStatus>;
   /** Surveille le dossier : `onRepoChanged` est appelé après chaque modification. */
   watch(path: string): Promise<void>;
@@ -69,8 +71,14 @@ export interface Backend {
   /** Abandonne les modifications (fichiers non suivis : supprimés). */
   discard(path: string, files: string[]): Promise<void>;
   /** Indexe (ou désindexe si `staged`) un seul bloc d'un fichier. */
-  stageHunk(path: string, file: string, hunk: number, staged: boolean): Promise<void>;
-  discardHunk(path: string, file: string, hunk: number): Promise<void>;
+  stageHunk(
+    path: string,
+    file: string,
+    hunk: number,
+    staged: boolean,
+    options?: DiffOptions,
+  ): Promise<void>;
+  discardHunk(path: string, file: string, hunk: number, options?: DiffOptions): Promise<void>;
   commit(path: string, message: string, amend: boolean): Promise<string>;
   /** Message du dernier commit (pour « Modifier le dernier commit »). */
   headMessage(path: string): Promise<string>;

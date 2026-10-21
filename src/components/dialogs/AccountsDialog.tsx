@@ -12,12 +12,14 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { t as translate, useT } from '../../i18n';
+import { isEngineError } from '../../i18n/errors';
 import { backend } from '../../lib/backend';
 import type { Account, AccountCheck, AccountInput, ProviderKind, SshKey } from '../../lib/types';
-import { PROVIDERS, useAccounts } from '../../store/accounts';
+import { PROVIDERS, providerName, tokenHelp, useAccounts } from '../../store/accounts';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
-import { openMenuBelow } from '../Menu';
+import { openMenu, openMenuBelow } from '../Menu';
 import { Avatar, Empty, Field, Modal, Segmented, Spinner } from '../ui';
 import type { DialogProps } from './Dialogs';
 import { AccountAvatar, ProviderMark } from './common';
@@ -25,13 +27,15 @@ import { AccountAvatar, ProviderMark } from './common';
 type Tab = 'accounts' | 'ssh';
 
 export function AccountsDialog({ dialog, open, onClose }: DialogProps<'accounts'>) {
+  const t = useT();
   const [tab, setTab] = useState<Tab>(dialog.tab ?? 'accounts');
   const [keys, setKeys] = useState<SshKey[] | null>(null);
 
+  // Hors rendu : `translate` lit la langue courante (pas de dépendance pour l'effet).
   const reloadKeys = () =>
     backend.sshKeys().then(setKeys, (e) => {
       setKeys([]);
-      notify.error('Lecture des clés SSH impossible', e);
+      notify.error(translate('dialogs.accounts.sshReadFailed'), e);
     });
 
   useEffect(() => {
@@ -42,7 +46,7 @@ export function AccountsDialog({ dialog, open, onClose }: DialogProps<'accounts'
     <Modal
       open={open}
       onClose={onClose}
-      title="Comptes et clés SSH"
+      title={t('dialogs.accounts.title')}
       icon={<UserRound size={18} />}
       width={860}
       className="accounts-dialog"
@@ -52,14 +56,13 @@ export function AccountsDialog({ dialog, open, onClose }: DialogProps<'accounts'
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'accounts', label: 'Comptes' },
-            { value: 'ssh', label: 'Clés SSH' },
+            { value: 'accounts', label: t('dialogs.accounts.tabAccounts') },
+            { value: 'ssh', label: t('dialogs.accounts.tabSsh') },
           ]}
         />
         <span className="secure-note">
           <ShieldCheck size={14} />
-          Jetons et phrases de passe chiffrés dans le trousseau du système (Windows Credential
-          Manager, Trousseau macOS, Secret Service) — jamais dans un fichier.
+          {t('dialogs.accounts.secure')}
         </span>
       </div>
       {tab === 'accounts' ? (
@@ -115,6 +118,7 @@ function tokenUrl(input: AccountInput): string | null {
 }
 
 function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
+  const t = useT();
   const { accounts, loaded, load, save, remove } = useAccounts();
   const [selectedId, setSelectedId] = useState<string | null>(initial ?? null);
   const [creating, setCreating] = useState(false);
@@ -128,6 +132,57 @@ function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
     : (accounts.find((a) => a.id === selectedId) ?? accounts[0] ?? null);
   const showForm = creating || !!selected;
 
+  const askDelete = (a: Account) =>
+    confirm({
+      title: t('dialogs.accounts.deleteTitle', { name: a.label || a.username }),
+      message: t('dialogs.accounts.deleteMessage'),
+      confirm: t('common.delete'),
+      danger: true,
+      onConfirm: async () => {
+        await attempt(t('dialogs.accounts.deleteFailed'), () => remove(a.id));
+        setSelectedId(null);
+      },
+    });
+
+  // Menu contextuel d'un compte : vérifier, copier, ouvrir le profil, supprimer.
+  const accountMenu = (e: React.MouseEvent, a: Account) =>
+    openMenu(e, [
+      `#${a.label || a.username}`,
+      {
+        label: t('dialogs.accounts.verify'),
+        icon: <ShieldCheck size={15} />,
+        onClick: async () => {
+          const check = await attempt(t('dialogs.accounts.checkFailed'), () =>
+            backend.checkAccount(a.id),
+          );
+          if (!check) return;
+          if (check.ok)
+            notify.success(t('dialogs.accounts.verify'), check.name ?? check.username ?? '');
+          else notify.error(t('dialogs.accounts.checkFailed'), check.error ?? undefined);
+        },
+      },
+      {
+        label: t('dialogs.menus.openWeb'),
+        icon: <ExternalLink size={15} />,
+        onClick: () => void backend.openUrl(profileUrl(a)),
+      },
+      {
+        label: t('dialogs.menus.copyUser'),
+        icon: <Copy size={15} />,
+        onClick: () => {
+          void navigator.clipboard.writeText(a.username);
+          notify.info(t('dialogs.menus.copied'));
+        },
+      },
+      '-',
+      {
+        label: t('common.delete'),
+        icon: <Trash2 size={15} />,
+        danger: true,
+        onClick: () => askDelete(a),
+      },
+    ]);
+
   return (
     <div className="accounts-layout">
       <aside className="accounts-list">
@@ -136,6 +191,7 @@ function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
             key={a.id}
             type="button"
             className={`account-row${selected?.id === a.id ? ' selected' : ''}`}
+            onContextMenu={(e) => accountMenu(e, a)}
             onClick={() => {
               setCreating(false);
               setSelectedId(a.id);
@@ -146,8 +202,8 @@ function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
               <span className="account-row-label">
                 {a.label || a.username}
                 {a.hasToken && (
-                  <span className="badge ok" title="Jeton dans le trousseau">
-                    <KeyRound size={10} /> jeton
+                  <span className="badge ok" title={t('dialogs.accounts.tokenBadgeTitle')}>
+                    <KeyRound size={10} /> {t('dialogs.accounts.tokenBadge')}
                   </span>
                 )}
               </span>
@@ -165,7 +221,7 @@ function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
           <span className="add-icon">
             <Plus size={16} />
           </span>
-          <span className="account-row-label">Ajouter un compte</span>
+          <span className="account-row-label">{t('dialogs.accounts.add')}</span>
         </button>
       </aside>
       <div className="accounts-form">
@@ -185,19 +241,7 @@ function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
                 setSelectedId(a.id);
               }}
               save={save}
-              onDelete={(a) =>
-                confirm({
-                  title: `Supprimer le compte « ${a.label || a.username} » ?`,
-                  message:
-                    'Le compte et son jeton (trousseau) seront supprimés. Les dépôts clonés ne sont pas touchés.',
-                  confirm: 'Supprimer',
-                  danger: true,
-                  onConfirm: async () => {
-                    await attempt('Suppression impossible', () => remove(a.id));
-                    setSelectedId(null);
-                  },
-                })
-              }
+              onDelete={askDelete}
             />
           </motion.div>
         </AnimatePresence>
@@ -219,13 +263,13 @@ function AccountForm({
   onSaved: (account: Account) => void;
   onDelete: (account: Account) => void;
 }) {
+  const t = useT();
   const [input, setInput] = useState<AccountInput>(account ? toInput(account) : blankInput());
   const [token, setToken] = useState('');
   const [saving, setSaving] = useState(false);
   const [check, setCheck] = useState<AccountCheck | 'checking' | null>(null);
 
   const set = (patch: Partial<AccountInput>) => setInput((i) => ({ ...i, ...patch }));
-  const provider = PROVIDERS[input.provider];
   const link = tokenUrl(input);
   const valid =
     !!input.host.trim() &&
@@ -245,10 +289,10 @@ function AccountForm({
         ...(removeToken ? { token: '' } : token ? { token } : {}),
       });
       setToken('');
-      notify.success(account ? 'Compte enregistré' : 'Compte ajouté', saved.label);
+      notify.success(t(account ? 'dialogs.accounts.saved' : 'dialogs.accounts.added'), saved.label);
       onSaved(saved);
     } catch (e) {
-      notify.error('Enregistrement impossible', e);
+      notify.error(t('dialogs.accounts.saveFailed'), e);
     } finally {
       setSaving(false);
     }
@@ -260,13 +304,19 @@ function AccountForm({
     try {
       setCheck(await backend.checkAccount(account.id));
     } catch (e) {
-      setCheck({ ok: false, username: null, name: null, avatarUrl: null, error: errorText(e) });
+      setCheck({
+        ok: false,
+        username: null,
+        name: null,
+        avatarUrl: null,
+        error: isEngineError(e) ? e : { code: 'unknown', detail: errorText(e) },
+      });
     }
   };
 
   return (
     <div className="account-form">
-      <Field label="Hébergeur">
+      <Field label={t('dialogs.accounts.provider')}>
         <div className="provider-grid">
           {(Object.keys(PROVIDERS) as ProviderKind[]).map((p) => (
             <button
@@ -284,33 +334,33 @@ function AccountForm({
               }
             >
               <ProviderMark provider={p} size={20} />
-              {PROVIDERS[p].name}
+              {providerName(p)}
             </button>
           ))}
         </div>
       </Field>
       <div className="form-grid">
-        <Field label="Libellé" help="Ex. Perso, Travail">
+        <Field label={t('dialogs.accounts.label')} help={t('dialogs.accounts.labelHelp')}>
           <input
             className="input"
             value={input.label}
             onChange={(e) => set({ label: e.target.value })}
-            placeholder={input.username || 'Perso'}
+            placeholder={input.username || t('dialogs.accounts.labelPlaceholder')}
           />
         </Field>
         <Field
-          label="Hôte"
-          help={input.provider === 'github' ? 'GitHub Enterprise : votre hôte' : undefined}
+          label={t('dialogs.accounts.host')}
+          help={input.provider === 'github' ? t('dialogs.accounts.hostHelp') : undefined}
         >
           <input
             className="input mono"
             value={input.host}
             onChange={(e) => set({ host: e.target.value })}
-            placeholder="git.exemple.com"
+            placeholder={t('dialogs.accounts.hostPlaceholder')}
             spellCheck={false}
           />
         </Field>
-        <Field label="Utilisateur">
+        <Field label={t('dialogs.accounts.username')}>
           <input
             className="input"
             value={input.username}
@@ -318,10 +368,7 @@ function AccountForm({
             spellCheck={false}
           />
         </Field>
-        <Field
-          label="Email de signature"
-          help="Facultatif : auteur des commits faits avec ce compte"
-        >
+        <Field label={t('dialogs.accounts.email')} help={t('dialogs.accounts.emailHelp')}>
           <input
             className="input"
             type="email"
@@ -331,7 +378,10 @@ function AccountForm({
           />
         </Field>
         {input.provider === 'azure' && (
-          <Field label="Organisation" help="dev.azure.com/<organisation>">
+          <Field
+            label={t('dialogs.accounts.organization')}
+            help={t('dialogs.accounts.organizationHelp')}
+          >
             <input
               className="input mono"
               value={input.organization ?? ''}
@@ -340,13 +390,13 @@ function AccountForm({
             />
           </Field>
         )}
-        <Field label="Clé SSH" help="Sinon : agent SSH, puis clés usuelles de ~/.ssh">
+        <Field label={t('dialogs.accounts.sshKey')} help={t('dialogs.accounts.sshKeyHelp')}>
           <select
             className="select"
             value={input.sshKeyPath ?? ''}
             onChange={(e) => set({ sshKeyPath: e.target.value || null })}
           >
-            <option value="">Automatique</option>
+            <option value="">{t('dialogs.accounts.sshKeyAuto')}</option>
             {keys.map((k) => (
               <option key={k.path} value={k.path.replace(/\.pub$/, '')}>
                 {k.path
@@ -360,13 +410,13 @@ function AccountForm({
         </Field>
       </div>
       <Field
-        label="Jeton d’accès"
+        label={t('dialogs.accounts.token')}
         help={
           <>
-            {provider.tokenHelp}{' '}
+            {tokenHelp(input.provider)}{' '}
             {link && (
               <button type="button" className="link-btn" onClick={() => void backend.openUrl(link)}>
-                Créer un jeton <ExternalLink size={11} />
+                {t('dialogs.accounts.createToken')} <ExternalLink size={11} />
               </button>
             )}
           </>
@@ -378,9 +428,11 @@ function AccountForm({
             type="password"
             value={token}
             onChange={(e) => setToken(e.target.value)}
-            placeholder={
-              account?.hasToken ? '••••••••  enregistré dans le trousseau' : 'Coller le jeton'
-            }
+            placeholder={t(
+              account?.hasToken
+                ? 'dialogs.accounts.tokenSaved'
+                : 'dialogs.accounts.tokenPlaceholder',
+            )}
             autoComplete="off"
             spellCheck={false}
           />
@@ -390,10 +442,10 @@ function AccountForm({
               className="btn ghost"
               disabled={saving}
               onClick={() => void submit(true)}
-              title="Retirer le jeton du trousseau"
+              title={t('dialogs.accounts.removeTokenTitle')}
             >
               <Trash2 size={14} />
-              Retirer
+              {t('dialogs.accounts.removeToken')}
             </button>
           )}
         </div>
@@ -409,7 +461,7 @@ function AccountForm({
           >
             {check === 'checking' ? (
               <>
-                <Spinner size={14} /> Vérification…
+                <Spinner size={14} /> {t('dialogs.accounts.checking')}
               </>
             ) : check.ok ? (
               <>
@@ -419,7 +471,8 @@ function AccountForm({
                   size={24}
                 />
                 <span>
-                  Connecté en tant que <strong>{check.name ?? check.username}</strong>
+                  {t('dialogs.accounts.connectedAs')}{' '}
+                  <strong>{check.name ?? check.username}</strong>
                   {check.name && check.username && (
                     <span className="faint"> ({check.username})</span>
                   )}
@@ -429,7 +482,9 @@ function AccountForm({
             ) : (
               <>
                 <CircleAlert size={16} />
-                <span>{check.error ?? 'Échec de la connexion'}</span>
+                <span>
+                  {check.error ? errorText(check.error) : t('dialogs.accounts.checkFailed')}
+                </span>
               </>
             )}
           </motion.div>
@@ -440,7 +495,7 @@ function AccountForm({
         {account && (
           <button type="button" className="btn ghost danger-text" onClick={() => onDelete(account)}>
             <Trash2 size={14} />
-            Supprimer
+            {t('dialogs.accounts.delete')}
           </button>
         )}
         <span className="grow" />
@@ -452,7 +507,7 @@ function AccountForm({
             disabled={check === 'checking'}
           >
             <ShieldCheck size={15} />
-            Vérifier
+            {t('dialogs.accounts.verify')}
           </button>
         )}
         <button
@@ -462,7 +517,7 @@ function AccountForm({
           onClick={() => void submit()}
         >
           {saving ? <Spinner size={13} /> : <Check size={15} />}
-          {account ? 'Enregistrer' : 'Ajouter le compte'}
+          {t(account ? 'dialogs.accounts.save' : 'dialogs.accounts.create')}
         </button>
       </div>
     </div>
@@ -472,6 +527,7 @@ function AccountForm({
 /* ── Clés SSH ────────────────────────────────────────────────────────────── */
 
 function SshTab({ keys, reload }: { keys: SshKey[] | null; reload: () => Promise<void> }) {
+  const t = useT();
   const accounts = useAccounts((s) => s.accounts);
   const githubAccounts = accounts.filter((a) => a.provider === 'github');
   const [copied, setCopied] = useState<string | null>(null);
@@ -482,15 +538,15 @@ function SshTab({ keys, reload }: { keys: SshKey[] | null; reload: () => Promise
       setCopied(key.path);
       setTimeout(() => setCopied((c) => (c === key.path ? null : c)), 1600);
     } catch (e) {
-      notify.error('Copie impossible', e);
+      notify.error(t('dialogs.ssh.copyFailed'), e);
     }
   };
 
   const upload = (key: SshKey, account: Account) =>
-    attempt('Ajout de la clé impossible', async () => {
+    attempt(t('dialogs.ssh.uploadFailed'), async () => {
       const title = `Gitsune — ${key.comment || key.path.split(/[\\/]/).pop()}`;
       await backend.uploadSshKey(account.id, key.path, title);
-      notify.success('Clé ajoutée à GitHub', `${account.label} (${account.username})`);
+      notify.success(t('dialogs.ssh.uploaded'), `${account.label} (${account.username})`);
     });
 
   return (
@@ -498,12 +554,11 @@ function SshTab({ keys, reload }: { keys: SshKey[] | null; reload: () => Promise
       <div className="ssh-keys">
         {keys === null ? (
           <div className="list-placeholder">
-            <Spinner size={16} /> Lecture de ~/.ssh…
+            <Spinner size={16} /> {t('dialogs.ssh.reading')}
           </div>
         ) : keys.length === 0 ? (
-          <Empty icon={<KeyRound size={28} />} title="Aucune clé SSH">
-            Créez une clé ed25519 ci-contre : elle servira aux opérations SSH sans jamais vous
-            redemander de mot de passe.
+          <Empty icon={<KeyRound size={28} />} title={t('dialogs.ssh.none')}>
+            {t('dialogs.ssh.noneBody')}
           </Empty>
         ) : (
           keys.map((k) => (
@@ -524,7 +579,7 @@ function SshTab({ keys, reload }: { keys: SshKey[] | null; reload: () => Promise
               </div>
               <button type="button" className="btn small" onClick={() => void copy(k)}>
                 {copied === k.path ? <Check size={13} /> : <Copy size={13} />}
-                {copied === k.path ? 'Copiée' : 'Copier'}
+                {t(copied === k.path ? 'dialogs.ssh.copied' : 'dialogs.ssh.copy')}
               </button>
               {githubAccounts.length > 0 && (
                 <button
@@ -544,7 +599,7 @@ function SshTab({ keys, reload }: { keys: SshKey[] | null; reload: () => Promise
                   }
                 >
                   <Upload size={13} />
-                  Ajouter à GitHub
+                  {t('dialogs.ssh.toGithub')}
                 </button>
               )}
             </div>
@@ -557,6 +612,7 @@ function SshTab({ keys, reload }: { keys: SshKey[] | null; reload: () => Promise
 }
 
 function NewKeyForm({ onCreated }: { onCreated: () => Promise<void> }) {
+  const t = useT();
   const accounts = useAccounts((s) => s.accounts);
   const [name, setName] = useState('id_ed25519_gitsune');
   const [comment, setComment] = useState(accounts.find((a) => a.email)?.email ?? '');
@@ -564,7 +620,7 @@ function NewKeyForm({ onCreated }: { onCreated: () => Promise<void> }) {
   const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
   const mismatch = !!again && passphrase !== again;
-  const nameError = /[\\/\s]/.test(name) ? 'Un simple nom de fichier, sans espace' : null;
+  const nameError = /[\\/\s]/.test(name) ? t('dialogs.ssh.fileNameError') : null;
 
   return (
     <form
@@ -573,20 +629,20 @@ function NewKeyForm({ onCreated }: { onCreated: () => Promise<void> }) {
         e.preventDefault();
         if (mismatch || nameError || !name) return;
         setBusy(true);
-        const key = await attempt('Création de la clé impossible', () =>
+        const key = await attempt(t('dialogs.ssh.createFailed'), () =>
           backend.generateSshKey(name, comment, passphrase),
         );
         setBusy(false);
         if (key) {
-          notify.success('Clé SSH créée', key.path);
+          notify.success(t('dialogs.ssh.created'), key.path);
           setPassphrase('');
           setAgain('');
           await onCreated();
         }
       }}
     >
-      <h3>Nouvelle clé ed25519</h3>
-      <Field label="Nom du fichier" help={nameError ?? 'Créée dans ~/.ssh'}>
+      <h3>{t('dialogs.ssh.newTitle')}</h3>
+      <Field label={t('dialogs.ssh.fileName')} help={nameError ?? t('dialogs.ssh.fileNameHelp')}>
         <input
           className={`input mono${nameError ? ' invalid' : ''}`}
           value={name}
@@ -594,10 +650,10 @@ function NewKeyForm({ onCreated }: { onCreated: () => Promise<void> }) {
           spellCheck={false}
         />
       </Field>
-      <Field label="Commentaire" help="Généralement votre adresse email">
+      <Field label={t('dialogs.ssh.comment')} help={t('dialogs.ssh.commentHelp')}>
         <input className="input" value={comment} onChange={(e) => setComment(e.target.value)} />
       </Field>
-      <Field label="Phrase de passe" help="Recommandée ; gardée dans le trousseau du système">
+      <Field label={t('dialogs.ssh.passphrase')} help={t('dialogs.ssh.passphraseHelp')}>
         <input
           className="input"
           type="password"
@@ -606,7 +662,10 @@ function NewKeyForm({ onCreated }: { onCreated: () => Promise<void> }) {
           autoComplete="new-password"
         />
       </Field>
-      <Field label="Confirmation" help={mismatch ? 'Les deux phrases diffèrent' : undefined}>
+      <Field
+        label={t('dialogs.ssh.confirm')}
+        help={mismatch ? t('dialogs.ssh.mismatch') : undefined}
+      >
         <input
           className={`input${mismatch ? ' invalid' : ''}`}
           type="password"
@@ -621,8 +680,15 @@ function NewKeyForm({ onCreated }: { onCreated: () => Promise<void> }) {
         disabled={busy || mismatch || !!nameError || !name}
       >
         {busy ? <Spinner size={13} /> : <KeyRound size={15} />}
-        Créer la clé
+        {t('dialogs.ssh.create')}
       </button>
     </form>
   );
+}
+
+/** Page web du compte chez l'hébergeur. */
+function profileUrl(a: Account) {
+  const host = a.host || PROVIDERS[a.provider].host;
+  if (a.provider === 'azure') return `https://${host}/${a.organization ?? ''}`;
+  return `https://${host}/${a.username}`;
 }

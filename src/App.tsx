@@ -10,8 +10,10 @@ import { Toasts } from './components/Toasts';
 import { useShortcuts } from './hooks/useShortcuts';
 import { useAnimations, useTheme } from './hooks/useTheme';
 import { backend } from './lib/backend';
+import { languageInfo } from './i18n';
 import { useAccounts } from './store/accounts';
 import { useRepos } from './store/repos';
+import { useSettings } from './store/settings';
 import { useTabs } from './store/tabs';
 
 export function App() {
@@ -20,6 +22,12 @@ export function App() {
   const animations = useAnimations();
   const { tabs, activeId } = useTabs();
   const active = tabs.find((t) => t.id === activeId);
+  const language = useSettings((s) => s.language);
+
+  // Langue du document : lecteurs d'écran, césure, correcteur orthographique.
+  useEffect(() => {
+    document.documentElement.lang = languageInfo(language).locale;
+  }, [language]);
 
   useEffect(() => {
     void useAccounts.getState().load();

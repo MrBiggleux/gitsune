@@ -46,7 +46,8 @@ export const common: Messages['common'] = {
     generic: 'Other (Git)',
   },
   tokenHelp: {
-    github: 'Personal access token (fine-grained or classic) with the “repo” and “read:org” scopes.',
+    github:
+      'Personal access token (fine-grained or classic) with the “repo” and “read:org” scopes.',
     azure: 'Personal Access Token with the Code (Read & Write) scope.',
     gitlab: 'Personal access token with the “api” and “write_repository” scopes.',
     bitbucket: 'App password with the Repositories permissions.',
@@ -60,6 +61,15 @@ export const common: Messages['common'] = {
     pushing: 'Sending objects…',
     done: 'Done',
     failed: '{title}: failed',
+  },
+  themes: {
+    'gitsune-dark': 'Gitsune Dark',
+    'solarized-dark': 'Solarized Dark',
+    'github-dark': 'GitHub Dark',
+    'gitsune-light': 'Gitsune Light',
+    'intellij-light': 'IntelliJ Light',
+    'github-light': 'GitHub Light',
+    'solarized-light': 'Solarized Light',
   },
   language: 'Language',
 };
