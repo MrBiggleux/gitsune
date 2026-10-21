@@ -425,3 +425,19 @@ export interface ActivityStats {
   /** Dépôts les plus actifs sur la période. */
   repos: { path: string; name: string; count: number }[];
 }
+
+/* ── Espaces de travail ────────────────────────────────────────────────────── */
+
+/** Dépôt trouvé dans un espace de travail. */
+export interface WorkspaceRepo {
+  path: string;
+  /** Chemin relatif à la racine, séparé par « / » (vide : la racine est un dépôt). */
+  relative: string;
+}
+
+export interface WorkspaceScan {
+  root: string;
+  repos: WorkspaceRepo[];
+  /** Parcours interrompu : trop de dépôts (racine trop large). */
+  truncated: boolean;
+}

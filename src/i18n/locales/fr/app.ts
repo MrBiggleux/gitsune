@@ -2,9 +2,9 @@
 export const app = {
   tabs: {
     home: 'Accueil',
-    newRepo: 'Ouvrir, cloner ou créer un dépôt',
+    newRepo: 'Ouvrir, clone ou créer un dépôt',
     openRepo: 'Ouvrir un dépôt…',
-    cloneRepo: 'Cloner un dépôt…',
+    cloneRepo: 'Clone d’un dépôt…',
     createRepo: 'Créer un dépôt…',
     search: 'Rechercher une action, une branche…',
     palette: 'Palette de commandes',

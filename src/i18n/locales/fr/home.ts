@@ -7,7 +7,7 @@ export const home = {
   },
   actions: {
     open: 'Ouvrir',
-    clone: 'Cloner',
+    clone: 'Clone',
     create: 'Créer',
     newRepo: 'Nouveau dépôt',
     accounts: 'Comptes',
@@ -15,7 +15,7 @@ export const home = {
   },
   empty: {
     title: 'Bienvenue dans Gitsune',
-    body: 'Ouvrez un dépôt existant, clonez-en un depuis vos comptes, ou créez-en un nouveau.',
+    body: 'Ouvrez un dépôt existant, faites un clone depuis vos comptes, ou créez-en un nouveau.',
     openHint: 'Un dossier contenant un dépôt Git',
     cloneHint: 'Depuis GitHub, Azure DevOps, une URL…',
     createHint: 'Un nouveau dépôt vide',
@@ -61,8 +61,8 @@ export const home = {
     removeFromList: 'Retirer de la liste',
     remove: 'Retirer',
     branch: 'Branche {name}',
-    toPush: { one: '{count} commit à pousser', other: '{count} commits à pousser' },
-    toPull: { one: '{count} commit à tirer', other: '{count} commits à tirer' },
+    toPush: { one: '{count} commit à pusher', other: '{count} commits à pusher' },
+    toPull: { one: '{count} commit à puller', other: '{count} commits à puller' },
     openInTab: 'Ouvert dans un onglet',
     missing: 'Dossier introuvable',
     noCommit: 'Aucun commit',

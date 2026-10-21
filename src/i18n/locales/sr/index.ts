@@ -5,5 +5,7 @@ import { home } from './home';
 import { repo } from './repo';
 import { dialogs } from './dialogs';
 import { errors } from './errors';
+import { layout } from './layout';
+import { workspaces } from './workspaces';
 
-export const sr: Messages = { common, app, home, repo, dialogs, errors };
+export const sr: Messages = { common, app, home, repo, dialogs, errors, workspaces, layout };

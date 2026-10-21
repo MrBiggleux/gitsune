@@ -29,13 +29,14 @@ import { git } from '../lib/actions';
 import { openRepo, openRepoFolder } from '../lib/open';
 import type { RefInfo } from '../lib/types';
 import { repoName, sortRecent, useRecent } from '../store/recent';
+import { useWorkspaces, workspaceRepos } from '../store/workspaces';
 import { useRepos } from '../store/repos';
 import { useSettings } from '../store/settings';
 import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { Kbd } from './ui';
 
-type Section = 'actions' | 'branches' | 'tabs' | 'recent';
+type Section = 'actions' | 'branches' | 'tabs' | 'recent' | 'workspaces';
 
 interface Command {
   id: string;
@@ -234,6 +235,8 @@ function useCommands(close: () => void): Command[] {
   const activePath = tabs.find((t) => t.id === activeId)?.path ?? null;
   const repo = useRepos((s) => (activePath ? s.repos[activePath] : undefined));
   const recent = useRecent((s) => s.repos);
+  const scans = useWorkspaces((s) => s.scans);
+  const wsRepos = useMemo(() => workspaceRepos({ scans }), [scans]);
   const kind = useThemeKind();
   const t = useT();
   const language = useSettings((s) => s.language);
@@ -420,6 +423,21 @@ function useCommands(close: () => void): Command[] {
         run: act(() => void openRepo(r.path)),
       });
     }
+
+    // Dépôts des espaces de travail (ni ouverts, ni récents) : chemin relatif en indice.
+    const known = new Set([...tabs.map((t) => t.path), ...recent.map((r) => r.path)]);
+    for (const r of wsRepos) {
+      if (known.has(r.path)) continue;
+      known.add(r.path);
+      list.push({
+        id: `ws-${r.path}`,
+        section: 'workspaces',
+        label: repoName(r.path),
+        hint: r.relative || r.path,
+        icon: <FolderGit2 size={15} />,
+        run: act(() => void openRepo(r.path)),
+      });
+    }
     return list;
-  }, [activePath, repo, recent, tabs, kind, close, t, language]);
+  }, [activePath, repo, recent, tabs, kind, close, t, language, wsRepos]);
 }

@@ -74,6 +74,18 @@ const fail = (code: string, subject?: string): never => {
   throw { code, subject } satisfies AppError;
 };
 
+/** Dépôts simulés de l'espace de travail de démonstration, rangés par dossier. */
+const WORKSPACE_EXTRA = [
+  'perso/aura',
+  'perso/memopass',
+  'perso/pix-manager',
+  'travail/contoso/api',
+  'travail/contoso/portail-web',
+  'travail/contoso/infra/terraform',
+  'travail/interne/outils-ci',
+  'experiences/rust-playground',
+];
+
 /* ── État ──────────────────────────────────────────────────────────────────── */
 
 const repos = new Map<string, DemoRepo>();
@@ -1396,6 +1408,22 @@ export const demoBackend: Backend = {
     if (!sshKeys.some((k) => k.path === keyPath)) fail('notFound', keyPath);
   },
 
+  async scanWorkspace(path) {
+    await sleep(500 + Math.floor(runtimeRng() * 500));
+    const root = normalize(path);
+    if (root.includes('pas-un-depot')) fail('pathNotFound', path);
+    // Dépôts simulés rangés en sous-dossiers, plus ceux de la démo déjà sous cette racine.
+    const extra = root === DEMO_ROOT ? WORKSPACE_EXTRA : ['api', 'web/front', 'web/back'];
+    for (const relative of extra) {
+      const key = `${root}/${relative}`;
+      if (!repos.has(key)) repos.set(key, buildSmall(key, null, 5));
+    }
+    const found = [...repos.keys()]
+      .filter((key) => key.startsWith(`${root}/`))
+      .map((key) => ({ path: key, relative: key.slice(root.length + 1) }))
+      .sort((a, b) => a.relative.localeCompare(b.relative));
+    return copy({ root: path, repos: found, truncated: false });
+  },
   async summaries(paths) {
     await read();
     return copy(

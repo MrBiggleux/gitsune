@@ -1327,3 +1327,25 @@
 .lang-check {
   color: var(--accent);
 }
+
+/* Espaces de travail (réglages > Git). */
+.ws-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+}
+.ws-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: 12px;
+}
+.ws-settings-row svg {
+  color: var(--accent);
+  flex: none;
+}

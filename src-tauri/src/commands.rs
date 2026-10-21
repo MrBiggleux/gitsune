@@ -625,6 +625,13 @@ pub async fn activity(
     blocking(move || Ok(stats::activity(&paths, &emails, days))).await
 }
 
+/// Dépôts d'un espace de travail (parcours du disque, hors du fil principal).
+#[tauri::command]
+pub async fn scan_workspace(path: String) -> CmdResult<WorkspaceScan> {
+    blocking(move || gitsune_core::workspace::scan(&path, gitsune_core::workspace::DEFAULT_DEPTH))
+        .await
+}
+
 #[tauri::command]
 pub async fn global_identity() -> CmdResult<Identity> {
     blocking(|| Ok(repo::global_identity())).await

@@ -15,6 +15,7 @@ import { useAccounts } from './store/accounts';
 import { useRepos } from './store/repos';
 import { useSettings } from './store/settings';
 import { useTabs } from './store/tabs';
+import { useWorkspaces } from './store/workspaces';
 
 export function App() {
   useTheme();
@@ -31,6 +32,8 @@ export function App() {
 
   useEffect(() => {
     void useAccounts.getState().load();
+    // Espaces de travail : parcourus au lancement (accueil et palette de commandes).
+    void useWorkspaces.getState().scan();
     // Surveillance des dossiers : le moteur signale chaque modification d'un dépôt ouvert.
     return backend.onRepoChanged((path) => void useRepos.getState().refresh(path));
   }, []);

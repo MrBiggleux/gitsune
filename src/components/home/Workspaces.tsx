@@ -1,0 +1,402 @@
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronRight,
+  Copy,
+  Folder,
+  FolderGit2,
+  FolderOpen,
+  FolderPlus,
+  FolderSearch,
+  Layers,
+  MoreHorizontal,
+  Pin,
+  RefreshCw,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useT } from '../../i18n';
+import { backend } from '../../lib/backend';
+import { openRepo } from '../../lib/open';
+import type { RepoSummary, WorkspaceRepo } from '../../lib/types';
+import {
+  buildWorkspaceTree,
+  filterWorkspaceRepos,
+  visibleWorkspaceRows,
+  type WsDir,
+  type WsNode,
+} from '../../lib/workspaceTree';
+import { repoName, useRecent } from '../../store/recent';
+import { useTabs } from '../../store/tabs';
+import { notify } from '../../store/toasts';
+import { confirm } from '../../store/ui';
+import { useWorkspaces, type Workspace } from '../../store/workspaces';
+import { openMenu, openMenuBelow, type MenuItem } from '../Menu';
+import { Spinner } from '../ui';
+
+/** Choisit un dossier et l'ajoute comme espace de travail. */
+export async function addWorkspace(title: string) {
+  const path = await backend.pickFolder(title);
+  if (path) await useWorkspaces.getState().add(path);
+}
+
+/**
+ * Espaces de travail sur l'accueil : chaque dossier ajouté liste ses dépôts selon leur
+ * arborescence (dossiers repliables), avec branche et changements de chaque dépôt.
+ */
+export function Workspaces() {
+  const t = useT();
+  const workspaces = useWorkspaces((s) => s.workspaces);
+  const [filter, setFilter] = useState('');
+
+  // Premier affichage : parcours des espaces pas encore parcourus dans cette session.
+  useEffect(() => {
+    const { scans, scan } = useWorkspaces.getState();
+    for (const w of useWorkspaces.getState().workspaces) {
+      if (!scans[w.path]) void scan(w.path);
+    }
+  }, [workspaces.length]);
+
+  return (
+    <section className="home-card workspaces-card">
+      <header className="home-card-header workspaces-header">
+        <h2>{t('workspaces.title')}</h2>
+        {workspaces.length > 0 && (
+          <label className="ws-filter">
+            <Search size={13} />
+            <input
+              placeholder={t('workspaces.filter')}
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              onKeyDown={(e) => e.key === 'Escape' && setFilter('')}
+            />
+          </label>
+        )}
+        <span className="ws-header-actions">
+          {workspaces.length > 0 && (
+            <button
+              type="button"
+              className="icon-btn small"
+              title={t('workspaces.refreshAll')}
+              onClick={() => void useWorkspaces.getState().scan()}
+            >
+              <RefreshCw size={14} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => void addWorkspace(t('workspaces.pickTitle'))}
+          >
+            <FolderPlus size={14} /> {t('workspaces.add')}
+          </button>
+        </span>
+      </header>
+
+      {workspaces.length === 0 ? (
+        <div className="ws-empty">
+          <FolderSearch size={28} />
+          <div>
+            <strong>{t('workspaces.empty')}</strong>
+            <p>{t('workspaces.emptyHint')}</p>
+          </div>
+        </div>
+      ) : (
+        <div className="ws-list">
+          {workspaces.map((w) => (
+            <WorkspaceBlock key={w.path} workspace={w} filter={filter} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: string }) {
+  const t = useT();
+  const state = useWorkspaces((s) => s.scans[workspace.path]);
+  const summaries = useWorkspaces((s) => s.summaries);
+  const toggle = useWorkspaces((s) => s.toggle);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const repos = useMemo(() => state?.scan?.repos ?? [], [state?.scan]);
+  const filtered = useMemo(() => filterWorkspaceRepos(repos, filter), [repos, filter]);
+  const tree = useMemo(() => buildWorkspaceTree(filtered), [filtered]);
+  // Avec un filtre, tout est déplié pour montrer les résultats.
+  const rows = useMemo(
+    () => visibleWorkspaceRows(tree, filter.trim() ? new Set() : collapsed),
+    [tree, collapsed, filter],
+  );
+  const open = !workspace.collapsed || !!filter.trim();
+  const name = repoName(workspace.path);
+
+  const toggleDir = (path: string) =>
+    setCollapsed((c) => {
+      const next = new Set(c);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  const allDirs = (nodes: WsNode[]): string[] =>
+    nodes.flatMap((n) => (n.kind === 'dir' ? [n.path, ...allDirs(n.children)] : []));
+
+  const workspaceMenu: MenuItem[] = [
+    `#${workspace.path}`,
+    {
+      label: t('workspaces.refresh'),
+      icon: <RefreshCw size={15} />,
+      onClick: () => void useWorkspaces.getState().scan(workspace.path),
+    },
+    {
+      label: t('workspaces.openFolder'),
+      icon: <FolderOpen size={15} />,
+      onClick: () => void backend.openPath(workspace.path),
+    },
+    {
+      label: t('workspaces.copyPath'),
+      icon: <Copy size={15} />,
+      onClick: () => copyPath(workspace.path, t('workspaces.copied')),
+    },
+    '-',
+    { label: t('workspaces.expandAll'), onClick: () => setCollapsed(new Set()) },
+    { label: t('workspaces.collapseAll'), onClick: () => setCollapsed(new Set(allDirs(tree))) },
+    '-',
+    {
+      label: t('workspaces.remove'),
+      icon: <Trash2 size={15} />,
+      danger: true,
+      onClick: () =>
+        confirm({
+          title: t('workspaces.removeTitle', { name }),
+          message: t('workspaces.removeMessage'),
+          confirm: t('common.remove'),
+          danger: true,
+          onConfirm: () => useWorkspaces.getState().remove(workspace.path),
+        }),
+    },
+  ];
+
+  if (filter.trim() && !filtered.length) return null;
+
+  return (
+    <div className="ws-block">
+      <div
+        className="ws-root"
+        onClick={() => toggle(workspace.path)}
+        onContextMenu={(e) => openMenu(e, workspaceMenu)}
+        title={workspace.path}
+      >
+        <ChevronRight size={14} className={`chevron${open ? ' open' : ''}`} />
+        <FolderGit2 size={16} className="ws-root-icon" />
+        <span className="ws-root-name">{name}</span>
+        <span className="ws-root-path faint">{workspace.path}</span>
+        <span className="grow" />
+        {state?.loading ? (
+          <span className="ws-scanning">
+            <Spinner size={12} /> {t('workspaces.scanning')}
+          </span>
+        ) : (
+          state?.scan && (
+            <span className="badge">{t('workspaces.repos', { count: repos.length })}</span>
+          )
+        )}
+        <button
+          type="button"
+          className="icon-btn small"
+          onClick={(e) => {
+            e.stopPropagation();
+            openMenuBelow(e.currentTarget, workspaceMenu);
+          }}
+        >
+          <MoreHorizontal size={15} />
+        </button>
+      </div>
+
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            className="ws-tree"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            {state?.error && <div className="ws-error">{state.error}</div>}
+            {state?.scan?.truncated && (
+              <div className="ws-error">{t('workspaces.truncated', { count: repos.length })}</div>
+            )}
+            {rows.map(({ node, depth }) =>
+              node.kind === 'dir' ? (
+                <DirRow
+                  key={`d:${node.path}`}
+                  dir={node}
+                  depth={depth}
+                  root={workspace.path}
+                  collapsed={!filter.trim() && collapsed.has(node.path)}
+                  onToggle={() => toggleDir(node.path)}
+                />
+              ) : (
+                <RepoRow
+                  key={node.repo.path}
+                  repo={node.repo}
+                  name={node.name || name}
+                  depth={depth}
+                  summary={summaries[node.repo.path]}
+                />
+              ),
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+const copyPath = (path: string, done: string) => {
+  void navigator.clipboard.writeText(path);
+  notify.info(done);
+};
+
+function DirRow({
+  dir,
+  depth,
+  root,
+  collapsed,
+  onToggle,
+}: {
+  dir: WsDir;
+  depth: number;
+  root: string;
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
+  const t = useT();
+  const full = `${root}/${dir.path}`;
+  return (
+    <div
+      className="ws-row dir"
+      style={{ paddingLeft: 14 + depth * 18 }}
+      onClick={onToggle}
+      onContextMenu={(e) =>
+        openMenu(e, [
+          `#${dir.path}`,
+          {
+            label: t('workspaces.openAll', { count: dir.repos.length }),
+            icon: <Layers size={15} />,
+            onClick: () => void openAllInGroup(dir),
+          },
+          {
+            label: t('workspaces.openFolder'),
+            icon: <FolderOpen size={15} />,
+            onClick: () => void backend.openPath(full),
+          },
+          {
+            label: t('workspaces.copyPath'),
+            icon: <Copy size={15} />,
+            onClick: () => copyPath(full, t('workspaces.copied')),
+          },
+        ])
+      }
+    >
+      <ChevronRight size={13} className={`chevron${collapsed ? '' : ' open'}`} />
+      {collapsed ? (
+        <Folder size={15} className="ws-folder" />
+      ) : (
+        <FolderOpen size={15} className="ws-folder" />
+      )}
+      <span className="ws-name">{dir.name}</span>
+      <span className="ws-count">{dir.repos.length}</span>
+    </div>
+  );
+}
+
+function RepoRow({
+  repo,
+  name,
+  depth,
+  summary,
+}: {
+  repo: WorkspaceRepo;
+  name: string;
+  depth: number;
+  summary?: RepoSummary;
+}) {
+  const t = useT();
+  const opened = useTabs((s) => s.tabs.some((tab) => tab.path === repo.path));
+  return (
+    <div
+      className="ws-row ws-repo"
+      style={{ paddingLeft: 14 + depth * 18 + 17 }}
+      onClick={() => void openRepo(repo.path)}
+      onContextMenu={(e) =>
+        openMenu(e, [
+          `#${repo.relative || name}`,
+          {
+            label: t('workspaces.open'),
+            icon: <FolderGit2 size={15} />,
+            onClick: () => void openRepo(repo.path),
+          },
+          {
+            label: t('workspaces.pin'),
+            icon: <Pin size={15} />,
+            onClick: () => {
+              const recent = useRecent.getState();
+              recent.touch(repo.path, name);
+              if (!recent.repos.find((r) => r.path === repo.path)?.pinned)
+                recent.togglePin(repo.path);
+            },
+          },
+          '-',
+          {
+            label: t('workspaces.openFolder'),
+            icon: <FolderOpen size={15} />,
+            onClick: () => void backend.openPath(repo.path),
+          },
+          {
+            label: t('workspaces.copyPath'),
+            icon: <Copy size={15} />,
+            onClick: () => copyPath(repo.path, t('workspaces.copied')),
+          },
+        ])
+      }
+      title={repo.path}
+    >
+      <FolderGit2 size={15} className="ws-repo-icon" />
+      <span className="ws-name">{name || t('workspaces.rootRepo')}</span>
+      {opened && <span className="ws-open-dot" />}
+      <span className="grow" />
+      {summary?.exists === false && <span className="badge error">{t('workspaces.missing')}</span>}
+      {summary?.branch && <span className="ws-branch mono">{summary.branch}</span>}
+      {!!summary?.changes && (
+        <span className="badge warn" title={t('workspaces.changes', { count: summary.changes })}>
+          {summary.changes}
+        </span>
+      )}
+      {!!summary?.ahead && (
+        <span className="ws-track">
+          <ArrowUp size={11} />
+          {summary.ahead}
+        </span>
+      )}
+      {!!summary?.behind && (
+        <span className="ws-track">
+          <ArrowDown size={11} />
+          {summary.behind}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Ouvre tous les dépôts d'un dossier, réunis dans un groupe d'onglets du nom du dossier. */
+async function openAllInGroup(dir: WsDir) {
+  const ids: number[] = [];
+  for (const repo of dir.repos) {
+    if (await openRepo(repo.path)) {
+      const tab = useTabs.getState().tabs.find((t) => t.path === repo.path);
+      if (tab && !tab.groupId) ids.push(tab.id);
+    }
+  }
+  if (ids.length) useTabs.getState().createGroup(ids, dir.name.split('/').pop() ?? dir.name);
+}

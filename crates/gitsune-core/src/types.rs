@@ -508,3 +508,21 @@ mod tests {
         assert_eq!(c, json!({"commits": [], "hasMore": true}));
     }
 }
+
+/// Dépôt trouvé dans un espace de travail.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceRepo {
+    pub path: String,
+    /// Chemin relatif à la racine, séparé par « / » (vide : la racine est un dépôt).
+    pub relative: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceScan {
+    pub root: String,
+    pub repos: Vec<WorkspaceRepo>,
+    /// Parcours interrompu : trop de dépôts (racine trop large).
+    pub truncated: bool,
+}

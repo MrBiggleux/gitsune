@@ -19,6 +19,7 @@ pub mod ssh;
 pub mod stash;
 pub mod stats;
 pub mod types;
+pub mod workspace;
 
 pub use error::{Error, ErrorCode, Result};
 pub use lfs::GitRuntime;

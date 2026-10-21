@@ -2,20 +2,25 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   BarChart3,
   Check,
+  FolderGit2,
+  FolderPlus,
   GitBranch,
   Info,
   Monitor,
   Moon,
   Palette,
   Plus,
+  RefreshCw,
   RotateCcw,
   Settings,
   Sun,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import { backend } from '../../lib/backend';
+import { useWorkspaces } from '../../store/workspaces';
 import { themeName } from '../../lib/themeName';
 import { THEMES, type ThemeInfo } from '../../lib/themes';
 import { useThemeKind } from '../../hooks/useTheme';
@@ -414,6 +419,66 @@ function GitSettings() {
           placeholder={t('dialogs.settings.cloneDirAuto')}
         />
       </div>
+      <h3>{t('workspaces.title')}</h3>
+      <WorkspaceSettings />
+    </div>
+  );
+}
+
+/** Espaces de travail : liste, ajout, retrait (les dépôts s'affichent sur l'accueil). */
+function WorkspaceSettings() {
+  const t = useT();
+  const workspaces = useWorkspaces((s) => s.workspaces);
+  const scans = useWorkspaces((s) => s.scans);
+  return (
+    <div className="setting column">
+      <div className="desc">{t('workspaces.description')}</div>
+      <div className="ws-settings-list">
+        {workspaces.map((w) => {
+          const scan = scans[w.path];
+          return (
+            <div key={w.path} className="ws-settings-row">
+              <FolderGit2 size={15} />
+              <span className="grow ellipsis mono" title={w.path}>
+                {w.path}
+              </span>
+              <span className="faint">
+                {scan?.loading
+                  ? t('workspaces.scanning')
+                  : scan?.scan
+                    ? t('workspaces.repos', { count: scan.scan.repos.length })
+                    : ''}
+              </span>
+              <button
+                type="button"
+                className="icon-btn small"
+                title={t('workspaces.refresh')}
+                onClick={() => void useWorkspaces.getState().scan(w.path)}
+              >
+                <RefreshCw size={13} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn small"
+                title={t('workspaces.remove')}
+                onClick={() => useWorkspaces.getState().remove(w.path)}
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className="btn small"
+        onClick={async () => {
+          const path = await backend.pickFolder(t('workspaces.pickTitle'));
+          if (path) await useWorkspaces.getState().add(path);
+        }}
+      >
+        <FolderPlus size={14} /> {t('workspaces.add')}
+      </button>
     </div>
   );
 }

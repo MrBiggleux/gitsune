@@ -343,6 +343,7 @@ export const dialogs: Messages['dialogs'] = {
       branches: 'Branches',
       tabs: 'Open tabs',
       recent: 'Recent repositories',
+      workspaces: 'Workspaces',
     },
     fetch: 'Fetch',
     pull: 'Pull',

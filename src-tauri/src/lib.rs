@@ -105,6 +105,7 @@ pub fn run() {
             commands::summaries,
             commands::activity,
             commands::global_identity,
+            commands::scan_workspace,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Gitsune");

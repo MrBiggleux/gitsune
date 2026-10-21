@@ -13,40 +13,40 @@ export const errors = {
   branchExists: 'La branche « {subject} » existe déjà.',
   invalidRefName: 'Nom invalide : « {subject} ».',
   currentBranch: 'Impossible de supprimer « {subject} » : c’est la branche courante.',
-  notMerged: 'La branche « {subject} » n’est pas fusionnée dans la branche courante.',
+  notMerged: 'La branche « {subject} » n’est pas mergée dans la branche courante.',
   detachedHead: 'HEAD est détachée : extrayez d’abord une branche.',
   unbornHead: 'Le dépôt ne contient encore aucun commit.',
   // Commits et index
-  nothingToCommit: 'Rien à valider : indexez d’abord des modifications.',
+  nothingToCommit: 'Rien à commiter : faites d’abord un stage de vos modifications.',
   emptyMessage: 'Le message du commit est vide.',
   noIdentity:
     'Identité Git manquante : renseignez votre nom et votre adresse (user.name, user.email).',
   hunkNotFound: 'Bloc introuvable : le fichier a changé, rafraîchissez l’affichage.',
-  hunkWithIgnoredWhitespace: 'Impossible d’indexer un bloc quand les espaces sont ignorés.',
+  hunkWithIgnoredWhitespace: 'Impossible de stage un hunk quand les espaces sont ignorés.',
   fileNotInCommit: '« {subject} » n’est pas modifié par ce commit.',
-  nothingToStash: 'Aucune modification à remiser.',
+  nothingToStash: 'Aucune modification à stasher.',
   // Opérations et conflits
   conflicts: 'Des conflits restent à résoudre.',
   dirtyWorktree:
-    'Des modifications locales seraient écrasées : validez-les ou remisez-les d’abord.',
+    'Des modifications locales seraient écrasées : faites d’abord un commit ou un stash.',
   operationInProgress: 'Une opération est déjà en cours : terminez-la ou annulez-la.',
   noOperation: 'Aucune opération en cours.',
   unsupportedOperation:
     'Cette opération ({subject}) a été démarrée par un autre outil : terminez-la en ligne de commande.',
-  mergeCommit: '{subject} impossible sur un commit de fusion.',
+  mergeCommit: '{subject} impossible sur un commit de merge.',
   notConflicted: '« {subject} » n’est pas en conflit.',
   invalidSide: 'Côté inconnu : {subject}.',
   // Remotes et réseau
-  noUpstream: 'La branche « {subject} » ne suit aucune branche distante : poussez-la d’abord.',
+  noUpstream: 'La branche « {subject} » ne suit aucune branche distante : faites d’abord un push.',
   upstreamGone: 'La branche suivie « {subject} » n’existe plus sur le serveur.',
   noRemote: 'Aucun remote : ajoutez-en un.',
   ambiguousRemote: 'Plusieurs remotes : choisissez celui à utiliser.',
   remoteNotFound: 'Remote introuvable : {subject}.',
-  rejected: 'Poussée refusée par le serveur.',
+  rejected: 'Push refusé par le serveur.',
   rejectedNonFastForward:
-    'Refusé : la branche distante contient des commits absents en local (récupérez d’abord).',
+    'Refusé : la branche distante contient des commits absents en local (faites d’abord un pull).',
   staleLease:
-    'La branche distante a changé depuis la dernière récupération : récupérez avant de forcer.',
+    'La branche distante a changé depuis le dernier fetch : faites un fetch avant de forcer.',
   authFailed: 'Authentification refusée par {subject} : ajoutez un compte avec un jeton.',
   sshKey:
     'Aucune clé SSH acceptée par {subject} : ajoutez votre clé à l’agent SSH ou associez-la à un compte.',

@@ -11,6 +11,7 @@ import { HomeHeader, type Identity } from './HomeHeader';
 import { RecentRepos } from './RecentRepos';
 import { ACTIVITY_DAYS, rise, stagger } from './shared';
 import { StatsCards } from './StatsCards';
+import { Workspaces } from './Workspaces';
 
 /**
  * Accueil : salutation et actions rapides, statistiques personnelles, carte d'activité et
@@ -98,7 +99,12 @@ export function Home() {
       >
         <HomeHeader identity={identity} compact={empty} />
         {empty ? (
-          <EmptyHome />
+          <>
+            <EmptyHome />
+            <motion.div className="home-workspaces" variants={rise}>
+              <Workspaces />
+            </motion.div>
+          </>
         ) : (
           <div className="home-grid">
             <motion.div className="home-stats" variants={rise}>
@@ -109,6 +115,7 @@ export function Home() {
             </motion.div>
             <motion.div className="home-recent" variants={rise}>
               <RecentRepos recents={recents} summaries={summaries} />
+              <Workspaces />
             </motion.div>
           </div>
         )}

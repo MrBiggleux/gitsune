@@ -8,7 +8,7 @@ export const home: Messages['home'] = {
   },
   actions: {
     open: 'Otvori',
-    clone: 'Kloniraj',
+    clone: 'Clone',
     create: 'Kreiraj',
     newRepo: 'Novi repozitorijum',
     accounts: 'Nalozi',
@@ -16,7 +16,7 @@ export const home: Messages['home'] = {
   },
   empty: {
     title: 'Dobrodošli u Gitsune',
-    body: 'Otvorite postojeći repozitorijum, klonirajte ga sa svojih naloga ili napravite novi.',
+    body: 'Otvorite postojeći repozitorijum, uradite clone sa svojih naloga ili napravite novi.',
     openHint: 'Folder koji sadrži Git repozitorijum',
     cloneHint: 'Sa GitHub-a, Azure DevOps-a, preko URL-a…',
     createHint: 'Novi prazan repozitorijum',
@@ -64,14 +64,14 @@ export const home: Messages['home'] = {
     remove: 'Ukloni',
     branch: 'Grana {name}',
     toPush: {
-      one: '{count} komit za slanje',
-      few: '{count} komita za slanje',
-      other: '{count} komita za slanje',
+      one: '{count} komit za push',
+      few: '{count} komita za push',
+      other: '{count} komita za push',
     },
     toPull: {
-      one: '{count} komit za povlačenje',
-      few: '{count} komita za povlačenje',
-      other: '{count} komita za povlačenje',
+      one: '{count} komit za pull',
+      few: '{count} komita za pull',
+      other: '{count} komita za pull',
     },
     openInTab: 'Otvoren u kartici',
     missing: 'Folder nije pronađen',

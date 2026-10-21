@@ -3,9 +3,9 @@ import type { Messages } from '../../index';
 export const app: Messages['app'] = {
   tabs: {
     home: 'Početna',
-    newRepo: 'Otvori, kloniraj ili kreiraj repozitorijum',
+    newRepo: 'Otvori, clone ili kreiraj repozitorijum',
     openRepo: 'Otvori repozitorijum…',
-    cloneRepo: 'Kloniraj repozitorijum…',
+    cloneRepo: 'Clone repozitorijuma…',
     createRepo: 'Kreiraj repozitorijum…',
     search: 'Pretraži akcije, grane…',
     palette: 'Paleta komandi',

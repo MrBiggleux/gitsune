@@ -31,6 +31,7 @@ import type {
   SshKey,
   StashInfo,
   WorkingStatus,
+  WorkspaceScan,
 } from '../types';
 
 /**
@@ -157,6 +158,10 @@ export interface Backend {
   generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;
   /** GitHub : ajoute la clé publique au compte. */
   uploadSshKey(accountId: string, keyPath: string, title: string): Promise<void>;
+
+  /* Espaces de travail */
+  /** Dépôts sous un dossier (sans descendre dans les dépôts, node_modules, dossiers cachés…). */
+  scanWorkspace(path: string): Promise<WorkspaceScan>;
 
   /* Accueil */
   summaries(paths: string[]): Promise<RepoSummary[]>;
