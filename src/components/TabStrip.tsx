@@ -23,10 +23,10 @@ import { TAB_GROUP_COLORS, dropGroup, type TabGroup, type TabGroupColor } from '
 import { useTabs, type RepoTab } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { openMenu, openMenuBelow, type MenuItem } from './Menu';
+import { formatShortcut } from '../lib/shortcuts';
 
-/** Raccourci affiché (« Ctrl+Maj+O » en français, « Ctrl+Shift+O » en anglais). */
-const keys = (key: string, shift = false) =>
-  [t('app.keys.ctrl'), ...(shift ? [t('app.keys.shift')] : []), key].join('+');
+/** Raccourci affiché selon le système (« ⌘⇧O » sur macOS, « Ctrl+Maj+O » ailleurs). */
+const keys = (key: string, shift = false) => formatShortcut({ mod: true, shift, key }, t);
 
 const colorName = (color: TabGroupColor) => t(`app.groups.colors.${color}`);
 
@@ -221,7 +221,7 @@ export function TabStrip() {
         >
           <Search size={14} />
           <span>{t('app.tabs.search')}</span>
-          <kbd className="kbd">Ctrl K</kbd>
+          <kbd className="kbd">{formatShortcut({ mod: true, key: 'K' }, t)}</kbd>
         </button>
         <button
           type="button"

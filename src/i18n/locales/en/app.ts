@@ -43,10 +43,6 @@ export const app: Messages['app'] = {
       orange: 'Orange',
     },
   },
-  keys: {
-    ctrl: 'Ctrl',
-    shift: 'Shift',
-  },
   open: {
     failed: 'Could not open the repository',
     pickTitle: 'Open a Git repository',

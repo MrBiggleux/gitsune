@@ -241,12 +241,6 @@ export const dialogs = {
     version: 'Version {version} · licence MIT',
     tagline: 'Client Git de bureau — moteur libgit2 embarqué, rien d’autre à installer.',
     shortcuts: 'Raccourcis clavier',
-    macNote: 'Sur macOS, Ctrl correspond à ⌘.',
-    keys: {
-      ctrl: 'Ctrl',
-      shift: 'Maj',
-      enter: 'Entrée',
-    },
     shortcut: {
       palette: 'Palette de commandes',
       open: 'Ouvrir un dépôt',
@@ -367,10 +361,6 @@ export const dialogs = {
     remote: 'distante',
     current: 'actuelle',
     local: 'locale',
-    shortcutOpen: 'Ctrl+O',
-    shortcutClone: 'Ctrl+Maj+O',
-    shortcutSettings: 'Ctrl+,',
-    shortcutHome: 'Ctrl+Maj+H',
   },
   menus: {
     clone: 'Clone',

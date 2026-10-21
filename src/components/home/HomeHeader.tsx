@@ -3,6 +3,7 @@ import { Download, FolderOpen, FolderPlus, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocale, useT, type MessageKey } from '../../i18n';
 import { openRepoFolder } from '../../lib/open';
+import { formatShortcut } from '../../lib/shortcuts';
 import { useAccounts } from '../../store/accounts';
 import { useUi } from '../../store/ui';
 import { Avatar, Kbd } from '../ui';
@@ -49,17 +50,13 @@ export function HomeHeader({ identity, compact }: { identity: Identity | null; c
           <QuickAction
             icon={<FolderOpen size={18} />}
             title={t('home.actions.open')}
-            hint={<Kbd>{t('app.keys.ctrl')} O</Kbd>}
+            hint={<Kbd>{formatShortcut({ mod: true, key: 'O' }, t)}</Kbd>}
             onClick={() => void openRepoFolder()}
           />
           <QuickAction
             icon={<Download size={18} />}
             title={t('home.actions.clone')}
-            hint={
-              <Kbd>
-                {t('app.keys.ctrl')} {t('app.keys.shift')} O
-              </Kbd>
-            }
+            hint={<Kbd>{formatShortcut({ mod: true, shift: true, key: 'O' }, t)}</Kbd>}
             onClick={() => open({ kind: 'clone' })}
           />
           <QuickAction

@@ -335,12 +335,16 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
           onChange={(v) => set({ ignoreWhitespace: v })}
           icon={<Space size={14} />}
           label={t('repo.diff.ignoreWhitespace')}
+          tip={t('repo.diff.ignoreWhitespaceHint')}
+          iconOnly
         />
         <Toggle
           on={showWhitespace}
           onChange={(v) => set({ showWhitespace: v })}
           icon={<Pilcrow size={14} />}
           label={t('repo.diff.showWhitespace')}
+          tip={t('repo.diff.showWhitespaceHint')}
+          iconOnly
         />
         <Toggle
           on={syntaxHighlight}
@@ -469,28 +473,36 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
   );
 }
 
-/** Bouton bascule de la barre d'options (icône + libellé masqué si la place manque). */
+/**
+ * Bouton bascule de la barre d'options : icône et libellé (masqué si la place manque), ou
+ * icône seule (`iconOnly`) avec une infobulle qui explique l'action (`tip`).
+ */
 function Toggle({
   on,
   onChange,
   icon,
   label,
+  tip,
+  iconOnly,
 }: {
   on: boolean;
   onChange: (on: boolean) => void;
   icon: ReactNode;
   label: string;
+  tip?: string;
+  iconOnly?: boolean;
 }) {
   return (
     <button
       type="button"
-      className={`diff-toggle${on ? ' on' : ''}`}
+      className={`diff-toggle${on ? ' on' : ''}${iconOnly ? ' icon-only' : ''}`}
       aria-pressed={on}
-      title={label}
+      aria-label={label}
+      data-tip={tip ?? label}
       onClick={() => onChange(!on)}
     >
       {icon}
-      <span className="opt-label">{label}</span>
+      {!iconOnly && <span className="opt-label">{label}</span>}
     </button>
   );
 }

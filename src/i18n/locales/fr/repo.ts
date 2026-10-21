@@ -10,7 +10,7 @@ export const repo = {
   toolbar: {
     switchBranch: 'Changer de branche',
     localBranches: 'Branches locales',
-    allBranches: 'Toutes les branches… (Ctrl+K)',
+    allBranches: 'Toutes les branches… ({shortcut})',
     newBranchEllipsis: 'Nouvelle branche…',
     detached: 'détachée @ {id}',
     noCommit: 'aucun commit',
@@ -103,8 +103,8 @@ export const repo = {
     colDate: 'Date',
     colSha: 'SHA',
     search: 'Rechercher (message, auteur, SHA)',
-    previous: 'Précédent (Maj+Entrée)',
-    next: 'Suivant (Entrée)',
+    previous: 'Précédent ({shortcut})',
+    next: 'Suivant ({shortcut})',
     clear: 'Effacer',
     loadingMore: 'Chargement de l’historique…',
     wip: '// Modifications en cours',
@@ -156,7 +156,6 @@ export const repo = {
     amend: 'Amend',
     amendTitle: 'Amend : remplacer le dernier commit',
     commitAndPush: 'Commit puis push',
-    commitShortcut: 'Ctrl+Entrée',
     amendButton: 'Amend',
     commit: 'Commit',
     commitCount: { one: 'Commit ({count} fichier)', other: 'Commit ({count} fichiers)' },
@@ -198,6 +197,10 @@ export const repo = {
     copyLine: 'Copier la ligne',
     copyHunk: 'Copier le bloc (patch)',
     copied: 'Copié dans le presse-papiers',
+    ignoreWhitespaceHint:
+      'Ignorer les espaces : masque les lignes dont seuls les espaces ou l’indentation ont changé',
+    showWhitespaceHint:
+      'Symboles invisibles : affiche les espaces (·), les tabulations (→) et les fins de ligne (¬) ; les espaces en fin de ligne sont surlignés',
   },
   conflicts: {
     back: 'Retour au graphe',

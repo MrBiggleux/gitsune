@@ -912,3 +912,97 @@ textarea {
     transform: translateX(300%);
   }
 }
+
+/*
+ * Infobulles : `data-tip` sur un élément (texte affiché en dessous, après un court délai).
+ * Plus rapides et plus lisibles que l'attribut `title` natif.
+ */
+[data-tip] {
+  position: relative;
+}
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 600;
+  width: max-content;
+  max-width: 280px;
+  padding: 6px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev-2);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font: 12px/1.4 var(--font-ui);
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -3px);
+  transition:
+    opacity 0.12s var(--ease),
+    transform 0.12s var(--ease);
+}
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 0.35s;
+}
+
+/* ── Poignées de redimensionnement ───────────────────────────────────────── */
+
+.splitter {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  outline: none;
+  touch-action: none;
+}
+.splitter.vertical {
+  width: 7px;
+  margin: 0 -3px;
+  cursor: col-resize;
+}
+.splitter.horizontal {
+  height: 7px;
+  margin: -3px 0;
+  cursor: row-resize;
+}
+.splitter::after {
+  content: '';
+  position: absolute;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.splitter.vertical::after {
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 3px;
+}
+.splitter.horizontal::after {
+  left: 0;
+  right: 0;
+  top: 2px;
+  height: 3px;
+}
+.splitter:hover::after,
+.splitter:focus-visible::after,
+.resizing-x .splitter.vertical:active::after,
+.resizing-y .splitter.horizontal:active::after {
+  opacity: 0.8;
+  transition-delay: 0.1s;
+}
+body.resizing-x,
+body.resizing-x * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+body.resizing-y,
+body.resizing-y * {
+  cursor: row-resize !important;
+  user-select: none;
+}

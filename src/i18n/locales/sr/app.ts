@@ -47,10 +47,6 @@ export const app: Messages['app'] = {
       orange: 'Narandžasta',
     },
   },
-  keys: {
-    ctrl: 'Ctrl',
-    shift: 'Shift',
-  },
   open: {
     failed: 'Otvaranje nije uspelo',
     pickTitle: 'Otvori Git repozitorijum',

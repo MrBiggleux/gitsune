@@ -262,7 +262,6 @@
   min-height: 0;
 }
 .repo-sidebar {
-  width: 250px;
   flex: none;
   border-right: 1px solid var(--border);
   background: var(--bg-elev);
@@ -276,21 +275,12 @@
   flex-direction: column;
 }
 .repo-details {
-  width: 380px;
   flex: none;
   border-left: 1px solid var(--border);
   background: var(--bg-elev);
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-@media (min-width: 1800px) {
-  .repo-sidebar {
-    width: 290px;
-  }
-  .repo-details {
-    width: 460px;
-  }
 }
 .repo-overlay-backdrop {
   position: absolute;
@@ -1092,7 +1082,6 @@
   min-height: 0;
 }
 .conflicts-files {
-  width: 230px;
   flex: none;
   border-right: 1px solid var(--border);
   overflow-y: auto;
@@ -1219,8 +1208,8 @@
 .resolver-result {
   display: flex;
   flex-direction: column;
-  height: 38%;
-  min-height: 160px;
+  max-height: 70%;
+  min-height: 120px;
   border-top: 1px solid var(--border);
   background: var(--bg-elev);
 }
@@ -1248,9 +1237,6 @@
   user-select: text;
 }
 @media (max-width: 900px) {
-  .conflicts-files {
-    width: 170px;
-  }
   .conflict-sides {
     grid-template-columns: 1fr;
   }
@@ -1634,4 +1620,9 @@
   display: inline-flex;
   gap: 1px;
   margin-left: 4px;
+}
+.diff-toggle.icon-only {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
 }

@@ -36,6 +36,7 @@ import { Kbd, Modal, Segmented, Setting, Switch } from '../ui';
 import type { DialogProps } from './Dialogs';
 import { LanguageSelect } from './LanguageSelect';
 import { FolderInput } from './SimpleDialogs';
+import { comboKeys, type Combo } from '../../lib/shortcuts';
 
 type Section = 'appearance' | 'git' | 'stats' | 'about';
 
@@ -558,27 +559,21 @@ function Stats() {
 
 /* ── À propos ────────────────────────────────────────────────────────────── */
 
-/** Raccourcis : touches (clés `dialogs.settings.keys.*` ou texte tel quel) et description. */
-const SHORTCUTS: [string[], MessageKey][] = [
-  [['ctrl', 'K'], 'dialogs.settings.shortcut.palette'],
-  [['ctrl', 'O'], 'dialogs.settings.shortcut.open'],
-  [['ctrl', 'shift', 'O'], 'dialogs.settings.shortcut.clone'],
-  [['ctrl', 'W'], 'dialogs.settings.shortcut.close'],
-  [['ctrl', 'Tab'], 'dialogs.settings.shortcut.next'],
-  [['ctrl', '1…9'], 'dialogs.settings.shortcut.goto'],
-  [['ctrl', ','], 'dialogs.settings.shortcut.settings'],
-  [['ctrl', 'shift', 'H'], 'dialogs.settings.shortcut.home'],
-  [['ctrl', 'enter'], 'dialogs.settings.shortcut.commit'],
+/** Raccourcis de l'application et leur description (touches affichées selon le système). */
+const SHORTCUTS: [Combo, MessageKey][] = [
+  [{ mod: true, key: 'K' }, 'dialogs.settings.shortcut.palette'],
+  [{ mod: true, key: 'O' }, 'dialogs.settings.shortcut.open'],
+  [{ mod: true, shift: true, key: 'O' }, 'dialogs.settings.shortcut.clone'],
+  [{ mod: true, key: 'W' }, 'dialogs.settings.shortcut.close'],
+  [{ mod: true, key: 'Tab' }, 'dialogs.settings.shortcut.next'],
+  [{ mod: true, key: '1…9' }, 'dialogs.settings.shortcut.goto'],
+  [{ mod: true, key: ',' }, 'dialogs.settings.shortcut.settings'],
+  [{ mod: true, shift: true, key: 'H' }, 'dialogs.settings.shortcut.home'],
+  [{ mod: true, key: 'Enter' }, 'dialogs.settings.shortcut.commit'],
 ];
-
-const NAMED_KEYS = ['ctrl', 'shift', 'enter'] as const;
 
 function About() {
   const t = useT();
-  const key = (k: string) =>
-    (NAMED_KEYS as readonly string[]).includes(k)
-      ? t(`dialogs.settings.keys.${k as (typeof NAMED_KEYS)[number]}`)
-      : k;
   return (
     <div className="settings-section about">
       <div className="about-head">
@@ -591,18 +586,17 @@ function About() {
       </div>
       <h3>{t('dialogs.settings.shortcuts')}</h3>
       <div className="shortcuts">
-        {SHORTCUTS.map(([keys, label]) => (
+        {SHORTCUTS.map(([combo, label]) => (
           <div key={label} className="shortcut">
             <span>{t(label)}</span>
             <span className="shortcut-keys">
-              {keys.map((k) => (
-                <Kbd key={k}>{key(k)}</Kbd>
+              {comboKeys(combo, t).map((k) => (
+                <Kbd key={k}>{k}</Kbd>
               ))}
             </span>
           </div>
         ))}
       </div>
-      <p className="faint about-note">{t('dialogs.settings.macNote')}</p>
     </div>
   );
 }

@@ -241,12 +241,6 @@ export const dialogs: Messages['dialogs'] = {
     version: 'Version {version} · MIT licence',
     tagline: 'Desktop Git client — embedded libgit2 engine, nothing else to install.',
     shortcuts: 'Keyboard shortcuts',
-    macNote: 'On macOS, Ctrl means ⌘.',
-    keys: {
-      ctrl: 'Ctrl',
-      shift: 'Shift',
-      enter: 'Enter',
-    },
     shortcut: {
       palette: 'Command palette',
       open: 'Open a repository',
@@ -366,10 +360,6 @@ export const dialogs: Messages['dialogs'] = {
     remote: 'remote',
     current: 'current',
     local: 'local',
-    shortcutOpen: 'Ctrl+O',
-    shortcutClone: 'Ctrl+Shift+O',
-    shortcutSettings: 'Ctrl+,',
-    shortcutHome: 'Ctrl+Shift+H',
   },
   menus: {
     clone: 'Clone',

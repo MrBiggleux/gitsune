@@ -42,10 +42,6 @@ export const app = {
       orange: 'Orange',
     },
   },
-  keys: {
-    ctrl: 'Ctrl',
-    shift: 'Maj',
-  },
   open: {
     failed: 'Ouverture impossible',
     pickTitle: 'Ouvrir un dépôt Git',

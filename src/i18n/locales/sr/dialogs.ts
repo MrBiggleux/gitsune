@@ -241,12 +241,6 @@ export const dialogs: Messages['dialogs'] = {
     version: 'Verzija {version} · MIT licenca',
     tagline: 'Git klijent za desktop — ugrađen libgit2, ništa drugo ne treba instalirati.',
     shortcuts: 'Prečice na tastaturi',
-    macNote: 'Na macOS-u, Ctrl odgovara tasteru ⌘.',
-    keys: {
-      ctrl: 'Ctrl',
-      shift: 'Shift',
-      enter: 'Enter',
-    },
     shortcut: {
       palette: 'Paleta komandi',
       open: 'Otvori repozitorijum',
@@ -366,10 +360,6 @@ export const dialogs: Messages['dialogs'] = {
     remote: 'udaljena',
     current: 'trenutna',
     local: 'lokalna',
-    shortcutOpen: 'Ctrl+O',
-    shortcutClone: 'Ctrl+Shift+O',
-    shortcutSettings: 'Ctrl+,',
-    shortcutHome: 'Ctrl+Shift+H',
   },
   menus: {
     clone: 'Clone',

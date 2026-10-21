@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { Download, FolderOpen, FolderPlus } from 'lucide-react';
+import { formatShortcut } from '../../lib/shortcuts';
 import { useT } from '../../i18n';
 import { openRepoFolder } from '../../lib/open';
 import { useUi } from '../../store/ui';
@@ -40,7 +41,7 @@ export function EmptyHome() {
       <button type="button" className="home-tip" onClick={() => setPalette(true)}>
         {/* Le raccourci s'insère à la place de {key} dans la phrase traduite. */}
         {before}
-        <Kbd>{t('app.keys.ctrl')} K</Kbd>
+        <Kbd>{formatShortcut({ mod: true, key: 'K' }, t)}</Kbd>
         {after}
       </button>
     </motion.div>

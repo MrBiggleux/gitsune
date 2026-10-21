@@ -35,6 +35,7 @@ import { useSettings } from '../store/settings';
 import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { Kbd } from './ui';
+import { formatShortcut } from '../lib/shortcuts';
 
 type Section = 'actions' | 'branches' | 'tabs' | 'recent' | 'workspaces';
 
@@ -326,14 +327,14 @@ function useCommands(close: () => void): Command[] {
       id: 'open',
       label: label('dialogs.palette.open'),
       icon: <FolderOpen size={15} />,
-      shortcut: label('dialogs.palette.shortcutOpen'),
+      shortcut: formatShortcut({ mod: true, key: 'O' }, t),
       run: act(() => void openRepoFolder()),
     });
     add({
       id: 'clone',
       label: label('dialogs.palette.clone'),
       icon: <Download size={15} />,
-      shortcut: label('dialogs.palette.shortcutClone'),
+      shortcut: formatShortcut({ mod: true, shift: true, key: 'O' }, t),
       run: act(() => ui.open({ kind: 'clone' })),
     });
     add({
@@ -352,14 +353,14 @@ function useCommands(close: () => void): Command[] {
       id: 'settings',
       label: label('dialogs.palette.settings'),
       icon: <Settings size={15} />,
-      shortcut: label('dialogs.palette.shortcutSettings'),
+      shortcut: formatShortcut({ mod: true, key: ',' }, t),
       run: act(() => ui.open({ kind: 'settings' })),
     });
     add({
       id: 'home',
       label: label('dialogs.palette.home'),
       icon: <House size={15} />,
-      shortcut: label('dialogs.palette.shortcutHome'),
+      shortcut: formatShortcut({ mod: true, shift: true, key: 'H' }, t),
       run: act(() => useTabs.getState().activate(null)),
     });
     add({

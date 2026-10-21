@@ -22,6 +22,7 @@ import { notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
 import { Kbd } from '../ui';
 import { FileList, FileViewToggle, type TreeControls } from './FileList';
+import { formatShortcut } from '../../lib/shortcuts';
 
 /** Brouillons de message de commit, par dépôt (gardés en changeant d'onglet). */
 const drafts = new Map<string, { summary: string; body: string }>();
@@ -389,14 +390,14 @@ export function WorkingTree({ path }: { path: string }) {
             className="btn primary"
             disabled={!canCommit}
             onClick={() => void commit(false)}
-            title={t('repo.wip.commitShortcut')}
+            title={formatShortcut({ mod: true, key: 'Enter' }, t)}
           >
             {amend
               ? t('repo.wip.amendButton')
               : status.staged.length
                 ? t('repo.wip.commitCount', { count: status.staged.length })
                 : t('repo.wip.commit')}
-            <Kbd>Ctrl ↵</Kbd>
+            <Kbd>{formatShortcut({ mod: true, key: 'Enter' }, t)}</Kbd>
           </button>
         </div>
       </div>

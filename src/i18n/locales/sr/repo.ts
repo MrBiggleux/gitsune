@@ -11,7 +11,7 @@ export const repo: Messages['repo'] = {
   toolbar: {
     switchBranch: 'Promeni granu',
     localBranches: 'Lokalne grane',
-    allBranches: 'Sve grane… (Ctrl+K)',
+    allBranches: 'Sve grane… ({shortcut})',
     newBranchEllipsis: 'Nova grana…',
     detached: 'odvojen @ {id}',
     noCommit: 'nema komita',
@@ -113,8 +113,8 @@ export const repo: Messages['repo'] = {
     colDate: 'Datum',
     colSha: 'SHA',
     search: 'Pretraga (poruka, autor, SHA)',
-    previous: 'Prethodni (Shift+Enter)',
-    next: 'Sledeći (Enter)',
+    previous: 'Prethodni ({shortcut})',
+    next: 'Sledeći ({shortcut})',
     clear: 'Obriši',
     loadingMore: 'Učitavanje istorije…',
     wip: '// Izmene u toku',
@@ -174,7 +174,6 @@ export const repo: Messages['repo'] = {
     amend: 'Amend',
     amendTitle: 'Amend: zameni poslednji komit',
     commitAndPush: 'Commit, pa push',
-    commitShortcut: 'Ctrl+Enter',
     amendButton: 'Amend',
     commit: 'Commit',
     commitCount: {
@@ -221,6 +220,10 @@ export const repo: Messages['repo'] = {
     copyLine: 'Kopiraj liniju',
     copyHunk: 'Kopiraj blok (patch)',
     copied: 'Kopirano u privremenu memoriju',
+    ignoreWhitespaceHint:
+      'Ignoriši razmake: sakriva linije u kojima su promenjeni samo razmaci ili uvlačenje',
+    showWhitespaceHint:
+      'Skriveni simboli: prikazuje razmake (·), tabove (→) i krajeve linija (¬); razmaci na kraju linije su istaknuti',
   },
   conflicts: {
     back: 'Nazad na graf',

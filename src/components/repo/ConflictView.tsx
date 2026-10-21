@@ -23,9 +23,11 @@ import {
 } from '../../lib/conflict';
 import { splitPath } from '../../lib/format';
 import type { ConflictFile } from '../../lib/types';
+import { useLayout } from '../../store/layout';
 import { useRepo, useRepos } from '../../store/repos';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
+import { Splitter } from '../Splitter';
 import { Empty, Spinner } from '../ui';
 
 /**
@@ -40,6 +42,7 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
   const [error, setError] = useState<string | null>(null);
   const [current, setCurrent] = useState<string | null>(initialFile);
   const state = repo?.info?.state ?? 'clean';
+  const filesWidth = useLayout((s) => s.sizes.conflictFiles);
 
   // Rechargé après chaque résolution (astuce React : un compteur dans l'état sert de
   // déclencheur pour l'effet).
@@ -131,7 +134,7 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
         </Empty>
       ) : (
         <div className="conflicts-body">
-          <div className="conflicts-files">
+          <div className="conflicts-files" style={{ width: filesWidth }}>
             {files.map((f) => {
               const { dir, file: name } = splitPath(f.path);
               return (
@@ -183,6 +186,7 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
               );
             })}
           </div>
+          <Splitter panel="conflictFiles" edge="end" />
           {file && <Resolver key={file.path} file={file} onResolved={resolved} />}
         </div>
       )}
@@ -205,6 +209,7 @@ function Resolver({
   file: ConflictFile;
   onResolved: (content: string | 'ours' | 'theirs') => Promise<void>;
 }) {
+  const resultHeight = useLayout((s) => s.sizes.resolverResult);
   const t = useT();
   const text = file.current;
   const parsed = useMemo(() => parseConflicts(text), [text]);
@@ -299,7 +304,8 @@ function Resolver({
         )}
       </div>
 
-      <div className="resolver-result">
+      <Splitter panel="resolverResult" edge="start" orientation="horizontal" />
+      <div className="resolver-result" style={{ height: resultHeight }}>
         <div className="resolver-result-head">
           <strong>{t('repo.conflicts.result')}</strong>
           <span className="muted">

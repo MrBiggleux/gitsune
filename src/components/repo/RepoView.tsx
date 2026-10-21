@@ -5,10 +5,12 @@ import { useWidth } from '../../hooks/useWidth';
 import { useT } from '../../i18n';
 import { git, repoAccount } from '../../lib/actions';
 import { backend } from '../../lib/backend';
+import { useLayout } from '../../store/layout';
 import { useRecent } from '../../store/recent';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { useTabs } from '../../store/tabs';
+import { Splitter } from '../Splitter';
 import { Empty, Spinner } from '../ui';
 import { CommitGraph } from './CommitGraph';
 import { ConflictView } from './ConflictView';
@@ -19,9 +21,8 @@ import { PullRequests } from './PullRequests';
 import { Sidebar } from './Sidebar';
 import { Toolbar } from './Toolbar';
 
-/** Largeurs sous lesquelles les panneaux latéraux passent en superposition. */
-const NARROW_SIDEBAR = 1080;
-const NARROW_DETAILS = 820;
+/** Largeur minimale de la zone centrale : en dessous, les panneaux passent en superposition. */
+const CENTER_MIN = 440;
 
 /**
  * Vue d'un dépôt : barre d'outils, branches à gauche, graphe (ou diff, conflits, PR) au
@@ -36,8 +37,12 @@ export function RepoView({ path }: { path: string }) {
   const autoFetch = useSettings((s) => s.autoFetchMinutes);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const narrowSidebar = width > 0 && width < NARROW_SIDEBAR;
-  const narrowDetails = width > 0 && width < NARROW_DETAILS;
+  // Panneaux redimensionnables : la barre des branches passe en superposition la première
+  // quand la place manque, puis les détails.
+  const sidebarWidth = useLayout((s) => s.sizes.sidebar);
+  const detailsWidth = useLayout((s) => s.sizes.details);
+  const narrowSidebar = width > 0 && width < sidebarWidth + detailsWidth + CENTER_MIN;
+  const narrowDetails = width > 0 && width < detailsWidth + CENTER_MIN;
 
   // Premier affichage : chargement, surveillance des fichiers, récupération des remotes.
   useEffect(() => {
@@ -177,9 +182,23 @@ export function RepoView({ path }: { path: string }) {
       />
       <OperationBanner path={path} />
       <div className="repo-body">
-        {!narrowSidebar && <aside className="repo-sidebar">{sidebar}</aside>}
+        {!narrowSidebar && (
+          <>
+            <aside className="repo-sidebar" style={{ width: sidebarWidth }}>
+              {sidebar}
+            </aside>
+            <Splitter panel="sidebar" edge="end" />
+          </>
+        )}
         <section className="repo-center">{center}</section>
-        {!narrowDetails && <aside className="repo-details">{details}</aside>}
+        {!narrowDetails && (
+          <>
+            <Splitter panel="details" edge="start" />
+            <aside className="repo-details" style={{ width: detailsWidth }}>
+              {details}
+            </aside>
+          </>
+        )}
 
         <AnimatePresence>
           {narrowSidebar && sidebarOpen && (

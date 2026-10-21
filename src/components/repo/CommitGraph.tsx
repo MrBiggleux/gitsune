@@ -29,6 +29,7 @@ import { openMenu, type MenuItem } from '../Menu';
 import { Empty } from '../ui';
 import { GraphCell, graphWidth, type NodeKind } from './GraphCell';
 import { refMenu } from './refMenu';
+import { formatShortcut } from '../../lib/shortcuts';
 
 /** Identifiant de la ligne « modifications en cours » en tête du graphe. */
 const WIP = '__wip__';
@@ -237,7 +238,9 @@ export function CommitGraph({ path }: { path: string }) {
                   className="icon-btn small"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => jumpToMatch(-1)}
-                  title={t('repo.graph.previous')}
+                  title={t('repo.graph.previous', {
+                    shortcut: formatShortcut({ shift: true, key: 'Enter' }, t),
+                  })}
                 >
                   <ArrowUp size={13} />
                 </button>
@@ -246,7 +249,7 @@ export function CommitGraph({ path }: { path: string }) {
                   className="icon-btn small"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => jumpToMatch(1)}
-                  title={t('repo.graph.next')}
+                  title={t('repo.graph.next', { shortcut: formatShortcut({ key: 'Enter' }, t) })}
                 >
                   <ArrowDown size={13} />
                 </button>

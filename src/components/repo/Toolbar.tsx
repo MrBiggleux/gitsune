@@ -20,6 +20,7 @@ import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
 import { openMenuBelow } from '../Menu';
+import { formatShortcut } from '../../lib/shortcuts';
 
 /**
  * Barre d'outils d'un dépôt, à la GitKraken : icône + libellé (libellés masqués quand la
@@ -67,7 +68,9 @@ export function Toolbar({
                 onClick: () => void git.checkoutRef(path, r),
               })),
               locals.length > 18 && {
-                label: t('repo.toolbar.allBranches'),
+                label: t('repo.toolbar.allBranches', {
+                  shortcut: formatShortcut({ mod: true, key: 'K' }, t),
+                }),
                 onClick: () => useUi.getState().setPalette(true),
               },
               '-',

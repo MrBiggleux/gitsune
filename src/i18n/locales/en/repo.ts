@@ -11,7 +11,7 @@ export const repo: Messages['repo'] = {
   toolbar: {
     switchBranch: 'Switch branch',
     localBranches: 'Local branches',
-    allBranches: 'All branches… (Ctrl+K)',
+    allBranches: 'All branches… ({shortcut})',
     newBranchEllipsis: 'New branch…',
     detached: 'detached @ {id}',
     noCommit: 'no commits',
@@ -104,8 +104,8 @@ export const repo: Messages['repo'] = {
     colDate: 'Date',
     colSha: 'SHA',
     search: 'Search (message, author, SHA)',
-    previous: 'Previous (Shift+Enter)',
-    next: 'Next (Enter)',
+    previous: 'Previous ({shortcut})',
+    next: 'Next ({shortcut})',
     clear: 'Clear',
     loadingMore: 'Loading history…',
     wip: '// Work in progress',
@@ -157,7 +157,6 @@ export const repo: Messages['repo'] = {
     amend: 'Amend last commit',
     amendTitle: 'Replace the last commit (amend)',
     commitAndPush: 'Commit and push',
-    commitShortcut: 'Ctrl+Enter',
     amendButton: 'Amend',
     commit: 'Commit',
     commitCount: { one: 'Commit {count} file', other: 'Commit {count} files' },
@@ -199,6 +198,9 @@ export const repo: Messages['repo'] = {
     copyLine: 'Copy line',
     copyHunk: 'Copy hunk (patch)',
     copied: 'Copied to clipboard',
+    ignoreWhitespaceHint: 'Ignore whitespace: hides lines where only spaces or indentation changed',
+    showWhitespaceHint:
+      'Show hidden symbols: displays spaces (·), tabs (→) and line endings (¬); trailing spaces are highlighted',
   },
   conflicts: {
     back: 'Back to graph',
