@@ -296,6 +296,15 @@ export const repo = {
       stepTitle: 'Ordre de merge (1 : à merger en premier)',
       on: 'sur #{number}',
     },
+    stateFilter: {
+      open: 'Ouvertes',
+      closed: 'Fermées',
+      all: 'Toutes',
+    },
+    merged: 'Mergée',
+    closed: 'Fermée',
+    noClosed: 'Aucune pull request fermée',
+    noPrs: 'Aucune pull request',
   },
   actions: {
     conflictsToResolve: '{what} : conflits à résoudre',

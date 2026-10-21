@@ -528,6 +528,7 @@ pub async fn pull_requests(
     state: State<'_, AppState>,
     path: String,
     account_id: Option<String>,
+    filter: Option<providers::PrFilter>,
 ) -> CmdResult<PullRequestList> {
     let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
     let Some(remote) = remotes
@@ -562,7 +563,15 @@ pub async fn pull_requests(
     out.account_id = Some(account.id.clone());
     match account_and_token(&state, &account.id).await {
         Ok((account, token)) => {
-            match providers::pull_requests(&state.http, &account, &token, &hosted).await {
+            match providers::pull_requests(
+                &state.http,
+                &account,
+                &token,
+                &hosted,
+                filter.unwrap_or_default(),
+            )
+            .await
+            {
                 Ok(items) => out.items = items,
                 Err(e) => out.error = Some(e),
             }

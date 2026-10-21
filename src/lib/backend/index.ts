@@ -20,6 +20,7 @@ import type {
   LogOptions,
   MergeOptions,
   MergeOutcome,
+  PrFilter,
   ProgressEvent,
   PullOptions,
   PullRequestList,
@@ -154,7 +155,8 @@ export interface Backend {
   deleteAccount(id: string): Promise<void>;
   checkAccount(id: string): Promise<AccountCheck>;
   remoteRepos(accountId: string): Promise<RemoteRepo[]>;
-  pullRequests(path: string, accountId?: string): Promise<PullRequestList>;
+  /** `filter` : ouvertes par défaut. */
+  pullRequests(path: string, accountId?: string, filter?: PrFilter): Promise<PullRequestList>;
   sshKeys(): Promise<SshKey[]>;
   /** Crée une clé ed25519 dans ~/.ssh ; la phrase de passe est gardée dans le trousseau. */
   generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;

@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 use super::{
     check_status, net_error, parse_time, text, AvatarRequest, AvatarResult, CheckRun, CheckState,
-    PullRequest, RemoteRepo, ReviewState, Reviewer,
+    PrFilter, PullRequest, RemoteRepo, ReviewState, Reviewer,
 };
 use crate::accounts::{Account, AccountCheck};
 
@@ -99,9 +99,9 @@ pub async fn repos(
 }
 
 const PR_QUERY: &str = r#"
-query($owner: String!, $name: String!) {
+query($owner: String!, $name: String!, $states: [PullRequestState!]) {
   repository(owner: $owner, name: $name) {
-    pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
+    pullRequests(states: $states, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
       nodes {
         id number title url isDraft state createdAt updatedAt additions deletions
         headRefName baseRefName reviewDecision
@@ -246,13 +246,19 @@ pub async fn pull_requests(
     account: &Account,
     token: &str,
     hosted: &HostedRepo,
+    filter: PrFilter,
 ) -> Result<Vec<PullRequest>, Error> {
+    let states = match filter {
+        PrFilter::Open => json!(["OPEN"]),
+        PrFilter::Closed => json!(["CLOSED", "MERGED"]),
+        PrFilter::All => json!(["OPEN", "CLOSED", "MERGED"]),
+    };
     let response = client
         .post(graphql(account))
         .bearer_auth(token)
         .json(&json!({
             "query": PR_QUERY,
-            "variables": { "owner": hosted.owner, "name": hosted.name },
+            "variables": { "owner": hosted.owner, "name": hosted.name, "states": states },
         }))
         .send()
         .await

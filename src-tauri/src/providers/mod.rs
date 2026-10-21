@@ -192,6 +192,27 @@ pub async fn remote_repos(
     }
 }
 
+/// PR à lister : ouvertes, fermées (fusionnées ou abandonnées) ou toutes.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum PrFilter {
+    #[default]
+    Open,
+    Closed,
+    All,
+}
+
+impl PrFilter {
+    /// Garde une PR d'état « open », « merged » ou « closed ».
+    pub fn keeps(self, state: &str) -> bool {
+        match self {
+            PrFilter::Open => state == "open",
+            PrFilter::Closed => state != "open",
+            PrFilter::All => true,
+        }
+    }
+}
+
 pub fn supports_pull_requests(provider: ProviderKind) -> bool {
     matches!(
         provider,
@@ -204,13 +225,18 @@ pub async fn pull_requests(
     account: &Account,
     token: &str,
     hosted: &HostedRepo,
+    filter: PrFilter,
 ) -> Result<Vec<PullRequest>, Error> {
-    match hosted.provider {
-        ProviderKind::Github => github::pull_requests(client, account, token, hosted).await,
-        ProviderKind::Azure => azure::pull_requests(client, account, token, hosted).await,
-        ProviderKind::Gitlab => gitlab::pull_requests(client, account, token, hosted).await,
+    let items = match hosted.provider {
+        ProviderKind::Github => github::pull_requests(client, account, token, hosted, filter).await,
+        ProviderKind::Azure => azure::pull_requests(client, account, token, hosted, filter).await,
+        ProviderKind::Gitlab => gitlab::pull_requests(client, account, token, hosted, filter).await,
         other => Err(unsupported(other)),
-    }
+    }?;
+    Ok(items
+        .into_iter()
+        .filter(|pr| filter.keeps(&pr.state))
+        .collect())
 }
 
 /// Avatar demandé : l'adresse d'un auteur et un de ses commits (GitHub retrouve le compte

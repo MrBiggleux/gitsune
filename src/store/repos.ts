@@ -7,6 +7,7 @@ import type {
   DiffTarget,
   FlowConfig,
   LfsInfo,
+  PrFilter,
   PullRequestList,
   RefInfo,
   RepoInfo,
@@ -42,7 +43,11 @@ export interface RepoData {
   selection: Selection;
   detail: CommitDetail | null;
   view: CenterView;
+  /** PR ouvertes (barre latérale, compteur de la barre d'outils, vue des PR). */
   prs: PullRequestList | null;
+  /** Vue des PR : filtre choisi, et PR fermées ou toutes s'il n'est pas « open ». */
+  prFilter: PrFilter;
+  otherPrs: PullRequestList | null;
   prsLoading: boolean;
   flow: FlowConfig | null;
   lfs: LfsInfo | null;
@@ -64,6 +69,8 @@ const empty = (path: string): RepoData => ({
   detail: null,
   view: { kind: 'graph' },
   prs: null,
+  prFilter: 'open',
+  otherPrs: null,
   prsLoading: false,
   flow: null,
   lfs: null,
@@ -79,7 +86,7 @@ interface ReposState {
   loadMore: (path: string) => Promise<void>;
   select: (path: string, selection: Selection) => void;
   setView: (path: string, view: CenterView) => void;
-  loadPullRequests: (path: string, accountId?: string) => Promise<void>;
+  loadPullRequests: (path: string, accountId?: string, filter?: PrFilter) => Promise<void>;
   refreshExtras: (path: string) => Promise<void>;
   patch: (path: string, patch: Partial<RepoData>) => void;
   forget: (path: string) => void;
@@ -213,15 +220,16 @@ export const useRepos = create<ReposState>()((set, get) => {
 
     setView: (path, view) => patch(path, { view }),
 
-    async loadPullRequests(path, accountId) {
+    async loadPullRequests(path, accountId, filter = 'open') {
+      const field = filter === 'open' ? 'prs' : 'otherPrs';
       patch(path, { prsLoading: true });
       try {
-        const prs = await backend.pullRequests(path, accountId);
-        patch(path, { prs, prsLoading: false });
+        const list = await backend.pullRequests(path, accountId, filter);
+        patch(path, { [field]: list, prsLoading: false });
       } catch (error) {
         patch(path, {
           prsLoading: false,
-          prs: {
+          [field]: {
             supported: false,
             hosted: null,
             accountId: null,

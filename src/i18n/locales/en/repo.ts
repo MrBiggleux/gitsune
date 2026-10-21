@@ -299,6 +299,15 @@ export const repo: Messages['repo'] = {
       stepTitle: 'Merge order (1: merge first)',
       on: 'on #{number}',
     },
+    stateFilter: {
+      open: 'Open',
+      closed: 'Closed',
+      all: 'All',
+    },
+    merged: 'Merged',
+    closed: 'Closed',
+    noClosed: 'No closed pull request',
+    noPrs: 'No pull request',
   },
   actions: {
     conflictsToResolve: '{what}: conflicts to resolve',

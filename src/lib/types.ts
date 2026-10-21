@@ -382,6 +382,9 @@ export interface PullRequest {
   updatedAt: UnixTime;
 }
 
+/** PR à lister : ouvertes, fermées (fusionnées ou abandonnées) ou toutes. */
+export type PrFilter = 'open' | 'closed' | 'all';
+
 export interface PullRequestList {
   /** L'hébergeur du remote sait lister ses PR (et un compte y est associé). */
   supported: boolean;

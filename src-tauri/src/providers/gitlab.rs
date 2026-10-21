@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 use super::{
     check_status, net_error, parse_time, text, AvatarRequest, AvatarResult, CheckRun, CheckState,
-    PullRequest, RemoteRepo, ReviewState, Reviewer,
+    PrFilter, PullRequest, RemoteRepo, ReviewState, Reviewer,
 };
 use crate::accounts::{Account, AccountCheck};
 
@@ -105,6 +105,7 @@ pub async fn pull_requests(
     account: &Account,
     token: &str,
     hosted: &HostedRepo,
+    filter: PrFilter,
 ) -> Result<Vec<PullRequest>, Error> {
     let project = format!(
         "{}/projects/{}",
@@ -113,7 +114,13 @@ pub async fn pull_requests(
     );
     let list = get(
         client,
-        &format!("{project}/merge_requests?state=opened&per_page=50&order_by=updated_at"),
+        &format!(
+            "{project}/merge_requests?state={}&per_page=50&order_by=updated_at",
+            match filter {
+                PrFilter::Open => "opened",
+                _ => "all",
+            }
+        ),
         token,
     )
     .await?;
@@ -206,7 +213,12 @@ pub async fn pull_requests(
                 target_branch: text(&mr["target_branch"]).unwrap_or_default(),
                 url: text(&mr["web_url"]).unwrap_or_default(),
                 draft: mr["draft"].as_bool().unwrap_or(false),
-                state: "open".into(),
+                state: match mr["state"].as_str() {
+                    Some("merged") => "merged",
+                    Some("closed") | Some("locked") => "closed",
+                    _ => "open",
+                }
+                .into(),
                 review,
                 reviewers,
                 checks,

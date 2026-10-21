@@ -326,6 +326,15 @@ export const repo: Messages['repo'] = {
       stepTitle: 'Redosled merge-a (1: merge-uje se prvi)',
       on: 'na #{number}',
     },
+    stateFilter: {
+      open: 'Otvoreni',
+      closed: 'Zatvoreni',
+      all: 'Svi',
+    },
+    merged: 'Merge-ovan',
+    closed: 'Zatvoren',
+    noClosed: 'Nema zatvorenih pull requestova',
+    noPrs: 'Nema pull requestova',
   },
   actions: {
     conflictsToResolve: '{what}: konflikti za razrešavanje',

@@ -1626,3 +1626,13 @@
   padding: 0;
   justify-content: center;
 }
+.pr-state.merged {
+  color: var(--lane-3);
+}
+.pr-state.closed {
+  color: var(--error);
+}
+.badge.merged {
+  background: color-mix(in srgb, var(--lane-3) 18%, transparent);
+  color: var(--lane-3);
+}

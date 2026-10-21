@@ -9,6 +9,7 @@
  */
 import type {
   Account,
+  PullRequest,
   AppError,
   ChangeStatus,
   CommitDetail,
@@ -85,6 +86,40 @@ const WORKSPACE_EXTRA = [
   'travail/interne/outils-ci',
   'experiences/rust-playground',
 ];
+
+/**
+ * PR fermées de la démo : des PR plus anciennes, fusionnées pour la plupart, quelques-unes
+ * abandonnées, dérivées des PR ouvertes (mêmes auteurs et vérifications).
+ */
+function closedFrom(open: PullRequest[]): PullRequest[] {
+  const titles = [
+    'feat(graphe): virtualisation des lignes',
+    'fix(diff): numéros de lignes en côte à côte',
+    'feat(onglets): groupes à la Chromium',
+    'chore: essai d’un autre moteur de rendu',
+    'feat(accueil): carte d’activité',
+    'fix(push): message en cas de refus',
+  ];
+  const day = 86_400;
+  return titles.map((title, i) => {
+    const model = open[i % Math.max(1, open.length)];
+    const number = 30 - i * 3;
+    const merged = i !== 3 && i !== 5;
+    return {
+      ...model,
+      id: `closed-${number}`,
+      number,
+      title,
+      url: model ? model.url.replace(/\d+$/, String(number)) : '',
+      sourceBranch: `feature/ancienne-${number}`,
+      state: merged ? 'merged' : 'closed',
+      draft: false,
+      review: merged ? 'approved' : 'none',
+      createdAt: model.createdAt - (i + 3) * 9 * day,
+      updatedAt: model.updatedAt - (i + 2) * 6 * day,
+    } as PullRequest;
+  });
+}
 
 /* ── État ──────────────────────────────────────────────────────────────────── */
 
@@ -1358,7 +1393,7 @@ export const demoBackend: Backend = {
     if (!account.hasToken) fail('missingToken', account.label);
     return copy(remoteReposFor(account));
   },
-  async pullRequests(path, accountId) {
+  async pullRequests(path, accountId, filter = 'open') {
     await sleep(300 + Math.floor(runtimeRng() * 400));
     const repo = repoAt(path);
     const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
@@ -1381,10 +1416,12 @@ export const demoBackend: Backend = {
     const account = accountFor(hosted.host, accountId);
     // Sans compte pour cet hôte : l'interface propose d'en ajouter un.
     if (!account) return none(null);
-    const items =
+    const open =
       repo.path.endsWith('/gitsune') || repo.path.endsWith('/notylus-web')
         ? pullRequestsFor(hosted)
         : [];
+    const closed = closedFrom(open);
+    const items = filter === 'open' ? open : filter === 'closed' ? closed : [...open, ...closed];
     return copy({ supported: true, hosted, accountId: account.id, items, error: null });
   },
   async sshKeys() {

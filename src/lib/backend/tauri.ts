@@ -107,7 +107,8 @@ export const tauriBackend: Backend = {
   deleteAccount: (id) => call<void>('delete_account')({ id }),
   checkAccount: (id) => call<never>('check_account')({ id }),
   remoteRepos: (accountId) => call<never>('remote_repos')({ accountId }),
-  pullRequests: (path, accountId) => call<never>('pull_requests')({ path, accountId }),
+  pullRequests: (path, accountId, filter = 'open') =>
+    call<never>('pull_requests')({ path, accountId, filter }),
   sshKeys: () => call<never>('ssh_keys')(),
   generateSshKey: (name, comment, passphrase) =>
     call<never>('generate_ssh_key')({ name, comment, passphrase }),

@@ -9,6 +9,8 @@ import {
   CornerDownRight,
   ExternalLink,
   GitPullRequest,
+  GitMerge,
+  GitPullRequestClosed,
   GitPullRequestDraft,
   Layers,
   MessageSquare,
@@ -23,14 +25,14 @@ import { git, repoAccount } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { formatTime } from '../../lib/format';
 import { groupStacks, stackSummary, type StackEntry } from '../../lib/prStacks';
-import type { CheckRun, CheckState, PullRequest, ReviewState } from '../../lib/types';
+import type { CheckRun, CheckState, PrFilter, PullRequest, ReviewState } from '../../lib/types';
 import { accountsFor, providerName, useAccounts } from '../../store/accounts';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { useUi } from '../../store/ui';
 import { openMenu } from '../Menu';
-import { Avatar, Empty, Spinner } from '../ui';
+import { Avatar, Empty, Segmented, Spinner } from '../ui';
 
 const REVIEW: Record<ReviewState, { key: MessageKey; tone: string }> = {
   approved: { key: 'repo.prs.review.approved', tone: 'ok' },
@@ -78,7 +80,8 @@ export function PullRequests({ path }: { path: string }) {
   const setRepoAccount = useAccounts((s) => s.setRepoAccount);
   const chosen = useAccounts((s) => s.repoAccounts[path]);
   const [filter, setFilter] = useState('');
-  const prs = repo?.prs;
+  const stateFilter = repo?.prFilter ?? 'open';
+  const prs = stateFilter === 'open' ? repo?.prs : repo?.otherPrs;
   const loading = repo?.prsLoading;
 
   const hosted =
@@ -89,12 +92,18 @@ export function PullRequests({ path }: { path: string }) {
   const accountId = repoAccount(path);
 
   useEffect(() => {
-    if (!prs && !loading) void useRepos.getState().loadPullRequests(path, accountId);
-  }, [path, prs, loading, accountId]);
+    if (!prs && !loading) void useRepos.getState().loadPullRequests(path, accountId, stateFilter);
+  }, [path, prs, loading, accountId, stateFilter]);
 
   // Astuce React : deux `useMemo` en chaîne ; le regroupement ne dépend pas du filtre, il
-  // n'est recalculé que quand la liste des PR change.
-  const groups = useMemo(() => groupStacks(prs?.items ?? []), [prs]);
+  // n'est recalculé que quand la liste des PR change. Les piles ne concernent que les PR
+  // ouvertes : les fermées restent à plat.
+  const groups = useMemo(() => {
+    const items = prs?.items ?? [];
+    const open = items.filter((p) => p.state === 'open');
+    const done = items.filter((p) => p.state !== 'open');
+    return [...groupStacks(open), ...done.map((pr) => ({ kind: 'single' as const, pr }))];
+  }, [prs]);
   const query = filter.trim().toLowerCase();
   const visible = useMemo(
     () =>
@@ -106,7 +115,11 @@ export function PullRequests({ path }: { path: string }) {
     [groups, query],
   );
 
-  const reload = () => void useRepos.getState().loadPullRequests(path, repoAccount(path));
+  const reload = () =>
+    void useRepos.getState().loadPullRequests(path, repoAccount(path), stateFilter);
+  // Changer de filtre vide la liste des PR fermées : l'effet ci-dessus la recharge.
+  const changeState = (next: PrFilter) =>
+    useRepos.getState().patch(path, { prFilter: next, otherPrs: null });
 
   return (
     <div className="prs">
@@ -133,7 +146,7 @@ export function PullRequests({ path }: { path: string }) {
             value={chosen ?? candidates[0].id}
             onChange={(e) => {
               setRepoAccount(path, e.target.value);
-              void useRepos.getState().loadPullRequests(path, e.target.value);
+              void useRepos.getState().loadPullRequests(path, e.target.value, stateFilter);
             }}
           >
             {candidates.map((a) => (
@@ -143,6 +156,14 @@ export function PullRequests({ path }: { path: string }) {
             ))}
           </select>
         )}
+        <Segmented<PrFilter>
+          value={stateFilter}
+          onChange={changeState}
+          options={(['open', 'closed', 'all'] as const).map((value) => ({
+            value,
+            label: t(`repo.prs.stateFilter.${value}`),
+          }))}
+        />
         <input
           className="input prs-filter"
           placeholder={t('repo.prs.filter')}
@@ -194,7 +215,15 @@ export function PullRequests({ path }: { path: string }) {
         ) : !visible.length ? (
           <Empty
             icon={<GitPullRequest size={40} />}
-            title={t(filter ? 'repo.prs.noMatch' : 'repo.prs.noOpen')}
+            title={t(
+              filter
+                ? 'repo.prs.noMatch'
+                : stateFilter === 'open'
+                  ? 'repo.prs.noOpen'
+                  : stateFilter === 'closed'
+                    ? 'repo.prs.noClosed'
+                    : 'repo.prs.noPrs',
+            )}
           />
         ) : (
           <motion.div
@@ -364,14 +393,28 @@ function PrCard({
       }}
     >
       <div className="pr-main">
-        <span className={`pr-state ${pr.draft ? 'draft' : 'open'}`}>
-          {pr.draft ? <GitPullRequestDraft size={18} /> : <GitPullRequest size={18} />}
+        <span
+          className={`pr-state ${pr.state !== 'open' ? pr.state : pr.draft ? 'draft' : 'open'}`}
+        >
+          {pr.state === 'merged' ? (
+            <GitMerge size={18} />
+          ) : pr.state === 'closed' ? (
+            <GitPullRequestClosed size={18} />
+          ) : pr.draft ? (
+            <GitPullRequestDraft size={18} />
+          ) : (
+            <GitPullRequest size={18} />
+          )}
         </span>
         <div className="pr-text">
           <div className="pr-title">
             <span>{pr.title}</span>
             <span className="faint">#{pr.number}</span>
-            {pr.draft && <span className="badge">{t('repo.prs.draft')}</span>}
+            {pr.draft && pr.state === 'open' && (
+              <span className="badge">{t('repo.prs.draft')}</span>
+            )}
+            {pr.state === 'merged' && <span className="badge merged">{t('repo.prs.merged')}</span>}
+            {pr.state === 'closed' && <span className="badge error">{t('repo.prs.closed')}</span>}
           </div>
           <div className="pr-meta">
             <Avatar name={pr.author} url={pr.authorAvatar} size={16} />

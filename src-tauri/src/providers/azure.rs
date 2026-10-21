@@ -6,8 +6,8 @@ use gitsune_core::{bail, err, Error};
 use serde_json::Value;
 
 use super::{
-    check_status, net_error, parse_time, text, CheckRun, CheckState, PullRequest, RemoteRepo,
-    ReviewState, Reviewer,
+    check_status, net_error, parse_time, text, CheckRun, CheckState, PrFilter, PullRequest,
+    RemoteRepo, ReviewState, Reviewer,
 };
 use crate::accounts::{Account, AccountCheck};
 
@@ -205,6 +205,7 @@ pub async fn pull_requests(
     _account: &Account,
     token: &str,
     hosted: &HostedRepo,
+    filter: PrFilter,
 ) -> Result<Vec<PullRequest>, Error> {
     let project = hosted
         .project
@@ -218,7 +219,13 @@ pub async fn pull_requests(
     );
     let data = get(
         client,
-        &format!("{repo_api}/pullrequests?searchCriteria.status=active&$top=50&{API}"),
+        &format!(
+            "{repo_api}/pullrequests?searchCriteria.status={}&$top=50&{API}",
+            match filter {
+                PrFilter::Open => "active",
+                _ => "all",
+            }
+        ),
         token,
     )
     .await?;
@@ -257,7 +264,12 @@ pub async fn pull_requests(
                     .to_string(),
                 url: format!("{}/pullrequest/{number}", hosted.web_url),
                 draft: pr["isDraft"].as_bool().unwrap_or(false),
-                state: "open".into(),
+                state: match pr["status"].as_str() {
+                    Some("completed") => "merged",
+                    Some("abandoned") => "closed",
+                    _ => "open",
+                }
+                .into(),
                 review: decision(&reviewers_raw),
                 reviewers: reviewers_raw
                     .iter()
