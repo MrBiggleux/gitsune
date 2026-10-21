@@ -10,6 +10,7 @@ pub mod conflicts;
 pub mod diff;
 pub mod flow;
 pub mod gitignore;
+pub mod history;
 pub mod hooks;
 pub mod hosted;
 pub mod identity;

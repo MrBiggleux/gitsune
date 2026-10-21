@@ -1627,3 +1627,80 @@ fn dossier_de_confiance() {
     }
     assert_eq!(values, vec!["/srv/depot", "/srv/autre"]);
 }
+
+#[test]
+fn branches_suivies_lues_d_un_instantane() {
+    let r = Repo::new();
+    let first = r.commit("a.txt", "1", "un");
+    r.commit("a.txt", "2", "deux");
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let head = repo.head().unwrap().name().unwrap().to_string();
+    // Remote au refspec inhabituel, branche suivie absente, branche locale suivie (« . »).
+    repo.remote_with_fetch(
+        "amont",
+        "https://exemple.fr/x.git",
+        "+refs/heads/*:refs/remotes/miroir/*",
+    )
+    .unwrap();
+    repo.reference("refs/remotes/miroir/dev", first.parse().unwrap(), true, "")
+        .unwrap();
+    repo.branch(
+        "locale",
+        &repo.head().unwrap().peel_to_commit().unwrap(),
+        false,
+    )
+    .unwrap();
+    let mut config = repo.config().unwrap();
+    let short = head.trim_start_matches("refs/heads/");
+    config
+        .set_str(&format!("branch.{short}.remote"), "amont")
+        .unwrap();
+    config
+        .set_str(&format!("branch.{short}.merge"), "refs/heads/dev")
+        .unwrap();
+    config.set_str("branch.locale.remote", ".").unwrap();
+    config.set_str("branch.locale.merge", &head).unwrap();
+    for name in [head.as_str(), "refs/heads/locale"] {
+        let expected = repo.branch_upstream_name(name).unwrap();
+        let mut upstreams = repo::Upstreams::new(&repo);
+        let (upstream, ahead, behind) = upstreams.of(name).unwrap();
+        assert_eq!(
+            upstream,
+            expected
+                .as_str()
+                .unwrap()
+                .trim_start_matches("refs/remotes/")
+        );
+        if name == head {
+            assert_eq!((upstream.as_str(), ahead, behind), ("miroir/dev", 1, 0));
+        }
+    }
+    // La liste des références passe par le même instantané.
+    let refs = repo::refs(r.p()).unwrap();
+    assert!(refs.iter().any(|x| x.shorthand == "miroir/dev"));
+}
+
+#[test]
+fn historique_en_cache_suit_les_references() {
+    let r = Repo::new();
+    r.commit("a.txt", "1", "un");
+    assert_eq!(all_log(r.p()).len(), 1);
+    // Même empreinte : l'ordre gardé ; nouvelle référence : l'historique est relu.
+    assert_eq!(all_log(r.p()).len(), 1);
+    r.commit("a.txt", "2", "deux");
+    let log = all_log(r.p());
+    assert_eq!(log.len(), 2);
+    assert_eq!(log[0].summary, "deux");
+    let page = repo::log(
+        r.p(),
+        &LogOptions {
+            skip: 1,
+            limit: 1,
+            include_stashes: true,
+            branch: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(page.commits[0].summary, "un");
+    assert!(!page.has_more);
+}

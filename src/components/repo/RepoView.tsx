@@ -8,7 +8,7 @@ import {
   PanelRightOpen,
   ShieldCheck,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useWidth } from '../../hooks/useWidth';
 import { useT } from '../../i18n';
 import { git, repoAccount } from '../../lib/actions';
@@ -52,6 +52,8 @@ export function RepoView({ path }: { path: string }) {
   const autoFetch = useSettings((s) => s.autoFetchMinutes);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // Fonction stable : la barre latérale (memo) ne se re-rend pas à chaque sélection.
+  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
   // Panneaux redimensionnables. Le panneau de droite s'élargit librement : la barre des
   // branches lui cède la place (elle rétrécit jusqu'à sa largeur minimale, sans perdre la
   // largeur choisie), puis passe en superposition ; les détails y passent en dernier.
@@ -241,7 +243,7 @@ export function RepoView({ path }: { path: string }) {
       <CommitGraph path={path} />
     );
 
-  const sidebar = <Sidebar path={path} onNavigate={() => narrowSidebar && setSidebarOpen(false)} />;
+  const sidebar = <Sidebar path={path} onNavigate={narrowSidebar ? closeSidebar : undefined} />;
   const details = <DetailsPanel path={path} />;
 
   return (

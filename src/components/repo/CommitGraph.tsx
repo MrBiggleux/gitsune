@@ -181,10 +181,15 @@ export function CommitGraph({ path }: { path: string }) {
 
   // La sélection change ailleurs (branche cliquée à gauche) : on l'amène dans la vue.
   const selection = repo?.selection;
-  const selectedIndex = rows.findIndex((r) =>
-    selection?.kind === 'wip'
-      ? r.commit === null
-      : selection?.kind === 'commit' && r.commit?.id === selection.id,
+  // Recherche linéaire mémorisée : le graphe se re-rend à chaque pas de défilement.
+  const selectedIndex = useMemo(
+    () =>
+      rows.findIndex((r) =>
+        selection?.kind === 'wip'
+          ? r.commit === null
+          : selection?.kind === 'commit' && r.commit?.id === selection.id,
+      ),
+    [rows, selection],
   );
   useEffect(() => {
     if (selectedIndex >= 0) virtualizer.scrollToIndex(selectedIndex, { align: 'auto' });
@@ -310,7 +315,6 @@ export function CommitGraph({ path }: { path: string }) {
                 dimmed={!!matches && (!id || !matches.has(id))}
                 relative={relative}
                 path={path}
-                onSelect={() => select(row)}
               />
             );
           })}
@@ -333,7 +337,6 @@ const CommitRow = memo(function CommitRow({
   dimmed,
   relative,
   path,
-  onSelect,
 }: {
   top: number;
   row: Row;
@@ -346,13 +349,16 @@ const CommitRow = memo(function CommitRow({
   dimmed: boolean;
   relative: boolean;
   path: string;
-  onSelect: () => void;
 }) {
   // Astuce React : un hook dans un composant `memo` l'abonne quand même à la langue.
   const t = useT();
   const avatar = useAvatarUrl(row.commit?.author.email, 48);
   const markFailed = useAvatars((s) => s.markFailed);
   const commit = row.commit;
+  // Pas de fonction passée en propriété : une nouvelle fonction à chaque rendu du graphe
+  // annulerait `memo` (toutes les lignes visibles se re-rendraient à chaque défilement).
+  const onSelect = () =>
+    useRepos.getState().select(path, commit ? { kind: 'commit', id: commit.id } : { kind: 'wip' });
   const kind: NodeKind = !commit
     ? 'wip'
     : stash

@@ -25,7 +25,8 @@ import {
   Shapes,
   type LucideIcon,
 } from 'lucide-react';
-import { memo, useMemo, useState, type ReactNode } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { memo, useCallback, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { fileIcon, type FileIconKind } from '../../lib/fileIcons';
 import { buildFileTree, visibleRows, type DirNode, type TreeNode } from '../../lib/fileTree';
@@ -147,20 +148,106 @@ export const FileList = memo(function FileList(props: FileListProps) {
 
 function FlatList({ files, selected, onOpen, onContextMenu, actions }: FileListProps) {
   return (
-    <div className="file-list" role="list">
-      {files.map((file) => (
-        <FileRow
-          key={file.path}
-          file={file}
-          name={splitPath(file.path).file}
-          dir={splitPath(file.path).dir}
-          depth={-1}
-          selected={selected === file.path}
-          onOpen={onOpen}
-          onContextMenu={onContextMenu}
-          actions={actions}
-        />
-      ))}
+    <Rows
+      className="file-list"
+      role="list"
+      count={files.length}
+      render={(index, style) => {
+        const file = files[index];
+        const { file: name, dir } = splitPath(file.path);
+        return (
+          <FileRow
+            key={file.path}
+            file={file}
+            name={name}
+            dir={dir}
+            depth={-1}
+            style={style}
+            selected={selected === file.path}
+            onOpen={onOpen}
+            onContextMenu={onContextMenu}
+            actions={actions}
+          />
+        );
+      }}
+    />
+  );
+}
+
+/** Hauteur d'une ligne de fichier (`.file-row`). */
+const ROW_HEIGHT = 28;
+/** Au-delà, seules les lignes visibles sont rendues (des milliers de fichiers modifiés). */
+const VIRTUAL_FROM = 120;
+
+interface RowsProps {
+  className: string;
+  role: string;
+  count: number;
+  /** Ligne `index` ; `style` la place dans la liste virtualisée (sinon `undefined`). */
+  render: (index: number, style?: CSSProperties) => ReactNode;
+}
+
+/** Lignes d'une liste de fichiers : toutes, ou seulement les visibles si elles sont nombreuses. */
+function Rows(props: RowsProps) {
+  if (props.count < VIRTUAL_FROM) {
+    return (
+      <div className={props.className} role={props.role}>
+        {Array.from({ length: props.count }, (_, i) => props.render(i))}
+      </div>
+    );
+  }
+  return <VirtualRows {...props} />;
+}
+
+/** Premier ancêtre qui défile verticalement (la liste n'a pas sa propre barre). */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY === 'auto' || overflowY === 'scroll') return node;
+  }
+  return null;
+}
+
+/**
+ * Liste virtualisée dans le conteneur qui défile autour d'elle. Astuce React : une « ref
+ * fonction » (callback ref) est appelée quand l'élément apparaît ; elle peut mettre à jour
+ * l'état, contrairement à un effet qui provoquerait un second rendu en cascade.
+ */
+function VirtualRows({ className, role, count, render }: RowsProps) {
+  const [host, setHost] = useState<{ scroller: HTMLElement | null; offset: number }>({
+    scroller: null,
+    offset: 0,
+  });
+  const attach = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const scroller = scrollParent(el);
+    const offset = scroller
+      ? el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+      : 0;
+    setHost((h) => (h.scroller === scroller && h.offset === offset ? h : { scroller, offset }));
+  }, []);
+  const virtualizer = useVirtualizer({
+    count,
+    getScrollElement: () => host.scroller,
+    estimateSize: () => ROW_HEIGHT,
+    scrollMargin: host.offset,
+    overscan: 10,
+  });
+  return (
+    <div
+      ref={attach}
+      className={className}
+      role={role}
+      style={{ height: virtualizer.getTotalSize(), position: 'relative' }}
+    >
+      {virtualizer.getVirtualItems().map((item) =>
+        render(item.index, {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          transform: `translateY(${item.start - host.offset}px)`,
+        }),
+      )}
     </div>
   );
 }
@@ -191,15 +278,19 @@ function FileTree({
   };
 
   return (
-    <div className="file-list tree" role="tree">
-      {rows.map(({ node, depth }) =>
-        node.kind === 'dir' ? (
+    <Rows
+      className="file-list tree"
+      role="tree"
+      count={rows.length}
+      render={(index, style) => {
+        const { node, depth } = rows[index];
+        return node.kind === 'dir' ? (
           <div
             key={`d:${node.path}`}
             role="treeitem"
             aria-expanded={!collapsed.has(node.path)}
             className="file-row dir"
-            style={{ paddingLeft: 8 + depth * 14 }}
+            style={{ ...style, paddingLeft: 8 + depth * 14 }}
             onClick={() => toggle(node.path)}
             onContextMenu={onDirContextMenu && ((e) => onDirContextMenu(e, node, controls))}
             title={node.path}
@@ -230,14 +321,15 @@ function FileTree({
             file={node.file}
             name={node.name}
             depth={depth}
+            style={style}
             selected={selected === node.file.path}
             onOpen={onOpen}
             onContextMenu={onContextMenu}
             actions={actions}
           />
-        ),
-      )}
-    </div>
+        );
+      }}
+    />
   );
 }
 
@@ -259,6 +351,7 @@ function FileRow({
   name,
   dir,
   depth,
+  style,
   selected,
   onOpen,
   onContextMenu,
@@ -269,6 +362,7 @@ function FileRow({
   dir?: string;
   /** Profondeur dans l'arbre (-1 : liste à plat). */
   depth: number;
+  style?: CSSProperties;
   selected: boolean;
   onOpen: (file: FileChange) => void;
   onContextMenu?: (e: React.MouseEvent, file: FileChange) => void;
@@ -280,7 +374,7 @@ function FileRow({
     <div
       role={depth < 0 ? 'listitem' : 'treeitem'}
       className={`file-row${selected ? ' selected' : ''}`}
-      style={depth >= 0 ? { paddingLeft: 8 + depth * 14 + 15 } : undefined}
+      style={depth >= 0 ? { ...style, paddingLeft: 8 + depth * 14 + 15 } : style}
       onClick={() => onOpen(file)}
       onContextMenu={onContextMenu && ((e) => onContextMenu(e, file))}
       title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}

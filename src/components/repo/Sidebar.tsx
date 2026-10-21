@@ -17,14 +17,15 @@ import {
   Tag,
   Trash2,
 } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { groupStacks } from '../../lib/prStacks';
 import { sortTags, type TagSort } from '../../lib/refSort';
 import type { RefInfo, StashInfo } from '../../lib/types';
 import { useIssues, useRepoIssues } from '../../store/issues';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepos } from '../../store/repos';
+import { useShallow } from 'zustand/react/shallow';
 import { issueMenu } from './issueTools';
 import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
@@ -66,9 +67,22 @@ function buildTree(refs: RefInfo[], strip = 0): TreeNode[] {
 }
 
 /** Panneau gauche : branches locales, remotes, tags, remises, pull requests. */
-export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () => void }) {
+export const Sidebar = memo(function Sidebar({
+  path,
+  onNavigate,
+}: {
+  path: string;
+  onNavigate?: () => void;
+}) {
   const t = useT();
-  const repo = useRepo(path);
+  // Astuce React : `useShallow` compare champ par champ ; la barre latérale ne se re-rend
+  // pas quand seuls la sélection ou le détail du commit changent.
+  const repo = useRepos(
+    useShallow((s) => {
+      const r = s.repos[path];
+      return r ? { info: r.info, refs: r.refs, prs: r.prs, stashes: r.stashes } : undefined;
+    }),
+  );
   const [filter, setFilter] = useState('');
   const prGroups = useMemo(() => groupStacks(repo?.prs?.items ?? []), [repo?.prs]);
   const openIssues = useRepoIssues(path).open;
@@ -286,7 +300,7 @@ export function Sidebar({ path, onNavigate }: { path: string; onNavigate?: () =>
       </div>
     </div>
   );
-}
+});
 
 /** Modes de tri des tags, dans l'ordre du menu. */
 const TAG_SORTS: TagSort[] = ['version', 'name-asc', 'name-desc', 'date'];

@@ -121,27 +121,71 @@ async function logInScope(
 
 // Dernier rechargement lancé par dépôt : une réponse plus ancienne est ignorée.
 const generations = new Map<string, number>();
+// Clé de l'historique affiché par dépôt (voir `historyKey`).
+const logKeys = new Map<string, string>();
+
+/** Ce qui détermine l'historique : références, HEAD, remises, portée du graphe. */
+function historyKey(
+  info: RepoInfo,
+  refs: RefInfo[],
+  stashes: StashInfo[],
+  includeStashes: boolean,
+  path: string,
+) {
+  return JSON.stringify([
+    info.head.commit,
+    refs.map((r) => `${r.name} ${r.target}`),
+    includeStashes ? stashes.map((s) => s.id) : null,
+    scopeOf(path),
+  ]);
+}
+
+/** Garde l'ancien objet s'il est identique au nouveau (comparaison de valeur). */
+function same<T>(previous: T | null, next: T): T {
+  return previous !== null && JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
+}
 
 export const useRepos = create<ReposState>()((set, get) => {
   const patch = (path: string, p: Partial<RepoData> | ((r: RepoData) => Partial<RepoData>)) =>
     set((s) => {
       const repo = s.repos[path];
       if (!repo) return s;
-      return {
-        repos: { ...s.repos, [path]: { ...repo, ...(typeof p === 'function' ? p(repo) : p) } },
-      };
+      const changes = typeof p === 'function' ? p(repo) : p;
+      // Rien de neuf (rechargement sans changement) : même état, aucun rendu.
+      const keys = Object.keys(changes) as (keyof RepoData)[];
+      if (keys.every((k) => Object.is(repo[k], changes[k]))) return s;
+      return { repos: { ...s.repos, [path]: { ...repo, ...changes } } };
     });
 
-  async function fetchAll(path: string, limit: number) {
+  /**
+   * État du dépôt. Au rechargement, l'historique n'est relu que si ce qui le détermine a
+   * changé (références, HEAD, remises, portée) : une sauvegarde de fichier ne relit pas des
+   * dizaines de milliers de commits.
+   */
+  async function fetchAll(path: string, limit: number, reuse: RepoData | null) {
     const includeStashes = useSettings.getState().showStashesInGraph;
-    const [info, refs, page, stashes, status] = await Promise.all([
+    const log = () => logInScope(path, { skip: 0, limit, includeStashes });
+    if (!reuse?.commits.length) {
+      const [info, refs, page, stashes, status] = await Promise.all([
+        backend.openRepo(path),
+        backend.refs(path),
+        log(),
+        backend.stashes(path),
+        backend.status(path),
+      ]);
+      const key = historyKey(info, refs, stashes, includeStashes, path);
+      return { info, refs, page, stashes, status, key, reused: false };
+    }
+    const [info, refs, stashes, status] = await Promise.all([
       backend.openRepo(path),
       backend.refs(path),
-      logInScope(path, { skip: 0, limit, includeStashes }),
       backend.stashes(path),
       backend.status(path),
     ]);
-    return { info, refs, page, stashes, status };
+    const key = historyKey(info, refs, stashes, includeStashes, path);
+    const reused = logKeys.get(path) === key;
+    const page = reused ? { commits: reuse.commits, hasMore: reuse.hasMore } : await log();
+    return { info, refs, page, stashes, status, key, reused };
   }
 
   async function reload(path: string, first: boolean) {
@@ -150,9 +194,20 @@ export const useRepos = create<ReposState>()((set, get) => {
     const current = get().repos[path];
     const limit = Math.max(PAGE_SIZE, current?.commits.length ?? 0);
     try {
-      const { info, refs, page, stashes, status } = await fetchAll(path, limit);
+      const fetched = await fetchAll(path, limit, first ? null : (current ?? null));
       if (generations.get(path) !== generation) return;
+      // Clé de l'historique affiché, posée seulement quand il l'est vraiment.
+      logKeys.set(path, fetched.key);
       patch(path, (repo) => {
+        // Historique gardé : celui de l'état (une page a pu s'y ajouter entre-temps).
+        const page = fetched.reused
+          ? { commits: repo.commits, hasMore: repo.hasMore }
+          : fetched.page;
+        // Données inchangées : mêmes objets, pour que les composants ne se re-rendent pas.
+        const info = same(repo.info, fetched.info);
+        const refs = same(repo.refs, fetched.refs);
+        const stashes = same(repo.stashes, fetched.stashes);
+        const status = same(repo.status, fetched.status);
         // Sélection : on garde le commit s'il existe encore, sinon les changements en cours
         // (s'il y en a) ou HEAD.
         let selection = repo.selection;
@@ -288,6 +343,7 @@ export const useRepos = create<ReposState>()((set, get) => {
 
     forget(path) {
       generations.delete(path);
+      logKeys.delete(path);
       set((s) => {
         const repos = { ...s.repos };
         delete repos[path];

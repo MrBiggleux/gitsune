@@ -37,6 +37,10 @@
   en panneau superposé ; sous 820 px, les détails aussi. Barre d'outils et graphe s'adaptent par
   requêtes de conteneur CSS.
 - **Thèmes** : variables CSS par palette (`data-palette`) et famille (`data-kind`) sur `<html>`.
+- **Rechargements** (`store/repos.ts`) : après un changement de fichier, l'historique n'est relu
+  que si les références, HEAD, les remises ou la portée du graphe ont changé ; les données
+  identiques gardent le même objet, pour que les composants ne se re-rendent pas. Les longues
+  listes (graphe, fichiers modifiés) sont virtualisées.
 
 ## Moteur
 
@@ -48,6 +52,11 @@
 - **Git LFS** n'est pas géré par libgit2 : les installateurs embarquent une distribution Git
   portable (`npm run git:bundle`, dugite-native, avec git-lfs) utilisée uniquement pour LFS ; à
   défaut, le Git installé sur le système.
+- **Caches en mémoire** (`history.rs`, `repo_stats.rs`) : l'ordre topologique de l'historique
+  (gardé tant que les références ne bougent pas : une page ne lit plus que ses commits), les
+  écarts en avance / en retard par paire de commits, et les lignes comptées par commit pour les
+  statistiques (calculées sur plusieurs fils). Un commit ne change jamais : ces résultats restent
+  justes.
 - **Hébergeurs** : appels REST / GraphQL depuis Rust (reqwest) pour lister les dépôts d'un compte,
   les pull requests, leurs relectures et leurs vérifications, ainsi que les issues et les
   tableaux (`providers/issues.rs` : types communs et aiguillage selon l'hébergeur).

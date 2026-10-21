@@ -7,6 +7,7 @@
 //! fusionnés).
 
 use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use chrono::{Datelike, FixedOffset, TimeZone, Timelike};
@@ -54,6 +55,128 @@ fn extension(path: &str) -> String {
     }
 }
 
+/// Lignes ajoutées / supprimées d'un fichier dans un commit.
+struct FileLines {
+    path: String,
+    additions: u64,
+    deletions: u64,
+}
+
+/// Lignes déjà comptées par commit (un commit ne change jamais) : changer de période ou
+/// rouvrir les statistiques ne refait pas les diffs.
+static LINES: Mutex<Option<HashMap<Oid, Arc<Vec<FileLines>>>>> = Mutex::new(None);
+/// Commits gardés au plus dans ce cache (il repart de zéro au-delà).
+const LINES_CAPACITY: usize = 50_000;
+
+/// Lignes de chaque commit (dans l'ordre de `ids`) : depuis le cache, sinon par des diffs
+/// répartis sur plusieurs fils (chacun avec son propre `Repository`, qui n'est pas partageable).
+fn commit_lines(repo: &Repository, ids: &[Oid]) -> Vec<Arc<Vec<FileLines>>> {
+    let cached: Vec<Option<Arc<Vec<FileLines>>>> = match LINES.lock() {
+        Ok(cache) => ids
+            .iter()
+            .map(|id| cache.as_ref().and_then(|c| c.get(id).cloned()))
+            .collect(),
+        Err(_) => vec![None; ids.len()],
+    };
+    let missing: Vec<Oid> = ids
+        .iter()
+        .zip(&cached)
+        .filter(|(_, c)| c.is_none())
+        .map(|(id, _)| *id)
+        .collect();
+    let mut computed: HashMap<Oid, Arc<Vec<FileLines>>> = HashMap::new();
+    if !missing.is_empty() {
+        let threads = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1)
+            .clamp(1, 8)
+            .min(missing.len().div_ceil(50).max(1));
+        let chunk = missing.len().div_ceil(threads);
+        let git_dir = repo.path().to_path_buf();
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = missing
+                .chunks(chunk)
+                .map(|ids| {
+                    let git_dir = git_dir.clone();
+                    scope.spawn(move || {
+                        let Ok(repo) = Repository::open(&git_dir) else {
+                            return Vec::new();
+                        };
+                        ids.iter()
+                            .map(|id| (*id, Arc::new(lines_of(&repo, *id))))
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            for handle in handles {
+                computed.extend(handle.join().unwrap_or_default());
+            }
+        });
+        if let Ok(mut cache) = LINES.lock() {
+            let map = cache.get_or_insert_with(Default::default);
+            if map.len() + computed.len() > LINES_CAPACITY {
+                map.clear();
+            }
+            map.extend(computed.iter().map(|(id, lines)| (*id, lines.clone())));
+        }
+    }
+    ids.iter()
+        .zip(cached)
+        .map(|(id, cached)| {
+            cached
+                .or_else(|| computed.get(id).cloned())
+                .unwrap_or_default()
+        })
+        .collect()
+}
+
+/// Lignes d'un commit par rapport à son premier parent (`MAX_FILES_PER_COMMIT` fichiers).
+fn lines_of(repo: &Repository, id: Oid) -> Vec<FileLines> {
+    let mut out = Vec::new();
+    let Ok(commit) = repo.find_commit(id) else {
+        return out;
+    };
+    let mut diff_options = DiffOptions::new();
+    diff_options.context_lines(0).ignore_submodules(true);
+    let tree = commit.tree().ok();
+    let parent = commit.parent(0).ok().and_then(|p| p.tree().ok());
+    let Ok(diff) = repo.diff_tree_to_tree(parent.as_ref(), tree.as_ref(), Some(&mut diff_options))
+    else {
+        return out;
+    };
+    let count = diff.deltas().len();
+    for idx in 0..count.min(MAX_FILES_PER_COMMIT) {
+        let Some(delta) = diff.get_delta(idx) else {
+            continue;
+        };
+        let Some(path) = delta
+            .new_file()
+            .path()
+            .or_else(|| delta.old_file().path())
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+        else {
+            continue;
+        };
+        let (additions, deletions) = if delta.new_file().is_binary() || delta.old_file().is_binary()
+        {
+            (0, 0)
+        } else {
+            Patch::from_diff(&diff, idx)
+                .ok()
+                .flatten()
+                .and_then(|p| p.line_stats().ok())
+                .map(|(_, a, d)| (a as u64, d as u64))
+                .unwrap_or((0, 0))
+        };
+        out.push(FileLines {
+            path,
+            additions,
+            deletions,
+        });
+    }
+    out
+}
+
 pub fn repo_stats(path: &str, options: &RepoStatsOptions) -> Result<RepoStats> {
     let started = Instant::now();
     let repo = open(path)?;
@@ -81,8 +204,7 @@ pub fn repo_stats(path: &str, options: &RepoStatsOptions) -> Result<RepoStats> {
     let mut files: HashMap<String, File> = HashMap::new();
     let mut extensions: HashMap<String, (u64, u64)> = HashMap::new();
     let mut punch = vec![vec![0u32; 24]; 7];
-    let mut diff_options = DiffOptions::new();
-    diff_options.context_lines(0).ignore_submodules(true);
+    let mut line_jobs: Vec<(Oid, String)> = Vec::new();
 
     for id in walk.flatten() {
         let Ok(commit) = repo.find_commit(id) else {
@@ -133,6 +255,7 @@ pub fn repo_stats(path: &str, options: &RepoStatsOptions) -> Result<RepoStats> {
         } else {
             email.clone()
         };
+        let author_key = key.clone();
         let author = authors.entry(key).or_insert_with(|| Author {
             // Parcours du plus récent au plus ancien : on garde le nom le plus récent.
             name: name.clone(),
@@ -154,44 +277,28 @@ pub fn repo_stats(path: &str, options: &RepoStatsOptions) -> Result<RepoStats> {
             continue;
         }
         out.line_commits += 1;
-        let tree = commit.tree().ok();
-        let parent = commit.parent(0).ok().and_then(|p| p.tree().ok());
-        let Ok(diff) =
-            repo.diff_tree_to_tree(parent.as_ref(), tree.as_ref(), Some(&mut diff_options))
-        else {
+        // Lignes comptées ensuite, en parallèle (le plus coûteux : un diff par commit).
+        line_jobs.push((id, author_key));
+    }
+
+    let lines = commit_lines(
+        &repo,
+        &line_jobs.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+    );
+    for ((_, key), files_of_commit) in line_jobs.iter().zip(lines) {
+        let Some(author) = authors.get_mut(key) else {
             continue;
         };
-        let count = diff.deltas().len();
-        for idx in 0..count.min(MAX_FILES_PER_COMMIT) {
-            let Some(delta) = diff.get_delta(idx) else {
-                continue;
-            };
-            let Some(file_path) = delta
-                .new_file()
-                .path()
-                .or_else(|| delta.old_file().path())
-                .map(|p| p.to_string_lossy().replace('\\', "/"))
-            else {
-                continue;
-            };
-            let (adds, dels) = if delta.new_file().is_binary() || delta.old_file().is_binary() {
-                (0, 0)
-            } else {
-                Patch::from_diff(&diff, idx)
-                    .ok()
-                    .flatten()
-                    .and_then(|p| p.line_stats().ok())
-                    .map(|(_, a, d)| (a as u64, d as u64))
-                    .unwrap_or((0, 0))
-            };
+        for change in files_of_commit.iter() {
+            let (adds, dels) = (change.additions, change.deletions);
             author.additions += adds;
             author.deletions += dels;
             out.additions += adds;
             out.deletions += dels;
-            let ext = extensions.entry(extension(&file_path)).or_default();
+            let ext = extensions.entry(extension(&change.path)).or_default();
             ext.0 += adds;
             ext.1 += dels;
-            let file = files.entry(file_path).or_default();
+            let file = files.entry(change.path.clone()).or_default();
             file.commits += 1;
             file.additions += adds;
             file.deletions += dels;
@@ -390,18 +497,16 @@ pub fn branch_stats(path: &str, options: &BranchStatsOptions) -> Result<BranchSt
         None => commit.author().to_owned(),
     };
 
+    // Écarts avec la base, calculés en parallèle (et gardés en mémoire).
+    let pairs: Vec<(Oid, Oid)> = refs.iter().map(|(_, _, oid)| (*oid, base)).collect();
+    let gaps = crate::history::ahead_behind_many(&repo, &pairs);
     let mut branches = Vec::new();
-    for (name, kind, oid) in refs {
+    for ((name, kind, oid), (ahead, behind)) in refs.into_iter().zip(gaps) {
         let Ok(tip) = repo.find_commit(oid) else {
             continue;
         };
         let signature = signature_of(&tip);
         let is_base = oid == base && name == base_name;
-        let (ahead, behind) = if oid == base {
-            (0, 0)
-        } else {
-            repo.graph_ahead_behind(oid, base).unwrap_or((0, 0))
-        };
         branches.push(BranchStats {
             current: kind == RefKind::Local && current.as_deref() == Some(name.as_str()),
             name,
@@ -440,13 +545,16 @@ pub fn branch_stats(path: &str, options: &BranchStatsOptions) -> Result<BranchSt
         let Ok(oid) = Oid::from_str(&branch.commit) else {
             continue;
         };
+        if !branch.is_base && (oid == base || branch.ahead == 0) {
+            // Aucun commit propre (branche fusionnée) : inutile de parcourir la base, ce qui
+            // coûte cher pour une vieille branche.
+            continue;
+        }
         let mut walk = repo.revwalk()?;
         walk.set_sorting(Sort::TIME)?;
         walk.push(oid)?;
-        if !branch.is_base && oid != base {
+        if !branch.is_base {
             walk.hide(base)?;
-        } else if !branch.is_base {
-            continue;
         }
         let mut people = HashSet::new();
         for (seen, id) in walk.flatten().enumerate() {

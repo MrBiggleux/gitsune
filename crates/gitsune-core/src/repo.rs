@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use git2::{BranchType, Oid, Repository, RepositoryState, Sort, StatusOptions};
+use git2::{BranchType, Oid, Repository, RepositoryState, StatusOptions};
 
 use crate::error::Result;
 use crate::hosted::parse_remote_url;
@@ -143,20 +143,68 @@ pub fn head_info(repo: &Repository) -> Result<HeadInfo> {
 
 /// Branche suivie d'une branche locale (`refs/heads/x`) et écart (en avance, en retard).
 pub fn upstream_of(repo: &Repository, refname: &str) -> Option<(String, usize, usize)> {
-    let upstream = repo.branch_upstream_name(refname).ok()?;
-    let upstream = upstream.as_str().ok()?.to_string();
-    let local = repo.refname_to_id(refname).ok()?;
-    let short = upstream
-        .strip_prefix("refs/remotes/")
-        .unwrap_or(&upstream)
-        .to_string();
-    match repo.refname_to_id(&upstream) {
-        Ok(remote) => {
-            let (ahead, behind) = repo.graph_ahead_behind(local, remote).unwrap_or((0, 0));
-            Some((short, ahead, behind))
+    Upstreams::new(repo).of(refname)
+}
+
+/// Branches suivies de plusieurs branches locales, lues dans un seul instantané de la
+/// configuration : `branch_upstream_name` relit toute la configuration à chaque appel
+/// (environ 1 ms par branche, plus de 100 ms pour 120 branches à chaque rechargement).
+pub struct Upstreams<'r> {
+    repo: &'r Repository,
+    config: Option<git2::Config>,
+    remotes: std::collections::HashMap<String, Option<git2::Remote<'r>>>,
+}
+
+impl<'r> Upstreams<'r> {
+    pub fn new(repo: &'r Repository) -> Self {
+        Self {
+            repo,
+            config: repo.config().and_then(|mut c| c.snapshot()).ok(),
+            remotes: Default::default(),
         }
-        // Branche suivie configurée mais absente (supprimée sur le serveur).
-        Err(_) => Some((short, 0, 0)),
+    }
+
+    /// Nom complet de la branche suivie (comme `git_branch_upstream_name`) : `merge` de la
+    /// branche, traduit par le refspec de récupération de son remote (`.` : branche locale).
+    fn name(&mut self, refname: &str) -> Option<String> {
+        let short = refname.strip_prefix("refs/heads/")?;
+        let config = self.config.as_ref()?;
+        let remote = config.get_string(&format!("branch.{short}.remote")).ok()?;
+        let merge = config.get_string(&format!("branch.{short}.merge")).ok()?;
+        if remote.is_empty() || merge.is_empty() {
+            return None;
+        }
+        if remote == "." {
+            return Some(merge);
+        }
+        let repo = self.repo;
+        let found = self
+            .remotes
+            .entry(remote.clone())
+            .or_insert_with(|| repo.find_remote(&remote).ok());
+        let spec = found
+            .as_ref()?
+            .refspecs()
+            .find(|spec| spec.direction() == git2::Direction::Fetch && spec.src_matches(&merge))?;
+        let name = spec.transform(&merge).ok()?;
+        name.as_str().ok().map(str::to_string)
+    }
+
+    pub fn of(&mut self, refname: &str) -> Option<(String, usize, usize)> {
+        let upstream = self.name(refname)?;
+        let local = self.repo.refname_to_id(refname).ok()?;
+        let short = upstream
+            .strip_prefix("refs/remotes/")
+            .unwrap_or(&upstream)
+            .to_string();
+        match self.repo.refname_to_id(&upstream) {
+            Ok(remote) => {
+                let (ahead, behind) = crate::history::ahead_behind(self.repo, local, remote);
+                Some((short, ahead, behind))
+            }
+            // Branche suivie configurée mais absente (supprimée sur le serveur).
+            Err(_) => Some((short, 0, 0)),
+        }
     }
 }
 
@@ -223,6 +271,7 @@ pub fn refs(path: &str) -> Result<Vec<RefInfo>> {
         .ok()
         .and_then(|h| h.name().ok().map(str::to_string));
     let mut out = Vec::new();
+    let mut upstreams = Upstreams::new(&repo);
 
     for branch in repo.branches(None)? {
         let (branch, kind) = branch?;
@@ -257,7 +306,7 @@ pub fn refs(path: &str) -> Result<Vec<RefInfo>> {
                 .map(|c| c.committer().when().seconds()),
         };
         if kind == BranchType::Local {
-            if let Some((upstream, ahead, behind)) = upstream_of(&repo, name) {
+            if let Some((upstream, ahead, behind)) = upstreams.of(name) {
                 info.upstream = Some(upstream);
                 info.ahead = ahead;
                 info.behind = behind;
@@ -331,54 +380,17 @@ pub fn log(path: &str, options: &LogOptions) -> Result<CommitPage> {
                 })
         });
     }
-    let mut walk = repo.revwalk()?;
-    walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
-    match tip {
-        Some(tip) => walk.push(tip)?,
-        None => {
-            walk.push_glob("refs/heads")?;
-            walk.push_glob("refs/remotes")?;
-            walk.push_glob("refs/tags")?;
-            if repo.head().is_ok() {
-                walk.push_head()?;
-            }
-        }
-    }
-    for id in &stashes {
-        walk.push(*id)?;
-    }
-    // Les commits internes d'une remise (index, fichiers non suivis) n'ont pas leur place
-    // dans le graphe : seul le premier parent d'une remise est gardé.
-    let mut internal = HashSet::new();
-    for id in &stashes {
-        if let Ok(commit) = repo.find_commit(*id) {
-            internal.extend(commit.parent_ids().skip(1));
-        }
-    }
-
-    let mut commits = Vec::with_capacity(options.limit.min(10_000));
-    let mut has_more = false;
-    let mut index = 0usize;
-    for id in walk {
-        let id = id?;
-        if internal.contains(&id) {
-            continue;
-        }
-        index += 1;
-        if index <= options.skip {
-            continue;
-        }
-        if commits.len() >= options.limit {
-            has_more = true;
-            break;
-        }
-        let commit = repo.find_commit(id)?;
+    let ids = crate::history::ordered_ids(&repo, tip, &stashes)?;
+    let mut commits = Vec::with_capacity(options.limit.min(ids.len()));
+    for id in ids.iter().skip(options.skip).take(options.limit) {
+        let commit = repo.find_commit(*id)?;
         let mut summary = summary_of(&commit);
-        if stashes.contains(&id) {
+        if stashes.contains(id) {
             summary.parents.truncate(1);
         }
         commits.push(summary);
     }
+    let has_more = ids.len() > options.skip.saturating_add(options.limit);
     Ok(CommitPage { commits, has_more })
 }
 
