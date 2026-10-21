@@ -8,3 +8,4 @@
   ➜  Local:   http://localhost:1420/
 5:55:19 PM [vite] (client) hmr update /src/components/TabStrip.tsx
 5:55:48 PM [vite] (client) hmr update /src/styles/app.css
+5:57:01 PM [vite] (client) hmr update /src/App.tsx

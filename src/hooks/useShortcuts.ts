@@ -20,8 +20,7 @@ export function useShortcuts() {
       else if (e.shiftKey && (key === 'pageup' || key === 'pagedown')) {
         // Ctrl+Maj+Page préc. / suiv. : déplace l'onglet actif (comme les navigateurs).
         if (tabs.activeId !== null) tabs.shift(tabs.activeId, key === 'pageup' ? -1 : 1);
-      }
-      else if (key === 'w' && tabs.activeId !== null) tabs.close(tabs.activeId);
+      } else if (key === 'w' && tabs.activeId !== null) tabs.close(tabs.activeId);
       else if (key === 'o' && e.shiftKey) ui.open({ kind: 'clone' });
       else if (key === 'o') void openRepoFolder();
       else if (key === ',') ui.open({ kind: 'settings' });
