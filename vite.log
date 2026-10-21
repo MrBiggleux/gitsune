@@ -3,9 +3,9 @@
 > vite --port 1420 --strictPort
 
 
-  VITE v8.3.5  ready in 343 ms
+  VITE v8.3.5  ready in 491 ms
 
   ➜  Local:   http://localhost:1420/
-5:55:19 PM [vite] (client) hmr update /src/components/TabStrip.tsx
-5:55:48 PM [vite] (client) hmr update /src/styles/app.css
-5:57:01 PM [vite] (client) hmr update /src/App.tsx
+7:21:00 PM [vite] (client) hmr update /src/App.tsx, /src/components/CommandPalette.tsx, /src/components/repo/RepoView.tsx, /src/components/Toasts.tsx, /src/components/TabStrip.tsx, /src/components/repo/CommitGraph.tsx, /src/components/repo/ConflictView.tsx, /src/components/repo/DiffView.tsx, /src/components/repo/OperationBanner.tsx, /src/components/repo/PullRequests.tsx, /src/components/repo/Sidebar.tsx, /src/components/repo/Toolbar.tsx, /src/components/dialogs/LfsDialog.tsx, /src/components/dialogs/SubmoduleDialog.tsx and 43 more
+7:21:00 PM [vite] (client) hmr update /src/App.tsx, /src/components/CommandPalette.tsx, /src/components/repo/RepoView.tsx, /src/components/Toasts.tsx, /src/components/TabStrip.tsx, /src/components/repo/CommitGraph.tsx, /src/components/repo/ConflictView.tsx, /src/components/repo/DiffView.tsx, /src/components/repo/OperationBanner.tsx, /src/components/repo/PullRequests.tsx, /src/components/repo/Sidebar.tsx, /src/components/repo/Toolbar.tsx, /src/components/dialogs/LfsDialog.tsx, /src/components/dialogs/SubmoduleDialog.tsx and 43 more
+7:21:00 PM [vite] (client) hmr update /src/App.tsx, /src/components/CommandPalette.tsx, /src/components/repo/RepoView.tsx, /src/components/Toasts.tsx, /src/components/TabStrip.tsx, /src/components/repo/CommitGraph.tsx, /src/components/repo/ConflictView.tsx, /src/components/repo/DiffView.tsx, /src/components/repo/OperationBanner.tsx, /src/components/repo/PullRequests.tsx, /src/components/repo/Sidebar.tsx, /src/components/repo/Toolbar.tsx, /src/components/dialogs/LfsDialog.tsx, /src/components/dialogs/SubmoduleDialog.tsx and 43 more

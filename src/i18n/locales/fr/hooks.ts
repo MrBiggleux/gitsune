@@ -2,7 +2,7 @@
 export const hooks = {
   section: 'Hooks',
   intro:
-    'Les hooks sont des scripts que Git lance à certains moments (avant un commit, avant un push…). Gitsune exécute ceux de ses propres opérations : commit (pre-commit, prepare-commit-msg, commit-msg, post-commit), fusion (pre-merge-commit, post-merge), rebase (pre-rebase, post-rewrite), checkout et clone (post-checkout), index (post-index-change) et push (pre-push).',
+    'Les hooks sont des scripts que Git lance à certains moments (avant un commit, avant un push…). Gitsune exécute ceux de ses propres opérations : commit (pre-commit, prepare-commit-msg, commit-msg, post-commit), fusion (pre-merge-commit, post-merge), rebase (pre-rebase, post-rewrite), checkout et clone (post-checkout), index (post-index-change), push (pre-push) et références (reference-transaction).',
   active: 'Hooks actifs',
   activeFrom: 'Dossier : {dir}',
   modeNone: 'Aucun hook actif',

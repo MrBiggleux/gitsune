@@ -3,7 +3,7 @@ import type { Messages } from '../../index';
 export const hooks: Messages['hooks'] = {
   section: 'Hooks',
   intro:
-    'Hooks are scripts Git runs at certain moments (before a commit, before a push…). Gitsune runs those of its own operations: commit (pre-commit, prepare-commit-msg, commit-msg, post-commit), merge (pre-merge-commit, post-merge), rebase (pre-rebase, post-rewrite), checkout and clone (post-checkout), index (post-index-change) and push (pre-push).',
+    'Hooks are scripts Git runs at certain moments (before a commit, before a push…). Gitsune runs those of its own operations: commit (pre-commit, prepare-commit-msg, commit-msg, post-commit), merge (pre-merge-commit, post-merge), rebase (pre-rebase, post-rewrite), checkout and clone (post-checkout), index (post-index-change), push (pre-push) and references (reference-transaction).',
   active: 'Active hooks',
   activeFrom: 'Folder: {dir}',
   modeNone: 'No active hooks',

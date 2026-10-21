@@ -3,7 +3,7 @@ import type { Messages } from '../../index';
 export const hooks: Messages['hooks'] = {
   section: 'Hookovi',
   intro:
-    'Hookovi su skripte koje Git pokreće u određenim trenucima (pre commita, pre pusha…). Gitsune pokreće hookove svojih operacija: commit (pre-commit, prepare-commit-msg, commit-msg, post-commit), spajanje (pre-merge-commit, post-merge), rebase (pre-rebase, post-rewrite), checkout i clone (post-checkout), indeks (post-index-change) i push (pre-push).',
+    'Hookovi su skripte koje Git pokreće u određenim trenucima (pre commita, pre pusha…). Gitsune pokreće hookove svojih operacija: commit (pre-commit, prepare-commit-msg, commit-msg, post-commit), spajanje (pre-merge-commit, post-merge), rebase (pre-rebase, post-rewrite), checkout i clone (post-checkout), indeks (post-index-change), push (pre-push) i reference (reference-transaction).',
   active: 'Aktivni hookovi',
   activeFrom: 'Folder: {dir}',
   modeNone: 'Nema aktivnih hookova',
