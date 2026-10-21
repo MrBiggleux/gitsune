@@ -1,9 +1,11 @@
 import { motion } from 'motion/react';
+import { useEffect } from 'react';
 import { Copy, FileDiff, FileText, FolderOpen, GitCommitHorizontal } from 'lucide-react';
 import { useT } from '../../i18n';
 import { absoluteTime, formatTime, shortId } from '../../lib/format';
 import { backend } from '../../lib/backend';
 import type { CommitDetail, FileChange } from '../../lib/types';
+import { useAvatars } from '../../store/avatars';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
@@ -58,6 +60,13 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
       kind: 'diff',
       target: { kind: 'commit', id: detail.id, path: file.path },
     });
+  // Avatars de l'auteur et du committer (commit hors de la partie visible du graphe).
+  useEffect(() => {
+    useAvatars.getState().request(path, [
+      { email: detail.author.email, sha: detail.id },
+      { email: detail.committer.email, sha: detail.id },
+    ]);
+  }, [path, detail]);
   const goTo = (id: string) => useRepos.getState().select(path, { kind: 'commit', id });
 
   return (

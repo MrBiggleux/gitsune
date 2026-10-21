@@ -22,15 +22,20 @@ export const GraphCell = memo(function GraphCell({
   height,
   kind,
   author,
+  avatar,
   head,
+  onAvatarError,
 }: {
   row: GraphRow;
   width: number;
   height: number;
   kind: NodeKind;
   author: string;
+  /** Photo de l'auteur (sinon ses initiales sur la couleur de la branche). */
+  avatar?: string | null;
   /** Commit pointé par HEAD : anneau autour du nœud. */
   head: boolean;
+  onAvatarError?: (url: string) => void;
 }) {
   const mid = height / 2;
   const cx = laneX(row.col);
@@ -102,10 +107,26 @@ export const GraphCell = memo(function GraphCell({
             <circle cx={cx} cy={mid} r={r + 3} fill="none" stroke="var(--text)" strokeWidth={1.5} />
           )}
           <circle cx={cx} cy={mid} r={r} fill={lane(row.color)} />
-          {r >= 8 && (
-            <text x={cx} y={mid} dy="0.35em" textAnchor="middle" className="graph-initials">
-              {initials(author)}
-            </text>
+          {avatar ? (
+            // Photo découpée en disque, cerclée de la couleur de la branche (à la GitKraken).
+            <>
+              <image
+                href={avatar}
+                x={cx - r + 1.5}
+                y={mid - r + 1.5}
+                width={(r - 1.5) * 2}
+                height={(r - 1.5) * 2}
+                preserveAspectRatio="xMidYMid slice"
+                style={{ clipPath: 'circle(50%)' }}
+                onError={() => onAvatarError?.(avatar)}
+              />
+            </>
+          ) : (
+            r >= 8 && (
+              <text x={cx} y={mid} dy="0.35em" textAnchor="middle" className="graph-initials">
+                {initials(author)}
+              </text>
+            )
           )}
         </g>
       )}

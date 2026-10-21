@@ -47,4 +47,14 @@ export const app = {
     pickTitle: 'Ouvrir un dépôt Git',
     createFailed: 'Création impossible',
   },
+  quickOpen: {
+    placeholder: 'Ouvrir un dépôt connu…',
+    home: 'Page d’accueil',
+    homeHint: 'Statistiques, dépôts récents, espaces de travail',
+    recent: 'Récents',
+    workspaces: 'Espaces de travail',
+    opened: 'ouvert',
+    none: 'Aucun dépôt ne correspond',
+    other: 'Autre dépôt',
+  },
 };

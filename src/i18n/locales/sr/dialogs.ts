@@ -251,7 +251,11 @@ export const dialogs: Messages['dialogs'] = {
       settings: 'Podešavanja',
       home: 'Početna',
       commit: 'Commit',
+      quickOpen: 'Brzo otvaranje poznatog repozitorijuma',
     },
+    gravatar: 'Gravatar avatari',
+    gravatarDesc:
+      'Za autore bez naloga kod hostinga repozitorijuma. Šalje otisak (SHA-256) njihove adrese na gravatar.com.',
   },
   flow: {
     title: 'Git Flow',

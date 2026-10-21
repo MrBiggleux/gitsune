@@ -1408,6 +1408,13 @@ export const demoBackend: Backend = {
     if (!sshKeys.some((k) => k.path === keyPath)) fail('notFound', keyPath);
   },
 
+  async avatars(path, requests) {
+    await sleep(250);
+    repoAt(path);
+    // Démo : pas d'hébergeur réel ; les adresses noreply de GitHub sont résolues par
+    // l'interface elle-même.
+    return requests.map((r) => ({ email: r.email, url: null }));
+  },
   async scanWorkspace(path) {
     await sleep(500 + Math.floor(runtimeRng() * 500));
     const root = normalize(path);

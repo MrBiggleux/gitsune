@@ -22,6 +22,7 @@ import { git } from '../../lib/actions';
 import { formatTime, shortId } from '../../lib/format';
 import { layoutGraph, type GraphRow } from '../../lib/graph';
 import type { CommitSummary, RefInfo, RepoInfo } from '../../lib/types';
+import { useAvatarUrl, useAvatars } from '../../store/avatars';
 import { useRepo, useRepos } from '../../store/repos';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
@@ -158,6 +159,21 @@ export function CommitGraph({ path }: { path: string }) {
   useEffect(() => {
     if (repo?.hasMore && last > rows.length - 300) void useRepos.getState().loadMore(path);
   }, [last, rows.length, repo?.hasMore, path]);
+
+  // Avatars des auteurs visibles, demandés par lots à l'hébergeur (voir store/avatars).
+  const first = items[0]?.index ?? 0;
+  const gravatar = useSettings((s) => s.gravatar);
+  useEffect(() => {
+    const seen = new Map<string, string>();
+    for (let i = Math.max(0, first - 20); i <= Math.min(rows.length - 1, last + 20); i++) {
+      const commit = rows[i]?.commit;
+      if (commit && !seen.has(commit.author.email)) seen.set(commit.author.email, commit.id);
+    }
+    useAvatars.getState().request(
+      path,
+      [...seen].map(([email, sha]) => ({ email, sha })),
+    );
+  }, [path, first, last, rows, gravatar]);
 
   // La sélection change ailleurs (branche cliquée à gauche) : on l'amène dans la vue.
   const selection = repo?.selection;
@@ -329,6 +345,8 @@ const CommitRow = memo(function CommitRow({
 }) {
   // Astuce React : un hook dans un composant `memo` l'abonne quand même à la langue.
   const t = useT();
+  const avatar = useAvatarUrl(row.commit?.author.email, 48);
+  const markFailed = useAvatars((s) => s.markFailed);
   const commit = row.commit;
   const kind: NodeKind = !commit
     ? 'wip'
@@ -395,6 +413,8 @@ const CommitRow = memo(function CommitRow({
           height={height}
           kind={kind}
           author={commit.author.name}
+          avatar={avatar}
+          onAvatarError={markFailed}
           head={commit.id === info.head.commit}
         />
       </div>

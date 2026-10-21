@@ -441,3 +441,17 @@ export interface WorkspaceScan {
   /** Parcours interrompu : trop de dépôts (racine trop large). */
   truncated: boolean;
 }
+
+/* ── Avatars ───────────────────────────────────────────────────────────────── */
+
+/** Avatar demandé à l'hébergeur : l'adresse d'un auteur et un de ses commits. */
+export interface AvatarRequest {
+  email: string;
+  sha: string;
+}
+
+export interface AvatarResult {
+  email: string;
+  /** `null` : aucun compte de l'hébergeur ne correspond à cette adresse. */
+  url: string | null;
+}

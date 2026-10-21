@@ -6,8 +6,8 @@ use gitsune_core::Error;
 use serde_json::{json, Value};
 
 use super::{
-    check_status, net_error, parse_time, text, CheckRun, CheckState, PullRequest, RemoteRepo,
-    ReviewState, Reviewer,
+    check_status, net_error, parse_time, text, AvatarRequest, AvatarResult, CheckRun, CheckState,
+    PullRequest, RemoteRepo, ReviewState, Reviewer,
 };
 use crate::accounts::{Account, AccountCheck};
 
@@ -219,6 +219,35 @@ pub async fn pull_requests(
             }
         })
         .collect())
+}
+
+/// Avatars des auteurs : `GET /avatar?email=` (compte GitLab dont l'adresse publique
+/// correspond, sinon Gravatar si l'instance l'utilise : écarté, c'est un réglage à part).
+pub async fn avatars(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    requests: &[AvatarRequest],
+) -> Result<Vec<AvatarResult>, Error> {
+    let base = api(account);
+    let results = join_all(requests.iter().map(|r| async {
+        let url = reqwest::Url::parse_with_params(
+            &format!("{base}/avatar"),
+            &[("size", "96"), ("email", r.email.as_str())],
+        );
+        let avatar = match url {
+            Ok(url) => get(client, url.as_str(), token).await.ok(),
+            Err(_) => None,
+        }
+        .and_then(|v| v["avatar_url"].as_str().map(str::to_string))
+        .filter(|u| !u.contains("gravatar.com"));
+        AvatarResult {
+            email: r.email.clone(),
+            url: avatar,
+        }
+    }))
+    .await;
+    Ok(results)
 }
 
 pub async fn upload_key(

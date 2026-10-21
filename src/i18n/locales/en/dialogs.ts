@@ -251,7 +251,11 @@ export const dialogs: Messages['dialogs'] = {
       settings: 'Settings',
       home: 'Home',
       commit: 'Commit',
+      quickOpen: 'Quick open a known repository',
     },
+    gravatar: 'Gravatar avatars',
+    gravatarDesc:
+      'For authors without an account on the repository host. Sends a fingerprint (SHA-256) of their email address to gravatar.com.',
   },
   flow: {
     title: 'Git Flow',

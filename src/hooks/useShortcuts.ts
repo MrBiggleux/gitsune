@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { toggleQuickOpen } from '../components/TabStrip';
 import { openRepoFolder } from '../lib/open';
 import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
@@ -14,6 +15,7 @@ export function useShortcuts() {
       const key = e.key.toLowerCase();
       let handled = true;
       if (key === 'k' || (key === 'p' && e.shiftKey)) ui.setPalette(!ui.palette);
+      else if (key === 't') toggleQuickOpen();
       else if (key === 'tab') tabs.cycle(e.shiftKey ? -1 : 1);
       else if (key === 'w' && tabs.activeId !== null) tabs.close(tabs.activeId);
       else if (key === 'o' && e.shiftKey) ui.open({ kind: 'clone' });

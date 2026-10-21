@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect } from 'react';
 import { CommandPalette } from './components/CommandPalette';
 import { ContextMenu } from './components/Menu';
+import { QuickOpen } from './components/QuickOpen';
 import { Dialogs } from './components/dialogs/Dialogs';
 import { Home } from './components/home/Home';
 import { RepoView } from './components/repo/RepoView';
@@ -57,6 +58,7 @@ export function App() {
       </main>
       <Dialogs />
       <CommandPalette />
+      <QuickOpen />
       <ContextMenu />
       <Toasts />
     </div>

@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { useT } from '../i18n';
 import { hueOf, initials } from '../lib/format';
+import { useAvatarUrl, useAvatars } from '../store/avatars';
 
 export function Switch({
   on,
@@ -83,8 +84,26 @@ export function Avatar({
   url?: string | null;
   size?: number;
 }) {
+  // Sans URL fournie (PR, comptes), l'avatar se déduit de l'adresse (voir store/avatars).
+  const resolved = useAvatarUrl(url ? undefined : email);
+  const src = url || resolved;
+  const markFailed = useAvatars((s) => s.markFailed);
+  const failed = useAvatars((s) => (src ? !!s.failed[src] : false));
   const style = { width: size, height: size, fontSize: Math.max(9, size * 0.4) };
-  if (url) return <img className="avatar" src={url} alt="" style={style} draggable={false} />;
+  if (src && !failed) {
+    return (
+      <img
+        className="avatar"
+        src={src}
+        alt=""
+        style={style}
+        draggable={false}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => markFailed(src)}
+      />
+    );
+  }
   const hue = hueOf(email || name);
   return (
     <span

@@ -48,4 +48,14 @@ export const app: Messages['app'] = {
     pickTitle: 'Open a Git repository',
     createFailed: 'Could not create the repository',
   },
+  quickOpen: {
+    placeholder: 'Open a known repository…',
+    home: 'Home page',
+    homeHint: 'Stats, recent repositories, workspaces',
+    recent: 'Recent',
+    workspaces: 'Workspaces',
+    opened: 'open',
+    none: 'No matching repository',
+    other: 'Another repository',
+  },
 };

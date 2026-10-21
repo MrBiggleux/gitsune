@@ -28,6 +28,9 @@ export type Dialog =
 interface UiState {
   dialog: Dialog | null;
   palette: boolean;
+  /** Ouverture rapide (bouton « + » des onglets) : position du coin haut gauche. */
+  quickOpen: { x: number; y: number } | null;
+  setQuickOpen: (at: { x: number; y: number } | null) => void;
   open: (dialog: Dialog) => void;
   close: () => void;
   setPalette: (open: boolean) => void;
@@ -36,6 +39,8 @@ interface UiState {
 export const useUi = create<UiState>()((set) => ({
   dialog: null,
   palette: false,
+  quickOpen: null,
+  setQuickOpen: (quickOpen) => set({ quickOpen }),
   open: (dialog) => set({ dialog, palette: false }),
   close: () => set({ dialog: null }),
   setPalette: (palette) => set({ palette }),

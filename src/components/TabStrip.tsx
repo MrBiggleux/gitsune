@@ -22,13 +22,21 @@ import { useRepos } from '../store/repos';
 import { TAB_GROUP_COLORS, dropGroup, type TabGroup, type TabGroupColor } from '../store/tabGroups';
 import { useTabs, type RepoTab } from '../store/tabs';
 import { useUi } from '../store/ui';
-import { openMenu, openMenuBelow, type MenuItem } from './Menu';
+import { openMenu, type MenuItem } from './Menu';
 import { formatShortcut } from '../lib/shortcuts';
 
 /** Raccourci affiché selon le système (« ⌘⇧O » sur macOS, « Ctrl+Maj+O » ailleurs). */
 const keys = (key: string, shift = false) => formatShortcut({ mod: true, shift, key }, t);
 
 const colorName = (color: TabGroupColor) => t(`app.groups.colors.${color}`);
+
+/** Ouvre (ou ferme) l'ouverture rapide sous le bouton « + ». */
+export function toggleQuickOpen(button?: Element | null) {
+  const ui = useUi.getState();
+  if (ui.quickOpen) return ui.setQuickOpen(null);
+  const rect = (button ?? document.querySelector('.tab-new'))?.getBoundingClientRect();
+  ui.setQuickOpen({ x: rect?.left ?? 80, y: (rect?.bottom ?? 40) + 6 });
+}
 
 /** Glisser-déposer : onglet ou groupe en cours de déplacement. */
 type Drag = { kind: 'tab'; id: number } | { kind: 'group'; id: string } | null;
@@ -185,28 +193,8 @@ export function TabStrip() {
         <button
           type="button"
           className="icon-btn tab-new"
-          title={t('app.tabs.newRepo')}
-          onClick={(e) =>
-            openMenuBelow(e.currentTarget, [
-              {
-                label: t('app.tabs.openRepo'),
-                icon: <FolderOpen size={15} />,
-                shortcut: keys('O'),
-                onClick: () => void openRepoFolder(),
-              },
-              {
-                label: t('app.tabs.cloneRepo'),
-                icon: <Download size={15} />,
-                shortcut: keys('O', true),
-                onClick: () => open({ kind: 'clone' }),
-              },
-              {
-                label: t('app.tabs.createRepo'),
-                icon: <FolderPlus size={15} />,
-                onClick: () => open({ kind: 'init' }),
-              },
-            ])
-          }
+          title={`${t('app.tabs.newRepo')} (${keys('T')})`}
+          onClick={(e) => toggleQuickOpen(e.currentTarget)}
         >
           <Plus size={16} />
         </button>

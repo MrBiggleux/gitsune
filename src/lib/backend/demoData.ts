@@ -141,7 +141,7 @@ export interface DemoRepo {
 export const DEMO_ROOT = '/home/demo/projets';
 export const ME: Omit<Signature, 'time'> = {
   name: 'MrBiggleux',
-  email: 'sylfournier78@users.noreply.github.com',
+  email: '25501848+MrBiggleux@users.noreply.github.com',
 };
 
 export const DEFAULT_FLOW: FlowConfig = {

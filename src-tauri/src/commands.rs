@@ -609,6 +609,36 @@ pub async fn upload_ssh_key(
     providers::upload_ssh_key(&state.http, &account, &token, &title, &key).await
 }
 
+/* ── Avatars ──────────────────────────────────────────────────────────────── */
+
+/// Avatars des auteurs chez l'hébergeur du dépôt (compte associé requis). Sans compte ni
+/// hébergeur pris en charge : liste vide (l'interface se rabat sur Gravatar ou les initiales).
+#[tauri::command]
+pub async fn avatars(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    requests: Vec<providers::AvatarRequest>,
+) -> CmdResult<Vec<providers::AvatarResult>> {
+    let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
+    let Some(remote) = remotes
+        .iter()
+        .find(|r| r.name == "origin" && r.hosted.is_some())
+        .or_else(|| remotes.iter().find(|r| r.hosted.is_some()))
+    else {
+        return Ok(Vec::new());
+    };
+    let Some(hosted) = remote.hosted.clone() else {
+        return Ok(Vec::new());
+    };
+    let creds = credentials(&state, account_id);
+    let Some(account) = creds.account(&remote.url) else {
+        return Ok(Vec::new());
+    };
+    let (account, token) = account_and_token(&state, &account.id).await?;
+    providers::avatars(&state.http, &account, &token, &hosted, &requests).await
+}
+
 /* ── Accueil ──────────────────────────────────────────────────────────────── */
 
 #[tauri::command]

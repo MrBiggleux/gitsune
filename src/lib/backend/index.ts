@@ -3,6 +3,8 @@ import type {
   AccountCheck,
   AccountInput,
   ActivityStats,
+  AvatarRequest,
+  AvatarResult,
   CloneOptions,
   CommitDetail,
   CommitPage,
@@ -158,6 +160,10 @@ export interface Backend {
   generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;
   /** GitHub : ajoute la clé publique au compte. */
   uploadSshKey(accountId: string, keyPath: string, title: string): Promise<void>;
+
+  /* Avatars */
+  /** Avatars des auteurs chez l'hébergeur du dépôt (GitHub, GitLab ; vide sans compte). */
+  avatars(path: string, requests: AvatarRequest[], accountId?: string): Promise<AvatarResult[]>;
 
   /* Espaces de travail */
   /** Dépôts sous un dossier (sans descendre dans les dépôts, node_modules, dossiers cachés…). */

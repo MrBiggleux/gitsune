@@ -6,8 +6,8 @@ use gitsune_core::{err, Error};
 use serde_json::{json, Value};
 
 use super::{
-    check_status, net_error, parse_time, text, CheckRun, CheckState, PullRequest, RemoteRepo,
-    ReviewState, Reviewer,
+    check_status, net_error, parse_time, text, AvatarRequest, AvatarResult, CheckRun, CheckState,
+    PullRequest, RemoteRepo, ReviewState, Reviewer,
 };
 use crate::accounts::{Account, AccountCheck};
 
@@ -274,6 +274,62 @@ pub async fn pull_requests(
         .as_array()
         .map(|nodes| nodes.iter().map(parse_pull_request).collect())
         .unwrap_or_default())
+}
+
+/// Commits demandés par requête GraphQL (alias `c0`, `c1`… dans une seule requête).
+const AVATAR_BATCH: usize = 50;
+
+/// Avatars des auteurs : le compte GitHub lié à l'adresse d'un commit (`author.user`).
+pub async fn avatars(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    requests: &[AvatarRequest],
+) -> Result<Vec<AvatarResult>, Error> {
+    let mut out = Vec::new();
+    for batch in requests.chunks(AVATAR_BATCH) {
+        let fields: String = batch
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| r.sha.chars().all(|c| c.is_ascii_hexdigit()))
+            .map(|(i, r)| {
+                format!(
+                    "c{i}: object(oid: \"{}\") {{ ... on Commit {{ author {{ user {{ avatarUrl(size: 96) }} }} }} }}\n",
+                    r.sha
+                )
+            })
+            .collect();
+        let query = format!(
+            "query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ {fields} }} }}"
+        );
+        let response = client
+            .post(graphql(account))
+            .bearer_auth(token)
+            .json(&json!({
+                "query": query,
+                "variables": { "owner": hosted.owner, "name": hosted.name },
+            }))
+            .send()
+            .await
+            .map_err(net_error)?;
+        let body: Value = check_status(response)
+            .await?
+            .json()
+            .await
+            .map_err(net_error)?;
+        let repository = &body["data"]["repository"];
+        for (i, request) in batch.iter().enumerate() {
+            let url = repository[format!("c{i}")]["author"]["user"]["avatarUrl"]
+                .as_str()
+                .map(str::to_string);
+            out.push(AvatarResult {
+                email: request.email.clone(),
+                url,
+            });
+        }
+    }
+    Ok(out)
 }
 
 pub async fn upload_key(

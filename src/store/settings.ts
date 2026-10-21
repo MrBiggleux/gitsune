@@ -48,6 +48,11 @@ export interface SettingsState {
   ignoreWhitespace: boolean;
   showWhitespace: boolean;
   syntaxHighlight: boolean;
+  /**
+   * Avatars Gravatar pour les adresses sans compte chez l'hébergeur (envoie un hachage des
+   * adresses à gravatar.com : désactivé par défaut).
+   */
+  gravatar: boolean;
   /** Fichiers modifiés : liste à plat ou arborescence. */
   fileView: 'list' | 'tree';
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
@@ -78,6 +83,7 @@ export const useSettings = create<SettingsState>()(
       showWhitespace: false,
       syntaxHighlight: true,
       fileView: 'list',
+      gravatar: false,
       set: (patch) => set(patch),
     }),
     { name: 'gitsune.settings', version: 1 },

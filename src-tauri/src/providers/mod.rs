@@ -213,6 +213,38 @@ pub async fn pull_requests(
     }
 }
 
+/// Avatar demandé : l'adresse d'un auteur et un de ses commits (GitHub retrouve le compte
+/// lié à l'adresse à partir du commit).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AvatarRequest {
+    pub email: String,
+    pub sha: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AvatarResult {
+    pub email: String,
+    /// `None` : aucun compte de l'hébergeur ne correspond à cette adresse.
+    pub url: Option<String>,
+}
+
+/// Avatars des auteurs chez l'hébergeur du dépôt (GitHub, GitLab ; vide ailleurs).
+pub async fn avatars(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    requests: &[AvatarRequest],
+) -> Result<Vec<AvatarResult>, Error> {
+    match hosted.provider {
+        ProviderKind::Github => github::avatars(client, account, token, hosted, requests).await,
+        ProviderKind::Gitlab => gitlab::avatars(client, account, token, requests).await,
+        _ => Ok(Vec::new()),
+    }
+}
+
 pub async fn upload_ssh_key(
     client: &reqwest::Client,
     account: &Account,

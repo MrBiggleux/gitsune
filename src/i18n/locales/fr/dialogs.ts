@@ -251,7 +251,11 @@ export const dialogs = {
       settings: 'Réglages',
       home: 'Accueil',
       commit: 'Commit',
+      quickOpen: 'Ouverture rapide d’un dépôt connu',
     },
+    gravatar: 'Avatars Gravatar',
+    gravatarDesc:
+      'Pour les auteurs sans compte chez l’hébergeur du dépôt. Envoie à gravatar.com une empreinte (SHA-256) de leur adresse.',
   },
   flow: {
     title: 'Git Flow',

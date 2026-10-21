@@ -52,4 +52,14 @@ export const app: Messages['app'] = {
     pickTitle: 'Otvori Git repozitorijum',
     createFailed: 'Kreiranje nije uspelo',
   },
+  quickOpen: {
+    placeholder: 'Otvori poznati repozitorijum…',
+    home: 'Početna strana',
+    homeHint: 'Statistika, nedavni repozitorijumi, radni prostori',
+    recent: 'Nedavni',
+    workspaces: 'Radni prostori',
+    opened: 'otvoren',
+    none: 'Nijedan repozitorijum ne odgovara',
+    other: 'Drugi repozitorijum',
+  },
 };

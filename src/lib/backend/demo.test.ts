@@ -96,7 +96,7 @@ describe('moteur de démonstration', () => {
     const days = 400;
     const stats = await b.activity(
       [GITSUNE, NOTYLUS],
-      ['SYLFOURNIER78@users.noreply.github.com'],
+      ['25501848+MRBIGGLEUX@users.noreply.github.com'],
       days,
     );
     expect(stats.days).toHaveLength(days);

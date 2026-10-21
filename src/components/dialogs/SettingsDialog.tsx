@@ -407,6 +407,13 @@ function GitSettings() {
           onChange={(showStashesInGraph) => s.set({ showStashesInGraph })}
         />
       </Setting>
+      <Setting title={t('dialogs.settings.gravatar')} desc={t('dialogs.settings.gravatarDesc')}>
+        <Switch
+          label={t('dialogs.settings.gravatar')}
+          on={s.gravatar}
+          onChange={(gravatar) => s.set({ gravatar })}
+        />
+      </Setting>
       <h3>{t('dialogs.settings.cloning')}</h3>
       <div className="setting column">
         <div>
@@ -562,6 +569,7 @@ function Stats() {
 /** Raccourcis de l'application et leur description (touches affichées selon le système). */
 const SHORTCUTS: [Combo, MessageKey][] = [
   [{ mod: true, key: 'K' }, 'dialogs.settings.shortcut.palette'],
+  [{ mod: true, key: 'T' }, 'dialogs.settings.shortcut.quickOpen'],
   [{ mod: true, key: 'O' }, 'dialogs.settings.shortcut.open'],
   [{ mod: true, shift: true, key: 'O' }, 'dialogs.settings.shortcut.clone'],
   [{ mod: true, key: 'W' }, 'dialogs.settings.shortcut.close'],
