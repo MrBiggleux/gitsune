@@ -111,7 +111,12 @@ export interface Backend {
   fetch(path: string, options: FetchOptions, opId: string): Promise<void>;
   pull(path: string, options: PullOptions, opId: string): Promise<MergeOutcome>;
   push(path: string, options: PushOptions, opId: string): Promise<void>;
-  deleteRemoteBranch(path: string, remote: string, branch: string, accountId?: string): Promise<void>;
+  deleteRemoteBranch(
+    path: string,
+    remote: string,
+    branch: string,
+    accountId?: string,
+  ): Promise<void>;
   clone(options: CloneOptions, opId: string): Promise<string>;
   onProgress(listener: (event: ProgressEvent) => void): () => void;
   onRepoChanged(listener: (path: string) => void): () => void;
@@ -120,7 +125,12 @@ export interface Backend {
   flowConfig(path: string): Promise<FlowConfig>;
   flowInit(path: string, config: FlowConfig): Promise<FlowConfig>;
   flowStart(path: string, kind: FlowKind, name: string): Promise<string>;
-  flowFinish(path: string, kind: FlowKind, name: string, options: FlowFinishOptions): Promise<MergeOutcome>;
+  flowFinish(
+    path: string,
+    kind: FlowKind,
+    name: string,
+    options: FlowFinishOptions,
+  ): Promise<MergeOutcome>;
   lfsInfo(path: string): Promise<LfsInfo>;
   lfsTrack(path: string, pattern: string): Promise<LfsInfo>;
   lfsUntrack(path: string, pattern: string): Promise<LfsInfo>;

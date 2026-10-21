@@ -63,8 +63,7 @@ export const tauriBackend: Backend = {
   abortOperation: (path) => call<void>('abort_operation')({ path }),
   skipRebaseStep: (path) => call<never>('skip_rebase_step')({ path }),
   conflicts: (path) => call<never>('conflicts')({ path }),
-  resolveConflict: (path, file, content) =>
-    call<void>('resolve_conflict')({ path, file, content }),
+  resolveConflict: (path, file, content) => call<void>('resolve_conflict')({ path, file, content }),
   resolveWith: (path, file, side) => call<void>('resolve_with')({ path, file, side }),
 
   stashes: (path) => call<never>('stashes')({ path }),
