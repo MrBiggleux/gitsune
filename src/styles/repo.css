@@ -869,6 +869,15 @@
   flex: 1;
   border-bottom: 1px solid var(--border);
 }
+/* Unstaged : hauteur choisie (flex-basis), réduite si la place manque ; Staged : le reste. */
+.wip-section.unstaged {
+  flex: 0 1 auto;
+  min-height: 80px;
+}
+.wip-section.staged {
+  flex: 1 1 80px;
+  min-height: 80px;
+}
 .wip-section.conflicts {
   flex: none;
   max-height: 30%;
@@ -1886,4 +1895,88 @@
 }
 .submodule-dot[data-tip]:hover::after {
   transform: none;
+}
+
+/* Auteur des prochains commits (zone de commit). */
+.commit-author {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  margin: -2px 0 0;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: left;
+  transition: background 0.12s var(--ease);
+}
+.commit-author:hover {
+  background: var(--bg-hover);
+}
+.commit-author:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+.commit-author .avatar {
+  flex: none;
+}
+.commit-author-name {
+  flex: none;
+  max-width: 45%;
+  color: var(--text);
+  font-weight: 550;
+}
+.commit-author-email {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-faint);
+}
+.commit-author .badge {
+  flex: none;
+}
+.commit-author.missing {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+}
+
+/* ── Orthographe (components/SpellField.tsx) ─────────────────────────────── */
+
+.spell-field {
+  position: relative;
+}
+/* Calque aligné sur le champ : texte invisible, seuls les soulignements se voient. */
+.spell-mirror {
+  position: absolute;
+  overflow: hidden;
+  box-sizing: border-box;
+  white-space: pre;
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+.spell-field.multiline .spell-mirror {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.spell-wrong {
+  color: transparent;
+  background: none;
+  text-decoration: underline wavy var(--error);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.spell-langs {
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.spell-langs.off {
+  opacity: 0.6;
 }

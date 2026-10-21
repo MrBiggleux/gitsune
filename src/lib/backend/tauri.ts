@@ -78,6 +78,8 @@ export const tauriBackend: Backend = {
 
   addRemote: (path, name, url) => call<void>('add_remote')({ path, name, url }),
   removeRemote: (path, name) => call<void>('remove_remote')({ path, name }),
+  updateRemote: (path, name, newName, url, pushUrl) =>
+    call<void>('update_remote')({ path, name, newName, url, pushUrl }),
   fetch: (path, options, opId) => call<void>('fetch')({ path, options, opId }),
   pull: (path, options, opId) => call<never>('pull')({ path, options, opId }),
   push: (path, options, opId) => call<void>('push')({ path, options, opId }),
@@ -113,6 +115,7 @@ export const tauriBackend: Backend = {
   accounts: () => call<never>('accounts')(),
   saveAccount: (input) => call<never>('save_account')({ input }),
   deleteAccount: (id) => call<void>('delete_account')({ id }),
+  setDefaultAccount: (id, isDefault) => call<void>('set_default_account')({ id, isDefault }),
   checkAccount: (id) => call<never>('check_account')({ id }),
   remoteRepos: (accountId) => call<never>('remote_repos')({ accountId }),
   pullRequests: (path, accountId, filter = 'open') =>
@@ -127,5 +130,9 @@ export const tauriBackend: Backend = {
   scanWorkspace: (path) => call<never>('scan_workspace')({ path }),
   summaries: (paths) => call<never>('summaries')({ paths }),
   activity: (paths, emails, days) => call<never>('activity')({ paths, emails, days }),
+  repoStats: (path, options) => call<never>('repo_stats')({ path, options }),
   globalIdentity: () => call<never>('global_identity')(),
+  setGlobalIdentity: (identity) => call<void>('set_global_identity')({ identity }),
+  repoIdentity: (path) => call<never>('repo_identity')({ path }),
+  setRepoIdentity: (path, identity) => call<void>('set_repo_identity')({ path, identity }),
 };

@@ -6,6 +6,7 @@ import { FlowDialog } from './FlowDialog';
 import { LfsDialog } from './LfsDialog';
 import { SettingsDialog } from './SettingsDialog';
 import { SubmoduleDialog } from './SubmoduleDialog';
+import { RepoSettingsDialog } from './RepoSettingsDialog';
 import {
   BranchDialog,
   ConfirmDialog,
@@ -91,6 +92,8 @@ function MainDialog() {
       return <RemoteDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'submodule':
       return <SubmoduleDialog key={key} dialog={shown} open={open} onClose={close} />;
+    case 'repo-settings':
+      return <RepoSettingsDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'flow':
       return <FlowDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'lfs':

@@ -12,15 +12,19 @@ export function Splitter({
   edge,
   orientation = 'vertical',
   max,
+  current,
 }: {
   panel: Panel;
   edge: 'start' | 'end';
   orientation?: 'vertical' | 'horizontal';
   /** Taille maximale du moment (place disponible), en plus des bornes du panneau. */
   max?: number;
+  /** Taille affichée, quand la place manque pour la taille choisie (point de départ). */
+  current?: number;
 }) {
   const t = useT();
-  const size = useLayout((s) => s.sizes[panel]);
+  const stored = useLayout((s) => s.sizes[panel]);
+  const size = current ?? stored;
   const { reset } = useLayout.getState();
   const resize = (target: Panel, value: number) =>
     useLayout.getState().resize(target, max === undefined ? value : Math.min(value, max));

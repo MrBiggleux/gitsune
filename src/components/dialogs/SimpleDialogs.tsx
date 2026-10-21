@@ -15,7 +15,9 @@ import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { initRepo } from '../../lib/open';
 import { useRepos } from '../../store/repos';
-import type { Confirmation } from '../../store/ui';
+import { accountsForHost, remoteTarget, useAccounts } from '../../store/accounts';
+import { AccountPicker, useChosenAccount } from './AccountPicker';
+import { useUi, type Confirmation } from '../../store/ui';
 import { attempt } from '../../store/toasts';
 import { Field, Modal } from '../ui';
 import type { DialogProps } from './Dialogs';
@@ -322,29 +324,79 @@ export function StashDialog({ dialog, open, onClose }: DialogProps<'stash'>) {
   );
 }
 
+/** Ajout ou modification d'un remote : nom, URL (fetch et push) et compte utilisé. */
 export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
   const t = useT();
-  const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
-  const exists = useRepos((s) => s.repos[dialog.path]?.info?.remotes.some((r) => r.name === name));
+  const existing = useRepos((s) =>
+    dialog.name ? s.repos[dialog.path]?.info?.remotes.find((r) => r.name === dialog.name) : null,
+  );
+  const [name, setName] = useState(dialog.name ?? '');
+  const [url, setUrl] = useState(existing?.url ?? '');
+  const [splitPush, setSplitPush] = useState(!!existing?.pushUrl);
+  const [pushUrl, setPushUrl] = useState(existing?.pushUrl ?? '');
+  const exists = useRepos((s) =>
+    s.repos[dialog.path]?.info?.remotes.some((r) => r.name === name && r.name !== dialog.name),
+  );
   const error = name ? (refNameError(name) ?? (exists ? 'dialogs.remote.exists' : null)) : null;
+
+  // Compte : d'après l'hôte de l'URL saisie (l'hébergeur reconnu tant qu'elle ne change pas).
+  const target = remoteTarget(url, url === existing?.url ? existing.hosted : null);
+  const chosen = useChosenAccount(dialog.path, target.host);
+  // Astuce React : `null` = « pas encore touché » ; on suit alors le choix enregistré, qui
+  // dépend de l'URL saisie, sans effet pour recopier l'état.
+  const [picked, setPicked] = useState<string | null>(null);
+  const accountId = picked ?? chosen;
+
   return (
     <FormModal
       open={open}
       onClose={onClose}
-      title={t('dialogs.remote.title')}
+      title={
+        dialog.name
+          ? t('dialogs.remote.editTitle', { name: dialog.name })
+          : t('dialogs.remote.title')
+      }
       icon={<Globe size={18} />}
-      submit={t('dialogs.remote.submit')}
-      valid={!!name && !error && !!url.trim()}
+      submit={dialog.name ? t('dialogs.remote.save') : t('dialogs.remote.submit')}
+      valid={!!name && !error && !!url.trim() && (!dialog.name || !!existing)}
+      width={500}
       onSubmit={async () => {
         onClose();
-        await attempt(t('dialogs.remote.failed'), () =>
-          backend.addRemote(dialog.path, name, url.trim()),
+        const ok = await attempt(
+          t(dialog.name ? 'dialogs.remote.editFailed' : 'dialogs.remote.failed'),
+          async () => {
+            if (dialog.name) {
+              await backend.updateRemote(
+                dialog.path,
+                dialog.name,
+                name,
+                url.trim(),
+                splitPush ? pushUrl.trim() || null : null,
+              );
+            } else {
+              await backend.addRemote(dialog.path, name, url.trim());
+            }
+            return true;
+          },
         );
+        if (ok && target.host) {
+          // Un compte choisi avant de changer d'hôte dans l'URL ne s'applique plus.
+          const { accounts, setRepoAccount } = useAccounts.getState();
+          const valid = accountsForHost(accounts, target.host).some((a) => a.id === accountId);
+          setRepoAccount(dialog.path, target.host, valid ? accountId : null);
+        }
         await useRepos.getState().refresh(dialog.path);
       }}
     >
-      <Field label={t('dialogs.remote.name')} help={t(error ?? 'dialogs.remote.example')}>
+      <Field
+        label={t('dialogs.remote.name')}
+        help={t(
+          error ??
+            (dialog.name && name !== dialog.name
+              ? 'dialogs.remote.renameHelp'
+              : 'dialogs.remote.example'),
+        )}
+      >
         <input
           autoFocus
           className={`input mono${error ? ' invalid' : ''}`}
@@ -362,6 +414,50 @@ export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
           spellCheck={false}
           placeholder={t('dialogs.remote.urlPlaceholder')}
         />
+      </Field>
+      {dialog.name && (
+        <>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={splitPush}
+              onChange={(e) => setSplitPush(e.target.checked)}
+            />
+            {t('dialogs.remote.pushUrlToggle')}
+          </label>
+          {splitPush && (
+            <Field label={t('dialogs.remote.pushUrl')} help={t('dialogs.remote.pushUrlHelp')}>
+              <input
+                className="input mono"
+                value={pushUrl}
+                onChange={(e) => setPushUrl(e.target.value)}
+                spellCheck={false}
+                placeholder={url}
+              />
+            </Field>
+          )}
+        </>
+      )}
+      <Field
+        label={t('dialogs.remote.account')}
+        help={
+          !target.host ? (
+            t('dialogs.remote.accountLocal')
+          ) : (
+            <>
+              {t('dialogs.remote.accountHelp', { host: target.host })}{' '}
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => useUi.getState().open({ kind: 'accounts' })}
+              >
+                {t('dialogs.remote.manageAccounts')}
+              </button>
+            </>
+          )
+        }
+      >
+        <AccountPicker target={target} value={accountId} onChange={setPicked} />
       </Field>
     </FormModal>
   );

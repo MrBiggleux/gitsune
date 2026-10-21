@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  ArrowDown,
+  ArrowUp,
   ChevronDown,
   Download,
   FolderOpen,
@@ -18,7 +20,8 @@ import { useState, type DragEvent } from 'react';
 import { openRepoFolder } from '../lib/open';
 import { repoName } from '../store/recent';
 import { t, useT } from '../i18n';
-import { useRepos } from '../store/repos';
+import type { RepoInfo } from '../lib/types';
+import { useTabInfo, useTabMonitor } from '../store/tabStatus';
 import { TAB_GROUP_COLORS, dropGroup, type TabGroup, type TabGroupColor } from '../store/tabGroups';
 import { useTabs, type RepoTab } from '../store/tabs';
 import { useUi } from '../store/ui';
@@ -55,6 +58,11 @@ export function TabStrip() {
   const setPalette = useUi((s) => s.setPalette);
 
   const groupOf = (id?: string) => groups.find((g) => g.id === id);
+  // Onglets inactifs : état et fetch en arrière-plan, pour les badges.
+  useTabMonitor(
+    tabs.map((tab) => tab.path),
+    tabs.find((tab) => tab.id === activeId)?.path ?? null,
+  );
 
   const onDrop = (beforeId: number | null, chipOf?: string) => {
     if (drag?.kind === 'tab') {
@@ -256,7 +264,7 @@ function RepoTabButton({
   onDrop: () => void;
 }) {
   const t = useT();
-  const info = useRepos((s) => s.repos[tab.path]?.info);
+  const info = useTabInfo(tab.path, active);
   const branch = info?.head.branch ?? (info?.head.commit ? info.head.commit.slice(0, 7) : null);
   const busy = info && info.state !== 'clean';
   return (
@@ -287,7 +295,7 @@ function RepoTabButton({
           {branch}
         </span>
       )}
-      {!!info?.changes && <span className="tab-badge">{info.changes}</span>}
+      <TabSync info={info} />
       <button
         type="button"
         className="tab-close"
@@ -300,6 +308,71 @@ function RepoTabButton({
         <X size={13} />
       </button>
     </motion.div>
+  );
+}
+
+/**
+ * Badges d'un onglet : commits à tirer (↓), à pousser (↑), modifications non commitées et
+ * conflits. Astuce React : `AnimatePresence` anime l'apparition et la disparition de chaque
+ * badge (après un fetch en arrière-plan, l'onglet signale qu'un pull attend).
+ */
+function TabSync({ info }: { info: RepoInfo | undefined }) {
+  const t = useT();
+  if (!info) return null;
+  const { ahead, behind } = info.head;
+  const badges = [
+    behind > 0 && {
+      key: 'behind',
+      className: 'tab-sync behind',
+      title: t('app.tabs.behind', { count: behind }),
+      content: (
+        <>
+          <ArrowDown size={10} strokeWidth={2.6} />
+          {behind}
+        </>
+      ),
+    },
+    ahead > 0 && {
+      key: 'ahead',
+      className: 'tab-sync ahead',
+      title: t('app.tabs.ahead', { count: ahead }),
+      content: (
+        <>
+          <ArrowUp size={10} strokeWidth={2.6} />
+          {ahead}
+        </>
+      ),
+    },
+    info.conflicts > 0 && {
+      key: 'conflicts',
+      className: 'tab-badge conflicts',
+      title: t('app.tabs.conflicts', { count: info.conflicts }),
+      content: info.conflicts,
+    },
+    info.conflicts === 0 &&
+      info.changes > 0 && {
+        key: 'changes',
+        className: 'tab-badge',
+        title: t('app.tabs.changes', { count: info.changes }),
+        content: info.changes,
+      },
+  ].filter((b) => !!b);
+  return (
+    <AnimatePresence initial={false}>
+      {badges.map((b) => (
+        <motion.span
+          key={b.key}
+          className={b.className}
+          title={b.title}
+          initial={{ opacity: 0, scale: 0.6 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.6 }}
+          transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+        >
+          {b.content}
+        </motion.span>
+      ))}
+    </AnimatePresence>
   );
 }
 

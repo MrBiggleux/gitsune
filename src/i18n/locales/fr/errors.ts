@@ -42,6 +42,7 @@ export const errors = {
   noRemote: 'Aucun remote : ajoutez-en un.',
   ambiguousRemote: 'Plusieurs remotes : choisissez celui à utiliser.',
   remoteNotFound: 'Remote introuvable : {subject}.',
+  remoteExists: 'Le remote {subject} existe déjà.',
   rejected: 'Push refusé par le serveur.',
   rejectedNonFastForward:
     'Refusé : la branche distante contient des commits absents en local (faites d’abord un pull).',

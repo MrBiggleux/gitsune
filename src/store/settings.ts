@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { systemLanguage, type Language } from '../i18n/languages';
 import type { IssueTracker } from '../lib/links';
 import type { TagSort } from '../lib/refSort';
+import { defaultSpellLanguages, type SpellLanguage } from '../lib/spell/languages';
 import { DEFAULT_THEMES } from '../lib/themes';
 
 export type ThemeMode = 'system' | 'dark' | 'light';
@@ -65,6 +66,12 @@ export interface SettingsState {
   fileView: 'list' | 'tree';
   /** Icônes colorées selon le type de fichier dans les listes de fichiers. */
   fileIcons: boolean;
+  /** Vérification orthographique des messages de commit (dictionnaires embarqués). */
+  spellCheck: boolean;
+  /** Langues vérifiées : un mot est correct s'il l'est dans l'une d'elles. */
+  spellLanguages: SpellLanguage[];
+  /** Dictionnaire personnel (noms de projets, jargon…). */
+  spellWords: string[];
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -94,6 +101,9 @@ export const useSettings = create<SettingsState>()(
       syntaxHighlight: true,
       fileView: 'list',
       fileIcons: true,
+      spellCheck: true,
+      spellLanguages: defaultSpellLanguages(systemLanguage()),
+      spellWords: [],
       tagSort: 'version',
       autoIssueLinks: true,
       issueTrackers: [],

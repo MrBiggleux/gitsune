@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import type { FlowKind } from '../lib/types';
 
+/** Sections des paramètres d'un dépôt. */
+export type RepoSettingsSection = 'identity' | 'remotes';
+
 /** Fenêtres de dialogue (une seule à la fois). */
 export type Dialog =
   | { kind: 'clone'; url?: string }
@@ -13,8 +16,9 @@ export type Dialog =
   | { kind: 'stash'; path: string }
   | { kind: 'flow'; path: string; start?: FlowKind }
   | { kind: 'lfs'; path: string }
-  | { kind: 'remote'; path: string }
-  | { kind: 'submodule'; path: string };
+  | { kind: 'remote'; path: string; /** Remote à modifier (sinon : ajout). */ name?: string }
+  | { kind: 'submodule'; path: string }
+  | { kind: 'repo-settings'; path: string; section?: RepoSettingsSection };
 
 /** Demande de confirmation, affichée par-dessus le dialogue éventuellement ouvert. */
 export interface Confirmation {

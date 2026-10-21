@@ -18,6 +18,7 @@ import type {
   FlowConfig,
   FlowFinishOptions,
   FlowKind,
+  Identity,
   LfsInfo,
   LogOptions,
   MergeOptions,
@@ -30,7 +31,10 @@ import type {
   RebaseOutcome,
   RefInfo,
   RemoteRepo,
+  RepoIdentity,
   RepoInfo,
+  RepoStats,
+  RepoStatsOptions,
   RepoSummary,
   ResetMode,
   SshKey,
@@ -125,6 +129,14 @@ export interface Backend {
   /* Remotes et réseau */
   addRemote(path: string, name: string, url: string): Promise<void>;
   removeRemote(path: string, name: string): Promise<void>;
+  /** Renomme un remote et change ses URL (`pushUrl` vide ou `null` : la même que `url`). */
+  updateRemote(
+    path: string,
+    name: string,
+    newName: string,
+    url: string,
+    pushUrl: string | null,
+  ): Promise<void>;
   fetch(path: string, options: FetchOptions, opId: string): Promise<void>;
   pull(path: string, options: PullOptions, opId: string): Promise<MergeOutcome>;
   push(path: string, options: PushOptions, opId: string): Promise<void>;
@@ -181,6 +193,8 @@ export interface Backend {
   accounts(): Promise<Account[]>;
   saveAccount(input: AccountInput): Promise<Account>;
   deleteAccount(id: string): Promise<void>;
+  /** Compte par défaut de son hôte (les autres comptes de cet hôte ne le sont plus). */
+  setDefaultAccount(id: string, isDefault: boolean): Promise<void>;
   checkAccount(id: string): Promise<AccountCheck>;
   remoteRepos(accountId: string): Promise<RemoteRepo[]>;
   /** `filter` : ouvertes par défaut. */
@@ -202,8 +216,16 @@ export interface Backend {
   /* Accueil */
   summaries(paths: string[]): Promise<RepoSummary[]>;
   activity(paths: string[], emails: string[], days: number): Promise<ActivityStats>;
-  /** user.email de la configuration globale. */
-  globalIdentity(): Promise<{ name: string | null; email: string | null }>;
+  /** Statistiques d'un dépôt : auteurs, activité, fichiers les plus modifiés… */
+  repoStats(path: string, options: RepoStatsOptions): Promise<RepoStats>;
+  /** Identité de la configuration globale (et système). */
+  globalIdentity(): Promise<Identity>;
+  /** Écrit l'identité globale (`~/.gitconfig`) ; valeur vide : clé retirée. */
+  setGlobalIdentity(identity: Identity): Promise<void>;
+  /** Identité du dépôt : surcharge locale, globale et effective. */
+  repoIdentity(path: string): Promise<RepoIdentity>;
+  /** Identité propre au dépôt (`.git/config`) ; `null` : retour à l'identité globale. */
+  setRepoIdentity(path: string, identity: Identity | null): Promise<void>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

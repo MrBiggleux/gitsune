@@ -441,6 +441,7 @@ export const repo = {
     resolveFile: 'Résoudre…',
     fetchRemote: 'Fetch de {name}',
     copyUrl: 'Copier l’URL',
+    editRemote: 'Modifier le remote…',
     removeRemote: 'Supprimer le remote…',
     removeRemoteTitle: 'Supprimer le remote « {name} » ?',
     removeRemoteMessage:

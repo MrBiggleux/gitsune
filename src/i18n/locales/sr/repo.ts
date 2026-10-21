@@ -472,6 +472,7 @@ export const repo: Messages['repo'] = {
     resolveFile: 'Razreši…',
     fetchRemote: 'Fetch remote-a {name}',
     copyUrl: 'Kopiraj URL',
+    editRemote: 'Izmeni remote…',
     removeRemote: 'Ukloni remote…',
     removeRemoteTitle: 'Ukloniti remote „{name}”?',
     removeRemoteMessage:

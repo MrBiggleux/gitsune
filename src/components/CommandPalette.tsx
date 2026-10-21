@@ -2,8 +2,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Archive,
   ArrowDownToLine,
+  ChartColumnBig,
   ArrowUpFromLine,
   Download,
+  FolderCog,
   FolderGit2,
   FolderOpen,
   FolderPlus,
@@ -310,6 +312,12 @@ function useCommands(close: () => void): Command[] {
         run: act(() => ui.open({ kind: 'flow', path: p })),
       });
       add({
+        id: 'repo-settings',
+        label: label('identity.repoSettingsEllipsis'),
+        icon: <FolderCog size={15} />,
+        run: act(() => ui.open({ kind: 'repo-settings', path: p })),
+      });
+      add({
         id: 'lfs',
         label: label('dialogs.palette.lfs'),
         icon: <HardDrive size={15} />,
@@ -320,6 +328,12 @@ function useCommands(close: () => void): Command[] {
         label: label('dialogs.palette.prs'),
         icon: <GitPullRequest size={15} />,
         run: act(() => useRepos.getState().setView(p, { kind: 'prs' })),
+      });
+      add({
+        id: 'stats',
+        label: label('stats.title'),
+        icon: <ChartColumnBig size={15} />,
+        run: act(() => useRepos.getState().setView(p, { kind: 'stats' })),
       });
     }
 

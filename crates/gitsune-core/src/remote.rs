@@ -282,6 +282,49 @@ pub fn remove_remote(path: &str, name: &str) -> Result<()> {
     Ok(())
 }
 
+/// Modifie un remote : nom, URL et URL d'envoi (`None` ou vide : la même que l'URL).
+pub fn update_remote(
+    path: &str,
+    name: &str,
+    new_name: &str,
+    url: &str,
+    push_url: Option<&str>,
+) -> Result<()> {
+    let repo = open(path)?;
+    repo.find_remote(name)
+        .map_err(|_| err!(RemoteNotFound, name))?;
+    let new_name = new_name.trim();
+    if new_name != name {
+        if !git2::Remote::is_valid_name(new_name) {
+            bail!(InvalidRefName, new_name);
+        }
+        if repo.find_remote(new_name).is_ok() {
+            bail!(RemoteExists, new_name);
+        }
+        // Renomme aussi les branches de suivi et la configuration des branches locales.
+        repo.remote_rename(name, new_name)?;
+    }
+    repo.remote_set_url(new_name, url.trim())?;
+    let push = push_url.map(str::trim).filter(|u| !u.is_empty());
+    let current = repo
+        .find_remote(new_name)?
+        .pushurl()
+        .ok()
+        .flatten()
+        .map(str::to_string);
+    if current.as_deref() != push {
+        match push {
+            Some(push) => repo.remote_set_pushurl(new_name, Some(push))?,
+            // Supprime `remote.<nom>.pushurl` (git2 n'accepte pas `None` sans entrée).
+            None => {
+                let mut config = repo.config()?;
+                config.remove_multivar(&format!("remote.{new_name}.pushurl"), ".*")?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /* ── Récupération et tirage ───────────────────────────────────────────────── */
 
 fn fetch_remote(

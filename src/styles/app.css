@@ -550,6 +550,30 @@ textarea {
 .tab-branch.busy {
   color: var(--warn);
 }
+/* Commits à tirer / à pousser (badges d'onglet). */
+.tab-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 17px;
+  padding: 0 5px 0 3px;
+  border-radius: 9px;
+  font-size: 10.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.tab-sync.behind {
+  background: color-mix(in srgb, var(--info) 18%, transparent);
+  color: var(--info);
+}
+.tab-sync.ahead {
+  background: color-mix(in srgb, var(--ok) 18%, transparent);
+  color: var(--ok);
+}
+.tab-badge.conflicts {
+  background: color-mix(in srgb, var(--error) 18%, transparent);
+  color: var(--error);
+}
 .tab-badge {
   min-width: 18px;
   height: 17px;
@@ -1120,6 +1144,12 @@ body.resizing-y * {
   text-decoration: none;
   border-radius: 3px;
   cursor: pointer;
+}
+button.text-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
 }
 .text-link:hover {
   text-decoration: underline;

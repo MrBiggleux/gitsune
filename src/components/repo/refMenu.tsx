@@ -137,6 +137,11 @@ export function remoteMenu(path: string, name: string): MenuItem[] {
     },
     '-',
     {
+      label: t('repo.menus.editRemote'),
+      icon: <Pencil size={15} />,
+      onClick: () => useUi.getState().open({ kind: 'remote', path, name }),
+    },
+    {
       label: t('repo.menus.removeRemote'),
       icon: <Trash2 size={15} />,
       danger: true,

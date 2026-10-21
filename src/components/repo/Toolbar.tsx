@@ -3,7 +3,9 @@ import {
   ArrowUpFromLine,
   Archive,
   ArchiveRestore,
+  ChartColumnBig,
   ChevronDown,
+  FolderCog,
   FolderOpen,
   GitBranchPlus,
   GitPullRequest,
@@ -233,9 +235,29 @@ export function Toolbar({
             }
           />
         )}
+        <ToolButton
+          icon={<ChartColumnBig size={17} />}
+          label={t('stats.title')}
+          title={t('stats.toolbarTitle')}
+          active={view === 'stats'}
+          disabled={head.unborn}
+          onClick={() =>
+            useRepos
+              .getState()
+              .setView(path, view === 'stats' ? { kind: 'graph' } : { kind: 'stats' })
+          }
+        />
       </div>
 
       <div className="toolbar-end">
+        <button
+          type="button"
+          className="icon-btn"
+          title={t('identity.repoSettings')}
+          onClick={() => open({ kind: 'repo-settings', path })}
+        >
+          <FolderCog size={17} />
+        </button>
         <button
           type="button"
           className="icon-btn"

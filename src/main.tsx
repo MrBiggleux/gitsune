@@ -7,6 +7,7 @@ import './styles/repo.css';
 import './styles/home.css';
 import './styles/dialogs.css';
 import './styles/code.css';
+import './styles/stats.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

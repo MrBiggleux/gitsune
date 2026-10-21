@@ -86,7 +86,7 @@ export function StatsCards({
   );
 }
 
-function StatCard({
+export function StatCard({
   icon,
   tone,
   value,

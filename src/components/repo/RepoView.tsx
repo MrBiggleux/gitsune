@@ -5,12 +5,13 @@ import { useWidth } from '../../hooks/useWidth';
 import { useT } from '../../i18n';
 import { git, repoAccount } from '../../lib/actions';
 import { backend } from '../../lib/backend';
-import { useLayout } from '../../store/layout';
+import { PANELS, useLayout } from '../../store/layout';
 import { useRecent } from '../../store/recent';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { useTabs } from '../../store/tabs';
 import { Splitter } from '../Splitter';
+import { RepoStatsView } from './RepoStatsView';
 import { Empty, Spinner } from '../ui';
 import { CommitGraph } from './CommitGraph';
 import { ConflictView } from './ConflictView';
@@ -22,7 +23,7 @@ import { Sidebar } from './Sidebar';
 import { Toolbar } from './Toolbar';
 
 /** Largeur minimale de la zone centrale : en dessous, les panneaux passent en superposition. */
-const CENTER_MIN = 320;
+const CENTER_MIN = 260;
 
 /**
  * Vue d'un dépôt : barre d'outils, branches à gauche, graphe (ou diff, conflits, PR) au
@@ -37,15 +38,18 @@ export function RepoView({ path }: { path: string }) {
   const autoFetch = useSettings((s) => s.autoFetchMinutes);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  // Panneaux redimensionnables : la barre des branches passe en superposition la première
-  // quand la place manque, puis les détails.
-  const sidebarWidth = useLayout((s) => s.sizes.sidebar);
+  // Panneaux redimensionnables. Le panneau de droite s'élargit librement : la barre des
+  // branches lui cède la place (elle rétrécit jusqu'à sa largeur minimale, sans perdre la
+  // largeur choisie), puis passe en superposition ; les détails y passent en dernier.
+  const sidebarPreferred = useLayout((s) => s.sizes.sidebar);
   const detailsWidth = useLayout((s) => s.sizes.details);
-  const narrowSidebar = width > 0 && width < sidebarWidth + detailsWidth + CENTER_MIN;
   const narrowDetails = width > 0 && width < detailsWidth + CENTER_MIN;
-  // Les panneaux s'élargissent tant que la zone centrale garde sa largeur minimale.
-  const sidebarMax = width - (narrowDetails ? 0 : detailsWidth) - CENTER_MIN;
-  const detailsMax = width - (narrowSidebar ? 0 : sidebarWidth) - CENTER_MIN;
+  const sidebarRoom = width - (narrowDetails ? 0 : detailsWidth) - CENTER_MIN;
+  const narrowSidebar = width > 0 && sidebarRoom < PANELS.sidebar.min;
+  const sidebarWidth = width > 0 ? Math.min(sidebarPreferred, sidebarRoom) : sidebarPreferred;
+  // La zone centrale garde sa largeur minimale ; seule la barre des branches la borne.
+  const sidebarMax = sidebarRoom;
+  const detailsMax = width - CENTER_MIN;
 
   // Premier affichage : chargement, surveillance des fichiers, récupération des remotes.
   useEffect(() => {
@@ -64,6 +68,9 @@ export function RepoView({ path }: { path: string }) {
           void useRepos.getState().loadPullRequests(path, repoAccount(path));
         }
       });
+    } else {
+      // Retour sur un onglet : il a pu changer en arrière-plan (fetch, autre outil).
+      void repos.refresh(path);
     }
     void backend.watch(path).catch(() => undefined);
     return () => void backend.unwatch(path).catch(() => undefined);
@@ -147,6 +154,8 @@ export function RepoView({ path }: { path: string }) {
       <ConflictView path={path} initialFile={view.file} />
     ) : view.kind === 'prs' ? (
       <PullRequests path={path} />
+    ) : view.kind === 'stats' ? (
+      <RepoStatsView path={path} />
     ) : (
       <CommitGraph path={path} />
     );
@@ -190,7 +199,7 @@ export function RepoView({ path }: { path: string }) {
             <aside className="repo-sidebar" style={{ width: sidebarWidth }}>
               {sidebar}
             </aside>
-            <Splitter panel="sidebar" edge="end" max={sidebarMax} />
+            <Splitter panel="sidebar" edge="end" max={sidebarMax} current={sidebarWidth} />
           </>
         )}
         <section className="repo-center">{center}</section>
@@ -208,7 +217,7 @@ export function RepoView({ path }: { path: string }) {
             <Overlay
               key="sidebar"
               side="left"
-              width={sidebarWidth}
+              width={sidebarPreferred}
               onClose={() => setSidebarOpen(false)}
             >
               {sidebar}

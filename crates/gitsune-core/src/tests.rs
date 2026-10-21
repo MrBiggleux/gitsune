@@ -864,3 +864,151 @@ fn reglages_de_diff() {
     .unwrap();
     assert_eq!(d.hunks.len(), 1);
 }
+
+#[test]
+fn modification_d_un_remote() {
+    let (_server, url) = bare_server();
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", &url).unwrap();
+    remote::add_remote(a.p(), "upstream", "https://example.com/u.git").unwrap();
+    let progress = no_progress();
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+
+    // Renommage : branches de suivi et configuration de la branche suivent.
+    remote::update_remote(
+        a.p(),
+        "origin",
+        "perso",
+        &url,
+        Some("https://example.com/p.git"),
+    )
+    .unwrap();
+    let info = a.info();
+    let perso = info.remotes.iter().find(|r| r.name == "perso").unwrap();
+    assert_eq!(perso.url, url);
+    assert_eq!(perso.push_url.as_deref(), Some("https://example.com/p.git"));
+    assert_eq!(info.head.upstream.as_deref(), Some("perso/main"));
+
+    // URL d'envoi retirée ; nom déjà pris ou invalide refusé.
+    remote::update_remote(a.p(), "perso", "perso", &url, Some("")).unwrap();
+    assert_eq!(
+        a.info()
+            .remotes
+            .iter()
+            .find(|r| r.name == "perso")
+            .unwrap()
+            .push_url,
+        None
+    );
+    assert!(remote::update_remote(a.p(), "perso", "upstream", &url, None).is_err());
+    assert!(remote::update_remote(a.p(), "perso", "a b", &url, None).is_err());
+    assert!(remote::update_remote(a.p(), "absent", "x", &url, None).is_err());
+}
+
+#[test]
+fn identite_globale_et_surcharge_du_depot() {
+    // Configuration « globale » dans un fichier temporaire : le vrai ~/.gitconfig reste intact.
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("sous-dossier").join(".gitconfig");
+    assert_eq!(identity::identity_at(&file), Identity::default());
+    let moi = Identity {
+        name: Some("  Renard  ".into()),
+        email: Some("renard@exemple.fr".into()),
+    };
+    identity::set_identity_at(&file, &moi).unwrap();
+    let lu = identity::identity_at(&file);
+    assert_eq!(lu.name.as_deref(), Some("Renard"));
+    assert_eq!(lu.email.as_deref(), Some("renard@exemple.fr"));
+    // Valeur vide : clé retirée.
+    identity::set_identity_at(
+        &file,
+        &Identity {
+            name: Some("Renard".into()),
+            email: Some(" ".into()),
+        },
+    )
+    .unwrap();
+    assert_eq!(identity::identity_at(&file).email, None);
+
+    // Dépôt : `configure` pose une identité locale ; on la remplace puis on la retire.
+    let r = Repo::new();
+    let before = identity::repo_identity(r.p()).unwrap();
+    assert!(before.local.name.is_some());
+    assert_eq!(before.effective, before.local);
+    let travail = Identity {
+        name: Some("Travail".into()),
+        email: Some("travail@exemple.fr".into()),
+    };
+    identity::set_repo_identity(r.p(), Some(&travail)).unwrap();
+    let after = identity::repo_identity(r.p()).unwrap();
+    assert_eq!(after.local, travail);
+    assert_eq!(after.effective, travail);
+    let c = r.commit("a.txt", "a\n", "premier");
+    let log = all_log(r.p());
+    let commit = log.iter().find(|s| s.id == c).unwrap();
+    assert_eq!(commit.author.name, "Travail");
+
+    identity::set_repo_identity(r.p(), None).unwrap();
+    let reset = identity::repo_identity(r.p()).unwrap();
+    assert_eq!(reset.local, Identity::default());
+    assert_eq!(reset.effective, reset.global);
+}
+
+#[test]
+fn statistiques_d_un_depot() {
+    let r = Repo::new();
+    r.commit("src/a.rs", "un\ndeux\n", "premier");
+    r.commit("src/a.rs", "un\ndeux\ntrois\n", "second");
+    // Un autre auteur, puis la même personne sous une autre casse d'adresse.
+    let git = git2::Repository::open(r.p()).unwrap();
+    let other = |file: &str, content: &str, email: &str| {
+        r.write(file, content);
+        let mut index = git.index().unwrap();
+        index.add_path(Path::new(file)).unwrap();
+        index.write().unwrap();
+        let tree = git.find_tree(index.write_tree().unwrap()).unwrap();
+        let parent = git.head().unwrap().peel_to_commit().unwrap();
+        let sig =
+            git2::Signature::new("Alice", email, &git2::Time::new(1_700_000_000, 120)).unwrap();
+        git.commit(Some("HEAD"), &sig, &sig, "alice", &tree, &[&parent])
+            .unwrap();
+    };
+    other("README.md", "bonjour\n", "alice@exemple.fr");
+    other("README.md", "bonjour\nau revoir\n", "Alice@Exemple.fr");
+
+    let stats = repo_stats::repo_stats(r.p(), &RepoStatsOptions::default()).unwrap();
+    assert_eq!(stats.commits, 4);
+    assert_eq!(stats.authors.len(), 2);
+    let alice = stats.authors.iter().find(|a| a.name == "Alice").unwrap();
+    assert_eq!((alice.commits, alice.additions, alice.deletions), (2, 2, 0));
+    let testeur = stats.authors.iter().find(|a| a.name == "Testeur").unwrap();
+    assert_eq!((testeur.additions, testeur.deletions), (3, 0));
+    assert_eq!((stats.additions, stats.deletions), (5, 0));
+    assert_eq!(stats.files[0].commits, 2);
+    assert_eq!(stats.punch_card.len(), 7);
+    assert_eq!(
+        stats.punch_card.iter().flatten().sum::<u32>(),
+        stats.commits as u32
+    );
+    assert_eq!(stats.days.iter().map(|d| d.count).sum::<usize>(), 4);
+    // 1 700 000 000 : mardi 14 novembre 2023, 22 h 13 UTC → mercredi 0 h 13 à UTC+2.
+    assert_eq!(stats.punch_card[2][0], 2);
+    assert!(stats
+        .days
+        .iter()
+        .any(|d| d.date == "2023-11-15" && d.count == 2));
+    assert!(!stats.truncated);
+
+    // Période : seuls les commits récents (ceux d'Alice sont datés de 2023).
+    let recent = repo_stats::repo_stats(
+        r.p(),
+        &RepoStatsOptions {
+            since: Some(1_710_000_000),
+            all_branches: true,
+        },
+    )
+    .unwrap();
+    assert_eq!(recent.commits, 2);
+    assert_eq!(recent.authors.len(), 1);
+}

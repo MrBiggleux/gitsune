@@ -17,6 +17,7 @@ import type {
   FileChange,
   FlowConfig,
   FlowKind,
+  Identity,
   Hunk,
   MergeOutcome,
   ProgressEvent,
@@ -59,6 +60,7 @@ import {
   type DemoRepo,
   type WorkFile,
 } from './demoData';
+import { demoStats } from './demoStats';
 
 /** Réglages de la simulation (les tests mettent les latences à zéro). */
 export const demoTuning = { latency: 1 };
@@ -212,7 +214,12 @@ function upstreamOf(repo: DemoRepo, branch: string | null) {
 }
 
 function remotesInfo(repo: DemoRepo): RemoteInfo[] {
-  return repo.remotes.map((r) => ({ ...r, hosted: parseHosted(r.url) }));
+  return repo.remotes.map((r) => ({
+    name: r.name,
+    url: r.url,
+    pushUrl: r.pushUrl ?? null,
+    hosted: parseHosted(r.url),
+  }));
 }
 
 function info(repo: DemoRepo): RepoInfo {
@@ -255,6 +262,22 @@ function requireClean(repo: DemoRepo) {
 
 /* ── Commits ───────────────────────────────────────────────────────────────── */
 
+/* Identité Git : globale, et surcharges par dépôt (comme `.git/config`). */
+let globalIdentity: Identity = { name: ME.name, email: ME.email };
+const localIdentities = new Map<string, Identity>();
+const cleanIdentity = (identity: Identity): Identity => ({
+  name: identity.name?.trim() || null,
+  email: identity.email?.trim() || null,
+});
+/** Identité qui s'applique : clé par clé, la surcharge du dépôt puis la globale. */
+function effectiveIdentity(path: string): Identity {
+  const local = localIdentities.get(path);
+  return {
+    name: local?.name ?? globalIdentity.name,
+    email: local?.email ?? globalIdentity.email,
+  };
+}
+
 function newCommit(
   repo: DemoRepo,
   summaryOrMessage: string,
@@ -265,11 +288,14 @@ function newCommit(
 ): DemoCommit {
   const message = summaryOrMessage.endsWith('\n') ? summaryOrMessage : `${summaryOrMessage}\n`;
   const time = now();
+  // Comme Git : pas de commit sans nom ni adresse.
+  const who = effectiveIdentity(repo.path);
+  const me = { name: who.name ?? fail('noIdentity'), email: who.email ?? fail('noIdentity') };
   const commit: DemoCommit = {
     id: hexId(runtimeRng),
     parents,
-    author: { ...ME, time },
-    committer: { ...ME, time },
+    author: { ...me, time },
+    committer: { ...me, time },
     summary: message.split('\n')[0],
     message,
     files,
@@ -581,8 +607,14 @@ function applyFetch(repo: DemoRepo, remote?: string) {
 }
 
 function accountFor(hostedHost: string, accountId?: string) {
-  if (accountId) return accounts.find((a) => a.id === accountId) ?? null;
-  return accounts.find((a) => a.host === hostedHost) ?? null;
+  // Comme le moteur : le compte choisi n'est retenu que s'il est du même hôte.
+  const candidates = accounts.filter((a) => a.host === hostedHost);
+  return (
+    candidates.find((a) => a.id === accountId) ??
+    candidates.find((a) => a.isDefault) ??
+    candidates[0] ??
+    null
+  );
 }
 
 /* ── Git Flow ──────────────────────────────────────────────────────────────── */
@@ -1186,6 +1218,35 @@ export const demoBackend: Backend = {
     repo.remotes.push({ name, url });
     changed(repo);
   },
+  async updateRemote(path, name, newName, url, pushUrl) {
+    await write();
+    const repo = repoAt(path);
+    const remote = repo.remotes.find((r) => r.name === name) ?? fail('remoteNotFound', name);
+    const next = newName.trim();
+    if (next !== name) {
+      if (!/^[\w.-]+$/.test(next)) fail('invalidRefName', next);
+      if (repo.remotes.some((r) => r.name === next)) fail('remoteExists', next);
+      // Branches de suivi et branches suivies changent de préfixe.
+      for (const [ref, sha] of [...repo.remoteBranches]) {
+        if (!ref.startsWith(`${name}/`)) continue;
+        repo.remoteBranches.delete(ref);
+        repo.remoteBranches.set(`${next}/${ref.slice(name.length + 1)}`, sha);
+      }
+      for (const [branch, upstream] of [...repo.upstreams]) {
+        if (upstream.startsWith(`${name}/`)) {
+          repo.upstreams.set(branch, `${next}/${upstream.slice(name.length + 1)}`);
+        }
+      }
+      for (const item of repo.incoming) {
+        if (item.ref.startsWith(`${name}/`))
+          item.ref = `${next}/${item.ref.slice(name.length + 1)}`;
+      }
+      remote.name = next;
+    }
+    remote.url = url.trim();
+    remote.pushUrl = pushUrl?.trim() || null;
+    changed(repo);
+  },
   async removeRemote(path, name) {
     await write();
     const repo = repoAt(path);
@@ -1450,6 +1511,7 @@ export const demoBackend: Backend = {
         input.sshPassphrase === undefined
           ? (existing?.hasSshPassphrase ?? false)
           : input.sshPassphrase !== '',
+      isDefault: existing?.isDefault ?? false,
     };
     accounts = existing
       ? accounts.map((a) => (a.id === account.id ? account : a))
@@ -1459,6 +1521,13 @@ export const demoBackend: Backend = {
   async deleteAccount(id) {
     await write();
     accounts = accounts.filter((a) => a.id !== id);
+  },
+  async setDefaultAccount(id, isDefault) {
+    await write();
+    const host = (accounts.find((a) => a.id === id) ?? fail('accountNotFound', id)).host;
+    accounts = accounts.map((a) =>
+      a.host === host ? { ...a, isDefault: isDefault && a.id === id } : a,
+    );
   },
   async checkAccount(id) {
     await sleep(600);
@@ -1631,7 +1700,31 @@ export const demoBackend: Backend = {
       repos: perRepo.sort((a, b) => b.count - a.count),
     };
   },
+  async repoStats(path, options) {
+    await sleep(250 + Math.floor(runtimeRng() * 250));
+    return demoStats(repoAt(path), options);
+  },
   async globalIdentity() {
-    return { name: ME.name, email: ME.email };
+    return { ...globalIdentity };
+  },
+  async setGlobalIdentity(identity) {
+    await write();
+    globalIdentity = cleanIdentity(identity);
+  },
+  async repoIdentity(path) {
+    repoAt(path);
+    const local = localIdentities.get(path) ?? { name: null, email: null };
+    return {
+      local: { ...local },
+      global: { ...globalIdentity },
+      effective: effectiveIdentity(path),
+    };
+  },
+  async setRepoIdentity(path, identity) {
+    await write();
+    repoAt(path);
+    const clean = identity && cleanIdentity(identity);
+    if (clean && (clean.name || clean.email)) localIdentities.set(path, clean);
+    else localIdentities.delete(path);
   },
 };

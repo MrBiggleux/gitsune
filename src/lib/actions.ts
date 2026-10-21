@@ -15,11 +15,13 @@ import type { MergeOutcome, RebaseOutcome, RefInfo, ResetMode } from './types';
 const refresh = (path: string) => useRepos.getState().refresh(path);
 const repo = (path: string) => useRepos.getState().repos[path];
 
-/** Compte du dépôt (d'après le remote `origin`, ou le premier). */
-export function repoAccount(path: string) {
+/** Compte du dépôt pour un remote (par défaut `origin`, ou le premier). */
+export function repoAccount(path: string, remoteName?: string) {
   const remotes = repo(path)?.info?.remotes ?? [];
-  const remote = remotes.find((r) => r.name === 'origin') ?? remotes[0];
-  return accountFor(path, remote?.hosted ?? null);
+  const remote =
+    remotes.find((r) => r.name === (remoteName ?? 'origin')) ??
+    (remoteName ? undefined : remotes[0]);
+  return accountFor(path, remote ?? null);
 }
 
 /** Après une fusion, un rebase… : message, et vue des conflits s'il y en a. */
@@ -57,7 +59,7 @@ export const git = {
   /** Récupère un seul remote (menu contextuel d'un remote). */
   async fetchRemote(path: string, remote: string) {
     await withProgress(t('repo.actions.fetching'), t('repo.actions.fetched'), (opId) =>
-      backend.fetch(path, { remote, prune: true, accountId: repoAccount(path) }, opId),
+      backend.fetch(path, { remote, prune: true, accountId: repoAccount(path, remote) }, opId),
     );
     await refresh(path);
   },
@@ -150,7 +152,7 @@ export const git = {
         danger: true,
         onConfirm: () =>
           run(path, t('repo.actions.deleteFailed'), async () => {
-            await backend.deleteRemoteBranch(path, remote, branch, repoAccount(path));
+            await backend.deleteRemoteBranch(path, remote, branch, repoAccount(path, remote));
             notify.success(t('repo.actions.branchDeleted', { name: ref.shorthand }));
           }).then(() => undefined),
       });

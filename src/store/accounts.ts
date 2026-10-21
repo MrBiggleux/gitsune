@@ -7,12 +7,18 @@ import type { Account, AccountInput, HostedRepo, ProviderKind } from '../lib/typ
 interface AccountsState {
   accounts: Account[];
   loaded: boolean;
-  /** Compte choisi pour un dépôt (chemin → identifiant), quand plusieurs conviennent. */
-  repoAccounts: Record<string, string>;
+  /**
+   * Comptes choisis pour un dépôt (chemin → identifiants), au plus un par hôte : chacun sert
+   * aux remotes de son hôte (origin sur GitHub, upstream sur GitLab…).
+   */
+  repoAccounts: Record<string, string[]>;
   load: () => Promise<void>;
   save: (input: AccountInput) => Promise<Account>;
   remove: (id: string) => Promise<void>;
-  setRepoAccount: (path: string, accountId: string | null) => void;
+  /** Choisit le compte d'un dépôt pour l'hôte `host` (`null` : choix automatique). */
+  setRepoAccount: (path: string, host: string, accountId: string | null) => void;
+  /** Compte par défaut de son hôte (ou retrait de ce rôle). */
+  setDefault: (id: string, isDefault: boolean) => Promise<void>;
 }
 
 export const useAccounts = create<AccountsState>()(
@@ -34,23 +40,49 @@ export const useAccounts = create<AccountsState>()(
         await backend.deleteAccount(id);
         set((s) => ({
           repoAccounts: Object.fromEntries(
-            Object.entries(s.repoAccounts).filter(([, accountId]) => accountId !== id),
+            Object.entries(s.repoAccounts)
+              .map(([path, ids]) => [path, ids.filter((i) => i !== id)] as const)
+              .filter(([, ids]) => ids.length > 0),
           ),
         }));
         await get().load();
       },
-      setRepoAccount: (path, accountId) =>
+      setRepoAccount: (path, host, accountId) =>
         set((s) => {
+          const { accounts } = s;
+          // Retire le choix précédent pour cet hôte, puis ajoute le nouveau.
+          const kept = (s.repoAccounts[path] ?? []).filter((id) => {
+            const account = accounts.find((a) => a.id === id);
+            return account && !sameHost(account.host, host);
+          });
+          const ids = accountId ? [...kept, accountId] : kept;
           const repoAccounts = { ...s.repoAccounts };
-          if (accountId) repoAccounts[path] = accountId;
+          if (ids.length) repoAccounts[path] = ids;
           else delete repoAccounts[path];
           return { repoAccounts };
         }),
+      async setDefault(id, isDefault) {
+        await backend.setDefaultAccount(id, isDefault);
+        await get().load();
+      },
     }),
     {
       name: 'gitsune.accounts',
-      version: 1,
+      version: 2,
       partialize: ({ repoAccounts }) => ({ repoAccounts }),
+      // Version 1 : un seul compte par dépôt.
+      migrate: (saved, version) => {
+        const state = (saved ?? {}) as { repoAccounts?: Record<string, string | string[]> };
+        const entries = Object.entries(state.repoAccounts ?? {});
+        return {
+          repoAccounts: Object.fromEntries(
+            entries.map(([path, ids]) => [
+              path,
+              version < 2 || !Array.isArray(ids) ? [ids].flat() : ids,
+            ]),
+          ),
+        };
+      },
     },
   ),
 );
@@ -61,7 +93,11 @@ export const accountsFor = (accounts: Account[], hosted: HostedRepo | null) =>
     ? accounts.filter((a) => a.provider === hosted.provider && sameHost(a.host, hosted.host))
     : [];
 
-const sameHost = (a: string, b: string) => {
+/** Comptes d'un hôte, quel que soit l'hébergeur déclaré (remotes non reconnus). */
+export const accountsForHost = (accounts: Account[], host: string | null) =>
+  host ? accounts.filter((a) => sameHost(a.host, host)) : [];
+
+export const sameHost = (a: string, b: string) => {
   const norm = (h: string) =>
     h
       .toLowerCase()
@@ -74,12 +110,86 @@ const sameHost = (a: string, b: string) => {
   return x === y || (azure(x) && azure(y));
 };
 
-/** Compte à utiliser pour un dépôt : celui choisi, sinon le premier qui convient. */
-export function accountFor(path: string, hosted: HostedRepo | null): string | undefined {
+/** Hôte d'une URL de remote (https://, ssh://, scp `git@hôte:chemin`) ; `null` : local. */
+export function urlHost(url: string): string | null {
+  const text = url.trim();
+  const scheme = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]*@)?(\[[^\]]+\]|[^/:?#]+)/i.exec(text);
+  if (scheme) return /^file:/i.test(text) ? null : scheme[1].toLowerCase();
+  const scp = /^(?:[^@/]+@)?([^/:]+):(?!\/)/.exec(text);
+  return scp && !/^[a-z]$/i.test(scp[1]) ? scp[1].toLowerCase() : null;
+}
+
+/** Hôte et propriétaire visés par un remote (reconnu ou non par Gitsune). */
+export interface RemoteTarget {
+  host: string | null;
+  owner: string | null;
+  azure: boolean;
+}
+
+/** Cible d'un remote : d'après l'hébergeur reconnu, sinon d'après l'URL elle-même. */
+export function remoteTarget(url: string, hosted: HostedRepo | null): RemoteTarget {
+  if (hosted) return { host: hosted.host, owner: hosted.owner, azure: hosted.provider === 'azure' };
+  const host = urlHost(url);
+  // Premier segment du chemin (propriétaire, ou organisation Azure DevOps).
+  const path = url.trim().replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]+\/?|^[^@/]*@?[^/:]+:/i, '');
+  const owner = host ? (path.split('/').find(Boolean) ?? null) : null;
+  return {
+    host,
+    owner,
+    azure: !!host && (host.endsWith('azure.com') || host.endsWith('visualstudio.com')),
+  };
+}
+
+/** Pourquoi un compte est retenu (affiché dans la modification d'un remote). */
+export type AccountReason = 'repo' | 'organization' | 'owner' | 'default' | 'first';
+
+/**
+ * Compte retenu pour un remote, dans le même ordre que le moteur (src-tauri/src/accounts.rs) :
+ * choix du dépôt, organisation Azure DevOps, propriétaire du dépôt, compte par défaut de
+ * l'hôte, premier compte de l'hôte.
+ */
+export function resolveAccount(
+  accounts: Account[],
+  target: RemoteTarget,
+  chosen: string[] = [],
+): { account: Account; reason: AccountReason } | null {
+  const candidates = accountsForHost(accounts, target.host);
+  const lower = (s: string | null | undefined) => s?.toLowerCase();
+  const owner = lower(target.owner);
+  const found = (reason: AccountReason, account: Account | undefined) =>
+    account ? { account, reason } : null;
+  return (
+    found(
+      'repo',
+      candidates.find((a) => chosen.includes(a.id)),
+    ) ??
+    (target.azure
+      ? found(
+          'organization',
+          candidates.find((a) => owner && lower(a.organization) === owner),
+        )
+      : null) ??
+    found(
+      'owner',
+      candidates.find((a) => owner && lower(a.username) === owner),
+    ) ??
+    found(
+      'default',
+      candidates.find((a) => a.isDefault),
+    ) ??
+    found('first', candidates[0])
+  );
+}
+
+/** Compte à utiliser pour un remote du dépôt `path` (identifiant transmis au moteur). */
+export function accountFor(
+  path: string,
+  remote: { url: string; hosted: HostedRepo | null } | null,
+): string | undefined {
+  if (!remote) return undefined;
   const { accounts, repoAccounts } = useAccounts.getState();
-  const chosen = repoAccounts[path];
-  if (chosen && accounts.some((a) => a.id === chosen)) return chosen;
-  return accountsFor(accounts, hosted)[0]?.id;
+  return resolveAccount(accounts, remoteTarget(remote.url, remote.hosted), repoAccounts[path])
+    ?.account.id;
 }
 
 /** Hébergeurs : hôte par défaut. Noms et aides : `common.providers.*`, `common.tokenHelp.*`. */

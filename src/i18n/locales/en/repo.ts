@@ -440,6 +440,7 @@ export const repo: Messages['repo'] = {
     resolveFile: 'Resolve…',
     fetchRemote: 'Fetch {name}',
     copyUrl: 'Copy URL',
+    editRemote: 'Edit remote…',
     removeRemote: 'Remove remote…',
     removeRemoteTitle: 'Remove remote “{name}”?',
     removeRemoteMessage:

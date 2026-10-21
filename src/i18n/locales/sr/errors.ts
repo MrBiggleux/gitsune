@@ -36,6 +36,7 @@ export const errors: Messages['errors'] = {
   noRemote: 'Nema remote-a: dodajte ga.',
   ambiguousRemote: 'Ima više remote-ova: izaberite koji da se koristi.',
   remoteNotFound: 'Remote nije pronađen: {subject}.',
+  remoteExists: 'Remote {subject} već postoji.',
   rejected: 'Server je odbio push.',
   rejectedNonFastForward:
     'Odbijeno: udaljena grana sadrži komite kojih nema lokalno (prvo uradite pull).',

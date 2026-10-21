@@ -1,0 +1,66 @@
+/** Statistiques d'un dépôt. */
+export const stats = {
+  title: 'Statistiques',
+  toolbarTitle: 'Statistiques du dépôt : auteurs, activité, fichiers',
+  back: 'Retour au graphe',
+  refresh: 'Actualiser',
+  periods: {
+    month: '30 jours',
+    quarter: '90 jours',
+    year: '1 an',
+    all: 'Tout',
+  },
+  scope: {
+    head: 'Branche courante',
+    all: 'Toutes les branches',
+  },
+  kpi: {
+    commits: 'Commits',
+    authors: 'Auteurs',
+    activeDays: 'Jours actifs',
+    lines: 'Lignes modifiées',
+    merges: { one: 'dont {count} merge', other: 'dont {count} merges' },
+    since: 'depuis le {date}',
+    perDay: '{value} commits par jour actif',
+  },
+  calendar: {
+    title: 'Activité',
+    day: '{date} : {commits}',
+    none: 'aucun commit',
+    less: 'Moins',
+    more: 'Plus',
+  },
+  timeline: {
+    day: 'Commits par jour',
+    week: 'Commits par semaine',
+    month: 'Commits par mois',
+    dayTip: '{date} : {commits}',
+    weekTip: 'Semaine du {date} : {commits}',
+    monthTip: '{date} : {commits}',
+  },
+  authors: {
+    title: 'Auteurs',
+    author: 'Auteur',
+    commits: 'Commits',
+    lines: 'Lignes',
+    period: 'Activité',
+    showAll: { one: 'Afficher {count} autre auteur', other: 'Afficher les {count} autres auteurs' },
+    showLess: 'Afficher moins',
+  },
+  punch: {
+    title: 'Heures de travail',
+    subtitle: 'Jour et heure des commits, dans le fuseau de leur auteur',
+    cell: '{day}, {hour} h : {commits}',
+  },
+  files: {
+    title: 'Fichiers les plus modifiés',
+    commits: { one: '{count} commit', other: '{count} commits' },
+  },
+  types: {
+    title: 'Lignes par type de fichier',
+  },
+  empty: 'Aucun commit sur cette période.',
+  truncated: 'Lignes comptées sur les {count} commits les plus récents (hors merges).',
+  computed: 'Calculé en {ms} ms',
+  failed: 'Statistiques indisponibles',
+};

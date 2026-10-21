@@ -28,6 +28,10 @@ pub struct Account {
     pub has_token: bool,
     #[serde(default)]
     pub has_ssh_passphrase: bool,
+    /// Compte par défaut pour son hôte : utilisé quand aucun compte n'est choisi pour le
+    /// dépôt et qu'aucun ne correspond à son propriétaire (au plus un par hôte).
+    #[serde(default)]
+    pub is_default: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -185,9 +189,18 @@ impl AccountStore {
             email: clean(input.email),
             organization: clean(input.organization),
             ssh_key_path: clean(input.ssh_key_path),
+            is_default: previous.as_ref().is_some_and(|a| a.is_default),
             avatar_url: previous.and_then(|a| a.avatar_url),
             has_token,
             has_ssh_passphrase: has_pass,
+        };
+        // Changement d'hôte : il peut déjà avoir un compte par défaut.
+        let account = Account {
+            is_default: account.is_default
+                && !accounts
+                    .iter()
+                    .any(|a| a.id != id && a.is_default && a.host == account.host),
+            ..account
         };
         match existing {
             Some(i) => accounts[i] = account.clone(),
@@ -195,6 +208,22 @@ impl AccountStore {
         }
         self.persist(&accounts)?;
         Ok(account)
+    }
+
+    /// Fait d'un compte le compte par défaut de son hôte (les autres comptes de cet hôte
+    /// ne le sont plus), ou lui retire ce rôle.
+    pub fn set_default(&self, id: &str, is_default: bool) -> Result<(), Error> {
+        let mut accounts = self.accounts.lock().map_err(|e| err!(Task).detail(e))?;
+        let host = accounts
+            .iter()
+            .find(|a| a.id == id)
+            .map(|a| a.host.clone())
+            .ok_or_else(|| err!(AccountNotFound, id))?;
+        for a in accounts.iter_mut().filter(|a| a.host == host) {
+            a.is_default = is_default && a.id == id;
+        }
+        self.persist(&accounts)?;
+        Ok(())
     }
 
     pub fn delete(&self, id: &str) -> Result<(), Error> {
@@ -242,43 +271,47 @@ impl AccountStore {
     }
 }
 
-/// Compte à utiliser pour une URL de remote : celui demandé, sinon le premier dont l'hôte
-/// correspond (et, pour Azure DevOps, l'organisation).
+/// Compte à utiliser pour une URL de remote, parmi ceux de son hôte : celui choisi pour le
+/// dépôt, sinon (Azure DevOps) celui de l'organisation, celui dont l'utilisateur est le
+/// propriétaire du dépôt, le compte par défaut de l'hôte, et enfin le premier. Un compte
+/// choisi d'un autre hôte est ignoré : son jeton ne doit pas partir ailleurs.
 pub fn account_for_url(accounts: &[Account], url: &str, explicit: Option<&str>) -> Option<Account> {
-    if let Some(id) = explicit {
-        if let Some(a) = accounts.iter().find(|a| a.id == id) {
-            return Some(a.clone());
-        }
-    }
     let host = normalize_host(&url_host(url)?);
     let hosted = parse_remote_url(url);
     let candidates: Vec<&Account> = accounts
         .iter()
         .filter(|a| normalize_host(&a.host) == host)
         .collect();
+    let pick = |found: Option<&&Account>| found.map(|a| (*a).clone());
+    if let Some(id) = explicit {
+        if let Some(a) = pick(candidates.iter().find(|a| a.id == id)) {
+            return Some(a);
+        }
+    }
     if let Some(org) = hosted
         .as_ref()
         .filter(|h| h.provider == ProviderKind::Azure)
         .map(|h| h.owner.to_ascii_lowercase())
     {
-        if let Some(a) = candidates.iter().find(|a| {
+        if let Some(a) = pick(candidates.iter().find(|a| {
             a.organization
                 .as_deref()
                 .is_some_and(|o| o.to_ascii_lowercase() == org)
-        }) {
-            return Some((*a).clone());
+        })) {
+            return Some(a);
         }
     }
     // Préfère un compte dont l'utilisateur correspond au propriétaire du dépôt.
     if let Some(owner) = hosted.as_ref().map(|h| h.owner.to_ascii_lowercase()) {
-        if let Some(a) = candidates
-            .iter()
-            .find(|a| a.username.to_ascii_lowercase() == owner)
-        {
-            return Some((*a).clone());
+        if let Some(a) = pick(
+            candidates
+                .iter()
+                .find(|a| a.username.to_ascii_lowercase() == owner),
+        ) {
+            return Some(a);
         }
     }
-    candidates.first().map(|a| (*a).clone())
+    pick(candidates.iter().find(|a| a.is_default)).or_else(|| pick(candidates.first()))
 }
 
 /// Nom d'utilisateur HTTPS attendu par l'hébergeur avec un jeton.
@@ -365,6 +398,25 @@ mod tests {
             account_for_url(&accounts, "https://github.com/moi/x", Some(&pro.id)).map(|a| a.id),
             Some(pro.id.clone())
         );
+        // Un compte choisi d'un autre hôte est ignoré.
+        assert_eq!(
+            account_for_url(&accounts, "https://github.com/moi/x", Some(&azure.id))
+                .map(|a| a.label)
+                .as_deref(),
+            Some("Perso")
+        );
+        // Compte par défaut : après le propriétaire, avant le premier venu.
+        store.set_default(&pro.id, true).unwrap();
+        let accounts = store.list();
+        let pick = |url: &str| account_for_url(&accounts, url, None).map(|a| a.label);
+        assert_eq!(pick("https://github.com/contoso/x").as_deref(), Some("Pro"));
+        assert_eq!(pick("https://github.com/moi/x").as_deref(), Some("Perso"));
+        store.set_default(&perso.id, true).unwrap();
+        let defaults: Vec<_> = store.list().into_iter().filter(|a| a.is_default).collect();
+        assert_eq!(defaults.len(), 1);
+        assert_eq!(defaults[0].id, perso.id);
+        store.set_default(&perso.id, false).unwrap();
+        assert!(store.list().iter().all(|a| !a.is_default));
 
         // Mise à jour sans toucher au jeton, puis suppression du jeton.
         let updated = store

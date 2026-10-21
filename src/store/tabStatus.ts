@@ -1,0 +1,84 @@
+import { useEffect } from 'react';
+import { create } from 'zustand';
+import { backend } from '../lib/backend';
+import type { RepoInfo } from '../lib/types';
+import { accountFor } from './accounts';
+import { useRepos } from './repos';
+import { useSettings } from './settings';
+
+/**
+ * État des dépôts ouverts dans des onglets inactifs (seul l'onglet actif est chargé en
+ * entier) : branche, commits à tirer ou à pousser, modifications. Sert aux badges.
+ */
+interface TabStatusState {
+  infos: Record<string, RepoInfo>;
+  set: (path: string, info: RepoInfo) => void;
+}
+
+export const useTabStatus = create<TabStatusState>()((set) => ({
+  infos: {},
+  set: (path, info) => set((s) => ({ infos: { ...s.infos, [path]: info } })),
+}));
+
+/** Infos d'un onglet : celles du dépôt chargé s'il est actif, sinon celles suivies ici. */
+export function useTabInfo(path: string, active: boolean): RepoInfo | undefined {
+  const loaded = useRepos((s) => s.repos[path]?.info ?? undefined);
+  const background = useTabStatus((s) => s.infos[path]);
+  return active ? (loaded ?? background) : (background ?? loaded);
+}
+
+/** Relecture rapide de l'état (sans réseau) : toutes les minutes et au retour sur la fenêtre. */
+const REFRESH = 60_000;
+// Dernier fetch en arrière-plan par dépôt (hors état : pas de rendu).
+const lastFetch = new Map<string, number>();
+
+async function refresh(path: string) {
+  try {
+    useTabStatus.getState().set(path, await backend.openRepo(path));
+  } catch {
+    // Dossier déplacé ou supprimé : l'onglet le signalera à son ouverture.
+  }
+}
+
+/** Fetch silencieux d'un dépôt d'arrière-plan, au rythme du fetch automatique. */
+async function fetchQuietly(path: string, minutes: number) {
+  const info = useTabStatus.getState().infos[path];
+  if (!minutes || !info?.remotes.length) return;
+  const loadedAt = useRepos.getState().repos[path]?.lastFetch ?? 0;
+  if (Date.now() - Math.max(lastFetch.get(path) ?? 0, loadedAt) < minutes * 60_000 - 5000) return;
+  lastFetch.set(path, Date.now());
+  const origin = info.remotes.find((r) => r.name === 'origin') ?? info.remotes[0];
+  await backend
+    .fetch(path, { prune: true, accountId: accountFor(path, origin) }, `auto-bg-${Date.now()}`)
+    .then(() => refresh(path))
+    .catch(() => undefined);
+}
+
+/**
+ * Suit les onglets inactifs : état relu régulièrement, fetch silencieux. Les dépôts sont
+ * traités l'un après l'autre pour ne pas saturer le réseau ni le disque.
+ */
+export function useTabMonitor(paths: string[], activePath: string | null) {
+  const minutes = useSettings((s) => s.autoFetchMinutes);
+  const key = paths.join('\n');
+  useEffect(() => {
+    let alive = true;
+    const background = key ? key.split('\n').filter((p) => p !== activePath) : [];
+    const tick = async (withFetch: boolean) => {
+      for (const path of background) {
+        if (!alive) return;
+        await refresh(path);
+        if (withFetch && alive) await fetchQuietly(path, minutes);
+      }
+    };
+    void tick(true);
+    const timer = setInterval(() => void tick(true), REFRESH);
+    const onFocus = () => void tick(false);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [key, activePath, minutes]);
+}

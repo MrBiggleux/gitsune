@@ -47,6 +47,7 @@ pub enum ErrorCode {
     NoRemote,
     AmbiguousRemote,
     RemoteNotFound,
+    RemoteExists,
     Rejected,
     RejectedNonFastForward,
     StaleLease,
@@ -203,6 +204,7 @@ impl fmt::Display for Error {
             ErrorCode::NoRemote => "aucun remote".into(),
             ErrorCode::AmbiguousRemote => "plusieurs remotes : choisissez-en un".into(),
             ErrorCode::RemoteNotFound => format!("remote introuvable « {s} »"),
+            ErrorCode::RemoteExists => format!("le remote « {s} » existe déjà"),
             ErrorCode::Rejected => "poussée refusée par le serveur".into(),
             ErrorCode::RejectedNonFastForward => {
                 "refusé : la branche distante a des commits absents en local".into()

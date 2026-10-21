@@ -79,7 +79,6 @@ export function PullRequests({ path }: { path: string }) {
   const repo = useRepo(path);
   const accounts = useAccounts((s) => s.accounts);
   const setRepoAccount = useAccounts((s) => s.setRepoAccount);
-  const chosen = useAccounts((s) => s.repoAccounts[path]);
   const [filter, setFilter] = useState('');
   const stateFilter = repo?.prFilter ?? 'open';
   const prs = stateFilter === 'open' ? repo?.prs : repo?.otherPrs;
@@ -141,12 +140,12 @@ export function PullRequests({ path }: { path: string }) {
           </span>
         )}
         <span className="grow" />
-        {candidates.length > 1 && (
+        {hosted && candidates.length > 1 && (
           <select
             className="select prs-account"
-            value={chosen ?? candidates[0].id}
+            value={accountId ?? candidates[0].id}
             onChange={(e) => {
-              setRepoAccount(path, e.target.value);
+              setRepoAccount(path, hosted.host, e.target.value);
               void useRepos.getState().loadPullRequests(path, e.target.value, stateFilter);
             }}
           >

@@ -11,6 +11,26 @@ export const app: Messages['app'] = {
     palette: 'Paleta komandi',
     accounts: 'Nalozi i SSH ključevi',
     settings: 'Podešavanja',
+    behind: {
+      one: '{count} commit za pull',
+      few: '{count} commita za pull',
+      other: '{count} commitova za pull',
+    },
+    ahead: {
+      one: '{count} commit za push',
+      few: '{count} commita za push',
+      other: '{count} commitova za push',
+    },
+    changes: {
+      one: '{count} izmenjen fajl',
+      few: '{count} izmenjena fajla',
+      other: '{count} izmenjenih fajlova',
+    },
+    conflicts: {
+      one: '{count} fajl u konfliktu',
+      few: '{count} fajla u konfliktu',
+      other: '{count} fajlova u konfliktu',
+    },
     closeTab: 'Zatvori karticu',
     close: 'Zatvori',
     closeOthers: 'Zatvori ostale kartice',

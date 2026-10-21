@@ -17,11 +17,16 @@ import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import type { DirNode } from '../../lib/fileTree';
 import type { FileChange } from '../../lib/types';
+import { useHeight } from '../../hooks/useHeight';
+import { PANELS, useLayout } from '../../store/layout';
 import { useRepo, useRepos } from '../../store/repos';
 import { notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
+import { Splitter } from '../Splitter';
+import { SpellField, SpellLanguagesButton } from '../SpellField';
 import { Kbd } from '../ui';
 import { FileList, FileViewToggle, type TreeControls } from './FileList';
+import { CommitAuthor } from './CommitAuthor';
 import { formatShortcut } from '../../lib/shortcuts';
 
 /** Brouillons de message de commit, par dépôt (gardés en changeant d'onglet). */
@@ -42,6 +47,11 @@ export function WorkingTree({ path }: { path: string }) {
   useEffect(() => {
     drafts.set(path, { summary, body });
   }, [path, summary, body]);
+
+  // Partage Unstaged / Staged : hauteur choisie pour Unstaged, bornée à la place réelle.
+  const unstagedHeight = useLayout((s) => s.sizes.wipUnstaged);
+  const [unstagedRef, unstagedShown] = useHeight<HTMLDivElement>();
+  const [stagedRef, stagedShown] = useHeight<HTMLDivElement>();
 
   const status = repo?.status;
   const info = repo?.info;
@@ -201,7 +211,7 @@ export function WorkingTree({ path }: { path: string }) {
         </div>
       )}
 
-      <div className="wip-section">
+      <div className="wip-section unstaged" ref={unstagedRef} style={{ flexBasis: unstagedHeight }}>
         <div className="wip-section-head">
           <span className="grow">
             {t('repo.wip.unstaged')} <span className="faint">{status.unstaged.length}</span>
@@ -284,7 +294,14 @@ export function WorkingTree({ path }: { path: string }) {
         </div>
       </div>
 
-      <div className="wip-section">
+      <Splitter
+        panel="wipUnstaged"
+        edge="end"
+        orientation="horizontal"
+        current={unstagedShown || undefined}
+        max={stagedShown ? unstagedShown + stagedShown - PANELS.wipUnstaged.min : undefined}
+      />
+      <div className="wip-section staged" ref={stagedRef}>
         <div className="wip-section-head">
           <span className="grow">
             {t('repo.wip.staged')} <span className="faint">{status.staged.length}</span>
@@ -345,23 +362,25 @@ export function WorkingTree({ path }: { path: string }) {
         className="commit-box"
         onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && void commit(false)}
       >
+        <CommitAuthor path={path} />
         <div className="commit-summary-field">
-          <input
+          <SpellField
             className="input"
             placeholder={t(info.state === 'merge' ? 'repo.wip.mergeMessage' : 'repo.wip.summary')}
             value={summary}
-            onChange={(e) => setSummary(e.target.value)}
+            onChange={setSummary}
           />
           <span className={`commit-count${summary.length > 72 ? ' over' : ''}`}>
             {summary.length}
           </span>
         </div>
-        <textarea
+        <SpellField
+          multiline
           className="textarea"
           rows={3}
           placeholder={t('repo.wip.description')}
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={setBody}
         />
         <div className="commit-actions">
           <label className="check" title={t('repo.wip.amendTitle')}>
@@ -373,6 +392,7 @@ export function WorkingTree({ path }: { path: string }) {
             />
             {t('repo.wip.amend')}
           </label>
+          <SpellLanguagesButton />
           <span className="grow" />
           {info.remotes.length > 0 && (
             <button

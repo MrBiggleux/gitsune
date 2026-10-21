@@ -1422,3 +1422,203 @@
     margin-left: 0;
   }
 }
+
+/* Compte par défaut de son hôte (liste des comptes). */
+.account-default {
+  flex: none;
+  color: var(--accent);
+  fill: currentColor;
+}
+
+/* ── Identité Git (réglages, paramètres du dépôt) ───────────────────────── */
+
+.identity-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0 12px;
+  margin-top: 4px;
+}
+.identity-fields .field {
+  margin-bottom: 8px;
+}
+.identity-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.identity-warning {
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: var(--warn);
+  font-size: 12.5px;
+}
+.identity-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elev-2);
+}
+.identity-card.local {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.identity-card.none {
+  border-color: color-mix(in srgb, var(--warn) 50%, var(--border));
+}
+.identity-card-icon {
+  flex: none;
+  color: var(--warn);
+}
+.identity-card-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.identity-card-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin-top: 2px;
+  font-size: 13.5px;
+}
+.identity-card-who .mono {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.identity-override {
+  overflow: hidden;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.identity-global-link {
+  margin-top: 12px;
+}
+
+/* ── Réglages > Orthographe ──────────────────────────────────────────────── */
+
+.spell-languages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.spell-languages.off {
+  opacity: 0.55;
+}
+.spell-language {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.spell-language:hover {
+  border-color: var(--border-strong);
+}
+.spell-language.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.spell-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--accent-strong);
+}
+.spell-language.active .spell-check {
+  border-color: var(--accent);
+}
+.spell-add {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.spell-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.spell-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding: 0 2px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--bg-elev-2);
+  font-size: 12px;
+}
+
+/* Paramètres du dépôt : remotes et comptes. */
+.repo-remotes-section > p {
+  margin: 0;
+  font-size: 12.5px;
+}
+.repo-remotes-actions {
+  display: flex;
+  gap: 8px;
+}
+.repo-remotes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+.repo-remote {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: 12.5px;
+}
+.repo-remote-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+.repo-remote-head strong {
+  color: var(--text);
+}
+.repo-remote-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+.repo-remote-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.repo-remote-account span {
+  flex: none;
+  color: var(--text-muted);
+}
+.repo-remote-account .select {
+  flex: 1;
+  min-width: 0;
+}

@@ -43,6 +43,8 @@ pub struct HeadInfo {
 pub struct RemoteInfo {
     pub name: String,
     pub url: String,
+    /// URL d'envoi propre au remote (`remote.<nom>.pushurl`), sinon la même que `url`.
+    pub push_url: Option<String>,
     pub hosted: Option<HostedRepo>,
 }
 
@@ -468,6 +470,16 @@ pub struct Identity {
     pub email: Option<String>,
 }
 
+/// Identité d'un dépôt : surcharge locale (`.git/config`), configuration globale et
+/// identité qui s'applique aux commits.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoIdentity {
+    pub local: Identity,
+    pub global: Identity,
+    pub effective: Identity,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -583,4 +595,76 @@ pub struct FileBlob {
     pub data: Option<String>,
     pub size: u64,
     pub mime: Option<String>,
+}
+
+/* ── Statistiques d'un dépôt ──────────────────────────────────────────────── */
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoStatsOptions {
+    /// Commits dont la date d'auteur est postérieure (secondes Unix) ; `None` : tout.
+    pub since: Option<i64>,
+    /// Toutes les branches (locales, distantes, tags) plutôt que la seule branche courante.
+    pub all_branches: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorStats {
+    pub name: String,
+    pub email: String,
+    /// Dernier commit de l'auteur (pour demander son avatar à l'hébergeur).
+    pub commit: String,
+    pub commits: usize,
+    pub additions: u64,
+    pub deletions: u64,
+    pub first: i64,
+    pub last: i64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FileStats {
+    pub path: String,
+    pub commits: usize,
+    pub additions: u64,
+    pub deletions: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtensionStats {
+    /// Extension en minuscules, ou nom du fichier s'il n'en a pas (`Dockerfile`).
+    pub extension: String,
+    pub additions: u64,
+    pub deletions: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoStats {
+    pub commits: usize,
+    pub merges: usize,
+    /// Premier et dernier commit de la période (date d'auteur).
+    pub first: Option<i64>,
+    pub last: Option<i64>,
+    pub active_days: usize,
+    pub additions: u64,
+    pub deletions: u64,
+    /// Commits dont les lignes ont été comptées (hors fusions, les plus récents).
+    pub line_commits: usize,
+    /// Des commits plus anciens n'ont pas été comptés en lignes.
+    pub truncated: bool,
+    /// Par nombre de commits décroissant (identités fusionnées via `.mailmap` et l'adresse).
+    pub authors: Vec<AuthorStats>,
+    /// Commits par jour (AAAA-MM-JJ, dans le fuseau de l'auteur), jours actifs seulement.
+    pub days: Vec<DayCount>,
+    /// Commits par jour de la semaine (lundi = 0) et par heure (fuseau de l'auteur).
+    pub punch_card: Vec<Vec<u32>>,
+    /// Fichiers les plus souvent modifiés.
+    pub files: Vec<FileStats>,
+    /// Lignes modifiées par extension.
+    pub extensions: Vec<ExtensionStats>,
+    /// Durée du calcul.
+    pub elapsed_ms: u64,
 }

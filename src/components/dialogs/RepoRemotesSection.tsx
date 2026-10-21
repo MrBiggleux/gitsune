@@ -1,0 +1,110 @@
+import { Globe, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useT } from '../../i18n';
+import { backend } from '../../lib/backend';
+import type { RemoteInfo } from '../../lib/types';
+import { providerName, remoteTarget, useAccounts } from '../../store/accounts';
+import { useRepos } from '../../store/repos';
+import { attempt } from '../../store/toasts';
+import { confirm, useUi } from '../../store/ui';
+import { AccountPicker, useChosenAccount } from './AccountPicker';
+
+/** Paramètres du dépôt : remotes, leurs URL et le compte utilisé pour chacun. */
+export function RepoRemotesSection({ path }: { path: string }) {
+  const t = useT();
+  const remotes = useRepos((s) => s.repos[path]?.info?.remotes ?? null);
+  return (
+    <div className="repo-remotes-section">
+      <p className="faint">{t('dialogs.remote.listDesc')}</p>
+      <div className="repo-remotes">
+        {remotes?.length === 0 && <div className="faint">{t('dialogs.remote.none')}</div>}
+        {remotes?.map((remote) => (
+          <RemoteCard key={remote.name} path={path} remote={remote} />
+        ))}
+      </div>
+      <div className="repo-remotes-actions">
+        <button
+          type="button"
+          className="btn small"
+          onClick={() => useUi.getState().open({ kind: 'remote', path })}
+        >
+          <Plus size={14} /> {t('dialogs.remote.addButton')}
+        </button>
+        <button
+          type="button"
+          className="btn small ghost"
+          onClick={() => useUi.getState().open({ kind: 'accounts' })}
+        >
+          {t('dialogs.remote.manageAccounts')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RemoteCard({ path, remote }: { path: string; remote: RemoteInfo }) {
+  const t = useT();
+  const target = remoteTarget(remote.url, remote.hosted);
+  const chosen = useChosenAccount(path, target.host);
+  const remove = () =>
+    confirm({
+      title: t('repo.menus.removeRemoteTitle', { name: remote.name }),
+      message: t('repo.menus.removeRemoteMessage'),
+      confirm: t('common.delete'),
+      danger: true,
+      onConfirm: async () => {
+        await attempt(t('repo.menus.removeRemote'), () => backend.removeRemote(path, remote.name));
+        await useRepos.getState().refresh(path);
+      },
+    });
+  return (
+    <div className="repo-remote">
+      <div className="repo-remote-head">
+        <Globe size={14} />
+        <strong>{remote.name}</strong>
+        {remote.hosted && (
+          <span className="badge">
+            {providerName(remote.hosted.provider)} · {remote.hosted.owner}/{remote.hosted.name}
+          </span>
+        )}
+        <span className="grow" />
+        <button
+          type="button"
+          className="icon-btn small"
+          title={t('dialogs.remote.edit')}
+          onClick={() => useUi.getState().open({ kind: 'remote', path, name: remote.name })}
+        >
+          <Pencil size={14} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn small"
+          title={t('repo.menus.removeRemote')}
+          onClick={remove}
+        >
+          <Trash2 size={14} />
+        </button>
+      </div>
+      <div className="repo-remote-url mono" title={remote.url}>
+        {remote.url}
+      </div>
+      {remote.pushUrl && (
+        <div className="repo-remote-url mono" title={remote.pushUrl}>
+          <span className="faint">{t('dialogs.remote.pushLabel')} · </span>
+          {remote.pushUrl}
+        </div>
+      )}
+      {target.host ? (
+        <label className="repo-remote-account">
+          <span>{t('dialogs.remote.account')}</span>
+          <AccountPicker
+            target={target}
+            value={chosen}
+            onChange={(id) => useAccounts.getState().setRepoAccount(path, target.host!, id || null)}
+          />
+        </label>
+      ) : (
+        <div className="faint">{t('dialogs.remote.accountLocal')}</div>
+      )}
+    </div>
+  );
+}

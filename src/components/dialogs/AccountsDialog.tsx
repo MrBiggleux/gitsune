@@ -7,6 +7,7 @@ import {
   KeyRound,
   Plus,
   ShieldCheck,
+  Star,
   Trash2,
   Upload,
   UserRound,
@@ -20,7 +21,7 @@ import { PROVIDERS, providerName, tokenHelp, useAccounts } from '../../store/acc
 import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { openMenu, openMenuBelow } from '../Menu';
-import { Avatar, Empty, Field, Modal, Segmented, Spinner } from '../ui';
+import { Avatar, Empty, Field, Modal, Segmented, Setting, Spinner, Switch } from '../ui';
 import type { DialogProps } from './Dialogs';
 import { AccountAvatar, ProviderMark } from './common';
 
@@ -174,6 +175,14 @@ function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
           notify.info(t('dialogs.menus.copied'));
         },
       },
+      {
+        label: t('dialogs.accounts.default', { host: a.host }),
+        icon: a.isDefault ? <Check size={15} /> : <Star size={15} />,
+        onClick: () =>
+          void attempt(t('dialogs.accounts.saveFailed'), () =>
+            useAccounts.getState().setDefault(a.id, !a.isDefault),
+          ),
+      },
       '-',
       {
         label: t('common.delete'),
@@ -201,6 +210,15 @@ function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
             <span className="account-row-text">
               <span className="account-row-label">
                 {a.label || a.username}
+                {a.isDefault && (
+                  <Star
+                    size={12}
+                    className="account-default"
+                    aria-label={t('dialogs.accounts.default', { host: a.host })}
+                  >
+                    <title>{t('dialogs.accounts.default', { host: a.host })}</title>
+                  </Star>
+                )}
                 {a.hasToken && (
                   <span className="badge ok" title={t('dialogs.accounts.tokenBadgeTitle')}>
                     <KeyRound size={10} /> {t('dialogs.accounts.tokenBadge')}
@@ -409,6 +427,22 @@ function AccountForm({
           </select>
         </Field>
       </div>
+      {account && (
+        <Setting
+          title={t('dialogs.accounts.default', { host: account.host })}
+          desc={t('dialogs.accounts.defaultDesc')}
+        >
+          <Switch
+            label={t('dialogs.accounts.default', { host: account.host })}
+            on={account.isDefault}
+            onChange={(on) =>
+              void attempt(t('dialogs.accounts.saveFailed'), () =>
+                useAccounts.getState().setDefault(account.id, on),
+              )
+            }
+          />
+        </Setting>
+      )}
       <Field
         label={t('dialogs.accounts.token')}
         help={

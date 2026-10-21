@@ -168,6 +168,7 @@ pub fn remotes(repo: &Repository) -> Result<Vec<RemoteInfo>> {
             out.push(RemoteInfo {
                 name,
                 hosted: parse_remote_url(&url),
+                push_url: remote.pushurl().ok().flatten().map(str::to_string),
                 url,
             });
         }
@@ -388,11 +389,5 @@ pub fn signature(repo: &Repository) -> Result<git2::Signature<'static>> {
 
 /// Nom et adresse de la configuration globale.
 pub fn global_identity() -> crate::types::Identity {
-    let Ok(config) = git2::Config::open_default() else {
-        return Default::default();
-    };
-    crate::types::Identity {
-        name: config.get_string("user.name").ok(),
-        email: config.get_string("user.email").ok(),
-    }
+    crate::identity::global_identity()
 }

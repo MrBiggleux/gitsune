@@ -36,6 +36,7 @@ export const errors: Messages['errors'] = {
   noRemote: 'No remote: add one first.',
   ambiguousRemote: 'Several remotes: choose which one to use.',
   remoteNotFound: 'Remote not found: {subject}.',
+  remoteExists: 'Remote {subject} already exists.',
   rejected: 'Push rejected by the server.',
   rejectedNonFastForward:
     'Rejected: the remote branch has commits you don’t have locally (fetch first).',

@@ -315,6 +315,18 @@ pub async fn remove_remote(path: String, name: String) -> CmdResult<()> {
 }
 
 #[tauri::command]
+pub async fn update_remote(
+    path: String,
+    name: String,
+    new_name: String,
+    url: String,
+    push_url: Option<String>,
+) -> CmdResult<()> {
+    blocking(move || remote::update_remote(&path, &name, &new_name, &url, push_url.as_deref()))
+        .await
+}
+
+#[tauri::command]
 pub async fn fetch(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -538,6 +550,18 @@ pub async fn delete_account(state: State<'_, AppState>, id: String) -> CmdResult
         .map_err(|e| err!(Task).detail(e))?
 }
 
+#[tauri::command]
+pub async fn set_default_account(
+    state: State<'_, AppState>,
+    id: String,
+    is_default: bool,
+) -> CmdResult<()> {
+    let store = state.accounts.clone();
+    tauri::async_runtime::spawn_blocking(move || store.set_default(&id, is_default))
+        .await
+        .map_err(|e| err!(Task).detail(e))?
+}
+
 /// Compte et jeton (lu dans le trousseau hors du fil principal).
 async fn account_and_token(state: &AppState, id: &str) -> CmdResult<(Account, String)> {
     let store = state.accounts.clone();
@@ -730,6 +754,12 @@ pub async fn activity(
     blocking(move || Ok(stats::activity(&paths, &emails, days))).await
 }
 
+/// Statistiques d'un dépôt (auteurs, activité, fichiers…).
+#[tauri::command]
+pub async fn repo_stats(path: String, options: RepoStatsOptions) -> CmdResult<RepoStats> {
+    blocking(move || gitsune_core::repo_stats::repo_stats(&path, &options)).await
+}
+
 /// Dépôts d'un espace de travail (parcours du disque, hors du fil principal).
 #[tauri::command]
 pub async fn scan_workspace(path: String) -> CmdResult<WorkspaceScan> {
@@ -740,4 +770,21 @@ pub async fn scan_workspace(path: String) -> CmdResult<WorkspaceScan> {
 #[tauri::command]
 pub async fn global_identity() -> CmdResult<Identity> {
     blocking(|| Ok(repo::global_identity())).await
+}
+
+/// Écrit l'identité globale (`~/.gitconfig`).
+#[tauri::command]
+pub async fn set_global_identity(identity: Identity) -> CmdResult<()> {
+    blocking(move || gitsune_core::identity::set_global_identity(&identity)).await
+}
+
+#[tauri::command]
+pub async fn repo_identity(path: String) -> CmdResult<RepoIdentity> {
+    blocking(move || gitsune_core::identity::repo_identity(&path)).await
+}
+
+/// Identité propre au dépôt ; `None` : retour à l'identité globale.
+#[tauri::command]
+pub async fn set_repo_identity(path: String, identity: Option<Identity>) -> CmdResult<()> {
+    blocking(move || gitsune_core::identity::set_repo_identity(&path, identity.as_ref())).await
 }

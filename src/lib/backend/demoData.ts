@@ -128,7 +128,7 @@ export interface DemoRepo {
   tags: Map<string, { target: string; message: string | null }>;
   /** `branch` null : HEAD détachée sur `commit`. */
   head: { branch: string | null; commit: string | null };
-  remotes: { name: string; url: string }[];
+  remotes: { name: string; url: string; pushUrl?: string | null }[];
   work: WorkFile[];
   stashes: StashEntry[];
   op: Operation | null;
@@ -1322,6 +1322,7 @@ export function initialAccounts(): Account[] {
       avatarUrl: null,
       hasToken: true,
       hasSshPassphrase: true,
+      isDefault: false,
     },
     {
       id: 'acc-travail',
@@ -1335,6 +1336,7 @@ export function initialAccounts(): Account[] {
       avatarUrl: null,
       hasToken: true,
       hasSshPassphrase: false,
+      isDefault: false,
     },
     {
       id: 'acc-contoso',
@@ -1348,6 +1350,7 @@ export function initialAccounts(): Account[] {
       avatarUrl: null,
       hasToken: true,
       hasSshPassphrase: false,
+      isDefault: false,
     },
   ];
 }

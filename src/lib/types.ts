@@ -41,6 +41,8 @@ export interface HeadInfo {
 export interface RemoteInfo {
   name: string;
   url: string;
+  /** URL d'envoi propre au remote (`remote.<nom>.pushurl`), sinon la même que `url`. */
+  pushUrl: string | null;
   /** Dépôt hébergé reconnu d'après l'URL (GitHub, Azure DevOps, GitLab…). */
   hosted: HostedRepo | null;
 }
@@ -325,6 +327,11 @@ export interface Account {
   /** Un jeton est rangé dans le trousseau du système. */
   hasToken: boolean;
   hasSshPassphrase: boolean;
+  /**
+   * Compte par défaut de son hôte : utilisé quand aucun compte n'est choisi pour le dépôt et
+   * qu'aucun ne correspond à son propriétaire (au plus un par hôte).
+   */
+  isDefault: boolean;
 }
 
 export interface AccountInput {
@@ -492,4 +499,77 @@ export interface FileBlob {
   data: string | null;
   size: number;
   mime: string | null;
+}
+
+/* ── Identité Git ─────────────────────────────────────────────────────────── */
+
+/** Auteur des commits (`user.name`, `user.email`) ; `null` : non défini. */
+export interface Identity {
+  name: string | null;
+  email: string | null;
+}
+
+/** Identité d'un dépôt : surcharge locale, configuration globale et celle qui s'applique. */
+export interface RepoIdentity {
+  local: Identity;
+  global: Identity;
+  effective: Identity;
+}
+
+/* Statistiques d'un dépôt */
+
+export interface RepoStatsOptions {
+  /** Commits dont la date d'auteur est postérieure ; `null` : tout l'historique. */
+  since: UnixTime | null;
+  /** Toutes les branches (locales, distantes, tags) plutôt que la branche courante. */
+  allBranches: boolean;
+}
+
+export interface AuthorStats {
+  name: string;
+  email: string;
+  /** Dernier commit de l'auteur (pour demander son avatar à l'hébergeur). */
+  commit: string;
+  commits: number;
+  additions: number;
+  deletions: number;
+  first: UnixTime;
+  last: UnixTime;
+}
+
+export interface FileStats {
+  path: string;
+  commits: number;
+  additions: number;
+  deletions: number;
+}
+
+export interface ExtensionStats {
+  /** Extension en minuscules, ou nom du fichier s'il n'en a pas (`Dockerfile`). */
+  extension: string;
+  additions: number;
+  deletions: number;
+}
+
+export interface RepoStats {
+  commits: number;
+  merges: number;
+  first: UnixTime | null;
+  last: UnixTime | null;
+  activeDays: number;
+  additions: number;
+  deletions: number;
+  /** Commits dont les lignes ont été comptées (hors fusions, les plus récents). */
+  lineCommits: number;
+  /** Des commits plus anciens n'ont pas été comptés en lignes. */
+  truncated: boolean;
+  /** Par nombre de commits décroissant. */
+  authors: AuthorStats[];
+  /** Commits par jour (fuseau de l'auteur), jours actifs seulement. */
+  days: DayCount[];
+  /** [jour de la semaine, lundi = 0][heure] → commits (fuseau de l'auteur). */
+  punchCard: number[][];
+  files: FileStats[];
+  extensions: ExtensionStats[];
+  elapsedMs: number;
 }

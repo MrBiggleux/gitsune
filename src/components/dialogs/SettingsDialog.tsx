@@ -41,13 +41,17 @@ import { LanguageSelect } from './LanguageSelect';
 import { FolderInput } from './SimpleDialogs';
 import { comboKeys, type Combo } from '../../lib/shortcuts';
 import { LinksSettings } from './LinksSettings';
+import { SpellSettings } from './SpellSettings';
+import { SpellCheck } from 'lucide-react';
+import { GlobalIdentitySettings } from './IdentityForm';
 
-type Section = 'appearance' | 'git' | 'links' | 'stats' | 'about';
+type Section = 'appearance' | 'git' | 'links' | 'spelling' | 'stats' | 'about';
 
 const SECTIONS: { id: Section; icon: ReactNode }[] = [
   { id: 'appearance', icon: <Palette size={16} /> },
   { id: 'git', icon: <GitBranch size={16} /> },
   { id: 'links', icon: <Link2 size={16} /> },
+  { id: 'spelling', icon: <SpellCheck size={16} /> },
   { id: 'stats', icon: <BarChart3 size={16} /> },
   { id: 'about', icon: <Info size={16} /> },
 ];
@@ -94,6 +98,7 @@ export function SettingsDialog({ open, onClose }: DialogProps<'settings'>) {
               {section === 'appearance' && <Appearance />}
               {section === 'git' && <GitSettings />}
               {section === 'links' && <LinksSettings />}
+              {section === 'spelling' && <SpellSettings />}
               {section === 'stats' && <Stats />}
               {section === 'about' && <About />}
             </motion.div>
@@ -392,6 +397,8 @@ function GitSettings() {
   const s = useSettings();
   return (
     <div className="settings-section">
+      <h3>{t('identity.sections.identity')}</h3>
+      <GlobalIdentitySettings />
       <h3>{t('dialogs.settings.sync')}</h3>
       <Setting title={t('dialogs.settings.pullRebase')} desc={t('dialogs.settings.pullRebaseDesc')}>
         <Switch on={s.pullRebase} onChange={(pullRebase) => s.set({ pullRebase })} />
