@@ -1,0 +1,155 @@
+import type {
+  Account,
+  AccountCheck,
+  AccountInput,
+  ActivityStats,
+  CloneOptions,
+  CommitDetail,
+  CommitPage,
+  ConflictFile,
+  DiffTarget,
+  FetchOptions,
+  FileDiff,
+  FlowConfig,
+  FlowFinishOptions,
+  FlowKind,
+  LfsInfo,
+  LogOptions,
+  MergeOptions,
+  MergeOutcome,
+  ProgressEvent,
+  PullOptions,
+  PullRequestList,
+  PushOptions,
+  RebaseOutcome,
+  RefInfo,
+  RemoteRepo,
+  RepoInfo,
+  RepoSummary,
+  ResetMode,
+  SshKey,
+  StashInfo,
+  WorkingStatus,
+} from '../types';
+
+/**
+ * Contrat entre l'interface et le moteur. Deux implémentations :
+ * - `tauri` : le vrai moteur Rust (libgit2 embarqué), dans l'application de bureau ;
+ * - `demo`  : un dépôt simulé en mémoire, pour développer l'interface dans un navigateur.
+ *
+ * Chaque méthode correspond à une commande Tauri du même nom en snake_case
+ * (`src-tauri/src/commands.rs`) ; les arguments sont passés en camelCase.
+ * Les opérations réseau prennent un `opId` : leur progression arrive par `onProgress`.
+ */
+export interface Backend {
+  readonly kind: 'tauri' | 'demo';
+
+  /* Fichiers et système */
+  pickFolder(title?: string): Promise<string | null>;
+  openPath(path: string): Promise<void>;
+  openUrl(url: string): Promise<void>;
+  /** Dossier où cloner par défaut (~/source ou ~/Projects s'il existe, sinon ~). */
+  defaultCloneDir(): Promise<string>;
+
+  /* Dépôt */
+  openRepo(path: string): Promise<RepoInfo>;
+  initRepo(path: string): Promise<RepoInfo>;
+  refs(path: string): Promise<RefInfo[]>;
+  log(path: string, options: LogOptions): Promise<CommitPage>;
+  commitDetail(path: string, id: string): Promise<CommitDetail>;
+  diff(path: string, target: DiffTarget): Promise<FileDiff>;
+  status(path: string): Promise<WorkingStatus>;
+  /** Surveille le dossier : `onRepoChanged` est appelé après chaque modification. */
+  watch(path: string): Promise<void>;
+  unwatch(path: string): Promise<void>;
+
+  /* Index et commits */
+  stage(path: string, files: string[]): Promise<void>;
+  unstage(path: string, files: string[]): Promise<void>;
+  /** Abandonne les modifications (fichiers non suivis : supprimés). */
+  discard(path: string, files: string[]): Promise<void>;
+  /** Indexe (ou désindexe si `staged`) un seul bloc d'un fichier. */
+  stageHunk(path: string, file: string, hunk: number, staged: boolean): Promise<void>;
+  discardHunk(path: string, file: string, hunk: number): Promise<void>;
+  commit(path: string, message: string, amend: boolean): Promise<string>;
+  /** Message du dernier commit (pour « Modifier le dernier commit »). */
+  headMessage(path: string): Promise<string>;
+
+  /* Branches et historique */
+  checkout(path: string, ref: string): Promise<void>;
+  checkoutCommit(path: string, id: string): Promise<void>;
+  createBranch(path: string, name: string, from: string, checkout: boolean): Promise<void>;
+  deleteBranch(path: string, name: string, force: boolean): Promise<void>;
+  renameBranch(path: string, from: string, to: string): Promise<void>;
+  setUpstream(path: string, branch: string, upstream: string | null): Promise<void>;
+  merge(path: string, ref: string, options: MergeOptions): Promise<MergeOutcome>;
+  rebase(path: string, onto: string): Promise<RebaseOutcome>;
+  cherryPick(path: string, id: string): Promise<MergeOutcome>;
+  revert(path: string, id: string): Promise<MergeOutcome>;
+  reset(path: string, id: string, mode: ResetMode): Promise<void>;
+  createTag(path: string, name: string, target: string, message: string | null): Promise<void>;
+  deleteTag(path: string, name: string): Promise<void>;
+
+  /* Opération en cours (fusion, rebase…) */
+  continueOperation(path: string, message: string | null): Promise<RebaseOutcome>;
+  abortOperation(path: string): Promise<void>;
+  skipRebaseStep(path: string): Promise<RebaseOutcome>;
+  conflicts(path: string): Promise<ConflictFile[]>;
+  /** Écrit le contenu résolu et marque le fichier comme résolu (indexé). */
+  resolveConflict(path: string, file: string, content: string): Promise<void>;
+  resolveWith(path: string, file: string, side: 'ours' | 'theirs'): Promise<void>;
+
+  /* Remises */
+  stashes(path: string): Promise<StashInfo[]>;
+  stashSave(path: string, message: string, includeUntracked: boolean): Promise<void>;
+  stashApply(path: string, index: number, pop: boolean): Promise<MergeOutcome>;
+  stashDrop(path: string, index: number): Promise<void>;
+
+  /* Remotes et réseau */
+  addRemote(path: string, name: string, url: string): Promise<void>;
+  removeRemote(path: string, name: string): Promise<void>;
+  fetch(path: string, options: FetchOptions, opId: string): Promise<void>;
+  pull(path: string, options: PullOptions, opId: string): Promise<MergeOutcome>;
+  push(path: string, options: PushOptions, opId: string): Promise<void>;
+  deleteRemoteBranch(path: string, remote: string, branch: string, accountId?: string): Promise<void>;
+  clone(options: CloneOptions, opId: string): Promise<string>;
+  onProgress(listener: (event: ProgressEvent) => void): () => void;
+  onRepoChanged(listener: (path: string) => void): () => void;
+
+  /* Git Flow et LFS */
+  flowConfig(path: string): Promise<FlowConfig>;
+  flowInit(path: string, config: FlowConfig): Promise<FlowConfig>;
+  flowStart(path: string, kind: FlowKind, name: string): Promise<string>;
+  flowFinish(path: string, kind: FlowKind, name: string, options: FlowFinishOptions): Promise<MergeOutcome>;
+  lfsInfo(path: string): Promise<LfsInfo>;
+  lfsTrack(path: string, pattern: string): Promise<LfsInfo>;
+  lfsUntrack(path: string, pattern: string): Promise<LfsInfo>;
+  /** `git lfs install` + `git lfs pull` (binaire Git LFS requis). */
+  lfsPull(path: string, accountId?: string): Promise<void>;
+
+  /* Comptes, secrets, hébergeurs */
+  accounts(): Promise<Account[]>;
+  saveAccount(input: AccountInput): Promise<Account>;
+  deleteAccount(id: string): Promise<void>;
+  checkAccount(id: string): Promise<AccountCheck>;
+  remoteRepos(accountId: string): Promise<RemoteRepo[]>;
+  pullRequests(path: string, accountId?: string): Promise<PullRequestList>;
+  sshKeys(): Promise<SshKey[]>;
+  /** Crée une clé ed25519 dans ~/.ssh ; la phrase de passe est gardée dans le trousseau. */
+  generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;
+  /** GitHub : ajoute la clé publique au compte. */
+  uploadSshKey(accountId: string, keyPath: string, title: string): Promise<void>;
+
+  /* Accueil */
+  summaries(paths: string[]): Promise<RepoSummary[]>;
+  activity(paths: string[], emails: string[], days: number): Promise<ActivityStats>;
+  /** user.email de la configuration globale. */
+  globalIdentity(): Promise<{ name: string | null; email: string | null }>;
+}
+
+const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+/** Moteur actif (astuce React : un module partagé plutôt qu'un contexte, qui ne change pas). */
+export const backend: Backend = isTauri
+  ? (await import('./tauri')).tauriBackend
+  : (await import('./demo')).demoBackend;

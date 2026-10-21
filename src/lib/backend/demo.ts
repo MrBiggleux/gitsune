@@ -1,0 +1,1459 @@
+/*
+ * Moteur de démonstration : trois dépôts simulés en mémoire (gitsune, notylus-web en pleine
+ * fusion, dotfiles), des comptes, des PR et des opérations réseau factices. Il permet de
+ * développer et de montrer toute l'interface dans un navigateur (`npm run dev`), sans Tauri.
+ *
+ * L'état interne n'est jamais exposé : chaque méthode renvoie une copie (structuredClone),
+ * pour que React voie de nouveaux objets et que l'interface ne puisse rien modifier par
+ * erreur.
+ */
+import type {
+  Account,
+  ChangeStatus,
+  CommitDetail,
+  CommitSummary,
+  FileChange,
+  FlowConfig,
+  FlowKind,
+  Hunk,
+  MergeOutcome,
+  ProgressEvent,
+  RebaseOutcome,
+  RefInfo,
+  RemoteInfo,
+  RepoInfo,
+  RepoSummary,
+  SshKey,
+  WorkingStatus,
+} from '../types';
+import type { Backend } from './index';
+import {
+  ancestors,
+  buildDotfiles,
+  buildGitsune,
+  buildNotylus,
+  buildSmall,
+  DEMO_ROOT,
+  emptyRepo,
+  fileChangeOf,
+  hashString,
+  hexId,
+  initialAccounts,
+  initialSshKeys,
+  makeHunks,
+  makeRng,
+  ME,
+  parseHosted,
+  pullRequestsFor,
+  remoteReposFor,
+  sshKey,
+  syntheticConflict,
+  workFile,
+  type DemoCommit,
+  type DemoRepo,
+  type WorkFile,
+} from './demoData';
+
+/** Réglages de la simulation (les tests mettent les latences à zéro). */
+export const demoTuning = { latency: 1 };
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms * demoTuning.latency));
+const runtimeRng = makeRng(hashString('gitsune-demo-runtime'));
+/** Latence d'une lecture locale. */
+const read = () => sleep(30 + Math.floor(runtimeRng() * 90));
+/** Latence d'une écriture locale. */
+const write = () => sleep(60 + Math.floor(runtimeRng() * 140));
+const now = () => Math.floor(Date.now() / 1000);
+const copy = <T>(value: T): T => structuredClone(value);
+const fail = (message: string): never => {
+  throw new Error(message);
+};
+
+/* ── État ──────────────────────────────────────────────────────────────────── */
+
+const repos = new Map<string, DemoRepo>();
+for (const repo of [buildGitsune(), buildNotylus(), buildDotfiles()]) repos.set(repo.path, repo);
+let accounts: Account[] = initialAccounts();
+let sshKeys: SshKey[] = initialSshKeys();
+const progressListeners = new Set<(event: ProgressEvent) => void>();
+const changeListeners = new Set<(path: string) => void>();
+
+const normalize = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
+
+function repoAt(path: string): DemoRepo {
+  return repos.get(normalize(path)) ?? fail(`Dépôt introuvable : ${path}`);
+}
+
+/** Prévient l'interface, comme le ferait la surveillance des fichiers. */
+function changed(repo: DemoRepo) {
+  setTimeout(() => changeListeners.forEach((l) => l(repo.path)), 0);
+}
+
+/* ── Références ────────────────────────────────────────────────────────────── */
+
+function headCommit(repo: DemoRepo): string | null {
+  return repo.head.branch ? (repo.branches.get(repo.head.branch) ?? null) : repo.head.commit;
+}
+
+function requireHead(repo: DemoRepo): string {
+  return headCommit(repo) ?? fail('Le dépôt ne contient encore aucun commit.');
+}
+
+/** Déplace HEAD (la branche courante, ou HEAD détachée). */
+function moveHead(repo: DemoRepo, id: string) {
+  if (repo.head.branch) repo.branches.set(repo.head.branch, id);
+  else repo.head.commit = id;
+}
+
+type Resolved = { kind: 'local' | 'remote' | 'tag' | 'commit'; name: string; id: string };
+
+/** Résout un nom de branche, de branche distante, de tag (court ou complet) ou un commit. */
+function resolveRef(repo: DemoRepo, ref: string): Resolved {
+  const strip = (prefix: string) => (ref.startsWith(prefix) ? ref.slice(prefix.length) : null);
+  const local = strip('refs/heads/') ?? ref;
+  if (repo.branches.has(local))
+    return { kind: 'local', name: local, id: repo.branches.get(local)! };
+  const remote = strip('refs/remotes/') ?? ref;
+  if (repo.remoteBranches.has(remote)) {
+    return { kind: 'remote', name: remote, id: repo.remoteBranches.get(remote)! };
+  }
+  const tag = strip('refs/tags/') ?? ref;
+  if (repo.tags.has(tag)) return { kind: 'tag', name: tag, id: repo.tags.get(tag)!.target };
+  if (ref === 'HEAD') return { kind: 'commit', name: ref, id: requireHead(repo) };
+  if (/^[0-9a-f]{4,40}$/.test(ref)) {
+    for (const id of repo.commits.keys()) {
+      if (id.startsWith(ref)) return { kind: 'commit', name: id, id };
+    }
+  }
+  return fail(`Référence introuvable : ${ref}`);
+}
+
+function aheadBehind(repo: DemoRepo, local: string | null, upstream: string | null) {
+  if (!local || !upstream) return { ahead: 0, behind: 0 };
+  const a = ancestors(repo, [local]);
+  const b = ancestors(repo, [upstream]);
+  let ahead = 0;
+  let behind = 0;
+  for (const id of a) if (!b.has(id)) ahead++;
+  for (const id of b) if (!a.has(id)) behind++;
+  return { ahead, behind };
+}
+
+function upstreamOf(repo: DemoRepo, branch: string | null) {
+  const upstream = branch ? repo.upstreams.get(branch) : undefined;
+  return upstream && repo.remoteBranches.has(upstream) ? upstream : null;
+}
+
+function remotesInfo(repo: DemoRepo): RemoteInfo[] {
+  return repo.remotes.map((r) => ({ ...r, hosted: parseHosted(r.url) }));
+}
+
+function info(repo: DemoRepo): RepoInfo {
+  const commit = headCommit(repo);
+  const upstream = upstreamOf(repo, repo.head.branch);
+  const { ahead, behind } = aheadBehind(
+    repo,
+    commit,
+    upstream && repo.remoteBranches.get(upstream)!,
+  );
+  const conflicts = unresolved(repo).length;
+  return {
+    path: repo.path,
+    name: repo.name,
+    head: {
+      branch: repo.head.branch,
+      commit,
+      detached: !repo.head.branch,
+      unborn: !!repo.head.branch && !commit,
+      upstream,
+      ahead,
+      behind,
+    },
+    state: repo.op?.kind ?? 'clean',
+    remotes: remotesInfo(repo),
+    changes: repo.work.length,
+    conflicts,
+  };
+}
+
+function checkBranchName(name: string) {
+  if (!name || /\s|\.\.|[~^:?*[\\]|^\/|\/$|\.lock$|^-/.test(name)) {
+    fail(`Nom de branche invalide : « ${name} »`);
+  }
+}
+
+function requireClean(repo: DemoRepo) {
+  if (repo.op) fail('Une opération est en cours : terminez-la ou annulez-la d’abord.');
+}
+
+/* ── Commits ───────────────────────────────────────────────────────────────── */
+
+function newCommit(
+  repo: DemoRepo,
+  summaryOrMessage: string,
+  parents: string[],
+  files: FileChange[],
+  hunks?: Record<string, Hunk[]>,
+  extra: Partial<DemoCommit> = {},
+): DemoCommit {
+  const message = summaryOrMessage.endsWith('\n') ? summaryOrMessage : `${summaryOrMessage}\n`;
+  const time = now();
+  const commit: DemoCommit = {
+    id: hexId(runtimeRng),
+    parents,
+    author: { ...ME, time },
+    committer: { ...ME, time },
+    summary: message.split('\n')[0],
+    message,
+    files,
+    seq: ++repo.seq,
+    hunks,
+    ...extra,
+  };
+  repo.commits.set(commit.id, commit);
+  return commit;
+}
+
+/** Fichiers modifiés par les commits de `theirs` absents de `ours` (pour les fusions). */
+function filesBetween(repo: DemoRepo, ours: string | null, theirs: string): FileChange[] {
+  const base = ancestors(repo, [ours]);
+  const files = new Map<string, FileChange>();
+  for (const id of ancestors(repo, [theirs])) {
+    if (base.has(id)) continue;
+    for (const f of repo.commits.get(id)?.files ?? []) {
+      const prev = files.get(f.path);
+      files.set(f.path, {
+        ...f,
+        additions: (prev?.additions ?? 0) + f.additions,
+        deletions: (prev?.deletions ?? 0) + f.deletions,
+      });
+    }
+  }
+  return [...files.values()];
+}
+
+const summaryOf = (c: DemoCommit): CommitSummary => ({
+  id: c.id,
+  parents: [...c.parents],
+  author: { ...c.author },
+  committer: { ...c.committer },
+  summary: c.summary,
+});
+
+/* ── Copie de travail ──────────────────────────────────────────────────────── */
+
+function unresolved(repo: DemoRepo) {
+  return repo.op ? repo.op.files.filter((f) => !repo.op!.resolved.has(f.path)) : [];
+}
+
+function workingStatus(repo: DemoRepo): WorkingStatus {
+  const staged: FileChange[] = [];
+  const unstaged: FileChange[] = [];
+  for (const file of repo.work) {
+    if (file.hunks.some((h) => h.staged)) staged.push(fileChangeOf(file, 'staged'));
+    if (file.hunks.some((h) => !h.staged)) unstaged.push(fileChangeOf(file, 'unstaged'));
+  }
+  const conflicted = unresolved(repo).map((f): FileChange => ({
+    path: f.path,
+    oldPath: null,
+    status: 'conflicted',
+    additions: 0,
+    deletions: 0,
+    binary: f.binary,
+  }));
+  return { staged, unstaged, conflicted };
+}
+
+function findWork(repo: DemoRepo, path: string) {
+  return repo.work.find((f) => f.path === path) ?? fail(`Aucune modification sur ${path}`);
+}
+
+/** Retire les fichiers qui n'ont plus aucun bloc. */
+const prune = (repo: DemoRepo) => {
+  repo.work = repo.work.filter((f) => f.hunks.length > 0);
+};
+
+/** Ajoute un fichier à la copie de travail (remplace une éventuelle version précédente). */
+function putWork(repo: DemoRepo, file: WorkFile) {
+  repo.work = [...repo.work.filter((f) => f.path !== file.path), file];
+}
+
+/** Fichier résolu (conflit) → modification indexée. */
+function resolvedWork(path: string, content: string | null): WorkFile {
+  if (content === null) return workFile('resolved', path, 'deleted', 0, 12, true);
+  const lines = content.split('\n');
+  if (lines[lines.length - 1] === '') lines.pop();
+  const hunk: Hunk = {
+    header: `@@ -1,${lines.length} +1,${lines.length} @@`,
+    oldStart: 1,
+    oldLines: lines.length,
+    newStart: 1,
+    newLines: lines.length,
+    lines: lines.map((text, i) => ({ kind: 'context', oldNo: i + 1, newNo: i + 1, text })),
+  };
+  return {
+    path,
+    oldPath: null,
+    status: 'modified',
+    binary: false,
+    hunks: [{ hunk, staged: true }],
+  };
+}
+
+/** Modifications produites par une remise à zéro douce ou mixte des commits retirés. */
+function filesOfCommits(repo: DemoRepo, ids: string[], staged: boolean): WorkFile[] {
+  const files = new Map<string, WorkFile>();
+  for (const id of ids) {
+    for (const f of repo.commits.get(id)?.files ?? []) {
+      if (files.has(f.path)) continue;
+      files.set(f.path, workFile(id, f.path, f.status, f.additions, f.deletions, staged));
+    }
+  }
+  return [...files.values()];
+}
+
+/* ── Opérations à conflits ─────────────────────────────────────────────────── */
+
+function enterConflict(
+  repo: DemoRepo,
+  kind: 'merge' | 'rebase' | 'cherry-pick' | 'revert',
+  theirs: string,
+  theirsLabel: string,
+  message: string,
+  rebase?: { branch: string | null; onto: string },
+): 'conflicts' {
+  const oursLabel = kind === 'rebase' ? theirsLabel : 'HEAD';
+  repo.op = {
+    kind,
+    theirs,
+    oursLabel,
+    theirsLabel: kind === 'rebase' ? (repo.head.branch ?? 'HEAD') : theirsLabel,
+    files: syntheticConflict(
+      oursLabel,
+      kind === 'rebase' ? (repo.head.branch ?? 'HEAD') : theirsLabel,
+    ),
+    resolved: new Map(),
+    message,
+    paths: [],
+    rebase,
+  };
+  changed(repo);
+  return 'conflicts';
+}
+
+/** Fusionne `theirs` dans HEAD. */
+function mergeInto(
+  repo: DemoRepo,
+  theirs: Resolved,
+  noFastForward: boolean,
+  message: string | undefined,
+): MergeOutcome {
+  const head = headCommit(repo);
+  if (head && ancestors(repo, [head]).has(theirs.id)) return 'up-to-date';
+  const label = theirs.kind === 'commit' ? theirs.id.slice(0, 7) : theirs.name;
+  const defaultMessage = `Merge ${theirs.kind === 'remote' ? 'remote-tracking ' : ''}branch '${label}'${
+    repo.head.branch && repo.head.branch !== 'main' ? ` into ${repo.head.branch}` : ''
+  }`;
+  if (theirs.name.includes('conflict')) {
+    return enterConflict(repo, 'merge', theirs.id, label, message ?? defaultMessage);
+  }
+  if (!head || (!noFastForward && ancestors(repo, [theirs.id]).has(head))) {
+    moveHead(repo, theirs.id);
+    changed(repo);
+    return 'fast-forward';
+  }
+  const commit = newCommit(
+    repo,
+    message ?? defaultMessage,
+    [head, theirs.id],
+    filesBetween(repo, head, theirs.id),
+  );
+  moveHead(repo, commit.id);
+  changed(repo);
+  return 'merged';
+}
+
+/** Rejoue les commits de HEAD absents de `onto` par-dessus `onto`. */
+function rebaseOnto(repo: DemoRepo, onto: Resolved): RebaseOutcome {
+  const head = requireHead(repo);
+  const ontoSet = ancestors(repo, [onto.id]);
+  if (ontoSet.has(head)) {
+    if (head === onto.id) return 'up-to-date';
+    moveHead(repo, onto.id);
+    changed(repo);
+    return 'done';
+  }
+  if (ancestors(repo, [head]).has(onto.id)) return 'up-to-date';
+  if (onto.name.includes('conflict')) {
+    return enterConflict(repo, 'rebase', onto.id, onto.name, '', {
+      branch: repo.head.branch,
+      onto: onto.id,
+    });
+  }
+  const own = [...ancestors(repo, [head])]
+    .filter((id) => !ontoSet.has(id))
+    .map((id) => repo.commits.get(id)!)
+    .filter((c) => c.parents.length < 2)
+    .sort((a, b) => a.seq - b.seq);
+  let tip = onto.id;
+  for (const c of own) {
+    tip = newCommit(repo, c.message, [tip], copy(c.files), c.hunks && copy(c.hunks), {
+      author: { ...c.author },
+    }).id;
+  }
+  moveHead(repo, tip);
+  changed(repo);
+  return 'done';
+}
+
+/** Termine l'opération en cours (tous les conflits résolus). */
+function finishOperation(repo: DemoRepo, message: string | null): RebaseOutcome {
+  const op = repo.op ?? fail('Aucune opération en cours.');
+  if (unresolved(repo).length) {
+    fail(`Il reste ${unresolved(repo).length} fichier(s) en conflit à résoudre.`);
+  }
+  const head = requireHead(repo);
+  const staged = repo.work.filter((f) => f.hunks.some((h) => h.staged));
+  const files = [
+    ...staged.map((f) => fileChangeOf(f, 'staged')),
+    ...[...op.resolved].map(([path, content]): FileChange => ({
+      path,
+      oldPath: null,
+      status: content === null ? 'deleted' : 'modified',
+      additions: int3(path),
+      deletions: int3(path + 'd'),
+      binary: false,
+    })),
+  ];
+  const dedup = [...new Map(files.map((f) => [f.path, f])).values()];
+  if (op.kind === 'merge') {
+    const merged = filesBetween(repo, head, op.theirs!);
+    const all = [...new Map([...merged, ...dedup].map((f) => [f.path, f])).values()];
+    moveHead(repo, newCommit(repo, message || op.message, [head, op.theirs!], all).id);
+  } else if (op.kind === 'rebase' && op.rebase) {
+    // Les commits de la branche sont rejoués sur la cible, le conflit résolu en dernier.
+    repo.op = null;
+    rebaseOnto(repo, { kind: 'commit', name: op.rebase.onto, id: op.rebase.onto });
+    const tip = requireHead(repo);
+    moveHead(
+      repo,
+      newCommit(repo, message || 'fix: résolution du conflit de rebase', [tip], dedup).id,
+    );
+  } else {
+    const source = op.theirs ? repo.commits.get(op.theirs) : undefined;
+    moveHead(repo, newCommit(repo, message || source?.message || op.message, [head], dedup).id);
+  }
+  repo.op = null;
+  repo.work = repo.work
+    .map((f) => ({ ...f, hunks: f.hunks.filter((h) => !h.staged) }))
+    .filter((f) => f.hunks.length);
+  changed(repo);
+  return 'done';
+}
+
+/** Petit nombre déterministe (statistiques des fichiers résolus). */
+const int3 = (seed: string) => 1 + (hashString(seed) % 9);
+
+/* ── Réseau simulé ─────────────────────────────────────────────────────────── */
+
+function emit(event: ProgressEvent) {
+  progressListeners.forEach((l) => l({ ...event }));
+}
+
+/** Transfert factice : phases successives, avec progression. */
+async function transfer(opId: string, kind: 'fetch' | 'push' | 'clone', durationMs: number) {
+  const objects = 200 + Math.floor(runtimeRng() * 2400);
+  const phases: ProgressEvent['phase'][] =
+    kind === 'push'
+      ? ['counting', 'pushing']
+      : kind === 'clone'
+        ? ['counting', 'receiving', 'resolving', 'checkout']
+        : ['counting', 'receiving', 'resolving'];
+  const steps = 8;
+  for (const phase of phases) {
+    for (let i = 1; i <= steps; i++) {
+      await sleep(durationMs / phases.length / steps);
+      const current = Math.round((objects * i) / steps);
+      emit({
+        opId,
+        phase,
+        current,
+        total: objects,
+        bytes: phase === 'receiving' || phase === 'pushing' ? current * 1843 : 0,
+      });
+    }
+  }
+  emit({ opId, phase: 'done', current: objects, total: objects, bytes: objects * 1843 });
+}
+
+const networkDelay = () => 600 + Math.floor(runtimeRng() * 1900);
+
+function remoteNamed(repo: DemoRepo, name?: string) {
+  if (!repo.remotes.length) fail('Aucun remote configuré : ajoutez-en un d’abord.');
+  return name
+    ? (repo.remotes.find((r) => r.name === name) ?? fail(`Remote introuvable : ${name}`))
+    : (repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0]);
+}
+
+/** Effet d'un fetch : les commits « en attente » côté serveur arrivent. */
+function applyFetch(repo: DemoRepo, remote?: string) {
+  const arriving = repo.incoming.filter((i) => !remote || i.ref.startsWith(`${remote}/`));
+  for (const { ref, commit } of arriving) {
+    repo.commits.set(commit.id, commit);
+    repo.remoteBranches.set(ref, commit.id);
+  }
+  repo.incoming = repo.incoming.filter((i) => !arriving.includes(i));
+}
+
+function accountFor(hostedHost: string, accountId?: string) {
+  if (accountId) return accounts.find((a) => a.id === accountId) ?? null;
+  return accounts.find((a) => a.host === hostedHost) ?? null;
+}
+
+/* ── Git Flow ──────────────────────────────────────────────────────────────── */
+
+function flowBase(flow: FlowConfig, kind: FlowKind) {
+  return kind === 'feature' || kind === 'bugfix' ? flow.develop : flow.master;
+}
+
+/* ── Implémentation ────────────────────────────────────────────────────────── */
+
+export const demoBackend: Backend = {
+  kind: 'demo',
+
+  async pickFolder(title) {
+    return window.prompt(title ?? 'Dossier (démo)', DEMO_ROOT);
+  },
+  async openPath(path) {
+    console.info('[démo] ouverture de', path);
+  },
+  async openUrl(url) {
+    window.open(url, '_blank', 'noopener');
+  },
+  async defaultCloneDir() {
+    return DEMO_ROOT;
+  },
+
+  async openRepo(path) {
+    await read();
+    const key = normalize(path);
+    if (key.includes('pas-un-depot')) fail(`Ce dossier n'est pas un dépôt Git : ${path}`);
+    if (!repos.has(key)) repos.set(key, buildSmall(key, null, 5));
+    return copy(info(repos.get(key)!));
+  },
+  async initRepo(path) {
+    await write();
+    const key = normalize(path);
+    if (!repos.has(key)) repos.set(key, emptyRepo(key));
+    return copy(info(repos.get(key)!));
+  },
+  async refs(path) {
+    await read();
+    const repo = repoAt(path);
+    const refs: RefInfo[] = [];
+    for (const [name, target] of repo.branches) {
+      const upstream = upstreamOf(repo, name);
+      refs.push({
+        name: `refs/heads/${name}`,
+        shorthand: name,
+        kind: 'local',
+        target,
+        isHead: repo.head.branch === name,
+        upstream,
+        ...aheadBehind(repo, target, upstream && repo.remoteBranches.get(upstream)!),
+      });
+    }
+    for (const [name, target] of repo.remoteBranches) {
+      refs.push({
+        name: `refs/remotes/${name}`,
+        shorthand: name,
+        kind: 'remote',
+        target,
+        isHead: false,
+        upstream: null,
+        ahead: 0,
+        behind: 0,
+      });
+    }
+    for (const [name, { target }] of repo.tags) {
+      refs.push({
+        name: `refs/tags/${name}`,
+        shorthand: name,
+        kind: 'tag',
+        target,
+        isHead: false,
+        upstream: null,
+        ahead: 0,
+        behind: 0,
+      });
+    }
+    return copy(refs);
+  },
+  async log(path, { skip, limit, includeStashes }) {
+    await read();
+    const repo = repoAt(path);
+    const starts = [
+      headCommit(repo),
+      ...repo.branches.values(),
+      ...repo.remoteBranches.values(),
+      ...[...repo.tags.values()].map((t) => t.target),
+      ...(includeStashes ? repo.stashes.map((s) => s.commit.id) : []),
+    ];
+    // Les rangs de création respectent l'ordre topologique : tri décroissant = enfants d'abord.
+    const all = [...ancestors(repo, starts)]
+      .map((id) => repo.commits.get(id)!)
+      .sort((a, b) => b.seq - a.seq);
+    return {
+      commits: all.slice(skip, skip + limit).map(summaryOf),
+      hasMore: skip + limit < all.length,
+    };
+  },
+  async commitDetail(path, id) {
+    await read();
+    const repo = repoAt(path);
+    const c = repo.commits.get(resolveRef(repo, id).id)!;
+    const detail: CommitDetail = {
+      ...summaryOf(c),
+      message: c.message,
+      files: copy(c.files),
+      additions: c.files.reduce((s, f) => s + f.additions, 0),
+      deletions: c.files.reduce((s, f) => s + f.deletions, 0),
+    };
+    return detail;
+  },
+  async diff(path, target) {
+    await read();
+    const repo = repoAt(path);
+    if (target.kind === 'commit') {
+      const c = repo.commits.get(resolveRef(repo, target.id).id)!;
+      const f =
+        c.files.find((x) => x.path === target.path) ??
+        fail(`Fichier absent de ce commit : ${target.path}`);
+      return copy({
+        path: f.path,
+        oldPath: f.oldPath,
+        status: f.status,
+        binary: f.binary,
+        tooLarge: false,
+        hunks: f.binary
+          ? []
+          : (c.hunks?.[f.path] ?? makeHunks(c.id, f.path, f.status, f.additions, f.deletions)),
+      });
+    }
+    const conflict = unresolved(repo).find((f) => f.path === target.path);
+    if (conflict) {
+      const lines = conflict.current.split('\n').slice(0, -1);
+      return copy({
+        path: conflict.path,
+        oldPath: null,
+        status: 'conflicted' as ChangeStatus,
+        binary: false,
+        tooLarge: false,
+        hunks: [
+          {
+            header: `@@ -1,${lines.length} +1,${lines.length} @@`,
+            oldStart: 1,
+            oldLines: lines.length,
+            newStart: 1,
+            newLines: lines.length,
+            lines: lines.map((text, i) => ({
+              kind: 'context' as const,
+              oldNo: i + 1,
+              newNo: i + 1,
+              text,
+            })),
+          },
+        ],
+      });
+    }
+    const file = findWork(repo, target.path);
+    const change = fileChangeOf(file, target.staged ? 'staged' : 'unstaged');
+    return copy({
+      path: file.path,
+      oldPath: file.oldPath,
+      status: change.status,
+      binary: file.binary,
+      tooLarge: false,
+      hunks: file.binary
+        ? []
+        : file.hunks.filter((h) => h.staged === target.staged).map((h) => h.hunk),
+    });
+  },
+  async status(path) {
+    await read();
+    return copy(workingStatus(repoAt(path)));
+  },
+  async watch() {},
+  async unwatch() {},
+
+  async stage(path, files) {
+    await write();
+    const repo = repoAt(path);
+    for (const f of files) {
+      if (repo.op && unresolved(repo).some((c) => c.path === f)) {
+        // Indexer un fichier en conflit = le marquer résolu tel quel.
+        const conflict = repo.op.files.find((c) => c.path === f)!;
+        repo.op.resolved.set(f, conflict.current);
+        putWork(repo, resolvedWork(f, conflict.current));
+        continue;
+      }
+      findWork(repo, f).hunks.forEach((h) => (h.staged = true));
+    }
+    changed(repo);
+  },
+  async unstage(path, files) {
+    await write();
+    const repo = repoAt(path);
+    for (const f of files) findWork(repo, f).hunks.forEach((h) => (h.staged = false));
+    changed(repo);
+  },
+  async discard(path, files) {
+    await write();
+    const repo = repoAt(path);
+    for (const f of files) {
+      const file = findWork(repo, f);
+      file.hunks = file.hunks.filter((h) => h.staged);
+      if (file.status === 'untracked') file.hunks = [];
+    }
+    prune(repo);
+    changed(repo);
+  },
+  async stageHunk(path, file, hunk, staged) {
+    await write();
+    const repo = repoAt(path);
+    const side = findWork(repo, file).hunks.filter((h) => h.staged === staged);
+    const target = side[hunk] ?? fail(`Bloc introuvable : ${hunk}`);
+    target.staged = !staged;
+    changed(repo);
+  },
+  async discardHunk(path, file, hunk) {
+    await write();
+    const repo = repoAt(path);
+    const work = findWork(repo, file);
+    const target = work.hunks.filter((h) => !h.staged)[hunk] ?? fail(`Bloc introuvable : ${hunk}`);
+    work.hunks = work.hunks.filter((h) => h !== target);
+    prune(repo);
+    changed(repo);
+  },
+  async commit(path, message, amend) {
+    await write();
+    const repo = repoAt(path);
+    if (!message.trim()) fail('Le message du commit est vide.');
+    if (repo.op) fail('Une opération est en cours : utilisez « Continuer » pour la terminer.');
+    const staged = repo.work.filter((f) => f.hunks.some((h) => h.staged));
+    if (!staged.length && !amend) fail('Rien à valider : indexez d’abord des modifications.');
+    const files = staged.map((f) => fileChangeOf(f, 'staged'));
+    const hunks = Object.fromEntries(
+      staged.map((f) => [
+        f.path,
+        f.binary ? [] : f.hunks.filter((h) => h.staged).map((h) => h.hunk),
+      ]),
+    );
+    const head = headCommit(repo);
+    let commit: DemoCommit;
+    if (amend) {
+      const old = repo.commits.get(head ?? '') ?? fail('Aucun commit à modifier.');
+      const merged = [...new Map([...old.files, ...files].map((f) => [f.path, f])).values()];
+      commit = newCommit(repo, message, [...old.parents], merged, { ...old.hunks, ...hunks });
+    } else {
+      commit = newCommit(repo, message, head ? [head] : [], files, hunks);
+    }
+    moveHead(repo, commit.id);
+    // Ce qui reste d'un fichier ajouté (en partie validé) devient une modification.
+    repo.work = repo.work
+      .map((f): WorkFile => {
+        const committed = f.hunks.some((h) => h.staged);
+        const added = f.status === 'added' || f.status === 'untracked';
+        return {
+          ...f,
+          status: committed && added ? 'modified' : f.status,
+          hunks: f.hunks.filter((h) => !h.staged),
+        };
+      })
+      .filter((f) => f.hunks.length);
+    changed(repo);
+    return commit.id;
+  },
+  async headMessage(path) {
+    await read();
+    const repo = repoAt(path);
+    return repo.commits.get(requireHead(repo))!.message;
+  },
+
+  async checkout(path, ref) {
+    await write();
+    const repo = repoAt(path);
+    requireClean(repo);
+    const target = resolveRef(repo, ref);
+    if (target.kind === 'local') {
+      repo.head = { branch: target.name, commit: null };
+    } else if (target.kind === 'remote') {
+      // Branche distante : crée (ou reprend) la branche locale qui la suit.
+      const local = target.name.split('/').slice(1).join('/');
+      if (!repo.branches.has(local)) {
+        repo.branches.set(local, target.id);
+        repo.upstreams.set(local, target.name);
+      }
+      repo.head = { branch: local, commit: null };
+    } else {
+      repo.head = { branch: null, commit: target.id };
+    }
+    changed(repo);
+  },
+  async checkoutCommit(path, id) {
+    await write();
+    const repo = repoAt(path);
+    requireClean(repo);
+    repo.head = { branch: null, commit: resolveRef(repo, id).id };
+    changed(repo);
+  },
+  async createBranch(path, name, from, checkout) {
+    await write();
+    const repo = repoAt(path);
+    checkBranchName(name);
+    if (repo.branches.has(name)) fail(`La branche « ${name} » existe déjà.`);
+    const target = resolveRef(repo, from);
+    repo.branches.set(name, target.id);
+    if (checkout) {
+      requireClean(repo);
+      repo.head = { branch: name, commit: null };
+    }
+    changed(repo);
+  },
+  async deleteBranch(path, name, force) {
+    await write();
+    const repo = repoAt(path);
+    const branch = name.replace(/^refs\/heads\//, '');
+    const target = repo.branches.get(branch) ?? fail(`Branche introuvable : ${branch}`);
+    if (repo.head.branch === branch) fail('Impossible de supprimer la branche courante.');
+    const head = headCommit(repo);
+    const upstream = upstreamOf(repo, branch);
+    const merged =
+      ancestors(repo, [head]).has(target) ||
+      (!!upstream && ancestors(repo, [repo.remoteBranches.get(upstream)]).has(target));
+    if (!merged && !force) {
+      fail(`La branche « ${branch} » n'est pas fusionnée : forcez la suppression pour la perdre.`);
+    }
+    repo.branches.delete(branch);
+    repo.upstreams.delete(branch);
+    changed(repo);
+  },
+  async renameBranch(path, from, to) {
+    await write();
+    const repo = repoAt(path);
+    checkBranchName(to);
+    const target = repo.branches.get(from) ?? fail(`Branche introuvable : ${from}`);
+    if (repo.branches.has(to)) fail(`La branche « ${to} » existe déjà.`);
+    repo.branches.delete(from);
+    repo.branches.set(to, target);
+    const upstream = repo.upstreams.get(from);
+    repo.upstreams.delete(from);
+    if (upstream) repo.upstreams.set(to, upstream);
+    if (repo.head.branch === from) repo.head.branch = to;
+    changed(repo);
+  },
+  async setUpstream(path, branch, upstream) {
+    await write();
+    const repo = repoAt(path);
+    if (!repo.branches.has(branch)) fail(`Branche introuvable : ${branch}`);
+    if (upstream === null) repo.upstreams.delete(branch);
+    else {
+      const remote = upstream.replace(/^refs\/remotes\//, '');
+      if (!repo.remoteBranches.has(remote)) fail(`Branche distante introuvable : ${remote}`);
+      repo.upstreams.set(branch, remote);
+    }
+    changed(repo);
+  },
+  async merge(path, ref, options) {
+    await write();
+    const repo = repoAt(path);
+    requireClean(repo);
+    return mergeInto(repo, resolveRef(repo, ref), options.noFastForward, options.message);
+  },
+  async rebase(path, onto) {
+    await write();
+    const repo = repoAt(path);
+    requireClean(repo);
+    return rebaseOnto(repo, resolveRef(repo, onto));
+  },
+  async cherryPick(path, id) {
+    await write();
+    const repo = repoAt(path);
+    requireClean(repo);
+    const source = repo.commits.get(resolveRef(repo, id).id)!;
+    if (source.summary.includes('conflict')) {
+      return enterConflict(repo, 'cherry-pick', source.id, source.id.slice(0, 7), source.message);
+    }
+    const commit = newCommit(
+      repo,
+      source.message,
+      [requireHead(repo)],
+      copy(source.files),
+      source.hunks && copy(source.hunks),
+      {
+        author: { ...source.author },
+      },
+    );
+    moveHead(repo, commit.id);
+    changed(repo);
+    return 'merged';
+  },
+  async revert(path, id) {
+    await write();
+    const repo = repoAt(path);
+    requireClean(repo);
+    const source = repo.commits.get(resolveRef(repo, id).id)!;
+    const files = source.files.map((f) => ({
+      ...f,
+      status: (f.status === 'added'
+        ? 'deleted'
+        : f.status === 'deleted'
+          ? 'added'
+          : f.status) as ChangeStatus,
+      additions: f.deletions,
+      deletions: f.additions,
+    }));
+    const commit = newCommit(
+      repo,
+      `Revert "${source.summary}"\n\nThis reverts commit ${source.id}.\n`,
+      [requireHead(repo)],
+      files,
+    );
+    moveHead(repo, commit.id);
+    changed(repo);
+    return 'merged';
+  },
+  async reset(path, id, mode) {
+    await write();
+    const repo = repoAt(path);
+    const head = requireHead(repo);
+    const target = resolveRef(repo, id).id;
+    const kept = ancestors(repo, [target]);
+    const removed = [...ancestors(repo, [head])].filter((c) => !kept.has(c));
+    moveHead(repo, target);
+    if (mode === 'hard') {
+      repo.work = repo.work.filter((f) => f.status === 'untracked');
+      repo.op = null;
+    } else {
+      for (const f of filesOfCommits(repo, removed, mode === 'soft')) {
+        if (!repo.work.some((w) => w.path === f.path)) repo.work.push(f);
+      }
+    }
+    changed(repo);
+  },
+  async createTag(path, name, target, message) {
+    await write();
+    const repo = repoAt(path);
+    if (!name || /\s/.test(name)) fail(`Nom de tag invalide : « ${name} »`);
+    if (repo.tags.has(name)) fail(`Le tag « ${name} » existe déjà.`);
+    repo.tags.set(name, { target: resolveRef(repo, target).id, message: message || null });
+    changed(repo);
+  },
+  async deleteTag(path, name) {
+    await write();
+    const repo = repoAt(path);
+    if (!repo.tags.delete(name.replace(/^refs\/tags\//, ''))) fail(`Tag introuvable : ${name}`);
+    changed(repo);
+  },
+
+  async continueOperation(path, message) {
+    await write();
+    return finishOperation(repoAt(path), message);
+  },
+  async abortOperation(path) {
+    await write();
+    const repo = repoAt(path);
+    if (!repo.op) fail('Aucune opération en cours.');
+    // Les fichiers apportés par l'opération disparaissent ; le reste de la copie est gardé.
+    const brought = new Set([...repo.op!.paths, ...repo.op!.files.map((f) => f.path)]);
+    repo.work = repo.work.filter((f) => !brought.has(f.path));
+    repo.op = null;
+    changed(repo);
+  },
+  async skipRebaseStep(path) {
+    await write();
+    const repo = repoAt(path);
+    const op = repo.op;
+    if (op?.kind !== 'rebase' || !op.rebase) fail('Aucun rebase en cours.');
+    repo.op = null;
+    moveHead(repo, op!.rebase!.onto);
+    changed(repo);
+    return 'done';
+  },
+  async conflicts(path) {
+    await read();
+    return copy(unresolved(repoAt(path)));
+  },
+  async resolveConflict(path, file, content) {
+    await write();
+    const repo = repoAt(path);
+    const op = repo.op ?? fail('Aucune opération en cours.');
+    if (!op.files.some((f) => f.path === file)) fail(`Ce fichier n'est pas en conflit : ${file}`);
+    op.resolved.set(file, content);
+    putWork(repo, resolvedWork(file, content));
+    changed(repo);
+  },
+  async resolveWith(path, file, side) {
+    await write();
+    const repo = repoAt(path);
+    const op = repo.op ?? fail('Aucune opération en cours.');
+    const conflict =
+      op.files.find((f) => f.path === file) ?? fail(`Ce fichier n'est pas en conflit : ${file}`);
+    const content = side === 'ours' ? conflict.ours : conflict.theirs;
+    op.resolved.set(file, content);
+    putWork(repo, resolvedWork(file, content));
+    changed(repo);
+  },
+
+  async stashes(path) {
+    await read();
+    return copy(
+      repoAt(path).stashes.map((s, index) => ({
+        index,
+        id: s.commit.id,
+        message: s.commit.summary,
+        time: s.commit.author.time,
+      })),
+    );
+  },
+  async stashSave(path, message, includeUntracked) {
+    await write();
+    const repo = repoAt(path);
+    requireClean(repo);
+    const files = repo.work.filter((f) => includeUntracked || f.status !== 'untracked');
+    if (!files.length) fail('Aucune modification à remiser.');
+    const head = requireHead(repo);
+    const where = repo.head.branch ?? '(HEAD détachée)';
+    const summary = message.trim()
+      ? `On ${where}: ${message.trim()}`
+      : `WIP on ${where}: ${head.slice(0, 7)} ${repo.commits.get(head)!.summary}`;
+    const commit = newCommit(
+      repo,
+      summary,
+      [head],
+      files.map((f) => fileChangeOf(f, 'all')),
+      undefined,
+      {
+        stash: true,
+      },
+    );
+    repo.stashes.unshift({
+      commit,
+      files: copy(files).map((f) => ({
+        ...f,
+        hunks: f.hunks.map((h) => ({ ...h, staged: false })),
+      })),
+    });
+    repo.work = repo.work.filter((f) => !files.includes(f));
+    changed(repo);
+  },
+  async stashApply(path, index, pop) {
+    await write();
+    const repo = repoAt(path);
+    const entry = repo.stashes[index] ?? fail(`Remise introuvable : stash@{${index}}`);
+    for (const f of copy(entry.files)) putWork(repo, f);
+    if (pop) repo.stashes.splice(index, 1);
+    changed(repo);
+    return 'merged';
+  },
+  async stashDrop(path, index) {
+    await write();
+    const repo = repoAt(path);
+    if (!repo.stashes[index]) fail(`Remise introuvable : stash@{${index}}`);
+    repo.stashes.splice(index, 1);
+    changed(repo);
+  },
+
+  async addRemote(path, name, url) {
+    await write();
+    const repo = repoAt(path);
+    if (!name || /\s/.test(name)) fail(`Nom de remote invalide : « ${name} »`);
+    if (repo.remotes.some((r) => r.name === name)) fail(`Le remote « ${name} » existe déjà.`);
+    repo.remotes.push({ name, url });
+    changed(repo);
+  },
+  async removeRemote(path, name) {
+    await write();
+    const repo = repoAt(path);
+    if (!repo.remotes.some((r) => r.name === name)) fail(`Remote introuvable : ${name}`);
+    repo.remotes = repo.remotes.filter((r) => r.name !== name);
+    for (const ref of [...repo.remoteBranches.keys()]) {
+      if (ref.startsWith(`${name}/`)) repo.remoteBranches.delete(ref);
+    }
+    for (const [branch, upstream] of [...repo.upstreams]) {
+      if (upstream.startsWith(`${name}/`)) repo.upstreams.delete(branch);
+    }
+    changed(repo);
+  },
+  async fetch(path, options, opId) {
+    const repo = repoAt(path);
+    if (options.remote) remoteNamed(repo, options.remote);
+    else remoteNamed(repo);
+    await transfer(opId, 'fetch', networkDelay());
+    applyFetch(repo, options.remote);
+    changed(repo);
+  },
+  async pull(path, options, opId) {
+    const repo = repoAt(path);
+    requireClean(repo);
+    const branch = repo.head.branch ?? fail('HEAD est détachée : extrayez une branche pour tirer.');
+    remoteNamed(repo, options.remote);
+    await transfer(opId, 'fetch', networkDelay());
+    applyFetch(repo, options.remote);
+    const upstream =
+      upstreamOf(repo, branch) ?? fail(`La branche « ${branch} » ne suit aucune branche distante.`);
+    const target: Resolved = {
+      kind: 'remote',
+      name: upstream,
+      id: repo.remoteBranches.get(upstream)!,
+    };
+    if (options.rebase) {
+      const outcome = rebaseOnto(repo, target);
+      return outcome === 'done' ? 'merged' : outcome;
+    }
+    return mergeInto(repo, target, false, undefined);
+  },
+  async push(path, options, opId) {
+    const repo = repoAt(path);
+    const branch =
+      options.branch ??
+      repo.head.branch ??
+      fail('HEAD est détachée : choisissez une branche à pousser.');
+    const tip = repo.branches.get(branch) ?? fail(`Branche introuvable : ${branch}`);
+    const tracked = upstreamOf(repo, branch);
+    const remote = remoteNamed(repo, options.remote ?? tracked?.split('/')[0]);
+    const ref =
+      tracked && tracked.startsWith(`${remote.name}/`) ? tracked : `${remote.name}/${branch}`;
+    const current = repo.remoteBranches.get(ref);
+    if (current && !ancestors(repo, [tip]).has(current) && !options.force) {
+      fail(
+        'Poussée refusée : la branche distante contient des commits absents en local. Tirez d’abord (pull) ou forcez.',
+      );
+    }
+    await transfer(opId, 'push', networkDelay());
+    repo.remoteBranches.set(ref, tip);
+    if (!repo.upstreams.has(branch)) repo.upstreams.set(branch, ref);
+    changed(repo);
+  },
+  async deleteRemoteBranch(path, remote, branch) {
+    const repo = repoAt(path);
+    const ref = `${remote}/${branch}`;
+    if (!repo.remoteBranches.has(ref)) fail(`Branche distante introuvable : ${ref}`);
+    await sleep(networkDelay());
+    repo.remoteBranches.delete(ref);
+    for (const [local, upstream] of [...repo.upstreams]) {
+      if (upstream === ref) repo.upstreams.delete(local);
+    }
+    changed(repo);
+  },
+  async clone(options, opId) {
+    const name =
+      options.name?.trim() ||
+      options.url
+        .replace(/\.git$/, '')
+        .split(/[/:]/)
+        .filter(Boolean)
+        .pop() ||
+      fail(`URL invalide : ${options.url}`);
+    const path = normalize(`${normalize(options.parent)}/${name}`);
+    if (repos.has(path)) fail(`Le dossier existe déjà : ${path}`);
+    await transfer(opId, 'clone', networkDelay() + 800);
+    const repo = buildSmall(path, options.url, 12 + (hashString(options.url) % 30));
+    repos.set(path, repo);
+    return path;
+  },
+  onProgress(listener) {
+    progressListeners.add(listener);
+    return () => void progressListeners.delete(listener);
+  },
+  onRepoChanged(listener) {
+    changeListeners.add(listener);
+    return () => void changeListeners.delete(listener);
+  },
+
+  async flowConfig(path) {
+    await read();
+    return copy(repoAt(path).flow);
+  },
+  async flowInit(path, config) {
+    await write();
+    const repo = repoAt(path);
+    const master =
+      repo.branches.get(config.master) ?? fail(`Branche principale introuvable : ${config.master}`);
+    if (!repo.branches.has(config.develop)) repo.branches.set(config.develop, master);
+    repo.flow = { ...copy(config), enabled: true };
+    changed(repo);
+    return copy(repo.flow);
+  },
+  async flowStart(path, kind, name) {
+    await write();
+    const repo = repoAt(path);
+    requireClean(repo);
+    if (!repo.flow.enabled) fail('Git Flow n’est pas activé dans ce dépôt.');
+    const branch = `${repo.flow.prefixes[kind]}${name}`;
+    checkBranchName(branch);
+    if (repo.branches.has(branch)) fail(`La branche « ${branch} » existe déjà.`);
+    const base = flowBase(repo.flow, kind);
+    repo.branches.set(branch, repo.branches.get(base) ?? fail(`Branche introuvable : ${base}`));
+    repo.head = { branch, commit: null };
+    changed(repo);
+    return branch;
+  },
+  async flowFinish(path, kind, name, options) {
+    await write();
+    const repo = repoAt(path);
+    requireClean(repo);
+    const flow = repo.flow;
+    if (!flow.enabled) fail('Git Flow n’est pas activé dans ce dépôt.');
+    const branch = `${flow.prefixes[kind]}${name}`;
+    const tip = repo.branches.get(branch) ?? fail(`Branche introuvable : ${branch}`);
+    const source: Resolved = { kind: 'local', name: branch, id: tip };
+    const targets =
+      kind === 'release' || kind === 'hotfix' ? [flow.master, flow.develop] : [flow.develop];
+    for (const target of targets) {
+      repo.head = { branch: target, commit: null };
+      const outcome = mergeInto(
+        repo,
+        source,
+        true,
+        `Merge branch '${branch}'${target === flow.master ? '' : ` into ${target}`}`,
+      );
+      if (outcome === 'conflicts') return outcome;
+      if (target === flow.master && options.tagMessage) {
+        repo.tags.set(`${flow.versionTag}${name}`, {
+          target: requireHead(repo),
+          message: options.tagMessage,
+        });
+      }
+    }
+    repo.head = { branch: flow.develop, commit: null };
+    if (!options.keepBranch) {
+      repo.branches.delete(branch);
+      repo.upstreams.delete(branch);
+    }
+    changed(repo);
+    return 'merged';
+  },
+  async lfsInfo(path) {
+    await read();
+    const repo = repoAt(path);
+    return {
+      available: true,
+      version: 'git-lfs/3.6.1',
+      enabled: repo.lfs.length > 0,
+      patterns: [...repo.lfs],
+    };
+  },
+  async lfsTrack(path, pattern) {
+    await write();
+    const repo = repoAt(path);
+    if (!pattern.trim()) fail('Motif vide.');
+    if (!repo.lfs.includes(pattern)) {
+      repo.lfs.push(pattern);
+      putWork(repo, workFile(`lfs${repo.lfs.join()}`, '.gitattributes', 'modified', 1, 0, false));
+    }
+    changed(repo);
+    return demoBackend.lfsInfo(path);
+  },
+  async lfsUntrack(path, pattern) {
+    await write();
+    const repo = repoAt(path);
+    repo.lfs = repo.lfs.filter((p) => p !== pattern);
+    putWork(repo, workFile(`lfs${repo.lfs.join()}`, '.gitattributes', 'modified', 0, 1, false));
+    changed(repo);
+    return demoBackend.lfsInfo(path);
+  },
+  async lfsPull(path, _accountId) {
+    const repo = repoAt(path);
+    if (!repo.lfs.length) fail('Ce dépôt n’utilise pas Git LFS.');
+    await sleep(networkDelay());
+  },
+
+  async accounts() {
+    await read();
+    return copy(accounts);
+  },
+  async saveAccount(input) {
+    await write();
+    const existing = input.id ? accounts.find((a) => a.id === input.id) : undefined;
+    if (input.id && !existing) fail(`Compte introuvable : ${input.id}`);
+    if (!input.label.trim()) fail('Le libellé du compte est obligatoire.');
+    const account: Account = {
+      id: existing?.id ?? `acc-${hexId(runtimeRng, 8)}`,
+      provider: input.provider,
+      label: input.label.trim(),
+      host: input.host.trim() || 'github.com',
+      username: input.username.trim(),
+      email: input.email,
+      organization: input.organization,
+      sshKeyPath: input.sshKeyPath,
+      avatarUrl: existing?.avatarUrl ?? null,
+      hasToken: input.token === undefined ? (existing?.hasToken ?? false) : input.token !== '',
+      hasSshPassphrase:
+        input.sshPassphrase === undefined
+          ? (existing?.hasSshPassphrase ?? false)
+          : input.sshPassphrase !== '',
+    };
+    accounts = existing
+      ? accounts.map((a) => (a.id === account.id ? account : a))
+      : [...accounts, account];
+    return copy(account);
+  },
+  async deleteAccount(id) {
+    await write();
+    accounts = accounts.filter((a) => a.id !== id);
+  },
+  async checkAccount(id) {
+    await sleep(600);
+    const account = accounts.find((a) => a.id === id) ?? fail(`Compte introuvable : ${id}`);
+    if (!account.hasToken) {
+      return {
+        ok: false,
+        username: null,
+        name: null,
+        avatarUrl: null,
+        error: 'Aucun jeton enregistré pour ce compte.',
+      };
+    }
+    return {
+      ok: true,
+      username: account.username,
+      name: account.label,
+      avatarUrl: null,
+      error: null,
+    };
+  },
+  async remoteRepos(accountId) {
+    await sleep(400 + Math.floor(runtimeRng() * 500));
+    const account =
+      accounts.find((a) => a.id === accountId) ?? fail(`Compte introuvable : ${accountId}`);
+    if (!account.hasToken)
+      fail('Ce compte n’a pas de jeton : ajoutez-en un pour lister ses dépôts.');
+    return copy(remoteReposFor(account));
+  },
+  async pullRequests(path, accountId) {
+    await sleep(300 + Math.floor(runtimeRng() * 400));
+    const repo = repoAt(path);
+    const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
+    const hosted = remote ? parseHosted(remote.url) : null;
+    const none = (error: string | null) => ({
+      supported: false,
+      hosted,
+      accountId: null,
+      items: [],
+      error,
+    });
+    if (!hosted) return none(null);
+    if (
+      hosted.provider !== 'github' &&
+      hosted.provider !== 'azure' &&
+      hosted.provider !== 'gitlab'
+    ) {
+      return none(null);
+    }
+    const account = accountFor(hosted.host, accountId);
+    if (!account)
+      return none(`Aucun compte ${hosted.host} : ajoutez-en un pour voir les pull requests.`);
+    const items =
+      repo.path.endsWith('/gitsune') || repo.path.endsWith('/notylus-web')
+        ? pullRequestsFor(hosted)
+        : [];
+    return copy({ supported: true, hosted, accountId: account.id, items, error: null });
+  },
+  async sshKeys() {
+    await read();
+    return copy(sshKeys);
+  },
+  async generateSshKey(name, comment, passphrase) {
+    await sleep(500);
+    void passphrase;
+    if (!/^[\w.-]+$/.test(name)) fail(`Nom de clé invalide : « ${name} »`);
+    const path = `/home/demo/.ssh/${name}`;
+    if (sshKeys.some((k) => k.path === path)) fail(`La clé existe déjà : ${path}`);
+    const key = sshKey(makeRng(hashString(path)), path, comment);
+    sshKeys = [...sshKeys, key];
+    return copy(key);
+  },
+  async uploadSshKey(accountId, keyPath) {
+    await sleep(800);
+    const account =
+      accounts.find((a) => a.id === accountId) ?? fail(`Compte introuvable : ${accountId}`);
+    if (account.provider !== 'github') fail('Seul GitHub permet d’ajouter une clé depuis Gitsune.');
+    if (!sshKeys.some((k) => k.path === keyPath)) fail(`Clé introuvable : ${keyPath}`);
+  },
+
+  async summaries(paths) {
+    await read();
+    return copy(
+      paths.map((path): RepoSummary => {
+        const repo = repos.get(normalize(path));
+        if (!repo) {
+          return {
+            path,
+            name: path.split('/').filter(Boolean).pop() ?? path,
+            exists: false,
+            branch: null,
+            changes: 0,
+            ahead: 0,
+            behind: 0,
+            lastCommit: null,
+            hosted: null,
+          };
+        }
+        const i = info(repo);
+        const head = i.head.commit ? repo.commits.get(i.head.commit) : undefined;
+        return {
+          path: repo.path,
+          name: repo.name,
+          exists: true,
+          branch: i.head.branch,
+          changes: i.changes,
+          ahead: i.head.ahead,
+          behind: i.head.behind,
+          lastCommit: head
+            ? { summary: head.summary, time: head.author.time, author: head.author.name }
+            : null,
+          hosted: i.remotes[0]?.hosted ?? null,
+        };
+      }),
+    );
+  },
+  async activity(paths, emails, days) {
+    await read();
+    const wanted = new Set(emails.map((e) => e.toLowerCase()));
+    const dateKey = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const counts = new Map<string, number>();
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      counts.set(dateKey(d), 0);
+    }
+    const perRepo: { path: string; name: string; count: number }[] = [];
+    for (const path of paths) {
+      const repo = repos.get(normalize(path));
+      if (!repo) continue;
+      let count = 0;
+      for (const c of repo.commits.values()) {
+        if (c.stash || (wanted.size && !wanted.has(c.author.email.toLowerCase()))) continue;
+        const key = dateKey(new Date(c.author.time * 1000));
+        if (!counts.has(key)) continue;
+        counts.set(key, counts.get(key)! + 1);
+        count++;
+      }
+      if (count) perRepo.push({ path: repo.path, name: repo.name, count });
+    }
+    const list = [...counts].map(([date, count]) => ({ date, count }));
+    return {
+      days: list,
+      total: list.reduce((s, d) => s + d.count, 0),
+      repos: perRepo.sort((a, b) => b.count - a.count),
+    };
+  },
+  async globalIdentity() {
+    return { name: ME.name, email: ME.email };
+  },
+};

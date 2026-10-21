@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Kitsune-men : le masque de renard des fêtes japonaises. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26315c"/>
+      <stop offset="1" stop-color="#11172e"/>
+    </linearGradient>
+    <linearGradient id="mask" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e9e4f0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <path fill="url(#mask)" d="M256 450 C228 450 200 420 176 384 C146 344 112 322 108 272 C104 222 118 172 124 122 L134 62 C174 92 204 124 220 146 C244 140 268 140 292 146 C308 124 338 92 378 62 L388 122 C394 172 408 222 404 272 C400 322 366 344 336 384 C312 420 284 450 256 450 Z"/>
+  <!-- Oreilles -->
+  <path fill="#e8364f" d="M146 98 L198 148 C180 160 164 172 152 186 Z"/>
+  <path fill="#e8364f" d="M366 98 L314 148 C332 160 348 172 360 186 Z"/>
+  <!-- Yeux -->
+  <path fill="#e8364f" d="M150 252 C180 232 210 236 232 262 C204 268 176 268 150 252 Z"/>
+  <path fill="#e8364f" d="M362 252 C332 232 302 236 280 262 C308 268 336 268 362 252 Z"/>
+  <path fill="#1d1b2a" d="M176 254 C192 246 206 248 218 260 C202 263 188 262 176 254 Z"/>
+  <path fill="#1d1b2a" d="M336 254 C320 246 306 248 294 260 C310 263 324 262 336 254 Z"/>
+  <!-- Front : flamme -->
+  <path fill="#e8364f" d="M256 168 C270 186 274 204 256 226 C238 204 242 186 256 168 Z"/>
+  <path fill="#f5b700" d="M256 192 C262 200 263 208 256 216 C249 208 250 200 256 192 Z"/>
+  <!-- Joues et museau -->
+  <path fill="none" stroke="#e8364f" stroke-width="7" stroke-linecap="round" d="M150 318 C168 322 182 330 192 342 M362 318 C344 322 330 330 320 342"/>
+  <path fill="#1d1b2a" d="M240 418 C248 412 264 412 272 418 C268 430 244 430 240 418 Z"/>
+</svg>

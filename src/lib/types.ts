@@ -1,0 +1,409 @@
+/*
+ * Types échangés entre l'interface et le moteur Rust (`crates/gitsune-core`,
+ * `src-tauri`). Côté Rust, les mêmes structures sont sérialisées en camelCase : garder les
+ * deux côtés alignés.
+ */
+
+/** Horodatages : secondes Unix. */
+export type UnixTime = number;
+
+export interface Signature {
+  name: string;
+  email: string;
+  time: UnixTime;
+}
+
+/** Opération en cours dans le dépôt (fichiers de `.git` : MERGE_HEAD, rebase-merge…). */
+export type RepoState =
+  'clean' | 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'bisect' | 'apply-mailbox';
+
+export interface HeadInfo {
+  /** Branche courante (nom court) ; `null` si HEAD est détachée. */
+  branch: string | null;
+  /** Commit pointé (`null` : dépôt vide). */
+  commit: string | null;
+  detached: boolean;
+  /** Dépôt sans commit : la branche existe dans HEAD mais pas encore dans les refs. */
+  unborn: boolean;
+  /** Branche suivie (`origin/main`). */
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+}
+
+export interface RemoteInfo {
+  name: string;
+  url: string;
+  /** Dépôt hébergé reconnu d'après l'URL (GitHub, Azure DevOps, GitLab…). */
+  hosted: HostedRepo | null;
+}
+
+export interface RepoInfo {
+  path: string;
+  name: string;
+  head: HeadInfo;
+  state: RepoState;
+  remotes: RemoteInfo[];
+  /** Nombre de fichiers modifiés (indexés ou non), pour les badges. */
+  changes: number;
+  conflicts: number;
+}
+
+export type RefKind = 'local' | 'remote' | 'tag';
+
+export interface RefInfo {
+  /** Nom complet (`refs/heads/main`). */
+  name: string;
+  /** Nom court (`main`, `origin/main`, `v1.0`). */
+  shorthand: string;
+  kind: RefKind;
+  /** Commit visé (tags annotés : le commit, pas l'objet tag). */
+  target: string;
+  isHead: boolean;
+  /** Branches locales : branche suivie et écart avec elle. */
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+}
+
+export interface CommitSummary {
+  id: string;
+  parents: string[];
+  author: Signature;
+  committer: Signature;
+  /** Première ligne du message. */
+  summary: string;
+}
+
+export interface CommitPage {
+  commits: CommitSummary[];
+  hasMore: boolean;
+}
+
+export interface LogOptions {
+  skip: number;
+  limit: number;
+  /** Inclure les remises (stash) dans le graphe. */
+  includeStashes?: boolean;
+}
+
+export type ChangeStatus =
+  | 'added'
+  | 'modified'
+  | 'deleted'
+  | 'renamed'
+  | 'copied'
+  | 'typechange'
+  | 'untracked'
+  | 'conflicted';
+
+export interface FileChange {
+  path: string;
+  oldPath: string | null;
+  status: ChangeStatus;
+  additions: number;
+  deletions: number;
+  binary: boolean;
+}
+
+export interface CommitDetail extends CommitSummary {
+  message: string;
+  files: FileChange[];
+  additions: number;
+  deletions: number;
+}
+
+export interface WorkingStatus {
+  staged: FileChange[];
+  unstaged: FileChange[];
+  conflicted: FileChange[];
+}
+
+export type DiffLineKind = 'context' | 'add' | 'del' | 'meta';
+
+export interface DiffLine {
+  kind: DiffLineKind;
+  oldNo: number | null;
+  newNo: number | null;
+  text: string;
+}
+
+export interface Hunk {
+  header: string;
+  oldStart: number;
+  oldLines: number;
+  newStart: number;
+  newLines: number;
+  lines: DiffLine[];
+}
+
+export interface FileDiff {
+  path: string;
+  oldPath: string | null;
+  status: ChangeStatus;
+  binary: boolean;
+  /** Fichier trop gros pour être affiché. */
+  tooLarge: boolean;
+  hunks: Hunk[];
+}
+
+/** Ce que l'on compare. */
+export type DiffTarget =
+  { kind: 'commit'; id: string; path: string } | { kind: 'workdir'; path: string; staged: boolean };
+
+export interface StashInfo {
+  index: number;
+  id: string;
+  message: string;
+  time: UnixTime;
+}
+
+export type MergeOutcome = 'up-to-date' | 'fast-forward' | 'merged' | 'conflicts';
+export type RebaseOutcome = 'up-to-date' | 'done' | 'conflicts';
+
+export interface MergeOptions {
+  /** Toujours créer un commit de fusion (`--no-ff`). */
+  noFastForward: boolean;
+  /** Message du commit de fusion (défaut : « Merge branch 'x' »). */
+  message?: string;
+}
+
+export type ResetMode = 'soft' | 'mixed' | 'hard';
+
+export interface PullOptions {
+  remote?: string;
+  /** Rebaser plutôt que fusionner. */
+  rebase: boolean;
+  accountId?: string;
+}
+
+export interface PushOptions {
+  remote?: string;
+  /** Branche locale à pousser (défaut : la branche courante). */
+  branch?: string;
+  /** Forcer (avec vérification de l'état distant connu, comme `--force-with-lease`). */
+  force: boolean;
+  /** Pousser aussi les tags. */
+  tags: boolean;
+  accountId?: string;
+}
+
+export interface FetchOptions {
+  /** Défaut : tous les remotes. */
+  remote?: string;
+  prune: boolean;
+  accountId?: string;
+}
+
+export interface CloneOptions {
+  url: string;
+  /** Dossier parent ; le dépôt est cloné dans `parent/<nom>`. */
+  parent: string;
+  /** Nom du dossier (défaut : déduit de l'URL). */
+  name?: string;
+  accountId?: string;
+}
+
+/** Progression d'une opération réseau (évènement `gitsune://progress`). */
+export interface ProgressEvent {
+  opId: string;
+  phase: 'counting' | 'receiving' | 'resolving' | 'checkout' | 'pushing' | 'done';
+  current: number;
+  total: number;
+  bytes: number;
+}
+
+/** Fichier en conflit : les trois versions et le contenu actuel (avec marqueurs). */
+export interface ConflictFile {
+  path: string;
+  base: string | null;
+  ours: string | null;
+  theirs: string | null;
+  current: string;
+  binary: boolean;
+  /** Libellés des deux côtés (« HEAD » / « feature/x »), pour l'interface. */
+  oursLabel: string;
+  theirsLabel: string;
+}
+
+export type FlowKind = 'feature' | 'release' | 'hotfix' | 'bugfix' | 'support';
+
+/** Git Flow, compatible avec `git flow` (AVH) : mêmes clés de configuration. */
+export interface FlowConfig {
+  enabled: boolean;
+  master: string;
+  develop: string;
+  prefixes: Record<FlowKind, string>;
+  versionTag: string;
+}
+
+export interface FlowFinishOptions {
+  /** Message du tag (release, hotfix) ; vide : pas de tag. */
+  tagMessage?: string;
+  keepBranch: boolean;
+}
+
+export interface LfsInfo {
+  /** Git LFS est utilisable (binaire embarqué ou installé). */
+  available: boolean;
+  version: string | null;
+  /** Le dépôt utilise LFS (motifs `filter=lfs` dans .gitattributes). */
+  enabled: boolean;
+  patterns: string[];
+}
+
+/* ── Comptes et hébergeurs ─────────────────────────────────────────────────── */
+
+export type ProviderKind = 'github' | 'azure' | 'gitlab' | 'bitbucket' | 'generic';
+
+/** Dépôt hébergé, déduit de l'URL d'un remote. */
+export interface HostedRepo {
+  provider: ProviderKind;
+  host: string;
+  owner: string;
+  name: string;
+  /** Azure DevOps : projet. */
+  project: string | null;
+  webUrl: string;
+}
+
+export interface Account {
+  id: string;
+  provider: ProviderKind;
+  /** Libellé choisi (« Perso », « Travail »). */
+  label: string;
+  /** Hôte (github.com, dev.azure.com, gitlab.example.com…). */
+  host: string;
+  username: string;
+  /** Adresse utilisée pour signer les commits avec ce compte (optionnel). */
+  email: string | null;
+  /** Azure DevOps : organisation. */
+  organization: string | null;
+  /** Clé SSH propre au compte (sinon : agent SSH puis clés usuelles de ~/.ssh). */
+  sshKeyPath: string | null;
+  avatarUrl: string | null;
+  /** Un jeton est rangé dans le trousseau du système. */
+  hasToken: boolean;
+  hasSshPassphrase: boolean;
+}
+
+export interface AccountInput {
+  id?: string;
+  provider: ProviderKind;
+  label: string;
+  host: string;
+  username: string;
+  email: string | null;
+  organization: string | null;
+  sshKeyPath: string | null;
+  /** `undefined` : inchangé ; chaîne vide : supprimé. */
+  token?: string;
+  sshPassphrase?: string;
+}
+
+export interface AccountCheck {
+  ok: boolean;
+  username: string | null;
+  name: string | null;
+  avatarUrl: string | null;
+  error: string | null;
+}
+
+export interface RemoteRepo {
+  accountId: string;
+  provider: ProviderKind;
+  fullName: string;
+  name: string;
+  owner: string;
+  description: string | null;
+  httpsUrl: string;
+  sshUrl: string | null;
+  webUrl: string;
+  private: boolean;
+  fork: boolean;
+  defaultBranch: string | null;
+  language: string | null;
+  updatedAt: UnixTime | null;
+}
+
+export type ReviewState =
+  'approved' | 'changes-requested' | 'review-required' | 'commented' | 'none';
+export type CheckState = 'success' | 'failure' | 'pending' | 'neutral' | 'none';
+
+export interface CheckRun {
+  name: string;
+  state: CheckState;
+  url: string | null;
+}
+
+export interface Reviewer {
+  name: string;
+  avatarUrl: string | null;
+  state: ReviewState;
+}
+
+export interface PullRequest {
+  id: string;
+  number: number;
+  title: string;
+  author: string;
+  authorAvatar: string | null;
+  sourceBranch: string;
+  targetBranch: string;
+  url: string;
+  draft: boolean;
+  state: 'open' | 'merged' | 'closed';
+  review: ReviewState;
+  reviewers: Reviewer[];
+  checks: CheckState;
+  checkRuns: CheckRun[];
+  comments: number;
+  additions: number | null;
+  deletions: number | null;
+  createdAt: UnixTime;
+  updatedAt: UnixTime;
+}
+
+export interface PullRequestList {
+  /** L'hébergeur du remote sait lister ses PR (et un compte y est associé). */
+  supported: boolean;
+  hosted: HostedRepo | null;
+  accountId: string | null;
+  items: PullRequest[];
+  error: string | null;
+}
+
+export interface SshKey {
+  path: string;
+  publicKey: string;
+  kind: string;
+  comment: string;
+  fingerprint: string;
+}
+
+/* ── Accueil ───────────────────────────────────────────────────────────────── */
+
+export interface RepoSummary {
+  path: string;
+  name: string;
+  exists: boolean;
+  branch: string | null;
+  changes: number;
+  ahead: number;
+  behind: number;
+  lastCommit: { summary: string; time: UnixTime; author: string } | null;
+  hosted: HostedRepo | null;
+}
+
+export interface DayCount {
+  /** AAAA-MM-JJ, heure locale. */
+  date: string;
+  count: number;
+}
+
+export interface ActivityStats {
+  days: DayCount[];
+  total: number;
+  /** Dépôts les plus actifs sur la période. */
+  repos: { path: string; name: string; count: number }[];
+}

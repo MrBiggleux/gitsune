@@ -1,0 +1,53 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect } from 'react';
+import { CommandPalette } from './components/CommandPalette';
+import { ContextMenu } from './components/Menu';
+import { Dialogs } from './components/dialogs/Dialogs';
+import { Home } from './components/home/Home';
+import { RepoView } from './components/repo/RepoView';
+import { TabStrip } from './components/TabStrip';
+import { Toasts } from './components/Toasts';
+import { useShortcuts } from './hooks/useShortcuts';
+import { useAnimations, useTheme } from './hooks/useTheme';
+import { backend } from './lib/backend';
+import { useAccounts } from './store/accounts';
+import { useRepos } from './store/repos';
+import { useTabs } from './store/tabs';
+
+export function App() {
+  useTheme();
+  useShortcuts();
+  const animations = useAnimations();
+  const { tabs, activeId } = useTabs();
+  const active = tabs.find((t) => t.id === activeId);
+
+  useEffect(() => {
+    void useAccounts.getState().load();
+    // Surveillance des dossiers : le moteur signale chaque modification d'un dépôt ouvert.
+    return backend.onRepoChanged((path) => void useRepos.getState().refresh(path));
+  }, []);
+
+  return (
+    <div className="app">
+      <TabStrip />
+      <main className="app-main">
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div
+            key={active?.path ?? 'home'}
+            className="page"
+            initial={animations ? { opacity: 0, y: 6 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            exit={animations ? { opacity: 0 } : undefined}
+            transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            {active ? <RepoView path={active.path} /> : <Home />}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+      <Dialogs />
+      <CommandPalette />
+      <ContextMenu />
+      <Toasts />
+    </div>
+  );
+}

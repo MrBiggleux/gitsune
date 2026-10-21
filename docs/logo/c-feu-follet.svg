@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Kitsunebi : le feu follet du renard, dont la flamme dessine deux oreilles. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b2140"/>
+      <stop offset="1" stop-color="#0b0e1d"/>
+    </linearGradient>
+    <linearGradient id="fire" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ff6b2c"/>
+      <stop offset="0.6" stop-color="#ff9d3d"/>
+      <stop offset="1" stop-color="#ffd166"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#fff8e1"/>
+      <stop offset="1" stop-color="#ffe29a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.62" r="0.5">
+      <stop offset="0" stop-color="#ff8a3d" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="300" r="220" fill="url(#glow)"/>
+  <path fill="url(#fire)" d="M256 452 C168 452 118 392 122 322 C126 252 168 214 174 150 L182 70 C214 108 238 150 256 190 C274 150 298 108 330 70 L338 150 C344 214 386 252 390 322 C394 392 344 452 256 452 Z"/>
+  <path fill="url(#core)" d="M256 418 C206 418 178 384 182 340 C186 300 214 280 222 248 C234 270 246 286 256 300 C266 286 278 270 290 248 C298 280 326 300 330 340 C334 384 306 418 256 418 Z"/>
+  <path fill="#2b1a3a" d="M206 342 C220 334 234 336 242 348 C230 352 216 350 206 342 Z"/>
+  <path fill="#2b1a3a" d="M306 342 C292 334 278 336 270 348 C282 352 296 350 306 342 Z"/>
+</svg>

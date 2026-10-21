@@ -1,0 +1,118 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { open } from '@tauri-apps/plugin-dialog';
+import { openPath, openUrl } from '@tauri-apps/plugin-opener';
+import type { ProgressEvent } from '../types';
+import type { Backend } from './index';
+
+/**
+ * Moteur Rust, par les commandes Tauri (`src-tauri/src/commands.rs`). Tauri convertit les
+ * noms d'arguments camelCase en snake_case côté Rust.
+ */
+const call =
+  <T>(command: string) =>
+  (args?: Record<string, unknown>) =>
+    invoke<T>(command, args);
+
+export const tauriBackend: Backend = {
+  kind: 'tauri',
+
+  async pickFolder(title) {
+    const result = await open({ directory: true, multiple: false, title });
+    return typeof result === 'string' ? result : null;
+  },
+  openPath: (path) => openPath(path),
+  openUrl: (url) => openUrl(url),
+  defaultCloneDir: () => call<string>('default_clone_dir')(),
+
+  openRepo: (path) => call<never>('open_repo')({ path }),
+  initRepo: (path) => call<never>('init_repo')({ path }),
+  refs: (path) => call<never>('refs')({ path }),
+  log: (path, options) => call<never>('log')({ path, options }),
+  commitDetail: (path, id) => call<never>('commit_detail')({ path, id }),
+  diff: (path, target) => call<never>('diff')({ path, target }),
+  status: (path) => call<never>('status')({ path }),
+  watch: (path) => call<void>('watch')({ path }),
+  unwatch: (path) => call<void>('unwatch')({ path }),
+
+  stage: (path, files) => call<void>('stage')({ path, files }),
+  unstage: (path, files) => call<void>('unstage')({ path, files }),
+  discard: (path, files) => call<void>('discard')({ path, files }),
+  stageHunk: (path, file, hunk, staged) => call<void>('stage_hunk')({ path, file, hunk, staged }),
+  discardHunk: (path, file, hunk) => call<void>('discard_hunk')({ path, file, hunk }),
+  commit: (path, message, amend) => call<string>('commit')({ path, message, amend }),
+  headMessage: (path) => call<string>('head_message')({ path }),
+
+  checkout: (path, ref) => call<void>('checkout')({ path, reference: ref }),
+  checkoutCommit: (path, id) => call<void>('checkout_commit')({ path, id }),
+  createBranch: (path, name, from, checkout) =>
+    call<void>('create_branch')({ path, name, from, checkout }),
+  deleteBranch: (path, name, force) => call<void>('delete_branch')({ path, name, force }),
+  renameBranch: (path, from, to) => call<void>('rename_branch')({ path, from, to }),
+  setUpstream: (path, branch, upstream) => call<void>('set_upstream')({ path, branch, upstream }),
+  merge: (path, ref, options) => call<never>('merge')({ path, reference: ref, options }),
+  rebase: (path, onto) => call<never>('rebase')({ path, onto }),
+  cherryPick: (path, id) => call<never>('cherry_pick')({ path, id }),
+  revert: (path, id) => call<never>('revert')({ path, id }),
+  reset: (path, id, mode) => call<void>('reset')({ path, id, mode }),
+  createTag: (path, name, target, message) =>
+    call<void>('create_tag')({ path, name, target, message }),
+  deleteTag: (path, name) => call<void>('delete_tag')({ path, name }),
+
+  continueOperation: (path, message) => call<never>('continue_operation')({ path, message }),
+  abortOperation: (path) => call<void>('abort_operation')({ path }),
+  skipRebaseStep: (path) => call<never>('skip_rebase_step')({ path }),
+  conflicts: (path) => call<never>('conflicts')({ path }),
+  resolveConflict: (path, file, content) =>
+    call<void>('resolve_conflict')({ path, file, content }),
+  resolveWith: (path, file, side) => call<void>('resolve_with')({ path, file, side }),
+
+  stashes: (path) => call<never>('stashes')({ path }),
+  stashSave: (path, message, includeUntracked) =>
+    call<void>('stash_save')({ path, message, includeUntracked }),
+  stashApply: (path, index, pop) => call<never>('stash_apply')({ path, index, pop }),
+  stashDrop: (path, index) => call<void>('stash_drop')({ path, index }),
+
+  addRemote: (path, name, url) => call<void>('add_remote')({ path, name, url }),
+  removeRemote: (path, name) => call<void>('remove_remote')({ path, name }),
+  fetch: (path, options, opId) => call<void>('fetch')({ path, options, opId }),
+  pull: (path, options, opId) => call<never>('pull')({ path, options, opId }),
+  push: (path, options, opId) => call<void>('push')({ path, options, opId }),
+  deleteRemoteBranch: (path, remote, branch, accountId) =>
+    call<void>('delete_remote_branch')({ path, remote, branch, accountId }),
+  clone: (options, opId) => call<string>('clone')({ options, opId }),
+  onProgress(listener) {
+    const unlisten = listen<ProgressEvent>('gitsune://progress', (e) => listener(e.payload));
+    return () => void unlisten.then((f) => f());
+  },
+  onRepoChanged(listener) {
+    const unlisten = listen<string>('gitsune://repo-changed', (e) => listener(e.payload));
+    return () => void unlisten.then((f) => f());
+  },
+
+  flowConfig: (path) => call<never>('flow_config')({ path }),
+  flowInit: (path, config) => call<never>('flow_init')({ path, config }),
+  flowStart: (path, kind, name) => call<string>('flow_start')({ path, kind, name }),
+  flowFinish: (path, kind, name, options) =>
+    call<never>('flow_finish')({ path, kind, name, options }),
+  lfsInfo: (path) => call<never>('lfs_info')({ path }),
+  lfsTrack: (path, pattern) => call<never>('lfs_track')({ path, pattern }),
+  lfsUntrack: (path, pattern) => call<never>('lfs_untrack')({ path, pattern }),
+  lfsPull: (path, accountId) => call<void>('lfs_pull')({ path, accountId }),
+
+  accounts: () => call<never>('accounts')(),
+  saveAccount: (input) => call<never>('save_account')({ input }),
+  deleteAccount: (id) => call<void>('delete_account')({ id }),
+  checkAccount: (id) => call<never>('check_account')({ id }),
+  remoteRepos: (accountId) => call<never>('remote_repos')({ accountId }),
+  pullRequests: (path, accountId) => call<never>('pull_requests')({ path, accountId }),
+  sshKeys: () => call<never>('ssh_keys')(),
+  generateSshKey: (name, comment, passphrase) =>
+    call<never>('generate_ssh_key')({ name, comment, passphrase }),
+  uploadSshKey: (accountId, keyPath, title) =>
+    call<void>('upload_ssh_key')({ accountId, keyPath, title }),
+
+  summaries: (paths) => call<never>('summaries')({ paths }),
+  activity: (paths, emails, days) => call<never>('activity')({ paths, emails, days }),
+  globalIdentity: () => call<never>('global_identity')(),
+};

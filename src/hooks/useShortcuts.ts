@@ -1,0 +1,34 @@
+import { useEffect } from 'react';
+import { openRepoFolder } from '../lib/open';
+import { useTabs } from '../store/tabs';
+import { useUi } from '../store/ui';
+
+/** Raccourcis globaux (Ctrl ou ⌘). */
+export function useShortcuts() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      const tabs = useTabs.getState();
+      const ui = useUi.getState();
+      const key = e.key.toLowerCase();
+      let handled = true;
+      if (key === 'k' || (key === 'p' && e.shiftKey)) ui.setPalette(!ui.palette);
+      else if (key === 'tab') tabs.cycle(e.shiftKey ? -1 : 1);
+      else if (key === 'w' && tabs.activeId !== null) tabs.close(tabs.activeId);
+      else if (key === 'o' && e.shiftKey) ui.open({ kind: 'clone' });
+      else if (key === 'o') void openRepoFolder();
+      else if (key === ',') ui.open({ kind: 'settings' });
+      else if (key === 'h' && e.shiftKey) tabs.activate(null);
+      else if (/^[1-9]$/.test(key)) {
+        // Ctrl+1…8 : n-ième onglet ; Ctrl+9 : le dernier (comme les navigateurs).
+        const n = Number(key);
+        const target = n === 9 ? tabs.tabs.at(-1) : tabs.tabs[n - 1];
+        if (target) tabs.open(target.path);
+      } else handled = false;
+      if (handled) e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}

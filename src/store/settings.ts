@@ -1,0 +1,65 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { DEFAULT_THEMES } from '../lib/themes';
+
+export type ThemeMode = 'system' | 'dark' | 'light';
+export type Density = 'compact' | 'normal' | 'comfortable';
+
+/** Polices de l'interface et du code (diffs, conflits). */
+export const CODE_FONTS = {
+  system: 'ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+  jetbrains: '"JetBrains Mono", ui-monospace, monospace',
+  fira: '"Fira Code", ui-monospace, monospace',
+};
+export type CodeFont = keyof typeof CODE_FONTS;
+
+/** Hauteur d'une ligne du graphe, en px, selon la densité. */
+export const ROW_HEIGHTS: Record<Density, number> = { compact: 24, normal: 30, comfortable: 36 };
+
+export interface SettingsState {
+  theme: ThemeMode;
+  darkTheme: string;
+  lightTheme: string;
+  /** Couleur d'accent personnalisée (vide : celle du thème). */
+  accent: string;
+  density: Density;
+  codeFont: CodeFont;
+  codeSize: number;
+  /** Animations de l'interface (désactivées aussi si le système le demande). */
+  animations: boolean;
+  /** Tirer en rebasant plutôt qu'en fusionnant. */
+  pullRebase: boolean;
+  /** Récupérer les remotes à l'ouverture d'un dépôt et toutes les N minutes (0 : jamais). */
+  autoFetchMinutes: number;
+  showStashesInGraph: boolean;
+  /** Dates relatives (« il y a 3 h ») ou absolues. */
+  relativeDates: boolean;
+  /** Dossier de clonage par défaut (vide : celui proposé par le système). */
+  cloneDir: string;
+  /** Adresses comptées comme « moi » dans les statistiques de l'accueil. */
+  myEmails: string[];
+  set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
+}
+
+export const useSettings = create<SettingsState>()(
+  persist(
+    (set) => ({
+      theme: 'system',
+      darkTheme: DEFAULT_THEMES.dark,
+      lightTheme: DEFAULT_THEMES.light,
+      accent: '',
+      density: 'normal',
+      codeFont: 'system',
+      codeSize: 12.5,
+      animations: true,
+      pullRebase: false,
+      autoFetchMinutes: 10,
+      showStashesInGraph: true,
+      relativeDates: true,
+      cloneDir: '',
+      myEmails: [],
+      set: (patch) => set(patch),
+    }),
+    { name: 'gitsune.settings', version: 1 },
+  ),
+);
