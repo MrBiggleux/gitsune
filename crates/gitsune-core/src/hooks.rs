@@ -1,0 +1,425 @@
+//! Hooks Git : détection des dossiers de hooks fournis par un dépôt (`.githooks/`,
+//! `.husky/`…), déploiement (lien `core.hooksPath` ou copie dans `.git/hooks`) et exécution
+//! des hooks de commit. libgit2 n'exécute aucun hook : Gitsune lance lui-même `pre-commit`,
+//! `commit-msg` et `post-commit` autour des commits qu'il crée.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use git2::Repository;
+
+use crate::lfs::GitRuntime;
+use crate::repo::{self, open};
+use crate::types::{HookEntry, HookFolder, HookSource, HooksInfo};
+use crate::Result;
+
+/// Hooks reconnus par Git (côté client et serveur).
+pub const KNOWN_HOOKS: &[&str] = &[
+    "applypatch-msg",
+    "pre-applypatch",
+    "post-applypatch",
+    "pre-commit",
+    "pre-merge-commit",
+    "prepare-commit-msg",
+    "commit-msg",
+    "post-commit",
+    "pre-rebase",
+    "post-checkout",
+    "post-merge",
+    "pre-push",
+    "pre-receive",
+    "update",
+    "proc-receive",
+    "post-receive",
+    "post-update",
+    "reference-transaction",
+    "push-to-checkout",
+    "pre-auto-gc",
+    "post-rewrite",
+    "sendemail-validate",
+    "fsmonitor-watchman",
+    "p4-changelist",
+    "p4-prepare-changelist",
+    "p4-post-changelist",
+    "p4-pre-submit",
+    "post-index-change",
+];
+
+/// Dossiers où les dépôts rangent habituellement leurs hooks.
+const CANDIDATE_DIRS: &[&str] = &[
+    ".githooks",
+    "githooks",
+    ".git-hooks",
+    "git-hooks",
+    ".hooks",
+    "hooks",
+    ".husky",
+    "scripts/git-hooks",
+    "scripts/githooks",
+    "scripts/hooks",
+    "tools/git-hooks",
+    "tools/hooks",
+    ".config/git/hooks",
+];
+
+const HOOKS_PATH: &str = "core.hooksPath";
+
+/// `core.hooksPath` tel qu'écrit (configuration du dépôt, sinon globale).
+fn hooks_path(repo: &Repository) -> Option<String> {
+    repo.config()
+        .ok()?
+        .get_string(HOOKS_PATH)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+}
+
+/// Chemin `~` développé et relatif résolu depuis la racine du dépôt (comme Git).
+fn resolve(repo: &Repository, raw: &str) -> PathBuf {
+    let expanded = match raw.strip_prefix("~/") {
+        Some(rest) => dirs_home().map(|h| h.join(rest)),
+        None => None,
+    }
+    .unwrap_or_else(|| PathBuf::from(raw));
+    if expanded.is_absolute() {
+        return expanded;
+    }
+    let base = repo
+        .workdir()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| repo.path().to_path_buf());
+    base.join(expanded)
+}
+
+fn dirs_home() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+}
+
+/// Dossier des hooks utilisé par Git pour ce dépôt.
+fn active_dir(repo: &Repository) -> PathBuf {
+    match hooks_path(repo) {
+        Some(raw) => resolve(repo, &raw),
+        None => repo.path().join("hooks"),
+    }
+}
+
+#[cfg(unix)]
+fn is_executable(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+}
+
+#[cfg(not(unix))]
+fn is_executable(path: &Path) -> bool {
+    path.is_file()
+}
+
+#[cfg(unix)]
+fn make_executable(path: &Path) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let mut perms = fs::metadata(path)?.permissions();
+    perms.set_mode(perms.mode() | 0o755);
+    fs::set_permissions(path, perms)?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn make_executable(_path: &Path) -> Result<()> {
+    Ok(())
+}
+
+/// Hooks présents dans un dossier (fichiers nommés comme un hook connu).
+fn hooks_in(dir: &Path) -> Vec<String> {
+    let mut found: Vec<String> = KNOWN_HOOKS
+        .iter()
+        .filter(|name| dir.join(name).is_file())
+        .map(|name| name.to_string())
+        .collect();
+    found.sort();
+    found
+}
+
+/// Chemin affiché d'un dossier : relatif au dépôt s'il s'y trouve.
+fn display_path(repo: &Repository, dir: &Path) -> String {
+    let rel = repo
+        .workdir()
+        .and_then(|w| dir.strip_prefix(w).ok())
+        .map(|p| p.to_string_lossy().replace('\\', "/"));
+    match rel {
+        Some(rel) if !rel.is_empty() => rel,
+        _ => dir.to_string_lossy().into_owned(),
+    }
+}
+
+/// Dossiers de hooks fournis par le dépôt.
+fn candidates(repo: &Repository) -> Vec<HookFolder> {
+    let Some(workdir) = repo.workdir() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for rel in CANDIDATE_DIRS {
+        let dir = workdir.join(rel);
+        if !dir.is_dir() {
+            continue;
+        }
+        let hooks = hooks_in(&dir);
+        if !hooks.is_empty() {
+            out.push(HookFolder {
+                path: rel.to_string(),
+                hooks,
+            });
+        }
+    }
+    out
+}
+
+pub fn hooks_info(path: &str) -> Result<HooksInfo> {
+    let repo = open(path)?;
+    let raw = hooks_path(&repo);
+    let dir = active_dir(&repo);
+    let source = if raw.is_some() {
+        HookSource::HooksPath
+    } else {
+        HookSource::GitDir
+    };
+    let installed = hooks_in(&dir)
+        .into_iter()
+        .map(|name| {
+            let file = dir.join(&name);
+            HookEntry {
+                executable: is_executable(&file),
+                path: file.to_string_lossy().into_owned(),
+                name,
+                source,
+            }
+        })
+        .collect();
+    Ok(HooksInfo {
+        hooks_path: raw,
+        active_dir: dir.to_string_lossy().into_owned(),
+        installed,
+        candidates: candidates(&repo),
+    })
+}
+
+/// Dossier source : relatif au dépôt ou absolu ; il doit contenir au moins un hook.
+fn source_dir(repo: &Repository, folder: &str) -> Result<PathBuf> {
+    let dir = resolve(repo, folder.trim());
+    if !dir.is_dir() {
+        bail!(PathNotFound, folder);
+    }
+    if hooks_in(&dir).is_empty() {
+        bail!(NoHooks, folder);
+    }
+    Ok(dir)
+}
+
+/// « Lier » : `core.hooksPath` pointe sur le dossier (chemin relatif s'il est dans le
+/// dépôt, pour rester valable partout). Les hooks du dossier restent ceux du dépôt.
+pub fn link_hooks(path: &str, folder: &str) -> Result<()> {
+    let repo = open(path)?;
+    let dir = source_dir(&repo, folder)?;
+    let value = display_path(&repo, &dir);
+    repo.config()?
+        .open_level(git2::ConfigLevel::Local)?
+        .set_str(HOOKS_PATH, &value)?;
+    Ok(())
+}
+
+/// Retire `core.hooksPath` du dépôt : Git revient à `.git/hooks`.
+pub fn unset_hooks_path(path: &str) -> Result<()> {
+    let repo = open(path)?;
+    let mut config = repo.config()?.open_level(git2::ConfigLevel::Local)?;
+    match config.remove(HOOKS_PATH) {
+        Ok(()) => Ok(()),
+        Err(e) if e.code() == git2::ErrorCode::NotFound => Ok(()),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// « Copier » : les hooks du dossier vont dans `.git/hooks` (exécutables). Un hook existant
+/// différent est gardé en `<nom>.backup` ; sans `overwrite`, il bloque la copie.
+/// `core.hooksPath` est retiré pour que les hooks copiés soient ceux qui s'exécutent.
+pub fn copy_hooks(path: &str, folder: &str, overwrite: bool) -> Result<Vec<String>> {
+    let repo = open(path)?;
+    let dir = source_dir(&repo, folder)?;
+    let target = repo.path().join("hooks");
+    fs::create_dir_all(&target)?;
+    let hooks = hooks_in(&dir);
+    let conflicts: Vec<&String> = hooks
+        .iter()
+        .filter(|name| {
+            let existing = target.join(name);
+            existing.is_file() && fs::read(&existing).ok() != fs::read(dir.join(name)).ok()
+        })
+        .collect();
+    if !overwrite && !conflicts.is_empty() {
+        let names: Vec<&str> = conflicts.iter().map(|s| s.as_str()).collect();
+        bail!(HookExists, names.join(", "));
+    }
+    for name in &hooks {
+        let dest = target.join(name);
+        if conflicts.contains(&name) {
+            fs::copy(&dest, target.join(format!("{name}.backup")))?;
+        }
+        fs::copy(dir.join(name), &dest)?;
+        make_executable(&dest)?;
+    }
+    unset_hooks_path(path)?;
+    Ok(hooks)
+}
+
+/// Supprime un hook de `.git/hooks`.
+pub fn remove_hook(path: &str, name: &str) -> Result<()> {
+    if !KNOWN_HOOKS.contains(&name) {
+        bail!(NotFound, name);
+    }
+    let repo = open(path)?;
+    let file = repo.path().join("hooks").join(name);
+    if file.is_file() {
+        fs::remove_file(file)?;
+    }
+    Ok(())
+}
+
+/* ── Exécution ──────────────────────────────────────────────────────────── */
+
+/// Interpréteur `sh` (Windows : celui de Git for Windows ou de la distribution embarquée).
+fn shell(runtime: &GitRuntime) -> Option<PathBuf> {
+    if cfg!(unix) {
+        return Some(PathBuf::from("/bin/sh"));
+    }
+    let mut candidates = Vec::new();
+    if let Some(dir) = &runtime.bundled {
+        candidates.push(dir.join("usr").join("bin").join("sh.exe"));
+        candidates.push(dir.join("bin").join("sh.exe"));
+    }
+    if let Some(git) = runtime.git() {
+        // …\Git\cmd\git.exe → …\Git\bin\sh.exe
+        if let Some(root) = git.parent().and_then(Path::parent) {
+            candidates.push(root.join("bin").join("sh.exe"));
+            candidates.push(root.join("usr").join("bin").join("sh.exe"));
+        }
+    }
+    for base in ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"] {
+        if let Some(dir) = std::env::var_os(base) {
+            candidates.push(PathBuf::from(dir).join("Git").join("bin").join("sh.exe"));
+        }
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+/// Résultat d'un hook : rien à faire, réussi, ou ignoré faute d'interpréteur.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HookRun {
+    Missing,
+    Passed,
+    NoShell,
+}
+
+/// Lance un hook s'il existe (et est exécutable sous Unix), depuis la racine du dépôt.
+/// Un code de sortie non nul donne `HookFailed`, avec la sortie du hook en détail.
+pub fn run_hook(
+    repo: &Repository,
+    runtime: &GitRuntime,
+    name: &str,
+    args: &[&str],
+) -> Result<HookRun> {
+    let file = active_dir(repo).join(name);
+    if !file.is_file() || !is_executable(&file) {
+        return Ok(HookRun::Missing);
+    }
+    let Some(sh) = shell(runtime) else {
+        return Ok(HookRun::NoShell);
+    };
+    let workdir = repo::workdir(repo)?;
+    // Sous Unix, le shebang du hook choisit l'interpréteur ; ailleurs, on passe par sh.
+    let mut cmd = if cfg!(unix) {
+        Command::new(&file)
+    } else {
+        let mut c = Command::new(&sh);
+        c.arg(file.to_string_lossy().replace('\\', "/"));
+        c
+    };
+    cmd.args(args)
+        .current_dir(&workdir)
+        .env("GIT_DIR", repo.path())
+        .env("GIT_INDEX_FILE", repo.path().join("index"))
+        .env_remove("GIT_WORK_TREE")
+        .stdin(Stdio::null());
+    if let Some(git) = runtime
+        .git()
+        .and_then(|g| g.parent().map(Path::to_path_buf))
+    {
+        // Les hooks appellent souvent `git` : celui de Gitsune est mis en tête du PATH.
+        let mut paths = vec![git];
+        if let Some(current) = std::env::var_os("PATH") {
+            paths.extend(std::env::split_paths(&current));
+        }
+        if let Ok(joined) = std::env::join_paths(paths) {
+            cmd.env("PATH", joined);
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let out = cmd.output()?;
+    if out.status.success() {
+        return Ok(HookRun::Passed);
+    }
+    let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
+    text.push_str(&String::from_utf8_lossy(&out.stderr));
+    let text = text.trim();
+    // Les dernières lignes portent en général la raison du refus.
+    let tail: String = if text.chars().count() > 4000 {
+        let skip = text.chars().count() - 4000;
+        format!("…{}", text.chars().skip(skip).collect::<String>())
+    } else {
+        text.to_string()
+    };
+    Err(err!(HookFailed, name).detail(if tail.is_empty() {
+        format!("code {}", out.status.code().unwrap_or(-1))
+    } else {
+        tail
+    }))
+}
+
+/// Commit avec les hooks de Git : `pre-commit`, puis `commit-msg` (qui peut réécrire le
+/// message), puis le commit, puis `post-commit` (son échec n'annule rien). `verify` faux :
+/// comme `git commit --no-verify`, seuls `post-commit` s'exécute.
+pub fn commit_with_hooks(
+    path: &str,
+    message: &str,
+    amend: bool,
+    verify: bool,
+    runtime: &GitRuntime,
+) -> Result<String> {
+    let repo = open(path)?;
+    let mut message = message.trim().to_string();
+    if message.is_empty() {
+        bail!(EmptyMessage);
+    }
+    if verify {
+        run_hook(&repo, runtime, "pre-commit", &[])?;
+        let file = repo.path().join("COMMIT_EDITMSG");
+        fs::write(&file, format!("{message}\n"))?;
+        let arg = file.to_string_lossy().replace('\\', "/");
+        if run_hook(&repo, runtime, "commit-msg", &[&arg])? == HookRun::Passed {
+            message = fs::read_to_string(&file)?
+                .lines()
+                .filter(|l| !l.starts_with('#'))
+                .collect::<Vec<_>>()
+                .join("\n")
+                .trim()
+                .to_string();
+        }
+    }
+    let id = crate::index::commit_in(&repo, &message, amend)?;
+    let _ = run_hook(&repo, runtime, "post-commit", &[]);
+    Ok(id)
+}

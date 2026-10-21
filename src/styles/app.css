@@ -795,6 +795,23 @@ textarea {
   text-transform: uppercase;
   color: var(--text-faint);
 }
+/* Sous-menus : dans le panneau parent, positionnés par rapport à lui. */
+.menu.submenu {
+  position: absolute;
+  z-index: 1;
+}
+.menu-item.open {
+  background: var(--accent-soft);
+}
+.menu-item:focus-visible {
+  outline: none;
+  background: var(--accent-soft);
+}
+.menu-sub-arrow {
+  flex: none;
+  margin-right: -3px;
+  color: var(--text-faint);
+}
 .menu-dot {
   display: inline-block;
   width: 10px;
@@ -1191,4 +1208,223 @@ body.dragging-tab,
 body.dragging-tab * {
   cursor: grabbing !important;
   user-select: none;
+}
+
+/* Éditeur d'un groupe d'onglets (nom, couleur, actions), à la Chromium. */
+.group-editor {
+  position: fixed;
+  z-index: 900;
+  width: 260px;
+  padding: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-elev-2);
+  box-shadow: var(--shadow);
+  transform-origin: top left;
+}
+.group-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 2px 8px;
+}
+.group-color {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--swatch);
+  color: var(--tg-text);
+  cursor: pointer;
+  transition: transform 0.12s var(--ease);
+}
+.group-color:hover {
+  transform: scale(1.12);
+}
+.group-color.selected {
+  box-shadow:
+    0 0 0 2px var(--bg-elev-2),
+    0 0 0 4px var(--swatch);
+}
+.group-editor-actions {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.group-editor-actions .menu-item.danger {
+  color: var(--error);
+}
+.group-editor .rotate-up {
+  transform: rotate(180deg);
+}
+
+/* ── Étiquettes des dépôts (couleurs de la palette des groupes d'onglets) ───────── */
+
+.label-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  flex: none;
+}
+.label-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--label, var(--text-muted)) 45%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--label, var(--text-muted)) 16%, transparent);
+  color: var(--label, var(--text-muted));
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  flex: none;
+}
+.label-chip.clickable {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    transform 0.15s var(--ease);
+}
+.label-chip.clickable:hover {
+  background: color-mix(in srgb, var(--label, var(--text-muted)) 26%, transparent);
+}
+.label-chip.clickable:active {
+  transform: scale(0.96);
+}
+.label-chip.active,
+.label-chip.active:hover {
+  background: var(--label, var(--text-muted));
+  border-color: var(--label, var(--text-muted));
+  color: var(--tg-text);
+}
+.label-chip.all {
+  --label: var(--text-muted);
+}
+.label-chip.all.active,
+.label-chip.all.active:hover {
+  background: var(--bg-elev-2);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.label-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.label-filter-icon {
+  color: var(--text-faint);
+  margin-right: 2px;
+}
+
+.label-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+}
+.label-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.label-settings-name {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+}
+.label-settings-used {
+  flex: none;
+  font-size: 12px;
+  min-width: 80px;
+  text-align: right;
+}
+.label-settings-add {
+  align-self: flex-start;
+}
+.label-swatch {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--label);
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--bg-elev);
+}
+.label-swatch.large {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  color: var(--tg-text);
+  transition: transform 0.15s var(--ease);
+}
+.label-swatch.large:hover {
+  transform: scale(1.1);
+}
+.label-swatch.selected {
+  box-shadow:
+    0 0 0 2px var(--bg-elev),
+    0 0 0 4px var(--label);
+}
+.label-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px 2px;
+}
+.label-preview {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0 2px;
+}
+
+.repo-card-labels {
+  margin: -4px 0 8px;
+  flex-wrap: wrap;
+}
+.qo-labels {
+  max-width: 40%;
+}
+.qo-label-hint {
+  flex: none;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* Ouverture rapide : séparateurs de sections et arborescence des espaces de travail. */
+.qo-sep {
+  height: 1px;
+  margin: 5px 6px;
+  background: var(--border);
+}
+.qo-item.dir .qo-icon {
+  color: var(--text-muted);
+}
+.qo-chevron {
+  flex: none;
+  margin-right: -6px;
+  color: var(--text-faint);
+  transition: transform 0.15s var(--ease);
+}
+.qo-chevron.open {
+  transform: rotate(90deg);
 }

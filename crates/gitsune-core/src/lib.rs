@@ -9,6 +9,8 @@ pub mod error;
 pub mod conflicts;
 pub mod diff;
 pub mod flow;
+pub mod gitignore;
+pub mod hooks;
 pub mod hosted;
 pub mod identity;
 pub mod index;

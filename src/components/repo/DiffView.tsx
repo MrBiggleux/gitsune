@@ -15,12 +15,13 @@ import {
   UnfoldVertical,
   Undo2,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { splitPath } from '../../lib/format';
 import { highlightHunk, languageOf, revealWhitespace, type Token } from '../../lib/highlight';
+import { Code, Toggle } from './CodeParts';
 import {
   WHOLE_FILE_CONTEXT,
   type DiffLine,
@@ -618,64 +619,6 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
  * Bouton bascule de la barre d'options : icône et libellé (masqué si la place manque), ou
  * icône seule (`iconOnly`) avec une infobulle qui explique l'action (`tip`).
  */
-function Toggle({
-  on,
-  onChange,
-  icon,
-  label,
-  tip,
-  iconOnly,
-}: {
-  on: boolean;
-  onChange: (on: boolean) => void;
-  icon: ReactNode;
-  label: string;
-  tip?: string;
-  iconOnly?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      className={`diff-toggle${on ? ' on' : ''}${iconOnly ? ' icon-only' : ''}`}
-      aria-pressed={on}
-      aria-label={label}
-      data-tip={tip ?? label}
-      onClick={() => onChange(!on)}
-    >
-      {icon}
-      {!iconOnly && <span className="opt-label">{label}</span>}
-    </button>
-  );
-}
-
-/** Texte d'une ligne, coloré (astuce React : `memo` évite de redessiner les lignes inchangées). */
-const Code = memo(function Code({
-  tokens,
-  fallback,
-  eol,
-}: {
-  tokens?: Token[];
-  fallback: string;
-  eol: boolean;
-}) {
-  return (
-    <span className="code">
-      {tokens
-        ? tokens.map((token, i) =>
-            token.cls ? (
-              <span key={i} className={token.cls}>
-                {token.text}
-              </span>
-            ) : (
-              token.text
-            ),
-          )
-        : fallback}
-      {eol && <span className="eol">¬</span>}
-    </span>
-  );
-});
-
 function Half({
   line,
   side,

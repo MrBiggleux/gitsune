@@ -5,6 +5,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use gitsune_core::gitignore;
+use gitsune_core::hooks;
 use gitsune_core::types::*;
 use gitsune_core::{
     conflicts, diff, err, flow, index, lfs, ops, remote, repo, ssh, stash, stats, Error,
@@ -158,8 +160,44 @@ pub async fn discard_hunk(
 }
 
 #[tauri::command]
-pub async fn commit(path: String, message: String, amend: bool) -> CmdResult<String> {
-    blocking(move || index::commit(&path, &message, amend)).await
+pub async fn commit(
+    state: State<'_, AppState>,
+    path: String,
+    message: String,
+    amend: bool,
+    no_verify: Option<bool>,
+) -> CmdResult<String> {
+    // Les hooks de commit (pre-commit, commit-msg, post-commit) passent par Gitsune.
+    let runtime = state.runtime.clone();
+    let verify = !no_verify.unwrap_or(false);
+    blocking(move || hooks::commit_with_hooks(&path, &message, amend, verify, &runtime)).await
+}
+
+/* ── Hooks ────────────────────────────────────────────────────────────────── */
+
+#[tauri::command]
+pub async fn hooks_info(path: String) -> CmdResult<HooksInfo> {
+    blocking(move || hooks::hooks_info(&path)).await
+}
+
+#[tauri::command]
+pub async fn link_hooks(path: String, folder: String) -> CmdResult<()> {
+    blocking(move || hooks::link_hooks(&path, &folder)).await
+}
+
+#[tauri::command]
+pub async fn copy_hooks(path: String, folder: String, overwrite: bool) -> CmdResult<Vec<String>> {
+    blocking(move || hooks::copy_hooks(&path, &folder, overwrite)).await
+}
+
+#[tauri::command]
+pub async fn unset_hooks_path(path: String) -> CmdResult<()> {
+    blocking(move || hooks::unset_hooks_path(&path)).await
+}
+
+#[tauri::command]
+pub async fn remove_hook(path: String, name: String) -> CmdResult<()> {
+    blocking(move || hooks::remove_hook(&path, &name)).await
 }
 
 #[tauri::command]
@@ -324,6 +362,37 @@ pub async fn update_remote(
 ) -> CmdResult<()> {
     blocking(move || remote::update_remote(&path, &name, &new_name, &url, push_url.as_deref()))
         .await
+}
+
+/* ── Fichiers d'exclusion (.gitignore) ────────────────────────────────────── */
+
+#[tauri::command]
+pub async fn read_ignore(path: String, target: IgnoreTarget) -> CmdResult<String> {
+    blocking(move || gitignore::read_ignore(&path, target)).await
+}
+
+#[tauri::command]
+pub async fn write_ignore(path: String, target: IgnoreTarget, content: String) -> CmdResult<()> {
+    blocking(move || gitignore::write_ignore(&path, target, &content)).await
+}
+
+#[tauri::command]
+pub async fn append_ignore(
+    path: String,
+    target: IgnoreTarget,
+    rules: Vec<String>,
+) -> CmdResult<usize> {
+    blocking(move || gitignore::append_ignore(&path, target, &rules)).await
+}
+
+#[tauri::command]
+pub async fn ignore_preview(path: String, rules: String) -> CmdResult<IgnorePreview> {
+    blocking(move || gitignore::ignore_preview(&path, &rules)).await
+}
+
+#[tauri::command]
+pub async fn untrack(path: String, files: Vec<String>) -> CmdResult<()> {
+    blocking(move || gitignore::untrack(&path, &files)).await
 }
 
 #[tauri::command]

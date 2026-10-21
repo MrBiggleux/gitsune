@@ -65,6 +65,10 @@ pub enum ErrorCode {
     GitUnavailable,
     LfsUnavailable,
     CommandFailed,
+    /* Hooks */
+    HookFailed,
+    HookExists,
+    NoHooks,
     /* Clés SSH */
     InvalidKeyName,
     KeyExists,
@@ -242,6 +246,9 @@ impl fmt::Display for Error {
             ErrorCode::UnsupportedProvider => format!("non pris en charge pour « {s} »"),
             ErrorCode::Locked => "dépôt verrouillé (fichier .lock)".into(),
             ErrorCode::AlreadyExists => "existe déjà".into(),
+            ErrorCode::HookFailed => format!("le hook « {s} » a refusé l'opération"),
+            ErrorCode::HookExists => format!("hooks déjà présents et différents : {s}"),
+            ErrorCode::NoHooks => format!("aucun hook dans « {s} »"),
             ErrorCode::NotFound => "introuvable".into(),
             ErrorCode::Io => "erreur d'entrée-sortie".into(),
             ErrorCode::Task => "tâche interrompue".into(),

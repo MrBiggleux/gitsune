@@ -1059,3 +1059,145 @@ fn statistiques_par_branche() {
     )
     .is_err());
 }
+
+#[test]
+fn fichiers_d_exclusion_et_apercu() {
+    let r = Repo::new();
+    r.commit("src/app.rs", "fn main() {}\n", "premier");
+    r.commit("notes/suivi.log", "suivi\n", "journal suivi");
+    r.write("build/out.bin", "x");
+    r.write("build/deep/more.bin", "y");
+    r.write("trace.log", "z");
+    r.write("garder.log", "z");
+
+    // Aperçu de règles à part (avec une négation et un dossier entier).
+    let preview =
+        gitignore::ignore_preview(r.p(), "# commentaire\n*.log\n!garder.log\n/build/\n").unwrap();
+    let paths: Vec<&str> = preview.entries.iter().map(|e| e.path.as_str()).collect();
+    assert_eq!(paths, ["build/", "notes/suivi.log", "trace.log"]);
+    assert_eq!(preview.entries[0].files, 2);
+    assert!(preview.entries[1].tracked);
+    assert_eq!((preview.total, preview.tracked), (3, 1));
+    assert_eq!(
+        gitignore::ignore_preview(r.p(), "  \n# rien\n")
+            .unwrap()
+            .total,
+        0
+    );
+
+    // Ajout sans doublon, ligne vide de séparation, puis lecture.
+    gitignore::write_ignore(r.p(), IgnoreTarget::Gitignore, "target/").unwrap();
+    let added = gitignore::append_ignore(
+        r.p(),
+        IgnoreTarget::Gitignore,
+        &["*.log".into(), "target/".into(), "*.log".into()],
+    )
+    .unwrap();
+    assert_eq!(added, 1);
+    assert_eq!(
+        gitignore::read_ignore(r.p(), IgnoreTarget::Gitignore).unwrap(),
+        "target/\n\n*.log\n"
+    );
+    let status = diff::status(r.p()).unwrap();
+    assert!(!status.unstaged.iter().any(|f| f.path == "trace.log"));
+
+    // Exclusion locale, et retrait de l'index d'un fichier suivi.
+    gitignore::append_ignore(r.p(), IgnoreTarget::Exclude, &["/build/".into()]).unwrap();
+    // Le modèle de libgit2 (commentaires) est gardé, la règle vient après une ligne vide.
+    assert!(gitignore::read_ignore(r.p(), IgnoreTarget::Exclude)
+        .unwrap()
+        .ends_with("\n\n/build/\n"));
+    gitignore::untrack(r.p(), &["notes/suivi.log".into()]).unwrap();
+    let status = diff::status(r.p()).unwrap();
+    assert!(status
+        .staged
+        .iter()
+        .any(|f| f.path == "notes/suivi.log" && f.status == ChangeStatus::Deleted));
+    assert!(r.path.join("notes/suivi.log").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn hooks_detection_deploiement_et_execution() {
+    use std::os::unix::fs::PermissionsExt;
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "premier");
+    let script = |file: &str, body: &str| {
+        r.write(file, &format!("#!/bin/sh\n{body}\n"));
+        let full = r.path.join(file);
+        let mut perms = std::fs::metadata(&full).unwrap().permissions();
+        perms.set_mode(0o755);
+        std::fs::set_permissions(&full, perms).unwrap();
+    };
+    script(
+        ".githooks/pre-commit",
+        "echo 'refusé par le hook' >&2\nexit 1",
+    );
+    script(
+        ".githooks/commit-msg",
+        "printf '\\nSigned-off-by: Test\\n' >> \"$1\"",
+    );
+    r.write(".githooks/README.md", "pas un hook");
+
+    // Détection du dossier fourni par le dépôt.
+    let info = hooks::hooks_info(r.p()).unwrap();
+    assert!(info.hooks_path.is_none());
+    assert_eq!(
+        info.candidates,
+        vec![HookFolder {
+            path: ".githooks".into(),
+            hooks: vec!["commit-msg".into(), "pre-commit".into()],
+        }]
+    );
+    assert!(hooks::link_hooks(r.p(), "absent").is_err());
+
+    // Lien : core.hooksPath relatif, hooks exécutés au commit.
+    hooks::link_hooks(r.p(), ".githooks").unwrap();
+    let info = hooks::hooks_info(r.p()).unwrap();
+    assert_eq!(info.hooks_path.as_deref(), Some(".githooks"));
+    assert_eq!(info.installed.len(), 2);
+    assert!(info.installed.iter().all(|h| h.executable));
+
+    let runtime = GitRuntime::new(None);
+    r.write("b.txt", "b\n");
+    index::stage(r.p(), &["b.txt".to_string()]).unwrap();
+    let error = hooks::commit_with_hooks(r.p(), "second", false, true, &runtime).unwrap_err();
+    assert_eq!(error.code, ErrorCode::HookFailed);
+    assert!(error.detail.unwrap().contains("refusé par le hook"));
+
+    // --no-verify : aucun hook ; puis pre-commit accepté et message complété par commit-msg.
+    let id = hooks::commit_with_hooks(r.p(), "second", false, false, &runtime).unwrap();
+    assert_eq!(diff::commit_detail(r.p(), &id).unwrap().message, "second\n");
+    script(".githooks/pre-commit", "exit 0");
+    r.write("c.txt", "c\n");
+    index::stage(r.p(), &["c.txt".to_string()]).unwrap();
+    let id = hooks::commit_with_hooks(r.p(), "troisième", false, true, &runtime).unwrap();
+    let message = diff::commit_detail(r.p(), &id).unwrap().message;
+    assert!(message.starts_with("troisième"));
+    assert!(message.contains("Signed-off-by: Test"));
+
+    // Copie dans .git/hooks : core.hooksPath retiré, sauvegarde d'un hook différent.
+    let git_hooks = r.path.join(".git/hooks");
+    std::fs::create_dir_all(&git_hooks).unwrap();
+    std::fs::write(git_hooks.join("pre-commit"), "#!/bin/sh\necho ancien\n").unwrap();
+    let error = hooks::copy_hooks(r.p(), ".githooks", false).unwrap_err();
+    assert_eq!(error.code, ErrorCode::HookExists);
+    let copied = hooks::copy_hooks(r.p(), ".githooks", true).unwrap();
+    assert_eq!(
+        copied,
+        vec!["commit-msg".to_string(), "pre-commit".to_string()]
+    );
+    assert!(git_hooks.join("pre-commit.backup").is_file());
+    let info = hooks::hooks_info(r.p()).unwrap();
+    assert!(info.hooks_path.is_none());
+    assert_eq!(info.installed.len(), 2);
+    assert!(info
+        .installed
+        .iter()
+        .all(|h| h.source == HookSource::GitDir && h.executable));
+
+    hooks::remove_hook(r.p(), "pre-commit").unwrap();
+    assert_eq!(hooks::hooks_info(r.p()).unwrap().installed.len(), 1);
+    assert!(hooks::remove_hook(r.p(), "pas-un-hook").is_err());
+    hooks::unset_hooks_path(r.p()).unwrap();
+}

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { FlowKind } from '../lib/types';
 
 /** Sections des paramètres d'un dépôt. */
-export type RepoSettingsSection = 'identity' | 'remotes';
+export type RepoSettingsSection = 'identity' | 'remotes' | 'hooks' | 'gitignore';
 
 /** Fenêtres de dialogue (une seule à la fois). */
 export type Dialog =
@@ -18,7 +18,11 @@ export type Dialog =
   | { kind: 'lfs'; path: string }
   | { kind: 'remote'; path: string; /** Remote à modifier (sinon : ajout). */ name?: string }
   | { kind: 'submodule'; path: string }
-  | { kind: 'repo-settings'; path: string; section?: RepoSettingsSection };
+  /** Étiquette de dépôt : création (ajoutée à `assignTo`) ou modification (`id`). */
+  | { kind: 'label'; id?: string; assignTo?: string }
+  | { kind: 'repo-settings'; path: string; section?: RepoSettingsSection }
+  /** Règles à ajouter au .gitignore (motif personnalisé), avec aperçu. */
+  | { kind: 'gitignore'; path: string; initial?: string };
 
 /** Demande de confirmation, affichée par-dessus le dialogue éventuellement ouvert. */
 export interface Confirmation {

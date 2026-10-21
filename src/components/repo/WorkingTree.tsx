@@ -19,9 +19,11 @@ import type { DirNode } from '../../lib/fileTree';
 import type { FileChange } from '../../lib/types';
 import { useHeight } from '../../hooks/useHeight';
 import { PANELS, useLayout } from '../../store/layout';
+import { useHooks } from '../../store/hooks';
 import { useRepo, useRepos } from '../../store/repos';
 import { notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
+import { ignoreMenuEntry } from './ignoreMenu';
 import { Splitter } from '../Splitter';
 import { SpellField, SpellLanguagesButton } from '../SpellField';
 import { Kbd } from '../ui';
@@ -31,6 +33,9 @@ import { formatShortcut } from '../../lib/shortcuts';
 
 /** Brouillons de message de commit, par dépôt (gardés en changeant d'onglet). */
 const drafts = new Map<string, { summary: string; body: string }>();
+
+/** Hooks que « Sans hooks » saute (post-commit s'exécute toujours, comme avec Git). */
+const COMMIT_HOOKS = ['pre-commit', 'commit-msg'];
 
 /**
  * Modifications en cours : fichiers non indexés et indexés (boutons au survol, tout
@@ -43,6 +48,11 @@ export function WorkingTree({ path }: { path: string }) {
   const [body, setBody] = useState(() => drafts.get(path)?.body ?? '');
   const [amend, setAmend] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Hooks de commit présents : « Sans hooks » permet de les sauter (--no-verify).
+  const [noVerify, setNoVerify] = useState(false);
+  const commitHooks = useHooks(
+    (s) => s.infos[path]?.installed.some((h) => COMMIT_HOOKS.includes(h.name)) ?? false,
+  );
 
   useEffect(() => {
     drafts.set(path, { summary, body });
@@ -84,7 +94,7 @@ export function WorkingTree({ path }: { path: string }) {
   const commit = async (push: boolean) => {
     if (!canCommit) return;
     setBusy(true);
-    const id = await git.commit(path, message, amend);
+    const id = await git.commit(path, message, amend, commitHooks && noVerify);
     setBusy(false);
     if (!id) return;
     setSummary('');
@@ -124,6 +134,8 @@ export function WorkingTree({ path }: { path: string }) {
         onClick: () => git.discard(path, [file.path]),
       },
       '-',
+      file.status !== 'deleted' && ignoreMenuEntry(path, { file }),
+      file.status !== 'deleted' && '-',
       {
         label: t('repo.wip.copyPath'),
         icon: <Copy size={15} />,
@@ -168,6 +180,8 @@ export function WorkingTree({ path }: { path: string }) {
         danger: true,
         onClick: () => git.discard(path, files),
       },
+      '-',
+      ignoreMenuEntry(path, { dir: dir.path, files: dir.files }),
       '-',
       {
         label: t('repo.menus.copyPath'),
@@ -393,6 +407,16 @@ export function WorkingTree({ path }: { path: string }) {
             {t('repo.wip.amend')}
           </label>
           <SpellLanguagesButton />
+          {commitHooks && (
+            <label className="check" title={t('hooks.skipHint')}>
+              <input
+                type="checkbox"
+                checked={noVerify}
+                onChange={(e) => setNoVerify(e.target.checked)}
+              />
+              {t('hooks.skip')}
+            </label>
+          )}
           <span className="grow" />
           {info.remotes.length > 0 && (
             <button

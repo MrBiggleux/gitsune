@@ -29,11 +29,13 @@ import {
   type WsNode,
 } from '../../lib/workspaceTree';
 import { repoName, useRecent } from '../../store/recent';
+import { matchesLabels, useRepoLabels } from '../../store/repoLabels';
 import { useTabs } from '../../store/tabs';
 import { notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { useWorkspaces, type Workspace } from '../../store/workspaces';
 import { openMenu, openMenuBelow, type MenuItem } from '../Menu';
+import { LabelChips, labelMenuItems } from '../RepoLabels';
 import { Spinner } from '../ui';
 
 /** Choisit un dossier et l'ajoute comme espace de travail. */
@@ -121,14 +123,24 @@ function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: s
   const toggle = useWorkspaces((s) => s.toggle);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const repos = useMemo(() => state?.scan?.repos ?? [], [state?.scan]);
-  const filtered = useMemo(() => filterWorkspaceRepos(repos, filter), [repos, filter]);
+  // Filtre par étiquettes de l'accueil (en plus du texte).
+  const labelFilter = useRepoLabels((s) => s.homeFilter);
+  const assignments = useRepoLabels((s) => s.assignments);
+  const filtering = !!filter.trim() || labelFilter.length > 0;
+  const filtered = useMemo(
+    () =>
+      filterWorkspaceRepos(repos, filter).filter((r) =>
+        matchesLabels(assignments, r.path, labelFilter),
+      ),
+    [repos, filter, assignments, labelFilter],
+  );
   const tree = useMemo(() => buildWorkspaceTree(filtered), [filtered]);
   // Avec un filtre, tout est déplié pour montrer les résultats.
   const rows = useMemo(
-    () => visibleWorkspaceRows(tree, filter.trim() ? new Set() : collapsed),
-    [tree, collapsed, filter],
+    () => visibleWorkspaceRows(tree, filtering ? new Set() : collapsed),
+    [tree, collapsed, filtering],
   );
-  const open = !workspace.collapsed || !!filter.trim();
+  const open = !workspace.collapsed || filtering;
   const name = repoName(workspace.path);
 
   const toggleDir = (path: string) =>
@@ -177,7 +189,7 @@ function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: s
     },
   ];
 
-  if (filter.trim() && !filtered.length) return null;
+  if (filtering && !filtered.length) return null;
 
   return (
     <div className="ws-block">
@@ -233,7 +245,7 @@ function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: s
                   dir={node}
                   depth={depth}
                   root={workspace.path}
-                  collapsed={!filter.trim() && collapsed.has(node.path)}
+                  collapsed={!filtering && collapsed.has(node.path)}
                   onToggle={() => toggleDir(node.path)}
                 />
               ) : (
@@ -358,6 +370,8 @@ function RepoRow({
             icon: <Copy size={15} />,
             onClick: () => copyPath(repo.path, t('workspaces.copied')),
           },
+          '-',
+          ...labelMenuItems(repo.path),
         ])
       }
       title={repo.path}
@@ -365,6 +379,7 @@ function RepoRow({
       <FolderGit2 size={15} className="ws-repo-icon" />
       <span className="ws-name">{name || t('workspaces.rootRepo')}</span>
       {opened && <span className="ws-open-dot" />}
+      <LabelChips path={repo.path} />
       <span className="grow" />
       {summary?.exists === false && <span className="badge error">{t('workspaces.missing')}</span>}
       {summary?.branch && <span className="ws-branch mono">{summary.branch}</span>}

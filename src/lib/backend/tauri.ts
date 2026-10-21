@@ -44,7 +44,13 @@ export const tauriBackend: Backend = {
     call<void>('stage_hunk')({ path, file, hunk, staged, options }),
   discardHunk: (path, file, hunk, options = DEFAULT_DIFF_OPTIONS) =>
     call<void>('discard_hunk')({ path, file, hunk, options }),
-  commit: (path, message, amend) => call<string>('commit')({ path, message, amend }),
+  commit: (path, message, amend, noVerify) =>
+    call<string>('commit')({ path, message, amend, noVerify: noVerify ?? false }),
+  hooksInfo: (path) => call<never>('hooks_info')({ path }),
+  linkHooks: (path, folder) => call<void>('link_hooks')({ path, folder }),
+  copyHooks: (path, folder, overwrite) => call<never>('copy_hooks')({ path, folder, overwrite }),
+  unsetHooksPath: (path) => call<void>('unset_hooks_path')({ path }),
+  removeHook: (path, name) => call<void>('remove_hook')({ path, name }),
   headMessage: (path) => call<string>('head_message')({ path }),
 
   checkout: (path, ref) => call<void>('checkout')({ path, reference: ref }),
@@ -80,6 +86,11 @@ export const tauriBackend: Backend = {
   removeRemote: (path, name) => call<void>('remove_remote')({ path, name }),
   updateRemote: (path, name, newName, url, pushUrl) =>
     call<void>('update_remote')({ path, name, newName, url, pushUrl }),
+  readIgnore: (path, target) => call<string>('read_ignore')({ path, target }),
+  writeIgnore: (path, target, content) => call<void>('write_ignore')({ path, target, content }),
+  appendIgnore: (path, target, rules) => call<number>('append_ignore')({ path, target, rules }),
+  ignorePreview: (path, rules) => call<never>('ignore_preview')({ path, rules }),
+  untrack: (path, files) => call<void>('untrack')({ path, files }),
   fetch: (path, options, opId) => call<void>('fetch')({ path, options, opId }),
   pull: (path, options, opId) => call<never>('pull')({ path, options, opId }),
   push: (path, options, opId) => call<void>('push')({ path, options, opId }),

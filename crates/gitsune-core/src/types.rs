@@ -723,3 +723,84 @@ pub struct BranchStatsReport {
     pub truncated: bool,
     pub elapsed_ms: u64,
 }
+
+/* ── Fichiers d'exclusion (.gitignore) ─────────────────────────────────────── */
+
+/// Fichier d'exclusion : `.gitignore` à la racine (partagé) ou `.git/info/exclude` (local).
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum IgnoreTarget {
+    #[default]
+    Gitignore,
+    Exclude,
+}
+
+/// Élément que des règles ignoreraient : fichier, ou dossier entier (`path` finit par `/`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct IgnoreEntry {
+    pub path: String,
+    pub is_dir: bool,
+    /// Suivi par Git (au moins un fichier pour un dossier) : il le restera tant qu'il n'est
+    /// pas retiré de l'index.
+    pub tracked: bool,
+    /// Fichiers concernés (1 pour un fichier ; un dossier déjà ignoré compte pour 1).
+    pub files: usize,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct IgnorePreview {
+    /// Dossiers d'abord, puis fichiers, par ordre alphabétique.
+    pub entries: Vec<IgnoreEntry>,
+    /// Nombre total d'éléments (avant la limite d'affichage).
+    pub total: usize,
+    /// Éléments suivis parmi eux.
+    pub tracked: usize,
+    pub truncated: bool,
+}
+
+/* ── Hooks Git ──────────────────────────────────────────────────────────── */
+
+/// Dossier d'où viennent les hooks actifs.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum HookSource {
+    /// `.git/hooks` (hooks copiés ou écrits à la main).
+    GitDir,
+    /// Dossier désigné par `core.hooksPath`.
+    HooksPath,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct HookEntry {
+    /// Nom du hook (`pre-commit`, `commit-msg`…).
+    pub name: String,
+    pub path: String,
+    /// Exécutable (toujours vrai sous Windows, où Git passe par `sh`).
+    pub executable: bool,
+    pub source: HookSource,
+}
+
+/// Dossier de hooks fourni par le dépôt (`.githooks/`, `.husky/`…) ou choisi ailleurs.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct HookFolder {
+    /// Relatif à la racine du dépôt s'il s'y trouve (`/` comme séparateur), sinon absolu.
+    pub path: String,
+    pub hooks: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct HooksInfo {
+    /// `core.hooksPath` tel qu'écrit dans la configuration.
+    pub hooks_path: Option<String>,
+    /// Dossier effectivement utilisé par Git.
+    pub active_dir: String,
+    /// Hooks actifs (hors exemples `*.sample`).
+    pub installed: Vec<HookEntry>,
+    /// Dossiers de hooks trouvés dans le dépôt.
+    pub candidates: Vec<HookFolder>,
+}

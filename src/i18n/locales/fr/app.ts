@@ -29,6 +29,7 @@ export const app = {
     expandGroups: 'Déplier tous les groupes',
   },
   groups: {
+    editHint: 'clic droit ou double-clic pour modifier',
     rename: 'Renommer le groupe',
     expand: 'Déplier',
     collapse: 'Replier',

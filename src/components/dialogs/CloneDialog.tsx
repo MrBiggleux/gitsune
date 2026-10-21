@@ -16,6 +16,7 @@ import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { hueOf, relativeTime } from '../../lib/format';
 import { openRepo } from '../../lib/open';
+import { linkProvidedHooks } from '../../store/hooks';
 import type { RemoteRepo } from '../../lib/types';
 import { useAccounts } from '../../store/accounts';
 import { useSettings } from '../../store/settings';
@@ -67,6 +68,8 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
   const [parent, setParent] = useState(cloneDir);
   const [name, setName] = useState<string | null>(null);
   const [withSubmodules, setWithSubmodules] = useState(true);
+  // Les hooks exécutent du code : désactivé par défaut.
+  const [withHooks, setWithHooks] = useState(false);
 
   useEffect(() => {
     if (!loaded) void load();
@@ -167,6 +170,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
           opId,
         ),
     );
+    if (path && withHooks) await linkProvidedHooks(path);
     if (path) await openRepo(path);
   };
 
@@ -417,6 +421,14 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
           onChange={(e) => setWithSubmodules(e.target.checked)}
         />
         {t('submodules.clone')}
+      </label>
+      <label className="check" title={t('hooks.cloneHint')}>
+        <input
+          type="checkbox"
+          checked={withHooks}
+          onChange={(e) => setWithHooks(e.target.checked)}
+        />
+        {t('hooks.cloneOption')}
       </label>
     </Modal>
   );

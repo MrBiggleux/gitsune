@@ -7,7 +7,10 @@ import {
   Copy,
   FileText,
   FileWarning,
+  Highlighter,
   PencilLine,
+  Pilcrow,
+  Space,
   Swords,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -16,20 +19,28 @@ import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import {
   buildResolution,
+  changedLines,
   parseConflicts,
   unresolvedCount,
+  whitespaceOnly,
   type ConflictChoice,
   type ConflictChunk,
+  type ParsedConflicts,
 } from '../../lib/conflict';
 import { splitPath } from '../../lib/format';
-import type { ConflictFile } from '../../lib/types';
+import { highlightLines, languageOf, revealWhitespace, type Token } from '../../lib/highlight';
+import type { DirNode } from '../../lib/fileTree';
+import type { ConflictFile, FileChange } from '../../lib/types';
 import { useLayout } from '../../store/layout';
 import { useRepo, useRepos } from '../../store/repos';
+import { useSettings } from '../../store/settings';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
-import { openMenu } from '../Menu';
+import { openMenu, type MenuItem } from '../Menu';
 import { Splitter } from '../Splitter';
 import { Empty, Spinner } from '../ui';
+import { Code, Toggle } from './CodeParts';
+import { FileList, FileViewToggle, type TreeControls } from './FileList';
 
 /**
  * Assistant de résolution des conflits : fichiers en conflit à gauche ; pour chaque
@@ -99,6 +110,66 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
     setVersion((v) => v + 1);
   };
 
+  // Les fichiers en conflit, au format des listes de fichiers (liste ou arborescence).
+  const changes = useMemo<FileChange[]>(
+    () =>
+      (files ?? []).map((f) => ({
+        path: f.path,
+        oldPath: null,
+        status: 'conflicted',
+        additions: 0,
+        deletions: 0,
+        binary: f.binary,
+      })),
+    [files],
+  );
+
+  const copyText = (text: string) => {
+    void navigator.clipboard.writeText(text);
+    notify.info(t('repo.menus.copied'));
+  };
+
+  const fileMenu = (f: ConflictFile): MenuItem[] => [
+    `#${f.path}`,
+    {
+      label: t('repo.menus.resolveFile'),
+      icon: <Swords size={15} />,
+      onClick: () => setCurrent(f.path),
+    },
+    {
+      label: t('repo.menus.takeOurs'),
+      onClick: () => void resolveFile(f, 'ours'),
+    },
+    {
+      label: t('repo.menus.takeTheirs'),
+      onClick: () => void resolveFile(f, 'theirs'),
+    },
+    '-',
+    {
+      label: t('repo.menus.copyPath'),
+      icon: <Copy size={15} />,
+      onClick: () => copyText(f.path),
+    },
+    {
+      label: t('repo.menus.openFile'),
+      icon: <FileText size={15} />,
+      onClick: () => void backend.openPath(`${path}/${f.path}`),
+    },
+  ];
+
+  const dirMenu = (e: React.MouseEvent, dir: DirNode, tree: TreeControls) =>
+    openMenu(e, [
+      `#${dir.path}`,
+      {
+        label: t('repo.menus.copyPath'),
+        icon: <Copy size={15} />,
+        onClick: () => copyText(dir.path),
+      },
+      '-',
+      { label: t('repo.menus.expandAll'), onClick: tree.expandAll },
+      { label: t('repo.menus.collapseAll'), onClick: tree.collapseAll },
+    ]);
+
   return (
     <div className="conflicts">
       <div className="conflicts-header">
@@ -153,56 +224,24 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
       ) : (
         <div className="conflicts-body">
           <div className="conflicts-files" style={{ width: filesWidth }}>
-            {files.map((f) => {
-              const { dir, file: name } = splitPath(f.path);
-              return (
-                <button
-                  key={f.path}
-                  type="button"
-                  className={`file-row${f.path === current ? ' selected' : ''}`}
-                  onClick={() => setCurrent(f.path)}
-                  onContextMenu={(e) =>
-                    openMenu(e, [
-                      `#${f.path}`,
-                      {
-                        label: t('repo.menus.resolveFile'),
-                        icon: <Swords size={15} />,
-                        onClick: () => setCurrent(f.path),
-                      },
-                      {
-                        label: t('repo.menus.takeOurs'),
-                        onClick: () => void resolveFile(f, 'ours'),
-                      },
-                      {
-                        label: t('repo.menus.takeTheirs'),
-                        onClick: () => void resolveFile(f, 'theirs'),
-                      },
-                      '-',
-                      {
-                        label: t('repo.menus.copyPath'),
-                        icon: <Copy size={15} />,
-                        onClick: () => {
-                          void navigator.clipboard.writeText(f.path);
-                          notify.info(t('repo.menus.copied'));
-                        },
-                      },
-                      {
-                        label: t('repo.menus.openFile'),
-                        icon: <FileText size={15} />,
-                        onClick: () => void backend.openPath(`${path}/${f.path}`),
-                      },
-                    ])
-                  }
-                  title={f.path}
-                >
-                  <span className="status-letter conflicted">!</span>
-                  <span className="file-path">
-                    <span className="file-name">{name}</span>
-                    {dir && <span className="file-dir">{dir}</span>}
-                  </span>
-                </button>
-              );
-            })}
+            <div className="conflicts-files-head">
+              <span className="grow">
+                {t('repo.conflicts.files')} <span className="faint">{files.length}</span>
+              </span>
+              <FileViewToggle />
+            </div>
+            <div className="conflicts-files-list">
+              <FileList
+                files={changes}
+                selected={current}
+                onOpen={(f) => setCurrent(f.path)}
+                onContextMenu={(e, f) => {
+                  const conflict = files.find((c) => c.path === f.path);
+                  if (conflict) openMenu(e, fileMenu(conflict));
+                }}
+                onDirContextMenu={dirMenu}
+              />
+            </div>
           </div>
           <Splitter panel="conflictFiles" edge="end" />
           {file && <Resolver key={file.path} file={file} onResolved={resolved} />}
@@ -220,6 +259,84 @@ const CHOICES = [
   { value: 'theirs-ours', key: 'bothReversed' },
 ] as const satisfies readonly { value: ConflictChoice; key: string }[];
 
+/** Au-delà, pas de coloration (lisibilité gardée, pas de ralentissement). */
+const MAX_HIGHLIGHT_LINES = 20_000;
+
+const plain = (lines: string[]): Token[][] => lines.map((text) => [{ text, cls: '' }]);
+
+/** Jetons colorés de chaque bloc, par côté. */
+interface ChunkTokens {
+  /** Bloc commun : version « nôtre » ; conflit : côté nôtre. */
+  ours: Token[][];
+  /** Bloc commun : version « leur » ; conflit : côté leur. */
+  theirs: Token[][];
+  base: Token[][] | null;
+}
+
+/**
+ * Colore les deux versions du fichier en entier (blocs communs + un côté des conflits) puis
+ * redécoupe par bloc : une chaîne ou un commentaire sur plusieurs lignes reste bien coloré.
+ */
+function highlightChunks(parsed: ParsedConflicts, language: string | null): ChunkTokens[] {
+  const side = (which: 'ours' | 'theirs') => {
+    const blocks = parsed.chunks.map((c) => (c.kind === 'common' ? c.lines : c[which]));
+    const all = blocks.flat();
+    const tokens =
+      language && all.length <= MAX_HIGHLIGHT_LINES ? highlightLines(all, language) : plain(all);
+    let offset = 0;
+    return blocks.map((lines) => {
+      const part = tokens.slice(offset, offset + lines.length);
+      offset += lines.length;
+      return part;
+    });
+  };
+  const ours = side('ours');
+  const theirs = side('theirs');
+  return parsed.chunks.map((c, i) => ({
+    ours: ours[i],
+    theirs: theirs[i],
+    base:
+      c.kind === 'conflict' && c.base
+        ? language
+          ? highlightLines(c.base, language)
+          : plain(c.base)
+        : null,
+  }));
+}
+
+/**
+ * Lignes de code (colorées, symboles invisibles si demandé). Astuce React : chaque ligne
+ * est un `Code` mémoïsé, seules les lignes dont les jetons changent sont redessinées.
+ */
+function CodeLines({
+  lines,
+  tokens,
+  whitespace,
+  changed,
+}: {
+  lines: string[];
+  tokens?: Token[][];
+  whitespace: boolean;
+  changed?: boolean[];
+}) {
+  return (
+    <>
+      {lines.map((line, i) => {
+        const base = tokens?.[i] ?? [{ text: line, cls: '' }];
+        return (
+          <span key={i} className={`cf-line${changed?.[i] ? ' changed' : ''}`}>
+            <Code
+              tokens={whitespace ? revealWhitespace(base) : base}
+              fallback={line}
+              eol={whitespace}
+            />
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 function Resolver({
   file,
   onResolved,
@@ -229,6 +346,10 @@ function Resolver({
 }) {
   const resultHeight = useLayout((s) => s.sizes.resolverResult);
   const t = useT();
+  const ignoreWhitespace = useSettings((s) => s.ignoreWhitespace);
+  const showWhitespace = useSettings((s) => s.showWhitespace);
+  const syntaxHighlight = useSettings((s) => s.syntaxHighlight);
+  const setSettings = useSettings((s) => s.set);
   const text = file.current;
   const parsed = useMemo(() => parseConflicts(text), [text]);
   const [choices, setChoices] = useState<ConflictChoice[]>([]);
@@ -237,6 +358,27 @@ function Resolver({
   const result = edited ?? buildResolution(parsed, choices);
   const left = edited === null ? unresolvedCount(parsed, choices) : 0;
   const hasBase = parsed.chunks.some((c) => c.kind === 'conflict' && c.base);
+
+  const language = syntaxHighlight ? languageOf(file.path) : null;
+  const tokens = useMemo(() => highlightChunks(parsed, language), [parsed, language]);
+  const resultLines = useMemo(() => result.split(/\r?\n/), [result]);
+  const resultTokens = useMemo(
+    () =>
+      language && resultLines.length <= MAX_HIGHLIGHT_LINES
+        ? highlightLines(resultLines, language)
+        : undefined,
+    [resultLines, language],
+  );
+
+  // Conflits d'espaces encore sans choix : résolus d'un clic quand les espaces sont ignorés.
+  const whitespaceConflicts = useMemo(
+    () =>
+      parsed.chunks.filter((c): c is ConflictChunk => c.kind === 'conflict' && whitespaceOnly(c)),
+    [parsed],
+  );
+  const pendingWhitespace = whitespaceConflicts.filter(
+    (c) => (choices[c.index] ?? 'none') === 'none',
+  );
 
   if (file.binary) {
     return (
@@ -293,6 +435,51 @@ function Resolver({
         </button>
       </div>
 
+      <div className="diff-options resolver-options">
+        <Toggle
+          on={ignoreWhitespace}
+          onChange={(v) => setSettings({ ignoreWhitespace: v })}
+          icon={<Space size={14} />}
+          label={t('repo.diff.ignoreWhitespace')}
+          tip={t('repo.diff.ignoreWhitespaceHint')}
+          iconOnly
+        />
+        <Toggle
+          on={showWhitespace}
+          onChange={(v) => setSettings({ showWhitespace: v })}
+          icon={<Pilcrow size={14} />}
+          label={t('repo.diff.showWhitespace')}
+          tip={t('repo.diff.showWhitespaceHint')}
+          iconOnly
+        />
+        <Toggle
+          on={syntaxHighlight}
+          onChange={(v) => setSettings({ syntaxHighlight: v })}
+          icon={<Highlighter size={14} />}
+          label={t('repo.diff.syntax')}
+        />
+        {ignoreWhitespace && pendingWhitespace.length > 0 && edited === null && (
+          <>
+            <span className="diff-options-sep" />
+            <button
+              type="button"
+              className="btn small"
+              data-tip={t('repo.conflicts.resolveWhitespaceHint', { label: file.oursLabel })}
+              onClick={() =>
+                setChoices((c) => {
+                  const next = c.slice();
+                  for (const chunk of pendingWhitespace) next[chunk.index] = 'ours';
+                  return next;
+                })
+              }
+            >
+              <Check size={13} />
+              {t('repo.conflicts.resolveWhitespace', { count: pendingWhitespace.length })}
+            </button>
+          </>
+        )}
+      </div>
+
       <div className="resolver-scroll">
         {parsed.count === 0 && <div className="resolver-note">{t('repo.conflicts.noMarkers')}</div>}
         {parsed.chunks.map((chunk, i) =>
@@ -300,6 +487,8 @@ function Resolver({
             <CommonLines
               key={i}
               lines={chunk.lines}
+              tokens={tokens[i].ours}
+              whitespace={showWhitespace}
               first={i === 0}
               last={i === parsed.chunks.length - 1}
             />
@@ -307,6 +496,9 @@ function Resolver({
             <ConflictCard
               key={i}
               chunk={chunk}
+              tokens={tokens[i]}
+              whitespace={showWhitespace}
+              ignoreWhitespace={ignoreWhitespace}
               showBase={showBase}
               choice={choices[chunk.index] ?? 'none'}
               disabled={edited !== null}
@@ -361,53 +553,106 @@ function Resolver({
             onChange={(e) => setEdited(e.target.value)}
           />
         ) : (
-          <pre className="resolver-preview mono">{result}</pre>
+          <pre className="resolver-preview mono">
+            <CodeLines lines={resultLines} tokens={resultTokens} whitespace={showWhitespace} />
+          </pre>
         )}
       </div>
     </div>
   );
 }
 
-function CommonLines({ lines, first, last }: { lines: string[]; first: boolean; last: boolean }) {
+function CommonLines({
+  lines,
+  tokens,
+  whitespace,
+  first,
+  last,
+}: {
+  lines: string[];
+  tokens: Token[][];
+  whitespace: boolean;
+  first: boolean;
+  last: boolean;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const context = 3;
-  if (open || lines.length <= context * 2 + 1)
-    return <pre className="common-lines">{lines.join('\n')}</pre>;
-  const head = first ? [] : lines.slice(0, context);
-  const tail = last ? [] : lines.slice(-context);
-  const hidden = lines.length - head.length - tail.length;
+  const block = (from: number, to: number) => (
+    <pre className="common-lines">
+      <CodeLines
+        lines={lines.slice(from, to)}
+        tokens={tokens.slice(from, to)}
+        whitespace={whitespace}
+      />
+    </pre>
+  );
+  if (open || lines.length <= context * 2 + 1) return block(0, lines.length);
+  const head = first ? 0 : context;
+  const tail = last ? 0 : context;
+  const hidden = lines.length - head - tail;
   return (
     <div>
-      {head.length > 0 && <pre className="common-lines">{head.join('\n')}</pre>}
+      {head > 0 && block(0, head)}
       <button type="button" className="common-toggle" onClick={() => setOpen(true)}>
         ··· {t('repo.conflicts.identicalLines', { count: hidden })} ···
       </button>
-      {tail.length > 0 && <pre className="common-lines">{tail.join('\n')}</pre>}
+      {tail > 0 && block(lines.length - tail, lines.length)}
     </div>
   );
 }
 
 function ConflictCard({
   chunk,
+  tokens,
+  whitespace,
+  ignoreWhitespace,
   choice,
   showBase,
   disabled,
   onChoose,
 }: {
   chunk: ConflictChunk;
+  tokens: ChunkTokens;
+  whitespace: boolean;
+  ignoreWhitespace: boolean;
   choice: ConflictChoice;
   showBase: boolean;
   disabled: boolean;
   onChoose: (choice: ConflictChoice) => void;
 }) {
   const t = useT();
+  // Espaces ignorés : un conflit d'espaces seulement est replié (rien d'utile à comparer).
+  const wsOnly = useMemo(() => whitespaceOnly(chunk), [chunk]);
+  const folded = ignoreWhitespace && wsOnly;
+  const [expanded, setExpanded] = useState(false);
+  const changed = useMemo(
+    () => changedLines(chunk.ours, chunk.theirs, ignoreWhitespace),
+    [chunk, ignoreWhitespace],
+  );
   const picked = (side: 'ours' | 'theirs') =>
     choice === side || choice === 'ours-theirs' || choice === 'theirs-ours';
+  const sideClass = (side: 'ours' | 'theirs') =>
+    `conflict-side ${side}${picked(side) ? ' picked' : ''}${choice !== 'none' && !picked(side) ? ' dropped' : ''}`;
   return (
-    <motion.div className={`conflict-card${choice !== 'none' ? ' done' : ''}`} layout>
+    <motion.div
+      className={`conflict-card${choice !== 'none' ? ' done' : ''}${folded ? ' ws-only' : ''}`}
+      layout
+    >
       <div className="conflict-card-head">
         <span>{t('repo.conflicts.conflictN', { n: chunk.index + 1 })}</span>
+        {folded && (
+          <span className="badge" data-tip={t('repo.conflicts.whitespaceOnlyHint')}>
+            <Space size={11} /> {t('repo.conflicts.whitespaceOnly')}
+          </span>
+        )}
+        {folded && (
+          <button type="button" className="btn small ghost" onClick={() => setExpanded(!expanded)}>
+            {t(
+              expanded ? 'repo.conflicts.hideWhitespaceDiff' : 'repo.conflicts.showWhitespaceDiff',
+            )}
+          </button>
+        )}
         <span className="grow" />
         {CHOICES.map((c) => (
           <button
@@ -433,18 +678,41 @@ function ConflictCard({
           </button>
         )}
       </div>
-      <div className="conflict-sides">
-        <pre
-          className={`conflict-side ours${picked('ours') ? ' picked' : ''}${choice !== 'none' && !picked('ours') ? ' dropped' : ''}`}
-        >
-          {chunk.ours.join('\n') || ' '}
-        </pre>
-        <pre
-          className={`conflict-side theirs${picked('theirs') ? ' picked' : ''}${choice !== 'none' && !picked('theirs') ? ' dropped' : ''}`}
-        >
-          {chunk.theirs.join('\n') || ' '}
-        </pre>
-      </div>
+      <AnimatePresence initial={false}>
+        {(!folded || expanded) && (
+          <motion.div
+            className="conflict-sides"
+            initial={folded ? { height: 0, opacity: 0 } : false}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+          >
+            <pre className={sideClass('ours')}>
+              {chunk.ours.length ? (
+                <CodeLines
+                  lines={chunk.ours}
+                  tokens={tokens.ours}
+                  whitespace={whitespace}
+                  changed={changed.a}
+                />
+              ) : (
+                ' '
+              )}
+            </pre>
+            <pre className={sideClass('theirs')}>
+              {chunk.theirs.length ? (
+                <CodeLines
+                  lines={chunk.theirs}
+                  tokens={tokens.theirs}
+                  whitespace={whitespace}
+                  changed={changed.b}
+                />
+              ) : (
+                ' '
+              )}
+            </pre>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <AnimatePresence initial={false}>
         {showBase && chunk.base && (
           <motion.pre
@@ -453,7 +721,15 @@ function ConflictCard({
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
           >
-            {chunk.base.join('\n') || ' '}
+            {chunk.base.length ? (
+              <CodeLines
+                lines={chunk.base}
+                tokens={tokens.base ?? undefined}
+                whitespace={whitespace}
+              />
+            ) : (
+              ' '
+            )}
           </motion.pre>
         )}
       </AnimatePresence>

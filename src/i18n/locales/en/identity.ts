@@ -18,6 +18,8 @@ export const identity: Messages['identity'] = {
   sections: {
     identity: 'Identity',
     remotes: 'Remotes and accounts',
+    hooks: 'Hooks',
+    gitignore: '.gitignore',
   },
   repoTitle: 'Commit author',
   commitsAs: 'Commits in this repository are authored by',

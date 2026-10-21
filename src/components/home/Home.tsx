@@ -8,6 +8,7 @@ import { useSettings } from '../../store/settings';
 import { ActivityCard } from './ActivityCard';
 import { EmptyHome } from './EmptyHome';
 import { HomeHeader, type Identity } from './HomeHeader';
+import { LabelFilterBar } from '../RepoLabels';
 import { RecentRepos } from './RecentRepos';
 import { ACTIVITY_DAYS, rise, stagger } from './shared';
 import { StatsCards } from './StatsCards';
@@ -114,6 +115,7 @@ export function Home() {
               <ActivityCard activity={activity} />
             </motion.div>
             <motion.div className="home-recent" variants={rise}>
+              <LabelFilterBar />
               <RecentRepos recents={recents} summaries={summaries} />
               <Workspaces />
             </motion.div>

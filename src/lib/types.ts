@@ -512,6 +512,36 @@ export interface Identity {
 }
 
 /** Identité d'un dépôt : surcharge locale, configuration globale et celle qui s'applique. */
+/* Hooks Git */
+
+/** Dossier des hooks actifs : `.git/hooks` ou celui de `core.hooksPath`. */
+export type HookSource = 'git-dir' | 'hooks-path';
+
+export interface HookEntry {
+  name: string;
+  path: string;
+  /** Exécutable (toujours vrai sous Windows, où Git passe par `sh`). */
+  executable: boolean;
+  source: HookSource;
+}
+
+/** Dossier de hooks fourni par le dépôt (`.githooks/`, `.husky/`…) ou choisi ailleurs. */
+export interface HookFolder {
+  /** Relatif à la racine du dépôt s'il s'y trouve, sinon absolu. */
+  path: string;
+  hooks: string[];
+}
+
+export interface HooksInfo {
+  /** `core.hooksPath` tel qu'écrit dans la configuration. */
+  hooksPath: string | null;
+  /** Dossier effectivement utilisé par Git. */
+  activeDir: string;
+  installed: HookEntry[];
+  /** Dossiers de hooks trouvés dans le dépôt. */
+  candidates: HookFolder[];
+}
+
 export interface RepoIdentity {
   local: Identity;
   global: Identity;
@@ -618,4 +648,27 @@ export interface BranchStatsReport {
   /** Des branches ou des commits n'ont pas été comptés (limites atteintes). */
   truncated: boolean;
   elapsedMs: number;
+}
+
+/* ── Fichiers d'exclusion (.gitignore) ─────────────────────────────────────── */
+
+/** `.gitignore` à la racine (partagé) ou `.git/info/exclude` (local, non partagé). */
+export type IgnoreTarget = 'gitignore' | 'exclude';
+
+/** Élément que des règles ignoreraient : fichier, ou dossier entier (`path` finit par `/`). */
+export interface IgnoreEntry {
+  path: string;
+  isDir: boolean;
+  /** Suivi par Git : il le restera tant qu'il n'est pas retiré de l'index. */
+  tracked: boolean;
+  /** Fichiers concernés (un dossier déjà ignoré compte pour 1). */
+  files: number;
+}
+
+export interface IgnorePreview {
+  /** Dossiers d'abord, puis fichiers, par ordre alphabétique. */
+  entries: IgnoreEntry[];
+  total: number;
+  tracked: number;
+  truncated: boolean;
 }

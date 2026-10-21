@@ -3,9 +3,11 @@ import { useUi, type Confirmation, type Dialog } from '../../store/ui';
 import { AccountsDialog } from './AccountsDialog';
 import { CloneDialog } from './CloneDialog';
 import { FlowDialog } from './FlowDialog';
+import { LabelDialog } from './LabelDialog';
 import { LfsDialog } from './LfsDialog';
 import { SettingsDialog } from './SettingsDialog';
 import { SubmoduleDialog } from './SubmoduleDialog';
+import { GitignoreDialog } from './GitignoreDialog';
 import { RepoSettingsDialog } from './RepoSettingsDialog';
 import {
   BranchDialog,
@@ -90,10 +92,14 @@ function MainDialog() {
       return <StashDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'remote':
       return <RemoteDialog key={key} dialog={shown} open={open} onClose={close} />;
+    case 'label':
+      return <LabelDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'submodule':
       return <SubmoduleDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'repo-settings':
       return <RepoSettingsDialog key={key} dialog={shown} open={open} onClose={close} />;
+    case 'gitignore':
+      return <GitignoreDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'flow':
       return <FlowDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'lfs':

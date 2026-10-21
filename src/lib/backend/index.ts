@@ -1,5 +1,7 @@
 import type {
   Account,
+  IgnorePreview,
+  IgnoreTarget,
   AccountCheck,
   AccountInput,
   ActivityStats,
@@ -32,6 +34,7 @@ import type {
   RefInfo,
   RemoteRepo,
   RepoIdentity,
+  HooksInfo,
   RepoInfo,
   RepoStats,
   RepoStatsOptions,
@@ -94,7 +97,18 @@ export interface Backend {
     options?: DiffOptions,
   ): Promise<void>;
   discardHunk(path: string, file: string, hunk: number, options?: DiffOptions): Promise<void>;
-  commit(path: string, message: string, amend: boolean): Promise<string>;
+  /** Commit ; les hooks pre-commit, commit-msg et post-commit s'exécutent sauf `noVerify`. */
+  commit(path: string, message: string, amend: boolean, noVerify?: boolean): Promise<string>;
+  /** Hooks actifs et dossiers de hooks fournis par le dépôt. */
+  hooksInfo(path: string): Promise<HooksInfo>;
+  /** Fait pointer `core.hooksPath` sur un dossier (relatif s'il est dans le dépôt). */
+  linkHooks(path: string, folder: string): Promise<void>;
+  /** Copie les hooks d'un dossier dans `.git/hooks` ; renvoie les hooks copiés. */
+  copyHooks(path: string, folder: string, overwrite: boolean): Promise<string[]>;
+  /** Retire `core.hooksPath` du dépôt. */
+  unsetHooksPath(path: string): Promise<void>;
+  /** Supprime un hook de `.git/hooks`. */
+  removeHook(path: string, name: string): Promise<void>;
   /** Message du dernier commit (pour « Modifier le dernier commit »). */
   headMessage(path: string): Promise<string>;
 
@@ -139,6 +153,15 @@ export interface Backend {
     url: string,
     pushUrl: string | null,
   ): Promise<void>;
+  /* Fichiers d'exclusion (.gitignore), sans commit */
+  readIgnore(path: string, target: IgnoreTarget): Promise<string>;
+  writeIgnore(path: string, target: IgnoreTarget, content: string): Promise<void>;
+  /** Ajoute des règles (sans doublon) ; renvoie le nombre de règles ajoutées. */
+  appendIgnore(path: string, target: IgnoreTarget, rules: string[]): Promise<number>;
+  /** Éléments du dépôt que ces règles ignoreraient (évaluées à part des règles en place). */
+  ignorePreview(path: string, rules: string): Promise<IgnorePreview>;
+  /** Retire des fichiers de l'index (`git rm --cached`) ; `dossier/` : tout le dossier. */
+  untrack(path: string, files: string[]): Promise<void>;
   fetch(path: string, options: FetchOptions, opId: string): Promise<void>;
   pull(path: string, options: PullOptions, opId: string): Promise<MergeOutcome>;
   push(path: string, options: PushOptions, opId: string): Promise<void>;

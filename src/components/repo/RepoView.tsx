@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { FolderX, PanelLeft, PanelRight } from 'lucide-react';
+import { FolderX, PanelLeft, PanelLeftOpen, PanelRight, PanelRightOpen } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useWidth } from '../../hooks/useWidth';
 import { useT } from '../../i18n';
 import { git, repoAccount } from '../../lib/actions';
 import { backend } from '../../lib/backend';
-import { PANELS, useLayout } from '../../store/layout';
+import { formatShortcut } from '../../lib/shortcuts';
+import { PANELS, TOGGLE_PANEL_EVENT, useLayout, type SidePanel } from '../../store/layout';
 import { useRecent } from '../../store/recent';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
@@ -18,6 +19,7 @@ import { ConflictView } from './ConflictView';
 import { DetailsPanel } from './DetailsPanel';
 import { DiffView } from './DiffView';
 import { OperationBanner } from './OperationBanner';
+import { HooksBanner } from './HooksBanner';
 import { PullRequests } from './PullRequests';
 import { Sidebar } from './Sidebar';
 import { Toolbar } from './Toolbar';
@@ -43,13 +45,45 @@ export function RepoView({ path }: { path: string }) {
   // largeur choisie), puis passe en superposition ; les détails y passent en dernier.
   const sidebarPreferred = useLayout((s) => s.sizes.sidebar);
   const detailsWidth = useLayout((s) => s.sizes.details);
+  // Panneaux masqués par l'utilisateur (bouton, raccourci, palette) : la zone centrale
+  // prend toute la place ; sur écran étroit, le bouton ouvre la superposition à la place.
+  const hidden = useLayout((s) => s.hidden);
   const narrowDetails = width > 0 && width < detailsWidth + CENTER_MIN;
-  const sidebarRoom = width - (narrowDetails ? 0 : detailsWidth) - CENTER_MIN;
+  const showDetails = !narrowDetails && !hidden.details;
+  const sidebarRoom = width - (showDetails ? detailsWidth : 0) - CENTER_MIN;
   const narrowSidebar = width > 0 && sidebarRoom < PANELS.sidebar.min;
+  const showSidebar = !narrowSidebar && !hidden.sidebar;
   const sidebarWidth = width > 0 ? Math.min(sidebarPreferred, sidebarRoom) : sidebarPreferred;
   // La zone centrale garde sa largeur minimale ; seule la barre des branches la borne.
   const sidebarMax = sidebarRoom;
   const detailsMax = width - CENTER_MIN;
+
+  // Afficher / masquer un panneau : superposition sur écran étroit, sinon réglage mémorisé.
+  // Astuce React : une ref garde la version à jour de la fonction pour l'écouteur posé
+  // une seule fois, sans le réabonner à chaque rendu.
+  const togglePanel = (panel: SidePanel) => {
+    if (panel === 'details' && narrowDetails) setDetailsOpen((o) => !o);
+    else if (panel === 'sidebar' && narrowSidebar) setSidebarOpen((o) => !o);
+    else useLayout.getState().toggle(panel);
+  };
+  const toggleRef = useRef(togglePanel);
+  useEffect(() => {
+    toggleRef.current = togglePanel;
+  });
+  useEffect(() => {
+    const onToggle = (e: Event) => toggleRef.current((e as CustomEvent<SidePanel>).detail);
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'b') return;
+      e.preventDefault();
+      toggleRef.current(e.altKey ? 'details' : 'sidebar');
+    };
+    window.addEventListener(TOGGLE_PANEL_EVENT, onToggle);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener(TOGGLE_PANEL_EVENT, onToggle);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
 
   // Premier affichage : chargement, surveillance des fichiers, récupération des remotes.
   useEffect(() => {
@@ -168,33 +202,32 @@ export function RepoView({ path }: { path: string }) {
       <Toolbar
         path={path}
         leading={
-          narrowSidebar && (
-            <button
-              type="button"
-              className={`icon-btn${sidebarOpen ? ' active' : ''}`}
-              title={t('repo.view.branches')}
-              onClick={() => setSidebarOpen((o) => !o)}
-            >
-              <PanelLeft size={17} />
-            </button>
-          )
+          <button
+            type="button"
+            className={`icon-btn${(narrowSidebar ? sidebarOpen : showSidebar) ? ' active' : ''}`}
+            title={`${t('repo.view.toggleBranches')} (${formatShortcut({ mod: true, key: 'B' }, t)})`}
+            aria-pressed={narrowSidebar ? sidebarOpen : showSidebar}
+            onClick={() => togglePanel('sidebar')}
+          >
+            {narrowSidebar || showSidebar ? <PanelLeft size={17} /> : <PanelLeftOpen size={17} />}
+          </button>
         }
         trailing={
-          narrowDetails && (
-            <button
-              type="button"
-              className={`icon-btn${detailsOpen ? ' active' : ''}`}
-              title={t('repo.view.details')}
-              onClick={() => setDetailsOpen((o) => !o)}
-            >
-              <PanelRight size={17} />
-            </button>
-          )
+          <button
+            type="button"
+            className={`icon-btn${(narrowDetails ? detailsOpen : showDetails) ? ' active' : ''}`}
+            title={`${t('repo.view.toggleDetails')} (${formatShortcut({ mod: true, alt: true, key: 'B' }, t)})`}
+            aria-pressed={narrowDetails ? detailsOpen : showDetails}
+            onClick={() => togglePanel('details')}
+          >
+            {narrowDetails || showDetails ? <PanelRight size={17} /> : <PanelRightOpen size={17} />}
+          </button>
         }
       />
       <OperationBanner path={path} />
+      <HooksBanner path={path} />
       <div className="repo-body">
-        {!narrowSidebar && (
+        {showSidebar && (
           <>
             <aside className="repo-sidebar" style={{ width: sidebarWidth }}>
               {sidebar}
@@ -203,7 +236,7 @@ export function RepoView({ path }: { path: string }) {
           </>
         )}
         <section className="repo-center">{center}</section>
-        {!narrowDetails && (
+        {showDetails && (
           <>
             <Splitter panel="details" edge="start" max={detailsMax} />
             <aside className="repo-details" style={{ width: detailsWidth }}>

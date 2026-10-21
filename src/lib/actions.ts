@@ -10,7 +10,7 @@ import { useSettings } from '../store/settings';
 import { attempt, notify, withProgress } from '../store/toasts';
 import { confirm, useUi } from '../store/ui';
 import { backend } from './backend';
-import type { MergeOutcome, RebaseOutcome, RefInfo, ResetMode } from './types';
+import type { IgnoreTarget, MergeOutcome, RebaseOutcome, RefInfo, ResetMode } from './types';
 
 const refresh = (path: string) => useRepos.getState().refresh(path);
 const repo = (path: string) => useRepos.getState().repos[path];
@@ -296,9 +296,9 @@ export const git = {
     });
   },
 
-  async commit(path: string, message: string, amend: boolean) {
+  async commit(path: string, message: string, amend: boolean, noVerify = false) {
     const id = await run(path, t('repo.actions.commitFailed'), () =>
-      backend.commit(path, message, amend),
+      backend.commit(path, message, amend, noVerify),
     );
     if (id)
       notify.success(
@@ -306,5 +306,27 @@ export const git = {
         message.split('\n')[0],
       );
     return id;
+  },
+
+  /**
+   * Ajoute des règles d'exclusion (sans doublon) et retire éventuellement des éléments
+   * suivis de l'index ; rien n'est commité.
+   */
+  async ignore(
+    path: string,
+    rules: string[],
+    target: IgnoreTarget = 'gitignore',
+    untrack: string[] = [],
+  ) {
+    const file = target === 'gitignore' ? '.gitignore' : '.git/info/exclude';
+    const added = await run(path, t('gitignore.failed', { file }), async () => {
+      const count = await backend.appendIgnore(path, target, rules);
+      if (untrack.length) await backend.untrack(path, untrack);
+      return count;
+    });
+    if (added === undefined) return;
+    if (added) notify.success(t('gitignore.added', { count: added, file }));
+    else notify.info(t('gitignore.alreadyThere', { file }));
+    if (untrack.length) notify.info(t('gitignore.untracked'));
   },
 };

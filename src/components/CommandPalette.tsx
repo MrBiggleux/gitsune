@@ -23,6 +23,8 @@ import {
   Tag,
   UserRound,
   Workflow,
+  PanelLeft,
+  PanelRight,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeKind } from '../hooks/useTheme';
@@ -32,6 +34,7 @@ import { openRepo, openRepoFolder } from '../lib/open';
 import type { RefInfo } from '../lib/types';
 import { repoName, sortRecent, useRecent } from '../store/recent';
 import { useWorkspaces, workspaceRepos } from '../store/workspaces';
+import { requestTogglePanel } from '../store/layout';
 import { useRepos } from '../store/repos';
 import { useSettings } from '../store/settings';
 import { useTabs } from '../store/tabs';
@@ -334,6 +337,20 @@ function useCommands(close: () => void): Command[] {
         label: label('stats.title'),
         icon: <ChartColumnBig size={15} />,
         run: act(() => useRepos.getState().setView(p, { kind: 'stats' })),
+      });
+      add({
+        id: 'toggle-branches',
+        label: label('repo.view.toggleBranches'),
+        icon: <PanelLeft size={15} />,
+        shortcut: formatShortcut({ mod: true, key: 'B' }, t),
+        run: act(() => requestTogglePanel('sidebar')),
+      });
+      add({
+        id: 'toggle-details',
+        label: label('repo.view.toggleDetails'),
+        icon: <PanelRight size={15} />,
+        shortcut: formatShortcut({ mod: true, alt: true, key: 'B' }, t),
+        run: act(() => requestTogglePanel('details')),
       });
     }
 

@@ -6,11 +6,14 @@ import { dialogs } from './dialogs';
 import { errors } from './errors';
 import { layout } from './layout';
 import { links } from './links';
+import { gitignore } from './gitignore';
 import { identity } from './identity';
 import { workspaces } from './workspaces';
 import { submodules } from './submodules';
 import { spell } from './spell';
 import { stats } from './stats';
+import { hooks } from './hooks';
+import { labels } from './labels';
 
 /** Référence des traductions : son type définit les clés (voir i18n/index.ts). */
 export const fr = {
@@ -23,8 +26,11 @@ export const fr = {
   workspaces,
   layout,
   links,
+  gitignore,
   identity,
   submodules,
   spell,
   stats,
+  hooks,
+  labels,
 };

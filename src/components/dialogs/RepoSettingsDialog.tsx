@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { FolderCog, Globe, TriangleAlert, UserPen } from 'lucide-react';
+import { EyeOff, FolderCog, Globe, TriangleAlert, UserPen, Webhook } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import type { Identity } from '../../lib/types';
@@ -11,11 +11,15 @@ import type { DialogProps } from './Dialogs';
 import { useIdentityDraft } from '../../hooks/useIdentityDraft';
 import { IdentityFields } from './IdentityForm';
 import { RepoRemotesSection } from './RepoRemotesSection';
+import { RepoHooksSection } from './RepoHooksSection';
+import { GitignoreSettings } from './GitignoreSettings';
 
 /** Sections des paramètres d'un dépôt (ajouter ici les suivantes : remotes, comptes…). */
 const SECTIONS: { id: RepoSettingsSection; icon: ReactNode }[] = [
   { id: 'identity', icon: <UserPen size={16} /> },
   { id: 'remotes', icon: <Globe size={16} /> },
+  { id: 'hooks', icon: <Webhook size={16} /> },
+  { id: 'gitignore', icon: <EyeOff size={16} /> },
 ];
 
 /** Paramètres propres à un dépôt (stockés dans son `.git/config`). */
@@ -59,6 +63,8 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
             >
               {section === 'identity' && <RepoIdentitySection path={dialog.path} />}
               {section === 'remotes' && <RepoRemotesSection path={dialog.path} />}
+              {section === 'hooks' && <RepoHooksSection path={dialog.path} />}
+              {section === 'gitignore' && <GitignoreSettings path={dialog.path} />}
             </motion.div>
           </AnimatePresence>
         </div>

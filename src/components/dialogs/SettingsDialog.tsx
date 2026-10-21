@@ -41,6 +41,7 @@ import { LanguageSelect } from './LanguageSelect';
 import { FolderInput } from './SimpleDialogs';
 import { comboKeys, type Combo } from '../../lib/shortcuts';
 import { LinksSettings } from './LinksSettings';
+import { LabelSettings } from '../RepoLabels';
 import { SpellSettings } from './SpellSettings';
 import { SpellCheck } from 'lucide-react';
 import { GlobalIdentitySettings } from './IdentityForm';
@@ -300,6 +301,8 @@ function Appearance() {
       <Setting title={t('dialogs.settings.fileIcons')} desc={t('dialogs.settings.fileIconsDesc')}>
         <Switch on={s.fileIcons} onChange={(fileIcons) => s.set({ fileIcons })} />
       </Setting>
+      <h3>{t('labels.title')}</h3>
+      <LabelSettings />
     </div>
   );
 }

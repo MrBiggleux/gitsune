@@ -7,6 +7,8 @@ export const repo: Messages['repo'] = {
     closeAndForget: 'Zatvori i ukloni iz nedavnih',
     branches: 'Grane',
     details: 'Detalji',
+    toggleBranches: 'Prikaži / sakrij grane',
+    toggleDetails: 'Prikaži / sakrij desni panel',
   },
   toolbar: {
     switchBranch: 'Promeni granu',
@@ -285,6 +287,19 @@ export const repo: Messages['repo'] = {
     wholeFile: 'Ceo fajl',
     takeAllOurs: 'Uzmi sve iz naše',
     takeAllTheirs: 'Uzmi sve iz njihove',
+    files: 'Fajlovi',
+    whitespaceOnly: 'Isti osim razmaka',
+    whitespaceOnlyHint:
+      'Dve verzije se razlikuju samo po razmacima (uvlačenje, krajevi redova, prazni redovi): zadržavanje bilo koje ne menja kod.',
+    showWhitespaceDiff: 'Prikaži razlike',
+    hideWhitespaceDiff: 'Sakrij',
+    resolveWhitespace: {
+      one: 'Zadrži našu za konflikt razmaka',
+      few: 'Zadrži našu za {count} konflikta razmaka',
+      other: 'Zadrži našu za {count} konflikata razmaka',
+    },
+    resolveWhitespaceHint:
+      'Konflikti koji se razlikuju samo po razmacima: zadržava se verzija „{label}“ (možete je kasnije promeniti).',
     takeSideTitle: 'Zadržati verziju „{label}“?',
     takeSideMessage:
       '{file} biće zamenjen ovom verzijom i označen kao rešen: izmene druge strane, kao i izmene napravljene ovde, biće izgubljene.',

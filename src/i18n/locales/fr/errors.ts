@@ -62,6 +62,9 @@ export const errors = {
   invalidPattern: 'Motif invalide : « {subject} ».',
   gitUnavailable: 'Git est introuvable : Git LFS en a besoin (embarqué ou installé).',
   lfsUnavailable: 'Git LFS est introuvable.',
+  hookFailed: 'Le hook {subject} a refusé l’opération.',
+  hookExists: 'Des hooks différents existent déjà : {subject}.',
+  noHooks: 'Aucun hook dans « {subject} ».',
   commandFailed: 'La commande « {subject} » a échoué.',
   // Clés SSH
   invalidKeyName: 'Nom de clé invalide : « {subject} ».',

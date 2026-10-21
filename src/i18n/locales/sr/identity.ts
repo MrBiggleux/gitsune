@@ -18,6 +18,8 @@ export const identity: Messages['identity'] = {
   sections: {
     identity: 'Identitet',
     remotes: 'Remote-ovi i nalozi',
+    hooks: 'Hookovi',
+    gitignore: '.gitignore',
   },
   repoTitle: 'Autor commitova',
   commitsAs: 'Commitove u ovom repozitorijumu potpisuje',

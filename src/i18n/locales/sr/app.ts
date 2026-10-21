@@ -46,6 +46,7 @@ export const app: Messages['app'] = {
     expandGroups: 'Raširi sve grupe',
   },
   groups: {
+    editHint: 'desni klik ili dupli klik za izmenu',
     rename: 'Preimenuj grupu',
     expand: 'Proširi',
     collapse: 'Skupi',

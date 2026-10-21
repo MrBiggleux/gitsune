@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Check,
   ChevronDown,
   Download,
   FolderOpen,
@@ -19,7 +20,8 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useRef, useState, type HTMLAttributes } from 'react';
+import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
+import { create } from 'zustand';
 import { openRepoFolder } from '../lib/open';
 import { repoName } from '../store/recent';
 import { t, useT } from '../i18n';
@@ -31,6 +33,7 @@ import { TAB_GROUP_COLORS, dropGroup, type TabGroup, type TabGroupColor } from '
 import { useTabs, type RepoTab } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { openMenu, type MenuItem } from './Menu';
+import { labelMenuItems } from './RepoLabels';
 import { formatShortcut } from '../lib/shortcuts';
 
 /** Raccourci affiché selon le système (« ⌘⇧O » sur macOS, « Ctrl+Maj+O » ailleurs). */
@@ -94,7 +97,6 @@ export function TabStrip() {
   const { tabs, groups, activeId, activate, close, move, moveGroup, toggleGroup } = useTabs();
   const [drag, setDrag] = useState<Drag>(null);
   const [dropAt, setDropAt] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
   const open = useUi((s) => s.open);
   const setPalette = useUi((s) => s.setPalette);
 
@@ -210,6 +212,7 @@ export function TabStrip() {
 
   return (
     <div className="tabstrip">
+      <GroupEditor />
       <button
         type="button"
         className={`tab tab-home${activeId === null ? ' active' : ''}`}
@@ -273,8 +276,6 @@ export function TabStrip() {
               <GroupChip
                 key={`g-${item.group.id}`}
                 group={item.group}
-                editing={editing === item.group.id}
-                onEditDone={() => setEditing(null)}
                 dropTarget={dropAt === dropKey(item.before)}
                 dragging={drag?.kind === 'group' && drag.id === item.group.id}
                 dx={dx}
@@ -285,12 +286,10 @@ export function TabStrip() {
                   item.group.collapsed ? undefined : { right: item.group.id },
                 )}
                 onToggle={unlessDragged(() => toggleGroup(item.group.id))}
-                onMenu={(e) =>
-                  openMenu(
-                    e,
-                    groupMenu(item.group, () => setEditing(item.group.id)),
-                  )
-                }
+                onMenu={(e) => {
+                  e.preventDefault();
+                  openGroupEditor(item.group.id, e.currentTarget);
+                }}
               />
             ) : (
               <RepoTabButton
@@ -507,8 +506,6 @@ function TabSync({ info }: { info: RepoInfo | undefined }) {
 
 function GroupChip({
   group,
-  editing,
-  onEditDone,
   dropTarget,
   dragging,
   dx,
@@ -517,8 +514,6 @@ function GroupChip({
   onMenu,
 }: {
   group: TabGroup;
-  editing: boolean;
-  onEditDone: () => void;
   dropTarget: boolean;
   dragging: boolean;
   dx: number;
@@ -527,7 +522,6 @@ function GroupChip({
   onMenu: (e: React.MouseEvent) => void;
 }) {
   const t = useT();
-  const updateGroup = useTabs((s) => s.updateGroup);
   const count = useTabs((s) => s.tabs.filter((t) => t.groupId === group.id).length);
   return (
     <motion.div
@@ -537,30 +531,16 @@ function GroupChip({
       exit={{ opacity: 0, scale: 0.8 }}
       className={`group-chip${group.collapsed ? ' collapsed' : ''}${dropTarget ? ' drop' : ''}${dragging ? ' dragging' : ''}`}
       style={{ '--group': `var(--tg-${group.color})`, x: dragging ? dx : 0 } as MotionStyle}
-      {...(editing ? {} : reorder)}
-      onClick={() => !editing && onToggle()}
+      {...reorder}
+      data-group-chip={group.id}
+      onClick={onToggle}
+      onDoubleClick={(e) => openGroupEditor(group.id, e.currentTarget)}
       onContextMenu={onMenu}
-      title={
+      title={`${
         group.collapsed ? t('app.groups.expandCount', { count }) : t('app.groups.collapseGroup')
-      }
+      } · ${t('app.groups.editHint')}`}
     >
-      {editing ? (
-        <input
-          autoFocus
-          defaultValue={group.name}
-          placeholder={t('app.groups.namePlaceholder')}
-          onClick={(e) => e.stopPropagation()}
-          onBlur={(e) => {
-            updateGroup(group.id, { name: e.target.value.trim() });
-            onEditDone();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === 'Escape') (e.target as HTMLInputElement).blur();
-          }}
-        />
-      ) : (
-        <span>{group.name || (group.collapsed ? count : '')}</span>
-      )}
+      {(group.name || group.collapsed) && <span>{group.name || count}</span>}
       {group.collapsed && group.name && <span className="group-count">{count}</span>}
     </motion.div>
   );
@@ -596,7 +576,7 @@ function tabMenu(tab: RepoTab): MenuItem[] {
     !tab.groupId && {
       label: t('app.tabs.newGroup'),
       icon: <Group size={15} />,
-      onClick: () => s.createGroup([tab.id]),
+      onClick: () => openGroupEditor(s.createGroup([tab.id])),
     },
     ...others.map((g) => ({
       label: t('app.tabs.addToGroup', { name: g.name || colorName(g.color) }),
@@ -612,35 +592,143 @@ function tabMenu(tab: RepoTab): MenuItem[] {
       icon: <Ungroup size={15} />,
       onClick: () => s.move(tab.id, null, null),
     },
+    '-',
+    ...labelMenuItems(tab.path),
   ];
 }
 
-function groupMenu(group: TabGroup, rename: () => void): MenuItem[] {
+/** Groupe dont l'éditeur est ouvert, et l'élément sous lequel l'afficher. */
+const useGroupEditor = create<{ groupId: string | null; anchor: DOMRect | null }>()(() => ({
+  groupId: null,
+  anchor: null,
+}));
+
+/**
+ * Ouvre l'éditeur d'un groupe (nom, couleur, actions), comme la bulle de Chromium. Sans
+ * élément d'ancrage (groupe tout juste créé), on attend que son étiquette soit affichée.
+ */
+export function openGroupEditor(groupId: string, anchor?: Element) {
+  if (anchor) {
+    useGroupEditor.setState({ groupId, anchor: anchor.getBoundingClientRect() });
+    return;
+  }
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const chip = document.querySelector(`[data-group-chip="${CSS.escape(groupId)}"]`);
+      if (chip) useGroupEditor.setState({ groupId, anchor: chip.getBoundingClientRect() });
+    }),
+  );
+}
+
+const closeGroupEditor = () => useGroupEditor.setState({ groupId: null, anchor: null });
+
+/** Bulle d'édition d'un groupe d'onglets : nom, couleur, repli, dissociation, fermeture. */
+function GroupEditor() {
+  const t = useT();
+  const { groupId, anchor } = useGroupEditor();
+  const group = useTabs((s) => s.groups.find((g) => g.id === groupId));
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!groupId) return;
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) closeGroupEditor();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeGroupEditor();
+    window.addEventListener('mousedown', onDown, true);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('resize', closeGroupEditor);
+    return () => {
+      window.removeEventListener('mousedown', onDown, true);
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('resize', closeGroupEditor);
+    };
+  }, [groupId]);
+
   const s = useTabs.getState();
-  return [
-    { label: t('app.groups.rename'), onClick: rename },
-    {
-      label: group.collapsed ? t('app.groups.expand') : t('app.groups.collapse'),
-      icon: <ChevronDown size={15} />,
-      onClick: () => s.toggleGroup(group.id),
-    },
-    `#${t('app.groups.color')}`,
-    ...TAB_GROUP_COLORS.map((color) => ({
-      label: colorName(color),
-      icon: <span className="menu-dot" style={{ background: `var(--tg-${color})` }} />,
-      onClick: () => s.updateGroup(group.id, { color }),
-    })),
-    '-',
-    {
-      label: t('app.groups.ungroup'),
-      icon: <Ungroup size={15} />,
-      onClick: () => s.ungroup(group.id),
-    },
-    {
-      label: t('app.groups.close'),
-      icon: <X size={15} />,
-      danger: true,
-      onClick: () => s.closeGroup(group.id),
-    },
-  ];
+  const left = anchor ? Math.max(8, Math.min(anchor.left, window.innerWidth - 268)) : 0;
+  return (
+    <AnimatePresence>
+      {group && anchor && (
+        <motion.div
+          ref={ref}
+          key={group.id}
+          className="group-editor"
+          style={{ left, top: anchor.bottom + 6 }}
+          onKeyDown={(e) => {
+            // Entrée valide, même depuis une pastille de couleur (le clic est déjà fait).
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              closeGroupEditor();
+            }
+          }}
+          initial={{ opacity: 0, y: -6, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -4, transition: { duration: 0.1 } }}
+          transition={{ duration: 0.14, ease: [0.2, 0.8, 0.2, 1] }}
+        >
+          <input
+            className="input"
+            autoFocus
+            value={group.name}
+            placeholder={t('app.groups.namePlaceholder')}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => s.updateGroup(group.id, { name: e.target.value })}
+            onBlur={(e) => s.updateGroup(group.id, { name: e.target.value.trim() })}
+          />
+          <div className="group-colors" role="radiogroup" aria-label={t('app.groups.color')}>
+            {TAB_GROUP_COLORS.map((color) => (
+              <button
+                key={color}
+                type="button"
+                role="radio"
+                aria-checked={group.color === color}
+                className={`group-color${group.color === color ? ' selected' : ''}`}
+                style={{ '--swatch': `var(--tg-${color})` } as React.CSSProperties}
+                title={colorName(color)}
+                onClick={() => s.updateGroup(group.id, { color })}
+              >
+                {group.color === color && <Check size={12} strokeWidth={3} />}
+              </button>
+            ))}
+          </div>
+          <div className="group-editor-actions">
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() => {
+                s.toggleGroup(group.id);
+                closeGroupEditor();
+              }}
+            >
+              <ChevronDown size={15} className={group.collapsed ? 'rotate-up' : ''} />
+              {group.collapsed ? t('app.groups.expand') : t('app.groups.collapse')}
+            </button>
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() => {
+                s.ungroup(group.id);
+                closeGroupEditor();
+              }}
+            >
+              <Ungroup size={15} />
+              {t('app.groups.ungroup')}
+            </button>
+            <button
+              type="button"
+              className="menu-item danger"
+              onClick={() => {
+                s.closeGroup(group.id);
+                closeGroupEditor();
+              }}
+            >
+              <X size={15} />
+              {t('app.groups.close')}
+            </button>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
 }

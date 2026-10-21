@@ -7,6 +7,8 @@ export const repo: Messages['repo'] = {
     closeAndForget: 'Close and remove from recents',
     branches: 'Branches',
     details: 'Details',
+    toggleBranches: 'Show / hide branches',
+    toggleDetails: 'Show / hide the right panel',
   },
   toolbar: {
     switchBranch: 'Switch branch',
@@ -262,6 +264,18 @@ export const repo: Messages['repo'] = {
     wholeFile: 'Whole file',
     takeAllOurs: 'Take all from ours',
     takeAllTheirs: 'Take all from theirs',
+    files: 'Files',
+    whitespaceOnly: 'Identical apart from whitespace',
+    whitespaceOnlyHint:
+      'Both versions differ only by whitespace (indentation, line endings, blank lines): keeping either one does not change the code.',
+    showWhitespaceDiff: 'Show differences',
+    hideWhitespaceDiff: 'Hide',
+    resolveWhitespace: {
+      one: 'Keep ours for the whitespace conflict',
+      other: 'Keep ours for the {count} whitespace conflicts',
+    },
+    resolveWhitespaceHint:
+      'Conflicts that differ only by whitespace: the “{label}” version is kept (you can change it afterwards).',
     takeSideTitle: 'Keep the “{label}” version?',
     takeSideMessage:
       '{file} will be replaced by this version and marked as resolved: the other side’s changes, and any edits made here, will be lost.',

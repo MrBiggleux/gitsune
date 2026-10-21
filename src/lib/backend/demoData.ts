@@ -1111,7 +1111,13 @@ export function notylusConflicts(theirsLabel: string): ConflictFile[] {
             '      <ToolbarButton icon={Table} onClick={() => editor.insertTable({ rows: 3, cols: 3 })} />',
           ],
         },
-        ['    </div>', '  );', '}'],
+        // Conflit d'espaces seulement (indentation) : repérable avec « Ignorer les espaces ».
+        {
+          base: ['    </div>'],
+          ours: ['    </div>'],
+          theirs: ['\t\t</div>  '],
+        },
+        ['  );', '}'],
       ],
       false,
     ),

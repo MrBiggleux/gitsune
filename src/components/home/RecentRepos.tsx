@@ -25,9 +25,11 @@ import { openRepo } from '../../lib/open';
 import type { HostedRepo, RepoSummary } from '../../lib/types';
 import { providerName } from '../../store/accounts';
 import { useRecent, type RecentRepo } from '../../store/recent';
+import { matchesLabels, useRepoLabels } from '../../store/repoLabels';
 import { useSettings } from '../../store/settings';
 import { useTabs } from '../../store/tabs';
 import { openMenu } from '../Menu';
+import { LabelChips, labelMenuItems } from '../RepoLabels';
 import { Avatar } from '../ui';
 import { middleEllipsis, shortenPath } from './shared';
 
@@ -65,14 +67,17 @@ export function RecentRepos({
     }
   };
 
+  const labelFilter = useRepoLabels((s) => s.homeFilter);
+  const assignments = useRepoLabels((s) => s.assignments);
   const query = filter.trim().toLowerCase();
-  const visible = query
-    ? recents.filter((r) =>
+  const visible = recents.filter(
+    (r) =>
+      matchesLabels(assignments, r.path, labelFilter) &&
+      (!query ||
         [r.name, r.path, summaries[r.path]?.branch ?? ''].some((t) =>
           t.toLowerCase().includes(query),
-        ),
-      )
-    : recents;
+        )),
+  );
   const pinned = visible.filter((r) => r.pinned);
   const others = visible.filter((r) => !r.pinned);
 
@@ -125,7 +130,9 @@ export function RecentRepos({
       </header>
 
       {visible.length === 0 && (
-        <div className="recent-none faint">{t('home.recent.noMatch', { filter })}</div>
+        <div className="recent-none faint">
+          {query ? t('home.recent.noMatch', { filter }) : t('labels.noMatch')}
+        </div>
       )}
       {pinned.length > 0 && (
         <RepoSection
@@ -207,6 +214,8 @@ function repoMenu(repo: RecentRepo, missing: boolean) {
       icon: <FolderOpen size={15} />,
       onClick: () => void backend.openPath(repo.path),
     },
+    '-' as const,
+    ...labelMenuItems(repo.path),
     '-' as const,
     {
       label: translate('home.recent.removeFromList'),
@@ -301,6 +310,7 @@ function RepoItem({
           {repo.name}
           {isOpen && <span className="repo-open-dot" title={t('home.recent.openInTab')} />}
         </span>
+        <LabelChips path={repo.path} />
         <span className="repo-row-path ellipsis faint">
           {missing ? t('home.recent.missing') : path}
         </span>
@@ -337,6 +347,7 @@ function RepoItem({
         </div>
         {star}
       </div>
+      <LabelChips path={repo.path} className="repo-card-labels" />
 
       {missing ? (
         <div className="repo-missing">

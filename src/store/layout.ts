@@ -14,8 +14,14 @@ export const PANELS = {
 
 export type Panel = keyof typeof PANELS;
 
+/** Panneaux latéraux de la vue d'un dépôt, masquables. */
+export type SidePanel = 'sidebar' | 'details';
+
 interface LayoutState {
   sizes: Record<Panel, number>;
+  /** Panneaux latéraux masqués (la zone centrale prend la place). */
+  hidden: Record<SidePanel, boolean>;
+  toggle: (panel: SidePanel) => void;
   resize: (panel: Panel, size: number) => void;
   reset: (panel: Panel) => void;
 }
@@ -31,6 +37,8 @@ export const useLayout = create<LayoutState>()(
   persist(
     (set) => ({
       sizes: initial,
+      hidden: { sidebar: false, details: false },
+      toggle: (panel) => set((s) => ({ hidden: { ...s.hidden, [panel]: !s.hidden[panel] } })),
       resize: (panel, size) =>
         set((s) => ({ sizes: { ...s.sizes, [panel]: clampSize(panel, size) } })),
       reset: (panel) => set((s) => ({ sizes: { ...s.sizes, [panel]: PANELS[panel].initial } })),
@@ -42,7 +50,13 @@ export const useLayout = create<LayoutState>()(
       merge: (saved, current) => ({
         ...current,
         sizes: { ...current.sizes, ...((saved as Partial<LayoutState>)?.sizes ?? {}) },
+        hidden: { ...current.hidden, ...((saved as Partial<LayoutState>)?.hidden ?? {}) },
       }),
     },
   ),
 );
+
+/** Demande d'affichage / masquage d'un panneau (palette, raccourcis), traitée par la vue. */
+export const TOGGLE_PANEL_EVENT = 'gitsune:toggle-panel';
+export const requestTogglePanel = (panel: SidePanel) =>
+  window.dispatchEvent(new CustomEvent<SidePanel>(TOGGLE_PANEL_EVENT, { detail: panel }));

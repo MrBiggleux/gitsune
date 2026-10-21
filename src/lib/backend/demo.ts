@@ -8,6 +8,8 @@
  * erreur.
  */
 import type {
+  IgnoreTarget,
+  HookFolder,
   Account,
   PullRequest,
   AppError,
@@ -61,6 +63,7 @@ import {
   type WorkFile,
 } from './demoData';
 import { demoBranchStats, demoStats } from './demoStats';
+import { ignoreMatcher, previewIgnore } from '../gitignore';
 
 /** Réglages de la simulation (les tests mettent les latences à zéro). */
 export const demoTuning = { latency: 1 };
@@ -156,6 +159,50 @@ function repoAt(path: string): DemoRepo {
 /** Prévient l'interface, comme le ferait la surveillance des fichiers. */
 function changed(repo: DemoRepo) {
   setTimeout(() => changeListeners.forEach((l) => l(repo.path)), 0);
+}
+
+/* ── Fichiers d'exclusion (démo) ─────────────────────────────────────────── */
+
+const ignoreFiles = new Map<string, Record<IgnoreTarget, string>>();
+const ignoreFilesOf = (repo: DemoRepo) => {
+  let files = ignoreFiles.get(repo.path);
+  if (!files) {
+    files = { gitignore: 'node_modules/\ndist/\n.env\n', exclude: '' };
+    ignoreFiles.set(repo.path, files);
+  }
+  return files;
+};
+
+/** Chemins du dépôt de démo : suivis (d'après les commits), non suivis, déjà ignorés. */
+function ignoreCandidates(repo: DemoRepo) {
+  const tracked = new Set<string>();
+  for (const commit of repo.commits.values()) {
+    for (const f of commit.files) if (f.status !== 'deleted') tracked.add(f.path);
+  }
+  const untracked = repo.work.filter((f) => f.status === 'untracked').map((f) => f.path);
+  return [
+    ...[...tracked].map((path) => ({ path, tracked: true })),
+    ...untracked.filter((p) => !tracked.has(p)).map((path) => ({ path, tracked: false })),
+    ...['node_modules/', 'dist/', '.env'].map((path) => ({ path, tracked: false })),
+  ];
+}
+
+/**
+ * Les fichiers non suivis désormais ignorés disparaissent des modifications ; un
+ * .gitignore modifié y apparaît (l'exclusion locale, elle, n'est pas suivie).
+ */
+function applyIgnore(repo: DemoRepo, target: IgnoreTarget) {
+  if (target === 'gitignore' && !repo.work.some((f) => f.path === '.gitignore')) {
+    repo.work.push(workFile('gitignore', '.gitignore', 'modified', 2, 0, false));
+  }
+  const files = ignoreFilesOf(repo);
+  const matches = ignoreMatcher(`${files.gitignore}\n${files.exclude}`);
+  const ignored = (path: string) => {
+    const parts = path.split('/');
+    return parts.some((_, i) => matches(parts.slice(0, i + 1).join('/'), i < parts.length - 1));
+  };
+  repo.work = repo.work.filter((f) => f.status !== 'untracked' || !ignored(f.path));
+  changed(repo);
 }
 
 /* ── Références ────────────────────────────────────────────────────────────── */
@@ -625,6 +672,30 @@ function flowBase(flow: FlowConfig, kind: FlowKind) {
 
 /* ── Implémentation ────────────────────────────────────────────────────────── */
 
+/* ── Hooks (démo) : le dépôt « gitsune » fournit .githooks/ ──────────────────── */
+
+const demoHooks = new Map<string, { hooksPath: string | null; gitDir: string[] }>();
+
+const hooksOf = (path: string) => {
+  let state = demoHooks.get(path);
+  if (!state) demoHooks.set(path, (state = { hooksPath: null, gitDir: [] }));
+  return state;
+};
+
+/** Dossiers de hooks fournis par un dépôt de démo. */
+const providedHooks = (path: string): HookFolder[] =>
+  path.split('/').pop() === 'gitsune'
+    ? [{ path: '.githooks', hooks: ['commit-msg', 'pre-commit'] }]
+    : [];
+
+/** Dossier de hooks : fourni par le dépôt, ou dossier extérieur (absolu) inventé. */
+const folderAt = (path: string, folder: string): HookFolder | null => {
+  const relative = folder.startsWith(`${path}/`) ? folder.slice(path.length + 1) : folder;
+  const provided = providedHooks(path).find((f) => f.path === relative);
+  if (provided) return provided;
+  return folder.startsWith('/') ? { path: folder, hooks: ['pre-commit', 'pre-push'] } : null;
+};
+
 export const demoBackend: Backend = {
   kind: 'demo',
 
@@ -920,6 +991,56 @@ export const demoBackend: Backend = {
       .filter((f) => f.hunks.length);
     changed(repo);
     return commit.id;
+  },
+  async hooksInfo(path) {
+    await read();
+    repoAt(path);
+    const state = hooksOf(path);
+    const folder = state.hooksPath ? folderAt(path, state.hooksPath) : null;
+    const dir = state.hooksPath
+      ? state.hooksPath.startsWith('/')
+        ? state.hooksPath
+        : `${path}/${state.hooksPath}`
+      : `${path}/.git/hooks`;
+    const names = state.hooksPath ? (folder?.hooks ?? []) : state.gitDir;
+    return {
+      hooksPath: state.hooksPath,
+      activeDir: dir,
+      installed: names.map((name) => ({
+        name,
+        path: `${dir}/${name}`,
+        executable: true,
+        source: state.hooksPath ? ('hooks-path' as const) : ('git-dir' as const),
+      })),
+      candidates: providedHooks(path),
+    };
+  },
+  async linkHooks(path, folder) {
+    await write();
+    repoAt(path);
+    if (!folderAt(path, folder)) fail('noHooks', folder);
+    const prefix = `${path}/`;
+    hooksOf(path).hooksPath = folder.startsWith(prefix) ? folder.slice(prefix.length) : folder;
+  },
+  async copyHooks(path, folder, overwrite) {
+    await write();
+    repoAt(path);
+    const source = folderAt(path, folder) ?? fail('noHooks', folder);
+    const state = hooksOf(path);
+    const clash = source.hooks.filter((h) => state.gitDir.includes(h));
+    if (clash.length && !overwrite) fail('hookExists', clash.join(', '));
+    state.gitDir = [...new Set([...state.gitDir, ...source.hooks])].sort();
+    state.hooksPath = null;
+    return [...source.hooks];
+  },
+  async unsetHooksPath(path) {
+    await write();
+    hooksOf(path).hooksPath = null;
+  },
+  async removeHook(path, name) {
+    await write();
+    const state = hooksOf(path);
+    state.gitDir = state.gitDir.filter((h) => h !== name);
   },
   async headMessage(path) {
     await read();
@@ -1245,6 +1366,49 @@ export const demoBackend: Backend = {
     }
     remote.url = url.trim();
     remote.pushUrl = pushUrl?.trim() || null;
+    changed(repo);
+  },
+  async readIgnore(path, target) {
+    await read();
+    return ignoreFilesOf(repoAt(path))[target];
+  },
+  async writeIgnore(path, target, content) {
+    await write();
+    const repo = repoAt(path);
+    ignoreFilesOf(repo)[target] = content;
+    applyIgnore(repo, target);
+  },
+  async appendIgnore(path, target, rules) {
+    await write();
+    const repo = repoAt(path);
+    const files = ignoreFilesOf(repo);
+    const known = new Set(files[target].split('\n').map((l) => l.trim()));
+    const fresh = rules.map((r) => r.trim()).filter((r) => r && !known.has(r) && known.add(r));
+    if (!fresh.length) return 0;
+    let text = files[target];
+    if (text && !text.endsWith('\n')) text += '\n';
+    if (text.trim() && !text.endsWith('\n\n')) text += '\n';
+    files[target] = `${text}${fresh.join('\n')}\n`;
+    applyIgnore(repo, target);
+    return fresh.length;
+  },
+  async ignorePreview(path, rules) {
+    await read();
+    return previewIgnore(ignoreCandidates(repoAt(path)), rules);
+  },
+  async untrack(path, files) {
+    await write();
+    const repo = repoAt(path);
+    for (const file of files) {
+      const dir = file.endsWith('/') ? file : null;
+      const targets = ignoreCandidates(repo)
+        .filter((c) => c.tracked && (dir ? c.path.startsWith(dir) : c.path === file))
+        .map((c) => c.path);
+      for (const target of targets) {
+        repo.work = repo.work.filter((f) => f.path !== target);
+        repo.work.push(workFile(`untrack-${target}`, target, 'deleted', 0, 6, true));
+      }
+    }
     changed(repo);
   },
   async removeRemote(path, name) {

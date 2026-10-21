@@ -30,6 +30,7 @@ export const app: Messages['app'] = {
     expandGroups: 'Expand all groups',
   },
   groups: {
+    editHint: 'right-click or double-click to edit',
     rename: 'Rename group',
     expand: 'Expand',
     collapse: 'Collapse',

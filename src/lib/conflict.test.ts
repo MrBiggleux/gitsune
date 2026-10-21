@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildResolution, parseConflicts, unresolvedCount } from './conflict';
+import {
+  buildResolution,
+  changedLines,
+  parseConflicts,
+  unresolvedCount,
+  whitespaceOnly,
+  type ConflictChunk,
+} from './conflict';
 
 const text = [
   'début',
@@ -65,5 +72,39 @@ describe('parseConflicts', () => {
     expect(parsed.count).toBe(0);
     expect(parsed.eol).toBe('\r\n');
     expect(buildResolution(parsed, [])).toBe('a\r\n<<<<<<< HEAD\r\nb\r\n');
+  });
+});
+
+const chunk = (ours: string[], theirs: string[]): ConflictChunk => ({
+  kind: 'conflict',
+  index: 0,
+  ours,
+  theirs,
+  base: null,
+  oursLabel: 'HEAD',
+  theirsLabel: 'feature',
+});
+
+describe('espaces ignorés', () => {
+  it('repère les conflits qui ne diffèrent que par des espaces', () => {
+    expect(
+      whitespaceOnly(chunk(['  if (x) {', '\treturn 1;  '], ['if (x) {', '', 'return 1;'])),
+    ).toBe(true);
+    expect(whitespaceOnly(chunk(['return 1;'], ['return 2;']))).toBe(false);
+    expect(whitespaceOnly(chunk(['a b'], ['ab']))).toBe(true);
+  });
+
+  it('marque les lignes propres à chaque côté', () => {
+    const ours = ['a', '  b', 'c'];
+    const theirs = ['a', 'b', 'd'];
+    expect(changedLines(ours, theirs, false)).toEqual({
+      a: [false, true, true],
+      b: [false, true, true],
+    });
+    expect(changedLines(ours, theirs, true)).toEqual({
+      a: [false, false, true],
+      b: [false, false, true],
+    });
+    expect(changedLines([], ['x'], true)).toEqual({ a: [], b: [true] });
   });
 });

@@ -18,6 +18,8 @@ export const identity = {
   sections: {
     identity: 'Identité',
     remotes: 'Remotes et comptes',
+    hooks: 'Hooks',
+    gitignore: '.gitignore',
   },
   repoTitle: 'Auteur des commits',
   commitsAs: 'Les commits de ce dépôt sont signés',

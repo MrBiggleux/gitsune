@@ -6,6 +6,8 @@ export const repo = {
     closeAndForget: 'Fermer et retirer des récents',
     branches: 'Branches',
     details: 'Détails',
+    toggleBranches: 'Afficher / masquer les branches',
+    toggleDetails: 'Afficher / masquer le panneau de droite',
   },
   toolbar: {
     switchBranch: 'Changer de branche',
@@ -262,6 +264,18 @@ export const repo = {
     wholeFile: 'Tout le fichier',
     takeAllOurs: 'Tout prendre de la nôtre',
     takeAllTheirs: 'Tout prendre de la leur',
+    files: 'Fichiers',
+    whitespaceOnly: 'Identiques aux espaces près',
+    whitespaceOnlyHint:
+      'Les deux versions ne diffèrent que par des espaces (indentation, fins de ligne, lignes vides) : garder l’une ou l’autre ne change pas le code.',
+    showWhitespaceDiff: 'Voir les différences',
+    hideWhitespaceDiff: 'Masquer',
+    resolveWhitespace: {
+      one: 'Garder la nôtre pour le conflit d’espaces',
+      other: 'Garder la nôtre pour les {count} conflits d’espaces',
+    },
+    resolveWhitespaceHint:
+      'Conflits qui ne diffèrent que par des espaces : la version « {label} » est retenue (modifiable ensuite).',
     takeSideTitle: 'Garder la version « {label} » ?',
     takeSideMessage:
       '{file} sera remplacé par cette version et marqué comme résolu : les modifications de l’autre côté, et celles faites ici dans l’éditeur, seront perdues.',
