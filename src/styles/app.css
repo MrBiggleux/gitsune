@@ -253,6 +253,7 @@ textarea {
   color: var(--text-muted);
 }
 .field-help {
+  overflow-wrap: anywhere;
   font-size: 11.5px;
   color: var(--text-faint);
 }
@@ -1154,4 +1155,21 @@ button.text-link {
 .text-link:hover {
   text-decoration: underline;
   background: var(--accent-soft);
+}
+
+/* Fetch d'arrière-plan en cours sur un onglet. */
+.tab-fetching {
+  flex: none;
+  color: var(--text-faint);
+  animation: tab-spin 1s linear infinite;
+}
+@keyframes tab-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-fetching {
+    animation: none;
+  }
 }

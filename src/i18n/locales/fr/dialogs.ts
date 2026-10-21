@@ -140,6 +140,13 @@ export const dialogs = {
     default: 'Compte par défaut pour {host}',
     defaultDesc:
       'Utilisé quand aucun compte n’est choisi pour le dépôt et qu’aucun ne correspond à son propriétaire.',
+    server: 'Serveur',
+    serverHelp: 'Adresse du serveur Git (Gitea, Forgejo, serveur d’entreprise…).',
+    selfHostedHelp: 'Seulement pour une instance auto-hébergée de {provider} (laisser vide sinon).',
+    verifyHint: 'Teste le jeton auprès de l’hébergeur et complète l’utilisateur',
+    usernameHelp: 'Complété par « Vérifier ».',
+    advanced: 'Options avancées',
+    emailGlobal: 'Vide : l’adresse de l’auteur global ({email}).',
     tokenBadge: 'jeton',
     tokenBadgeTitle: 'Jeton dans le trousseau',
     add: 'Ajouter un compte',
@@ -258,6 +265,9 @@ export const dialogs = {
       'Rejoue vos commits locaux sur la branche distante plutôt que de créer un commit de merge.',
     autoFetch: 'Fetch automatique',
     autoFetchDesc: 'Fetch des remotes à l’ouverture d’un dépôt puis à intervalle régulier.',
+    backgroundFetch: 'Fetch des onglets en arrière-plan',
+    backgroundFetchDesc:
+      'Au même rythme, pour les dépôts ouverts dans d’autres onglets : leurs badges signalent les commits à tirer.',
     never: 'Jamais',
     minutes: '{count} min',
     graph: 'Graphe',

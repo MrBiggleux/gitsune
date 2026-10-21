@@ -141,6 +141,13 @@ export const dialogs: Messages['dialogs'] = {
     default: 'Podrazumevani nalog za {host}',
     defaultDesc:
       'Koristi se kada za repozitorijum nije izabran nalog i nijedan ne odgovara njegovom vlasniku.',
+    server: 'Server',
+    serverHelp: 'Adresa Git servera (Gitea, Forgejo, firmin server…).',
+    selfHostedHelp: 'Samo za samostalno hostovanu instancu {provider} (inače ostavite prazno).',
+    verifyHint: 'Proverava token kod hostinga i popunjava korisnika',
+    usernameHelp: 'Popunjava se dugmetom „Proveri“.',
+    advanced: 'Napredne opcije',
+    emailGlobal: 'Prazno: adresa globalnog autora ({email}).',
     tokenBadge: 'token',
     tokenBadgeTitle: 'Token u privesku ključeva',
     add: 'Dodaj nalog',
@@ -257,6 +264,9 @@ export const dialogs: Messages['dialogs'] = {
       'Ponovo primenjuje tvoje lokalne komitove na udaljenu granu umesto da pravi merge komit.',
     autoFetch: 'Automatski fetch',
     autoFetchDesc: 'Fetch remote-ova pri otvaranju repozitorijuma, pa u redovnim intervalima.',
+    backgroundFetch: 'Fetch kartica u pozadini',
+    backgroundFetchDesc:
+      'Istim ritmom, za repozitorijume otvorene u drugim karticama: njihove oznake pokazuju commitove za pull.',
     never: 'Nikad',
     minutes: '{count} min',
     graph: 'Graf',

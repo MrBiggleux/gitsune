@@ -6,15 +6,18 @@
 //! comptés, les fusions sont ignorées (leurs changements sont déjà dans les commits
 //! fusionnés).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use chrono::{Datelike, FixedOffset, TimeZone, Timelike};
-use git2::{DiffOptions, Patch, Sort};
+use git2::{BranchType, DiffOptions, Oid, Patch, Repository, Sort};
 
 use crate::error::Result;
 use crate::repo::open;
-use crate::types::{AuthorStats, DayCount, ExtensionStats, FileStats, RepoStats, RepoStatsOptions};
+use crate::types::{
+    AuthorStats, BranchStats, BranchStatsOptions, BranchStatsReport, DayCount, ExtensionStats,
+    FileStats, RefKind, RepoStats, RepoStatsOptions,
+};
 
 /// Commits dont les lignes sont comptées (les plus récents de la période).
 pub const MAX_LINE_COMMITS: usize = 3_000;
@@ -64,7 +67,11 @@ pub fn repo_stats(path: &str, options: &RepoStatsOptions) -> Result<RepoStats> {
             let _ = walk.push_glob(glob);
         }
     }
-    if walk.push_head().is_err() && !options.all_branches {
+    if options.all_branches {
+        let _ = walk.push_head();
+    } else if let Some(name) = options.branch.as_deref() {
+        walk.push(branch_target(&repo, name).ok_or_else(|| err!(RefNotFound, name))?)?;
+    } else if walk.push_head().is_err() {
         // Dépôt vide : aucune statistique.
         return Ok(out);
     }
@@ -254,6 +261,226 @@ pub fn repo_stats(path: &str, options: &RepoStatsOptions) -> Result<RepoStats> {
     out.extensions = extensions;
 
     out.punch_card = punch;
+    out.elapsed_ms = started.elapsed().as_millis() as u64;
+    Ok(out)
+}
+
+/* ── Statistiques par branche ─────────────────────────────────────────────── */
+
+/// Branches comparées au plus (les plus récentes).
+pub const MAX_BRANCHES: usize = 200;
+/// Commits parcourus au plus par branche (au-delà : `truncated`).
+const MAX_BRANCH_COMMITS: usize = 20_000;
+const WEEK: i64 = 7 * 86_400;
+/// Semaines de l'activité par branche pour « tout l'historique ».
+const DEFAULT_WEEKS: usize = 26;
+
+/// Commit visé par une branche : nom court ou complet, locale puis distante.
+pub fn branch_target(repo: &Repository, name: &str) -> Option<Oid> {
+    let candidates = [
+        name.to_string(),
+        format!("refs/heads/{name}"),
+        format!("refs/remotes/{name}"),
+    ];
+    candidates.iter().find_map(|r| {
+        repo.find_reference(r)
+            .ok()
+            .and_then(|r| r.peel_to_commit().ok())
+            .map(|c| c.id())
+    })
+}
+
+/// Branche de référence : cible de `origin/HEAD` (sa version locale si elle existe), sinon
+/// main, master, develop, trunk, sinon la branche courante.
+fn default_base(repo: &Repository) -> Option<(String, Oid)> {
+    let local = |name: &str| {
+        repo.find_branch(name, BranchType::Local)
+            .ok()
+            .and_then(|b| b.get().peel_to_commit().ok())
+            .map(|c| (name.to_string(), c.id()))
+    };
+    if let Ok(head) = repo.find_reference("refs/remotes/origin/HEAD") {
+        if let Some(target) = head.symbolic_target().ok().flatten().map(str::to_string) {
+            let short = target.trim_start_matches("refs/remotes/").to_string();
+            let name = short.trim_start_matches("origin/").to_string();
+            if let Some(found) = local(&name) {
+                return Some(found);
+            }
+            if let Ok(commit) = repo
+                .find_reference(&target)
+                .and_then(|r| r.peel_to_commit())
+            {
+                return Some((short, commit.id()));
+            }
+        }
+    }
+    ["main", "master", "develop", "trunk"]
+        .iter()
+        .find_map(|name| local(name))
+        .or_else(|| {
+            let head = repo.head().ok()?;
+            let name = head.shorthand().ok()?.to_string();
+            Some((name, head.peel_to_commit().ok()?.id()))
+        })
+}
+
+/// Branches comparées à la branche de référence : avance / retard, dernier commit, et
+/// activité propre à chaque branche sur la période (commits absents de la base).
+pub fn branch_stats(path: &str, options: &BranchStatsOptions) -> Result<BranchStatsReport> {
+    let started = Instant::now();
+    let repo = open(path)?;
+    let mailmap = repo.mailmap().ok();
+    let mut out = BranchStatsReport::default();
+    let Some((base_name, base)) = default_base(&repo) else {
+        return Ok(out);
+    };
+    out.base = Some(base_name.clone());
+    let current = repo
+        .head()
+        .ok()
+        .filter(|h| h.is_branch())
+        .and_then(|h| h.shorthand().ok().map(str::to_string));
+
+    // Branches locales, puis distantes sans équivalent local (sauf `origin/HEAD`).
+    let mut refs: Vec<(String, RefKind, Oid)> = Vec::new();
+    let mut locals = HashSet::new();
+    for (kind, branch_type) in [
+        (RefKind::Local, BranchType::Local),
+        (RefKind::Remote, BranchType::Remote),
+    ] {
+        if kind == RefKind::Remote && !options.remotes {
+            continue;
+        }
+        for (branch, _) in repo.branches(Some(branch_type))?.flatten() {
+            let Some(name) = branch.name().ok().flatten().map(str::to_string) else {
+                continue;
+            };
+            let Ok(commit) = branch.get().peel_to_commit() else {
+                continue;
+            };
+            if kind == RefKind::Local {
+                locals.insert(name.clone());
+            } else if name.ends_with("/HEAD")
+                || name
+                    .split_once('/')
+                    .is_some_and(|(_, short)| locals.contains(short))
+            {
+                continue;
+            }
+            refs.push((name, kind, commit.id()));
+        }
+    }
+
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or_default();
+    let weeks = options
+        .since
+        .map(|since| (((now - since).max(1) + WEEK - 1) / WEEK) as usize)
+        .unwrap_or(DEFAULT_WEEKS)
+        .clamp(1, 53);
+    let window_start = now - weeks as i64 * WEEK;
+
+    let signature_of = |commit: &git2::Commit| match &mailmap {
+        Some(m) => commit
+            .author_with_mailmap(m)
+            .unwrap_or_else(|_| commit.author())
+            .to_owned(),
+        None => commit.author().to_owned(),
+    };
+
+    let mut branches = Vec::new();
+    for (name, kind, oid) in refs {
+        let Ok(tip) = repo.find_commit(oid) else {
+            continue;
+        };
+        let signature = signature_of(&tip);
+        let is_base = oid == base && name == base_name;
+        let (ahead, behind) = if oid == base {
+            (0, 0)
+        } else {
+            repo.graph_ahead_behind(oid, base).unwrap_or((0, 0))
+        };
+        branches.push(BranchStats {
+            current: kind == RefKind::Local && current.as_deref() == Some(name.as_str()),
+            name,
+            kind,
+            is_base,
+            commit: oid.to_string(),
+            last: signature.when().seconds(),
+            author_name: String::from_utf8_lossy(signature.name_bytes()).into_owned(),
+            author_email: String::from_utf8_lossy(signature.email_bytes()).to_lowercase(),
+            ahead,
+            behind,
+            commits: 0,
+            authors: 0,
+            weeks: vec![0; weeks],
+        });
+    }
+    branches.sort_by(|a, b| b.last.cmp(&a.last).then_with(|| a.name.cmp(&b.name)));
+    if branches.len() > MAX_BRANCHES {
+        // La base et la branche courante restent, même anciennes.
+        let mut kept: Vec<BranchStats> = Vec::with_capacity(MAX_BRANCHES);
+        let (keep, rest): (Vec<_>, Vec<_>) =
+            branches.into_iter().partition(|b| b.is_base || b.current);
+        kept.extend(keep);
+        kept.extend(
+            rest.into_iter()
+                .take(MAX_BRANCHES.saturating_sub(kept.len())),
+        );
+        kept.sort_by(|a, b| b.last.cmp(&a.last).then_with(|| a.name.cmp(&b.name)));
+        branches = kept;
+        out.truncated = true;
+    }
+
+    // Activité propre : commits atteignables depuis la branche mais pas depuis la base (la
+    // base elle-même : toute son histoire de la période).
+    for branch in &mut branches {
+        let Ok(oid) = Oid::from_str(&branch.commit) else {
+            continue;
+        };
+        let mut walk = repo.revwalk()?;
+        walk.set_sorting(Sort::TIME)?;
+        walk.push(oid)?;
+        if !branch.is_base && oid != base {
+            walk.hide(base)?;
+        } else if !branch.is_base {
+            continue;
+        }
+        let mut people = HashSet::new();
+        for (seen, id) in walk.flatten().enumerate() {
+            if seen >= MAX_BRANCH_COMMITS {
+                out.truncated = true;
+                break;
+            }
+            let Ok(commit) = repo.find_commit(id) else {
+                continue;
+            };
+            let time = signature_of(&commit).when().seconds();
+            if let Some(since) = options.since {
+                if time < since {
+                    if commit.time().seconds() < since - 30 * 86_400 {
+                        break;
+                    }
+                    continue;
+                }
+            }
+            branch.commits += 1;
+            let signature = signature_of(&commit);
+            let email = String::from_utf8_lossy(signature.email_bytes()).to_lowercase();
+            people.insert(email);
+            if time >= window_start && time <= now {
+                let index = ((time - window_start) / WEEK) as usize;
+                if let Some(week) = branch.weeks.get_mut(index.min(weeks - 1)) {
+                    *week += 1;
+                }
+            }
+        }
+        branch.authors = people.len();
+    }
+
+    out.branches = branches;
     out.elapsed_ms = started.elapsed().as_millis() as u64;
     Ok(out)
 }

@@ -416,6 +416,21 @@ function GitSettings() {
           ]}
         />
       </Setting>
+      <Setting
+        title={t('dialogs.settings.backgroundFetch')}
+        desc={t('dialogs.settings.backgroundFetchDesc')}
+      >
+        <Switch
+          label={t('dialogs.settings.backgroundFetch')}
+          on={s.backgroundFetch && s.autoFetchMinutes > 0}
+          onChange={(backgroundFetch) =>
+            s.set({
+              backgroundFetch,
+              ...(backgroundFetch && !s.autoFetchMinutes ? { autoFetchMinutes: 10 } : {}),
+            })
+          }
+        />
+      </Setting>
       <h3>{t('dialogs.settings.graph')}</h3>
       <Setting title={t('dialogs.settings.stashes')} desc={t('dialogs.settings.stashesDesc')}>
         <Switch

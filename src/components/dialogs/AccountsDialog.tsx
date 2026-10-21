@@ -6,6 +6,7 @@ import {
   ExternalLink,
   KeyRound,
   Plus,
+  ChevronRight,
   ShieldCheck,
   Star,
   Trash2,
@@ -18,6 +19,7 @@ import { isEngineError } from '../../i18n/errors';
 import { backend } from '../../lib/backend';
 import type { Account, AccountCheck, AccountInput, ProviderKind, SshKey } from '../../lib/types';
 import { PROVIDERS, providerName, tokenHelp, useAccounts } from '../../store/accounts';
+import { useIdentity } from '../../store/identity';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { openMenu, openMenuBelow } from '../Menu';
@@ -282,30 +284,53 @@ function AccountForm({
   onDelete: (account: Account) => void;
 }) {
   const t = useT();
+  const globalIdentity = useIdentity((s) => s.global);
   const [input, setInput] = useState<AccountInput>(account ? toInput(account) : blankInput());
   const [token, setToken] = useState('');
   const [saving, setSaving] = useState(false);
   const [check, setCheck] = useState<AccountCheck | 'checking' | null>(null);
+  // Options avancées (serveur auto-hébergé, adresse, clé SSH) : ouvertes si déjà utilisées.
+  const [advanced, setAdvanced] = useState(
+    () =>
+      !!account &&
+      (account.host !== PROVIDERS[account.provider].host ||
+        !!account.email ||
+        !!account.sshKeyPath),
+  );
+
+  useEffect(() => {
+    if (!globalIdentity) void useIdentity.getState().loadGlobal();
+  }, [globalIdentity]);
 
   const set = (patch: Partial<AccountInput>) => setInput((i) => ({ ...i, ...patch }));
   const link = tokenUrl(input);
+  const selfHosted = input.provider === 'generic';
   const valid =
     !!input.host.trim() &&
     !!input.username.trim() &&
     (input.provider !== 'azure' || !!input.organization?.trim());
+  // L'utilisateur vient de la vérification ; on peut aussi le saisir.
+  const canVerify =
+    input.provider !== 'generic' &&
+    input.provider !== 'bitbucket' &&
+    (!!token.trim() || !!account?.hasToken) &&
+    (input.provider !== 'azure' || !!input.organization?.trim());
+
+  const payload = (removeToken = false): AccountInput => ({
+    ...input,
+    label: input.label.trim() || input.username.trim(),
+    host: input.host.trim() || PROVIDERS[input.provider].host,
+    username: input.username.trim(),
+    // Sans adresse propre au compte : celle de l'auteur global.
+    email: input.email?.trim() || null,
+    organization: input.organization?.trim() || null,
+    ...(removeToken ? { token: '' } : token ? { token } : {}),
+  });
 
   const submit = async (removeToken = false) => {
     setSaving(true);
     try {
-      const saved = await save({
-        ...input,
-        label: input.label.trim() || input.username.trim(),
-        host: input.host.trim(),
-        username: input.username.trim(),
-        email: input.email?.trim() || null,
-        organization: input.organization?.trim() || null,
-        ...(removeToken ? { token: '' } : token ? { token } : {}),
-      });
+      const saved = await save(payload(removeToken));
       setToken('');
       notify.success(t(account ? 'dialogs.accounts.saved' : 'dialogs.accounts.added'), saved.label);
       onSaved(saved);
@@ -316,86 +341,45 @@ function AccountForm({
     }
   };
 
+  // Vérifie le jeton (même avant l'enregistrement) et complète l'utilisateur.
   const verify = async () => {
-    if (!account) return;
     setCheck('checking');
     try {
-      setCheck(await backend.checkAccount(account.id));
+      const result = await backend.checkAccountInput({ ...payload(), token: token || undefined });
+      setCheck(result);
+      if (result.ok) {
+        setInput((i) => ({ ...i, username: i.username.trim() || result.username || '' }));
+      }
     } catch (e) {
       setCheck({
         ok: false,
         username: null,
         name: null,
         avatarUrl: null,
+        email: null,
         error: isEngineError(e) ? e : { code: 'unknown', detail: errorText(e) },
       });
     }
   };
 
+  const changeProvider = (provider: ProviderKind) => {
+    setCheck(null);
+    set({
+      provider,
+      host:
+        !input.host || input.host === PROVIDERS[input.provider].host
+          ? PROVIDERS[provider].host
+          : input.host,
+    });
+  };
+
   return (
     <div className="account-form">
-      <Field label={t('dialogs.accounts.provider')}>
-        <div className="provider-grid">
-          {(Object.keys(PROVIDERS) as ProviderKind[]).map((p) => (
-            <button
-              key={p}
-              type="button"
-              className={`provider-option${input.provider === p ? ' selected' : ''}`}
-              onClick={() =>
-                set({
-                  provider: p,
-                  host:
-                    !input.host || input.host === PROVIDERS[input.provider].host
-                      ? PROVIDERS[p].host
-                      : input.host,
-                })
-              }
-            >
-              <ProviderMark provider={p} size={20} />
-              {providerName(p)}
-            </button>
-          ))}
-        </div>
-      </Field>
       <div className="form-grid">
-        <Field label={t('dialogs.accounts.label')} help={t('dialogs.accounts.labelHelp')}>
-          <input
-            className="input"
-            value={input.label}
-            onChange={(e) => set({ label: e.target.value })}
-            placeholder={input.username || t('dialogs.accounts.labelPlaceholder')}
-          />
+        <Field label={t('dialogs.accounts.provider')}>
+          <ProviderSelect value={input.provider} onChange={changeProvider} />
         </Field>
-        <Field
-          label={t('dialogs.accounts.host')}
-          help={input.provider === 'github' ? t('dialogs.accounts.hostHelp') : undefined}
-        >
-          <input
-            className="input mono"
-            value={input.host}
-            onChange={(e) => set({ host: e.target.value })}
-            placeholder={t('dialogs.accounts.hostPlaceholder')}
-            spellCheck={false}
-          />
-        </Field>
-        <Field label={t('dialogs.accounts.username')}>
-          <input
-            className="input"
-            value={input.username}
-            onChange={(e) => set({ username: e.target.value })}
-            spellCheck={false}
-          />
-        </Field>
-        <Field label={t('dialogs.accounts.email')} help={t('dialogs.accounts.emailHelp')}>
-          <input
-            className="input"
-            type="email"
-            value={input.email ?? ''}
-            onChange={(e) => set({ email: e.target.value })}
-            spellCheck={false}
-          />
-        </Field>
-        {input.provider === 'azure' && (
+        {input.provider === 'azure' ? (
           <Field
             label={t('dialogs.accounts.organization')}
             help={t('dialogs.accounts.organizationHelp')}
@@ -404,45 +388,25 @@ function AccountForm({
               className="input mono"
               value={input.organization ?? ''}
               onChange={(e) => set({ organization: e.target.value })}
+              placeholder="contoso"
               spellCheck={false}
             />
           </Field>
+        ) : selfHosted ? (
+          <Field label={t('dialogs.accounts.server')} help={t('dialogs.accounts.serverHelp')}>
+            <input
+              className="input mono"
+              value={input.host}
+              onChange={(e) => set({ host: e.target.value })}
+              placeholder={t('dialogs.accounts.hostPlaceholder')}
+              spellCheck={false}
+            />
+          </Field>
+        ) : (
+          <span />
         )}
-        <Field label={t('dialogs.accounts.sshKey')} help={t('dialogs.accounts.sshKeyHelp')}>
-          <select
-            className="select"
-            value={input.sshKeyPath ?? ''}
-            onChange={(e) => set({ sshKeyPath: e.target.value || null })}
-          >
-            <option value="">{t('dialogs.accounts.sshKeyAuto')}</option>
-            {keys.map((k) => (
-              <option key={k.path} value={k.path.replace(/\.pub$/, '')}>
-                {k.path
-                  .split(/[\\/]/)
-                  .pop()
-                  ?.replace(/\.pub$/, '')}{' '}
-                — {k.comment || k.kind}
-              </option>
-            ))}
-          </select>
-        </Field>
       </div>
-      {account && (
-        <Setting
-          title={t('dialogs.accounts.default', { host: account.host })}
-          desc={t('dialogs.accounts.defaultDesc')}
-        >
-          <Switch
-            label={t('dialogs.accounts.default', { host: account.host })}
-            on={account.isDefault}
-            onChange={(on) =>
-              void attempt(t('dialogs.accounts.saveFailed'), () =>
-                useAccounts.getState().setDefault(account.id, on),
-              )
-            }
-          />
-        </Setting>
-      )}
+
       <Field
         label={t('dialogs.accounts.token')}
         help={
@@ -461,7 +425,11 @@ function AccountForm({
             className="input mono"
             type="password"
             value={token}
-            onChange={(e) => setToken(e.target.value)}
+            onChange={(e) => {
+              setToken(e.target.value);
+              setCheck(null);
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && canVerify && void verify()}
             placeholder={t(
               account?.hasToken
                 ? 'dialogs.accounts.tokenSaved'
@@ -469,11 +437,24 @@ function AccountForm({
             )}
             autoComplete="off"
             spellCheck={false}
+            autoFocus={!account}
           />
+          {input.provider !== 'generic' && input.provider !== 'bitbucket' && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void verify()}
+              disabled={!canVerify || check === 'checking'}
+              title={t('dialogs.accounts.verifyHint')}
+            >
+              {check === 'checking' ? <Spinner size={13} /> : <ShieldCheck size={15} />}
+              {t('dialogs.accounts.verify')}
+            </button>
+          )}
           {account?.hasToken && (
             <button
               type="button"
-              className="btn ghost"
+              className="icon-btn"
               disabled={saving}
               onClick={() =>
                 confirm({
@@ -488,26 +469,21 @@ function AccountForm({
               }
               title={t('dialogs.accounts.removeTokenTitle')}
             >
-              <Trash2 size={14} />
-              {t('dialogs.accounts.removeToken')}
+              <Trash2 size={15} />
             </button>
           )}
         </div>
       </Field>
 
       <AnimatePresence>
-        {check && (
+        {check && check !== 'checking' && (
           <motion.div
-            className={`check-result${check !== 'checking' && !check.ok ? ' error' : ''}`}
+            className={`check-result${!check.ok ? ' error' : ''}`}
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
           >
-            {check === 'checking' ? (
-              <>
-                <Spinner size={14} /> {t('dialogs.accounts.checking')}
-              </>
-            ) : check.ok ? (
+            {check.ok ? (
               <>
                 <Avatar
                   name={check.name ?? check.username ?? '?'}
@@ -535,6 +511,123 @@ function AccountForm({
         )}
       </AnimatePresence>
 
+      <div className="form-grid">
+        <Field label={t('dialogs.accounts.username')} help={t('dialogs.accounts.usernameHelp')}>
+          <input
+            className="input"
+            value={input.username}
+            onChange={(e) => set({ username: e.target.value })}
+            spellCheck={false}
+          />
+        </Field>
+        <Field label={t('dialogs.accounts.label')} help={t('dialogs.accounts.labelHelp')}>
+          <input
+            className="input"
+            value={input.label}
+            onChange={(e) => set({ label: e.target.value })}
+            placeholder={input.username || t('dialogs.accounts.labelPlaceholder')}
+          />
+        </Field>
+      </div>
+
+      {account && (
+        <Setting
+          title={t('dialogs.accounts.default', { host: account.host })}
+          desc={t('dialogs.accounts.defaultDesc')}
+        >
+          <Switch
+            label={t('dialogs.accounts.default', { host: account.host })}
+            on={account.isDefault}
+            onChange={(on) =>
+              void attempt(t('dialogs.accounts.saveFailed'), () =>
+                useAccounts.getState().setDefault(account.id, on),
+              )
+            }
+          />
+        </Setting>
+      )}
+
+      <button
+        type="button"
+        className={`advanced-toggle${advanced ? ' open' : ''}`}
+        aria-expanded={advanced}
+        onClick={() => setAdvanced(!advanced)}
+      >
+        <ChevronRight size={14} />
+        {t('dialogs.accounts.advanced')}
+      </button>
+      <AnimatePresence initial={false}>
+        {advanced && (
+          <motion.div
+            className="advanced-body"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.18 }}
+          >
+            <div className="form-grid">
+              {!selfHosted && (
+                <Field
+                  label={t('dialogs.accounts.server')}
+                  help={t('dialogs.accounts.selfHostedHelp', {
+                    provider: providerName(input.provider),
+                  })}
+                >
+                  <input
+                    className="input mono"
+                    value={input.host === PROVIDERS[input.provider].host ? '' : input.host}
+                    onChange={(e) =>
+                      set({
+                        host: e.target.value.trim()
+                          ? e.target.value
+                          : PROVIDERS[input.provider].host,
+                      })
+                    }
+                    placeholder={PROVIDERS[input.provider].host}
+                    spellCheck={false}
+                  />
+                </Field>
+              )}
+              <Field
+                label={t('dialogs.accounts.email')}
+                help={
+                  globalIdentity?.email
+                    ? t('dialogs.accounts.emailGlobal', { email: globalIdentity.email })
+                    : t('dialogs.accounts.emailHelp')
+                }
+              >
+                <input
+                  className="input"
+                  type="email"
+                  value={input.email ?? ''}
+                  onChange={(e) => set({ email: e.target.value })}
+                  placeholder={globalIdentity?.email ?? ''}
+                  spellCheck={false}
+                />
+              </Field>
+              <Field label={t('dialogs.accounts.sshKey')} help={t('dialogs.accounts.sshKeyHelp')}>
+                <select
+                  className="select"
+                  value={input.sshKeyPath ?? ''}
+                  onChange={(e) => set({ sshKeyPath: e.target.value || null })}
+                >
+                  <option value="">{t('dialogs.accounts.sshKeyAuto')}</option>
+                  {keys.map((k) => (
+                    <option key={k.path} value={k.path.replace(/\.pub$/, '')}>
+                      {k.path
+                        .split(/[\\/]/)
+                        .pop()
+                        ?.replace(/\.pub$/, '')}{' '}
+                      — {k.comment || k.kind}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="form-actions">
         {account && (
           <button type="button" className="btn ghost danger-text" onClick={() => onDelete(account)}>
@@ -543,17 +636,6 @@ function AccountForm({
           </button>
         )}
         <span className="grow" />
-        {account && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => void verify()}
-            disabled={check === 'checking'}
-          >
-            <ShieldCheck size={15} />
-            {t('dialogs.accounts.verify')}
-          </button>
-        )}
         <button
           type="button"
           className="btn primary"
@@ -565,6 +647,35 @@ function AccountForm({
         </button>
       </div>
     </div>
+  );
+}
+
+/** Choix de l'hébergeur : liste déroulante avec les logos. */
+function ProviderSelect({
+  value,
+  onChange,
+}: {
+  value: ProviderKind;
+  onChange: (provider: ProviderKind) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="select provider-select"
+      onClick={(e) =>
+        openMenuBelow(
+          e.currentTarget,
+          (Object.keys(PROVIDERS) as ProviderKind[]).map((p) => ({
+            label: providerName(p),
+            icon: <ProviderMark provider={p} size={16} />,
+            onClick: () => onChange(p),
+          })),
+        )
+      }
+    >
+      <ProviderMark provider={value} size={18} />
+      <span className="grow">{providerName(value)}</span>
+    </button>
   );
 }
 

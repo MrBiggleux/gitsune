@@ -353,6 +353,8 @@ export interface AccountCheck {
   username: string | null;
   name: string | null;
   avatarUrl: string | null;
+  /** Adresse publique du compte (préremplit l'adresse des commits). */
+  email: string | null;
   error: AppError | null;
 }
 
@@ -523,6 +525,8 @@ export interface RepoStatsOptions {
   since: UnixTime | null;
   /** Toutes les branches (locales, distantes, tags) plutôt que la branche courante. */
   allBranches: boolean;
+  /** Branche analysée (nom court, locale ou distante) ; `null` : HEAD. Ignorée avec `allBranches`. */
+  branch?: string | null;
 }
 
 export interface AuthorStats {
@@ -571,5 +575,47 @@ export interface RepoStats {
   punchCard: number[][];
   files: FileStats[];
   extensions: ExtensionStats[];
+  elapsedMs: number;
+}
+
+/* Statistiques par branche */
+
+export interface BranchStatsOptions {
+  /** Début de la période ; `null` : tout l'historique. */
+  since: UnixTime | null;
+  /** Ajoute les branches distantes sans branche locale du même nom. */
+  remotes: boolean;
+}
+
+export interface BranchStats {
+  /** Nom court (`develop`, `origin/feature/x`). */
+  name: string;
+  kind: RefKind;
+  current: boolean;
+  /** Branche de référence de la comparaison. */
+  isBase: boolean;
+  /** Dernier commit, sa date (auteur) et son auteur. */
+  commit: string;
+  last: UnixTime;
+  authorName: string;
+  authorEmail: string;
+  /** Commits absents de la base / commits de la base absents de la branche. */
+  ahead: number;
+  behind: number;
+  /** Commits propres à la branche dans la période (la base : tous ses commits). */
+  commits: number;
+  /** Auteurs distincts de ces commits. */
+  authors: number;
+  /** Ces commits par semaine, de la plus ancienne à la plus récente. */
+  weeks: number[];
+}
+
+export interface BranchStatsReport {
+  /** Branche de référence (cible de `origin/HEAD`, sinon main, master, develop…). */
+  base: string | null;
+  /** Par date du dernier commit, la plus récente d'abord. */
+  branches: BranchStats[];
+  /** Des branches ou des commits n'ont pas été comptés (limites atteintes). */
+  truncated: boolean;
   elapsedMs: number;
 }

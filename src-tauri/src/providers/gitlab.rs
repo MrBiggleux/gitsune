@@ -40,6 +40,7 @@ pub async fn check(
         username: text(&user["username"]),
         name: text(&user["name"]),
         avatar_url: text(&user["avatar_url"]),
+        email: text(&user["public_email"]).or_else(|| text(&user["email"])),
         error: None,
     })
 }

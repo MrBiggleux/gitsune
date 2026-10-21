@@ -10,6 +10,7 @@ import {
   Group,
   House,
   Plus,
+  RefreshCw,
   Search,
   Settings,
   Ungroup,
@@ -21,7 +22,9 @@ import { openRepoFolder } from '../lib/open';
 import { repoName } from '../store/recent';
 import { t, useT } from '../i18n';
 import type { RepoInfo } from '../lib/types';
-import { useTabInfo, useTabMonitor } from '../store/tabStatus';
+import { useTabInfo, useTabMonitor, useTabStatus } from '../store/tabStatus';
+import { useRepos } from '../store/repos';
+import { relativeTime } from '../lib/format';
 import { TAB_GROUP_COLORS, dropGroup, type TabGroup, type TabGroupColor } from '../store/tabGroups';
 import { useTabs, type RepoTab } from '../store/tabs';
 import { useUi } from '../store/ui';
@@ -265,6 +268,18 @@ function RepoTabButton({
 }) {
   const t = useT();
   const info = useTabInfo(tab.path, active);
+  const fetching = useTabStatus((s) => !!s.fetching[tab.path]);
+  const fetchedAt = useTabStatus((s) => s.fetchedAt[tab.path]);
+  const repoFetchedAt = useRepos((s) => s.repos[tab.path]?.lastFetch);
+  const lastFetch = Math.max(fetchedAt ?? 0, repoFetchedAt ?? 0);
+  const tabTitle = [
+    tab.path,
+    fetching
+      ? t('app.tabs.fetching')
+      : lastFetch > 0 && t('app.tabs.lastFetch', { time: relativeTime(lastFetch / 1000) }),
+  ]
+    .filter(Boolean)
+    .join('\n');
   const branch = info?.head.branch ?? (info?.head.commit ? info.head.commit.slice(0, 7) : null);
   const busy = info && info.state !== 'clean';
   return (
@@ -286,7 +301,7 @@ function RepoTabButton({
       onClick={onClick}
       onAuxClick={(e) => e.button === 1 && onClose()}
       onContextMenu={onMenu}
-      title={tab.path}
+      title={tabTitle}
     >
       <span className="tab-title">{repoName(tab.path)}</span>
       {branch && (
@@ -294,6 +309,9 @@ function RepoTabButton({
           <GitBranch size={11} />
           {branch}
         </span>
+      )}
+      {fetching && (
+        <RefreshCw size={11} className="tab-fetching" aria-label={t('app.tabs.fetching')} />
       )}
       <TabSync info={info} />
       <button

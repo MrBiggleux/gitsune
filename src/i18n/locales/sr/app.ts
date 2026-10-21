@@ -31,6 +31,8 @@ export const app: Messages['app'] = {
       few: '{count} fajla u konfliktu',
       other: '{count} fajlova u konfliktu',
     },
+    fetching: 'Fetch u toku…',
+    lastFetch: 'Poslednji fetch: {time}',
     closeTab: 'Zatvori karticu',
     close: 'Zatvori',
     closeOthers: 'Zatvori ostale kartice',

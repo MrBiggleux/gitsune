@@ -35,6 +35,8 @@ import type {
   RepoInfo,
   RepoStats,
   RepoStatsOptions,
+  BranchStatsOptions,
+  BranchStatsReport,
   RepoSummary,
   ResetMode,
   SshKey,
@@ -196,6 +198,8 @@ export interface Backend {
   /** Compte par défaut de son hôte (les autres comptes de cet hôte ne le sont plus). */
   setDefaultAccount(id: string, isDefault: boolean): Promise<void>;
   checkAccount(id: string): Promise<AccountCheck>;
+  /** Vérifie un compte avant de l'enregistrer (jeton saisi, sinon celui du trousseau). */
+  checkAccountInput(input: AccountInput): Promise<AccountCheck>;
   remoteRepos(accountId: string): Promise<RemoteRepo[]>;
   /** `filter` : ouvertes par défaut. */
   pullRequests(path: string, accountId?: string, filter?: PrFilter): Promise<PullRequestList>;
@@ -218,6 +222,8 @@ export interface Backend {
   activity(paths: string[], emails: string[], days: number): Promise<ActivityStats>;
   /** Statistiques d'un dépôt : auteurs, activité, fichiers les plus modifiés… */
   repoStats(path: string, options: RepoStatsOptions): Promise<RepoStats>;
+  /** Branches comparées à la branche de référence (avance, retard, activité propre). */
+  branchStats(path: string, options: BranchStatsOptions): Promise<BranchStatsReport>;
   /** Identité de la configuration globale (et système). */
   globalIdentity(): Promise<Identity>;
   /** Écrit l'identité globale (`~/.gitconfig`) ; valeur vide : clé retirée. */

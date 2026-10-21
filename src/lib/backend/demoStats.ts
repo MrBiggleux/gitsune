@@ -1,4 +1,11 @@
-import type { AuthorStats, RepoStats, RepoStatsOptions } from '../types';
+import type {
+  AuthorStats,
+  BranchStats,
+  BranchStatsOptions,
+  BranchStatsReport,
+  RepoStats,
+  RepoStatsOptions,
+} from '../types';
 import { hashString, makeRng, type DemoCommit, type DemoRepo } from './demoData';
 
 const DAY = 86_400;
@@ -15,17 +22,32 @@ interface Entry {
   files: { path: string; additions: number; deletions: number }[];
 }
 
-/** Commits atteignables depuis HEAD (ou toutes les branches), hors remises. */
-function reachable(repo: DemoRepo, all: boolean): DemoCommit[] {
+/** Commit d'une branche locale, sinon distante (nom court). */
+const branchTip = (repo: DemoRepo, name: string) =>
+  repo.branches.get(name) ?? repo.remoteBranches.get(name);
+
+/** Commits atteignables depuis HEAD, une branche ou toutes les branches, hors remises. */
+function reachable(repo: DemoRepo, all: boolean, branch?: string | null): DemoCommit[] {
+  if (!all && branch && !branchTip(repo, branch)) {
+    throw { code: 'refNotFound', subject: branch };
+  }
   const starts = all
     ? [
         ...repo.branches.values(),
         ...repo.remoteBranches.values(),
         ...[...repo.tags.values()].map((t) => t.target),
       ]
-    : [repo.head.branch ? repo.branches.get(repo.head.branch) : repo.head.commit].filter(
-        (c): c is string => !!c,
-      );
+    : [
+        branch
+          ? branchTip(repo, branch)
+          : repo.head.branch
+            ? repo.branches.get(repo.head.branch)
+            : repo.head.commit,
+      ].filter((c): c is string => !!c);
+  return walk(repo, starts);
+}
+
+function walk(repo: DemoRepo, starts: string[]): DemoCommit[] {
   const seen = new Set<string>();
   const stack = [...starts];
   const out: DemoCommit[] = [];
@@ -94,7 +116,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 /** Statistiques simulées d'un dépôt de démonstration (même forme que le moteur Rust). */
 export function demoStats(repo: DemoRepo, options: RepoStatsOptions): RepoStats {
   const started = performance.now();
-  const recent: Entry[] = reachable(repo, options.allBranches).map((c) => ({
+  const recent: Entry[] = reachable(repo, options.allBranches, options.branch).map((c) => ({
     id: c.id,
     name: c.author.name,
     email: c.author.email,
@@ -195,6 +217,74 @@ export function demoStats(repo: DemoRepo, options: RepoStatsOptions): RepoStats 
       .map(([extension, s]) => ({ extension, ...s }))
       .sort((a, b) => b.additions + b.deletions - (a.additions + a.deletions))
       .slice(0, 8),
+    elapsedMs: Math.round(performance.now() - started),
+  };
+}
+
+const WEEK = 7 * DAY;
+
+/** Branches comparées à la branche de référence (même logique que le moteur Rust). */
+export function demoBranchStats(repo: DemoRepo, options: BranchStatsOptions): BranchStatsReport {
+  const started = performance.now();
+  const baseName =
+    ['main', 'master', 'develop', 'trunk'].find((n) => repo.branches.has(n)) ?? repo.head.branch;
+  const baseTip = baseName ? repo.branches.get(baseName) : undefined;
+  if (!baseName || !baseTip) return { base: null, branches: [], truncated: false, elapsedMs: 0 };
+  const baseCommits = walk(repo, [baseTip]);
+  const baseSet = new Set(baseCommits.map((c) => c.id));
+
+  const refs: { name: string; kind: 'local' | 'remote'; tip: string }[] = [
+    ...[...repo.branches].map(([name, tip]) => ({ name, kind: 'local' as const, tip })),
+  ];
+  if (options.remotes) {
+    for (const [name, tip] of repo.remoteBranches) {
+      const short = name.slice(name.indexOf('/') + 1);
+      if (!name.endsWith('/HEAD') && !repo.branches.has(short)) {
+        refs.push({ name, kind: 'remote', tip });
+      }
+    }
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const weekCount =
+    options.since === null
+      ? 26
+      : Math.min(53, Math.max(1, Math.ceil((now - options.since) / WEEK)));
+  const windowStart = now - weekCount * WEEK;
+  const inPeriod = (c: DemoCommit) => options.since === null || c.author.time >= options.since;
+
+  const branches: BranchStats[] = refs.map(({ name, kind, tip }) => {
+    const commits = walk(repo, [tip]);
+    const set = new Set(commits.map((c) => c.id));
+    const isBase = kind === 'local' && name === baseName;
+    const own = (isBase ? commits : commits.filter((c) => !baseSet.has(c.id))).filter(inPeriod);
+    const weeks = Array<number>(weekCount).fill(0);
+    for (const c of own) {
+      if (c.author.time < windowStart || c.author.time > now) continue;
+      weeks[Math.min(weekCount - 1, Math.floor((c.author.time - windowStart) / WEEK))]++;
+    }
+    const last = repo.commits.get(tip)!;
+    return {
+      name,
+      kind,
+      current: kind === 'local' && repo.head.branch === name,
+      isBase,
+      commit: tip,
+      last: last.author.time,
+      authorName: last.author.name,
+      authorEmail: last.author.email.toLowerCase(),
+      ahead: commits.filter((c) => !baseSet.has(c.id)).length,
+      behind: baseCommits.filter((c) => !set.has(c.id)).length,
+      commits: own.length,
+      authors: new Set(own.map((c) => c.author.email.toLowerCase())).size,
+      weeks,
+    };
+  });
+  branches.sort((a, b) => b.last - a.last || a.name.localeCompare(b.name));
+  return {
+    base: baseName,
+    branches,
+    truncated: false,
     elapsedMs: Math.round(performance.now() - started),
   };
 }

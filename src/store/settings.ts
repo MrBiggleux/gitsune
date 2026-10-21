@@ -37,6 +37,8 @@ export interface SettingsState {
   pullRebase: boolean;
   /** Récupérer les remotes à l'ouverture d'un dépôt et toutes les N minutes (0 : jamais). */
   autoFetchMinutes: number;
+  /** Fetch automatique aussi pour les onglets en arrière-plan (badges « à tirer »). */
+  backgroundFetch: boolean;
   showStashesInGraph: boolean;
   /** Dates relatives (« il y a 3 h ») ou absolues. */
   relativeDates: boolean;
@@ -89,6 +91,7 @@ export const useSettings = create<SettingsState>()(
       animations: true,
       pullRebase: false,
       autoFetchMinutes: 10,
+      backgroundFetch: true,
       showStashesInGraph: true,
       relativeDates: true,
       cloneDir: '',

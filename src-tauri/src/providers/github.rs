@@ -54,6 +54,7 @@ pub async fn check(
         username: text(&user["login"]),
         name: text(&user["name"]),
         avatar_url: text(&user["avatar_url"]),
+        email: text(&user["email"]),
         error: None,
     })
 }

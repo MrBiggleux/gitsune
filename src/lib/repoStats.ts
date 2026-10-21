@@ -1,5 +1,12 @@
 import type { DayCount, UnixTime } from './types';
 
+/** Portée des statistiques : branche courante, toutes les branches, ou une branche précise. */
+export type Scope = 'head' | 'all' | `branch:${string}`;
+
+/** Branche visée par une portée (`null` : courante ou toutes). */
+export const scopeBranch = (scope: Scope) =>
+  scope.startsWith('branch:') ? scope.slice('branch:'.length) : null;
+
 /** Périodes proposées par la vue des statistiques. */
 export type StatsPeriod = 'month' | 'quarter' | 'year' | 'all';
 

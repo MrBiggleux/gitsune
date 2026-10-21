@@ -74,9 +74,10 @@ pub async fn check(
     let email = text(&user["properties"]["Account"]["$value"]);
     Ok(AccountCheck {
         ok: true,
-        username: email.or_else(|| text(&user["providerDisplayName"])),
+        username: email.clone().or_else(|| text(&user["providerDisplayName"])),
         name: text(&user["providerDisplayName"]),
         avatar_url: None,
+        email,
         error: None,
     })
 }

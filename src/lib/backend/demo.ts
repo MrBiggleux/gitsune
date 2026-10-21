@@ -60,7 +60,7 @@ import {
   type DemoRepo,
   type WorkFile,
 } from './demoData';
-import { demoStats } from './demoStats';
+import { demoBranchStats, demoStats } from './demoStats';
 
 /** Réglages de la simulation (les tests mettent les latences à zéro). */
 export const demoTuning = { latency: 1 };
@@ -1530,22 +1530,36 @@ export const demoBackend: Backend = {
     );
   },
   async checkAccount(id) {
-    await sleep(600);
     const account = accounts.find((a) => a.id === id) ?? fail('accountNotFound', id);
-    if (!account.hasToken) {
-      return {
-        ok: false,
-        username: null,
-        name: null,
-        avatarUrl: null,
-        error: { code: 'missingToken', subject: account.label },
-      };
+    return this.checkAccountInput({ ...account, token: undefined });
+  },
+  async checkAccountInput(input) {
+    await sleep(600);
+    const existing = input.id ? accounts.find((a) => a.id === input.id) : undefined;
+    const token = input.token?.trim();
+    const failed = (error: AppError) => ({
+      ok: false,
+      username: null,
+      name: null,
+      avatarUrl: null,
+      email: null,
+      error,
+    });
+    if (!token && !existing?.hasToken) {
+      return failed({ code: 'missingToken', subject: input.label || input.username });
     }
+    // Démo : un jeton saisi trop court est refusé, comme le ferait l'hébergeur.
+    if (token && token.length < 8) return failed({ code: 'authFailed', subject: input.host });
+    if (input.provider === 'azure' && !input.organization?.trim()) {
+      return failed({ code: 'azureOrganizationRequired' });
+    }
+    const username = existing?.username ?? (input.username.trim() || 'MrBiggleux');
     return {
       ok: true,
-      username: account.username,
-      name: account.label,
+      username,
+      name: existing?.label ?? 'MrBiggleux',
       avatarUrl: null,
+      email: existing?.email ?? ME.email,
       error: null,
     };
   },
@@ -1703,6 +1717,10 @@ export const demoBackend: Backend = {
   async repoStats(path, options) {
     await sleep(250 + Math.floor(runtimeRng() * 250));
     return demoStats(repoAt(path), options);
+  },
+  async branchStats(path, options) {
+    await sleep(150 + Math.floor(runtimeRng() * 150));
+    return demoBranchStats(repoAt(path), options);
   },
   async globalIdentity() {
     return { ...globalIdentity };

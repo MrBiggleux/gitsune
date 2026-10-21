@@ -606,6 +606,10 @@ pub struct RepoStatsOptions {
     pub since: Option<i64>,
     /// Toutes les branches (locales, distantes, tags) plutôt que la seule branche courante.
     pub all_branches: bool,
+    /// Branche analysée (nom court ou complet, locale ou distante) ; `None` : HEAD.
+    /// Ignorée avec `all_branches`.
+    #[serde(default)]
+    pub branch: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -666,5 +670,56 @@ pub struct RepoStats {
     /// Lignes modifiées par extension.
     pub extensions: Vec<ExtensionStats>,
     /// Durée du calcul.
+    pub elapsed_ms: u64,
+}
+
+/* ── Statistiques par branche ─────────────────────────────────────────────── */
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchStatsOptions {
+    /// Début de la période (secondes Unix) ; `None` : tout l'historique.
+    pub since: Option<i64>,
+    /// Ajoute les branches distantes sans branche locale du même nom.
+    #[serde(default)]
+    pub remotes: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchStats {
+    /// Nom court (`develop`, `origin/feature/x`).
+    pub name: String,
+    pub kind: RefKind,
+    /// Branche courante (HEAD).
+    pub current: bool,
+    /// Branche de référence de la comparaison.
+    pub is_base: bool,
+    /// Dernier commit, sa date (auteur) et son auteur.
+    pub commit: String,
+    pub last: i64,
+    pub author_name: String,
+    pub author_email: String,
+    /// Commits absents de la base / commits de la base absents de la branche.
+    pub ahead: usize,
+    pub behind: usize,
+    /// Commits propres à la branche (absents de la base) dans la période ; pour la base,
+    /// tous ses commits de la période.
+    pub commits: usize,
+    /// Auteurs distincts de ces commits.
+    pub authors: usize,
+    /// Ces commits par semaine, de la plus ancienne à la plus récente (`weeks` semaines).
+    pub weeks: Vec<u32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchStatsReport {
+    /// Branche de référence (`origin/HEAD`, sinon main, master, develop…), nom court.
+    pub base: Option<String>,
+    /// Par date du dernier commit, la plus récente d'abord.
+    pub branches: Vec<BranchStats>,
+    /// Des branches ou des commits n'ont pas été comptés (limites atteintes).
+    pub truncated: bool,
     pub elapsed_ms: u64,
 }

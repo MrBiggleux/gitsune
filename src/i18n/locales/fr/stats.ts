@@ -13,6 +13,12 @@ export const stats = {
   scope: {
     head: 'Branche courante',
     all: 'Toutes les branches',
+    current: 'courante',
+    title: 'Branche analysée',
+    search: 'Rechercher une branche…',
+    locals: 'Branches locales',
+    remotes: 'Branches distantes',
+    none: 'Aucune branche ne correspond',
   },
   kpi: {
     commits: 'Commits',
@@ -55,6 +61,45 @@ export const stats = {
   files: {
     title: 'Fichiers les plus modifiés',
     commits: { one: '{count} commit', other: '{count} commits' },
+  },
+  branches: {
+    title: 'Branches',
+    subtitle: 'Comparées à la branche de référence ; cliquez sur une branche pour l’analyser',
+    base: 'Référence :',
+    noBase: 'Aucune branche de référence',
+    remotes: 'Distantes',
+    sort: { activity: 'Activité', name: 'Nom', ahead: 'Avance' },
+    branch: 'Branche',
+    last: 'Dernier commit',
+    gap: 'Retard / avance',
+    gapTip: 'Commits de {base} absents de la branche / commits de la branche absents de {base}',
+    commits: 'Commits propres',
+    ownTip:
+      'Commits de la branche absents de la référence, sur la période (la référence : tous ses commits)',
+    activity: 'Par semaine',
+    authors: { one: '{count} auteur', other: '{count} auteurs' },
+    aheadTip: {
+      one: '↑ {count} commit absent de {base}',
+      other: '↑ {count} commits absents de {base}',
+    },
+    behindTip: {
+      one: '↓ {count} commit de {base} à récupérer',
+      other: '↓ {count} commits de {base} à récupérer',
+    },
+    current: 'courante',
+    isBase: 'référence',
+    merged: 'fusionnée',
+    mergedTip: 'Tous ses commits sont dans la branche de référence',
+    stale: 'inactive',
+    staleTip: 'Aucun commit depuis plus de {days} jours',
+    select: 'Statistiques de {name}',
+    showAll: {
+      one: 'Afficher {count} autre branche',
+      other: 'Afficher les {count} autres branches',
+    },
+    showLess: 'Afficher moins',
+    empty: 'Aucune branche.',
+    truncated: 'Limites atteintes : certaines branches ou certains commits ne sont pas comptés.',
   },
   types: {
     title: 'Lignes par type de fichier',

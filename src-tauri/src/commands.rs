@@ -594,6 +594,26 @@ pub async fn check_account(state: State<'_, AppState>, id: String) -> CmdResult<
     Ok(check)
 }
 
+/// Vérifie un compte avant (ou sans) l'enregistrer : jeton saisi, ou celui du trousseau.
+#[tauri::command]
+pub async fn check_account_input(
+    state: State<'_, AppState>,
+    input: AccountInput,
+) -> CmdResult<AccountCheck> {
+    let store = state.accounts.clone();
+    let preview = tauri::async_runtime::spawn_blocking(move || store.preview(&input))
+        .await
+        .map_err(|e| err!(Task).detail(e))?;
+    Ok(match preview {
+        Ok((account, token)) => providers::check_account(&state.http, &account, &token).await,
+        Err(error) => AccountCheck {
+            ok: false,
+            error: Some(error),
+            ..Default::default()
+        },
+    })
+}
+
 #[tauri::command]
 pub async fn remote_repos(
     state: State<'_, AppState>,
@@ -758,6 +778,15 @@ pub async fn activity(
 #[tauri::command]
 pub async fn repo_stats(path: String, options: RepoStatsOptions) -> CmdResult<RepoStats> {
     blocking(move || gitsune_core::repo_stats::repo_stats(&path, &options)).await
+}
+
+/// Branches comparées à la branche de référence (avance, retard, activité propre).
+#[tauri::command]
+pub async fn branch_stats(
+    path: String,
+    options: BranchStatsOptions,
+) -> CmdResult<BranchStatsReport> {
+    blocking(move || gitsune_core::repo_stats::branch_stats(&path, &options)).await
 }
 
 /// Dépôts d'un espace de travail (parcours du disque, hors du fil principal).

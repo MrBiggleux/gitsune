@@ -19,6 +19,8 @@ import {
   buildTimeline,
   calendarWeeks,
   periodSince,
+  scopeBranch,
+  type Scope,
   type StatsPeriod,
 } from '../../lib/repoStats';
 import type { RepoStats } from '../../lib/types';
@@ -29,8 +31,7 @@ import { rise, stagger } from '../home/shared';
 import { StatCard } from '../home/StatsCards';
 import { Avatar, Empty, Segmented, Spinner } from '../ui';
 import { FileIcon } from './FileList';
-
-type Scope = 'head' | 'all';
+import { BranchesCard, ScopePicker } from './RepoStatsBranches';
 
 // Choix gardés d'une ouverture à l'autre (comme la vue des médias).
 let lastPeriod: StatsPeriod = 'year';
@@ -48,8 +49,20 @@ export function RepoStatsView({ path }: { path: string }) {
   const repo = useRepo(path);
   const animations = useAnimations();
   const [period, setPeriod] = useState<StatsPeriod>(lastPeriod);
-  const [scope, setScope] = useState<Scope>(lastScope);
+  const [chosenScope, setScope] = useState<Scope>(lastScope);
+  // Une branche choisie ailleurs (autre dépôt) ou supprimée depuis : branche courante.
+  const scope: Scope = (() => {
+    const branch = scopeBranch(chosenScope);
+    return branch && repo?.refs.length && !repo.refs.some((r) => r.shorthand === branch)
+      ? 'head'
+      : chosenScope;
+  })();
+  const changeScope = (next: Scope) => {
+    lastScope = next;
+    setScope(next);
+  };
   const [reload, setReload] = useState(0);
+  const body = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<{ key: string; stats: RepoStats | null; error?: unknown }>();
   // Le dépôt a changé (commit, fetch…) : on recalcule.
   const head = repo?.info?.head.commit ?? '';
@@ -58,10 +71,16 @@ export function RepoStatsView({ path }: { path: string }) {
 
   useEffect(() => {
     let alive = true;
-    backend.repoStats(path, { since: periodSince(period), allBranches: scope === 'all' }).then(
-      (stats) => alive && setResult({ key, stats }),
-      (error: unknown) => alive && setResult({ key, stats: null, error }),
-    );
+    backend
+      .repoStats(path, {
+        since: periodSince(period),
+        allBranches: scope === 'all',
+        branch: scopeBranch(scope),
+      })
+      .then(
+        (stats) => alive && setResult({ key, stats }),
+        (error: unknown) => alive && setResult({ key, stats: null, error }),
+      );
     return () => {
       alive = false;
     };
@@ -108,17 +127,7 @@ export function RepoStatsView({ path }: { path: string }) {
             label: t(`stats.periods.${value}`),
           }))}
         />
-        <Segmented<Scope>
-          value={scope}
-          onChange={(v) => {
-            lastScope = v;
-            setScope(v);
-          }}
-          options={(['head', 'all'] as const).map((value) => ({
-            value,
-            label: t(`stats.scope.${value}`),
-          }))}
-        />
+        <ScopePicker path={path} scope={scope} onChange={changeScope} />
         <button
           type="button"
           className="icon-btn"
@@ -145,6 +154,7 @@ export function RepoStatsView({ path }: { path: string }) {
         <motion.div
           // Nouvelle animation d'entrée à chaque changement de période ou de portée.
           key={`${period}|${scope}`}
+          ref={body}
           className="rs-body"
           variants={stagger}
           initial={animations ? 'hidden' : false}
@@ -160,6 +170,21 @@ export function RepoStatsView({ path }: { path: string }) {
             </Card>
             <Card className="wide" title={t('stats.authors.title')}>
               <Authors stats={stats} />
+            </Card>
+            <Card
+              className="wide"
+              title={t('stats.branches.title')}
+              sub={t('stats.branches.subtitle')}
+            >
+              <BranchesCard
+                path={path}
+                since={periodSince(period)}
+                scope={scope}
+                onScope={(next) => {
+                  changeScope(next);
+                  body.current?.scrollTo({ top: 0, behavior: animations ? 'smooth' : 'auto' });
+                }}
+              />
             </Card>
             <Card title={t('stats.punch.title')} sub={t('stats.punch.subtitle')}>
               <PunchCard stats={stats} />

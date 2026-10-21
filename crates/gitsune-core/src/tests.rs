@@ -1006,9 +1006,56 @@ fn statistiques_d_un_depot() {
         &RepoStatsOptions {
             since: Some(1_710_000_000),
             all_branches: true,
+            branch: None,
         },
     )
     .unwrap();
     assert_eq!(recent.commits, 2);
     assert_eq!(recent.authors.len(), 1);
+}
+
+#[test]
+fn statistiques_par_branche() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "premier");
+    let base = r.info().head.branch.unwrap();
+    ops::create_branch(r.p(), "feature/x", &base, true).unwrap();
+    r.commit("b.txt", "b\n", "travail 1");
+    r.commit("b.txt", "b2\n", "travail 2");
+    ops::checkout(r.p(), &base).unwrap();
+    ops::create_branch(r.p(), "fusionnee", &base, false).unwrap();
+    r.commit("a.txt", "a2\n", "sur la base");
+
+    let report = repo_stats::branch_stats(r.p(), &BranchStatsOptions::default()).unwrap();
+    assert_eq!(report.base.as_deref(), Some(base.as_str()));
+    assert_eq!(report.branches.len(), 3);
+    let find = |name: &str| report.branches.iter().find(|b| b.name == name).unwrap();
+    let feature = find("feature/x");
+    assert_eq!((feature.ahead, feature.behind), (2, 1));
+    assert_eq!((feature.commits, feature.authors), (2, 1));
+    assert_eq!(feature.weeks.iter().sum::<u32>(), 2);
+    let merged = find("fusionnee");
+    assert_eq!((merged.ahead, merged.behind, merged.commits), (0, 1, 0));
+    let main = find(&base);
+    assert!(main.is_base && main.current);
+    assert_eq!(main.commits, 2);
+
+    // Portée : une branche précise plutôt que HEAD.
+    let stats = repo_stats::repo_stats(
+        r.p(),
+        &RepoStatsOptions {
+            branch: Some("feature/x".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(stats.commits, 3);
+    assert!(repo_stats::repo_stats(
+        r.p(),
+        &RepoStatsOptions {
+            branch: Some("absente".into()),
+            ..Default::default()
+        },
+    )
+    .is_err());
 }

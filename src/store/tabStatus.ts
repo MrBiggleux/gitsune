@@ -12,11 +12,17 @@ import { useSettings } from './settings';
  */
 interface TabStatusState {
   infos: Record<string, RepoInfo>;
+  /** Dépôts dont le fetch d'arrière-plan est en cours. */
+  fetching: Record<string, boolean>;
+  /** Dernier fetch d'arrière-plan réussi (ms). */
+  fetchedAt: Record<string, number>;
   set: (path: string, info: RepoInfo) => void;
 }
 
 export const useTabStatus = create<TabStatusState>()((set) => ({
   infos: {},
+  fetching: {},
+  fetchedAt: {},
   set: (path, info) => set((s) => ({ infos: { ...s.infos, [path]: info } })),
 }));
 
@@ -43,15 +49,29 @@ async function refresh(path: string) {
 /** Fetch silencieux d'un dépôt d'arrière-plan, au rythme du fetch automatique. */
 async function fetchQuietly(path: string, minutes: number) {
   const info = useTabStatus.getState().infos[path];
-  if (!minutes || !info?.remotes.length) return;
+  if (!minutes || !useSettings.getState().backgroundFetch || !info?.remotes.length) return;
   const loadedAt = useRepos.getState().repos[path]?.lastFetch ?? 0;
   if (Date.now() - Math.max(lastFetch.get(path) ?? 0, loadedAt) < minutes * 60_000 - 5000) return;
   lastFetch.set(path, Date.now());
   const origin = info.remotes.find((r) => r.name === 'origin') ?? info.remotes[0];
-  await backend
-    .fetch(path, { prune: true, accountId: accountFor(path, origin) }, `auto-bg-${Date.now()}`)
-    .then(() => refresh(path))
-    .catch(() => undefined);
+  const mark = (fetching: boolean, done = false) =>
+    useTabStatus.setState((s) => ({
+      fetching: { ...s.fetching, [path]: fetching },
+      fetchedAt: done ? { ...s.fetchedAt, [path]: Date.now() } : s.fetchedAt,
+    }));
+  mark(true);
+  try {
+    await backend.fetch(
+      path,
+      { prune: true, accountId: accountFor(path, origin) },
+      `auto-bg-${Date.now()}`,
+    );
+    mark(false, true);
+    await refresh(path);
+  } catch {
+    // Hors ligne, jeton refusé… : on réessaiera au prochain tour.
+    mark(false);
+  }
 }
 
 /**
@@ -59,7 +79,7 @@ async function fetchQuietly(path: string, minutes: number) {
  * traités l'un après l'autre pour ne pas saturer le réseau ni le disque.
  */
 export function useTabMonitor(paths: string[], activePath: string | null) {
-  const minutes = useSettings((s) => s.autoFetchMinutes);
+  const minutes = useSettings((s) => (s.backgroundFetch ? s.autoFetchMinutes : 0));
   const key = paths.join('\n');
   useEffect(() => {
     let alive = true;

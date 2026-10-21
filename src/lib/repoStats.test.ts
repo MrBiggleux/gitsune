@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCalendar, buildTimeline, dayKey, periodSince } from './repoStats';
+import { buildCalendar, buildTimeline, dayKey, periodSince, scopeBranch } from './repoStats';
 
 // Mercredi 21 octobre 2026, 15 h (heure locale).
 const NOW = new Date(2026, 9, 21, 15);
@@ -59,5 +59,14 @@ describe('buildTimeline', () => {
     expect(unit).toBe('month');
     expect(dayKey(buckets[0].start)).toBe('2023-01-01');
     expect(buckets.at(-1)?.count).toBe(6);
+  });
+});
+
+describe('scopeBranch', () => {
+  it('extrait la branche d’une portée', () => {
+    expect(scopeBranch('branch:feature/x')).toBe('feature/x');
+    expect(scopeBranch('branch:origin/main')).toBe('origin/main');
+    expect(scopeBranch('head')).toBeNull();
+    expect(scopeBranch('all')).toBeNull();
   });
 });

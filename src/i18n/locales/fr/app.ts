@@ -14,6 +14,8 @@ export const app = {
     ahead: { one: '{count} commit à pousser (push)', other: '{count} commits à pousser (push)' },
     changes: { one: '{count} fichier modifié', other: '{count} fichiers modifiés' },
     conflicts: { one: '{count} fichier en conflit', other: '{count} fichiers en conflit' },
+    fetching: 'Fetch en cours…',
+    lastFetch: 'Dernier fetch : {time}',
     closeTab: 'Fermer l’onglet',
     close: 'Fermer',
     closeOthers: 'Fermer les autres onglets',

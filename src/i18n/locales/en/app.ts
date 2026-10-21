@@ -15,6 +15,8 @@ export const app: Messages['app'] = {
     ahead: { one: '{count} commit to push', other: '{count} commits to push' },
     changes: { one: '{count} changed file', other: '{count} changed files' },
     conflicts: { one: '{count} conflicted file', other: '{count} conflicted files' },
+    fetching: 'Fetching…',
+    lastFetch: 'Last fetch: {time}',
     closeTab: 'Close tab',
     close: 'Close',
     closeOthers: 'Close other tabs',

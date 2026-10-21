@@ -182,6 +182,8 @@ export function Modal({
       // Seule la fenêtre du dessus (confirmation empilée) réagit ; un élément qui gère
       // lui-même Échap (liste déroulante ouverte) passe en premier.
       if (openModals.at(-1) !== token) return;
+      // Un menu ouvert (liste déroulante, menu contextuel) se ferme seul d'abord.
+      if (document.querySelector('.menu')) return;
       if (e.key === 'Escape' && !(e.target as Element | null)?.closest?.('[data-own-escape]')) {
         e.stopPropagation();
         onClose();

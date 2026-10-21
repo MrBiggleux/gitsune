@@ -57,6 +57,8 @@ pub struct AccountCheck {
     pub username: Option<String>,
     pub name: Option<String>,
     pub avatar_url: Option<String>,
+    /// Adresse publique du compte (préremplit l'adresse des commits).
+    pub email: Option<String>,
     pub error: Option<Error>,
 }
 
@@ -208,6 +210,53 @@ impl AccountStore {
         }
         self.persist(&accounts)?;
         Ok(account)
+    }
+
+    /// Compte tel qu'il serait enregistré, et son jeton (celui saisi, sinon celui du
+    /// trousseau pour un compte existant) : vérification avant l'enregistrement.
+    pub fn preview(&self, input: &AccountInput) -> Result<(Account, String), Error> {
+        let previous = input.id.as_deref().and_then(|id| self.get(id).ok());
+        let host = if input.host.trim().is_empty() {
+            default_host(input.provider).to_string()
+        } else {
+            normalize_host(&input.host)
+        };
+        if host.is_empty() {
+            bail!(AccountHostRequired);
+        }
+        let clean = |s: &Option<String>| {
+            s.as_deref()
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .map(str::to_string)
+        };
+        let label = input.label.trim();
+        let account = Account {
+            id: previous.as_ref().map(|a| a.id.clone()).unwrap_or_default(),
+            provider: input.provider,
+            label: if label.is_empty() {
+                input.username.trim().to_string()
+            } else {
+                label.to_string()
+            },
+            host,
+            username: input.username.trim().to_string(),
+            email: clean(&input.email),
+            organization: clean(&input.organization),
+            ssh_key_path: clean(&input.ssh_key_path),
+            avatar_url: None,
+            has_token: true,
+            has_ssh_passphrase: false,
+            is_default: false,
+        };
+        let token = match input.token.as_deref().map(str::trim) {
+            Some(token) if !token.is_empty() => token.to_string(),
+            _ => match &previous {
+                Some(previous) => self.require_token(previous)?,
+                None => bail!(MissingToken, &account.label),
+            },
+        };
+        Ok((account, token))
     }
 
     /// Fait d'un compte le compte par défaut de son hôte (les autres comptes de cet hôte
@@ -417,6 +466,33 @@ mod tests {
         assert_eq!(defaults[0].id, perso.id);
         store.set_default(&perso.id, false).unwrap();
         assert!(store.list().iter().all(|a| !a.is_default));
+
+        // Vérification avant enregistrement : jeton saisi, sinon celui du trousseau.
+        let (preview, token) = store
+            .preview(&AccountInput {
+                token: Some("tout-neuf".into()),
+                ..input(ProviderKind::Gitlab, "")
+            })
+            .unwrap();
+        assert_eq!(
+            (preview.host.as_str(), preview.label.as_str()),
+            ("gitlab.com", "moi")
+        );
+        assert_eq!(token, "tout-neuf");
+        assert!(store
+            .preview(&AccountInput {
+                token: None,
+                ..input(ProviderKind::Github, "x")
+            })
+            .is_err());
+        let (_, token) = store
+            .preview(&AccountInput {
+                id: Some(pro.id.clone()),
+                token: None,
+                ..input(ProviderKind::Github, "Pro")
+            })
+            .unwrap();
+        assert_eq!(token, "secret");
 
         // Mise à jour sans toucher au jeton, puis suppression du jeton.
         let updated = store

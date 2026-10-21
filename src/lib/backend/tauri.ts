@@ -117,6 +117,7 @@ export const tauriBackend: Backend = {
   deleteAccount: (id) => call<void>('delete_account')({ id }),
   setDefaultAccount: (id, isDefault) => call<void>('set_default_account')({ id, isDefault }),
   checkAccount: (id) => call<never>('check_account')({ id }),
+  checkAccountInput: (input) => call<never>('check_account_input')({ input }),
   remoteRepos: (accountId) => call<never>('remote_repos')({ accountId }),
   pullRequests: (path, accountId, filter = 'open') =>
     call<never>('pull_requests')({ path, accountId, filter }),
@@ -131,6 +132,7 @@ export const tauriBackend: Backend = {
   summaries: (paths) => call<never>('summaries')({ paths }),
   activity: (paths, emails, days) => call<never>('activity')({ paths, emails, days }),
   repoStats: (path, options) => call<never>('repo_stats')({ path, options }),
+  branchStats: (path, options) => call<never>('branch_stats')({ path, options }),
   globalIdentity: () => call<never>('global_identity')(),
   setGlobalIdentity: (identity) => call<void>('set_global_identity')({ identity }),
   repoIdentity: (path) => call<never>('repo_identity')({ path }),
