@@ -22,6 +22,7 @@ import { backend } from '../../lib/backend';
 import { useRepoIssues } from '../../store/issues';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
+import { useTabs } from '../../store/tabs';
 import { useUi } from '../../store/ui';
 import { openMenuBelow } from '../Menu';
 import { supportsIssues } from '../../lib/issues';
@@ -45,6 +46,8 @@ export function Toolbar({
   const open = useUi((s) => s.open);
   const pullRebase = useSettings((s) => s.pullRebase);
   const openIssues = useRepoIssues(path).open;
+  // Nom choisi pour l'onglet (renommage), sinon celui du dépôt.
+  const alias = useTabs((s) => s.aliases[path]);
   const info = repo?.info;
   if (!info) return null;
   const head = info.head;
@@ -58,8 +61,11 @@ export function Toolbar({
     <div className="toolbar">
       {leading}
       <div className="toolbar-repo">
-        <div className="toolbar-repo-name" title={info.name}>
-          {info.name}
+        <div
+          className={`toolbar-repo-name${alias ? ' renamed' : ''}`}
+          title={alias ? `${alias}\n${t('app.tabs.realName', { name: info.name })}` : info.name}
+        >
+          {alias ?? info.name}
         </div>
         <button
           type="button"

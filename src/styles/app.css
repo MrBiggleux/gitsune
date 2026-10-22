@@ -1430,7 +1430,8 @@ body.dragging-tab * {
 }
 
 /* Onglet renommé : nom choisi en italique discret ; édition en place. */
-.tab-title.renamed {
+.tab-title.renamed,
+.toolbar-repo-name.renamed {
   font-style: italic;
 }
 .tab-title-input {
