@@ -467,16 +467,19 @@ textarea {
      les fondus des bords. */
   scroll-padding-inline: 32px 68px;
   /* Fondus des bords quand les onglets défilent (attributs posés par useScrollFades). Le
-     masque ne joue que sur l'opacité ; les 36 derniers pixels (bouton « + ») restent nets. */
+     masque ne joue que sur l'opacité ; la zone du bouton « + » (exactement sa largeur :
+     aucun bout d'onglet ni soulignement de groupe ne dépasse entre le fondu et lui) reste
+     nette. */
+  --tab-new-w: 30px;
   --fade-l: 0px;
   --fade-r: 0px;
   mask-image: linear-gradient(
     to right,
     transparent 0,
     black var(--fade-l),
-    black calc(100% - 36px - var(--fade-r)),
-    transparent calc(100% - 36px),
-    black calc(100% - 36px)
+    black calc(100% - var(--tab-new-w) - var(--fade-r)),
+    transparent calc(100% - var(--tab-new-w)),
+    black calc(100% - var(--tab-new-w))
   );
 }
 .tabs-scroll[data-fade-left] {
@@ -635,12 +638,32 @@ textarea {
 .tab-new {
   flex: none;
   /* Toujours visible : juste après le dernier onglet, ou collé au bord droit (par-dessus
-     les onglets, avec un fondu) quand ils débordent de la barre. */
+     les onglets) quand ils débordent. */
   position: sticky;
   right: 0;
   z-index: 2;
+  width: var(--tab-new-w);
+}
+/* Fond rectangulaire derrière le bouton (ses coins arrondis laisseraient voir l'onglet ou le
+   soulignement d'un groupe qui passe dessous), puis le survol arrondi par-dessus : dans le
+   contexte d'empilement du bouton, ces pseudo-éléments sont peints après son propre fond. */
+.tab-new::before,
+.tab-new::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+}
+.tab-new::before {
+  inset: -4px 0;
   background: var(--bg-elev);
-  box-shadow: -14px 0 10px -4px var(--bg-elev);
+}
+.tab-new::after {
+  inset: 0;
+  border-radius: var(--radius-sm);
+  transition: background 0.15s;
+}
+.tab-new:hover::after {
+  background: var(--bg-hover);
 }
 .tab-drop-end {
   width: 8px;
