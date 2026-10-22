@@ -19,6 +19,8 @@ import {
   Ungroup,
   UserRound,
   X,
+  Pencil,
+  RotateCcw,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
 import { create } from 'zustand';
@@ -30,7 +32,7 @@ import { useTabInfo, useTabMonitor, useTabStatus } from '../store/tabStatus';
 import { useRepos } from '../store/repos';
 import { relativeTime } from '../lib/format';
 import { TAB_GROUP_COLORS, dropGroup, type TabGroup, type TabGroupColor } from '../store/tabGroups';
-import { useTabs, type RepoTab } from '../store/tabs';
+import { useTabName, useTabs, type RepoTab } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { openMenu, type MenuItem } from './Menu';
 import { labelMenuItems } from './RepoLabels';
@@ -385,6 +387,7 @@ function RepoTabButton({
   const lastFetch = Math.max(fetchedAt ?? 0, repoFetchedAt ?? 0);
   const tabTitle = [
     tab.path,
+    useTabs.getState().aliases[tab.path] && t('app.tabs.realName', { name: repoName(tab.path) }),
     fetching
       ? t('app.tabs.fetching')
       : lastFetch > 0 && t('app.tabs.lastFetch', { time: relativeTime(lastFetch / 1000) }),
@@ -393,6 +396,9 @@ function RepoTabButton({
     .join('\n');
   const branch = info?.head.branch ?? (info?.head.commit ? info.head.commit.slice(0, 7) : null);
   const busy = info && info.state !== 'clean';
+  const name = useTabName(tab.path);
+  const renamed = name !== repoName(tab.path);
+  const renaming = useTabs((s) => s.renamingId === tab.id);
   return (
     <motion.div
       layout="position"
@@ -410,10 +416,16 @@ function RepoTabButton({
       {...reorder}
       onClick={onClick}
       onAuxClick={(e) => e.button === 1 && onClose()}
+      // Double-clic : renommer. Écouté sur l'onglet, qui capture le pointeur pour le glisser.
+      onDoubleClick={() => useTabs.getState().startRename(tab.id)}
       onContextMenu={onMenu}
-      title={tabTitle}
+      title={renaming ? undefined : tabTitle}
     >
-      <span className="tab-title">{repoName(tab.path)}</span>
+      {renaming ? (
+        <TabNameInput path={tab.path} initial={name} />
+      ) : (
+        <span className={`tab-title${renamed ? ' renamed' : ''}`}>{name}</span>
+      )}
       {branch && (
         <span className={`tab-branch${busy ? ' busy' : ''}`}>
           <GitBranch size={11} />
@@ -436,6 +448,43 @@ function RepoTabButton({
         <X size={13} />
       </button>
     </motion.div>
+  );
+}
+
+/**
+ * Édition du nom d'un onglet, à sa place. Entrée ou perte du focus : valide ; Échap :
+ * annule ; vide : nom du dossier. Astuce React : `defaultValue` (champ non contrôlé) suffit
+ * ici, la valeur n'est lue qu'à la validation : pas de rendu à chaque frappe.
+ */
+function TabNameInput({ path, initial }: { path: string; initial: string }) {
+  const t = useT();
+  const done = useRef(false);
+  const finish = (value: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    if (value === null) useTabs.getState().startRename(null);
+    else useTabs.getState().setAlias(path, value);
+  };
+  return (
+    <input
+      className="tab-title-input"
+      defaultValue={initial}
+      placeholder={repoName(path)}
+      aria-label={t('app.tabs.rename')}
+      size={Math.max(6, initial.length)}
+      autoFocus
+      onFocus={(e) => e.currentTarget.select()}
+      // Le glisser des onglets écoute le pointeur sur l'onglet : on l'en tient à l'écart.
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') finish(e.currentTarget.value);
+        else if (e.key === 'Escape') finish(null);
+      }}
+      onBlur={(e) => finish(e.currentTarget.value)}
+    />
   );
 }
 
@@ -557,6 +606,20 @@ function tabMenu(tab: RepoTab): MenuItem[] {
       onClick: () => s.close(tab.id),
     },
     { label: t('app.tabs.closeOthers'), onClick: () => s.closeOthers(tab.id) },
+    '-',
+    {
+      label: t('app.tabs.rename'),
+      icon: <Pencil size={15} />,
+      onClick: () => {
+        s.activate(tab.id);
+        s.startRename(tab.id);
+      },
+    },
+    !!s.aliases[tab.path] && {
+      label: t('app.tabs.resetName', { name: repoName(tab.path) }),
+      icon: <RotateCcw size={15} />,
+      onClick: () => s.setAlias(tab.path, null),
+    },
     '-',
     {
       label: t('app.tabs.moveLeft'),

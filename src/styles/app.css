@@ -1428,3 +1428,20 @@ body.dragging-tab * {
 .qo-chevron.open {
   transform: rotate(90deg);
 }
+
+/* Onglet renommé : nom choisi en italique discret ; édition en place. */
+.tab-title.renamed {
+  font-style: italic;
+}
+.tab-title-input {
+  font: inherit;
+  font-weight: 550;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 0 4px;
+  min-width: 0;
+  max-width: 180px;
+  outline: none;
+}

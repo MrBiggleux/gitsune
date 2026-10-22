@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { repoName } from './recent';
 import {
   moveGroup,
   moveTab,
@@ -23,6 +24,13 @@ interface TabsState {
   groups: TabGroup[];
   activeId: number | null;
   nextId: number;
+  /** Noms d'onglet choisis par l'utilisateur, par chemin de dépôt (survivent à la fermeture). */
+  aliases: Record<string, string>;
+  /** Onglet dont le nom est en cours d'édition (non persisté). */
+  renamingId: number | null;
+  /** Renomme l'onglet d'un dépôt (`null` ou vide : nom du dossier). */
+  setAlias: (path: string, name: string | null) => void;
+  startRename: (id: number | null) => void;
   /** Ouvre un dépôt (ou active son onglet s'il est déjà ouvert). */
   open: (path: string) => void;
   close: (id: number) => void;
@@ -52,6 +60,19 @@ export const useTabs = create<TabsState>()(
       groups: [],
       activeId: null,
       nextId: 1,
+      aliases: {},
+      renamingId: null,
+
+      setAlias(path, name) {
+        set((s) => {
+          const aliases = { ...s.aliases };
+          const trimmed = name?.trim();
+          if (trimmed && trimmed !== repoName(path)) aliases[path] = trimmed;
+          else delete aliases[path];
+          return { aliases, renamingId: null };
+        });
+      },
+      startRename: (id) => set({ renamingId: id }),
 
       open(path) {
         const existing = get().tabs.find((t) => t.path === path);
@@ -192,7 +213,18 @@ export const useTabs = create<TabsState>()(
     {
       name: 'gitsune.tabs',
       version: 1,
-      partialize: ({ tabs, groups, activeId, nextId }) => ({ tabs, groups, activeId, nextId }),
+      partialize: ({ tabs, groups, activeId, nextId, aliases }) => ({
+        tabs,
+        groups,
+        activeId,
+        nextId,
+        aliases,
+      }),
     },
   ),
 );
+
+/** Nom affiché pour un dépôt : celui choisi pour son onglet, sinon le nom du dossier. */
+export function useTabName(path: string): string {
+  return useTabs((s) => s.aliases[path]) ?? repoName(path);
+}
