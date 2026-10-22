@@ -1,0 +1,44 @@
+/**
+ * Vues et dialogues lourds, chargés à la demande (`React.lazy`, voir
+ * `components/LazyViews.tsx`) : ils ne pèsent plus sur le démarrage. Une fois l'interface
+ * affichée, on les précharge pendant les temps morts pour qu'ils s'ouvrent sans attente.
+ */
+import { loadHighlighter } from './highlight/lazy';
+
+export const loaders = {
+  conflicts: () => import('../components/repo/ConflictView'),
+  pullRequests: () => import('../components/repo/PullRequests'),
+  issues: () => import('../components/repo/Issues'),
+  stats: () => import('../components/repo/RepoStatsView'),
+  accounts: () => import('../components/dialogs/AccountsDialog'),
+  settings: () => import('../components/dialogs/SettingsDialog'),
+  clone: () => import('../components/dialogs/CloneDialog'),
+  flow: () => import('../components/dialogs/FlowDialog'),
+  repoSettings: () => import('../components/dialogs/RepoSettingsDialog'),
+  gitignore: () => import('../components/dialogs/GitignoreDialog'),
+  lfs: () => import('../components/dialogs/LfsDialog'),
+  submodule: () => import('../components/dialogs/SubmoduleDialog'),
+  newIssue: () => import('../components/dialogs/NewIssueDialog'),
+  label: () => import('../components/dialogs/LabelDialog'),
+};
+
+/** Précharge tout, un module à la fois, quand le navigateur n'a rien d'autre à faire. */
+export function preloadLazyViews() {
+  const queue: (() => Promise<unknown>)[] = [loadHighlighter, ...Object.values(loaders)];
+  const idle = (work: () => void) =>
+    'requestIdleCallback' in window
+      ? window.requestIdleCallback(work, { timeout: 3000 })
+      : setTimeout(work, 200);
+  const next = () => {
+    const load = queue.shift();
+    if (load)
+      idle(
+        () =>
+          void load()
+            .catch(() => undefined)
+            .finally(next),
+      );
+  };
+  // Laisse d'abord le premier affichage (et le premier dépôt) se terminer.
+  setTimeout(next, 1500);
+}

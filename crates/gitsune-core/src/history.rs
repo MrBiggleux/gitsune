@@ -1,38 +1,68 @@
-//! Ordre de l'historique (graphe des commits), gardé en mémoire entre deux appels.
+//! Ordre de l'historique (graphe des commits), gardé entre deux appels.
 //!
 //! Trier l'historique dans l'ordre topologique oblige libgit2 à lire tous les commits
 //! accessibles (des centaines de millisecondes pour 50 000 commits) ; le graphe le demande
-//! pourtant à chaque page et à chaque rechargement. Tant que les références, HEAD et les
-//! remises n'ont pas bougé, l'ordre est le même : on le garde, et une page ne lit plus que
-//! ses propres commits.
+//! pourtant à chaque page et à chaque rechargement. On garde donc l'ordre :
+//!
+//! - en mémoire, tant que les références, HEAD et les remises n'ont pas bougé ;
+//! - mis à jour par morceaux quand elles ont seulement avancé (commit, fetch, pull, nouvelle
+//!   branche, remise) : seuls les nouveaux commits sont lus, puis insérés au bon endroit ;
+//! - sur disque (`.git/gitsune/history-order`), pour que la première ouverture après un
+//!   redémarrage profite des deux points précédents.
+//!
+//! Au moindre doute (branche reculée ou réécrite, commits devenus inaccessibles, clone
+//! partiel approfondi), on relit tout l'historique.
 
-use std::collections::hash_map::DefaultHasher;
-use std::collections::HashSet;
-use std::hash::{Hash, Hasher};
+use std::collections::{HashMap, HashSet};
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use git2::{Oid, Repository, Sort};
 
 use crate::error::Result;
 
-/// Dépôts dont l'ordre est gardé (les plus récemment lus).
-const CAPACITY: usize = 6;
+/// Dépôts (et portées : tout l'historique ou une branche) dont l'ordre est gardé.
+const CAPACITY: usize = 8;
+/// Au-delà, l'ordre n'est pas écrit sur disque (fichier de plus de 40 Mo).
+const DISK_MAX_COMMITS: usize = 2_000_000;
+/// Version du format du fichier `history-order`.
+const DISK_VERSION: u32 = 1;
+
+/// Ce qui détermine l'historique affiché : les références parcourues (cible brute) et HEAD,
+/// ou le sommet d'une branche ; les remises ; le fichier `shallow`.
+#[derive(Clone, PartialEq, Eq, Debug)]
+struct Snapshot {
+    /// Branche seule : son sommet (les références n'entrent alors pas en compte).
+    tip: Option<Oid>,
+    /// Références (`refs/heads`, `refs/remotes`, `refs/tags`) et `HEAD`, triées par nom.
+    refs: Vec<(String, Oid)>,
+    /// Remises, triées.
+    stashes: Vec<Oid>,
+    /// Taille et date du fichier `shallow` (clone partiel).
+    shallow: Option<(u64, u128)>,
+}
 
 struct Entry {
-    dir: std::path::PathBuf,
-    key: u64,
+    dir: PathBuf,
+    snapshot: Snapshot,
     ids: Arc<Vec<Oid>>,
 }
 
 static CACHE: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
 
-/// Empreinte de ce qui détermine l'historique : toutes les références parcourues, HEAD,
-/// les remises, la branche choisie et le fichier `shallow` (clone partiel approfondi).
-fn fingerprint(repo: &Repository, tip: Option<Oid>, stashes: &HashSet<Oid>) -> Result<u64> {
-    let mut hasher = DefaultHasher::new();
-    tip.map(|t| t.as_bytes().to_vec()).hash(&mut hasher);
+/// D'où vient l'ordre renvoyé (tests et mesures).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Source {
+    Memory,
+    Disk,
+    Incremental,
+    Full,
+}
+
+fn snapshot(repo: &Repository, tip: Option<Oid>, stashes: &HashSet<Oid>) -> Result<Snapshot> {
+    let mut refs: Vec<(String, Oid)> = Vec::new();
     if tip.is_none() {
-        let mut refs: Vec<(String, Option<Oid>)> = Vec::new();
         for reference in repo.references()?.flatten() {
             let Ok(name) = reference.name() else {
                 continue;
@@ -41,51 +71,52 @@ fn fingerprint(repo: &Repository, tip: Option<Oid>, stashes: &HashSet<Oid>) -> R
                 || name.starts_with("refs/remotes/")
                 || name.starts_with("refs/tags/")
             {
-                refs.push((name.to_string(), reference.target()));
+                if let Some(target) = reference.target() {
+                    refs.push((name.to_string(), target));
+                }
             }
         }
-        refs.sort();
-        for (name, target) in &refs {
-            name.hash(&mut hasher);
-            target.map(|t| t.as_bytes().to_vec()).hash(&mut hasher);
+        if let Some(head) = repo.head().ok().and_then(|h| h.target()) {
+            refs.push(("HEAD".to_string(), head));
         }
-        repo.head()
-            .ok()
-            .and_then(|h| h.target())
-            .map(|t| t.as_bytes().to_vec())
-            .hash(&mut hasher);
+        refs.sort();
     }
-    let mut stashes: Vec<&Oid> = stashes.iter().collect();
+    let mut stashes: Vec<Oid> = stashes.iter().copied().collect();
     stashes.sort();
-    for id in stashes {
-        id.as_bytes().hash(&mut hasher);
-    }
-    if let Ok(meta) = std::fs::metadata(repo.path().join("shallow")) {
-        meta.len().hash(&mut hasher);
-        meta.modified().ok().hash(&mut hasher);
-    }
-    Ok(hasher.finish())
+    let shallow = std::fs::metadata(repo.path().join("shallow"))
+        .ok()
+        .map(|meta| {
+            let modified = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_nanos());
+            (meta.len(), modified)
+        });
+    Ok(Snapshot {
+        tip,
+        refs,
+        stashes,
+        shallow,
+    })
 }
 
-/// Identifiants de l'historique, du plus récent au plus ancien, dans l'ordre topologique :
-/// d'une branche (`tip`) ou de toutes les références et de HEAD, avec les remises (sans
-/// leurs commits internes : index, fichiers non suivis).
-pub fn ordered_ids(
-    repo: &Repository,
-    tip: Option<Oid>,
-    stashes: &HashSet<Oid>,
-) -> Result<Arc<Vec<Oid>>> {
-    let key = fingerprint(repo, tip, stashes)?;
-    let dir = repo.path().to_path_buf();
-    if let Ok(cache) = CACHE.lock() {
-        if let Some(entry) = cache.iter().find(|e| e.dir == dir && e.key == key) {
-            return Ok(entry.ids.clone());
+/// Commits internes des remises (index, fichiers non suivis) : jamais affichés.
+fn stash_internals(repo: &Repository, stashes: &[Oid]) -> HashSet<Oid> {
+    let mut internal = HashSet::new();
+    for id in stashes {
+        if let Ok(commit) = repo.find_commit(*id) {
+            internal.extend(commit.parent_ids().skip(1));
         }
     }
+    internal
+}
 
+/// Parcours complet, du plus récent au plus ancien, dans l'ordre topologique.
+fn full_walk(repo: &Repository, snapshot: &Snapshot) -> Result<Vec<Oid>> {
     let mut walk = repo.revwalk()?;
     walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
-    match tip {
+    match snapshot.tip {
         Some(tip) => walk.push(tip)?,
         None => {
             walk.push_glob("refs/heads")?;
@@ -96,15 +127,10 @@ pub fn ordered_ids(
             }
         }
     }
-    for id in stashes {
+    for id in &snapshot.stashes {
         walk.push(*id)?;
     }
-    let mut internal = HashSet::new();
-    for id in stashes {
-        if let Ok(commit) = repo.find_commit(*id) {
-            internal.extend(commit.parent_ids().skip(1));
-        }
-    }
+    let internal = stash_internals(repo, &snapshot.stashes);
     let mut ids = Vec::new();
     for id in walk {
         let id = id?;
@@ -112,20 +138,439 @@ pub fn ordered_ids(
             ids.push(id);
         }
     }
-    let ids = Arc::new(ids);
+    Ok(ids)
+}
+
+/// Commit désigné par une cible de référence (tag annoté : le commit étiqueté) ; `None` pour
+/// un tag d'arbre ou de fichier, que le parcours ignore aussi.
+fn peel(repo: &Repository, target: Oid) -> Option<Oid> {
+    let object = repo.find_object(target, None).ok()?;
+    object.peel_to_commit().ok().map(|c| c.id())
+}
+
+fn time_of(repo: &Repository, id: Oid) -> i64 {
+    repo.find_commit(id).map_or(0, |c| c.time().seconds())
+}
+
+/// Met à jour un ordre connu sans relire tout l'historique : les commits devenus accessibles
+/// (commit, fetch, nouvelle branche, remise) sont ajoutés, ceux qui ne le sont plus (branche
+/// supprimée, réécrite, remise abandonnée) retirés. `None` : relire tout l'historique.
+fn incremental(repo: &Repository, old: &Snapshot, ids: &[Oid], new: &Snapshot) -> Option<Vec<Oid>> {
+    if old.shallow != new.shallow || old.tip.is_some() != new.tip.is_some() {
+        return None;
+    }
+    let refs = |snapshot: &Snapshot| -> HashMap<String, Oid> {
+        match snapshot.tip {
+            Some(tip) => HashMap::from([(String::new(), tip)]),
+            None => snapshot.refs.iter().cloned().collect(),
+        }
+    };
+    let (old_refs, new_refs) = (refs(old), refs(new));
+    let new_targets: HashSet<Oid> = new_refs.values().copied().collect();
+    // Sommets qui ont bougé ou apparu (à parcourir) ; anciens sommets disparus ou déplacés
+    // (leurs commits ne sont peut-être plus accessibles).
+    let mut pushes: Vec<Oid> = Vec::new();
+    let mut left: Vec<Oid> = Vec::new();
+    for (name, old_target) in &old_refs {
+        match new_refs.get(name) {
+            Some(target) if target == old_target => {}
+            Some(target) => {
+                pushes.extend(peel(repo, *target));
+                left.push(*old_target);
+            }
+            None => left.push(*old_target),
+        }
+    }
+    for (name, target) in &new_refs {
+        if !old_refs.contains_key(name) {
+            pushes.extend(peel(repo, *target));
+        }
+    }
+    let old_stashes: HashSet<Oid> = old.stashes.iter().copied().collect();
+    let new_stashes: HashSet<Oid> = new.stashes.iter().copied().collect();
+    let added: HashSet<Oid> = new_stashes.difference(&old_stashes).copied().collect();
+    pushes.extend(&added);
+    let mut doubt: HashSet<Oid> = old_stashes.difference(&new_stashes).copied().collect();
+    doubt.extend(
+        left.iter()
+            .filter(|t| !new_targets.contains(t))
+            .filter_map(|t| peel(repo, *t)),
+    );
+    if pushes.is_empty() && doubt.is_empty() {
+        return Some(ids.to_vec());
+    }
+
+    // Nouveaux commits : les ancêtres de ce qui a bougé, jusqu'aux commits déjà connus. (Le
+    // parcours de libgit2 avec `hide` relit une grande partie de l'historique : on remonte
+    // ici les seuls nouveaux commits.) Les commits connus atteints restent accessibles.
+    let known: HashSet<Oid> = ids.iter().copied().collect();
+    let mut fresh: HashMap<Oid, (i64, Vec<Oid>)> = HashMap::new();
+    let mut alive: HashSet<Oid> = HashSet::new();
+    let mut stack: Vec<Oid> = pushes;
+    while let Some(id) = stack.pop() {
+        if known.contains(&id) {
+            alive.insert(id);
+            continue;
+        }
+        if fresh.contains_key(&id) {
+            continue;
+        }
+        // Clone partiel : parent absent, la limite de l'historique.
+        let Ok(commit) = repo.find_commit(id) else {
+            continue;
+        };
+        // Remise : seul son premier parent compte (les autres sont internes).
+        let parents: Vec<Oid> = if added.contains(&id) {
+            commit.parent_ids().take(1).collect()
+        } else {
+            commit.parent_ids().collect()
+        };
+        stack.extend(&parents);
+        fresh.insert(id, (commit.time().seconds(), parents));
+    }
+
+    let gone = if doubt.iter().all(|id| alive.contains(id)) {
+        HashSet::new()
+    } else {
+        alive.extend(new_refs.values().filter_map(|t| peel(repo, *t)));
+        alive.extend(&new_stashes);
+        unreachable(repo, ids, &known, alive, doubt)?
+    };
+    let old_ids = ids.iter().copied().filter(|id| !gone.contains(id));
+    Some(interleave(repo, old_ids, topological(fresh), ids.len()))
+}
+
+/// Commits de l'ancien ordre qui ne sont plus accessibles. Seuls les ancêtres des sommets
+/// disparus (`doubt`) peuvent l'être. On descend l'ordre (enfants avant parents) : un commit
+/// reste accessible s'il est pointé (`alive`) ou si l'un de ses enfants l'est ; on s'arrête
+/// dès qu'aucun commit n'est plus en doute.
+fn unreachable(
+    repo: &Repository,
+    ids: &[Oid],
+    known: &HashSet<Oid>,
+    mut alive: HashSet<Oid>,
+    mut doubt: HashSet<Oid>,
+) -> Option<HashSet<Oid>> {
+    doubt.retain(|id| !alive.contains(id));
+    let mut gone = HashSet::new();
+    for id in ids {
+        if doubt.is_empty() {
+            break;
+        }
+        let commit = repo.find_commit(*id).ok()?;
+        let parents = commit.parent_ids().filter(|p| known.contains(p));
+        if doubt.remove(id) && !alive.contains(id) {
+            gone.insert(*id);
+            for parent in parents {
+                if !alive.contains(&parent) {
+                    doubt.insert(parent);
+                }
+            }
+        } else {
+            alive.extend(parents);
+        }
+    }
+    Some(gone)
+}
+
+/// Ordre topologique (enfants avant parents) des nouveaux commits, les plus récents d'abord
+/// parmi ceux qui sont prêts.
+fn topological(commits: HashMap<Oid, (i64, Vec<Oid>)>) -> Vec<(Oid, i64, Vec<Oid>)> {
+    use std::collections::BinaryHeap;
+    let mut children: HashMap<Oid, usize> = HashMap::new();
+    for (_, parents) in commits.values() {
+        for parent in parents {
+            if commits.contains_key(parent) {
+                *children.entry(*parent).or_default() += 1;
+            }
+        }
+    }
+    let mut ready: BinaryHeap<(i64, Oid)> = commits
+        .iter()
+        .filter(|(id, _)| !children.contains_key(id))
+        .map(|(id, (time, _))| (*time, *id))
+        .collect();
+    let mut out = Vec::with_capacity(commits.len());
+    while let Some((time, id)) = ready.pop() {
+        let parents = commits[&id].1.clone();
+        for parent in &parents {
+            if let Some(count) = children.get_mut(parent) {
+                *count -= 1;
+                if *count == 0 {
+                    ready.push((commits[parent].0, *parent));
+                }
+            }
+        }
+        out.push((id, time, parents));
+    }
+    out
+}
+
+/// Insère les nouveaux commits (ordre topologique) dans l'ancien ordre, par date, sans
+/// jamais placer un commit après l'un de ses parents. Les anciens commits n'ont aucun
+/// parent parmi les nouveaux : il suffit que chaque nouveau précède ses anciens parents.
+fn interleave(
+    repo: &Repository,
+    old: impl Iterator<Item = Oid>,
+    fresh: Vec<(Oid, i64, Vec<Oid>)>,
+    capacity: usize,
+) -> Vec<Oid> {
+    let mut out = Vec::with_capacity(capacity + fresh.len());
+    let fresh_set: HashSet<Oid> = fresh.iter().map(|(id, _, _)| *id).collect();
+    // Ancien parent → dernier nouveau commit (indice) qui doit le précéder.
+    let mut before: HashMap<Oid, usize> = HashMap::new();
+    for (k, (_, _, parents)) in fresh.iter().enumerate() {
+        for parent in parents {
+            if !fresh_set.contains(parent) {
+                before.insert(*parent, k);
+            }
+        }
+    }
+    let times: Vec<i64> = fresh.iter().map(|(_, time, _)| *time).collect();
+    let fresh: Vec<Oid> = fresh.into_iter().map(|(id, _, _)| id).collect();
+    let mut next = 0;
+    for id in old {
+        if next < fresh.len() {
+            if let Some(&last) = before.get(&id) {
+                if last >= next {
+                    out.extend_from_slice(&fresh[next..=last]);
+                    next = last + 1;
+                }
+            }
+            if next < fresh.len() {
+                let time = time_of(repo, id);
+                while next < fresh.len() && times[next] >= time {
+                    out.push(fresh[next]);
+                    next += 1;
+                }
+            }
+        }
+        out.push(id);
+    }
+    out.extend_from_slice(&fresh[next..]);
+    out
+}
+
+/* ── Fichier `.git/gitsune/history-order` ─────────────────────────────────── */
+
+fn disk_file(repo: &Repository) -> PathBuf {
+    repo.path().join("gitsune").join("history-order")
+}
+
+fn put_oid(out: &mut Vec<u8>, id: &Oid) {
+    out.extend_from_slice(id.as_bytes());
+}
+
+fn encode(snapshot: &Snapshot, ids: &[Oid]) -> Vec<u8> {
+    let oid_len = ids.first().map_or(20, |id| id.as_bytes().len());
+    let mut out = Vec::with_capacity(16 + snapshot.refs.len() * 64 + ids.len() * oid_len);
+    out.extend_from_slice(b"GSHO");
+    out.extend_from_slice(&DISK_VERSION.to_le_bytes());
+    out.push(oid_len as u8);
+    match snapshot.shallow {
+        Some((len, modified)) => {
+            out.push(1);
+            out.extend_from_slice(&len.to_le_bytes());
+            out.extend_from_slice(&modified.to_le_bytes());
+        }
+        None => out.push(0),
+    }
+    out.extend_from_slice(&(snapshot.refs.len() as u32).to_le_bytes());
+    for (name, target) in &snapshot.refs {
+        out.extend_from_slice(&(name.len() as u32).to_le_bytes());
+        out.extend_from_slice(name.as_bytes());
+        put_oid(&mut out, target);
+    }
+    out.extend_from_slice(&(snapshot.stashes.len() as u32).to_le_bytes());
+    for id in &snapshot.stashes {
+        put_oid(&mut out, id);
+    }
+    out.extend_from_slice(&(ids.len() as u32).to_le_bytes());
+    for id in ids {
+        put_oid(&mut out, id);
+    }
+    out
+}
+
+struct Reader<'a> {
+    data: &'a [u8],
+    at: usize,
+}
+
+impl<'a> Reader<'a> {
+    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
+        let end = self.at.checked_add(n)?;
+        let slice = self.data.get(self.at..end)?;
+        self.at = end;
+        Some(slice)
+    }
+    fn u8(&mut self) -> Option<u8> {
+        self.take(1).map(|b| b[0])
+    }
+    fn u32(&mut self) -> Option<u32> {
+        Some(u32::from_le_bytes(self.take(4)?.try_into().ok()?))
+    }
+    fn u64(&mut self) -> Option<u64> {
+        Some(u64::from_le_bytes(self.take(8)?.try_into().ok()?))
+    }
+    fn u128(&mut self) -> Option<u128> {
+        Some(u128::from_le_bytes(self.take(16)?.try_into().ok()?))
+    }
+    fn oid(&mut self, len: usize) -> Option<Oid> {
+        Oid::from_bytes(self.take(len)?).ok()
+    }
+}
+
+fn decode(data: &[u8]) -> Option<(Snapshot, Vec<Oid>)> {
+    let mut r = Reader { data, at: 0 };
+    if r.take(4)? != b"GSHO" || r.u32()? != DISK_VERSION {
+        return None;
+    }
+    let oid_len = r.u8()? as usize;
+    let shallow = match r.u8()? {
+        1 => Some((r.u64()?, r.u128()?)),
+        _ => None,
+    };
+    let count = r.u32()? as usize;
+    let mut refs = Vec::with_capacity(count.min(100_000));
+    for _ in 0..count {
+        let len = r.u32()? as usize;
+        let name = std::str::from_utf8(r.take(len)?).ok()?.to_string();
+        refs.push((name, r.oid(oid_len)?));
+    }
+    let count = r.u32()? as usize;
+    let mut stashes = Vec::with_capacity(count.min(10_000));
+    for _ in 0..count {
+        stashes.push(r.oid(oid_len)?);
+    }
+    let count = r.u32()? as usize;
+    if count > DISK_MAX_COMMITS || data.len() - r.at != count * oid_len {
+        return None;
+    }
+    let mut ids = Vec::with_capacity(count);
+    for _ in 0..count {
+        ids.push(r.oid(oid_len)?);
+    }
+    let snapshot = Snapshot {
+        tip: None,
+        refs,
+        stashes,
+        shallow,
+    };
+    Some((snapshot, ids))
+}
+
+fn load(repo: &Repository) -> Option<(Snapshot, Vec<Oid>)> {
+    let mut data = Vec::new();
+    std::fs::File::open(disk_file(repo))
+        .ok()?
+        .read_to_end(&mut data)
+        .ok()?;
+    decode(&data)
+}
+
+/// Écrit l'ordre (tout l'historique seulement) en arrière-plan ; erreurs ignorées : le
+/// fichier n'est qu'un accélérateur.
+fn save(dir: &Path, snapshot: Snapshot, ids: Arc<Vec<Oid>>) {
+    if snapshot.tip.is_some() || ids.len() > DISK_MAX_COMMITS {
+        return;
+    }
+    let folder = dir.join("gitsune");
+    std::thread::spawn(move || {
+        let data = encode(&snapshot, &ids);
+        let _ = std::fs::create_dir_all(&folder);
+        // Nom propre à chaque écriture : deux écritures peuvent se croiser.
+        static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let temp = folder.join(format!("history-order.{}.{n}.tmp", std::process::id()));
+        let written = std::fs::File::create(&temp).and_then(|mut file| {
+            file.write_all(&data)?;
+            file.flush()
+        });
+        if written.is_err() || std::fs::rename(&temp, folder.join("history-order")).is_err() {
+            let _ = std::fs::remove_file(&temp);
+        }
+    });
+}
+
+/// Identifiants de l'historique, du plus récent au plus ancien, dans l'ordre topologique :
+/// d'une branche (`tip`) ou de toutes les références et de HEAD, avec les remises (sans
+/// leurs commits internes : index, fichiers non suivis).
+pub fn ordered_ids(
+    repo: &Repository,
+    tip: Option<Oid>,
+    stashes: &HashSet<Oid>,
+) -> Result<Arc<Vec<Oid>>> {
+    ordered_ids_from(repo, tip, stashes).map(|(ids, _)| ids)
+}
+
+/// Comme [`ordered_ids`], en disant d'où vient l'ordre.
+pub fn ordered_ids_from(
+    repo: &Repository,
+    tip: Option<Oid>,
+    stashes: &HashSet<Oid>,
+) -> Result<(Arc<Vec<Oid>>, Source)> {
+    let snapshot = snapshot(repo, tip, stashes)?;
+    let dir = repo.path().to_path_buf();
+    let scoped = tip.is_some();
+    let previous = CACHE.lock().ok().and_then(|cache| {
+        cache
+            .iter()
+            .find(|e| e.dir == dir && e.snapshot.tip.is_some() == scoped)
+            .map(|e| (e.snapshot.clone(), e.ids.clone()))
+    });
+    if let Some((known, ids)) = &previous {
+        if *known == snapshot {
+            return Ok((ids.clone(), Source::Memory));
+        }
+    }
+    // Premier appel depuis le démarrage : l'ordre écrit sur disque, s'il y en a un.
+    let previous = previous.or_else(|| {
+        if scoped {
+            return None;
+        }
+        load(repo).map(|(s, ids)| (s, Arc::new(ids)))
+    });
+    let (ids, source) = match &previous {
+        Some((known, ids)) if *known == snapshot => (ids.clone(), Source::Disk),
+        Some((known, ids)) => match incremental(repo, known, ids, &snapshot) {
+            Some(ids) => (Arc::new(ids), Source::Incremental),
+            None => (Arc::new(full_walk(repo, &snapshot)?), Source::Full),
+        },
+        None => (Arc::new(full_walk(repo, &snapshot)?), Source::Full),
+    };
+    if source != Source::Disk {
+        save(&dir, snapshot.clone(), ids.clone());
+    }
 
     if let Ok(mut cache) = CACHE.lock() {
-        cache.retain(|e| e.dir != dir);
+        cache.retain(|e| !(e.dir == dir && e.snapshot.tip.is_some() == scoped));
         if cache.len() >= CAPACITY {
             cache.remove(0);
         }
         cache.push(Entry {
             dir,
-            key,
+            snapshot,
             ids: ids.clone(),
         });
     }
-    Ok(ids)
+    Ok((ids, source))
+}
+
+/// Oublie l'ordre gardé en mémoire (tests : simuler un redémarrage).
+pub fn forget(dir: &Path) {
+    if let Ok(mut cache) = CACHE.lock() {
+        cache.retain(|e| e.dir != dir);
+    }
+}
+
+/// Parcours complet, sans cache (tests : comparer avec la mise à jour par morceaux).
+pub fn ordered_ids_uncached(
+    repo: &Repository,
+    tip: Option<Oid>,
+    stashes: &HashSet<Oid>,
+) -> Result<Vec<Oid>> {
+    full_walk(repo, &snapshot(repo, tip, stashes)?)
 }
 
 /// Écarts déjà calculés (dépôt, commit, référence) → (en avance, en retard).

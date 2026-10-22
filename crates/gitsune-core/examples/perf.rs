@@ -2,11 +2,13 @@
 //! `cargo run --release -p gitsune-core --example perf -- <dépôt>`
 //!
 //! Les « 2e appel » montrent l'effet des caches (ordre de l'historique, écarts, lignes).
+//! Avec `--write` (sur une copie du dépôt !), mesure aussi la mise à jour de l'ordre après un
+//! commit : une branche `gitsune-perf` est créée sur un nouveau commit.
 
 use std::time::Instant;
 
 use gitsune_core::types::{BranchStatsOptions, LogOptions, RepoStatsOptions};
-use gitsune_core::{diff, repo, repo_stats, stash};
+use gitsune_core::{diff, history, repo, repo_stats, stash};
 
 fn time<T>(label: &str, work: impl FnOnce() -> T) -> T {
     let start = Instant::now();
@@ -34,6 +36,9 @@ fn main() {
         status.staged.len(),
         status.unstaged.len()
     );
+    time("état de la copie de travail (2e appel)", || {
+        diff::status(path).unwrap()
+    });
 
     let page = |skip, limit| LogOptions {
         skip,
@@ -53,6 +58,32 @@ fn main() {
     time("historique : rechargement (6000)", || {
         repo::log(path, &page(0, 6000)).unwrap()
     });
+    let git = git2::Repository::open(path).unwrap();
+    // Laisse l'écriture de l'ordre sur disque se terminer (arrière-plan).
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    history::forget(git.path());
+    time("historique : 1re page après redémarrage", || {
+        repo::log(path, &page(0, 1500)).unwrap()
+    });
+    if std::env::args().any(|a| a == "--write") {
+        let head = git.head().unwrap().peel_to_commit().unwrap();
+        let sig = git2::Signature::now("Perf", "perf@example.com").unwrap();
+        let id = git
+            .commit(None, &sig, &sig, "perf", &head.tree().unwrap(), &[&head])
+            .unwrap();
+        git.reference("refs/heads/gitsune-perf", id, true, "perf")
+            .unwrap();
+        time("historique : 1re page après un commit", || {
+            repo::log(path, &page(0, 1500)).unwrap()
+        });
+        git.find_reference("refs/heads/gitsune-perf")
+            .unwrap()
+            .delete()
+            .unwrap();
+        time("historique : 1re page, branche supprimée", || {
+            repo::log(path, &page(0, 1500)).unwrap()
+        });
+    }
     if let Some(commit) = first.commits.get(10) {
         time("détail d'un commit", || {
             diff::commit_detail(path, &commit.id).unwrap()

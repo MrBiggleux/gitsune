@@ -8,7 +8,7 @@ import {
   PanelRightOpen,
   ShieldCheck,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useWidth } from '../../hooks/useWidth';
 import { useT } from '../../i18n';
 import { git, repoAccount } from '../../lib/actions';
@@ -22,16 +22,14 @@ import { useSettings } from '../../store/settings';
 import { attempt } from '../../store/toasts';
 import { useTabs } from '../../store/tabs';
 import { Splitter } from '../Splitter';
-import { RepoStatsView } from './RepoStatsView';
 import { Empty, Spinner } from '../ui';
 import { CommitGraph } from './CommitGraph';
-import { ConflictView } from './ConflictView';
 import { DetailsPanel } from './DetailsPanel';
 import { DiffView } from './DiffView';
 import { OperationBanner } from './OperationBanner';
 import { HooksBanner } from './HooksBanner';
-import { PullRequests } from './PullRequests';
-import { IssuesView } from './Issues';
+// Vues lourdes ou rares : chargées à la demande.
+import { ConflictView, IssuesView, PullRequests, RepoStatsView } from '../LazyViews';
 import { useIssues } from '../../store/issues';
 import { useIssueTitles } from '../../store/issueTitles';
 import { Sidebar } from './Sidebar';
@@ -230,10 +228,8 @@ export function RepoView({ path }: { path: string }) {
   }
 
   const view = repo.view;
-  const center =
-    view.kind === 'diff' ? (
-      <DiffView path={path} target={view.target} />
-    ) : view.kind === 'conflicts' ? (
+  const lazyView =
+    view.kind === 'conflicts' ? (
       <ConflictView path={path} initialFile={view.file} />
     ) : view.kind === 'prs' ? (
       <PullRequests path={path} />
@@ -241,9 +237,14 @@ export function RepoView({ path }: { path: string }) {
       <IssuesView path={path} />
     ) : view.kind === 'stats' ? (
       <RepoStatsView path={path} />
-    ) : (
-      <CommitGraph path={path} />
-    );
+    ) : null;
+  const center = lazyView ? (
+    <Suspense fallback={null}>{lazyView}</Suspense>
+  ) : view.kind === 'diff' ? (
+    <DiffView path={path} target={view.target} />
+  ) : (
+    <CommitGraph path={path} />
+  );
 
   const sidebar = <Sidebar path={path} onNavigate={narrowSidebar ? closeSidebar : undefined} />;
   const details = <DetailsPanel path={path} />;

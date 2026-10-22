@@ -1770,3 +1770,279 @@ fn le_journal_porte_les_mentions() {
         ]
     );
 }
+
+/// Ordre de l'historique (sans remise) : vérifie sa provenance, qu'il contient exactement les
+/// commits d'un parcours complet et que chaque commit précède ses parents.
+fn check_order(r: &Repo, stashes: &[git2::Oid], expected: history::Source) {
+    use std::collections::{HashMap, HashSet};
+    let repo = git2::Repository::open(&r.path).unwrap();
+    let stashes: HashSet<git2::Oid> = stashes.iter().copied().collect();
+    let (ids, source) = history::ordered_ids_from(&repo, None, &stashes).unwrap();
+    // Rien n'a bougé (suppression d'une référence déjà absente…) : l'ordre gardé.
+    if !(expected == history::Source::Incremental && source == history::Source::Memory) {
+        assert_eq!(source, expected);
+    }
+    let full = history::ordered_ids_uncached(&repo, None, &stashes).unwrap();
+    assert_eq!(ids.len(), full.len());
+    let got: HashSet<_> = ids.iter().collect();
+    assert_eq!(got, full.iter().collect::<HashSet<_>>());
+    let at: HashMap<git2::Oid, usize> = ids.iter().enumerate().map(|(i, id)| (*id, i)).collect();
+    for (i, id) in ids.iter().enumerate() {
+        for parent in repo.find_commit(*id).unwrap().parent_ids() {
+            if let Some(&j) = at.get(&parent) {
+                assert!(j > i, "{id} doit précéder son parent {parent}");
+            }
+        }
+    }
+}
+
+/// Commit hors de HEAD (comme un fetch) : renvoie son identifiant.
+fn detached_commit(r: &Repo, parent: git2::Oid, file: &str, message: &str) -> git2::Oid {
+    let repo = git2::Repository::open(&r.path).unwrap();
+    let parent = repo.find_commit(parent).unwrap();
+    let mut index = git2::Index::new().unwrap();
+    index.read_tree(&parent.tree().unwrap()).unwrap();
+    let blob = repo.blob(message.as_bytes()).unwrap();
+    index
+        .add(&git2::IndexEntry {
+            ctime: git2::IndexTime::new(0, 0),
+            mtime: git2::IndexTime::new(0, 0),
+            dev: 0,
+            ino: 0,
+            mode: 0o100644,
+            uid: 0,
+            gid: 0,
+            file_size: message.len() as u32,
+            id: blob,
+            flags: file.len() as u16,
+            flags_extended: 0,
+            path: file.as_bytes().to_vec(),
+        })
+        .unwrap();
+    let tree = repo.find_tree(index.write_tree_to(&repo).unwrap()).unwrap();
+    let sig = repo.signature().unwrap();
+    repo.commit(None, &sig, &sig, message, &tree, &[&parent])
+        .unwrap()
+}
+
+#[test]
+fn historique_mis_a_jour_par_morceaux() {
+    use history::Source::*;
+    let r = Repo::new();
+    let first = git2::Oid::from_str(&r.commit("a.txt", "1", "un")).unwrap();
+    r.commit("a.txt", "2", "deux");
+    check_order(&r, &[], Full);
+    check_order(&r, &[], Memory);
+    let repo = git2::Repository::open(&r.path).unwrap();
+
+    // Commit sur la branche courante.
+    let head = git2::Oid::from_str(&r.commit("a.txt", "3", "trois")).unwrap();
+    check_order(&r, &[], Incremental);
+    // Nouvelle branche sur un commit existant, puis commits distants (fetch).
+    repo.branch("ancienne", &repo.find_commit(first).unwrap(), false)
+        .unwrap();
+    check_order(&r, &[], Incremental);
+    let remote = detached_commit(&r, first, "b.txt", "distant 1");
+    let remote = detached_commit(&r, remote, "b.txt", "distant 2");
+    repo.reference("refs/remotes/origin/main", remote, true, "fetch")
+        .unwrap();
+    check_order(&r, &[], Incremental);
+    // Fusion du distant dans la branche courante.
+    let sig = repo.signature().unwrap();
+    let ours = repo.find_commit(head).unwrap();
+    let theirs = repo.find_commit(remote).unwrap();
+    let merged = repo
+        .commit(
+            Some("HEAD"),
+            &sig,
+            &sig,
+            "fusion",
+            &ours.tree().unwrap(),
+            &[&ours, &theirs],
+        )
+        .unwrap();
+    check_order(&r, &[], Incremental);
+    // Branche supprimée, ses commits restent accessibles depuis HEAD.
+    repo.find_branch("ancienne", git2::BranchType::Local)
+        .unwrap()
+        .delete()
+        .unwrap();
+    check_order(&r, &[], Incremental);
+    // Remise ajoutée puis supprimée.
+    r.write("a.txt", "modifié");
+    let mut stash_repo = git2::Repository::open(&r.path).unwrap();
+    let stash = stash_repo.stash_save(&sig, "wip", None).unwrap();
+    check_order(&r, &[stash], Incremental);
+    check_order(&r, &[], Incremental);
+    // Branche distante réécrite (push --force) : ses anciens commits restent (fusionnés).
+    let rewritten = detached_commit(&r, first, "c.txt", "réécrit");
+    repo.reference("refs/remotes/origin/main", rewritten, true, "force")
+        .unwrap();
+    check_order(&r, &[], Incremental);
+    // Réécrite encore : le commit « réécrit », pointé par elle seule, disparaît.
+    let again = detached_commit(&r, first, "c.txt", "réécrit encore");
+    repo.reference("refs/remotes/origin/main", again, true, "force")
+        .unwrap();
+    check_order(&r, &[], Incremental);
+    // Branche supprimée dont les commits disparaissent.
+    let lonely = detached_commit(&r, merged, "d.txt", "isolé");
+    repo.reference("refs/heads/isolee", lonely, true, "isolée")
+        .unwrap();
+    check_order(&r, &[], Incremental);
+    repo.find_reference("refs/heads/isolee")
+        .unwrap()
+        .delete()
+        .unwrap();
+    check_order(&r, &[], Incremental);
+}
+
+#[test]
+fn historique_relu_depuis_le_disque() {
+    use history::Source::*;
+    let r = Repo::new();
+    r.commit("a.txt", "1", "un");
+    r.commit("a.txt", "2", "deux");
+    check_order(&r, &[], Full);
+    let repo = git2::Repository::open(&r.path).unwrap();
+    let file = repo.path().join("gitsune").join("history-order");
+    // L'écriture se fait en arrière-plan.
+    for _ in 0..200 {
+        if file.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(file.exists());
+    // « Redémarrage » : plus rien en mémoire, l'ordre vient du fichier.
+    history::forget(repo.path());
+    check_order(&r, &[], Disk);
+    // Redémarrage après un commit fait ailleurs : fichier + mise à jour par morceaux.
+    history::forget(repo.path());
+    r.commit("a.txt", "3", "trois");
+    check_order(&r, &[], Incremental);
+    // Fichier abîmé : ignoré.
+    history::forget(repo.path());
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    std::fs::write(&file, b"GSHO\x01\x00\x00\x00garbage").unwrap();
+    check_order(&r, &[], Full);
+}
+
+#[test]
+fn historique_par_morceaux_sur_des_operations_au_hasard() {
+    for seed in [0x5eed, 7, 2024] {
+        operations_au_hasard(seed);
+    }
+}
+
+fn operations_au_hasard(mut seed: u64) {
+    // Générateur pseudo-aléatoire déterministe (reproductible).
+    let mut next = |n: usize| {
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        ((seed >> 33) as usize) % n
+    };
+    let r = Repo::new();
+    r.commit("a.txt", "0", "racine");
+    let repo = git2::Repository::open(&r.path).unwrap();
+    let sig = repo.signature().unwrap();
+    let mut commits: Vec<git2::Oid> = vec![repo.head().unwrap().target().unwrap()];
+    check_order(&r, &[], history::Source::Full);
+    for step in 0..80 {
+        let refs: Vec<String> = repo
+            .references()
+            .unwrap()
+            .flatten()
+            .filter_map(|r| r.name().ok().map(str::to_string))
+            .filter(|n| n.starts_with("refs/heads/x") || n.starts_with("refs/tags/"))
+            .collect();
+        match next(6) {
+            // Nouveau commit sur une base au hasard, pointé par une branche (nouvelle ou non).
+            0 | 1 => {
+                let base = commits[next(commits.len())];
+                let id = detached_commit(&r, base, "f.txt", &format!("c{step}"));
+                commits.push(id);
+                let name = format!("refs/heads/x{}", next(5));
+                repo.reference(&name, id, true, "move").unwrap();
+            }
+            // Fusion de deux commits.
+            2 => {
+                let a = repo.find_commit(commits[next(commits.len())]).unwrap();
+                let b = repo.find_commit(commits[next(commits.len())]).unwrap();
+                if a.id() != b.id() {
+                    let id = repo
+                        .commit(
+                            None,
+                            &sig,
+                            &sig,
+                            &format!("m{step}"),
+                            &a.tree().unwrap(),
+                            &[&a, &b],
+                        )
+                        .unwrap();
+                    commits.push(id);
+                    repo.reference(&format!("refs/heads/x{}", next(5)), id, true, "merge")
+                        .unwrap();
+                }
+            }
+            // Branche ou tag supprimé.
+            3 if !refs.is_empty() => {
+                repo.find_reference(&refs[next(refs.len())])
+                    .unwrap()
+                    .delete()
+                    .unwrap();
+            }
+            // Tag annoté sur un commit au hasard.
+            4 => {
+                let target = repo
+                    .find_object(commits[next(commits.len())], None)
+                    .unwrap();
+                let _ = repo.tag(&format!("t{step}"), &target, &sig, "tag", true);
+            }
+            // Branche déplacée n'importe où (réécriture).
+            _ => {
+                let id = commits[next(commits.len())];
+                repo.reference(&format!("refs/heads/x{}", next(5)), id, true, "reset")
+                    .unwrap();
+            }
+        }
+        check_order(&r, &[], history::Source::Incremental);
+    }
+}
+
+#[test]
+fn comptes_de_lignes_du_statut_en_cache() {
+    let r = Repo::new();
+    r.commit("a.txt", "1\n2\n3\n", "un");
+    let past = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    let set_past = |file: &str| {
+        let f = std::fs::File::options()
+            .write(true)
+            .open(r.path.join(file))
+            .unwrap();
+        f.set_modified(past).unwrap();
+    };
+    let counts = |r: &Repo| {
+        let s = diff::status(r.p()).unwrap();
+        s.unstaged
+            .iter()
+            .map(|f| (f.path.clone(), f.additions, f.deletions))
+            .collect::<Vec<_>>()
+    };
+    // Fichier récent : compté à chaque fois.
+    r.write("a.txt", "1\n2\n3\n4\n5\n");
+    assert_eq!(counts(&r), vec![("a.txt".to_string(), 2, 0)]);
+    // Fichier ancien : compté une fois, puis repris du cache.
+    set_past("a.txt");
+    assert_eq!(counts(&r), vec![("a.txt".to_string(), 2, 0)]);
+    assert_eq!(counts(&r), vec![("a.txt".to_string(), 2, 0)]);
+    // Modifié (taille différente), même date : recompté.
+    r.write("a.txt", "1\n");
+    set_past("a.txt");
+    assert_eq!(counts(&r), vec![("a.txt".to_string(), 0, 2)]);
+    // Indexé : le compte côté index suit les blobs.
+    index::stage(r.p(), &["a.txt".to_string()]).unwrap();
+    let s = diff::status(r.p()).unwrap();
+    assert_eq!((s.staged[0].additions, s.staged[0].deletions), (0, 2));
+    assert!(s.unstaged.is_empty());
+}

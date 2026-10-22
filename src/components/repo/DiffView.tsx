@@ -20,7 +20,8 @@ import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { splitPath } from '../../lib/format';
-import { highlightHunk, languageOf, revealWhitespace, type Token } from '../../lib/highlight';
+import { useHighlighter } from '../../lib/highlight/lazy';
+import { revealWhitespace, type Token } from '../../lib/highlight/tokens';
 import { Code, Toggle } from './CodeParts';
 import {
   WHOLE_FILE_CONTEXT,
@@ -121,18 +122,22 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
 
   // Jetons colorés de chaque ligne, calculés une fois par diff (astuce React : une Map
   // indexée par l'objet ligne évite de recalculer pendant le défilement).
+  // Prism arrive à la demande : texte brut le temps du chargement (quelques ms).
+  const highlighter = useHighlighter(syntaxHighlight);
   const tokens = useMemo(() => {
     const map = new Map<DiffLine, Token[]>();
     if (!diff) return map;
-    const language = syntaxHighlight ? languageOf(diff.path) : null;
+    const language = highlighter?.languageOf(diff.path) ?? null;
     for (const hunk of diff.hunks) {
-      const lines = highlightHunk(hunk, language);
+      const lines = highlighter
+        ? highlighter.highlightHunk(hunk, language)
+        : hunk.lines.map((l) => [{ text: l.text, cls: '' }]);
       hunk.lines.forEach((line, i) =>
         map.set(line, showWhitespace ? revealWhitespace(lines[i]) : lines[i]),
       );
     }
     return map;
-  }, [diff, syntaxHighlight, showWhitespace]);
+  }, [diff, highlighter, showWhitespace]);
 
   const items = useMemo<Item[]>(() => {
     if (!diff) return [];

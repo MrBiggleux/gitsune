@@ -9,12 +9,9 @@
 import type { Hunk } from '../types';
 import Prism from './prism';
 import './languages';
+import type { Token } from './tokens';
 
-export interface Token {
-  text: string;
-  /** Classe `syn-*` (vide : texte simple). */
-  cls: string;
-}
+export { revealWhitespace, plainLines, type Token } from './tokens';
 
 /** Extension ou nom de fichier → grammaire Prism. */
 const BY_EXTENSION: Record<string, string> = {
@@ -212,38 +209,4 @@ export function highlightHunk(hunk: Hunk, language: string | null): Token[][] {
     result[lineIndex] = newTokens[k];
   });
   return result;
-}
-
-/**
- * Symboles invisibles : espaces « · », tabulations « → ». Les espaces de fin de ligne sont
- * marqués à part (souvent involontaires).
- */
-export function revealWhitespace(tokens: Token[]): Token[] {
-  const out: Token[] = [];
-  const lastVisible = tokens.reduce((pos, t, i) => (/\S/.test(t.text) ? i : pos), -1);
-  tokens.forEach((token, index) => {
-    const trailingStart =
-      index > lastVisible
-        ? 0
-        : index === lastVisible
-          ? token.text.replace(/\s+$/, '').length
-          : token.text.length;
-    let buffer = '';
-    const flush = () => {
-      if (buffer) out.push({ text: buffer, cls: token.cls });
-      buffer = '';
-    };
-    [...token.text].forEach((ch, i) => {
-      if (ch === ' ' || ch === '\t') {
-        flush();
-        const trailing = i >= trailingStart;
-        out.push({
-          text: ch === ' ' ? '·' : '→   ',
-          cls: trailing ? 'ws ws-trailing' : 'ws',
-        });
-      } else buffer += ch;
-    });
-    flush();
-  });
-  return out;
 }

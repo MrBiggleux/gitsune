@@ -57,6 +57,26 @@
   écarts en avance / en retard par paire de commits, et les lignes comptées par commit pour les
   statistiques (calculées sur plusieurs fils). Un commit ne change jamais : ces résultats restent
   justes.
+- **Ordre de l'historique hors mémoire** (`history.rs`) : quand les références ont seulement
+  avancé (commit, fetch, nouvelle branche, remise), seuls les nouveaux commits sont lus et
+  insérés dans l'ordre connu ; au moindre doute (branche reculée, commits devenus
+  inaccessibles, clone partiel), parcours complet. L'ordre est aussi écrit dans
+  `.git/gitsune/history-order` (écriture atomique, erreurs ignorées) : la première ouverture
+  après un redémarrage n'a pas à tout trier.
+- **Statut** (`diff.rs`) : les lignes +/- de chaque fichier sont gardées par versions comparées
+  (blobs côté index ; blob de l'index, taille et date côté copie de travail) ; un fichier
+  modifié il y a moins de 2 s est toujours recompté.
+- **Surveillance des fichiers** (`src-tauri/src/watch.rs`) : sous Linux (inotify, une
+  surveillance par dossier), seuls les dossiers non ignorés par .gitignore sont surveillés,
+  complétés quand des dossiers apparaissent ou que .gitignore change ; ailleurs, surveillance
+  récursive. Partout, les changements de chemins ignorés et les simples lectures ne
+  déclenchent pas de rafraîchissement.
+- **Chargement à la demande** (`lib/lazyViews.ts`, `components/LazyViews.tsx`) : vues et
+  dialogues lourds ou rares (conflits, PR, issues, statistiques, comptes, paramètres…) et
+  coloration syntaxique (Prism, `lib/highlight/lazy.ts`) sont chargés au premier besoin, puis
+  préchargés pendant les temps morts. Découpage du bundle dans `vite.config.ts` : les moteurs
+  (`demo.ts`, `tauri.ts`) et leurs dépendances restent hors du fichier commun, sinon le
+  `await import` de `lib/backend/index.ts` bloquerait le démarrage.
 - **Hébergeurs** : appels REST / GraphQL depuis Rust (reqwest) pour lister les dépôts d'un compte,
   les pull requests, leurs relectures et leurs vérifications, ainsi que les issues et les
   tableaux (`providers/issues.rs` : types communs et aiguillage selon l'hébergeur).

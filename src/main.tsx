@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { preloadLazyViews } from './lib/lazyViews';
 import './styles/themes.css';
 import './styles/app.css';
 import './styles/repo.css';
@@ -14,3 +15,6 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+// Vues chargées à la demande : préchargées une fois l'interface affichée.
+preloadLazyViews();

@@ -19,6 +19,33 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
+    rolldownOptions: {
+      output: {
+        // Vues chargées à la demande (`React.lazy`) : sans regroupement, chaque icône ou
+        // module partagé devient un petit fichier, et le démarrage en charge des dizaines.
+        codeSplitting: {
+          groups: [
+            // Prism reste à part : la coloration est chargée à la demande.
+            { name: 'vendor', test: /node_modules[\\/](?!prismjs)/, priority: 2 },
+            // Modules de l'application partagés par plusieurs morceaux : un seul fichier. Sauf
+            // la coloration (hors du démarrage) et ce dont les moteurs (`demo.ts`, `tauri.ts`)
+            // dépendent : `lib/backend/index.ts` les charge par un `await import` ; si le moteur
+            // dépendait du fichier commun qui attend ce chargement, les deux s'attendraient
+            // l'un l'autre et l'interface ne démarrerait jamais.
+            {
+              name: 'app',
+              test: (id: string) =>
+                /[\\/]src[\\/]/.test(id) &&
+                !/[\\/]src[\\/]lib[\\/](highlight[\\/]|backend[\\/](?!index\.ts)|types\.ts|issueMentions\.ts|gitignore\.ts)/.test(
+                  id,
+                ),
+              minShareCount: 2,
+              priority: 1,
+            },
+          ],
+        },
+      },
+    },
   },
   test: {
     include: ['src/**/*.test.ts'],

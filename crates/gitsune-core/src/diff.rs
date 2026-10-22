@@ -1,8 +1,10 @@
 //! Différences : détail d'un commit, fichiers de la copie de travail, état (status).
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
-use git2::{Delta, Diff, DiffFindOptions, Patch, Repository, Status, StatusOptions};
+use git2::{Delta, Diff, DiffFindOptions, Oid, Patch, Repository, Status, StatusOptions};
 
 use crate::error::Result;
 use crate::repo::{self, open};
@@ -292,6 +294,134 @@ fn line_counts(diff: &Diff<'_>) -> HashMap<String, (usize, usize, bool)> {
     out
 }
 
+/// Lignes ajoutées, supprimées, fichier binaire.
+type Counts = (usize, usize, bool);
+
+/// Ce qui détermine le compte d'un fichier : les deux versions comparées. Côté index, les
+/// deux blobs ; côté copie de travail, le blob de l'index et la taille et la date du fichier.
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum CountKey {
+    Staged(Oid, Oid),
+    Unstaged(PathBuf, String, Oid, u64, u128),
+}
+
+/// Comptes déjà faits : un rafraîchissement ne recompte que les fichiers qui ont changé
+/// (des milliers de fichiers modifiés : l'essentiel du temps du statut).
+static COUNTS: Mutex<Option<HashMap<CountKey, Counts>>> = Mutex::new(None);
+const COUNTS_CAPACITY: usize = 50_000;
+
+/// Taille et date d'un fichier, et s'il peut être gardé en cache : un fichier modifié il y a
+/// moins de 2 s peut changer encore sans que sa date bouge (systèmes de fichiers à la
+/// seconde près), on le recompte alors à chaque fois.
+fn file_stamp(root: &Path, path: &str) -> (u64, u128, bool) {
+    std::fs::symlink_metadata(root.join(path)).map_or((0, 0, true), |meta| {
+        let modified = meta.modified().ok();
+        let settled = modified
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age >= std::time::Duration::from_secs(2));
+        let nanos = modified
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_nanos());
+        (meta.len(), nanos, settled)
+    })
+}
+
+/// Compte les lignes des fichiers `paths` (côté index ou copie de travail), sur plusieurs
+/// fils quand ils sont nombreux (un dépôt ouvert par fil).
+fn count_paths(dir: &Path, staged: bool, paths: Vec<String>) -> HashMap<String, Counts> {
+    fn count(dir: &Path, staged: bool, paths: &[String]) -> HashMap<String, Counts> {
+        let Ok(repo) = Repository::open(dir) else {
+            return HashMap::new();
+        };
+        let mut opts = git2::DiffOptions::new();
+        opts.disable_pathspec_match(true);
+        for path in paths {
+            opts.pathspec(path);
+        }
+        let diff = if staged {
+            let tree = repo::head_commit(&repo)
+                .ok()
+                .flatten()
+                .and_then(|c| c.tree().ok());
+            repo.diff_tree_to_index(tree.as_ref(), None, Some(&mut opts))
+        } else {
+            repo.diff_index_to_workdir(None, Some(&mut opts))
+        };
+        diff.map(|d| line_counts(&d)).unwrap_or_default()
+    }
+    const PER_THREAD: usize = 128;
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .clamp(1, 8)
+        .min(paths.len().div_ceil(PER_THREAD));
+    if threads <= 1 {
+        return count(dir, staged, &paths);
+    }
+    let chunk = paths.len().div_ceil(threads);
+    std::thread::scope(|scope| {
+        let parts: Vec<_> = paths
+            .chunks(chunk)
+            .map(|part| scope.spawn(move || count(dir, staged, part)))
+            .collect();
+        parts
+            .into_iter()
+            .filter_map(|part| part.join().ok())
+            .flatten()
+            .collect()
+    })
+}
+
+/// Comptes des fichiers `wanted` (chemin, clé) : depuis le cache, le reste calculé.
+fn cached_counts(
+    dir: &Path,
+    staged: bool,
+    wanted: Vec<(String, CountKey, bool)>,
+) -> HashMap<String, Counts> {
+    let mut out = HashMap::with_capacity(wanted.len());
+    if wanted.is_empty() || wanted.len() > MAX_FILES_WITH_STATS {
+        return out;
+    }
+    let mut missing: Vec<(String, CountKey, bool)> = Vec::new();
+    if let Ok(cache) = COUNTS.lock() {
+        for (path, key, settled) in wanted {
+            match cache.as_ref().filter(|_| settled).and_then(|c| c.get(&key)) {
+                Some(found) => {
+                    out.insert(path, *found);
+                }
+                None => missing.push((path, key, settled)),
+            }
+        }
+    } else {
+        missing = wanted;
+    }
+    if missing.is_empty() {
+        return out;
+    }
+    let counted = count_paths(
+        dir,
+        staged,
+        missing.iter().map(|(p, _, _)| p.clone()).collect(),
+    );
+    let mut cache = COUNTS.lock().ok();
+    if let Some(cache) = cache.as_mut() {
+        let cache = cache.get_or_insert_with(HashMap::new);
+        if cache.len() + missing.len() > COUNTS_CAPACITY {
+            cache.clear();
+        }
+    }
+    for (path, key, settled) in missing {
+        // Fichier non compté (trop gros, sans patch) : (0, 0) comme avant, gardé aussi.
+        let found = counted.get(&path).copied().unwrap_or_default();
+        if settled {
+            if let Some(cache) = cache.as_mut().and_then(|c| c.as_mut()) {
+                cache.insert(key, found);
+            }
+        }
+        out.insert(path, found);
+    }
+    out
+}
+
 pub fn status(path: &str) -> Result<WorkingStatus> {
     let repo = open(path)?;
     let mut opts = StatusOptions::new();
@@ -301,19 +431,37 @@ pub fn status(path: &str) -> Result<WorkingStatus> {
         .exclude_submodules(false);
     let statuses = repo.statuses(Some(&mut opts))?;
 
-    let head = repo::head_commit(&repo)?;
-    let head_tree = match &head {
-        Some(c) => Some(c.tree()?),
-        None => None,
-    };
-    let staged_counts = repo
-        .diff_tree_to_index(head_tree.as_ref(), None, None)
-        .map(|d| line_counts(&d))
-        .unwrap_or_default();
-    let unstaged_counts = repo
-        .diff_index_to_workdir(None, None)
-        .map(|d| line_counts(&d))
-        .unwrap_or_default();
+    // Fichiers à compter, avec ce qui détermine leur compte.
+    let workdir = repo.workdir().map(Path::to_path_buf).unwrap_or_default();
+    let (mut staged_wanted, mut unstaged_wanted) = (Vec::new(), Vec::new());
+    for entry in statuses.iter() {
+        let s = entry.status();
+        if s.is_conflicted() {
+            continue;
+        }
+        if let Some(d) = entry.head_to_index() {
+            let new_path = path_string(d.new_file().path().or(d.old_file().path()));
+            let key = CountKey::Staged(d.old_file().id(), d.new_file().id());
+            staged_wanted.push((new_path, key, true));
+        }
+        if s.intersects(Status::WT_MODIFIED | Status::WT_DELETED | Status::WT_TYPECHANGE) {
+            if let Some(d) = entry.index_to_workdir() {
+                let path = path_string(d.new_file().path().or(d.old_file().path()));
+                let (size, modified, settled) = file_stamp(&workdir, &path);
+                let key = CountKey::Unstaged(
+                    workdir.clone(),
+                    path.clone(),
+                    d.old_file().id(),
+                    size,
+                    modified,
+                );
+                unstaged_wanted.push((path, key, settled));
+            }
+        }
+    }
+    let dir = repo.workdir().unwrap_or(repo.path()).to_path_buf();
+    let staged_counts = cached_counts(&dir, true, staged_wanted);
+    let unstaged_counts = cached_counts(&dir, false, unstaged_wanted);
 
     let mut out = WorkingStatus::default();
     for entry in statuses.iter() {

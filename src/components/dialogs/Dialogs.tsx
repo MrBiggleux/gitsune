@@ -1,15 +1,18 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useUi, type Confirmation, type Dialog } from '../../store/ui';
-import { AccountsDialog } from './AccountsDialog';
-import { CloneDialog } from './CloneDialog';
-import { FlowDialog } from './FlowDialog';
-import { LabelDialog } from './LabelDialog';
-import { LfsDialog } from './LfsDialog';
-import { SettingsDialog } from './SettingsDialog';
-import { SubmoduleDialog } from './SubmoduleDialog';
-import { GitignoreDialog } from './GitignoreDialog';
-import { RepoSettingsDialog } from './RepoSettingsDialog';
-import { NewIssueDialog } from './NewIssueDialog';
+// Dialogues lourds ou rares : chargés à la demande.
+import {
+  AccountsDialog,
+  CloneDialog,
+  FlowDialog,
+  GitignoreDialog,
+  LabelDialog,
+  LfsDialog,
+  NewIssueDialog,
+  RepoSettingsDialog,
+  SettingsDialog,
+  SubmoduleDialog,
+} from '../LazyViews';
 import {
   BranchDialog,
   ConfirmDialog,
@@ -35,7 +38,10 @@ export interface DialogProps<K extends Dialog['kind']> {
 export function Dialogs() {
   return (
     <>
-      <MainDialog />
+      {/* Le temps de charger un dialogue (quelques ms, préchargé ensuite) : rien. */}
+      <Suspense fallback={null}>
+        <MainDialog />
+      </Suspense>
       <ConfirmLayer />
     </>
   );
