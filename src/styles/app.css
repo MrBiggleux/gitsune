@@ -463,6 +463,8 @@ textarea {
   overflow-x: auto;
   scrollbar-width: none;
   height: 100%;
+  /* Le bouton « + » collé à droite ne cache pas l'onglet amené à l'écran. */
+  scroll-padding-inline-end: 40px;
 }
 .tabs-scroll::-webkit-scrollbar {
   display: none;
@@ -613,6 +615,13 @@ textarea {
 }
 .tab-new {
   flex: none;
+  /* Toujours visible : juste après le dernier onglet, ou collé au bord droit (par-dessus
+     les onglets, avec un fondu) quand ils débordent de la barre. */
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--bg-elev);
+  box-shadow: -14px 0 10px -4px var(--bg-elev);
 }
 .tab-drop-end {
   width: 8px;

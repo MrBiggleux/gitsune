@@ -103,6 +103,16 @@ export function TabStrip() {
   const setPalette = useUi((s) => s.setPalette);
 
   const groupOf = (id?: string) => groups.find((g) => g.id === id);
+  // Onglet activé (clic, raccourci, palette…) : amené à l'écran si la barre déborde.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() =>
+      scrollRef.current
+        ?.querySelector('.tab.active')
+        ?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [activeId]);
   // Onglets inactifs : état et fetch en arrière-plan, pour les badges.
   useTabMonitor(
     tabs.map((tab) => tab.path),
@@ -226,6 +236,7 @@ export function TabStrip() {
       </button>
 
       <div
+        ref={scrollRef}
         className="tabs-scroll"
         onContextMenu={(e) => {
           // Clic droit dans l'espace libre de la barre (pas sur un onglet).
