@@ -52,6 +52,10 @@ export const issues: Messages['issues'] = {
     closed: 'Closed',
   },
   mentions: {
+    openLink: 'Open link',
+    copyLink: 'Copy link',
+    /** Référence trouvée par une règle personnalisée sans nom. */
+    tracker: 'External tracker',
     column: 'Issues',
     showColumn: 'Show the Issues column',
     linked: 'Linked issues',

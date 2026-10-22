@@ -57,6 +57,10 @@ export const issues: Messages['issues'] = {
     closed: 'Zatvoren',
   },
   mentions: {
+    openLink: 'Otvori vezu',
+    copyLink: 'Kopiraj vezu',
+    /** Référence trouvée par une règle personnalisée sans nom. */
+    tracker: 'Spoljni sistem',
     column: 'Issues',
     showColumn: 'Prikaži kolonu Issues',
     linked: 'Povezani issues',

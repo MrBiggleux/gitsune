@@ -56,6 +56,10 @@ export const issues = {
     closed: 'Fermée',
   },
   mentions: {
+    openLink: 'Ouvrir le lien',
+    copyLink: 'Copier le lien',
+    /** Référence trouvée par une règle personnalisée sans nom. */
+    tracker: 'Suivi externe',
     column: 'Issues',
     showColumn: 'Afficher la colonne Issues',
     linked: 'Issues liées',

@@ -19,6 +19,18 @@ export interface IssueTracker {
 export interface LinkRule {
   regex: RegExp;
   url: string;
+  /** Règle ajoutée dans les réglages (Jira, Linear…), avec son nom. */
+  name?: string;
+  custom?: boolean;
+}
+
+/** Référence trouvée par une règle personnalisée (colonne « Issues » du graphe). */
+export interface RuleMatch {
+  /** Texte trouvé (« GSN-42 »). */
+  text: string;
+  url: string;
+  /** Nom de la règle (« Jira »). */
+  rule: string;
 }
 
 export type Segment = { text: string; href?: undefined } | { text: string; href: string };
@@ -73,7 +85,7 @@ export function trackerRules(trackers: IssueTracker[], context: string[]): LinkR
     const scope = tracker.scope.trim().toLowerCase();
     if (scope && !context.some((c) => c.toLowerCase().includes(scope))) return [];
     const regex = compileTracker(tracker);
-    return regex ? [{ regex, url: tracker.url }] : [];
+    return regex ? [{ regex, url: tracker.url, name: tracker.name, custom: true }] : [];
   });
 }
 
@@ -83,31 +95,76 @@ const fill = (template: string, match: RegExpExecArray) =>
     encodeURI(match[Number(a ?? b)] ?? ''),
   );
 
-/**
- * Découpe un texte en morceaux simples et en liens (adresses web d'abord, puis règles
- * dans l'ordre : en cas de chevauchement, la première correspondance l'emporte).
- */
-export function linkify(text: string, rules: LinkRule[]): Segment[] {
-  const found: { start: number; end: number; href: string }[] = [];
-  const take = (start: number, end: number, href: string) => {
+interface Found {
+  start: number;
+  end: number;
+  href: string;
+  /** Règle à l'origine du lien (absente : adresse web écrite telle quelle). */
+  rule?: LinkRule;
+}
+
+/** Expression « globale » d'une règle (celles des réglages le sont déjà : réutilisées). */
+const globalRegex = (regex: RegExp) =>
+  regex.flags.includes('g') ? regex : new RegExp(regex.source, `${regex.flags}g`);
+
+/** Liens d'un texte : adresses web d'abord, puis règles dans l'ordre (sans chevauchement). */
+function findLinks(text: string, rules: LinkRule[]): Found[] {
+  const found: Found[] = [];
+  const take = (start: number, end: number, href: string, rule?: LinkRule) => {
     if (found.some((f) => start < f.end && end > f.start)) return;
-    found.push({ start, end, href });
+    found.push({ start, end, href, rule });
   };
   for (const match of text.matchAll(URL_RE))
     take(match.index, match.index + match[0].length, match[0]);
   for (const rule of rules) {
-    const regex = new RegExp(
-      rule.regex.source,
-      rule.regex.flags.includes('g') ? rule.regex.flags : `${rule.regex.flags}g`,
-    );
+    // Une même expression sert à toutes les lignes : `lastIndex` est remis à zéro avant le
+    // parcours (et `exec` le remet à zéro en fin de texte).
+    const regex = globalRegex(rule.regex);
+    regex.lastIndex = 0;
     for (let match = regex.exec(text); match; match = regex.exec(text)) {
       if (match[0] === '') {
         regex.lastIndex++;
         continue;
       }
-      take(match.index, match.index + match[0].length, fill(rule.url, match));
+      take(match.index, match.index + match[0].length, fill(rule.url, match), rule);
     }
   }
+  return found;
+}
+
+/** Le texte contient-il une référence d'une règle personnalisée ? (arrêt au premier trouvé) */
+export function hasTrackerMatch(text: string, rules: LinkRule[]): boolean {
+  for (const rule of rules) {
+    if (!rule.custom) continue;
+    const regex = globalRegex(rule.regex);
+    regex.lastIndex = 0;
+    const found = regex.test(text);
+    regex.lastIndex = 0;
+    if (found) return true;
+  }
+  return false;
+}
+
+/**
+ * Références trouvées par les règles personnalisées, sans doublon. Les règles automatiques
+ * de l'hébergeur sont laissées de côté : le moteur trouve déjà ces mentions (`#12`…).
+ */
+export function trackerMatches(text: string, rules: LinkRule[]): RuleMatch[] {
+  if (!rules.some((r) => r.custom)) return [];
+  const out: RuleMatch[] = [];
+  for (const f of findLinks(text, rules).sort((a, b) => a.start - b.start)) {
+    if (!f.rule?.custom || out.some((m) => m.url === f.href)) continue;
+    out.push({ text: text.slice(f.start, f.end), url: f.href, rule: f.rule.name ?? '' });
+  }
+  return out;
+}
+
+/**
+ * Découpe un texte en morceaux simples et en liens (adresses web d'abord, puis règles
+ * dans l'ordre : en cas de chevauchement, la première correspondance l'emporte).
+ */
+export function linkify(text: string, rules: LinkRule[]): Segment[] {
+  const found = findLinks(text, rules);
   found.sort((a, b) => a.start - b.start);
   const out: Segment[] = [];
   let at = 0;

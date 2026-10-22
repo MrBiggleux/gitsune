@@ -5,18 +5,19 @@ import {
   Copy,
   ExternalLink,
   GitMerge,
+  Link2,
   GitPullRequest,
 } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT, type Translate } from '../../i18n';
 import { useWorkItemLabel } from '../../lib/issues';
+import type { RuleMatch } from '../../lib/links';
 import { localNumber, mentionText, mentionUrl } from '../../lib/issueMentions';
 import { openLink } from '../../lib/openLink';
+import { openMention } from '../../lib/openMention';
 import type { HostedRepo, IssueMention, IssueTitle } from '../../lib/types';
-import { useIssues } from '../../store/issues';
 import { useIssueTitles } from '../../store/issueTitles';
-import { useRepos } from '../../store/repos';
 import { notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
 import { openOnLabel } from './issueTools';
@@ -36,34 +37,31 @@ function useMention(path: string, mention: IssueMention, hosted: HostedRepo | nu
   return { local, title };
 }
 
-/** Ouvre la mention : vue Issues (ou pull requests) du dépôt, sinon la page web. */
-function openMention(
-  path: string,
-  mention: IssueMention,
-  hosted: HostedRepo | null,
-  local: number | null,
-  title: IssueTitle | null | undefined,
-) {
-  if (local !== null && title?.pullRequest) {
-    // Une PR fusionnée ou fermée n'est pas dans la liste par défaut (PR ouvertes) : on
-    // bascule le filtre, et la vue fait défiler jusqu'à la carte puis la met en évidence.
-    const repos = useRepos.getState();
-    const prFilter = title.state === 'open' ? 'open' : 'closed';
-    const current = repos.repos[path]?.prFilter;
-    repos.patch(path, {
-      prFocus: { number: local, url: title.url },
-      prFilter,
-      ...(current !== prFilter && prFilter !== 'open' ? { otherPrs: null } : {}),
-    });
-    repos.setView(path, { kind: 'prs' });
-  } else if (local !== null && title !== null) {
-    const issues = useIssues.getState();
-    issues.patch(path, { tab: 'issues' });
-    issues.select(path, local);
-    useRepos.getState().setView(path, { kind: 'issues' });
-  } else {
-    void openLink(title?.url ?? mentionUrl(mention, hosted));
-  }
+function linkMenu(e: React.MouseEvent, t: Translate, link: RuleMatch) {
+  openMenu(e, [
+    `#${link.rule ? `${link.rule} · ` : ''}${link.text}`,
+    {
+      label: t('issues.mentions.openLink'),
+      icon: <ExternalLink size={15} />,
+      onClick: () => void openLink(link.url),
+    },
+    {
+      label: t('issues.mentions.copyRef'),
+      icon: <Copy size={15} />,
+      onClick: () => {
+        void navigator.clipboard.writeText(link.text);
+        notify.info(t('repo.menus.copied'));
+      },
+    },
+    {
+      label: t('issues.mentions.copyLink'),
+      icon: <Link2 size={15} />,
+      onClick: () => {
+        void navigator.clipboard.writeText(link.url);
+        notify.info(t('repo.menus.copied'));
+      },
+    },
+  ]);
 }
 
 function mentionMenu(
@@ -186,6 +184,29 @@ function MentionCard({
   );
 }
 
+/** Carte d'une référence d'un autre outil : règle, texte, adresse. */
+function LinkCard({ anchor, link }: { anchor: DOMRect; link: RuleMatch }) {
+  const t = useT();
+  const width = 300;
+  const left = Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8));
+  const below = anchor.bottom + 6;
+  const style =
+    below + 90 > window.innerHeight
+      ? { left, bottom: window.innerHeight - anchor.top + 6, width }
+      : { left, top: below, width };
+  return createPortal(
+    <div className="issue-hovercard unknown" style={style} role="tooltip">
+      <div className="issue-hovercard-head">
+        <Link2 size={14} />
+        <span className="mono">{link.text}</span>
+        <span className="badge">{link.rule || t('issues.mentions.tracker')}</span>
+      </div>
+      <div className="issue-hovercard-url">{link.url}</div>
+    </div>,
+    document.body,
+  );
+}
+
 /** Survol avec délai (comme les infobulles `data-tip`) : position de la pastille ou `null`. */
 function useHover(delay = 350) {
   const [rect, setRect] = useState<DOMRect | null>(null);
@@ -256,19 +277,61 @@ const MentionChip = memo(function MentionChip({
   );
 });
 
-/** Colonne « Issues » d'une ligne du graphe : deux pastilles au plus, puis « +n ». */
+/** Pastille d'une référence trouvée par une règle personnalisée (Jira, Linear…). */
+const LinkChip = memo(function LinkChip({ link }: { link: RuleMatch }) {
+  const t = useT();
+  const { rect, onMouseEnter, onMouseLeave } = useHover();
+  return (
+    <button
+      type="button"
+      className="issue-chip external rule-ref"
+      aria-label={`${link.text} · ${link.url}`}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      onClick={(e) => {
+        e.stopPropagation();
+        onMouseLeave();
+        void openLink(link.url);
+      }}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => {
+        e.stopPropagation();
+        linkMenu(e, t, link);
+      }}
+    >
+      <Link2 size={11} />
+      <span>{link.text}</span>
+      {rect && <LinkCard anchor={rect} link={link} />}
+    </button>
+  );
+});
+
+const NO_LINKS: RuleMatch[] = [];
+
+/**
+ * Colonne « Issues » d'une ligne du graphe : deux pastilles au plus (mentions de l'hébergeur
+ * d'abord, puis références des règles personnalisées), puis « +n ».
+ */
 export const MentionChips = memo(function MentionChips({
   path,
   mentions,
+  links = NO_LINKS,
   hosted,
 }: {
   path: string;
   mentions: IssueMention[];
+  links?: RuleMatch[];
   hosted: HostedRepo | null;
 }) {
   const t = useT();
   const shown = mentions.slice(0, MAX_CHIPS);
-  const rest = mentions.slice(MAX_CHIPS);
+  // Une seule pastille de règle (« PROJET-1234 » est plus long que « #12 ») : deux ne
+  // tiendraient pas dans la colonne.
+  const shownLinks = links.slice(0, shown.length < MAX_CHIPS ? 1 : 0);
+  const rest = [
+    ...mentions.slice(MAX_CHIPS).map((m) => mentionText(m, localNumber(m, hosted) !== null)),
+    ...links.slice(shownLinks.length).map((l) => l.text),
+  ];
   return (
     <>
       {shown.map((m) => (
@@ -279,12 +342,13 @@ export const MentionChips = memo(function MentionChips({
           hosted={hosted}
         />
       ))}
+      {shownLinks.map((l) => (
+        <LinkChip key={l.url} link={l} />
+      ))}
       {rest.length > 0 && (
         <span
           className="issue-chip-more"
-          title={`${t('issues.mentions.more', { count: rest.length })} : ${rest
-            .map((m) => mentionText(m, localNumber(m, hosted) !== null))
-            .join(', ')}`}
+          title={`${t('issues.mentions.more', { count: rest.length })} : ${rest.join(', ')}`}
         >
           +{rest.length}
         </span>
@@ -341,18 +405,41 @@ function MentionRow({
   );
 }
 
+/** Une référence d'un autre outil dans le détail d'un commit : règle, texte, adresse. */
+function LinkRow({ link }: { link: RuleMatch }) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      className="issue-mention-row unknown"
+      title={link.url}
+      onClick={() => void openLink(link.url)}
+      onContextMenu={(e) => linkMenu(e, t, link)}
+    >
+      <span className="issue-mention-icon">
+        <Link2 size={14} />
+      </span>
+      <span className="issue-mention-ref mono">{link.text}</span>
+      <span className="issue-mention-title faint">{link.url}</span>
+      <span className="badge">{link.rule || t('issues.mentions.tracker')}</span>
+    </button>
+  );
+}
+
 /** Section « Issues liées » du détail d'un commit. */
 export function CommitMentions({
   path,
   mentions,
+  links = NO_LINKS,
   hosted,
 }: {
   path: string;
   mentions: IssueMention[];
+  links?: RuleMatch[];
   hosted: HostedRepo | null;
 }) {
   const t = useT();
-  if (!mentions.length) return null;
+  if (!mentions.length && !links.length) return null;
   return (
     <div className="details-issues">
       <div className="details-issues-head">{t('issues.mentions.linked')}</div>
@@ -363,6 +450,9 @@ export function CommitMentions({
           mention={m}
           hosted={hosted}
         />
+      ))}
+      {links.map((l) => (
+        <LinkRow key={l.url} link={l} />
       ))}
     </div>
   );

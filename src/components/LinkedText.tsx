@@ -22,10 +22,19 @@ export function useLinkRules(path: string): LinkRule[] {
 
 /**
  * Texte avec ses adresses web et références de tickets cliquables (ouvertes dans le
- * navigateur). Astuce React : le découpage est mémorisé tant que le texte et les règles
- * ne changent pas.
+ * navigateur, ou par `onOpen`). Astuce React : le découpage est mémorisé tant que le texte
+ * et les règles ne changent pas.
  */
-export function LinkedText({ text, rules }: { text: string; rules: LinkRule[] }) {
+export function LinkedText({
+  text,
+  rules,
+  onOpen,
+}: {
+  text: string;
+  rules: LinkRule[];
+  /** Ouverture d'un lien (par défaut : navigateur). */
+  onOpen?: (href: string) => void;
+}) {
   const segments = useMemo(() => linkify(text, rules), [text, rules]);
   return (
     <>
@@ -38,9 +47,12 @@ export function LinkedText({ text, rules }: { text: string; rules: LinkRule[] })
             title={segment.href}
             onClick={(e) => {
               e.preventDefault();
+              // Dans une ligne du graphe : pas de sélection du commit ni de checkout.
               e.stopPropagation();
-              void openLink(segment.href);
+              if (onOpen) onOpen(segment.href);
+              else void openLink(segment.href);
             }}
+            onDoubleClick={(e) => e.stopPropagation()}
           >
             {segment.text}
           </a>

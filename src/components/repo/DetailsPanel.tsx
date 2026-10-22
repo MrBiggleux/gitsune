@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Copy, FileDiff, FileText, FolderOpen, GitCommitHorizontal } from 'lucide-react';
 import { useT } from '../../i18n';
 import { absoluteTime, formatTime, shortId } from '../../lib/format';
@@ -14,8 +14,10 @@ import { LinkedText, useLinkRules } from '../LinkedText';
 import { openMenu } from '../Menu';
 import { FileList, FileViewToggle } from './FileList';
 import { CommitMentions } from './IssueMentions';
+import { openIssueHref } from '../../lib/openMention';
 import { useHosted } from './issueTools';
 import { supportsIssues } from '../../lib/issues';
+import { commitRefs } from '../../lib/commitRefs';
 import { WorkingTree } from './WorkingTree';
 
 /** Panneau de droite : indexation et commit (modifications en cours) ou détails d'un commit. */
@@ -57,6 +59,14 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
   };
   const rules = useLinkRules(path);
   const hosted = useHosted(path);
+  // Issues liées : mentions du moteur (si l'hébergeur gère les issues) et références des
+  // règles personnalisées (Jira…), cherchées dans le message complet.
+  const issuesHost = supportsIssues(hosted?.provider);
+  const refs = useMemo(
+    () => commitRefs(detail.message, issuesHost ? (detail.issues ?? []) : [], rules, hosted),
+    [detail.message, detail.issues, issuesHost, rules, hosted],
+  );
+  const openHref = (href: string) => openIssueHref(path, href, hosted);
   const copyText = (text: string) => {
     void navigator.clipboard.writeText(text);
     notify.info(t('repo.menus.copied'));
@@ -112,11 +122,11 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
           )}
         </div>
         <h3 className="details-title">
-          <LinkedText text={title} rules={rules} />
+          <LinkedText text={title} rules={rules} onOpen={openHref} />
         </h3>
         {body && (
           <pre className="details-body">
-            <LinkedText text={body} rules={rules} />
+            <LinkedText text={body} rules={rules} onOpen={openHref} />
           </pre>
         )}
         <div className="details-people">
@@ -137,9 +147,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
             />
           )}
         </div>
-        {supportsIssues(hosted?.provider) && (
-          <CommitMentions path={path} mentions={detail.issues ?? []} hosted={hosted} />
-        )}
+        <CommitMentions path={path} mentions={refs.mentions} links={refs.links} hosted={hosted} />
       </div>
       <div className="details-files-head">
         <span>{t('common.changedFiles', { count: detail.files.length })}</span>

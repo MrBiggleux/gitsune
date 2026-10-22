@@ -22,6 +22,8 @@ import { git } from '../../lib/actions';
 import { formatTime, shortId } from '../../lib/format';
 import { layoutGraph, type GraphRow } from '../../lib/graph';
 import { supportsIssues } from '../../lib/issues';
+import { commitRefs } from '../../lib/commitRefs';
+import { hasTrackerMatch, type LinkRule } from '../../lib/links';
 import type { CommitSummary, HostedRepo, RefInfo, RepoInfo } from '../../lib/types';
 import { useAvatarUrl, useAvatars } from '../../store/avatars';
 import { useRepo, useRepos } from '../../store/repos';
@@ -33,6 +35,8 @@ import { Empty } from '../ui';
 import { GraphCell, graphWidth, type NodeKind } from './GraphCell';
 import { GraphScopeButton } from './GraphScopeButton';
 import { MentionChips } from './IssueMentions';
+import { openIssueHref } from '../../lib/openMention';
+import { LinkedText, useLinkRules } from '../LinkedText';
 import { refMenu } from './refMenu';
 import { formatShortcut } from '../../lib/shortcuts';
 
@@ -142,7 +146,17 @@ export function CommitGraph({ path }: { path: string }) {
   );
   const issuesHost = supportsIssues(hosted?.provider);
   const hasMentions = useMemo(() => !!commits?.some((c) => c.issues?.length), [commits]);
-  const showIssues = graphIssues && issuesHost && hasMentions;
+  // Règles de liens (une seule fois pour tout le graphe : les lignes reçoivent le même
+  // tableau, ce qui garde leur `memo` efficace), et références des règles personnalisées
+  // (Jira…) : elles montrent la colonne même chez un hébergeur sans issues.
+  const linkRules = useLinkRules(path);
+  const hasRuleRefs = useMemo(
+    () =>
+      linkRules.some((r) => r.custom) &&
+      !!commits?.some((c) => hasTrackerMatch(c.summary, linkRules)),
+    [commits, linkRules],
+  );
+  const showIssues = graphIssues && ((issuesHost && hasMentions) || hasRuleRefs);
   const stashIds = useMemo(() => new Set((stashes ?? []).map((s) => s.id)), [stashes]);
   // Largeur minimale : le titre « Graphe » de l'en-tête doit tenir avec une seule voie.
   const width = Math.max(graphWidth(Math.min(lanes, MAX_LANES)), MIN_GRAPH_WIDTH);
@@ -345,6 +359,7 @@ export function CommitGraph({ path }: { path: string }) {
                 path={path}
                 issues={showIssues}
                 hosted={hosted}
+                rules={linkRules}
               />
             );
           })}
@@ -369,6 +384,7 @@ const CommitRow = memo(function CommitRow({
   path,
   issues,
   hosted,
+  rules,
 }: {
   top: number;
   row: Row;
@@ -384,12 +400,28 @@ const CommitRow = memo(function CommitRow({
   /** Colonne « Issues » affichée. */
   issues: boolean;
   hosted: HostedRepo | null;
+  /** Règles de liens du dépôt (références cliquables, colonne « Issues »). */
+  rules: LinkRule[];
 }) {
   // Astuce React : un hook dans un composant `memo` l'abonne quand même à la langue.
   const t = useT();
   const avatar = useAvatarUrl(row.commit?.author.email, 48);
   const markFailed = useAvatars((s) => s.markFailed);
   const commit = row.commit;
+  // Pastilles de la ligne, calculées une fois par commit (et non à chaque défilement) :
+  // mentions du moteur si l'hébergeur gère les issues, plus les règles personnalisées.
+  const refs = useMemo(
+    () =>
+      issues && commit
+        ? commitRefs(
+            commit.summary,
+            supportsIssues(hosted?.provider) ? commit.issues : [],
+            rules,
+            hosted,
+          )
+        : null,
+    [issues, commit, rules, hosted],
+  );
   // Pas de fonction passée en propriété : une nouvelle fonction à chaque rendu du graphe
   // annulerait `memo` (toutes les lignes visibles se re-rendraient à chaque défilement).
   const onSelect = () =>
@@ -471,13 +503,17 @@ const CommitRow = memo(function CommitRow({
         ))}
         <span className="commit-summary" title={commit.summary}>
           {stash && <span className="faint">{t('repo.graph.stashPrefix')} </span>}
-          {commit.summary}
+          <LinkedText
+            text={commit.summary}
+            rules={rules}
+            onOpen={(href) => openIssueHref(path, href, hosted)}
+          />
         </span>
       </div>
       {issues && (
         <div className="col-issues">
-          {commit.issues.length > 0 && (
-            <MentionChips path={path} mentions={commit.issues} hosted={hosted} />
+          {refs && (refs.mentions.length > 0 || refs.links.length > 0) && (
+            <MentionChips path={path} mentions={refs.mentions} links={refs.links} hosted={hosted} />
           )}
         </div>
       )}

@@ -3307,3 +3307,35 @@ body.dragging-card * {
   background: var(--bg-elev);
   font-size: 13px;
 }
+
+/* Références cliquables dans le message d'une ligne du graphe : discrètes au repos
+   (soulignement pointillé), marquées au survol. */
+.commit-summary .text-link {
+  color: inherit;
+  text-decoration: underline dotted color-mix(in srgb, var(--text-faint) 70%, transparent);
+  text-underline-offset: 3px;
+}
+.commit-summary .text-link:hover,
+.commit-summary .text-link:focus-visible {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  background: var(--accent-soft);
+  outline: none;
+}
+/* Référence d'un autre outil (règle personnalisée : Jira, Linear…). */
+.issue-chip.rule-ref {
+  --chip-tone: var(--accent);
+  flex: 0 1 auto;
+  gap: 2px;
+  padding: 0 5px 0 3px;
+}
+.issue-chip.rule-ref > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.issue-hovercard-url {
+  color: var(--text-faint);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}

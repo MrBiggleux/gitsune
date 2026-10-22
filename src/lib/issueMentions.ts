@@ -46,7 +46,7 @@ function closesBefore(text: string, start: number): boolean {
 }
 
 /** Mention d'une URL d'issue, ou `null` (autre lien : ignoré). */
-function fromUrl(url: string): [number, string | null, IssueMentionKind] | null {
+export function fromUrl(url: string): [number, string | null, IssueMentionKind] | null {
   const rest = url.split('://')[1];
   const slash = rest?.indexOf('/') ?? -1;
   if (!rest || slash < 0) return null;

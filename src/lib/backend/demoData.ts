@@ -1009,6 +1009,12 @@ export function buildGitsune(): DemoRepo {
     'Voir aussi MrBiggleux/loggy#3 pour le même calcul (repris de #27).\n\nRefs #57, #50',
   );
   addBody('feat(palette): palette de commandes (Ctrl+K)', 'Closes #59');
+  // Tickets d'un suivi externe (règle de liens « Jira » du mode démo : GSN-123).
+  addBody(
+    'fix(push): message clair quand le remote refuse',
+    'Ticket support : GSN-87 (voir aussi https://jira.example.com/browse/GSN-90).',
+  );
+  mentionIssues(repo, [104, 117, 126], (n) => `GSN-${n}`, 9);
   mentionIssues(repo, [39, 40, 41, 43, 44, 46, 54, 55, 56, 58, 61, 47, 48]);
   // Les remises sont récentes.
   const now = Math.floor(Date.now() / 1000);
@@ -1305,12 +1311,12 @@ export function buildDotfiles(): DemoRepo {
     '.tmux.conf',
   ];
   const msgs = [
-    'zsh : alias git',
+    'zsh : alias git (GSN-12)',
     'nvim : thème One Dark',
-    'tmux : préfixe Ctrl+A',
-    'install : liens symboliques',
+    'tmux : préfixe Ctrl+A GSN-18',
+    'install : liens symboliques [GSN-21]',
     'gitconfig : rebase par défaut au pull',
-    'nvim : LSP Rust et TypeScript',
+    'nvim : LSP Rust et TypeScript (GSN-31, GSN-32)',
     'README : instructions',
   ];
   b.commit('main', 'Premier commit', b.changes(files));
