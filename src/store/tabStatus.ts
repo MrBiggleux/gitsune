@@ -26,6 +26,23 @@ export const useTabStatus = create<TabStatusState>()((set) => ({
   set: (path, info) => set((s) => ({ infos: { ...s.infos, [path]: info } })),
 }));
 
+// Les infos du dépôt chargé (onglet actif : pull, commit, checkout…) sont recopiées ici dès
+// qu'elles changent : en quittant l'onglet, son badge part de l'état le plus récent et non
+// de la dernière relecture d'arrière-plan, antérieure à l'opération.
+useRepos.subscribe((state, prev) => {
+  let changed: Record<string, RepoInfo> | null = null;
+  for (const [path, repo] of Object.entries(state.repos)) {
+    if (repo.info && repo.info !== prev.repos[path]?.info) {
+      changed ??= {};
+      changed[path] = repo.info;
+    }
+  }
+  if (changed) {
+    const fresh = changed;
+    useTabStatus.setState((s) => ({ infos: { ...s.infos, ...fresh } }));
+  }
+});
+
 /** Infos d'un onglet : celles du dépôt chargé s'il est actif, sinon celles suivies ici. */
 export function useTabInfo(path: string, active: boolean): RepoInfo | undefined {
   const loaded = useRepos((s) => s.repos[path]?.info ?? undefined);
