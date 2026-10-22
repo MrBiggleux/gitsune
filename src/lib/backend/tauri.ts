@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl } from '@tauri-apps/plugin-opener';
-import { isEngineError } from '../../i18n/errors';
+import type { EngineError } from '../../i18n/errors';
 import { DEFAULT_DIFF_OPTIONS, type LogLevel, type ProgressEvent } from '../types';
 import type { Backend } from './index';
 
@@ -47,6 +47,14 @@ const LOGGED_OPERATIONS = new Set([
   'stash_save',
   'stash_apply',
 ]);
+
+// Garde locale plutôt que `isEngineError` (i18n/errors) : ce module est chargé par un
+// `await import` depuis lib/backend/index.ts ; s'il dépendait du code commun de
+// l'application, qui attend ce chargement, les deux s'attendraient et l'interface ne
+// démarrerait pas (page blanche dans l'application de bureau). `scripts/check-bundle.mjs`
+// le vérifie à chaque build.
+const isEngineError = (error: unknown): error is EngineError =>
+  typeof error === 'object' && error !== null && typeof (error as EngineError).code === 'string';
 
 /** Erreur du moteur pour le journal : code, sujet et détail (nettoyés côté Rust). */
 function describeForLog(error: unknown) {
