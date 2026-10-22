@@ -18,7 +18,7 @@ import {
   UserRoundPlus,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useT, type MessageKey } from '../../i18n';
 import { describeError } from '../../i18n/errors';
 import { git, repoAccount } from '../../lib/actions';
@@ -115,11 +115,17 @@ export function PullRequests({ path }: { path: string }) {
     [groups, query],
   );
 
+  // PR demandée depuis une mention : présente dans la liste chargée ? (sinon : bandeau)
+  const focus = repo?.prFocus ?? null;
+  const focusMissing =
+    !!focus && !!prs?.supported && !prs.error && !prs.items.some((p) => p.number === focus.number);
+  const clearFocus = () => useRepos.getState().patch(path, { prFocus: null });
+
   const reload = () =>
     void useRepos.getState().loadPullRequests(path, repoAccount(path), stateFilter);
   // Changer de filtre vide la liste des PR fermées : l'effet ci-dessus la recharge.
   const changeState = (next: PrFilter) =>
-    useRepos.getState().patch(path, { prFilter: next, otherPrs: null });
+    useRepos.getState().patch(path, { prFilter: next, otherPrs: null, prFocus: null });
 
   return (
     <div className="prs">
@@ -182,6 +188,26 @@ export function PullRequests({ path }: { path: string }) {
       </div>
 
       <div className="prs-scroll">
+        {focusMissing && focus && (
+          <div className="pr-focus-missing">
+            <GitPullRequest size={15} className="accent-icon" />
+            <span className="grow">{t('repo.prs.focusMissing', { number: focus.number })}</span>
+            <button type="button" className="btn small" onClick={() => void openLink(focus.url)}>
+              <ExternalLink size={14} />{' '}
+              {t('issues.openInBrowser', {
+                provider: hosted ? providerName(hosted.provider) : 'web',
+              })}
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              title={t('repo.prs.focusDismiss')}
+              onClick={clearFocus}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
         {!prs ? (
           <div className="details-loading">
             <Spinner />
@@ -345,7 +371,23 @@ function PrCard({
   const rules = useLinkRules(path);
   const t = useT();
   const locale = useLocale();
-  const [open, setOpen] = useState(false);
+  const focused = useRepo(path)?.prFocus?.number === pr.number;
+  const [open, setOpen] = useState(focused);
+  // Carte demandée depuis une mention : dépliée, amenée à l'écran et mise en évidence un
+  // instant (l'ouverture se fait au premier rendu ; le défilement après la mise en page).
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focused) return;
+    const card = cardRef.current;
+    const frame = requestAnimationFrame(() =>
+      card?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+    );
+    const timer = setTimeout(() => useRepos.getState().patch(path, { prFocus: null }), 2500);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [focused, path]);
   const relative = useSettings((s) => s.relativeDates);
   const refs = useRepo(path)?.refs ?? [];
   const local = refs.find((r) => r.kind === 'local' && r.shorthand === pr.sourceBranch);
@@ -359,7 +401,8 @@ function PrCard({
 
   return (
     <motion.div
-      className={`pr-card${pr.draft ? ' draft' : ''}${stacked ? ' in-stack' : ''}${dimmed ? ' dimmed' : ''}`}
+      ref={cardRef}
+      className={`pr-card${pr.draft ? ' draft' : ''}${stacked ? ' in-stack' : ''}${dimmed ? ' dimmed' : ''}${focused ? ' focused' : ''}`}
       variants={stacked ? undefined : { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } }}
       layout
       onContextMenu={(e) => {

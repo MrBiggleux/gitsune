@@ -394,6 +394,8 @@ export const repo: Messages['repo'] = {
     },
     merged: 'Merge-ovan',
     closed: 'Zatvoren',
+    focusMissing: 'Pull request #{number} nije među 50 najnovijih učitanih ovde.',
+    focusDismiss: 'Sakrij',
     noClosed: 'Nema zatvorenih pull requestova',
     noPrs: 'Nema pull requestova',
   },

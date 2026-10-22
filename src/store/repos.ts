@@ -53,6 +53,8 @@ export interface RepoData {
   /** Vue des PR : filtre choisi, et PR fermées ou toutes s'il n'est pas « open ». */
   prFilter: PrFilter;
   otherPrs: PullRequestList | null;
+  /** PR à montrer à l'ouverture de la vue (depuis une mention dans un commit). */
+  prFocus: { number: number; url: string } | null;
   prsLoading: boolean;
   flow: FlowConfig | null;
   lfs: LfsInfo | null;
@@ -76,6 +78,7 @@ const empty = (path: string): RepoData => ({
   prs: null,
   prFilter: 'open',
   otherPrs: null,
+  prFocus: null,
   prsLoading: false,
   flow: null,
   lfs: null,

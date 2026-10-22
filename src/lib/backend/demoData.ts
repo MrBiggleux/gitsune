@@ -1006,7 +1006,7 @@ export function buildGitsune(): DemoRepo {
   );
   addBody(
     'feat(graphe): survol des voies et mise en évidence (#62)',
-    'Voir aussi MrBiggleux/loggy#3 pour le même calcul.\n\nRefs #57, #50',
+    'Voir aussi MrBiggleux/loggy#3 pour le même calcul (repris de #27).\n\nRefs #57, #50',
   );
   addBody('feat(palette): palette de commandes (Ctrl+K)', 'Closes #59');
   mentionIssues(repo, [39, 40, 41, 43, 44, 46, 54, 55, 56, 58, 61, 47, 48]);

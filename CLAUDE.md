@@ -22,3 +22,26 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
 - Textes de l'interface, commentaires et docs en français. Quelques « astuce React : … » en
   commentaire sont bienvenus (l'auteur apprend React).
 - Titres de PR / commits en Conventional Commits.
+
+## Performances (à prendre en compte dans chaque développement)
+
+Cible : rester fluide sur un dépôt de 50 000 commits, des centaines de branches et des milliers
+de fichiers modifiés. Mesurer avant et après tout changement sur un chemin chaud :
+`cargo run --release -p gitsune-core --example perf -- <dépôt>` (moteur) et un profil Chromium
+du mode démo (tâches longues, images du défilement) pour l'interface.
+
+- Moteur : jamais de parcours complet de l'historique ni d'appel coûteux par branche ou par
+  fichier dans une boucle ; réutiliser les caches (`history.rs` : ordre de l'historique,
+  avance/retard) et lire la configuration une seule fois. Travail lourd hors du fil de
+  l'interface (`spawn_blocking`), parallélisé si utile.
+- Réseau : aucune requête par ligne ou par commit ; regrouper (lots, GraphQL avec alias),
+  différer (debounce), mettre en cache, et ne jamais bloquer l'affichage sur l'hébergeur.
+- Interface : listes longues virtualisées (`@tanstack/react-virtual`) ; lignes en `memo` avec
+  des props stables (pas de fonction ou d'objet recréé à chaque rendu) ; sélecteurs zustand
+  étroits (un champ, pas tout le store) ; calculs dérivés en `useMemo` ; ne pas réécrire le
+  store quand les données n'ont pas changé.
+- Rechargements : ne relire que ce qui a pu changer (statut seul après une écriture de fichier,
+  historique seulement si références, HEAD ou remises ont bougé) ; tâches de fond espacées et
+  sérialisées.
+- Vues lourdes et rarement ouvertes (statistiques, conflits, issues, correcteur, coloration) :
+  chargées à la demande (`React.lazy`).

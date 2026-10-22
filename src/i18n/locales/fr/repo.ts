@@ -363,6 +363,8 @@ export const repo = {
     },
     merged: 'Mergée',
     closed: 'Fermée',
+    focusMissing: 'La pull request #{number} n’est pas parmi les 50 plus récentes chargées ici.',
+    focusDismiss: 'Masquer',
     noClosed: 'Aucune pull request fermée',
     noPrs: 'Aucune pull request',
   },

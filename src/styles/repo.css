@@ -3290,3 +3290,20 @@ body.dragging-card * {
   background: transparent;
   box-shadow: none;
 }
+
+/* PR ouverte depuis une mention dans un commit : mise en évidence passagère. */
+.pr-card.focused {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.pr-focus-missing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elev);
+  font-size: 13px;
+}

@@ -366,6 +366,8 @@ export const repo: Messages['repo'] = {
     },
     merged: 'Merged',
     closed: 'Closed',
+    focusMissing: 'Pull request #{number} is not among the 50 most recent loaded here.',
+    focusDismiss: 'Dismiss',
     noClosed: 'No closed pull request',
     noPrs: 'No pull request',
   },

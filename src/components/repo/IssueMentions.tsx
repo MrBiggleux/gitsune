@@ -45,7 +45,17 @@ function openMention(
   title: IssueTitle | null | undefined,
 ) {
   if (local !== null && title?.pullRequest) {
-    useRepos.getState().setView(path, { kind: 'prs' });
+    // Une PR fusionnée ou fermée n'est pas dans la liste par défaut (PR ouvertes) : on
+    // bascule le filtre, et la vue fait défiler jusqu'à la carte puis la met en évidence.
+    const repos = useRepos.getState();
+    const prFilter = title.state === 'open' ? 'open' : 'closed';
+    const current = repos.repos[path]?.prFilter;
+    repos.patch(path, {
+      prFocus: { number: local, url: title.url },
+      prFilter,
+      ...(current !== prFilter && prFilter !== 'open' ? { otherPrs: null } : {}),
+    });
+    repos.setView(path, { kind: 'prs' });
   } else if (local !== null && title !== null) {
     const issues = useIssues.getState();
     issues.patch(path, { tab: 'issues' });
