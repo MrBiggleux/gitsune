@@ -69,12 +69,13 @@ export function RecentRepos({
 
   const labelFilter = useRepoLabels((s) => s.homeFilter);
   const assignments = useRepoLabels((s) => s.assignments);
+  const aliases = useTabs((s) => s.aliases);
   const query = filter.trim().toLowerCase();
   const visible = recents.filter(
     (r) =>
       matchesLabels(assignments, r.path, labelFilter) &&
       (!query ||
-        [r.name, r.path, summaries[r.path]?.branch ?? ''].some((t) =>
+        [aliases[r.path] ?? '', r.name, r.path, summaries[r.path]?.branch ?? ''].some((t) =>
           t.toLowerCase().includes(query),
         )),
   );
@@ -244,6 +245,9 @@ function RepoItem({
   const missing = summary?.exists === false;
   const path = middleEllipsis(shortenPath(repo.path), view === 'grid' ? 44 : 60);
   const hue = hueOf(repo.name);
+  // Nom choisi pour l'onglet (renommage), sinon celui du dépôt ; la teinte reste celle du dépôt.
+  const alias = useTabs((s) => s.aliases[repo.path]);
+  const name = alias ?? repo.name;
 
   const onOpen = () => {
     if (!missing) void openRepo(repo.path);
@@ -304,10 +308,10 @@ function RepoItem({
         title={repo.path}
       >
         <span className="repo-icon small" style={{ '--hue': hue } as React.CSSProperties}>
-          {missing ? <FolderX size={13} /> : repo.name.charAt(0).toUpperCase()}
+          {missing ? <FolderX size={13} /> : name.charAt(0).toUpperCase()}
         </span>
-        <span className="repo-row-name ellipsis">
-          {repo.name}
+        <span className={`repo-row-name ellipsis${alias ? ' renamed' : ''}`}>
+          {name}
           {isOpen && <span className="repo-open-dot" title={t('home.recent.openInTab')} />}
         </span>
         <LabelChips path={repo.path} />
@@ -334,11 +338,11 @@ function RepoItem({
     >
       <div className="repo-card-head">
         <span className="repo-icon" style={{ '--hue': hue } as React.CSSProperties}>
-          {missing ? <FolderX size={16} /> : repo.name.charAt(0).toUpperCase()}
+          {missing ? <FolderX size={16} /> : name.charAt(0).toUpperCase()}
         </span>
         <div className="grow">
-          <div className="repo-card-name ellipsis">
-            {repo.name}
+          <div className={`repo-card-name ellipsis${alias ? ' renamed' : ''}`}>
+            {name}
             {isOpen && <span className="repo-open-dot" title={t('home.recent.openInTab')} />}
           </div>
           <div className="repo-card-path ellipsis" title={repo.path}>

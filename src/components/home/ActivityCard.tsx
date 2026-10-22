@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useLocale, useT } from '../../i18n';
 import { openRepo } from '../../lib/open';
 import type { ActivityStats } from '../../lib/types';
+import { useTabs } from '../../store/tabs';
 import { dayKey } from './shared';
 
 const WEEKS = 12;
@@ -53,6 +54,8 @@ function buildWeeks(activity: ActivityStats | null) {
 export function ActivityCard({ activity }: { activity: ActivityStats | null }) {
   const t = useT();
   const locale = useLocale();
+  // Noms choisis pour les onglets (renommage).
+  const aliases = useTabs((s) => s.aliases);
   const weeks = useMemo(() => buildWeeks(activity), [activity]);
   // Formats de dates de la langue courante (astuce React : recréés seulement si elle change).
   const { monthFmt, dayFmt, weekdays } = useMemo(() => {
@@ -144,7 +147,9 @@ export function ActivityCard({ activity }: { activity: ActivityStats | null }) {
                 title={repo.path}
                 onClick={() => void openRepo(repo.path)}
               >
-                <span className="top-repo-name ellipsis">{repo.name}</span>
+                <span className={`top-repo-name ellipsis${aliases[repo.path] ? ' renamed' : ''}`}>
+                  {aliases[repo.path] ?? repo.name}
+                </span>
                 <span className="top-repo-bar">
                   <span
                     style={{

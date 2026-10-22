@@ -245,7 +245,7 @@ function Palette({ onClose }: { onClose: () => void }) {
 
 /** Commandes disponibles selon le contexte (onglet actif, dépôts récents…). */
 function useCommands(close: () => void): Command[] {
-  const { tabs, activeId } = useTabs();
+  const { tabs, activeId, aliases } = useTabs();
   const activePath = tabs.find((t) => t.id === activeId)?.path ?? null;
   const repo = useRepos((s) => (activePath ? s.repos[activePath] : undefined));
   const recent = useRecent((s) => s.repos);
@@ -491,7 +491,7 @@ function useCommands(close: () => void): Command[] {
       list.push({
         id: `tab-${t.id}`,
         section: 'tabs',
-        label: repoName(t.path),
+        label: aliases[t.path] ?? repoName(t.path),
         hint: t.path,
         icon: <FolderGit2 size={15} />,
         run: act(() => useTabs.getState().activate(t.id)),
@@ -503,7 +503,7 @@ function useCommands(close: () => void): Command[] {
       list.push({
         id: `recent-${r.path}`,
         section: 'recent',
-        label: r.name,
+        label: aliases[r.path] ?? r.name,
         hint: r.path,
         icon: <FolderGit2 size={15} />,
         run: act(() => void openRepo(r.path)),
@@ -518,12 +518,12 @@ function useCommands(close: () => void): Command[] {
       list.push({
         id: `ws-${r.path}`,
         section: 'workspaces',
-        label: repoName(r.path),
+        label: aliases[r.path] ?? repoName(r.path),
         hint: r.relative || r.path,
         icon: <FolderGit2 size={15} />,
         run: act(() => void openRepo(r.path)),
       });
     }
     return list;
-  }, [activePath, repo, recent, tabs, kind, close, t, language, wsRepos]);
+  }, [activePath, repo, recent, tabs, aliases, kind, close, t, language, wsRepos]);
 }

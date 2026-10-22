@@ -84,6 +84,7 @@ function QuickOpenPanel({ at }: { at: { x: number; y: number } }) {
   // Dossiers repliés de l'arborescence (« racine:chemin relatif »), le temps du panneau.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const tabs = useTabs((s) => s.tabs);
+  const aliases = useTabs((s) => s.aliases);
   const allLabels = useRepoLabels((s) => s.labels);
   const assignments = useRepoLabels((s) => s.assignments);
   const [query, setQuery] = useState('');
@@ -154,7 +155,7 @@ function QuickOpenPanel({ at }: { at: { x: number; y: number } }) {
         id: `r:${r.path}`,
         section: 'recent',
         icon: <FolderGit2 size={16} />,
-        label: r.name,
+        label: aliases[r.path] ?? r.name,
         hint: r.path,
         opened: openPaths.has(r.path),
         path: r.path,
@@ -195,7 +196,7 @@ function QuickOpenPanel({ at }: { at: { x: number; y: number } }) {
               id: `w:${node.repo.path}`,
               section: 'workspaces',
               icon: <FolderGit2 size={16} />,
-              label: node.name || repoName(node.repo.path),
+              label: aliases[node.repo.path] ?? (node.name || repoName(node.repo.path)),
               opened: openPaths.has(node.repo.path),
               path: node.repo.path,
               depth: depth + 1,
@@ -233,7 +234,7 @@ function QuickOpenPanel({ at }: { at: { x: number; y: number } }) {
     }
     // `parsed` dépend de `query` (déjà dans les dépendances).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recent, scans, workspaces, tabs, t, query, collapsed, allLabels, assignments]);
+  }, [recent, scans, workspaces, tabs, aliases, t, query, collapsed, allLabels, assignments]);
 
   const shown = entries;
   const repoCount = shown.filter((e) => e.path).length;
