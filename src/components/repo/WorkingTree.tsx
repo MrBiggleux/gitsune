@@ -28,7 +28,7 @@ import { Splitter } from '../Splitter';
 import { SpellField, SpellLanguagesButton } from '../SpellField';
 import { Kbd } from '../ui';
 import { FileList, FileViewToggle, type TreeControls } from './FileList';
-import { CommitAuthor } from './CommitAuthor';
+import { CommitAuthor, CommitTarget } from './CommitAuthor';
 import { formatShortcut } from '../../lib/shortcuts';
 
 /** Brouillons de message de commit, par dépôt (gardés en changeant d'onglet). */
@@ -386,6 +386,7 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
         onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && void commit(false)}
       >
         <CommitAuthor path={path} />
+        <CommitTarget head={info.head} />
         <div className="commit-summary-field">
           <SpellField
             className="input"

@@ -3373,3 +3373,58 @@ body.dragging-card * {
   color: var(--accent);
   font-weight: 650;
 }
+
+/* Branche ciblée par le prochain commit (sous l'auteur). */
+.commit-target {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: -4px 0 0;
+  padding: 2px 7px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.commit-target-branch {
+  flex: none;
+  max-width: 60%;
+  color: var(--text);
+  font-family: var(--font-code);
+  font-weight: 600;
+}
+.commit-target-upstream {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  color: var(--text-faint);
+  font-family: var(--font-code);
+}
+.commit-target.main-branch .commit-target-branch,
+.commit-target.main-branch > svg {
+  color: var(--warn);
+}
+.commit-target.detached {
+  color: var(--warn);
+}
+
+/* Raccourci de l'entrée « Modifications en cours » : visible au survol (le titre reste
+   sur une ligne, quitte à être raccourci). */
+.side-changes .side-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.side-changes .side-shortcut {
+  flex: none;
+  opacity: 0;
+  font-size: 10.5px;
+  text-transform: none;
+  letter-spacing: 0;
+  transition: opacity 0.15s;
+}
+.side-changes:hover .side-shortcut,
+.side-changes:focus-visible .side-shortcut {
+  opacity: 1;
+}

@@ -162,6 +162,15 @@ export const repo = {
     committedBy: 'commité par',
   },
   wip: {
+    target: {
+      on: 'sur la branche',
+      first: 'premier commit sur',
+      detached: 'HEAD détachée ({commit}) : ce commit ne sera sur aucune branche',
+      detachedTitle:
+        'Créez ou changez de branche avant de commiter pour ne pas perdre ce commit de vue.',
+      mainTitle:
+        'Branche principale : vérifiez que le commit doit bien y aller (elle est souvent protégée).',
+    },
     stage: 'Stage',
     unstage: 'Unstage',
     discard: 'Abandonner',

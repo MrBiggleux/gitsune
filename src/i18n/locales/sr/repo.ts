@@ -176,6 +176,14 @@ export const repo: Messages['repo'] = {
     committedBy: 'komitovao',
   },
   wip: {
+    target: {
+      on: 'na grani',
+      first: 'prvi commit na',
+      detached: 'Odvojeni HEAD ({commit}): ovaj commit neće biti ni na jednoj grani',
+      detachedTitle:
+        'Napravite granu ili pređite na nju pre commita da ga ne biste izgubili iz vida.',
+      mainTitle: 'Glavna grana: proverite da commit zaista ide ovde (često je zaštićena).',
+    },
     stage: 'Stage',
     unstage: 'Unstage',
     discard: 'Odbaci',

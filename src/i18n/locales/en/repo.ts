@@ -163,6 +163,14 @@ export const repo: Messages['repo'] = {
     committedBy: 'committed',
   },
   wip: {
+    target: {
+      on: 'on branch',
+      first: 'first commit on',
+      detached: 'Detached HEAD ({commit}): this commit won’t be on any branch',
+      detachedTitle:
+        'Create or switch to a branch before committing so you don’t lose track of this commit.',
+      mainTitle: 'Main branch: make sure the commit really belongs here (it’s often protected).',
+    },
     stage: 'Stage',
     unstage: 'Unstage',
     discard: 'Discard',

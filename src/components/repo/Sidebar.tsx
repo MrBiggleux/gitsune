@@ -25,6 +25,7 @@ import { groupStacks } from '../../lib/prStacks';
 import { sortTags, type TagSort } from '../../lib/refSort';
 import type { RefInfo, StashInfo } from '../../lib/types';
 import { useIssues, useRepoIssues } from '../../store/issues';
+import { formatShortcut } from '../../lib/shortcuts';
 import { requestTogglePanel } from '../../store/layout';
 import { useRepos } from '../../store/repos';
 import { useShallow } from 'zustand/react/shallow';
@@ -84,11 +85,12 @@ function ChangesEntry({
   const t = useT();
   // Sélecteur étroit : seul ce booléen fait re-rendre l'entrée quand la sélection change.
   const active = useRepos((s) => s.repos[path]?.selection?.kind === 'wip');
+  const shortcut = formatShortcut({ mod: true, shift: true, key: 'M' }, t);
   return (
     <button
       type="button"
       className={`side-changes${active ? ' active' : ''}`}
-      title={t('repo.view.goToChanges')}
+      title={`${t('repo.view.goToChanges')} (${shortcut})`}
       onClick={() => {
         requestTogglePanel('changes');
         onNavigate?.();
@@ -96,6 +98,7 @@ function ChangesEntry({
     >
       <GitCommitVertical size={14} />
       <span className="side-title">{t('repo.sidebar.currentChanges')}</span>
+      <kbd className="kbd side-shortcut">{shortcut}</kbd>
       <span className={`side-count${changes ? ' has-changes' : ''}`}>{changes}</span>
     </button>
   );
