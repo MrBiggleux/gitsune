@@ -15,6 +15,9 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
 - Vérifications : `npm run format:check && npm run lint && npm run typecheck && npm test` et
   `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
   (sous Linux, `src-tauri` exige `dist/` : `mkdir -p dist && touch dist/index.html`).
+  `npm run build` vérifie aussi le découpage (`scripts/check-bundle.mjs`) : les moteurs
+  `tauri.ts` / `demo.ts`, chargés par `await import`, ne doivent dépendre que de types et de
+  modules exclus du morceau « app » (vite.config.ts), sinon page blanche au démarrage.
 - Secrets : jetons et phrases de passe uniquement dans le trousseau du système (crate `keyring`),
   jamais dans un fichier ni envoyés à l'interface.
 - Thèmes : palettes en variables CSS (`src/styles/themes.css`, liste dans `src/lib/themes.ts`) ;
