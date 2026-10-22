@@ -67,7 +67,7 @@ fn update_options<'a>(
     throttle: &'a Throttle<'a>,
 ) -> SubmoduleUpdateOptions<'a> {
     let mut opts = SubmoduleUpdateOptions::new();
-    opts.fetch(fetch_options(creds, throttle));
+    opts.fetch(fetch_options(creds, throttle, None));
     let mut checkout = CheckoutBuilder::new();
     checkout.progress(|_, current, total| {
         throttle.emit(ProgressPhase::Checkout, current, total, 0);

@@ -2304,3 +2304,52 @@ fn tirage_avec_hook_bash_et_entree_fermee() {
     assert!(text.contains("post-merge 0"), "{text}");
     assert!(text.contains("reference-transaction committed"), "{text}");
 }
+
+#[test]
+fn identification_https_directe_et_erreurs_winhttp() {
+    use git2::{ErrorClass as C, ErrorCode as G};
+    use std::path::{Path, PathBuf};
+    struct Compte;
+    impl remote::CredentialProvider for Compte {
+        fn https(&self, url: &str) -> Option<(String, String)> {
+            url.contains("github.com")
+                .then(|| ("moi".to_string(), "jeton".to_string()))
+        }
+        fn ssh_key(&self, _: &str) -> Option<(PathBuf, Option<String>)> {
+            None
+        }
+        fn ssh_passphrase(&self, _: &Path) -> Option<String> {
+            None
+        }
+    }
+    // En-tête envoyé d'emblée : HTTPS avec un compte seulement, jamais en clair ni en SSH.
+    assert_eq!(
+        remote::auth_header(&Compte, "https://github.com/a/b.git").as_deref(),
+        Some("Authorization: Basic bW9pOmpldG9u")
+    );
+    assert_eq!(
+        remote::auth_header(&Compte, "http://github.com/a/b.git"),
+        None
+    );
+    assert_eq!(remote::auth_header(&Compte, "git@github.com:a/b.git"), None);
+    assert_eq!(
+        remote::auth_header(&Compte, "https://gitlab.com/a/b.git"),
+        None
+    );
+    assert_eq!(
+        remote::auth_header(&remote::NoCredentials, "https://github.com/a/b"),
+        None
+    );
+
+    // WinHTTP (Windows) : échec « système » pendant l'échange, classé réseau ou identification.
+    let progress = |_: remote::Progress| {};
+    let throttle = remote::Throttle::new(&progress);
+    let winhttp = git2::Error::new(
+        G::GenericError,
+        C::Os,
+        "failed to parse supported auth schemes: The operation identifier is not valid",
+    );
+    assert_eq!(throttle.error(winhttp).code, ErrorCode::AuthFailed);
+    let other = git2::Error::new(G::GenericError, C::Os, "failed to send request");
+    assert_eq!(throttle.error(other).code, ErrorCode::Network);
+}

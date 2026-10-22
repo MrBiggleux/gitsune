@@ -88,7 +88,19 @@ impl<'a> Throttle<'a> {
         if let Some(failure) = self.failure.borrow_mut().take() {
             return failure;
         }
+        let auth_scheme = e.message().to_ascii_lowercase().contains("auth scheme");
         let mut error = Error::from(e);
+        // Erreur « système » pendant un échange réseau : sous Windows, le transport WinHTTP
+        // remonte ses échecs ainsi (« Input/output error ») ; c'est bien le réseau, ou
+        // l'identification quand il n'a pas su lire les schémas proposés par le serveur ou
+        // un proxy (« failed to parse supported auth schemes »).
+        if error.code == ErrorCode::Io {
+            error.code = if auth_scheme {
+                ErrorCode::AuthFailed
+            } else {
+                ErrorCode::Network
+            };
+        }
         if error.subject.is_none()
             && matches!(
                 error.code,
@@ -255,12 +267,33 @@ pub(crate) fn callbacks<'a>(
     cb
 }
 
+/// En-tête d'identification envoyé d'emblée pour une URL HTTPS dont un compte connaît le
+/// jeton : la requête n'attend pas le défi « 401 » du serveur pour s'identifier. Sous
+/// Windows, le transport WinHTTP de libgit2 échoue parfois à lire les schémas proposés dans
+/// ce défi, par le serveur ou un proxy d'entreprise (« failed to parse supported auth
+/// schemes : The operation identifier is not valid ») ; l'identification directe l'évite, et
+/// économise un aller-retour. Jamais pour une autre URL que celle du compte (le fournisseur
+/// ne répond que pour l'hôte du compte), jamais en clair (HTTP).
+pub(crate) fn auth_header(creds: &dyn CredentialProvider, url: &str) -> Option<String> {
+    use base64::Engine;
+    if !url.trim().to_ascii_lowercase().starts_with("https://") {
+        return None;
+    }
+    let (user, token) = creds.https(url)?;
+    let pair = base64::engine::general_purpose::STANDARD.encode(format!("{user}:{token}"));
+    Some(format!("Authorization: Basic {pair}"))
+}
+
 pub(crate) fn fetch_options<'a>(
     creds: &'a dyn CredentialProvider,
     throttle: &'a Throttle<'a>,
+    url: Option<&str>,
 ) -> git2::FetchOptions<'a> {
     let mut fo = git2::FetchOptions::new();
     fo.remote_callbacks(callbacks(creds, throttle));
+    if let Some(header) = url.and_then(|u| auth_header(creds, u)) {
+        fo.custom_headers(&[&header]);
+    }
     let mut proxy = ProxyOptions::new();
     proxy.auto();
     fo.proxy_options(proxy);
@@ -346,7 +379,8 @@ fn fetch_remote(
     let mut attempt = 1;
     loop {
         let throttle = Throttle::new(progress);
-        let mut fo = fetch_options(creds, &throttle);
+        let url = remote.url().ok().map(str::to_string);
+        let mut fo = fetch_options(creds, &throttle, url.as_deref());
         if prune {
             fo.prune(FetchPrune::On);
         }
@@ -507,6 +541,15 @@ fn push_refspecs(
     });
     let mut po = git2::PushOptions::new();
     po.remote_callbacks(cb);
+    let push_url = remote
+        .pushurl()
+        .ok()
+        .flatten()
+        .or_else(|| remote.url().ok())
+        .map(str::to_string);
+    if let Some(header) = push_url.and_then(|u| auth_header(creds, &u)) {
+        po.custom_headers(&[&header]);
+    }
     let mut proxy = ProxyOptions::new();
     proxy.auto();
     po.proxy_options(proxy);
@@ -700,7 +743,7 @@ pub fn clone(
     }
     let created = !dest.exists();
     let throttle = Throttle::new(progress);
-    let fo = fetch_options(creds, &throttle);
+    let fo = fetch_options(creds, &throttle, Some(options.url.trim()));
     let mut co = CheckoutBuilder::new();
     co.progress(|_, current, total| {
         throttle.emit(ProgressPhase::Checkout, current, total, 0);

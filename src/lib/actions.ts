@@ -140,7 +140,11 @@ export const git = {
             await backend.fetch(path, options, opId);
             return true;
           },
-          { path, describe: (error) => failureAt('fetch', error) },
+          {
+            path,
+            describe: (error) => failureAt('fetch', error),
+            failedTitle: t('repo.actions.fetchFailed'),
+          },
         );
     if (result) useRepos.getState().patch(path, { lastFetch: Date.now() });
     await refresh(path);
@@ -153,13 +157,20 @@ export const git = {
       t('repo.actions.fetched'),
       (opId) =>
         backend.fetch(path, { remote, prune: true, accountId: repoAccount(path, remote) }, opId),
-      { path, describe: (error) => failureAt('fetch', error) },
+      {
+        path,
+        describe: (error) => failureAt('fetch', error),
+        failedTitle: t('repo.actions.fetchFailed'),
+      },
     );
     await refresh(path);
   },
 
   async pull(path: string, rebase = useSettings.getState().pullRebase, noVerify = false) {
     let refused: EngineError | null = null;
+    // Compte du remote réellement suivi par la branche (« upstream/x » : upstream), pas
+    // forcément origin.
+    const tracked = repo(path)?.info?.head.upstream?.split('/')[0];
     const result = await withProgress<MergeOutcome>(
       rebase ? t('repo.actions.pullingRebase') : t('repo.actions.pulling'),
       (r) =>
@@ -170,13 +181,17 @@ export const git = {
             : t('repo.actions.branchUpToDate'),
       (opId) =>
         backend
-          .pull(path, { rebase, accountId: repoAccount(path), noVerify }, opId)
+          .pull(path, { rebase, accountId: repoAccount(path, tracked), noVerify }, opId)
           .catch((error: unknown) => {
             if (isEngineError(error) && error.code === 'hookFailed') refused = error;
             throw error;
           }),
       // L'échec dit à quelle étape : récupération (réseau), fusion / rebase, ou hook.
-      { path, describe: (error) => failureAt(pullStage(error, rebase), error) },
+      {
+        path,
+        describe: (error) => failureAt(pullStage(error, rebase), error),
+        failedTitle: t('repo.actions.pullFailed'),
+      },
     );
     if (result === 'conflicts')
       useRepos.getState().setView(path, { kind: 'conflicts', file: null });
@@ -214,7 +229,7 @@ export const git = {
               if (isEngineError(error) && error.code === 'hookFailed') refused = error;
               throw error;
             }),
-        { path },
+        { path, failedTitle: t('repo.actions.pushFailed') },
       );
       await refresh(path);
       // Hook pre-push bloquant : on propose de pousser quand même (--no-verify).

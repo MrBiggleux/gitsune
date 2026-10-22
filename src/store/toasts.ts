@@ -131,6 +131,8 @@ backend.onProgress((event) => {
 export interface ProgressOptions extends NotifyContext {
   /** Message d'échec à la place de `errorText` (étape en cause : récupération, fusion…). */
   describe?: (error: unknown) => string;
+  /** Titre de l'échec (« Échec du pull ») à la place de « {titre} : échec ». */
+  failedTitle?: string;
 }
 
 /**
@@ -158,7 +160,7 @@ export async function withProgress<T>(
     );
     return result;
   } catch (error) {
-    const failed = t('common.progress.failed', { title });
+    const failed = options?.failedTitle ?? t('common.progress.failed', { title });
     const detail = options?.describe?.(error) ?? errorText(error);
     record('error', failed, detail, error, options);
     store.update(toastId, { kind: 'error', title: failed, detail, progress: undefined }, 9000);
