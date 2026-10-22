@@ -140,7 +140,7 @@ export function remoteMenu(path: string, name: string): MenuItem[] {
   const remote = useRepos.getState().repos[path]?.info?.remotes.find((r) => r.name === name);
   const copyText = (text: string) => {
     void navigator.clipboard.writeText(text);
-    notify.info(t('repo.menus.copied'));
+    notify.flash(t('repo.menus.copied'));
   };
   return [
     `#${name}`,

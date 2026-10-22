@@ -277,6 +277,9 @@ export interface SubmoduleInfo {
 }
 
 /** Progression d'une opération réseau (évènement `gitsune://progress`). */
+/** Niveau d'une entrée du journal de l'application (fichiers, côté moteur). */
+export type LogLevel = 'error' | 'warn' | 'info';
+
 export interface ProgressEvent {
   opId: string;
   phase: 'counting' | 'receiving' | 'resolving' | 'checkout' | 'pushing' | 'done';

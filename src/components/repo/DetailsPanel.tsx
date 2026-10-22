@@ -56,7 +56,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
     Math.abs(detail.committer.time - detail.author.time) < 60;
   const copy = (text: string, what: string) => {
     void navigator.clipboard.writeText(text);
-    notify.info(t('repo.details.copied', { what }));
+    notify.flash(t('repo.details.copied', { what }));
   };
   const rules = useLinkRules(path);
   const hosted = useHosted(path);
@@ -70,7 +70,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
   const openHref = (href: string) => openIssueHref(path, href, hosted);
   const copyText = (text: string) => {
     void navigator.clipboard.writeText(text);
-    notify.info(t('repo.menus.copied'));
+    notify.flash(t('repo.menus.copied'));
   };
   const showDiff = (file: FileChange) =>
     useRepos.getState().setView(path, {

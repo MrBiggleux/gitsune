@@ -813,6 +813,13 @@ export const demoBackend: Backend = {
   async defaultCloneDir() {
     return DEMO_ROOT;
   },
+  // Mode démo : pas de fichiers de journal, la console du navigateur en tient lieu.
+  async logFrontend(level, message) {
+    console[level === 'info' ? 'info' : level](`[journal] ${message}`);
+  },
+  async logDir() {
+    return null;
+  },
 
   async openRepo(path) {
     await read();

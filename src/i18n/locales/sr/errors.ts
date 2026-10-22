@@ -48,6 +48,8 @@ export const errors: Messages['errors'] = {
     '{subject} nije prihvatio nijedan SSH ključ: dodajte ključ SSH agentu ili ga povežite sa nalogom.',
   certificate: 'Sertifikat je odbijen ({subject}).',
   network: 'Mrežna greška ({subject}).',
+  transportInterrupted:
+    'Veza sa {subject} je prekinuta tokom prenosa (neočekivan kraj toka). To je često privremeno (mreža, VPN, proksi): pokušajte ponovo.',
   destinationExists: 'Folder „{subject}” već postoji i nije prazan.',
   flowNotEnabled: 'Git Flow nije uključen u ovom repozitorijumu.',
   flowSameBranches: 'Produkciona i razvojna grana moraju biti različite.',

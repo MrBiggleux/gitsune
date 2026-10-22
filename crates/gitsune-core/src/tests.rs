@@ -2192,3 +2192,115 @@ fn detail_sans_lignes() {
         .iter()
         .all(|f| f.additions == 0 && f.deletions == 0));
 }
+
+#[test]
+fn coupure_de_transfert_reconnue() {
+    use git2::{ErrorClass as C, ErrorCode as G};
+    let code = |class, message: &str| {
+        crate::Error::from(git2::Error::new(G::GenericError, class, message)).code
+    };
+    // Coupures en plein transfert (HTTPS, SSH, paquet tronqué) : nouvelle tentative possible.
+    assert_eq!(code(C::Net, "early EOF"), ErrorCode::TransportInterrupted);
+    assert_eq!(
+        code(C::Ssl, "SSL error: unexpected eof while reading"),
+        ErrorCode::TransportInterrupted
+    );
+    assert_eq!(
+        code(
+            C::Os,
+            "failed to receive response: Connection reset by peer"
+        ),
+        ErrorCode::TransportInterrupted
+    );
+    assert_eq!(
+        code(C::Indexer, "unexpected EOF"),
+        ErrorCode::TransportInterrupted
+    );
+    // Les autres erreurs réseau gardent leur code.
+    assert_eq!(
+        code(C::Net, "failed to resolve address"),
+        ErrorCode::Network
+    );
+    assert_eq!(
+        crate::Error::from(git2::Error::new(G::Auth, C::Http, "unexpected EOF")).code,
+        ErrorCode::AuthFailed
+    );
+    // Une récupération qui échoue durablement ne boucle pas.
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", "/chemin/qui/n/existe/pas.git").unwrap();
+    let started = std::time::Instant::now();
+    assert!(remote::fetch(
+        a.p(),
+        &FetchOptions::default(),
+        &NoCredentials,
+        &no_progress()
+    )
+    .is_err());
+    assert!(started.elapsed() < std::time::Duration::from_millis(1400));
+}
+
+#[test]
+fn tirage_avec_hook_bash_et_entree_fermee() {
+    use crate::lfs::GitRuntime;
+    use std::os::unix::fs::PermissionsExt;
+    // Comme git : le shebang du hook choisit l'interpréteur (syntaxe bash acceptée) et son
+    // entrée standard est fermée (un `read` ne bloque pas et ne fait pas échouer le tirage).
+    let (_server, url) = bare_server();
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", &url).unwrap();
+    let progress = no_progress();
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    let parent = tempfile::tempdir().unwrap();
+    let cloned = remote::clone(
+        &CloneOptions {
+            url: url.clone(),
+            parent: parent.path().to_string_lossy().into_owned(),
+            name: Some("b".into()),
+            account_id: None,
+            submodules: false,
+        },
+        &NoCredentials,
+        &progress,
+    )
+    .unwrap();
+    configure(Path::new(&cloned));
+    let seen = Path::new(&cloned).join(".git").join("post-merge.txt");
+    for name in ["post-merge", "reference-transaction"] {
+        let hook = Path::new(&cloned).join(".git").join("hooks").join(name);
+        std::fs::write(
+            &hook,
+            format!(
+                "#!/bin/bash\nif [[ -n \"$1\" ]]; then read -r line || true; echo \"{name} $1\" >> '{}'; fi\n",
+                seen.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let c2 = a.commit("a.txt", "a2\n", "second");
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    let context = hooks::HookContext {
+        runtime: GitRuntime::new(None),
+        verify: true,
+        global: GlobalHooks::default(),
+    };
+    let path = cloned.clone();
+    let outcome = hooks::with_hooks(context, || {
+        hooks::ref_transaction(&path, || {
+            remote::pull(
+                &path,
+                &PullOptions::default(),
+                &NoCredentials,
+                &no_progress(),
+            )
+        })
+    })
+    .unwrap();
+    assert_eq!(outcome, MergeOutcome::FastForward);
+    assert_eq!(repo::info(&cloned).unwrap().head.commit, Some(c2));
+    let text = std::fs::read_to_string(&seen).unwrap();
+    assert!(text.contains("post-merge 0"), "{text}");
+    assert!(text.contains("reference-transaction committed"), "{text}");
+}

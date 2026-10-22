@@ -384,6 +384,13 @@ export const repo = {
     noPrs: 'Aucune pull request',
   },
   actions: {
+    failedStep: '{step} : {message}',
+    steps: {
+      fetch: 'Récupération (fetch)',
+      merge: 'Fusion (merge)',
+      rebase: 'Rebase',
+      hook: 'Hook « {name} »',
+    },
     conflictsToResolve: '{what} : conflits à résoudre',
     upToDate: 'Déjà à jour',
     finished: '{what} : terminé',

@@ -81,7 +81,7 @@ export const openOnLabel = (t: Translate, hosted: HostedRepo | null) =>
 export function issueMenu(event: React.MouseEvent, path: string, issue: Issue, t: Translate) {
   const copyText = (text: string) => {
     void navigator.clipboard.writeText(text);
-    notify.info(t('repo.menus.copied'));
+    notify.flash(t('repo.menus.copied'));
   };
   const store = useIssues.getState();
   const hosted = hostedOf(path);

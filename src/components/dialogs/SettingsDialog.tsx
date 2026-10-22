@@ -18,9 +18,11 @@ import {
   Trash2,
   X,
   Webhook,
+  FolderOpen,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
+import { openLogsFolder } from '../../lib/appLog';
 import { backend } from '../../lib/backend';
 import { useWorkspaces } from '../../store/workspaces';
 import { themeName } from '../../lib/themeName';
@@ -647,6 +649,17 @@ function About() {
           <div className="faint">{t('dialogs.settings.tagline')}</div>
         </div>
       </div>
+      <Setting title={t('notifications.logsTitle')} desc={t('notifications.logsDesc')}>
+        <button
+          type="button"
+          className="btn"
+          disabled={backend.kind === 'demo'}
+          title={backend.kind === 'demo' ? t('notifications.logsDemo') : undefined}
+          onClick={() => void openLogsFolder()}
+        >
+          <FolderOpen size={14} /> {t('notifications.openLogs')}
+        </button>
+      </Setting>
       <h3>{t('dialogs.settings.shortcuts')}</h3>
       <div className="shortcuts">
         {SHORTCUTS.map(([combo, label]) => (

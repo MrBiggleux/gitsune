@@ -56,6 +56,9 @@ pub enum ErrorCode {
     SshKey,
     Certificate,
     Network,
+    /// Connexion coupée pendant un transfert (fin de flux inattendue, connexion
+    /// réinitialisée) : souvent passager ; `subject` : l'hôte.
+    TransportInterrupted,
     DestinationExists,
     /* Git Flow, LFS, outils */
     FlowNotEnabled,
@@ -144,12 +147,13 @@ impl From<git2::Error> for Error {
     fn from(e: git2::Error) -> Self {
         use git2::{ErrorClass as C, ErrorCode as G};
         let code = match e.code() {
+            G::Auth => ErrorCode::AuthFailed,
+            G::Certificate => ErrorCode::Certificate,
+            _ if is_interrupted(e.message()) => ErrorCode::TransportInterrupted,
             G::NotFound => ErrorCode::NotFound,
             G::Exists => ErrorCode::AlreadyExists,
             G::Conflict | G::Uncommitted | G::Modified => ErrorCode::DirtyWorktree,
             G::NotFastForward => ErrorCode::RejectedNonFastForward,
-            G::Auth => ErrorCode::AuthFailed,
-            G::Certificate => ErrorCode::Certificate,
             G::UnbornBranch => ErrorCode::UnbornHead,
             G::Locked => ErrorCode::Locked,
             G::InvalidSpec => ErrorCode::InvalidRefName,
@@ -163,6 +167,29 @@ impl From<git2::Error> for Error {
         };
         Error::new(code).detail(e.message())
     }
+}
+
+/// Message d'une coupure de transfert (« early EOF », « unexpected EOF », connexion
+/// réinitialisée, flux SSL fermé…) : le serveur, un proxy ou le réseau a interrompu
+/// l'échange. Une nouvelle tentative suffit le plus souvent.
+pub fn is_interrupted(message: &str) -> bool {
+    let m = message.to_ascii_lowercase();
+    [
+        "eof",
+        "end of file",
+        "connection reset",
+        "connection was reset",
+        "connection closed",
+        "connection aborted",
+        "broken pipe",
+        "unexpected disconnect",
+        "remote end hung up",
+        "failed to receive",
+        "error receiving data",
+        "socket closed",
+    ]
+    .iter()
+    .any(|p| m.contains(p))
 }
 
 impl From<std::io::Error> for Error {
@@ -224,6 +251,9 @@ impl fmt::Display for Error {
             ErrorCode::SshKey => format!("aucune clé SSH acceptée par « {s} »"),
             ErrorCode::Certificate => "certificat refusé".into(),
             ErrorCode::Network => "erreur réseau".into(),
+            ErrorCode::TransportInterrupted => {
+                format!("connexion à « {s} » interrompue pendant le transfert")
+            }
             ErrorCode::DestinationExists => format!("le dossier « {s} » existe et n'est pas vide"),
             ErrorCode::FlowNotEnabled => "Git Flow n'est pas activé".into(),
             ErrorCode::FlowSameBranches => {

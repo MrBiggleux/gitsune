@@ -256,14 +256,14 @@ fn start(path: &str, on_change: impl Fn() + Send + 'static) -> Result<Shared, Er
     // Les événements partent vers un fil qui les regroupe ; il s'arrête quand la
     // surveillance est abandonnée (l'émetteur, tenu par la surveillance, disparaît).
     let (sender, receiver) = channel::<PathBuf>();
-    let watcher = notify::recommended_watcher(move |result: notify::Result<Event>| {
-        if let Ok(event) = result {
-            if is_change(&event) {
-                for path in event.paths {
-                    let _ = sender.send(path);
-                }
+    let watcher = notify::recommended_watcher(move |result: notify::Result<Event>| match result {
+        Ok(event) if is_change(&event) => {
+            for path in event.paths {
+                let _ = sender.send(path);
             }
         }
+        Ok(_) => {}
+        Err(e) => log::warn!("surveillance des fichiers : {e}"),
     })
     .map_err(|e| err!(Io, path).detail(e))?;
     let (layout2, state2, weak) = (layout.clone(), state.clone(), Arc::downgrade(&shared));
@@ -303,7 +303,9 @@ fn start(path: &str, on_change: impl Fn() + Send + 'static) -> Result<Shared, Er
         state.add(watcher, git_dirs);
         let refs = layout.common_dir.join("refs");
         if state.watched.insert(refs.clone()) {
-            let _ = watcher.watch(&refs, RecursiveMode::Recursive);
+            if let Err(e) = watcher.watch(&refs, RecursiveMode::Recursive) {
+                log::warn!("surveillance de {} impossible : {e}", refs.display());
+            }
         }
     } else {
         watcher
@@ -312,7 +314,9 @@ fn start(path: &str, on_change: impl Fn() + Send + 'static) -> Result<Shared, Er
         // .git hors de la copie de travail (worktrees, --separate-git-dir).
         for dir in [&layout.git_dir, &layout.common_dir] {
             if !dir.starts_with(&layout.root) {
-                let _ = watcher.watch(dir, RecursiveMode::Recursive);
+                if let Err(e) = watcher.watch(dir, RecursiveMode::Recursive) {
+                    log::warn!("surveillance de {} impossible : {e}", dir.display());
+                }
             }
         }
     }

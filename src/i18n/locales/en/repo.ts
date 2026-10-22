@@ -386,6 +386,13 @@ export const repo: Messages['repo'] = {
     noPrs: 'No pull request',
   },
   actions: {
+    failedStep: '{step}: {message}',
+    steps: {
+      fetch: 'Fetch',
+      merge: 'Merge',
+      rebase: 'Rebase',
+      hook: '“{name}” hook',
+    },
     conflictsToResolve: '{what}: conflicts to resolve',
     upToDate: 'Already up to date',
     finished: '{what}: done',

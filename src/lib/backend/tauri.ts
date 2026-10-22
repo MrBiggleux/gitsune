@@ -2,17 +2,77 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl } from '@tauri-apps/plugin-opener';
-import { DEFAULT_DIFF_OPTIONS, type ProgressEvent } from '../types';
+import { isEngineError } from '../../i18n/errors';
+import { DEFAULT_DIFF_OPTIONS, type LogLevel, type ProgressEvent } from '../types';
 import type { Backend } from './index';
 
 /**
  * Moteur Rust, par les commandes Tauri (`src-tauri/src/commands.rs`). Tauri convertit les
- * noms d'arguments camelCase en snake_case côté Rust.
+ * noms d'arguments camelCase en snake_case côté Rust. Chaque échec de commande, et la
+ * durée des opérations qui modifient un dépôt, sont notés dans le journal de l'application
+ * (`commandLog`).
  */
 const call =
   <T>(command: string) =>
-  (args?: Record<string, unknown>) =>
-    invoke<T>(command, args);
+  async (args?: Record<string, unknown>) => {
+    const started = performance.now();
+    try {
+      const result = await invoke<T>(command, args);
+      if (LOGGED_OPERATIONS.has(command)) logCommand('info', command, args, started, 'réussi');
+      return result;
+    } catch (error) {
+      logCommand('error', command, args, started, describeForLog(error));
+      throw error;
+    }
+  };
+
+/** Opérations Git dont le résumé (durée, résultat) est noté même en cas de succès. */
+const LOGGED_OPERATIONS = new Set([
+  'clone',
+  'fetch',
+  'pull',
+  'push',
+  'lfs_pull',
+  'merge',
+  'rebase',
+  'cherry_pick',
+  'revert',
+  'reset',
+  'checkout',
+  'checkout_commit',
+  'commit',
+  'continue_operation',
+  'abort_operation',
+  'skip_rebase_step',
+  'stash_save',
+  'stash_apply',
+]);
+
+/** Erreur du moteur pour le journal : code, sujet et détail (nettoyés côté Rust). */
+function describeForLog(error: unknown) {
+  if (isEngineError(error)) {
+    return [error.code, error.subject && `(${error.subject})`, error.detail && `: ${error.detail}`]
+      .filter(Boolean)
+      .join(' ');
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+function logCommand(
+  level: LogLevel,
+  command: string,
+  args: Record<string, unknown> | undefined,
+  started: number,
+  outcome: string,
+) {
+  if (command === 'log_frontend') return;
+  const path = typeof args?.path === 'string' ? ` [${args.path}]` : '';
+  const ms = Math.round(performance.now() - started);
+  void invoke('log_frontend', {
+    level,
+    message: `commande ${command}${path} : ${outcome} (${ms} ms)`,
+  }).catch(() => undefined);
+}
 
 export const tauriBackend: Backend = {
   kind: 'tauri',
@@ -24,6 +84,8 @@ export const tauriBackend: Backend = {
   openPath: (path) => openPath(path),
   openUrl: (url) => openUrl(url),
   defaultCloneDir: () => call<string>('default_clone_dir')(),
+  logFrontend: (level, message) => invoke<void>('log_frontend', { level, message }),
+  logDir: () => call<string | null>('log_dir')(),
 
   openRepo: (path, options) => call<never>('open_repo')({ path, counts: options?.counts ?? true }),
   initRepo: (path) => call<never>('init_repo')({ path }),

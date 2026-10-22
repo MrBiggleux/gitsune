@@ -92,7 +92,11 @@ impl<'a> Throttle<'a> {
         if error.subject.is_none()
             && matches!(
                 error.code,
-                ErrorCode::AuthFailed | ErrorCode::Network | ErrorCode::Certificate
+                ErrorCode::AuthFailed
+                    | ErrorCode::Network
+                    | ErrorCode::Certificate
+                    | ErrorCode::TransportInterrupted
+                    | ErrorCode::Timeout
             )
         {
             error.subject = self.host.borrow().clone();
@@ -334,19 +338,51 @@ fn fetch_remote(
     creds: &dyn CredentialProvider,
     progress: ProgressFn<'_>,
 ) -> Result<()> {
-    let throttle = Throttle::new(progress);
     let mut remote = repo
         .find_remote(name)
         .map_err(|_| err!(RemoteNotFound, name))?;
-    let mut fo = fetch_options(creds, &throttle);
-    if prune {
-        fo.prune(FetchPrune::On);
+    // Une coupure en plein transfert (« early EOF », connexion réinitialisée, délai
+    // dépassé) est souvent passagère : une seconde tentative, après une courte pause.
+    let mut attempt = 1;
+    loop {
+        let throttle = Throttle::new(progress);
+        let mut fo = fetch_options(creds, &throttle);
+        if prune {
+            fo.prune(FetchPrune::On);
+        }
+        let error = match remote.fetch(&[] as &[&str], Some(&mut fo), Some("fetch")) {
+            Ok(()) => {
+                if attempt > 1 {
+                    log::info!("fetch « {name} » : réussi à la tentative {attempt}");
+                }
+                return Ok(());
+            }
+            Err(e) => throttle.error(e),
+        };
+        let transient = matches!(
+            error.code,
+            ErrorCode::TransportInterrupted | ErrorCode::Timeout
+        );
+        log::warn!(
+            "fetch « {name} » : tentative {attempt} en échec ({}){}",
+            error,
+            error
+                .detail
+                .as_deref()
+                .map(|d| format!(" : {d}"))
+                .unwrap_or_default()
+        );
+        if !transient || attempt >= FETCH_ATTEMPTS {
+            return Err(error);
+        }
+        attempt += 1;
+        std::thread::sleep(RETRY_DELAY);
     }
-    remote
-        .fetch(&[] as &[&str], Some(&mut fo), Some("fetch"))
-        .map_err(|e| throttle.error(e))?;
-    Ok(())
 }
+
+/// Tentatives d'une récupération coupée en plein transfert, et pause entre les deux.
+const FETCH_ATTEMPTS: u32 = 2;
+const RETRY_DELAY: Duration = Duration::from_millis(1500);
 
 pub fn fetch(
     path: &str,

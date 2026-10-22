@@ -55,6 +55,8 @@ export const errors = {
     'Aucune clé SSH acceptée par {subject} : ajoutez votre clé à l’agent SSH ou associez-la à un compte.',
   certificate: 'Certificat refusé ({subject}).',
   network: 'Erreur réseau ({subject}).',
+  transportInterrupted:
+    'La connexion à {subject} a été coupée pendant le transfert (fin de flux inattendue). C’est souvent passager (réseau, VPN, proxy) : réessayez.',
   destinationExists: 'Le dossier « {subject} » existe déjà et n’est pas vide.',
   // Git Flow, LFS, outils
   flowNotEnabled: 'Git Flow n’est pas activé dans ce dépôt.',

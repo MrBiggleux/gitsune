@@ -408,7 +408,7 @@ function PrCard({
       onContextMenu={(e) => {
         const copyText = (text: string) => {
           void navigator.clipboard.writeText(text);
-          notify.info(t('repo.menus.copied'));
+          notify.flash(t('repo.menus.copied'));
         };
         const branch = local ?? remote;
         openMenu(e, [

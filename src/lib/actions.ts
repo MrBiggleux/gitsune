@@ -8,7 +8,8 @@ import { isEngineError, type EngineError } from '../i18n/errors';
 import { accountFor } from '../store/accounts';
 import { useRepos } from '../store/repos';
 import { useSettings } from '../store/settings';
-import { attempt, notify, withProgress } from '../store/toasts';
+import { attempt, errorText, notify, withProgress } from '../store/toasts';
+import { appLog, errorForLog } from './appLog';
 import { confirm, useUi } from '../store/ui';
 import { backend } from './backend';
 import type { IgnoreTarget, MergeOutcome, RebaseOutcome, RefInfo, ResetMode } from './types';
@@ -29,10 +30,10 @@ export function repoAccount(path: string, remoteName?: string) {
 function outcome(path: string, result: MergeOutcome | RebaseOutcome | undefined, what: string) {
   if (!result) return;
   if (result === 'conflicts') {
-    notify.error(t('repo.actions.conflictsToResolve', { what }));
+    notify.error(t('repo.actions.conflictsToResolve', { what }), undefined, { path });
     useRepos.getState().setView(path, { kind: 'conflicts', file: null });
-  } else if (result === 'up-to-date') notify.info(t('repo.actions.upToDate'));
-  else notify.success(t('repo.actions.finished', { what }));
+  } else if (result === 'up-to-date') notify.info(t('repo.actions.upToDate'), undefined, { path });
+  else notify.success(t('repo.actions.finished', { what }), undefined, { path });
 }
 
 /**
@@ -53,7 +54,7 @@ async function hooked(
   } catch (error) {
     await refresh(path);
     if (isEngineError(error) && error.code === 'hookFailed') offerSkipHooks(error, retry);
-    else notify.error(title, error);
+    else notify.error(title, error, { path });
   }
   async function retry() {
     const inMerge = repo(path)?.info?.state === 'merge';
@@ -81,8 +82,41 @@ function offerSkipHooks(error: EngineError, retry: () => void | Promise<void>) {
   });
 }
 
+/** Erreurs de la phase réseau d'un pull (récupération auprès du remote). */
+const NETWORK_ERRORS = new Set([
+  'network',
+  'transportInterrupted',
+  'timeout',
+  'authFailed',
+  'sshKey',
+  'certificate',
+  'remoteNotFound',
+  'missingToken',
+  'tokenRejected',
+]);
+
+type FailureStage = 'fetch' | 'merge' | 'rebase' | 'hook';
+
+/** Étape d'un pull en échec, d'après le code de l'erreur. */
+function pullStage(error: unknown, rebase: boolean): FailureStage {
+  if (isEngineError(error)) {
+    if (error.code === 'hookFailed') return 'hook';
+    if (NETWORK_ERRORS.has(error.code)) return 'fetch';
+  }
+  return rebase ? 'rebase' : 'merge';
+}
+
+/** Message d'échec précédé de l'étape (« Récupération (fetch) : … »). */
+function failureAt(stage: FailureStage, error: unknown) {
+  const name = isEngineError(error) ? (error.subject ?? 'hook') : 'hook';
+  return t('repo.actions.failedStep', {
+    step: t(`repo.actions.steps.${stage}`, { name }),
+    message: errorText(error),
+  });
+}
+
 async function run<T>(path: string, title: string, action: () => Promise<T>) {
-  const result = await attempt(title, action);
+  const result = await attempt(title, action, { path });
   await refresh(path);
   return result;
 }
@@ -93,20 +127,33 @@ export const git = {
     const result = quiet
       ? await backend.fetch(path, options, `auto-${Date.now()}`).then(
           () => true,
-          () => undefined,
+          (error: unknown) => {
+            // Récupération automatique : pas de notification, mais une trace au journal.
+            appLog.warn(`récupération automatique [${path}] : ${errorForLog(error)}`);
+            return undefined;
+          },
         )
-      : await withProgress(t('repo.actions.fetching'), t('repo.actions.fetched'), async (opId) => {
-          await backend.fetch(path, options, opId);
-          return true;
-        });
+      : await withProgress(
+          t('repo.actions.fetching'),
+          t('repo.actions.fetched'),
+          async (opId) => {
+            await backend.fetch(path, options, opId);
+            return true;
+          },
+          { path, describe: (error) => failureAt('fetch', error) },
+        );
     if (result) useRepos.getState().patch(path, { lastFetch: Date.now() });
     await refresh(path);
   },
 
   /** Récupère un seul remote (menu contextuel d'un remote). */
   async fetchRemote(path: string, remote: string) {
-    await withProgress(t('repo.actions.fetching'), t('repo.actions.fetched'), (opId) =>
-      backend.fetch(path, { remote, prune: true, accountId: repoAccount(path, remote) }, opId),
+    await withProgress(
+      t('repo.actions.fetching'),
+      t('repo.actions.fetched'),
+      (opId) =>
+        backend.fetch(path, { remote, prune: true, accountId: repoAccount(path, remote) }, opId),
+      { path, describe: (error) => failureAt('fetch', error) },
     );
     await refresh(path);
   },
@@ -128,6 +175,8 @@ export const git = {
             if (isEngineError(error) && error.code === 'hookFailed') refused = error;
             throw error;
           }),
+      // L'échec dit à quelle étape : récupération (réseau), fusion / rebase, ou hook.
+      { path, describe: (error) => failureAt(pullStage(error, rebase), error) },
     );
     if (result === 'conflicts')
       useRepos.getState().setView(path, { kind: 'conflicts', file: null });
@@ -146,7 +195,7 @@ export const git = {
   async push(path: string, force = false) {
     const head = repo(path)?.info?.head;
     if (!head?.branch) {
-      notify.error(t('repo.actions.pushDetached'));
+      notify.error(t('repo.actions.pushDetached'), undefined, { path });
       return;
     }
     const send = async (forced: boolean, noVerify = false) => {
@@ -165,6 +214,7 @@ export const git = {
               if (isEngineError(error) && error.code === 'hookFailed') refused = error;
               throw error;
             }),
+        { path },
       );
       await refresh(path);
       // Hook pre-push bloquant : on propose de pousser quand même (--no-verify).
@@ -207,8 +257,12 @@ export const git = {
   },
 
   async pushTags(path: string) {
-    await withProgress(t('repo.actions.pushingTags'), t('repo.actions.tagsPushed'), (opId) =>
-      backend.push(path, { force: false, tags: true, accountId: repoAccount(path) }, opId),
+    await withProgress(
+      t('repo.actions.pushingTags'),
+      t('repo.actions.tagsPushed'),
+      (opId) =>
+        backend.push(path, { force: false, tags: true, accountId: repoAccount(path) }, opId),
+      { path },
     );
     await refresh(path);
   },
@@ -228,7 +282,7 @@ export const git = {
   createBranch: (path: string, name: string, from: string, checkout: boolean) =>
     run(path, t('repo.actions.createBranchFailed'), async () => {
       await backend.createBranch(path, name, from, checkout);
-      notify.success(t('repo.actions.branchCreated', { name }));
+      notify.success(t('repo.actions.branchCreated', { name }), undefined, { path });
     }),
 
   deleteBranch(path: string, ref: RefInfo) {
@@ -243,7 +297,9 @@ export const git = {
         onConfirm: () =>
           run(path, t('repo.actions.deleteFailed'), async () => {
             await backend.deleteRemoteBranch(path, remote, branch, repoAccount(path, remote));
-            notify.success(t('repo.actions.branchDeleted', { name: ref.shorthand }));
+            notify.success(t('repo.actions.branchDeleted', { name: ref.shorthand }), undefined, {
+              path,
+            });
           }).then(() => undefined),
       });
       return;
@@ -257,7 +313,9 @@ export const git = {
       onConfirm: (force) =>
         run(path, t('repo.actions.deleteFailed'), async () => {
           await backend.deleteBranch(path, ref.shorthand, force);
-          notify.success(t('repo.actions.branchDeleted', { name: ref.shorthand }));
+          notify.success(t('repo.actions.branchDeleted', { name: ref.shorthand }), undefined, {
+            path,
+          });
         }).then(() => undefined),
     });
   },
@@ -314,7 +372,7 @@ export const git = {
       onConfirm: () =>
         run(path, t('repo.actions.abortFailed'), async () => {
           await backend.abortOperation(path);
-          notify.info(t('repo.actions.aborted'));
+          notify.info(t('repo.actions.aborted'), undefined, { path });
           useRepos.getState().setView(path, { kind: 'graph' });
         }).then(() => undefined),
     });
@@ -391,6 +449,7 @@ export const git = {
       notify.success(
         t(amend ? 'repo.actions.amended' : 'repo.actions.committed'),
         message.split('\n')[0],
+        { path },
       );
     return id;
   },
@@ -412,8 +471,8 @@ export const git = {
       return count;
     });
     if (added === undefined) return;
-    if (added) notify.success(t('gitignore.added', { count: added, file }));
-    else notify.info(t('gitignore.alreadyThere', { file }));
-    if (untrack.length) notify.info(t('gitignore.untracked'));
+    if (added) notify.success(t('gitignore.added', { count: added, file }), undefined, { path });
+    else notify.info(t('gitignore.alreadyThere', { file }), undefined, { path });
+    if (untrack.length) notify.info(t('gitignore.untracked'), undefined, { path });
   },
 };

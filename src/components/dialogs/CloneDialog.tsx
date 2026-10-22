@@ -304,7 +304,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
                         setSelected(r);
                         const copy = (text: string) => {
                           void navigator.clipboard.writeText(text);
-                          notify.info(t('dialogs.menus.copied'));
+                          notify.flash(t('dialogs.menus.copied'));
                         };
                         openMenu(e, [
                           `#${r.fullName}`,

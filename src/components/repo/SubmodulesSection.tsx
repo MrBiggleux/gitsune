@@ -162,7 +162,7 @@ function SubmoduleItem({ path, sub }: { path: string; sub: SubmoduleInfo }) {
         icon: <Copy size={15} />,
         onClick: () => {
           void navigator.clipboard.writeText(sub.url!);
-          notify.info(t('submodules.copied'));
+          notify.flash(t('submodules.copied'));
         },
       },
       openable && {

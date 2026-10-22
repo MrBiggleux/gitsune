@@ -170,7 +170,7 @@ function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
         icon: <Copy size={15} />,
         onClick: () => {
           void navigator.clipboard.writeText(a.username);
-          notify.info(t('dialogs.menus.copied'));
+          notify.flash(t('dialogs.menus.copied'));
         },
       },
       {

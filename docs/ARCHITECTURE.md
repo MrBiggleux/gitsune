@@ -110,3 +110,26 @@
   lots (`issue_titles` : une requête GraphQL à alias chez GitHub, `iids[]` chez GitLab,
   `workitemsbatch` chez Azure, un filtre BBQL chez Bitbucket). Le moteur de démo porte le même
   analyseur (`lib/issueMentions.ts`).
+
+## Journal de l'application et centre de notifications
+
+- **Fichiers** : `gitsune.log` dans le dossier des journaux du système (macOS
+  `~/Library/Logs/<identifiant>`, Windows `%LOCALAPPDATA%\<identifiant>\logs`, Linux
+  `~/.local/share/<identifiant>/logs`), via `tauri-plugin-log` : 1 Mo par fichier, les 5 plus
+  récents gardés, heure locale. Modules de Gitsune au niveau « info », dépendances à partir de
+  « warn » (`src-tauri/src/applog.rs`).
+- **Contenu** : chaque commande en échec (le point d'entrée unique `call` de
+  `src/lib/backend/tauri.ts` la note avec le dépôt et la durée), le résumé des opérations Git
+  (fetch, pull, push, commit, checkout…), les erreurs non rattrapées de l'interface, les
+  échecs des récupérations automatiques, les erreurs du watcher, les paniques. Commande
+  `log_frontend` limitée à 60 entrées par minute.
+- **Secrets** : tout texte passe par `applog::sanitize` avant d'être écrit (identifiants dans
+  les URL, en-têtes `Authorization`, `Bearer`, jetons GitHub / GitLab / Bitbucket).
+- **Récupérations** : une coupure en plein transfert (« early EOF », connexion
+  réinitialisée, délai) donne le code `transportInterrupted` et une seconde tentative
+  automatique après 1,5 s (`remote::fetch_remote`, donc aussi le fetch d'un pull). L'échec
+  d'un pull indique l'étape en cause : récupération, fusion / rebase ou hook.
+- **Notifications** : `notify.*` et les opérations avec progression (`src/store/toasts.ts`)
+  alimentent aussi l'historique (`src/store/notifications.ts`, 300 entrées, persistant), avec
+  le dépôt concerné ; `notify.flash` sert aux retours sans intérêt pour l'historique
+  (« Copié »). La cloche de la barre d'onglets (`NotificationCenter.tsx`) le relit.

@@ -35,6 +35,7 @@ import { TAB_GROUP_COLORS, dropGroup, type TabGroup, type TabGroupColor } from '
 import { useTabName, useTabs, type RepoTab } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { openMenu, type MenuItem } from './Menu';
+import { NotificationCenter } from './NotificationCenter';
 import { labelMenuItems } from './RepoLabels';
 import { formatShortcut } from '../lib/shortcuts';
 
@@ -346,6 +347,7 @@ export function TabStrip() {
           <span>{t('app.tabs.search')}</span>
           <kbd className="kbd">{formatShortcut({ mod: true, key: 'K' }, t)}</kbd>
         </button>
+        <NotificationCenter />
         <button
           type="button"
           className="icon-btn"

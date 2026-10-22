@@ -44,7 +44,10 @@ where
 {
     tauri::async_runtime::spawn_blocking(work)
         .await
-        .map_err(|e| err!(Task).detail(e))?
+        .map_err(|e| {
+            log::error!("tâche de fond interrompue : {e}");
+            err!(Task).detail(e)
+        })?
 }
 
 /// Contexte des hooks pour une opération (`verify` faux : comme `--no-verify`).
@@ -98,6 +101,23 @@ fn credentials(state: &AppState, account_id: Option<String>) -> AppCredentials {
 }
 
 /* ── Système ──────────────────────────────────────────────────────────────── */
+
+/// Entrée du journal de l'application envoyée par l'interface (erreurs des commandes,
+/// erreurs non rattrapées, résumés des opérations Git), nettoyée et limitée en débit.
+#[tauri::command]
+pub fn log_frontend(
+    limiter: State<'_, crate::applog::FrontLimiter>,
+    level: crate::applog::FrontLevel,
+    message: String,
+) {
+    crate::applog::log_front(&limiter, level, &message);
+}
+
+/// Dossier des journaux de l'application.
+#[tauri::command]
+pub fn log_dir(app: AppHandle) -> Option<String> {
+    crate::applog::log_dir(&app).map(|d| d.to_string_lossy().into_owned())
+}
 
 #[tauri::command]
 pub fn default_clone_dir() -> String {

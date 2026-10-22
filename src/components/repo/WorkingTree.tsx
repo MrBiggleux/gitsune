@@ -74,7 +74,7 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
   const open = (file: FileChange, staged: boolean) => {
     // Dossier non suivi d'un bloc : pas de diff (il en listerait tout le contenu).
     if (file.directory) {
-      notify.info(t('repo.wip.untrackedDirHint', { dir: `${file.path}/` }));
+      notify.flash(t('repo.wip.untrackedDirHint', { dir: `${file.path}/` }));
       return;
     }
     useRepos
@@ -114,7 +114,7 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
 
   const copyPath = (text: string) => {
     void navigator.clipboard.writeText(text);
-    notify.info(t('repo.menus.copied'));
+    notify.flash(t('repo.menus.copied'));
   };
 
   const fileMenu = (staged: boolean) => (e: React.MouseEvent, file: FileChange) =>

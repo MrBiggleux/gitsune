@@ -50,7 +50,7 @@ function linkMenu(e: React.MouseEvent, t: Translate, link: RuleMatch) {
       icon: <Copy size={15} />,
       onClick: () => {
         void navigator.clipboard.writeText(link.text);
-        notify.info(t('repo.menus.copied'));
+        notify.flash(t('repo.menus.copied'));
       },
     },
     {
@@ -58,7 +58,7 @@ function linkMenu(e: React.MouseEvent, t: Translate, link: RuleMatch) {
       icon: <Link2 size={15} />,
       onClick: () => {
         void navigator.clipboard.writeText(link.url);
-        notify.info(t('repo.menus.copied'));
+        notify.flash(t('repo.menus.copied'));
       },
     },
   ]);
@@ -90,7 +90,7 @@ function mentionMenu(
       icon: <Copy size={15} />,
       onClick: () => {
         void navigator.clipboard.writeText(ref);
-        notify.info(t('repo.menus.copied'));
+        notify.flash(t('repo.menus.copied'));
       },
     },
   ]);

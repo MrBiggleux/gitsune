@@ -126,7 +126,7 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
 
   const copyText = (text: string) => {
     void navigator.clipboard.writeText(text);
-    notify.info(t('repo.menus.copied'));
+    notify.flash(t('repo.menus.copied'));
   };
 
   const fileMenu = (f: ConflictFile): MenuItem[] => [

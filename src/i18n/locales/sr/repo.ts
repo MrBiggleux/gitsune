@@ -414,6 +414,13 @@ export const repo: Messages['repo'] = {
     noPrs: 'Nema pull requestova',
   },
   actions: {
+    failedStep: '{step}: {message}',
+    steps: {
+      fetch: 'Preuzimanje (fetch)',
+      merge: 'Spajanje (merge)',
+      rebase: 'Rebase',
+      hook: 'Hook „{name}”',
+    },
     conflictsToResolve: '{what}: konflikti za razrešavanje',
     upToDate: 'Već je ažurno',
     finished: '{what}: gotovo',

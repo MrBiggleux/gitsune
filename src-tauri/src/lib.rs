@@ -3,6 +3,7 @@
 //! trousseau, les hébergeurs (API) et la surveillance des dépôts.
 
 mod accounts;
+mod applog;
 mod commands;
 mod credentials;
 mod global_hooks;
@@ -22,10 +23,14 @@ use secrets::KeyringStore;
 use watch::Watchers;
 
 pub fn run() {
+    applog::install_panic_hook();
     tauri::Builder::default()
+        .plugin(applog::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            log::info!("Gitsune {} démarré", app.package_info().version);
+            app.manage(applog::FrontLimiter::default());
             let config = app.path().app_config_dir()?;
             let accounts =
                 AccountStore::load(config.join("accounts.json"), Arc::new(KeyringStore::new()));
@@ -43,6 +48,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::default_clone_dir,
+            commands::log_frontend,
+            commands::log_dir,
             commands::open_repo,
             commands::init_repo,
             commands::trust_repository,

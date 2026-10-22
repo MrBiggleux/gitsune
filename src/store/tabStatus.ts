@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
+import { appLog, errorForLog } from '../lib/appLog';
 import { backend } from '../lib/backend';
 import type { RepoInfo } from '../lib/types';
 import { accountFor } from './accounts';
@@ -95,8 +96,9 @@ async function fetchQuietly(path: string, minutes: number) {
     mark(false, true);
     // Après un fetch, toujours relire (écarts avec le remote).
     await refresh(path, true);
-  } catch {
-    // Hors ligne, jeton refusé… : on réessaiera au prochain tour.
+  } catch (error) {
+    // Hors ligne, jeton refusé… : on réessaiera au prochain tour (trace au journal).
+    appLog.warn(`récupération en arrière-plan [${path}] : ${errorForLog(error)}`);
     mark(false);
   }
 }

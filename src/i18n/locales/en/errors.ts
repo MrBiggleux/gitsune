@@ -48,6 +48,8 @@ export const errors: Messages['errors'] = {
     'No SSH key accepted by {subject}: add your key to the SSH agent or link it to an account.',
   certificate: 'Certificate rejected ({subject}).',
   network: 'Network error ({subject}).',
+  transportInterrupted:
+    'The connection to {subject} was cut during the transfer (unexpected end of stream). This is often temporary (network, VPN, proxy): try again.',
   destinationExists: 'Folder “{subject}” already exists and is not empty.',
   flowNotEnabled: 'Git Flow is not enabled in this repository.',
   flowSameBranches: 'The production and development branches must be different.',

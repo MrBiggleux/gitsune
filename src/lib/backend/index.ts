@@ -60,6 +60,7 @@ import type {
   SubmoduleInfo,
   WorkingStatus,
   WorkspaceScan,
+  LogLevel,
 } from '../types';
 
 /**
@@ -80,6 +81,10 @@ export interface Backend {
   openUrl(url: string): Promise<void>;
   /** Dossier où cloner par défaut (~/source ou ~/Projects s'il existe, sinon ~). */
   defaultCloneDir(): Promise<string>;
+  /** Écrit une entrée dans le journal de l'application (nettoyée, débit limité). */
+  logFrontend(level: LogLevel, message: string): Promise<void>;
+  /** Dossier des fichiers du journal (`null` : mode démo). */
+  logDir(): Promise<string | null>;
 
   /* Dépôt */
   /**

@@ -32,6 +32,8 @@ ignore = "0.4"
 uuid = { version = "1", features = ["v4"] }
 git2 = { version = "0.21", default-features = false }
 keyring = "3"
+tauri-plugin-log = "2"
+log = "0.4"
 
 # Trousseau du système : Gestionnaire d'identification (Windows), Trousseau (macOS),
 # Secret Service (Linux : GNOME Keyring, KWallet…), avec cache noyau.

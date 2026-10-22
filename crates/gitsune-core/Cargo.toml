@@ -20,6 +20,7 @@ base64 = "0.22"
 ignore = "0.4"
 ssh-key = { version = "0.6", features = ["ed25519", "encryption", "getrandom"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
+log = "0.4"
 
 [target.'cfg(unix)'.dependencies]
 git2 = { version = "0.21", features = ["vendored-libgit2", "vendored-openssl", "https", "ssh"] }
