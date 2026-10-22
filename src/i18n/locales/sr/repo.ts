@@ -178,6 +178,11 @@ export const repo: Messages['repo'] = {
     stage: 'Stage',
     unstage: 'Unstage',
     discard: 'Odbaci',
+    untrackedDir: 'fascikla',
+    untrackedDirTitle:
+      'Nepraćena fascikla sa previše datoteka da bi se prikazale jedna po jedna (kao git status). Stage, odbacivanje i .gitignore važe za ceo njen sadržaj.',
+    untrackedDirHint:
+      '„{dir}” sadrži previše nepraćenih datoteka za prikaz: stage-ujte je, odbacite ili dodajte u .gitignore u celini.',
     discardChanges: 'Odbaci izmene…',
     discardAll: 'Odbaci sve',
     copyPath: 'Kopiraj putanju',

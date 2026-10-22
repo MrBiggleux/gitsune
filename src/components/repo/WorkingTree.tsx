@@ -11,7 +11,7 @@ import {
   Swords,
   Undo2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
@@ -20,7 +20,7 @@ import type { FileChange } from '../../lib/types';
 import { useHeight } from '../../hooks/useHeight';
 import { PANELS, useLayout } from '../../store/layout';
 import { useHooks } from '../../store/hooks';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepos } from '../../store/repos';
 import { notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
 import { ignoreMenuEntry } from './ignoreMenu';
@@ -41,9 +41,13 @@ const COMMIT_HOOKS = ['pre-commit', 'commit-msg'];
  * Modifications en cours : fichiers non indexés et indexés (boutons au survol, tout
  * indexer…), conflits, et zone de commit (résumé, description, modifier le dernier commit).
  */
-export function WorkingTree({ path }: { path: string }) {
+export const WorkingTree = memo(function WorkingTree({ path }: { path: string }) {
   const t = useT();
-  const repo = useRepo(path);
+  // Astuce React : un sélecteur par champ utilisé ; avec `useRepo(path)` (tout le dépôt),
+  // chaque page d'historique chargée re-rendait la liste des fichiers et le message.
+  const status = useRepos((s) => s.repos[path]?.status);
+  const info = useRepos((s) => s.repos[path]?.info);
+  const view = useRepos((s) => s.repos[path]?.view);
   const [summary, setSummary] = useState(() => drafts.get(path)?.summary ?? '');
   const [body, setBody] = useState(() => drafts.get(path)?.body ?? '');
   const [amend, setAmend] = useState(false);
@@ -64,16 +68,19 @@ export function WorkingTree({ path }: { path: string }) {
   const [unstagedRef, unstagedShown] = useHeight<HTMLDivElement>();
   const [stagedRef, stagedShown] = useHeight<HTMLDivElement>();
 
-  const status = repo?.status;
-  const info = repo?.info;
   if (!status || !info) return null;
 
-  const view = repo.view;
-  const selected = view.kind === 'diff' && view.target.kind === 'workdir' ? view.target : null;
-  const open = (file: FileChange, staged: boolean) =>
+  const selected = view?.kind === 'diff' && view.target.kind === 'workdir' ? view.target : null;
+  const open = (file: FileChange, staged: boolean) => {
+    // Dossier non suivi d'un bloc : pas de diff (il en listerait tout le contenu).
+    if (file.directory) {
+      notify.info(t('repo.wip.untrackedDirHint', { dir: `${file.path}/` }));
+      return;
+    }
     useRepos
       .getState()
       .setView(path, { kind: 'diff', target: { kind: 'workdir', path: file.path, staged } });
+  };
 
   const toggleAmend = async (on: boolean) => {
     setAmend(on);
@@ -112,7 +119,7 @@ export function WorkingTree({ path }: { path: string }) {
 
   const fileMenu = (staged: boolean) => (e: React.MouseEvent, file: FileChange) =>
     openMenu(e, [
-      {
+      !file.directory && {
         label: t('repo.menus.showDiff'),
         icon: <FileDiff size={15} />,
         onClick: () => open(file, staged),
@@ -135,7 +142,8 @@ export function WorkingTree({ path }: { path: string }) {
         onClick: () => git.discard(path, [file.path]),
       },
       '-',
-      file.status !== 'deleted' && ignoreMenuEntry(path, { file }),
+      file.status !== 'deleted' &&
+        ignoreMenuEntry(path, file.directory ? { dir: file.path, files: [file] } : { file }),
       file.status !== 'deleted' && '-',
       {
         label: t('repo.wip.copyPath'),
@@ -448,4 +456,4 @@ export function WorkingTree({ path }: { path: string }) {
       </div>
     </div>
   );
-}
+});

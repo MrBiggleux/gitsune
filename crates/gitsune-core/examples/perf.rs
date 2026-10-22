@@ -23,13 +23,16 @@ fn time<T>(label: &str, work: impl FnOnce() -> T) -> T {
 fn main() {
     let path = std::env::args().nth(1).expect("chemin du dépôt");
     let path = path.as_str();
-    time("ouverture (open_repo)", || repo::info(path).unwrap());
+    time("ouverture, sans comptes (open_repo)", || {
+        repo::info_with(path, false).unwrap()
+    });
+    time("ouverture, avec comptes", || repo::info(path).unwrap());
     let refs = time("références", || repo::refs(path).unwrap());
     println!("  {} références", refs.len());
     time("références (2e appel)", || repo::refs(path).unwrap());
     time("remises", || stash::stashes(path).unwrap());
     let status = time("état de la copie de travail", || {
-        diff::status(path).unwrap()
+        diff::status(path, true).unwrap()
     });
     println!(
         "  {} indexés, {} non indexés",
@@ -37,7 +40,10 @@ fn main() {
         status.unstaged.len()
     );
     time("état de la copie de travail (2e appel)", || {
-        diff::status(path).unwrap()
+        diff::status(path, true).unwrap()
+    });
+    time("état sans comptes de lignes", || {
+        diff::status(path, false).unwrap()
     });
 
     let page = |skip, limit| LogOptions {
@@ -86,7 +92,23 @@ fn main() {
     }
     if let Some(commit) = first.commits.get(10) {
         time("détail d'un commit", || {
-            diff::commit_detail(path, &commit.id).unwrap()
+            diff::commit_detail(path, &commit.id, true).unwrap()
+        });
+        time("détail d'un commit, sans lignes", || {
+            diff::commit_detail(path, &commit.id, false).unwrap()
+        });
+    }
+    // Le plus gros commit : le premier (dépôts synthétiques), souvent le cas extrême.
+    if let Some(last) = repo::log(path, &page(0, usize::MAX))
+        .unwrap()
+        .commits
+        .last()
+    {
+        time("détail du premier commit", || {
+            diff::commit_detail(path, &last.id, true).unwrap()
+        });
+        time("détail du premier commit, sans lignes", || {
+            diff::commit_detail(path, &last.id, false).unwrap()
         });
     }
 

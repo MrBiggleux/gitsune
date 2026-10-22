@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutGraph, type GraphInput } from './graph';
+import { createIncrementalLayout, layoutGraph, type GraphInput } from './graph';
 
 const c = (id: string, ...parents: string[]): GraphInput => ({ id, parents });
 
@@ -61,5 +61,46 @@ describe('layoutGraph', () => {
     const { rows, width } = layoutGraph([c('f2', 'f1'), c('m', 'b', 'f1'), c('f1', 'b'), c('b')]);
     expect(rows[1].lines).toContainEqual(expect.objectContaining({ kind: 'out', from: 1, to: 0 }));
     expect(width).toBe(2);
+  });
+});
+
+describe('createIncrementalLayout', () => {
+  // Historique avec fusions et branches qui traversent la coupure entre deux pages.
+  const history: GraphInput[] = [
+    c('m2', 'm1', 'f3'),
+    c('f3', 'f2'),
+    c('m1', 'b', 'g1'),
+    c('g1', 'a'),
+    c('f2', 'f1'),
+    c('b', 'a'),
+    c('f1', 'a'),
+    c('a', 'z'),
+    c('z'),
+  ];
+
+  it('poursuit la disposition page après page comme un calcul complet', () => {
+    const full = layoutGraph(history);
+    for (const cut of [1, 3, 5, 8]) {
+      const layout = createIncrementalLayout();
+      const first = history.slice(0, cut);
+      layout(first, '', first, 0);
+      const all = history.slice();
+      // Mêmes objets en tête (page ajoutée au bout), comme `loadMore`.
+      all.splice(0, cut, ...first);
+      expect(layout(all, '', all, 0)).toEqual(full);
+    }
+  });
+
+  it('recalcule tout quand la liste ou le contexte change', () => {
+    const layout = createIncrementalLayout();
+    layout(history.slice(0, 4), '', history.slice(0, 4), 0);
+    const other = history.map((x) => ({ ...x }));
+    expect(layout(other, '', other, 0)).toEqual(layoutGraph(other));
+    const wip = [{ id: 'wip', parents: ['m2'] }, ...other];
+    expect(layout(other, 'wip', wip, 1)).toEqual(layoutGraph(wip));
+    // Page suivante avec la ligne des modifications en tête.
+    const longer = [...other, { id: 'y', parents: [] }];
+    const longerWip = [{ id: 'wip', parents: ['m2'] }, ...longer];
+    expect(layout(longer, 'wip', longerWip, 1)).toEqual(layoutGraph(longerWip));
   });
 });

@@ -44,9 +44,11 @@ fn find_renames(diff: &mut Diff<'_>) -> Result<()> {
     Ok(())
 }
 
-/// Fichiers d'un diff, avec le nombre de lignes ajoutées et supprimées.
-fn changes_of(diff: &Diff<'_>) -> Result<Vec<FileChange>> {
-    let with_stats = diff.deltas().len() <= MAX_FILES_WITH_STATS;
+/// Fichiers d'un diff, avec (`line_stats`) le nombre de lignes ajoutées et supprimées.
+/// Compter oblige à charger les deux versions de chaque fichier : sur un gros commit,
+/// c'est l'essentiel du temps du détail.
+fn changes_of(diff: &Diff<'_>, line_stats: bool) -> Result<Vec<FileChange>> {
+    let with_stats = line_stats && diff.deltas().len() <= MAX_FILES_WITH_STATS;
     let mut out = Vec::with_capacity(diff.deltas().len());
     for (i, delta) in diff.deltas().enumerate() {
         let status = status_of(delta.status());
@@ -61,6 +63,7 @@ fn changes_of(diff: &Diff<'_>) -> Result<Vec<FileChange>> {
             additions: 0,
             deletions: 0,
             binary: delta.flags().is_binary(),
+            directory: false,
         };
         let big =
             delta.new_file().size() > MAX_FILE_BYTES || delta.old_file().size() > MAX_FILE_BYTES;
@@ -103,12 +106,17 @@ fn commit_diff<'r>(
     Ok(diff)
 }
 
-pub fn commit_detail(path: &str, id: &str) -> Result<CommitDetail> {
+/// Détail d'un commit ; sans `line_stats`, les lignes ajoutées et supprimées ne sont pas
+/// comptées (0 partout). Les totaux sont la somme des fichiers comptés : `Diff::stats`
+/// recalculerait tous les patches, y compris ceux des très gros commits (des secondes pour
+/// des centaines de milliers de fichiers) et des fichiers trop gros pour être affichés.
+pub fn commit_detail(path: &str, id: &str, line_stats: bool) -> Result<CommitDetail> {
     let repo = open(path)?;
     let commit = repo::resolve_commit(&repo, id)?;
     let diff = commit_diff(&repo, &commit, &DiffOptions::default())?;
-    let files = changes_of(&diff)?;
-    let stats = diff.stats()?;
+    let files = changes_of(&diff, line_stats)?;
+    let additions = files.iter().map(|f| f.additions).sum();
+    let deletions = files.iter().map(|f| f.deletions).sum();
     let summary = repo::summary_of(&commit);
     Ok(CommitDetail {
         id: summary.id,
@@ -118,8 +126,8 @@ pub fn commit_detail(path: &str, id: &str) -> Result<CommitDetail> {
         summary: summary.summary,
         message: String::from_utf8_lossy(commit.message_bytes()).into_owned(),
         files,
-        additions: stats.insertions(),
-        deletions: stats.deletions(),
+        additions,
+        deletions,
     })
 }
 
@@ -422,40 +430,246 @@ fn cached_counts(
     out
 }
 
-pub fn status(path: &str) -> Result<WorkingStatus> {
-    let repo = open(path)?;
+/// Entrée de l'état, détachée du dépôt (elle peut venir d'un autre fil).
+struct RawEntry {
+    path: String,
+    status: Status,
+    /// HEAD → index : chemins ancien et nouveau, blobs ancien et nouveau.
+    staged: Option<(Option<String>, Option<String>, Oid, Oid)>,
+    /// Index → copie de travail : chemin et blob de l'index.
+    unstaged: Option<(String, Oid)>,
+}
+
+fn raw_entries(statuses: &git2::Statuses<'_>) -> Vec<RawEntry> {
+    statuses
+        .iter()
+        .map(|entry| RawEntry {
+            path: String::from_utf8_lossy(entry.path_bytes()).into_owned(),
+            status: entry.status(),
+            staged: entry.head_to_index().map(|d| {
+                (
+                    d.old_file().path().map(|p| path_string(Some(p))),
+                    d.new_file().path().map(|p| path_string(Some(p))),
+                    d.old_file().id(),
+                    d.new_file().id(),
+                )
+            }),
+            unstaged: entry.index_to_workdir().map(|d| {
+                (
+                    path_string(d.new_file().path().or(d.old_file().path())),
+                    d.old_file().id(),
+                )
+            }),
+        })
+        .collect()
+}
+
+/// Au-delà de ce nombre de fichiers suivis, l'état est calculé en parallèle, par groupes de
+/// dossiers de premier niveau (chaque fil ne parcourt que les siens).
+const PARALLEL_FROM: usize = 20_000;
+/// Fichiers non suivis listés un à un au plus (au-delà, leurs dossiers restent d'un bloc,
+/// comme `git status` : un `node_modules/` non ignoré en compte des centaines de milliers).
+const UNTRACKED_FILES: usize = 3_000;
+
+fn status_options(untracked_recurse: bool) -> StatusOptions {
     let mut opts = StatusOptions::new();
     opts.include_untracked(true)
-        .recurse_untracked_dirs(true)
+        .recurse_untracked_dirs(untracked_recurse)
         .renames_head_to_index(true)
         .exclude_submodules(false);
-    let statuses = repo.statuses(Some(&mut opts))?;
+    opts
+}
+
+/// État de tout le dépôt (dossiers non suivis non dépliés), en parallèle sur les gros dépôts.
+fn collect_entries(repo: &Repository, dir: &Path, parallel_from: usize) -> Result<Vec<RawEntry>> {
+    let index = repo.index()?;
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .clamp(1, 8);
+    if index.len() < parallel_from || threads < 2 || repo.workdir().is_none() {
+        let mut opts = status_options(false);
+        return Ok(raw_entries(&repo.statuses(Some(&mut opts))?));
+    }
+    // Noms de premier niveau : ceux de l'index (fichiers suivis, même supprimés) et ceux du
+    // dossier (non suivis), pesés par leur nombre de fichiers suivis.
+    let mut weights: HashMap<String, usize> = HashMap::new();
+    for entry in index.iter() {
+        let path = String::from_utf8_lossy(&entry.path).into_owned();
+        let top = path.split('/').next().unwrap_or_default().to_string();
+        *weights.entry(top).or_default() += 1;
+    }
+    if let Ok(read) = std::fs::read_dir(dir) {
+        for item in read.flatten() {
+            let name = item.file_name().to_string_lossy().into_owned();
+            if name != ".git" {
+                weights.entry(name).or_insert(1);
+            }
+        }
+    }
+    drop(index);
+    // Répartition gloutonne : le plus lourd d'abord, dans le groupe le moins chargé.
+    let mut names: Vec<(String, usize)> = weights.into_iter().collect();
+    names.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let mut groups: Vec<(usize, Vec<String>)> = vec![(0, Vec::new()); threads];
+    for (name, weight) in names {
+        if let Some(group) = groups.iter_mut().min_by_key(|g| g.0) {
+            group.0 += weight;
+            group.1.push(name);
+        }
+    }
+    let dir = dir.to_path_buf();
+    let parts: Vec<Result<Vec<RawEntry>>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = groups
+            .into_iter()
+            .filter(|g| !g.1.is_empty())
+            .map(|(_, names)| {
+                let dir = dir.clone();
+                scope.spawn(move || -> Result<Vec<RawEntry>> {
+                    let repo = Repository::open(&dir)?;
+                    let mut opts = status_options(false);
+                    // Chemins littéraux : libgit2 ne descend que dans ces dossiers.
+                    opts.disable_pathspec_match(true);
+                    for name in &names {
+                        opts.pathspec(name);
+                    }
+                    let statuses = repo.statuses(Some(&mut opts))?;
+                    Ok(raw_entries(&statuses))
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().unwrap_or_else(|_| Err(err!(Task))))
+            .collect()
+    });
+    let mut out = Vec::new();
+    for part in parts {
+        out.extend(part?);
+    }
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(out)
+}
+
+/// Fichiers sous `dir`, comptés jusqu'à `limit` (au-delà : `None`). Un dépôt imbriqué (un
+/// `.git` dedans) n'est jamais déplié : Git le montre aussi d'un bloc.
+fn count_files(dir: &Path, limit: usize) -> Option<usize> {
+    let mut count = 0usize;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(current) = stack.pop() {
+        let read = std::fs::read_dir(&current).ok()?;
+        for item in read.flatten() {
+            let Ok(kind) = item.file_type() else {
+                continue;
+            };
+            if kind.is_dir() {
+                if item.file_name() == ".git" {
+                    return None;
+                }
+                stack.push(item.path());
+            } else {
+                count += 1;
+                if count > limit {
+                    return None;
+                }
+            }
+        }
+    }
+    Some(count)
+}
+
+/// Déplie les dossiers non suivis tant que le total reste sous `UNTRACKED_FILES` : les
+/// autres restent d'un bloc (entrée `directory`).
+fn expand_untracked(
+    repo: &Repository,
+    dir: &Path,
+    entries: Vec<RawEntry>,
+    budget: usize,
+) -> Result<(Vec<RawEntry>, Vec<String>)> {
+    let untracked_dirs: Vec<String> = entries
+        .iter()
+        .filter(|e| e.status == Status::WT_NEW && e.path.ends_with('/'))
+        .map(|e| e.path.clone())
+        .collect();
+    if untracked_dirs.is_empty() {
+        return Ok((entries, Vec::new()));
+    }
+    let mut left = budget.saturating_sub(
+        entries
+            .iter()
+            .filter(|e| e.status == Status::WT_NEW && !e.path.ends_with('/'))
+            .count(),
+    );
+    let mut expand = Vec::new();
+    let mut collapsed = Vec::new();
+    for path in untracked_dirs {
+        match count_files(&dir.join(path.trim_end_matches('/')), left) {
+            Some(n) => {
+                left -= n;
+                expand.push(path);
+            }
+            None => collapsed.push(path.trim_end_matches('/').to_string()),
+        }
+    }
+    let mut out: Vec<RawEntry> = entries
+        .into_iter()
+        .filter(|e| !(e.status == Status::WT_NEW && e.path.ends_with('/')))
+        .collect();
+    if !expand.is_empty() {
+        let mut opts = StatusOptions::new();
+        opts.include_untracked(true)
+            .recurse_untracked_dirs(true)
+            .show(git2::StatusShow::Workdir)
+            .exclude_submodules(true)
+            .disable_pathspec_match(true);
+        for path in &expand {
+            opts.pathspec(path.trim_end_matches('/'));
+        }
+        let statuses = repo.statuses(Some(&mut opts))?;
+        out.extend(
+            raw_entries(&statuses)
+                .into_iter()
+                .filter(|e| e.status == Status::WT_NEW && !e.path.ends_with('/')),
+        );
+        out.sort_by(|a, b| a.path.cmp(&b.path));
+    }
+    Ok((out, collapsed))
+}
+
+/// État de la copie de travail ; sans `line_stats`, les lignes ajoutées et supprimées par
+/// fichier ne sont pas comptées (0).
+pub fn status(path: &str, line_stats: bool) -> Result<WorkingStatus> {
+    status_with(path, PARALLEL_FROM, UNTRACKED_FILES, line_stats)
+}
+
+/// `status`, avec ses seuils (les tests les abaissent).
+pub fn status_with(
+    path: &str,
+    parallel_from: usize,
+    untracked: usize,
+    line_stats: bool,
+) -> Result<WorkingStatus> {
+    let repo = open(path)?;
+    let workdir = repo.workdir().map(Path::to_path_buf).unwrap_or_default();
+    let entries = collect_entries(&repo, &workdir, parallel_from)?;
+    let (entries, collapsed) = expand_untracked(&repo, &workdir, entries, untracked)?;
 
     // Fichiers à compter, avec ce qui détermine leur compte.
-    let workdir = repo.workdir().map(Path::to_path_buf).unwrap_or_default();
     let (mut staged_wanted, mut unstaged_wanted) = (Vec::new(), Vec::new());
-    for entry in statuses.iter() {
-        let s = entry.status();
+    for entry in entries.iter().filter(|_| line_stats) {
+        let s = entry.status;
         if s.is_conflicted() {
             continue;
         }
-        if let Some(d) = entry.head_to_index() {
-            let new_path = path_string(d.new_file().path().or(d.old_file().path()));
-            let key = CountKey::Staged(d.old_file().id(), d.new_file().id());
-            staged_wanted.push((new_path, key, true));
+        if let Some((old_path, new_path, old_id, new_id)) = &entry.staged {
+            let new_path = new_path.clone().or(old_path.clone()).unwrap_or_default();
+            staged_wanted.push((new_path, CountKey::Staged(*old_id, *new_id), true));
         }
         if s.intersects(Status::WT_MODIFIED | Status::WT_DELETED | Status::WT_TYPECHANGE) {
-            if let Some(d) = entry.index_to_workdir() {
-                let path = path_string(d.new_file().path().or(d.old_file().path()));
-                let (size, modified, settled) = file_stamp(&workdir, &path);
-                let key = CountKey::Unstaged(
-                    workdir.clone(),
-                    path.clone(),
-                    d.old_file().id(),
-                    size,
-                    modified,
-                );
-                unstaged_wanted.push((path, key, settled));
+            if let Some((path, old_id)) = &entry.unstaged {
+                let (size, modified, settled) = file_stamp(&workdir, path);
+                let key =
+                    CountKey::Unstaged(workdir.clone(), path.clone(), *old_id, size, modified);
+                unstaged_wanted.push((path.clone(), key, settled));
             }
         }
     }
@@ -464,26 +678,28 @@ pub fn status(path: &str) -> Result<WorkingStatus> {
     let unstaged_counts = cached_counts(&dir, false, unstaged_wanted);
 
     let mut out = WorkingStatus::default();
-    for entry in statuses.iter() {
-        let s = entry.status();
-        let path = String::from_utf8_lossy(entry.path_bytes()).into_owned();
-        let make = |status: ChangeStatus,
-                    old: Option<String>,
-                    counts: &HashMap<String, (usize, usize, bool)>,
-                    path: &str| {
-            let (additions, deletions, binary) = counts.get(path).copied().unwrap_or_default();
-            FileChange {
-                path: path.to_string(),
-                old_path: old,
-                status,
-                additions,
-                deletions,
-                binary,
-            }
-        };
+    let make = |status: ChangeStatus,
+                old: Option<String>,
+                counts: &HashMap<String, (usize, usize, bool)>,
+                path: &str| {
+        let (additions, deletions, binary) = counts.get(path).copied().unwrap_or_default();
+        FileChange {
+            path: path.to_string(),
+            old_path: old,
+            status,
+            additions,
+            deletions,
+            binary,
+            directory: false,
+        }
+    };
+    let none = HashMap::new();
+    for entry in &entries {
+        let s = entry.status;
+        let path = &entry.path;
         if s.is_conflicted() {
             out.conflicted
-                .push(make(ChangeStatus::Conflicted, None, &HashMap::new(), &path));
+                .push(make(ChangeStatus::Conflicted, None, &none, path));
             continue;
         }
         if s.intersects(
@@ -498,13 +714,16 @@ pub fn status(path: &str) -> Result<WorkingStatus> {
             } else if s.contains(Status::INDEX_DELETED) {
                 (ChangeStatus::Deleted, None, path.clone())
             } else if s.contains(Status::INDEX_RENAMED) {
-                let d = entry.head_to_index();
-                let old = d.as_ref().map(|d| path_string(d.old_file().path()));
-                let new = d
+                let (old, new) = entry
+                    .staged
                     .as_ref()
-                    .map(|d| path_string(d.new_file().path()))
-                    .unwrap_or_else(|| path.clone());
-                (ChangeStatus::Renamed, old, new)
+                    .map(|(old, new, _, _)| (old.clone(), new.clone()))
+                    .unwrap_or_default();
+                (
+                    ChangeStatus::Renamed,
+                    old,
+                    new.unwrap_or_else(|| path.clone()),
+                )
             } else if s.contains(Status::INDEX_TYPECHANGE) {
                 (ChangeStatus::Typechange, None, path.clone())
             } else {
@@ -532,8 +751,14 @@ pub fn status(path: &str) -> Result<WorkingStatus> {
                 ChangeStatus::Modified
             };
             out.unstaged
-                .push(make(status, None, &unstaged_counts, &path));
+                .push(make(status, None, &unstaged_counts, path));
         }
     }
+    for path in collapsed {
+        let mut change = make(ChangeStatus::Untracked, None, &none, &path);
+        change.directory = true;
+        out.unstaged.push(change);
+    }
+    out.unstaged.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(out)
 }

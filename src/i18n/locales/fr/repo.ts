@@ -164,6 +164,11 @@ export const repo = {
     stage: 'Stage',
     unstage: 'Unstage',
     discard: 'Abandonner',
+    untrackedDir: 'dossier',
+    untrackedDirTitle:
+      'Dossier non suivi avec trop de fichiers pour les lister un à un (comme git status). Stage, abandon et .gitignore s’appliquent à tout son contenu.',
+    untrackedDirHint:
+      '« {dir} » contient trop de fichiers non suivis pour les afficher : stagez-le, abandonnez-le ou ajoutez-le au .gitignore d’un bloc.',
     discardChanges: 'Abandonner les modifications…',
     discardAll: 'Tout abandonner',
     copyPath: 'Copier le chemin',

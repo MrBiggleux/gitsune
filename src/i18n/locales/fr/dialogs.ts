@@ -257,6 +257,9 @@ export const dialogs = {
       'Transitions de l’interface (désactivées aussi si le système réduit les animations).',
     relativeDates: 'Dates relatives',
     relativeDatesDesc: '« il y a 3 heures » plutôt que la date complète.',
+    lineCounts: 'Nombre de lignes modifiées',
+    lineCountsDesc:
+      'Lignes ajoutées et supprimées par fichier, dans le détail d’un commit et les modifications en cours. Les compter oblige à lire chaque fichier : plus lent sur les gros commits.',
     graphIssues: 'Colonne « Issues » du graphe',
     graphIssuesDesc:
       'Les issues citées dans les messages de commit (#12, Fixes #34, AB#56…), avec leur titre et leur état.',

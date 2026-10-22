@@ -40,7 +40,16 @@
 - **Rechargements** (`store/repos.ts`) : après un changement de fichier, l'historique n'est relu
   que si les références, HEAD, les remises ou la portée du graphe ont changé ; les données
   identiques gardent le même objet, pour que les composants ne se re-rendent pas. Les longues
-  listes (graphe, fichiers modifiés) sont virtualisées.
+  listes (graphe, fichiers modifiés) sont virtualisées. Les rafraîchissements d'un dépôt sont
+  en série : une rafale d'événements du watcher n'en lance qu'un de plus après celui en cours.
+  À l'ouverture, l'onglet n'attend que la lecture légère du dépôt (`openRepo` sans comptes) ;
+  le graphe s'affiche avant l'état de la copie de travail, dont sont déduits les nombres de
+  fichiers modifiés.
+- **Défilement infini** (`CommitGraph.tsx`, `lib/graph.ts`) : première page courte (300
+  commits), puis des pages de 1 500 à l'approche du bas ; la disposition du graphe reprend là
+  où elle s'était arrêtée quand l'historique n'a fait que s'allonger.
+- **Comptes de lignes** : désactivés par défaut (réglage « Nombre de lignes modifiées ») ; le
+  moteur ne les calcule alors ni pour le détail d'un commit ni pour l'état.
 
 ## Moteur
 
@@ -65,7 +74,11 @@
   après un redémarrage n'a pas à tout trier.
 - **Statut** (`diff.rs`) : les lignes +/- de chaque fichier sont gardées par versions comparées
   (blobs côté index ; blob de l'index, taille et date côté copie de travail) ; un fichier
-  modifié il y a moins de 2 s est toujours recompté.
+  modifié il y a moins de 2 s est toujours recompté. Au-delà de 20 000 fichiers suivis, l'état
+  est calculé sur plusieurs fils, par groupes de dossiers de premier niveau (un renommage
+  indexé d'un groupe à l'autre apparaît alors comme suppression + ajout). Les fichiers non
+  suivis sont listés un à un jusqu'à 3 000 ; au-delà, leurs dossiers restent d'un bloc
+  (`directory`, comme `git status`), de même qu'un dépôt imbriqué.
 - **Surveillance des fichiers** (`src-tauri/src/watch.rs`) : sous Linux (inotify, une
   surveillance par dossier), seuls les dossiers non ignorés par .gitignore sont surveillés,
   complétés quand des dossiers apparaissent ou que .gitignore change ; ailleurs, surveillance

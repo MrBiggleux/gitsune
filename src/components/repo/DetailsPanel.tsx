@@ -44,6 +44,7 @@ export function DetailsPanel({ path }: { path: string }) {
 function CommitDetails({ path, detail }: { path: string; detail: CommitDetail }) {
   const t = useT();
   const relative = useSettings((s) => s.relativeDates);
+  const lineCounts = useSettings((s) => s.lineCounts);
   const view = useRepo(path)?.view;
   const commits = useRepo(path)?.commits;
   const selectedFile =
@@ -152,10 +153,12 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
       <div className="details-files-head">
         <span>{t('common.changedFiles', { count: detail.files.length })}</span>
         <span className="grow" />
-        <span className="file-stats">
-          <span className="add">+{detail.additions}</span>
-          <span className="del">−{detail.deletions}</span>
-        </span>
+        {lineCounts && (
+          <span className="file-stats">
+            <span className="add">+{detail.additions}</span>
+            <span className="del">−{detail.deletions}</span>
+          </span>
+        )}
         <FileViewToggle />
       </div>
       <div className="details-files">

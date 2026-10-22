@@ -18,8 +18,10 @@ import { ALL_BRANCHES, scopeBranch, scopeOf, useGraphScope, type GraphScope } fr
 import { useSettings } from './settings';
 import { errorText } from './toasts';
 
-/** Commits chargés par page dans le graphe. */
+/** Commits chargés par page dans le graphe (défilement infini : page suivante à l'approche du bas). */
 export const PAGE_SIZE = 1500;
+/** Première page, plus courte : le graphe s'affiche plus tôt, la suite vient juste après. */
+export const FIRST_PAGE = 300;
 
 export type Selection = { kind: 'wip' } | { kind: 'commit'; id: string } | null;
 
@@ -126,6 +128,11 @@ async function logInScope(
 const generations = new Map<string, number>();
 // Clé de l'historique affiché par dépôt (voir `historyKey`).
 const logKeys = new Map<string, string>();
+// Rechargement en cours et rechargement reporté par dépôt (voir `queueRefresh`).
+const running = new Map<string, Promise<void>>();
+const waiting = new Map<string, Promise<void>>();
+// Détail affiché calculé avec ou sans comptes de lignes, par dépôt.
+const detailStats = new Map<string, boolean>();
 
 /** Ce qui détermine l'historique : références, HEAD, remises, portée du graphe. */
 function historyKey(
@@ -141,6 +148,18 @@ function historyKey(
     includeStashes ? stashes.map((s) => s.id) : null,
     scopeOf(path),
   ]);
+}
+
+/**
+ * Nombre de fichiers modifiés et en conflit, déduit de l'état : `openRepo` ne les calcule
+ * pas ici (`counts: false`), ce serait parcourir deux fois toute la copie de travail.
+ */
+function withCounts(info: RepoInfo, status: WorkingStatus): RepoInfo {
+  const paths = new Set<string>();
+  for (const f of status.staged) paths.add(f.path);
+  for (const f of status.unstaged) paths.add(f.path);
+  for (const f of status.conflicted) paths.add(f.path);
+  return { ...info, changes: paths.size, conflicts: status.conflicted.length };
 }
 
 /** Garde l'ancien objet s'il est identique au nouveau (comparaison de valeur). */
@@ -166,36 +185,40 @@ export const useRepos = create<ReposState>()((set, get) => {
    * dizaines de milliers de commits.
    */
   async function fetchAll(path: string, limit: number, reuse: RepoData | null) {
-    const includeStashes = useSettings.getState().showStashesInGraph;
+    const { showStashesInGraph: includeStashes, lineCounts: lineStats } = useSettings.getState();
     const log = () => logInScope(path, { skip: 0, limit, includeStashes });
     if (!reuse?.commits.length) {
-      const [info, refs, page, stashes, status] = await Promise.all([
-        backend.openRepo(path),
+      // Premier chargement : l'état de la copie de travail (des secondes sur un très gros
+      // dépôt) n'attend pas l'historique ; le graphe s'affiche, l'état suit (`statusLater`).
+      const statusLater = backend.status(path, { lineStats });
+      statusLater.catch(() => undefined);
+      const [info, refs, page, stashes] = await Promise.all([
+        backend.openRepo(path, { counts: false }),
         backend.refs(path),
         log(),
         backend.stashes(path),
-        backend.status(path),
       ]);
       const key = historyKey(info, refs, stashes, includeStashes, path);
-      return { info, refs, page, stashes, status, key, reused: false };
+      return { info, refs, page, stashes, status: null, statusLater, key, reused: false };
     }
-    const [info, refs, stashes, status] = await Promise.all([
-      backend.openRepo(path),
+    const [light, refs, stashes, status] = await Promise.all([
+      backend.openRepo(path, { counts: false }),
       backend.refs(path),
       backend.stashes(path),
-      backend.status(path),
+      backend.status(path, { lineStats }),
     ]);
+    const info = withCounts(light, status);
     const key = historyKey(info, refs, stashes, includeStashes, path);
     const reused = logKeys.get(path) === key;
     const page = reused ? { commits: reuse.commits, hasMore: reuse.hasMore } : await log();
-    return { info, refs, page, stashes, status, key, reused };
+    return { info, refs, page, stashes, status, statusLater: null, key, reused };
   }
 
   async function reload(path: string, first: boolean) {
     const generation = (generations.get(path) ?? 0) + 1;
     generations.set(path, generation);
     const current = get().repos[path];
-    const limit = Math.max(PAGE_SIZE, current?.commits.length ?? 0);
+    const limit = first ? FIRST_PAGE : Math.max(PAGE_SIZE, current?.commits.length ?? 0);
     try {
       const fetched = await fetchAll(path, limit, first ? null : (current ?? null));
       if (generations.get(path) !== generation) return;
@@ -210,7 +233,7 @@ export const useRepos = create<ReposState>()((set, get) => {
         const info = same(repo.info, fetched.info);
         const refs = same(repo.refs, fetched.refs);
         const stashes = same(repo.stashes, fetched.stashes);
-        const status = same(repo.status, fetched.status);
+        const status = fetched.status ? same(repo.status, fetched.status) : repo.status;
         // Sélection : on garde le commit s'il existe encore, sinon les changements en cours
         // (s'il y en a) ou HEAD.
         let selection = repo.selection;
@@ -244,6 +267,23 @@ export const useRepos = create<ReposState>()((set, get) => {
       });
       const selection = get().repos[path]?.selection;
       if (selection?.kind === 'commit') void loadDetail(path, selection.id);
+      if (fetched.statusLater) {
+        const status = await fetched.statusLater;
+        if (generations.get(path) !== generation) return;
+        patch(path, (repo) => {
+          const info = withCounts(repo.info ?? fetched.info, status);
+          // Sélection automatique (HEAD) encore en place : les changements en cours s'il y
+          // en a, comme si l'état était arrivé avec le reste.
+          const auto = repo.selection?.kind === 'commit' && repo.selection.id === info.head.commit;
+          return {
+            info: same(repo.info, info),
+            status,
+            ...(auto && info.changes > 0
+              ? { selection: { kind: 'wip' as const }, detail: null }
+              : {}),
+          };
+        });
+      }
     } catch (error) {
       if (generations.get(path) !== generation) return;
       patch(path, {
@@ -255,16 +295,54 @@ export const useRepos = create<ReposState>()((set, get) => {
   }
 
   async function loadDetail(path: string, id: string) {
-    if (get().repos[path]?.detail?.id === id) return;
+    const lineStats = useSettings.getState().lineCounts;
+    if (get().repos[path]?.detail?.id === id && detailStats.get(path) === lineStats) return;
     try {
-      const detail = await backend.commitDetail(path, id);
-      patch(path, (repo) =>
-        repo.selection?.kind === 'commit' && repo.selection.id === id ? { detail } : {},
-      );
+      const detail = await backend.commitDetail(path, id, { lineStats });
+      patch(path, (repo) => {
+        if (repo.selection?.kind !== 'commit' || repo.selection.id !== id) return {};
+        detailStats.set(path, lineStats);
+        return { detail };
+      });
     } catch {
       // Commit disparu entre-temps (rebase, reset) : le prochain rechargement corrige.
     }
   }
+
+  /**
+   * Rechargements en série par dépôt : un rechargement demandé pendant qu'un autre tourne
+   * (rafale d'événements du watcher, gros dépôt où l'état prend des secondes) est reporté
+   * après lui, et plusieurs demandes n'en font qu'une. Sans cela, chaque événement lançait
+   * un parcours complet de la copie de travail en parallèle des précédents.
+   */
+  function queueRefresh(path: string): Promise<void> {
+    const current = running.get(path);
+    if (!current) {
+      const run: Promise<void> = reload(path, false).finally(() => {
+        if (running.get(path) === run) running.delete(path);
+      });
+      running.set(path, run);
+      return run;
+    }
+    let next = waiting.get(path);
+    if (!next) {
+      next = current.then(() => {
+        waiting.delete(path);
+        return queueRefresh(path);
+      });
+      waiting.set(path, next);
+    }
+    return next;
+  }
+
+  // Comptes de lignes activés ou désactivés : l'état et le détail affiché sont relus.
+  useSettings.subscribe((s, previous) => {
+    if (s.lineCounts === previous.lineCounts) return;
+    for (const [path, repo] of Object.entries(get().repos)) {
+      void queueRefresh(path);
+      if (repo.selection?.kind === 'commit') void loadDetail(path, repo.selection.id);
+    }
+  });
 
   return {
     repos: {},
@@ -272,11 +350,16 @@ export const useRepos = create<ReposState>()((set, get) => {
     async load(path) {
       if (!get().repos[path]) set((s) => ({ repos: { ...s.repos, [path]: empty(path) } }));
       else patch(path, { loading: true, error: null });
-      await reload(path, true);
+      // Les rafraîchissements demandés pendant le premier chargement attendent sa fin.
+      const run = reload(path, true).finally(() => {
+        if (running.get(path) === run) running.delete(path);
+      });
+      running.set(path, run);
+      await run;
       void get().refreshExtras(path);
     },
 
-    refresh: (path) => (get().repos[path] ? reload(path, false) : Promise.resolve()),
+    refresh: (path) => (get().repos[path] ? queueRefresh(path) : Promise.resolve()),
 
     async loadMore(path) {
       const repo = get().repos[path];
@@ -347,6 +430,7 @@ export const useRepos = create<ReposState>()((set, get) => {
     forget(path) {
       generations.delete(path);
       logKeys.delete(path);
+      detailStats.delete(path);
       set((s) => {
         const repos = { ...s.repos };
         delete repos[path];

@@ -20,7 +20,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { t as translate, useLocale, useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { formatTime, shortId } from '../../lib/format';
-import { layoutGraph, type GraphRow } from '../../lib/graph';
+import { createIncrementalLayout, type GraphRow } from '../../lib/graph';
 import { supportsIssues } from '../../lib/issues';
 import { commitRefs } from '../../lib/commitRefs';
 import { hasTrackerMatch, type LinkRule } from '../../lib/links';
@@ -119,7 +119,9 @@ export function CommitGraph({ path }: { path: string }) {
   const headCommit = info?.head.commit ?? null;
 
   // Disposition du graphe, recalculée seulement quand l'historique change (astuce React :
-  // `useMemo` garde le résultat d'un calcul coûteux entre deux rendus).
+  // `useMemo` garde le résultat d'un calcul coûteux entre deux rendus). Défilement infini :
+  // une page ajoutée au bout poursuit la disposition au lieu de tout recalculer.
+  const layout = useMemo(() => createIncrementalLayout(), []);
   const { rows, lanes } = useMemo(() => {
     const list = commits ?? [];
     const stashIds = new Set((stashes ?? []).map((s) => s.id));
@@ -128,13 +130,14 @@ export function CommitGraph({ path }: { path: string }) {
       parents: stashIds.has(c.id) ? c.parents.slice(0, 1) : c.parents,
     }));
     if (wip) input.unshift({ id: WIP, parents: headCommit ? [headCommit] : [] });
-    const graph = layoutGraph(input);
+    const context = `${wip ? headCommit : '-'} ${[...stashIds].join(',')}`;
+    const graph = layout(list, context, input, wip ? 1 : 0);
     const rows: Row[] = graph.rows.map((g, i) => ({
       commit: wip ? (i === 0 ? null : list[i - 1]) : list[i],
       graph: g,
     }));
     return { rows, lanes: graph.width };
-  }, [commits, stashes, wip, headCommit]);
+  }, [commits, stashes, wip, headCommit, layout]);
 
   const labels = useMemo(() => labelsByCommit(repo?.refs ?? []), [repo?.refs]);
   // Colonne « Issues » : hébergeur qui gère les issues, et au moins une mention chargée.

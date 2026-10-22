@@ -241,13 +241,21 @@ pub fn change_counts(repo: &Repository) -> Result<(usize, usize)> {
 }
 
 pub fn info(path: &str) -> Result<RepoInfo> {
-    let repo = open(path)?;
-    info_of(&repo)
+    info_with(path, true)
 }
 
-pub fn info_of(repo: &Repository) -> Result<RepoInfo> {
+/// Informations du dépôt ; sans `counts`, le nombre de fichiers modifiés et en conflit
+/// reste à 0 : leur calcul parcourt toute la copie de travail (plusieurs secondes sur des
+/// centaines de milliers de fichiers), et l'interface le déduit déjà de l'état complet
+/// (`diff::status`) qu'elle charge de toute façon.
+pub fn info_with(path: &str, counts: bool) -> Result<RepoInfo> {
+    let repo = open(path)?;
+    info_of(&repo, counts)
+}
+
+pub fn info_of(repo: &Repository, counts: bool) -> Result<RepoInfo> {
     let dir = workdir(repo)?;
-    let (changes, conflicts) = change_counts(repo)?;
+    let (changes, conflicts) = if counts { change_counts(repo)? } else { (0, 0) };
     Ok(RepoInfo {
         path: dir.to_string_lossy().into_owned(),
         name: dir_name(&dir),

@@ -82,14 +82,21 @@ export interface Backend {
   defaultCloneDir(): Promise<string>;
 
   /* Dépôt */
-  openRepo(path: string): Promise<RepoInfo>;
+  /**
+   * Informations du dépôt. `counts: false` : nombre de fichiers modifiés et en conflit non
+   * calculés (0) ; ce calcul parcourt toute la copie de travail, l'interface le déduit de
+   * `status` quand elle le charge aussi.
+   */
+  openRepo(path: string, options?: { counts?: boolean }): Promise<RepoInfo>;
   initRepo(path: string): Promise<RepoInfo>;
   refs(path: string): Promise<RefInfo[]>;
   log(path: string, options: LogOptions): Promise<CommitPage>;
-  commitDetail(path: string, id: string): Promise<CommitDetail>;
+  /** `lineStats: false` : lignes ajoutées et supprimées non comptées (0), bien plus rapide. */
+  commitDetail(path: string, id: string, options?: { lineStats?: boolean }): Promise<CommitDetail>;
   /** `options` : défaut DEFAULT_DIFF_OPTIONS (3 lignes de contexte). */
   diff(path: string, target: DiffTarget, options?: DiffOptions): Promise<FileDiff>;
-  status(path: string): Promise<WorkingStatus>;
+  /** `lineStats: false` : lignes ajoutées et supprimées par fichier non comptées (0). */
+  status(path: string, options?: { lineStats?: boolean }): Promise<WorkingStatus>;
   /** Contenu avant (`old`) ou après (`new`) d'un fichier, pour comparer images et vidéos. */
   fileBlob(path: string, target: DiffTarget, side: FileSide): Promise<FileBlob | null>;
   /** Surveille le dossier : `onRepoChanged` est appelé après chaque modification. */

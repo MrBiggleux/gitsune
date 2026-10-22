@@ -901,16 +901,19 @@ export const demoBackend: Backend = {
       hasMore: skip + limit < all.length,
     };
   },
-  async commitDetail(path, id) {
+  async commitDetail(path, id, options) {
     await read();
     const repo = repoAt(path);
     const c = repo.commits.get(resolveRef(repo, id).id)!;
+    // Sans comptes de lignes (réglage par défaut) : comme le moteur, 0 partout.
+    const stats = options?.lineStats ?? true;
+    const files = copy(c.files).map((f) => (stats ? f : { ...f, additions: 0, deletions: 0 }));
     const detail: CommitDetail = {
       ...summaryOf(c),
       message: c.message,
-      files: copy(c.files),
-      additions: c.files.reduce((s, f) => s + f.additions, 0),
-      deletions: c.files.reduce((s, f) => s + f.deletions, 0),
+      files,
+      additions: files.reduce((s, f) => s + f.additions, 0),
+      deletions: files.reduce((s, f) => s + f.deletions, 0),
     };
     return detail;
   },
@@ -995,9 +998,16 @@ export const demoBackend: Backend = {
     const svg = demoImage(target.path, side);
     return { data: btoa(svg), size: svg.length, mime: 'image/svg+xml' };
   },
-  async status(path) {
+  async status(path, options) {
     await read();
-    return copy(workingStatus(repoAt(path)));
+    const status = copy(workingStatus(repoAt(path)));
+    if (options?.lineStats ?? true) return status;
+    const bare = (files: FileChange[]) => files.map((f) => ({ ...f, additions: 0, deletions: 0 }));
+    return {
+      staged: bare(status.staged),
+      unstaged: bare(status.unstaged),
+      conflicted: status.conflicted,
+    };
   },
   async watch() {},
   async unwatch() {},

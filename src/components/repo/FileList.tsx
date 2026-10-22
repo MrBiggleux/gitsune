@@ -337,7 +337,9 @@ const allDirs = (nodes: TreeNode[]): string[] =>
   nodes.flatMap((n) => (n.kind === 'dir' ? [n.path, ...allDirs(n.children)] : []));
 
 function Stats({ additions, deletions }: { additions: number; deletions: number }) {
-  if (!additions && !deletions) return null;
+  // Comptes désactivés (réglage par défaut) : le moteur ne les calcule pas.
+  const shown = useSettings((s) => s.lineCounts);
+  if (!shown || (!additions && !deletions)) return null;
   return (
     <span className="file-stats">
       {additions > 0 && <span className="add">+{additions}</span>}
@@ -380,13 +382,22 @@ function FileRow({
       title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
     >
       <StatusLetter status={file.status} />
-      {icons && <FileIcon path={file.path} />}
+      {file.directory ? (
+        <Folder size={14} className={`tree-folder${icons ? ' colored' : ''}`} />
+      ) : (
+        icons && <FileIcon path={file.path} />
+      )}
       <span className="file-path">
         <span className="file-name">{name}</span>
         {dir && <span className="file-dir">{dir}</span>}
       </span>
       <Stats additions={file.additions} deletions={file.deletions} />
       {file.binary && <span className="badge">{t('common.binary')}</span>}
+      {file.directory && (
+        <span className="badge" title={t('repo.wip.untrackedDirTitle')}>
+          {t('repo.wip.untrackedDir')}
+        </span>
+      )}
       {actions && (
         <span className="file-actions" onClick={(e) => e.stopPropagation()}>
           {actions(file)}

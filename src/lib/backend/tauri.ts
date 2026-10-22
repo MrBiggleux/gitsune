@@ -25,15 +25,16 @@ export const tauriBackend: Backend = {
   openUrl: (url) => openUrl(url),
   defaultCloneDir: () => call<string>('default_clone_dir')(),
 
-  openRepo: (path) => call<never>('open_repo')({ path }),
+  openRepo: (path, options) => call<never>('open_repo')({ path, counts: options?.counts ?? true }),
   initRepo: (path) => call<never>('init_repo')({ path }),
   refs: (path) => call<never>('refs')({ path }),
   log: (path, options) => call<never>('log')({ path, options }),
-  commitDetail: (path, id) => call<never>('commit_detail')({ path, id }),
+  commitDetail: (path, id, options) =>
+    call<never>('commit_detail')({ path, id, lineStats: options?.lineStats ?? true }),
   diff: (path, target, options = DEFAULT_DIFF_OPTIONS) =>
     call<never>('diff')({ path, target, options }),
   fileBlob: (path, target, side) => call<never>('file_blob')({ path, target, side }),
-  status: (path) => call<never>('status')({ path }),
+  status: (path, options) => call<never>('status')({ path, lineStats: options?.lineStats ?? true }),
   watch: (path) => call<void>('watch')({ path }),
   unwatch: (path) => call<void>('unwatch')({ path }),
 

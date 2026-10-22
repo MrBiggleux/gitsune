@@ -322,16 +322,24 @@ fn start(path: &str, on_change: impl Fn() + Send + 'static) -> Result<Shared, Er
 
 impl Watchers {
     pub fn watch(&self, app: &AppHandle, path: &str) -> Result<(), Error> {
-        let mut watchers = self.0.lock().map_err(|e| err!(Task).detail(e))?;
-        if watchers.contains_key(path) {
+        if self
+            .0
+            .lock()
+            .map_err(|e| err!(Task).detail(e))?
+            .contains_key(path)
+        {
             return Ok(());
         }
+        // Mise en place hors du verrou : sur un très gros dépôt elle peut durer, et `unwatch`
+        // (changement d'onglet) ne doit pas l'attendre.
         let app = app.clone();
         let key = path.to_string();
         let shared = start(path, move || {
             let _ = app.emit(REPO_CHANGED, key.clone());
         })?;
-        watchers.insert(path.to_string(), shared);
+        let mut watchers = self.0.lock().map_err(|e| err!(Task).detail(e))?;
+        // Surveillance posée entre-temps par un autre appel : la nôtre s'arrête.
+        watchers.entry(path.to_string()).or_insert(shared);
         Ok(())
     }
 

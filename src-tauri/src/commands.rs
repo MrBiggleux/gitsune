@@ -107,8 +107,8 @@ pub fn default_clone_dir() -> String {
 /* ── Dépôt ────────────────────────────────────────────────────────────────── */
 
 #[tauri::command]
-pub async fn open_repo(path: String) -> CmdResult<RepoInfo> {
-    blocking(move || repo::info(&path)).await
+pub async fn open_repo(path: String, counts: Option<bool>) -> CmdResult<RepoInfo> {
+    blocking(move || repo::info_with(&path, counts.unwrap_or(true))).await
 }
 
 #[tauri::command]
@@ -140,8 +140,12 @@ pub async fn log(path: String, options: LogOptions) -> CmdResult<CommitPage> {
 }
 
 #[tauri::command]
-pub async fn commit_detail(path: String, id: String) -> CmdResult<CommitDetail> {
-    blocking(move || diff::commit_detail(&path, &id)).await
+pub async fn commit_detail(
+    path: String,
+    id: String,
+    line_stats: Option<bool>,
+) -> CmdResult<CommitDetail> {
+    blocking(move || diff::commit_detail(&path, &id, line_stats.unwrap_or(true))).await
 }
 
 #[tauri::command]
@@ -150,8 +154,8 @@ pub async fn diff(path: String, target: DiffTarget, options: DiffOptions) -> Cmd
 }
 
 #[tauri::command]
-pub async fn status(path: String) -> CmdResult<WorkingStatus> {
-    blocking(move || diff::status(&path)).await
+pub async fn status(path: String, line_stats: Option<bool>) -> CmdResult<WorkingStatus> {
+    blocking(move || diff::status(&path, line_stats.unwrap_or(true))).await
 }
 
 /// Asynchrone : la surveillance récursive d'un gros dépôt peut prendre un moment.
@@ -164,9 +168,13 @@ pub async fn watch(app: AppHandle, path: String) -> CmdResult<()> {
     .map_err(|e| err!(Task).detail(e))?
 }
 
+/// Asynchrone : jamais sur le fil principal (il attendrait une surveillance en cours).
 #[tauri::command]
-pub fn unwatch(state: State<'_, AppState>, path: String) {
-    state.watchers.unwatch(&path);
+pub async fn unwatch(app: AppHandle, path: String) {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        app.state::<AppState>().watchers.unwatch(&path)
+    })
+    .await;
 }
 
 /* ── Index et commits ─────────────────────────────────────────────────────── */

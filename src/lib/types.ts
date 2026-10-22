@@ -134,6 +134,11 @@ export interface FileChange {
   additions: number;
   deletions: number;
   binary: boolean;
+  /**
+   * Dossier non suivi montré d'un bloc (trop de fichiers pour les lister un à un, comme
+   * `git status`) : `path` est le dossier. L'indexer ou l'abandonner vaut pour son contenu.
+   */
+  directory?: boolean;
 }
 
 export interface CommitDetail extends CommitSummary {

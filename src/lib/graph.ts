@@ -46,12 +46,31 @@ export interface Graph {
   width: number;
 }
 
+/** État de la disposition après la dernière ligne : de quoi la poursuivre. */
+interface LayoutState {
+  lanes: (string | null)[];
+  colors: number[];
+  nextColor: number;
+  maxWidth: number;
+}
+
+const initialState = (): LayoutState => ({ lanes: [], colors: [], nextColor: 0, maxWidth: 0 });
+
 export function layoutGraph(commits: GraphInput[]): Graph {
+  const { rows, state } = continueLayout(initialState(), commits);
+  return { rows, width: state.maxWidth };
+}
+
+/** Dispose `commits` à la suite de `from` (non modifié) ; renvoie les lignes et le nouvel état. */
+function continueLayout(
+  from: LayoutState,
+  commits: GraphInput[],
+): { rows: GraphRow[]; state: LayoutState } {
   // Voie → commit attendu (null : libre) et sa couleur.
-  const lanes: (string | null)[] = [];
-  const colors: number[] = [];
-  let nextColor = 0;
-  let maxWidth = 0;
+  const lanes = from.lanes.slice();
+  const colors = from.colors.slice();
+  let nextColor = from.nextColor;
+  let maxWidth = from.maxWidth;
   const rows: GraphRow[] = [];
 
   const allocate = (id: string, color?: number) => {
@@ -104,5 +123,48 @@ export function layoutGraph(commits: GraphInput[]): Graph {
     rows.push({ col, color, hasChild, merge: commit.parents.length > 1, lines, width });
   }
 
-  return { rows, width: maxWidth };
+  return { rows, state: { lanes, colors, nextColor, maxWidth } };
+}
+
+/**
+ * Disposition incrémentale (défilement infini) : quand l'historique n'a fait que
+ * s'allonger (page suivante ajoutée au bout), la disposition reprend là où elle s'était
+ * arrêtée au lieu de tout recalculer. `source` est la liste d'origine (mêmes objets d'une
+ * page à l'autre), `context` ce qui change la disposition sans changer la liste (ligne des
+ * modifications en cours, remises…). `input` en est la traduction, `offset` lignes en tête
+ * en plus de `source` (modifications en cours).
+ */
+export function createIncrementalLayout() {
+  let previous: {
+    source: readonly unknown[];
+    context: string;
+    rows: GraphRow[];
+    state: LayoutState;
+  } | null = null;
+  return (
+    source: readonly unknown[],
+    context: string,
+    input: GraphInput[],
+    offset: number,
+  ): Graph => {
+    const n = previous?.source.length ?? 0;
+    const extended =
+      !!previous &&
+      n > 0 &&
+      previous.context === context &&
+      source.length >= n &&
+      source[0] === previous.source[0] &&
+      source[n >> 1] === previous.source[n >> 1] &&
+      source[n - 1] === previous.source[n - 1];
+    if (previous && extended) {
+      if (source.length === n) return { rows: previous.rows, width: previous.state.maxWidth };
+      const more = continueLayout(previous.state, input.slice(n + offset));
+      const rows = previous.rows.concat(more.rows);
+      previous = { source, context, rows, state: more.state };
+      return { rows, width: more.state.maxWidth };
+    }
+    const { rows, state } = continueLayout(initialState(), input);
+    previous = { source, context, rows, state };
+    return { rows, width: state.maxWidth };
+  };
 }

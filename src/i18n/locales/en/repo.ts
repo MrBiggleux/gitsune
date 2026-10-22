@@ -165,6 +165,11 @@ export const repo: Messages['repo'] = {
     stage: 'Stage',
     unstage: 'Unstage',
     discard: 'Discard',
+    untrackedDir: 'folder',
+    untrackedDirTitle:
+      'Untracked folder with too many files to list one by one (like git status). Stage, discard and .gitignore apply to all of its content.',
+    untrackedDirHint:
+      '“{dir}” holds too many untracked files to show: stage it, discard it or add it to .gitignore as a whole.',
     discardChanges: 'Discard changes…',
     discardAll: 'Discard all',
     copyPath: 'Copy path',

@@ -141,7 +141,7 @@ fn historique_graphe_et_pagination() {
     assert_eq!(main.target, merge.id);
     assert!(refs.iter().any(|r| r.shorthand == "feature" && !r.is_head));
 
-    let detail = diff::commit_detail(r.p(), &c2).unwrap();
+    let detail = diff::commit_detail(r.p(), &c2, true).unwrap();
     assert_eq!(detail.files.len(), 1);
     assert_eq!(detail.files[0].path, "b.txt");
     assert_eq!(detail.files[0].status, ChangeStatus::Added);
@@ -159,7 +159,7 @@ fn etat_et_blocs() {
     r.write("f.txt", &(changed.join("\n") + "\n"));
     r.write("nouveau.txt", "x\n");
 
-    let status = diff::status(r.p()).unwrap();
+    let status = diff::status(r.p(), true).unwrap();
     assert_eq!(status.staged.len(), 0);
     assert_eq!(status.unstaged.len(), 2);
     let f = status.unstaged.iter().find(|c| c.path == "f.txt").unwrap();
@@ -204,10 +204,10 @@ fn etat_et_blocs() {
 
     // Fichiers entiers.
     index::stage(r.p(), &["f.txt".into(), "nouveau.txt".into()]).unwrap();
-    let status = diff::status(r.p()).unwrap();
+    let status = diff::status(r.p(), true).unwrap();
     assert_eq!(status.staged.len(), 2);
     index::unstage(r.p(), &["f.txt".into()]).unwrap();
-    let status = diff::status(r.p()).unwrap();
+    let status = diff::status(r.p(), true).unwrap();
     assert_eq!(status.staged.len(), 1);
     index::discard(r.p(), &["f.txt".into()]).unwrap();
     assert_eq!(r.read("f.txt"), lines.join("\n") + "\n");
@@ -265,7 +265,7 @@ fn fusion_avec_conflit_resolution_et_suite() {
     assert!(f.current.contains("<<<<<<<") && f.current.contains(">>>>>>>"));
     assert_eq!(f.ours_label, "main");
     assert_eq!(f.theirs_label, "feature");
-    assert_eq!(diff::status(r.p()).unwrap().conflicted.len(), 1);
+    assert_eq!(diff::status(r.p(), true).unwrap().conflicted.len(), 1);
 
     assert!(
         ops::continue_operation(r.p(), None).is_err(),
@@ -1101,7 +1101,7 @@ fn fichiers_d_exclusion_et_apercu() {
         gitignore::read_ignore(r.p(), IgnoreTarget::Gitignore).unwrap(),
         "target/\n\n*.log\n"
     );
-    let status = diff::status(r.p()).unwrap();
+    let status = diff::status(r.p(), true).unwrap();
     assert!(!status.unstaged.iter().any(|f| f.path == "trace.log"));
 
     // Exclusion locale, et retrait de l'index d'un fichier suivi.
@@ -1111,7 +1111,7 @@ fn fichiers_d_exclusion_et_apercu() {
         .unwrap()
         .ends_with("\n\n/build/\n"));
     gitignore::untrack(r.p(), &["notes/suivi.log".into()]).unwrap();
-    let status = diff::status(r.p()).unwrap();
+    let status = diff::status(r.p(), true).unwrap();
     assert!(status
         .staged
         .iter()
@@ -1170,12 +1170,15 @@ fn hooks_detection_deploiement_et_execution() {
 
     // --no-verify : aucun hook ; puis pre-commit accepté et message complété par commit-msg.
     let id = hooks::commit_with_hooks(r.p(), "second", false, false, &runtime).unwrap();
-    assert_eq!(diff::commit_detail(r.p(), &id).unwrap().message, "second\n");
+    assert_eq!(
+        diff::commit_detail(r.p(), &id, true).unwrap().message,
+        "second\n"
+    );
     script(".githooks/pre-commit", "exit 0");
     r.write("c.txt", "c\n");
     index::stage(r.p(), &["c.txt".to_string()]).unwrap();
     let id = hooks::commit_with_hooks(r.p(), "troisième", false, true, &runtime).unwrap();
-    let message = diff::commit_detail(r.p(), &id).unwrap().message;
+    let message = diff::commit_detail(r.p(), &id, true).unwrap().message;
     assert!(message.starts_with("troisième"));
     assert!(message.contains("Signed-off-by: Test"));
 
@@ -2023,7 +2026,7 @@ fn comptes_de_lignes_du_statut_en_cache() {
         f.set_modified(past).unwrap();
     };
     let counts = |r: &Repo| {
-        let s = diff::status(r.p()).unwrap();
+        let s = diff::status(r.p(), true).unwrap();
         s.unstaged
             .iter()
             .map(|f| (f.path.clone(), f.additions, f.deletions))
@@ -2042,7 +2045,150 @@ fn comptes_de_lignes_du_statut_en_cache() {
     assert_eq!(counts(&r), vec![("a.txt".to_string(), 0, 2)]);
     // Indexé : le compte côté index suit les blobs.
     index::stage(r.p(), &["a.txt".to_string()]).unwrap();
-    let s = diff::status(r.p()).unwrap();
+    let s = diff::status(r.p(), true).unwrap();
     assert_eq!((s.staged[0].additions, s.staged[0].deletions), (0, 2));
     assert!(s.unstaged.is_empty());
+}
+
+/// Chemins et états d'un `WorkingStatus`, pour comparer deux calculs.
+fn status_keys(s: &WorkingStatus) -> Vec<String> {
+    let line = |side: &str, f: &FileChange| {
+        format!(
+            "{side} {:?} {} {:?} {} {} {}",
+            f.status, f.path, f.old_path, f.additions, f.deletions, f.directory
+        )
+    };
+    let mut keys: Vec<String> = s
+        .staged
+        .iter()
+        .map(|f| line("S", f))
+        .chain(s.unstaged.iter().map(|f| line("U", f)))
+        .chain(s.conflicted.iter().map(|f| line("C", f)))
+        .collect();
+    keys.sort();
+    keys
+}
+
+#[test]
+fn etat_en_parallele_identique() {
+    let r = Repo::new();
+    for i in 0..30 {
+        r.write(
+            &format!("d{}/s{}/f{i}.txt", i % 4, i % 3),
+            &format!("{i}\n"),
+        );
+    }
+    r.write("racine.txt", "r\n");
+    r.write("d1x/f.txt", "préfixe proche de d1\n");
+    let all: Vec<String> = git2::Repository::open(r.p())
+        .map(|_| {
+            let mut v = Vec::new();
+            for i in 0..30 {
+                v.push(format!("d{}/s{}/f{i}.txt", i % 4, i % 3));
+            }
+            v.push("racine.txt".into());
+            v.push("d1x/f.txt".into());
+            v
+        })
+        .unwrap();
+    index::stage(r.p(), &all).unwrap();
+    index::commit(r.p(), "base", false).unwrap();
+    // Modifié, supprimé, indexé, renommé dans l'index, non suivi (fichier, dossier), dossier
+    // entier supprimé.
+    r.write("d0/s0/f0.txt", "modifié\n");
+    std::fs::remove_file(r.path.join("d1/s1/f1.txt")).unwrap();
+    r.write("d2/s2/f2.txt", "indexé\n");
+    index::stage(r.p(), &["d2/s2/f2.txt".to_string()]).unwrap();
+    std::fs::rename(r.path.join("d3/s0/f3.txt"), r.path.join("d3/s0/g3.txt")).unwrap();
+    index::stage(
+        r.p(),
+        &["d3/s0/f3.txt".to_string(), "d3/s0/g3.txt".to_string()],
+    )
+    .unwrap();
+    r.write("nouveau.txt", "n\n");
+    r.write("neuf/a/b.txt", "n\n");
+    r.write("d1/nouveau.txt", "n\n");
+    std::fs::remove_dir_all(r.path.join("d1x")).unwrap();
+
+    let single = diff::status_with(r.p(), usize::MAX, 100, true).unwrap();
+    let parallel = diff::status_with(r.p(), 0, 100, true).unwrap();
+    assert_eq!(status_keys(&single), status_keys(&parallel));
+    let has = |s: &WorkingStatus, p: &str| s.unstaged.iter().any(|f| f.path == p);
+    assert!(has(&parallel, "neuf/a/b.txt") && has(&parallel, "d1/nouveau.txt"));
+    assert!(has(&parallel, "d1x/f.txt") && has(&parallel, "nouveau.txt"));
+    assert!(parallel
+        .staged
+        .iter()
+        .any(|f| f.status == ChangeStatus::Renamed && f.path == "d3/s0/g3.txt"));
+}
+
+#[test]
+fn gros_dossier_non_suivi_d_un_bloc() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "base");
+    for i in 0..12 {
+        r.write(&format!("modules/p{}/f{i}.js", i % 3), "x\n");
+    }
+    r.write("petit/un.txt", "1\n");
+    r.write("petit/deux/trois.txt", "3\n");
+    r.write("seul.txt", "s\n");
+    // Dépôt imbriqué : jamais déplié.
+    r.write("imbrique/x.txt", "x\n");
+    git2::Repository::init(r.path.join("imbrique")).unwrap();
+
+    let status = diff::status_with(r.p(), usize::MAX, 8, true).unwrap();
+    let paths: Vec<(&str, bool)> = status
+        .unstaged
+        .iter()
+        .map(|f| (f.path.as_str(), f.directory))
+        .collect();
+    assert!(paths.contains(&("modules", true)), "{paths:?}");
+    assert!(paths.contains(&("imbrique", true)), "{paths:?}");
+    assert!(paths.contains(&("petit/un.txt", false)), "{paths:?}");
+    assert!(
+        paths.contains(&("petit/deux/trois.txt", false)),
+        "{paths:?}"
+    );
+    assert!(paths.contains(&("seul.txt", false)), "{paths:?}");
+    assert!(!paths.iter().any(|(p, _)| p.starts_with("modules/")));
+    // Avec assez de place, tout est déplié (sauf le dépôt imbriqué).
+    let all = diff::status_with(r.p(), usize::MAX, 1000, true).unwrap();
+    assert_eq!(
+        all.unstaged
+            .iter()
+            .filter(|f| f.path.starts_with("modules/"))
+            .count(),
+        12
+    );
+    // Indexer le dossier d'un bloc indexe tout son contenu.
+    index::stage(r.p(), &["modules".to_string()]).unwrap();
+    let after = diff::status_with(r.p(), usize::MAX, 8, true).unwrap();
+    assert_eq!(
+        after
+            .staged
+            .iter()
+            .filter(|f| f.path.starts_with("modules/"))
+            .count(),
+        12
+    );
+}
+
+#[test]
+fn detail_sans_lignes() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\nb\n", "c1");
+    r.write("b.txt", "1\n2\n3\n");
+    r.write("a.txt", "a\n");
+    index::stage(r.p(), &["a.txt".to_string(), "b.txt".to_string()]).unwrap();
+    let id = index::commit(r.p(), "c2", false).unwrap();
+    let with = diff::commit_detail(r.p(), &id, true).unwrap();
+    assert_eq!((with.additions, with.deletions), (3, 1));
+    assert_eq!(with.files.len(), 2);
+    let without = diff::commit_detail(r.p(), &id, false).unwrap();
+    assert_eq!(without.files.len(), 2);
+    assert_eq!((without.additions, without.deletions), (0, 0));
+    assert!(without
+        .files
+        .iter()
+        .all(|f| f.additions == 0 && f.deletions == 0));
 }

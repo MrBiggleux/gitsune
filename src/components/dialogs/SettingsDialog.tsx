@@ -311,6 +311,9 @@ function Appearance() {
       >
         <Switch on={s.graphIssues} onChange={(graphIssues) => s.set({ graphIssues })} />
       </Setting>
+      <Setting title={t('dialogs.settings.lineCounts')} desc={t('dialogs.settings.lineCountsDesc')}>
+        <Switch on={s.lineCounts} onChange={(lineCounts) => s.set({ lineCounts })} />
+      </Setting>
       <h3>{t('labels.title')}</h3>
       <LabelSettings />
     </div>

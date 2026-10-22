@@ -70,6 +70,11 @@ export interface SettingsState {
   fileIcons: boolean;
   /** Colonne « Issues » du graphe (issues citées dans les messages de commit). */
   graphIssues: boolean;
+  /**
+   * Lignes ajoutées et supprimées par fichier (détail d'un commit, modifications en cours).
+   * Désactivé par défaut : les compter oblige à lire les deux versions de chaque fichier.
+   */
+  lineCounts: boolean;
   /** Vérification orthographique des messages de commit (dictionnaires embarqués). */
   spellCheck: boolean;
   /** Langues vérifiées : un mot est correct s'il l'est dans l'une d'elles. */
@@ -107,6 +112,7 @@ export const useSettings = create<SettingsState>()(
       fileView: 'list',
       fileIcons: true,
       graphIssues: true,
+      lineCounts: false,
       spellCheck: true,
       spellLanguages: defaultSpellLanguages(systemLanguage()),
       spellWords: [],

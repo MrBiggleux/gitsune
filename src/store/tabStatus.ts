@@ -38,12 +38,21 @@ const REFRESH = 60_000;
 // Dernier fetch en arrière-plan par dépôt (hors état : pas de rendu).
 const lastFetch = new Map<string, number>();
 
-async function refresh(path: string) {
+// Dernière relecture et sa durée, par dépôt : compter les fichiers modifiés parcourt toute
+// la copie de travail ; sur un très gros dépôt (des secondes), on espace les relectures
+// (au plus ~3 % du temps passé à relire, et jamais moins d'une minute d'écart).
+const lastRead = new Map<string, { at: number; took: number }>();
+
+async function refresh(path: string, force = false) {
+  const last = lastRead.get(path);
+  if (!force && last && Date.now() - last.at < Math.max(REFRESH, last.took * 30)) return;
+  const start = Date.now();
   try {
     useTabStatus.getState().set(path, await backend.openRepo(path));
   } catch {
     // Dossier déplacé ou supprimé : l'onglet le signalera à son ouverture.
   }
+  lastRead.set(path, { at: Date.now(), took: Date.now() - start });
 }
 
 /** Fetch silencieux d'un dépôt d'arrière-plan, au rythme du fetch automatique. */
@@ -67,7 +76,8 @@ async function fetchQuietly(path: string, minutes: number) {
       `auto-bg-${Date.now()}`,
     );
     mark(false, true);
-    await refresh(path);
+    // Après un fetch, toujours relire (écarts avec le remote).
+    await refresh(path, true);
   } catch {
     // Hors ligne, jeton refusé… : on réessaiera au prochain tour.
     mark(false);

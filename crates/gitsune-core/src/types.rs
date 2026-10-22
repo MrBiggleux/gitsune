@@ -160,6 +160,11 @@ pub struct FileChange {
     pub additions: usize,
     pub deletions: usize,
     pub binary: bool,
+    /// Dossier non suivi montré d'un bloc (trop de fichiers pour les lister un à un) :
+    /// `path` est le dossier, sans `/` final. L'indexer ou l'abandonner vaut pour tout son
+    /// contenu.
+    #[serde(default)]
+    pub directory: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

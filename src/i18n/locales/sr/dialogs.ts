@@ -257,6 +257,9 @@ export const dialogs: Messages['dialogs'] = {
     animationsDesc: 'Prelazi u interfejsu (isključeni i kada sistem smanjuje animacije).',
     relativeDates: 'Relativni datumi',
     relativeDatesDesc: '„pre 3 sata” umesto punog datuma.',
+    lineCounts: 'Broj izmenjenih linija',
+    lineCountsDesc:
+      'Dodate i uklonjene linije po datoteci, u detaljima komita i u izmenama u toku. Brojanje zahteva čitanje svake datoteke: sporije kod velikih komita.',
     graphIssues: 'Kolona „Issues” u grafu',
     graphIssuesDesc:
       'Issues pomenuti u porukama commit-ova (#12, Fixes #34, AB#56…), sa naslovom i stanjem.',
