@@ -16,6 +16,7 @@ import {
   Search,
   Tag,
   Trash2,
+  GitCommitVertical,
 } from 'lucide-react';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
@@ -24,6 +25,7 @@ import { groupStacks } from '../../lib/prStacks';
 import { sortTags, type TagSort } from '../../lib/refSort';
 import type { RefInfo, StashInfo } from '../../lib/types';
 import { useIssues, useRepoIssues } from '../../store/issues';
+import { requestTogglePanel } from '../../store/layout';
 import { useRepos } from '../../store/repos';
 import { useShallow } from 'zustand/react/shallow';
 import { issueMenu } from './issueTools';
@@ -64,6 +66,39 @@ function buildTree(refs: RefInfo[], strip = 0): TreeNode[] {
       .sort((a, b) => Number(!!a.ref) - Number(!!b.ref) || a.name.localeCompare(b.name))
       .map((n) => ({ ...n, children: sort(n.children) }));
   return sort(root.children);
+}
+
+/**
+ * Accès rapide aux modifications en cours : sélectionne la ligne « Modifications en cours »
+ * du graphe et affiche le panneau Staging / Commit (comme Ctrl+Maj+M).
+ */
+function ChangesEntry({
+  path,
+  changes,
+  onNavigate,
+}: {
+  path: string;
+  changes: number;
+  onNavigate?: () => void;
+}) {
+  const t = useT();
+  // Sélecteur étroit : seul ce booléen fait re-rendre l'entrée quand la sélection change.
+  const active = useRepos((s) => s.repos[path]?.selection?.kind === 'wip');
+  return (
+    <button
+      type="button"
+      className={`side-changes${active ? ' active' : ''}`}
+      title={t('repo.view.goToChanges')}
+      onClick={() => {
+        requestTogglePanel('changes');
+        onNavigate?.();
+      }}
+    >
+      <GitCommitVertical size={14} />
+      <span className="side-title">{t('repo.sidebar.currentChanges')}</span>
+      <span className={`side-count${changes ? ' has-changes' : ''}`}>{changes}</span>
+    </button>
+  );
 }
 
 /** Panneau gauche : branches locales, remotes, tags, remises, pull requests. */
@@ -126,6 +161,7 @@ export const Sidebar = memo(function Sidebar({
         />
       </div>
       <div className="sidebar-scroll">
+        <ChangesEntry path={path} changes={repo.info.changes} onNavigate={onNavigate} />
         <Section
           id="local"
           title={t('repo.sidebar.localBranches')}

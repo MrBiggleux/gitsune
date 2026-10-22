@@ -67,6 +67,7 @@ export const repo = {
     abort: 'Abort',
   },
   sidebar: {
+    currentChanges: 'Modifications en cours',
     filter: 'Filtrer les branches et tags',
     localBranches: 'Branches locales',
     newBranch: 'Nouvelle branche',

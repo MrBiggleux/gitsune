@@ -113,6 +113,7 @@ export function TabStrip() {
     );
     return () => cancelAnimationFrame(frame);
   }, [activeId]);
+  useScrollFades(scrollRef, tabs.length);
   // Onglets inactifs : état et fetch en arrière-plan, pour les badges.
   useTabMonitor(
     tabs.map((tab) => tab.path),
@@ -460,6 +461,33 @@ function RepoTabButton({
       </button>
     </motion.div>
   );
+}
+
+/**
+ * Fondus des bords de la barre d'onglets : attributs `data-fade-left` / `data-fade-right`
+ * posés selon la position de défilement. Astuce React : on écrit directement sur l'élément
+ * du DOM (via la ref) plutôt que dans un état : défiler ne provoque aucun rendu.
+ */
+function useScrollFades(ref: React.RefObject<HTMLDivElement | null>, count: number) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      el.toggleAttribute('data-fade-left', el.scrollLeft > 1);
+      el.toggleAttribute('data-fade-right', el.scrollLeft < max - 1);
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    // Le conteneur et chaque onglet : un onglet qui s'ouvre s'élargit en s'animant.
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    el.querySelectorAll('.tab').forEach((tab) => observer.observe(tab));
+    return () => {
+      el.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
+  }, [ref, count]);
 }
 
 /**

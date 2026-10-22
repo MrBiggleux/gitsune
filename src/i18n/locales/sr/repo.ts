@@ -69,6 +69,7 @@ export const repo: Messages['repo'] = {
     abort: 'Abort',
   },
   sidebar: {
+    currentChanges: 'Trenutne izmene',
     filter: 'Filtriraj grane i tagove',
     localBranches: 'Lokalne grane',
     newBranch: 'Nova grana',

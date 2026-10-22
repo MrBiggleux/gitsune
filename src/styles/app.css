@@ -463,8 +463,27 @@ textarea {
   overflow-x: auto;
   scrollbar-width: none;
   height: 100%;
-  /* Le bouton « + » collé à droite ne cache pas l'onglet amené à l'écran. */
-  scroll-padding-inline-end: 40px;
+  /* L'onglet amené à l'écran ne passe ni sous le bouton « + » collé à droite, ni sous
+     les fondus des bords. */
+  scroll-padding-inline: 32px 68px;
+  /* Fondus des bords quand les onglets défilent (attributs posés par useScrollFades). Le
+     masque ne joue que sur l'opacité ; les 36 derniers pixels (bouton « + ») restent nets. */
+  --fade-l: 0px;
+  --fade-r: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black var(--fade-l),
+    black calc(100% - 36px - var(--fade-r)),
+    transparent calc(100% - 36px),
+    black calc(100% - 36px)
+  );
+}
+.tabs-scroll[data-fade-left] {
+  --fade-l: 32px;
+}
+.tabs-scroll[data-fade-right] {
+  --fade-r: 32px;
 }
 .tabs-scroll::-webkit-scrollbar {
   display: none;

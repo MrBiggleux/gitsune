@@ -68,6 +68,7 @@ export const repo: Messages['repo'] = {
     abort: 'Abort',
   },
   sidebar: {
+    currentChanges: 'Current changes',
     filter: 'Filter branches and tags',
     localBranches: 'Local branches',
     newBranch: 'New branch',
