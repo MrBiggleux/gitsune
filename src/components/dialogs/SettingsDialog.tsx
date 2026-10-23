@@ -746,7 +746,7 @@ function About() {
         <img src="/gitsune.svg" alt="" width={64} height={64} />
         <div>
           <div className="about-name">Gitsune</div>
-          <div className="muted">{t('dialogs.settings.version', { version: '0.1.0' })}</div>
+          <div className="muted">{t('dialogs.settings.version', { version: __APP_VERSION__ })}</div>
           <div className="faint">{t('dialogs.settings.tagline')}</div>
         </div>
       </div>

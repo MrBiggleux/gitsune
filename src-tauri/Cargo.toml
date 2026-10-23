@@ -1,6 +1,6 @@
 [package]
 name = "gitsune"
-version = "0.1.0"
+version = "0.2.0"
 description = "Client Git de bureau : graphe, comptes multiples, PR, résolution de conflits"
 authors = ["MrBiggleux"]
 edition.workspace = true
