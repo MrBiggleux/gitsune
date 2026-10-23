@@ -9,7 +9,8 @@ import { useWorkspaces } from './workspaces';
 
 /**
  * Paramètres de chaque dépôt (`.git/config`) et règles héritées : communes à tous les dépôts
- * (`~/.gitconfig`) et propres à un espace de travail (fichier inclus par Git). Les vues lisent
+ * (fichier de Gitsune inclus par `~/.gitconfig`) et propres à un espace de travail (fichier
+ * inclus par Git avec `includeIf`). Les vues lisent
  * `effective` (ce qui s'applique) ; les éditeurs modifient un niveau à la fois.
  *
  * Lus une fois par dépôt (au premier chargement, ou pour un onglet d'arrière-plan), relus

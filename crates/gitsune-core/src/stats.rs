@@ -69,8 +69,7 @@ fn problem(path: &Path, error: &git2::Error) -> RepoProblem {
         Err(e) => e.kind() == PermissionDenied,
         Ok(_) => {
             std::fs::read_dir(path).is_err_and(|e| e.kind() == PermissionDenied)
-                || std::fs::read_dir(path.join(".git"))
-                    .is_err_and(|e| e.kind() == PermissionDenied)
+                || std::fs::read_dir(path.join(".git")).is_err_and(|e| e.kind() == PermissionDenied)
                 || (error.class() == git2::ErrorClass::Os
                     && error.message().to_lowercase().contains("permission denied"))
         }

@@ -7,8 +7,10 @@
 
 use std::time::Instant;
 
+use gitsune_core::rules::{self, RuleFiles};
+use gitsune_core::types::RepoSettings;
 use gitsune_core::types::{BranchStatsOptions, LogOptions, RepoStatsOptions};
-use gitsune_core::{ai, diff, history, repo, repo_stats, stash};
+use gitsune_core::{ai, diff, history, repo, repo_settings, repo_stats, stash};
 
 fn time<T>(label: &str, work: impl FnOnce() -> T) -> T {
     let start = Instant::now();
@@ -27,6 +29,36 @@ fn main() {
         repo::info_with(path, false).unwrap()
     });
     time("ouverture, avec comptes", || repo::info(path).unwrap());
+    // Paramètres du dépôt avec les trois niveaux (lus à chaque ouverture) : configuration
+    // globale et espace de travail dans un dossier temporaire, jamais le vrai ~/.gitconfig.
+    let tmp = std::env::temp_dir().join(format!("gitsune-perf-{}", std::process::id()));
+    let files = RuleFiles {
+        global: Some(tmp.join("global.gitconfig")),
+        common: tmp.join("common.gitconfig"),
+        workspaces_dir: tmp.join("workspaces"),
+    };
+    let parent = std::path::Path::new(path)
+        .canonicalize()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let rule = |patterns: &[&str]| RepoSettings {
+        protected_branches: patterns.iter().map(|p| p.to_string()).collect(),
+        hidden_branches: vec!["dependabot/*".into()],
+        ..RepoSettings::default()
+    };
+    rules::set_common_rules(&files, &rule(&["main", "release/*"])).unwrap();
+    rules::set_workspace_rules(&files, &parent, &rule(&["hotfix/*"])).unwrap();
+    let roots = vec![parent.clone()];
+    time("paramètres du dépôt (3 niveaux)", || {
+        repo_settings::repo_settings(path, &files, &roots).unwrap()
+    });
+    time("paramètres du dépôt (2e appel)", || {
+        repo_settings::repo_settings(path, &files, &roots).unwrap()
+    });
+    let _ = std::fs::remove_dir_all(&tmp);
     let refs = time("références", || repo::refs(path).unwrap());
     println!("  {} références", refs.len());
     time("références (2e appel)", || repo::refs(path).unwrap());

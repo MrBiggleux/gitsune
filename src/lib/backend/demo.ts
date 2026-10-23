@@ -543,7 +543,7 @@ const repoSettings = new Map<string, RepoSettings>([
 const settingsOf = (path: string) => repoSettings.get(normalize(path)) ?? emptyRules();
 /** Dépôts qui se passent des règles héritées (`gitsune.inherit = false`). */
 const notInheriting = new Set<string>();
-/** Règles communes simulées (`~/.gitconfig`) : processus commun à tous les dépôts. */
+/** Règles communes simulées (`common.gitconfig`) : processus commun à tous les dépôts. */
 let commonRules: RepoSettings = { ...emptyRules(), protectedBranches: ['main', 'release/*'] };
 /** Règles des espaces de travail simulées (par dossier) : celui de la démo masque Dependabot. */
 const workspaceRules = new Map<string, RepoSettings>([

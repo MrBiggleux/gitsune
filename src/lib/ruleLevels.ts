@@ -1,7 +1,8 @@
 /**
  * Hiérarchie des règles, comme le moteur (`rules.rs`) : certains paramètres se définissent
- * pour tous les dépôts (**commun**, `~/.gitconfig`), pour ceux d'un **espace de travail**
- * (fichier inclus par Git avec `includeIf`) ou pour un **dépôt** (`.git/config`).
+ * pour tous les dépôts (**commun**, fichier de Gitsune inclus par `~/.gitconfig`), pour ceux
+ * d'un **espace de travail** (fichier inclus par Git avec `includeIf`) ou pour un **dépôt**
+ * (`.git/config`).
  *
  * - Listes (branches protégées, masquées) : réunies, sans doublon.
  * - Valeurs simples (branche principale, portée du graphe, récupération automatique, langues
@@ -69,12 +70,12 @@ export function rulesOnly(s: RepoSettings): RepoSettings {
 export const isEmptyRules = (s: RepoSettings) =>
   JSON.stringify(rulesOnly(s)) === JSON.stringify(emptyRules());
 
-/** Le niveau définit-il la convention des messages (groupe indissociable) ? */
-export const definesConvention = (s: RepoSettings) =>
-  s.convention !== null ||
-  s.conventionTypes.length > 0 ||
-  s.conventionScopes.length > 0 ||
-  s.blockNonConforming;
+/**
+ * Le niveau définit-il la convention des messages (groupe indissociable) ? Seulement si
+ * `gitsune.convention` y est écrit (`none` compris) : des types, portées ou un blocage seuls
+ * sont des restes de la 0.2 et ne masquent pas la convention héritée.
+ */
+export const definesConvention = (s: RepoSettings) => s.convention !== null;
 
 function union(lists: string[][]): string[] {
   const out: string[] = [];
@@ -102,7 +103,7 @@ export function effectiveRules(own: RepoSettings, parents: RepoSettings[]): Repo
     maxSummary: first((s) => s.maxSummary),
     defaultScope: first((s) => s.defaultScope),
     spellLanguages: [...(levels.find((s) => s.spellLanguages.length)?.spellLanguages ?? [])],
-    convention: convention ? (convention.convention ?? 'none') : null,
+    convention: convention?.convention ?? null,
     conventionTypes: [...(convention?.conventionTypes ?? [])],
     conventionScopes: [...(convention?.conventionScopes ?? [])],
     blockNonConforming: convention?.blockNonConforming ?? false,

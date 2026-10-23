@@ -40,13 +40,17 @@ pub struct AppState {
     pub watchers: Watchers,
     /// Fichiers des règles des espaces de travail (`<config>/workspaces`).
     pub rules_dir: std::path::PathBuf,
+    /// Fichier des règles communes (`<config>/common.gitconfig`).
+    pub common_rules: std::path::PathBuf,
 }
 
 /// Fichiers des niveaux de règles : configuration globale de Git (cherchée à chaque appel :
-/// elle peut être créée entre-temps) et dossier des espaces de travail.
+/// elle peut être créée entre-temps ; Gitsune n'y ajoute que ses `include` / `includeIf`),
+/// fichier des règles communes et dossier des espaces de travail.
 fn rule_files(state: &AppState) -> gitsune_core::rules::RuleFiles {
     gitsune_core::rules::RuleFiles {
         global: gitsune_core::identity::global_config_file(),
+        common: state.common_rules.clone(),
         workspaces_dir: state.rules_dir.clone(),
     }
 }
@@ -1653,7 +1657,7 @@ pub async fn set_repo_inherit(
     .await
 }
 
-/// Règles communes à tous les dépôts (`~/.gitconfig`).
+/// Règles communes à tous les dépôts (`<config>/common.gitconfig`, inclus par `~/.gitconfig`).
 #[tauri::command]
 pub async fn common_rules(state: State<'_, AppState>) -> CmdResult<RepoSettings> {
     let files = rule_files(&state);

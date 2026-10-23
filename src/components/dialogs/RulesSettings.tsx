@@ -32,8 +32,9 @@ function Group({ icon, title, children }: { icon: ReactNode; title: string; chil
 }
 
 /**
- * Réglages › Règles communes : les règles partagées par tous les dépôts (`~/.gitconfig`) ou
- * par ceux d'un espace de travail (fichier inclus par Git avec `includeIf`). Mêmes sections
+ * Réglages › Règles communes : les règles partagées par tous les dépôts (fichier de Gitsune
+ * inclus par `~/.gitconfig`) ou par ceux d'un espace de travail (fichier inclus par Git avec
+ * `includeIf`). Mêmes sections
  * que les paramètres du dépôt, limitées aux réglages hiérarchiques.
  */
 export function RulesSettings({

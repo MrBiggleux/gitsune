@@ -169,20 +169,44 @@ se définissent aussi aux niveaux supérieurs (voir « Hiérarchie des règles �
 
 - **Hiérarchie des règles** (`rules.rs`, miroir `lib/ruleLevels.ts` pour la démo et
   l'affichage) : les clés (h) existent à trois niveaux, tous en configuration Git. **Commun** :
-  `~/.gitconfig` (fichier trouvé par `identity::global_config_file`, seules ces clés y sont
-  écrites). **Espace de travail** : `<config de l'application>/workspaces/<nom>-<empreinte>.gitconfig`,
-  inclus par Git grâce à `[includeIf "gitdir:<dossier>/"] path = …` ajouté à `~/.gitconfig`
-  (`gitdir/i:` sous Windows, `/` comme séparateur ; caractères `*?[` échappés ailleurs) à la
-  première règle, retiré avec le fichier quand il n'y a plus de règle ou que l'espace est
-  supprimé ; seule la valeur qui vise ce fichier est touchée (un autre `path` de l'utilisateur
-  sous la même condition reste). **Dépôt** : `.git/config`. Résolution (`rules::effective`) :
+  `<config de l'application>/common.gitconfig` (`RuleFiles::common`), inclus par
+  `[include] path = …` dans la configuration globale (`~/.gitconfig`, trouvée par
+  `identity::global_config_file`) à la première règle commune ou d'espace (avant les
+  `includeIf` : pour `git`, la dernière valeur d'une clé simple l'emporte), jamais retiré (un
+  fichier vide ne gêne pas). **Espace de travail** :
+  `<config de l'application>/workspaces/<nom>-<empreinte>.gitconfig`, inclus par Git grâce à
+  `[includeIf "gitdir:<dossier>/"] path = …` (`gitdir/i:` sous Windows, `/` comme séparateur ;
+  caractères `*?[` échappés partout, Windows compris) ajouté à la première règle ; quand
+  l'espace n'a plus de règle, le fichier reste (vide) avec son entrée, retirés seulement à la
+  suppression de l'espace ; seule la valeur qui vise ce fichier est touchée (un autre `path`
+  de l'utilisateur sous la même condition reste). **Dépôt** : `.git/config`. Les fichiers de
+  Gitsune (commun, espaces) sont **régénérés entiers** à chaque enregistrement
+  (`repo_settings::rules_text` : texte déterministe, section `[gitsune]` seule, valeurs
+  échappées par `config_text::quote_value`) et écrits d'un coup (fichier temporaire du même
+  dossier puis renommage) ; ils n'incluent rien et se lisent seuls. Dans `~/.gitconfig`,
+  Gitsune n'ajoute ou ne retire que ses entrées `include.path` / `includeIf.<condition>.path`
+  (libgit2, qui n'écrit que dans ce fichier) ; une section vidée perd son en-tête
+  (`config_text::prune_empty_sections` : seulement la ligne d'en-tête de cette section, s'il ne
+  reste ni clé ni commentaire jusqu'à l'en-tête suivant ; le reste du fichier est conservé
+  octet pour octet, CRLF compris ; modification sous le verrou `.gitconfig.lock` de Git, à
+  travers un lien symbolique). Les clés `gitsune.*` d'un fichier inclus par l'utilisateur
+  (règles d'équipe) ne sont donc ni prises pour des règles communes ni modifiées. Un échec
+  d'écriture dans `~/.gitconfig` (fichier en lecture seule…) est seulement journalisé : Gitsune
+  applique ses fichiers de toute façon, seul `git` ne les voit pas. **Migration** : les premières
+  versions écrivaient les règles communes dans `~/.gitconfig` même ; si ses entrées propres
+  (`include_depth() == 0`) en contiennent et que le fichier commun n'existe pas, elles y sont
+  déplacées (puis retirées de `~/.gitconfig`, en-tête `[gitsune]` vidé compris), une fois par
+  processus, à la première lecture des règles communes (`migrate_once` : ensuite plus aucun
+  coût à l'ouverture d'un dépôt). Résolution (`rules::effective`) :
   listes réunies sans doublon ; valeurs simples (branche principale, portée, récupération,
   langues, longueur du résumé) et groupe convention (convention, types, portées, blocage)
   du niveau le plus proche qui les définit (`gitsune.convention = none` et
-  `gitsune.defaultScope = last` s'écrivent pour ne pas hériter) ; `gitsune.inherit = false`
+  `gitsune.defaultScope = last` s'écrivent pour ne pas hériter ; le groupe convention n'est
+  défini que par `gitsune.convention` : des types ou un blocage seuls, restes de la 0.2, ne
+  comptent pas et ne sont plus écrits sans convention) ; `gitsune.inherit = false`
   dans le dépôt : lui seul compte. Un seul espace : le plus précis parmi ceux que l'interface
   passe (`workspaces`, simple comparaison de chemins) ; libgit2 n'évalue pas `includeIf` sur
-  un fichier ouvert seul, les règles communes ne contiennent donc jamais celles d'un espace.
+  un fichier ouvert seul.
   `RepoSettingsInfo` donne chaque niveau (`settings`, `workspace`, `common`), `inherit` et
   `effective`, que lisent toutes les vues (cadenas, graphe, zone de commit, fetch
   automatique…) ; une règle commune ou d'espace modifiée relit les dépôts chargés et rafraîchit

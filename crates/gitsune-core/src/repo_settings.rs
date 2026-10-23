@@ -111,6 +111,10 @@ fn multi(config: &Config, key: &str) -> Vec<String> {
     let mut out = Vec::new();
     if let Ok(mut entries) = config.multivar(key, None) {
         while let Some(Ok(entry)) = entries.next() {
+            // Clé sans valeur (`protected` seul) : `value()` paniquerait.
+            if !entry.has_value() {
+                continue;
+            }
             if let Some(value) = entry.value().ok().map(str::trim).filter(|v| !v.is_empty()) {
                 if !out.iter().any(|o| o == value) {
                     out.push(value.to_string());
@@ -263,16 +267,6 @@ pub(crate) fn regex_escape(text: &str) -> String {
     out
 }
 
-fn set_list(config: &mut Config, key: &str, values: &[String]) -> Result<()> {
-    let joined = values
-        .iter()
-        .map(|v| v.trim())
-        .filter(|v| !v.is_empty())
-        .collect::<Vec<_>>()
-        .join(",");
-    set_opt(config, key, Some(&joined))
-}
-
 pub(crate) fn set_bool(config: &mut Config, key: &str, value: Option<bool>) -> Result<()> {
     match value {
         Some(v) => Ok(config.set_bool(key, v)?),
@@ -280,45 +274,149 @@ pub(crate) fn set_bool(config: &mut Config, key: &str, value: Option<bool>) -> R
     }
 }
 
-/// Écrit les clés hiérarchiques (`gitsune.*` que les règles communes et d'espace de
-/// travail partagent) ; une valeur absente ou vide retire la clé. Rien d'autre n'est touché :
-/// c'est ce qui est écrit dans `~/.gitconfig` pour les règles communes.
+/// Clés hiérarchiques (`gitsune.*` que les règles communes et d'espace de travail
+/// partagent), dans l'ordre d'écriture.
+pub(crate) const RULE_KEYS: [&str; 11] = [
+    MAIN_BRANCH,
+    PROTECTED,
+    AUTO_FETCH,
+    SPELL_LANGUAGES,
+    CONVENTION,
+    CONVENTION_TYPES,
+    CONVENTION_SCOPES,
+    BLOCK,
+    MAX_SUMMARY,
+    HIDDEN,
+    DEFAULT_SCOPE,
+];
+
+/// Clés à plusieurs valeurs (une ligne par motif).
+fn is_multi(key: &str) -> bool {
+    key == PROTECTED || key == HIDDEN
+}
+
+/// Valeurs écrites pour chaque clé hiérarchique (liste vide : clé absente), dans l'ordre de
+/// `RULE_KEYS`. Une seule description pour les deux écritures : clé par clé dans le
+/// `.git/config` d'un dépôt (`write_rules`), texte entier pour les fichiers de Gitsune
+/// (`rules_text`). Sans convention, types, portées et blocage ne sont pas écrits : ils ne
+/// valent rien seuls (restes d'une version précédente, effacés au prochain enregistrement).
+pub(crate) fn rule_values(settings: &RepoSettings) -> Vec<(&'static str, Vec<String>)> {
+    let one = |value: Option<String>| -> Vec<String> {
+        value
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .into_iter()
+            .collect()
+    };
+    let cleaned = |values: &[String]| -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for value in values.iter().map(|v| v.trim()).filter(|v| !v.is_empty()) {
+            if !out.iter().any(|o| o == value) {
+                out.push(value.to_string());
+            }
+        }
+        out
+    };
+    let joined = |values: &[String]| one(Some(cleaned(values).join(",")));
+    let convention = settings.convention.is_some();
+    vec![
+        (MAIN_BRANCH, one(settings.main_branch.clone())),
+        (PROTECTED, cleaned(&settings.protected_branches)),
+        (
+            AUTO_FETCH,
+            one(settings.auto_fetch.map(|n| match n {
+                0 => "off".to_string(),
+                n => n.to_string(),
+            })),
+        ),
+        (SPELL_LANGUAGES, joined(&settings.spell_languages)),
+        (
+            CONVENTION,
+            one(settings.convention.map(|c| {
+                match c {
+                    CommitConvention::Conventional => "conventional",
+                    CommitConvention::None => "none",
+                }
+                .to_string()
+            })),
+        ),
+        (
+            CONVENTION_TYPES,
+            if convention {
+                joined(&settings.convention_types)
+            } else {
+                Vec::new()
+            },
+        ),
+        (
+            CONVENTION_SCOPES,
+            if convention {
+                joined(&settings.convention_scopes)
+            } else {
+                Vec::new()
+            },
+        ),
+        (
+            BLOCK,
+            one((convention && settings.block_non_conforming).then(|| "true".to_string())),
+        ),
+        (
+            MAX_SUMMARY,
+            one(settings.max_summary.map(|n| n.to_string())),
+        ),
+        (HIDDEN, cleaned(&settings.hidden_branches)),
+        (
+            DEFAULT_SCOPE,
+            one(settings.default_scope.map(|s| {
+                match s {
+                    DefaultGraphScope::All => "all",
+                    DefaultGraphScope::Current => "current",
+                    DefaultGraphScope::Last => "last",
+                }
+                .to_string()
+            })),
+        ),
+    ]
+}
+
+/// Écrit les clés hiérarchiques ; une valeur absente ou vide retire la clé. Rien d'autre
+/// n'est touché.
 pub fn write_rules(config: &mut Config, settings: &RepoSettings) -> Result<()> {
-    set_opt(config, MAIN_BRANCH, settings.main_branch.as_deref())?;
-    set_multi(config, PROTECTED, &settings.protected_branches)?;
-    match settings.auto_fetch {
-        Some(0) => config.set_str(AUTO_FETCH, "off")?,
-        Some(n) => config.set_str(AUTO_FETCH, &n.to_string())?,
-        None => remove(config, AUTO_FETCH)?,
+    for (key, values) in rule_values(settings) {
+        if is_multi(key) {
+            set_multi(config, key, &values)?;
+        } else {
+            set_opt(config, key, values.first().map(String::as_str))?;
+        }
     }
-    set_list(config, SPELL_LANGUAGES, &settings.spell_languages)?;
-    set_opt(
-        config,
-        CONVENTION,
-        settings.convention.map(|c| match c {
-            CommitConvention::Conventional => "conventional",
-            CommitConvention::None => "none",
-        }),
-    )?;
-    set_list(config, CONVENTION_TYPES, &settings.convention_types)?;
-    set_list(config, CONVENTION_SCOPES, &settings.convention_scopes)?;
-    set_bool(config, BLOCK, settings.block_non_conforming.then_some(true))?;
-    set_opt(
-        config,
-        MAX_SUMMARY,
-        settings.max_summary.map(|n| n.to_string()).as_deref(),
-    )?;
-    set_multi(config, HIDDEN, &settings.hidden_branches)?;
-    set_opt(
-        config,
-        DEFAULT_SCOPE,
-        settings.default_scope.map(|s| match s {
-            DefaultGraphScope::All => "all",
-            DefaultGraphScope::Current => "current",
-            DefaultGraphScope::Last => "last",
-        }),
-    )?;
     Ok(())
+}
+
+/// Texte entier d'un fichier de règles de Gitsune : `header` (lignes de commentaire), puis
+/// la section `[gitsune]` avec les clés hiérarchiques (rien si aucune règle). Toujours le
+/// même texte pour les mêmes règles.
+pub(crate) fn rules_text(settings: &RepoSettings, header: &str) -> String {
+    let mut out = String::new();
+    for line in header.lines() {
+        out.push_str("# ");
+        out.push_str(line);
+        out.push('\n');
+    }
+    let mut section = String::new();
+    for (key, values) in rule_values(settings) {
+        let name = key.trim_start_matches("gitsune.");
+        for value in values {
+            section.push_str(&format!(
+                "\t{name} = {}\n",
+                crate::config_text::quote_value(&value)
+            ));
+        }
+    }
+    if !section.is_empty() {
+        out.push_str("[gitsune]\n");
+        out.push_str(&section);
+    }
+    out
 }
 
 /// Écrit les paramètres dans une configuration ; une valeur absente ou vide retire la clé.

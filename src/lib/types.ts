@@ -1208,7 +1208,7 @@ export interface RepoSettingsInfo {
   inherited: InheritedSettings;
   /** Contenu du modèle de message qui s'applique (`commit.template`), s'il est lisible. */
   templateText: string | null;
-  /** Règles communes (`~/.gitconfig`). */
+  /** Règles communes (fichier de Gitsune inclus par `~/.gitconfig`). */
   common: RepoSettings;
   /** Espace de travail qui contient le dépôt (le plus précis), et ses règles. */
   workspace: WorkspaceLevel | null;

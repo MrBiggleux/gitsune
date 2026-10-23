@@ -464,7 +464,7 @@ export interface Backend {
   ): Promise<RepoSettingsInfo>;
   /** Appliquer (ou non) les règles communes et de l'espace de travail (`gitsune.inherit`). */
   setRepoInherit(path: string, inherit: boolean, workspaces: string[]): Promise<RepoSettingsInfo>;
-  /** Règles communes à tous les dépôts (`~/.gitconfig`, clés `gitsune.*`). */
+  /** Règles communes à tous les dépôts (fichier de Gitsune inclus par `~/.gitconfig`). */
   commonRules(): Promise<RepoSettings>;
   /** Enregistre les règles communes (seules les clés hiérarchiques sont écrites). */
   setCommonRules(rules: RepoSettings): Promise<RepoSettings>;

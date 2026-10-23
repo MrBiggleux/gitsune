@@ -5,7 +5,7 @@ export const rules = {
   level: 'Niveau',
   common: 'Tous les dépôts (commun)',
   commonDesc:
-    'S’appliquent à tous les dépôts. Enregistrées dans votre configuration Git globale (~/.gitconfig, clés gitsune.*) : git les lit aussi.',
+    'S’appliquent à tous les dépôts. Enregistrées dans un fichier de Gitsune que votre configuration Git globale inclut (include dans ~/.gitconfig) : git les lit aussi.',
   workspaceDesc:
     'S’ajoutent aux règles communes pour les dépôts de {path}. Enregistrées dans un fichier de Gitsune que Git inclut pour ce dossier (includeIf dans ~/.gitconfig).',
   noWorkspace:

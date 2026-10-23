@@ -78,6 +78,7 @@ pub fn run() {
                 http: providers::client(),
                 watchers: Watchers::default(),
                 rules_dir: config.join("workspaces"),
+                common_rules: config.join("common.gitconfig"),
             });
             Ok(())
         })

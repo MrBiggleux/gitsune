@@ -6,7 +6,7 @@ export const rules: Messages['rules'] = {
   level: 'Level',
   common: 'All repositories (common)',
   commonDesc:
-    'Apply to every repository. Stored in your global Git configuration (~/.gitconfig, gitsune.* keys): git reads them too.',
+    'Apply to every repository. Stored in a Gitsune file that your global Git configuration includes (include in ~/.gitconfig): git reads them too.',
   workspaceDesc:
     'Added to the common rules for the repositories in {path}. Stored in a Gitsune file that Git includes for this folder (includeIf in ~/.gitconfig).',
   noWorkspace: 'Add a workspace (Settings › Git) to define rules for the repositories of a folder.',

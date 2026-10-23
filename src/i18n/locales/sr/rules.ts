@@ -6,7 +6,7 @@ export const rules: Messages['rules'] = {
   level: 'Nivo',
   common: 'Svi repozitorijumi (zajednički)',
   commonDesc:
-    'Važe za sve repozitorijume. Čuvaju se u vašoj globalnoj Git konfiguraciji (~/.gitconfig, ključevi gitsune.*): git ih takođe čita.',
+    'Važe za sve repozitorijume. Čuvaju se u fajlu Gitsune-a koji vaša globalna Git konfiguracija uključuje (include u ~/.gitconfig): git ih takođe čita.',
   workspaceDesc:
     'Dodaju se zajedničkim pravilima za repozitorijume u {path}. Čuvaju se u fajlu Gitsune-a koji Git uključuje za ovaj folder (includeIf u ~/.gitconfig).',
   noWorkspace:

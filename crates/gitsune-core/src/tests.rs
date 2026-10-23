@@ -2631,6 +2631,9 @@ fn branche_suivie_supprimee_puis_changee() {
 fn no_rules() -> rules::RuleFiles {
     rules::RuleFiles {
         global: None,
+        common: std::env::temp_dir()
+            .join("gitsune-tests-sans-regles")
+            .join("common.gitconfig"),
         workspaces_dir: std::env::temp_dir().join("gitsune-tests-sans-espaces"),
     }
 }
@@ -2706,6 +2709,7 @@ fn regles_heritees_appliquees_a_l_historique() {
     let dir = tempfile::tempdir().unwrap();
     let files = rules::RuleFiles {
         global: Some(dir.path().join(".gitconfig")),
+        common: dir.path().join("common.gitconfig"),
         workspaces_dir: dir.path().join("workspaces"),
     };
     // L'espace de travail : le dossier parent du dépôt.
@@ -2771,6 +2775,62 @@ fn regles_heritees_appliquees_a_l_historique() {
     assert!(info.inherit);
     let text = std::fs::read_to_string(r.path.join(".git/config")).unwrap();
     assert!(!text.contains("inherit"), "{text}");
+}
+
+/// Restes de la 0.2 dans un dépôt (types et blocage sans `gitsune.convention`, laissés par
+/// le choix « Aucune ») : ils ne masquent pas la convention héritée, et disparaissent au
+/// prochain enregistrement des paramètres du dépôt.
+#[test]
+fn restes_de_convention_sans_effet() {
+    let r = Repo::new();
+    r.commit("a.txt", "1", "base");
+    let dir = tempfile::tempdir().unwrap();
+    let files = rules::RuleFiles {
+        global: Some(dir.path().join(".gitconfig")),
+        common: dir.path().join("common.gitconfig"),
+        workspaces_dir: dir.path().join("workspaces"),
+    };
+    rules::set_common_rules(
+        &files,
+        &RepoSettings {
+            convention: Some(CommitConvention::Conventional),
+            convention_types: vec!["feat".into(), "fix".into()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    {
+        let repo = git2::Repository::open(r.p()).unwrap();
+        let mut config = repo
+            .config()
+            .unwrap()
+            .open_level(git2::ConfigLevel::Local)
+            .unwrap();
+        config.set_str("gitsune.conventionTypes", "chore").unwrap();
+        config.set_bool("gitsune.blockNonConforming", true).unwrap();
+    }
+    let info = repo_settings::repo_settings(r.p(), &files, &[]).unwrap();
+    assert_eq!(info.settings.convention, None);
+    assert_eq!(
+        info.effective.convention,
+        Some(CommitConvention::Conventional)
+    );
+    assert_eq!(info.effective.convention_types, ["feat", "fix"]);
+    assert!(!info.effective.block_non_conforming);
+    // Enregistrer les paramètres tels quels efface les restes.
+    let info = repo_settings::set_repo_settings(r.p(), &info.settings, &files, &[]).unwrap();
+    assert!(info.settings.convention_types.is_empty());
+    assert!(!info.settings.block_non_conforming);
+    let text = std::fs::read_to_string(r.path.join(".git/config")).unwrap();
+    assert!(!text.contains("conventionTypes"), "{text}");
+    // « Aucune » explicite : le groupe hérité est bien remplacé.
+    let none = RepoSettings {
+        convention: Some(CommitConvention::None),
+        ..info.settings.clone()
+    };
+    let info = repo_settings::set_repo_settings(r.p(), &none, &files, &[]).unwrap();
+    assert_eq!(info.effective.convention, Some(CommitConvention::None));
+    assert!(info.effective.convention_types.is_empty());
 }
 
 #[test]

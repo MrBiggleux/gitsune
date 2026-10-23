@@ -8,6 +8,7 @@
 pub mod error;
 pub mod ai;
 pub mod attributes;
+mod config_text;
 pub mod conflicts;
 pub mod diff;
 pub mod flow;

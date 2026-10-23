@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  definesConvention,
   effectiveRules,
   emptyRules,
   inheritedList,
@@ -59,6 +60,25 @@ describe('effectiveRules', () => {
     expect(e.convention).toBe('none');
     expect(e.conventionTypes).toEqual([]);
     expect(e.blockNonConforming).toBe(false);
+  });
+
+  it('ignore les restes de convention sans `gitsune.convention`', () => {
+    const leftovers = {
+      ...repo,
+      conventionTypes: ['chore'],
+      conventionScopes: ['ui'],
+      blockNonConforming: true,
+    };
+    expect(definesConvention(leftovers)).toBe(false);
+    expect(definesConvention({ ...repo, convention: 'none' })).toBe(true);
+    const e = effectiveRules(leftovers, [workspace, common]);
+    expect(e.convention).toBe('conventional');
+    expect(e.conventionTypes).toEqual(['feat', 'fix']);
+    expect(e.conventionScopes).toEqual([]);
+    const alone = effectiveRules(leftovers, []);
+    expect(alone.convention).toBeNull();
+    expect(alone.conventionTypes).toEqual([]);
+    expect(alone.blockNonConforming).toBe(false);
   });
 
   it('sans niveau supérieur : le dépôt seul', () => {
