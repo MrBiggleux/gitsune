@@ -17,7 +17,7 @@ import {
   TriangleAlert,
   Webhook,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { t as translate, useT } from '../../i18n';
 import { describeError } from '../../i18n/errors';
 import { backend } from '../../lib/backend';
@@ -25,6 +25,7 @@ import { relativeTime } from '../../lib/format';
 import type {
   DeploymentView,
   GlobalHooksInfo,
+  RemoteRepo,
   SkillTarget,
   SourceChannel,
   SourceKind,
@@ -33,12 +34,12 @@ import type {
   SourceView,
   UpdatePolicy,
 } from '../../lib/types';
-import { remoteTarget } from '../../store/accounts';
+import { remoteTarget, useAccounts } from '../../store/accounts';
 import { useHooks } from '../../store/hooks';
 import { repoName } from '../../store/recent';
 import { refreshReposSources, repoSourcesActions, useRepoSources } from '../../store/repoSources';
 import { useSources } from '../../store/sources';
-import { attempt, notify } from '../../store/toasts';
+import { attempt, notify, errorText } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { Segmented, Setting, Spinner, Switch } from '../ui';
 import { AccountPicker } from './AccountPicker';
@@ -179,6 +180,10 @@ function AddSourceForm({ onDone }: { onDone: (id: string | null) => void }) {
   const [accountId, setAccountId] = useState('');
   const [policy, setPolicy] = useState<UpdatePolicy | ''>('');
   const [busy, setBusy] = useState(false);
+  // Dépôt Git : choisi parmi ceux des comptes (s'il y en a), ou saisi par son URL.
+  const hasAccounts = useAccounts((s) => s.accounts.length > 0);
+  const [from, setFrom] = useState<'accounts' | 'url'>('accounts');
+  const fromAccounts = kind === 'git' && hasAccounts && from === 'accounts';
 
   const pick = async () => {
     const dir = await backend.pickFolder(t('sources.form.pickFolder'));
@@ -229,7 +234,30 @@ function AddSourceForm({ onDone }: { onDone: (id: string | null) => void }) {
           ]}
         />
       </div>
-      <label className="sources-field">
+      {kind === 'git' && hasAccounts && (
+        <div className="sources-field">
+          <span className="field-label">{t('sources.form.from')}</span>
+          <Segmented<'accounts' | 'url'>
+            value={from}
+            onChange={setFrom}
+            options={[
+              { value: 'accounts', label: t('sources.form.fromAccounts') },
+              { value: 'url', label: t('sources.form.fromUrl') },
+            ]}
+          />
+        </div>
+      )}
+      {fromAccounts && (
+        <AccountRepoPicker
+          selectedUrl={location}
+          onPick={(repo) => {
+            setLocation(repo.httpsUrl);
+            setAccountId(repo.accountId);
+            setName((n) => n || repo.name);
+          }}
+        />
+      )}
+      <label className="sources-field" hidden={fromAccounts}>
         <span className="field-label">
           {kind === 'git' ? t('sources.form.url') : t('sources.form.folder')}
         </span>
@@ -321,6 +349,115 @@ function AddSourceForm({ onDone }: { onDone: (id: string | null) => void }) {
         </button>
       </div>
     </form>
+  );
+}
+
+/* ── Choix d'un dépôt dans les comptes ───────────────────────────────────── */
+
+// Dépôts déjà lus par compte, le temps de la session (comme le dialogue de clonage).
+const reposByAccount = new Map<string, RemoteRepo[]>();
+
+/**
+ * Dépôts accessibles avec les comptes de l'application (GitHub, GitLab, Azure DevOps…) :
+ * compte, recherche, liste ; un clic choisit le dépôt (URL HTTPS et compte de la source).
+ * Astuce React : `useDeferredValue` garde la saisie fluide pendant le filtrage.
+ */
+function AccountRepoPicker({
+  selectedUrl,
+  onPick,
+}: {
+  selectedUrl: string;
+  onPick: (repo: RemoteRepo) => void;
+}) {
+  const t = useT();
+  const accounts = useAccounts((s) => s.accounts);
+  const [accountId, setAccountId] = useState(() => accounts[0]?.id ?? '');
+  const [loaded, setLoaded] = useState<Record<string, RemoteRepo[] | { error: string }>>(() =>
+    Object.fromEntries(reposByAccount),
+  );
+  const [query, setQuery] = useState('');
+  const deferred = useDeferredValue(query);
+  const current = loaded[accountId];
+
+  useEffect(() => {
+    if (!accountId || current) return;
+    let cancelled = false;
+    backend.remoteRepos(accountId).then(
+      (list) => {
+        reposByAccount.set(accountId, list);
+        if (!cancelled) setLoaded((l) => ({ ...l, [accountId]: list }));
+      },
+      (e) => {
+        if (!cancelled) setLoaded((l) => ({ ...l, [accountId]: { error: errorText(e) } }));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId, current]);
+
+  const repos = Array.isArray(current) ? current : null;
+  const shown = useMemo(() => {
+    const q = deferred.trim().toLowerCase();
+    return (repos ?? [])
+      .filter((r) => !q || `${r.fullName} ${r.description ?? ''}`.toLowerCase().includes(q))
+      .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+      .slice(0, 200);
+  }, [repos, deferred]);
+
+  return (
+    <div className="sources-field sources-repo-picker">
+      <span className="field-label">{t('sources.form.repository')}</span>
+      <span className="input-row">
+        <select
+          className="select"
+          value={accountId}
+          onChange={(e) => setAccountId(e.target.value)}
+          aria-label={t('sources.form.account')}
+        >
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.label || a.username} · {a.host}
+            </option>
+          ))}
+        </select>
+        <input
+          className="input"
+          value={query}
+          placeholder={t('sources.form.searchRepos')}
+          spellCheck={false}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </span>
+      <div className="sources-repo-list" role="listbox">
+        {!current ? (
+          <div className="sources-repo-empty">
+            <Spinner size={12} /> {t('sources.form.loadingRepos')}
+          </div>
+        ) : !repos ? (
+          <div className="sources-repo-empty error">{(current as { error: string }).error}</div>
+        ) : !shown.length ? (
+          <div className="sources-repo-empty">{t('sources.form.noRepos')}</div>
+        ) : (
+          shown.map((r) => (
+            <button
+              key={`${r.accountId}:${r.fullName}`}
+              type="button"
+              role="option"
+              aria-selected={selectedUrl === r.httpsUrl}
+              className={`sources-repo${selectedUrl === r.httpsUrl ? ' active' : ''}`}
+              onClick={() => onPick(r)}
+            >
+              <span className="sources-repo-name ellipsis">{r.fullName}</span>
+              {r.private && <span className="badge">{t('sources.form.private')}</span>}
+              {r.description && (
+                <span className="sources-repo-desc ellipsis muted">{r.description}</span>
+              )}
+            </button>
+          ))
+        )}
+      </div>
+    </div>
   );
 }
 

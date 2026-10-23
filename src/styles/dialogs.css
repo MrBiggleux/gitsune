@@ -3009,3 +3009,67 @@
   flex: none;
   color: var(--accent);
 }
+
+/* Choix d'un dépôt parmi ceux des comptes (nouvelle source). */
+.sources-repo-picker .input-row .select {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+.sources-repo-picker .input-row .input {
+  flex: 1;
+  min-width: 0;
+}
+.sources-repo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  margin-top: 6px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.sources-repo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sources-repo:hover {
+  background: var(--bg-hover);
+}
+.sources-repo.active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.sources-repo-name {
+  font-weight: 550;
+}
+.sources-repo-desc {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
+.sources-repo-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.sources-repo-empty.error {
+  color: var(--error);
+}
+.sources-field[hidden] {
+  display: none;
+}
