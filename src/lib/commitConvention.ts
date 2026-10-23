@@ -99,6 +99,21 @@ export function checkConventional(summary: string, rules: ConventionRules): Conv
 }
 
 /**
+ * Longueur du début de la première ligne que le correcteur ne vérifie pas : l'en-tête
+ * `type(portée)!: `, y compris pendant sa saisie (`feat`, `fix(gra`). Sans convention
+ * réglée pour le dépôt, seulement si le type est un type usuel (`feat`, `fix`…) : un
+ * « Note: » reste vérifié.
+ */
+export function spellSkip(summary: string, rules: ConventionRules | null): number {
+  const types = rules?.types ?? DEFAULT_TYPES;
+  const known = (type: string) => types.includes(type.toLowerCase());
+  const header = parseHeader(summary);
+  if (header) return rules || known(header.type) ? header.prefix : 0;
+  const partial = /^([A-Za-z][\w-]*)(?:\([^()]*\)?)?!?$/.exec(summary);
+  return partial && known(partial[1]) ? summary.length : 0;
+}
+
+/**
  * Types proposés pendant la saisie : tant que la ligne n'a pas d'en-tête, ceux qui
  * commencent par le mot tapé (tous si la ligne est vide).
  */

@@ -4,6 +4,7 @@ import {
   conventionRules,
   DEFAULT_TYPES,
   parseHeader,
+  spellSkip,
   templateDraft,
   toggleBreaking,
   typeSuggestions,
@@ -85,5 +86,23 @@ describe('règles d’un dépôt', () => {
       scopes: ['ui'],
     });
     expect(conventionRules(null)).toBeNull();
+  });
+});
+
+describe('en-tête ignoré par le correcteur', () => {
+  it('ignore l’en-tête, y compris pendant sa saisie', () => {
+    expect(spellSkip('feat(graphe)!: nouvelles voies', rules)).toBe(15);
+    expect(spellSkip('feature: ajoute X', rules)).toBe(9);
+    expect(spellSkip('perf', rules)).toBe(4);
+    expect(spellSkip('fix(gra', rules)).toBe(7);
+    expect(spellSkip('Corrige le bouton', rules)).toBe(0);
+    expect(spellSkip('', rules)).toBe(0);
+  });
+
+  it('sans convention, seulement pour un type usuel', () => {
+    expect(spellSkip('fix(ui): corrige', null)).toBe(9);
+    expect(spellSkip('Fix: corrige', null)).toBe(5);
+    expect(spellSkip('Note: à relire', null)).toBe(0);
+    expect(spellSkip('Ajout', null)).toBe(0);
   });
 });

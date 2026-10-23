@@ -34,7 +34,7 @@ import {
   checkConventional,
   conventionRules,
   DEFAULT_MAX_SUMMARY,
-  parseHeader,
+  spellSkip,
   templateDraft,
   typeSuggestions,
   withType,
@@ -440,7 +440,7 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
             value={summary}
             onChange={setSummary}
             languages={ownLanguages}
-            ignoreBefore={rules ? (parseHeader(summary)?.prefix ?? 0) : 0}
+            ignoreBefore={spellSkip(summary, rules)}
             onKeyDown={(e) => {
               // Tab : le premier type proposé (saisie d'un type sans « : »).
               if (e.key !== 'Tab' || e.shiftKey || !rules || !summary.trim()) return;
