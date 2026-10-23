@@ -2,9 +2,8 @@
 # - pas de CI sur `main` après fusion : la PR a déjà tout vérifié (release-please, lui, tourne) ;
 # - PR en brouillon ignorées (la CI part au passage « Prête pour revue ») ;
 # - chaque job ne tourne que si les fichiers qui le concernent ont changé (job `changes`) ;
-# - moteur sous Windows seulement si `crates/gitsune-core` change ; sous macOS seulement avec
-#   l'étiquette `ci:macos` sur la PR, ou à la demande (Actions › CI › Run workflow, case
-#   « macOS »). Les installateurs de la release sont de toute façon compilés sous macOS ;
+# - moteur sous Windows seulement si `crates/gitsune-core` (ou les dépendances) change ;
+#   sous macOS : workflow à part (`ci-macos.yml`, étiquette `ci:macos` ou à la demande) ;
 # - délai maximal par job, pour qu'un job bloqué ne consomme pas des heures.
 # Sans CI sur main, le cache Rust part de zéro au premier push d'une PR (les suivants le
 # réutilisent) ; lancer la CI à la demande sur main le réchauffe pour toutes les PR.
@@ -12,17 +11,11 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
-    inputs:
-      macos:
-        description: Tester aussi le moteur sous macOS (coûte 10× plus)
-        type: boolean
-        default: false
 
 concurrency:
-  # Ajouter une étiquette ne doit pas annuler la CI déjà en cours pour le dernier push.
-  group: ci-${{ github.ref }}-${{ github.event.action == 'labeled' && 'label' || 'push' }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -39,11 +32,6 @@ jobs:
       frontend: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.frontend == 'true' }}
       rust: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.rust == 'true' }}
       core: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.core == 'true' }}
-      macos: >-
-        ${{ inputs.macos == true ||
-        (github.event.action == 'labeled' && github.event.label.name == 'ci:macos') ||
-        (github.event.action != 'labeled' &&
-        contains(github.event.pull_request.labels.*.name, 'ci:macos')) }}
     steps:
       - uses: dorny/paths-filter@v3
         id: filter
@@ -72,14 +60,14 @@ jobs:
               - '.github/workflows/ci.yml'
             core:
               - 'crates/gitsune-core/**'
+              - 'Cargo.toml'
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
 
   frontend:
     name: Interface (format, lint, types, tests, build)
     needs: changes
-    # Un label sans effet sur les fichiers (ex. « ci:macos ») ne relance pas les autres jobs.
-    if: needs.changes.outputs.frontend == 'true' && github.event.action != 'labeled'
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -98,7 +86,7 @@ jobs:
   rust:
     name: Moteur Rust (fmt, clippy, tests)
     needs: changes
-    if: needs.changes.outputs.rust == 'true' && github.event.action != 'labeled'
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -120,20 +108,8 @@ jobs:
   core-windows:
     name: Moteur sous Windows
     needs: changes
-    if: needs.changes.outputs.core == 'true' && github.event.action != 'labeled'
+    if: needs.changes.outputs.core == 'true'
     runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p gitsune-core
-
-  core-macos:
-    name: Moteur sous macOS
-    needs: changes
-    if: needs.changes.outputs.macos == 'true'
-    runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7

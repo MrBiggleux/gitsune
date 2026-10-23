@@ -37,8 +37,9 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
 - CI (dépôt privé, minutes Actions limitées ; macOS compte ×10, Windows ×2) : tout vérifier en
   local avant de pousser, regrouper les commits en un seul push, garder les PR en brouillon
   tant qu'elles ne sont pas prêtes (la CI les ignore). La CI ne lance que les jobs concernés par
-  les fichiers modifiés (`.github/workflows/ci.yml`) ; macOS seulement avec l'étiquette
-  `ci:macos` ou à la demande. Ne jamais pousser un commit vide ni relancer un job pour rien.
+  les fichiers modifiés (`.github/workflows/ci.yml`) ; macOS à part (`ci-macos.yml`),
+  seulement avec l'étiquette `ci:macos` ou à la demande. Ne jamais pousser un commit vide ni
+  relancer un job pour rien.
 - Installateurs : Windows, Linux et macOS Apple Silicon seulement ; jamais d'installateur macOS
   Intel (x86_64) ni universel (Apple abandonne les Mac Intel après macOS 26).
 
