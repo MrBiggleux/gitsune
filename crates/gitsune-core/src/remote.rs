@@ -1,0 +1,791 @@
+//! Remotes et réseau : récupération, tirage, poussée, clonage, avec authentification
+//! (agent SSH, clés, jetons HTTPS) et progression.
+
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use git2::{
+    build::{CheckoutBuilder, RepoBuilder},
+    Cred, CredentialType, Direction, FetchPrune, ProxyOptions, RemoteCallbacks, Repository,
+};
+
+use crate::error::{Error, ErrorCode, Result};
+use crate::hosted::url_host;
+use crate::ops::{merge_in, rebase_in};
+use crate::repo::{self, open};
+use crate::types::{
+    CloneOptions, FetchOptions, MergeOptions, MergeOutcome, ProgressPhase, PullOptions,
+    PushOptions, RebaseOutcome,
+};
+
+/// Identifiants fournis par l'application (comptes, trousseau).
+pub trait CredentialProvider: Send + Sync {
+    /// Utilisateur et jeton HTTPS pour cette URL.
+    fn https(&self, url: &str) -> Option<(String, String)>;
+    /// Clé SSH propre au compte associé à cette URL, et sa phrase de passe.
+    fn ssh_key(&self, url: &str) -> Option<(PathBuf, Option<String>)>;
+    /// Phrase de passe connue pour une clé (clés usuelles de ~/.ssh).
+    fn ssh_passphrase(&self, key: &Path) -> Option<String>;
+}
+
+/// Aucun identifiant : agent SSH, clés sans phrase de passe et assistants de Git seulement.
+pub struct NoCredentials;
+
+impl CredentialProvider for NoCredentials {
+    fn https(&self, _: &str) -> Option<(String, String)> {
+        None
+    }
+    fn ssh_key(&self, _: &str) -> Option<(PathBuf, Option<String>)> {
+        None
+    }
+    fn ssh_passphrase(&self, _: &Path) -> Option<String> {
+        None
+    }
+}
+
+/// Avancement d'une opération réseau.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Progress {
+    pub phase: ProgressPhase,
+    pub current: usize,
+    pub total: usize,
+    pub bytes: usize,
+}
+
+pub type ProgressFn<'a> = &'a (dyn Fn(Progress) + Sync);
+
+/// État partagé par les rappels d'une opération réseau : progression (au plus un
+/// évènement toutes les 80 ms par phase) et cause précise d'un échec d'authentification,
+/// que libgit2 ne sait transmettre que sous forme de texte.
+pub(crate) struct Throttle<'a> {
+    report: ProgressFn<'a>,
+    last: RefCell<Option<(ProgressPhase, Instant)>>,
+    failure: RefCell<Option<Error>>,
+    host: RefCell<Option<String>>,
+}
+
+impl<'a> Throttle<'a> {
+    pub(crate) fn new(report: ProgressFn<'a>) -> Self {
+        Self {
+            report,
+            last: RefCell::new(None),
+            failure: RefCell::new(None),
+            host: RefCell::new(None),
+        }
+    }
+
+    /// Note la cause d'un échec et renvoie l'erreur à donner à libgit2.
+    fn fail(&self, error: Error) -> git2::Error {
+        let message = error.to_string();
+        *self.failure.borrow_mut() = Some(error);
+        git2::Error::from_str(&message)
+    }
+
+    /// Erreur à remonter : la cause notée par un rappel, sinon celle de libgit2 (avec
+    /// l'hôte pour les erreurs d'authentification et de réseau).
+    pub(crate) fn error(&self, e: git2::Error) -> Error {
+        if let Some(failure) = self.failure.borrow_mut().take() {
+            return failure;
+        }
+        let auth_scheme = e.message().to_ascii_lowercase().contains("auth scheme");
+        let mut error = Error::from(e);
+        // Erreur « système » pendant un échange réseau : sous Windows, le transport WinHTTP
+        // remonte ses échecs ainsi (« Input/output error ») ; c'est bien le réseau, ou
+        // l'identification quand il n'a pas su lire les schémas proposés par le serveur ou
+        // un proxy (« failed to parse supported auth schemes »).
+        if error.code == ErrorCode::Io {
+            error.code = if auth_scheme {
+                ErrorCode::AuthFailed
+            } else {
+                ErrorCode::Network
+            };
+        }
+        if error.subject.is_none()
+            && matches!(
+                error.code,
+                ErrorCode::AuthFailed
+                    | ErrorCode::Network
+                    | ErrorCode::Certificate
+                    | ErrorCode::TransportInterrupted
+                    | ErrorCode::Timeout
+            )
+        {
+            error.subject = self.host.borrow().clone();
+        }
+        error
+    }
+
+    pub(crate) fn emit(&self, phase: ProgressPhase, current: usize, total: usize, bytes: usize) {
+        let now = Instant::now();
+        let mut last = self.last.borrow_mut();
+        let due = match *last {
+            Some((p, t)) => p != phase || current >= total || now - t >= Duration::from_millis(80),
+            None => true,
+        };
+        if due {
+            *last = Some((phase, now));
+            (self.report)(Progress {
+                phase,
+                current,
+                total,
+                bytes,
+            });
+        }
+    }
+}
+
+fn home_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+}
+
+/// Un agent SSH semble disponible (sinon libssh2 échoue au lieu de passer à la suite).
+fn agent_available() -> bool {
+    if cfg!(windows) {
+        Path::new(r"\\.\pipe\openssh-ssh-agent").exists()
+    } else {
+        std::env::var_os("SSH_AUTH_SOCK").is_some_and(|s| !s.is_empty())
+    }
+}
+
+/// La clé privée est chiffrée par une phrase de passe.
+fn key_is_encrypted(path: &Path) -> bool {
+    match ssh_key::PrivateKey::read_openssh_file(path) {
+        Ok(key) => key.is_encrypted(),
+        // Ancien format PEM : l'en-tête le dit.
+        Err(_) => std::fs::read_to_string(path)
+            .map(|s| s.contains("ENCRYPTED"))
+            .unwrap_or(false),
+    }
+}
+
+/// Clés à essayer, dans l'ordre : celle du compte, puis les clés usuelles de ~/.ssh
+/// utilisables (sans phrase de passe, ou dont la phrase est connue).
+fn ssh_candidates(creds: &dyn CredentialProvider, url: &str) -> Vec<(PathBuf, Option<String>)> {
+    let mut out = Vec::new();
+    if let Some((key, passphrase)) = creds.ssh_key(url) {
+        out.push((key, passphrase));
+    }
+    if let Some(home) = home_dir() {
+        for name in ["id_ed25519", "id_ecdsa", "id_rsa"] {
+            let path = home.join(".ssh").join(name);
+            if !path.is_file() || out.iter().any(|(p, _)| *p == path) {
+                continue;
+            }
+            let passphrase = creds.ssh_passphrase(&path);
+            if passphrase.is_some() || !key_is_encrypted(&path) {
+                out.push((path, passphrase));
+            }
+        }
+    }
+    out
+}
+
+/// Rappels libgit2 : authentification (avec un nombre d'essais borné) et progression.
+pub(crate) fn callbacks<'a>(
+    creds: &'a dyn CredentialProvider,
+    throttle: &'a Throttle<'a>,
+) -> RemoteCallbacks<'a> {
+    let mut cb = RemoteCallbacks::new();
+    let mut ssh_step = 0usize;
+    let mut ssh_keys: Option<Vec<(PathBuf, Option<String>)>> = None;
+    let mut https_step = 0usize;
+    cb.credentials(move |url, username, allowed| {
+        let user = username.unwrap_or("git");
+        let host = url_host(url).unwrap_or_else(|| url.to_string());
+        *throttle.host.borrow_mut() = Some(host.clone());
+        if allowed.contains(CredentialType::USERNAME) {
+            return Cred::username(user);
+        }
+        if allowed.contains(CredentialType::SSH_KEY) {
+            let keys = ssh_keys.get_or_insert_with(|| ssh_candidates(creds, url));
+            let use_agent = agent_available();
+            let step = ssh_step;
+            ssh_step += 1;
+            if use_agent && step == 0 {
+                return Cred::ssh_key_from_agent(user);
+            }
+            let index = step - usize::from(use_agent);
+            if let Some((key, passphrase)) = keys.get(index) {
+                let public = key.with_extension("pub");
+                let public = public.is_file().then_some(public);
+                return Cred::ssh_key(user, public.as_deref(), key, passphrase.as_deref());
+            }
+            return Err(throttle.fail(err!(SshKey, host)));
+        }
+        if allowed.contains(CredentialType::USER_PASS_PLAINTEXT) {
+            let step = https_step;
+            https_step += 1;
+            if step == 0 {
+                if let Some((user, token)) = creds.https(url) {
+                    return Cred::userpass_plaintext(&user, &token);
+                }
+                https_step += 1;
+            }
+            if https_step <= 2 {
+                // Assistants d'identification de Git (Git Credential Manager…), s'il y en a.
+                if let Ok(config) = git2::Config::open_default() {
+                    if let Ok(cred) = Cred::credential_helper(&config, url, username) {
+                        https_step = 3;
+                        return Ok(cred);
+                    }
+                }
+            }
+            return Err(throttle.fail(err!(AuthFailed, host)));
+        }
+        if allowed.contains(CredentialType::DEFAULT) {
+            return Cred::default();
+        }
+        Err(throttle.fail(err!(AuthFailed, host)))
+    });
+    cb.transfer_progress(move |p| {
+        if p.received_objects() < p.total_objects() {
+            throttle.emit(
+                ProgressPhase::Receiving,
+                p.received_objects(),
+                p.total_objects(),
+                p.received_bytes(),
+            );
+        } else {
+            throttle.emit(
+                ProgressPhase::Resolving,
+                p.indexed_deltas(),
+                p.total_deltas(),
+                p.received_bytes(),
+            );
+        }
+        true
+    });
+    cb.pack_progress(move |_, current, total| {
+        throttle.emit(ProgressPhase::Counting, current, total, 0);
+    });
+    cb.push_transfer_progress(move |current, total, bytes| {
+        throttle.emit(ProgressPhase::Pushing, current, total, bytes);
+    });
+    cb
+}
+
+/// En-tête d'identification envoyé d'emblée pour une URL HTTPS dont un compte connaît le
+/// jeton : la requête n'attend pas le défi « 401 » du serveur pour s'identifier. Sous
+/// Windows, le transport WinHTTP de libgit2 échoue parfois à lire les schémas proposés dans
+/// ce défi, par le serveur ou un proxy d'entreprise (« failed to parse supported auth
+/// schemes : The operation identifier is not valid ») ; l'identification directe l'évite, et
+/// économise un aller-retour. Jamais pour une autre URL que celle du compte (le fournisseur
+/// ne répond que pour l'hôte du compte), jamais en clair (HTTP).
+pub(crate) fn auth_header(creds: &dyn CredentialProvider, url: &str) -> Option<String> {
+    use base64::Engine;
+    if !url.trim().to_ascii_lowercase().starts_with("https://") {
+        return None;
+    }
+    let (user, token) = creds.https(url)?;
+    let pair = base64::engine::general_purpose::STANDARD.encode(format!("{user}:{token}"));
+    Some(format!("Authorization: Basic {pair}"))
+}
+
+pub(crate) fn fetch_options<'a>(
+    creds: &'a dyn CredentialProvider,
+    throttle: &'a Throttle<'a>,
+    url: Option<&str>,
+) -> git2::FetchOptions<'a> {
+    let mut fo = git2::FetchOptions::new();
+    fo.remote_callbacks(callbacks(creds, throttle));
+    if let Some(header) = url.and_then(|u| auth_header(creds, u)) {
+        fo.custom_headers(&[&header]);
+    }
+    let mut proxy = ProxyOptions::new();
+    proxy.auto();
+    fo.proxy_options(proxy);
+    fo.download_tags(git2::AutotagOption::Auto);
+    fo
+}
+
+/* ── Remotes ──────────────────────────────────────────────────────────────── */
+
+pub fn add_remote(path: &str, name: &str, url: &str) -> Result<()> {
+    let repo = open(path)?;
+    let name = name.trim();
+    if !git2::Remote::is_valid_name(name) {
+        bail!(InvalidRefName, name);
+    }
+    repo.remote(name, url.trim())?;
+    Ok(())
+}
+
+pub fn remove_remote(path: &str, name: &str) -> Result<()> {
+    let repo = open(path)?;
+    repo.remote_delete(name)?;
+    Ok(())
+}
+
+/// Modifie un remote : nom, URL et URL d'envoi (`None` ou vide : la même que l'URL).
+pub fn update_remote(
+    path: &str,
+    name: &str,
+    new_name: &str,
+    url: &str,
+    push_url: Option<&str>,
+) -> Result<()> {
+    let repo = open(path)?;
+    repo.find_remote(name)
+        .map_err(|_| err!(RemoteNotFound, name))?;
+    let new_name = new_name.trim();
+    if new_name != name {
+        if !git2::Remote::is_valid_name(new_name) {
+            bail!(InvalidRefName, new_name);
+        }
+        if repo.find_remote(new_name).is_ok() {
+            bail!(RemoteExists, new_name);
+        }
+        // Renomme aussi les branches de suivi et la configuration des branches locales.
+        repo.remote_rename(name, new_name)?;
+    }
+    repo.remote_set_url(new_name, url.trim())?;
+    let push = push_url.map(str::trim).filter(|u| !u.is_empty());
+    let current = repo
+        .find_remote(new_name)?
+        .pushurl()
+        .ok()
+        .flatten()
+        .map(str::to_string);
+    if current.as_deref() != push {
+        match push {
+            Some(push) => repo.remote_set_pushurl(new_name, Some(push))?,
+            // Supprime `remote.<nom>.pushurl` (git2 n'accepte pas `None` sans entrée).
+            None => {
+                let mut config = repo.config()?;
+                config.remove_multivar(&format!("remote.{new_name}.pushurl"), ".*")?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/* ── Récupération et tirage ───────────────────────────────────────────────── */
+
+fn fetch_remote(
+    repo: &Repository,
+    name: &str,
+    prune: bool,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+) -> Result<()> {
+    let mut remote = repo
+        .find_remote(name)
+        .map_err(|_| err!(RemoteNotFound, name))?;
+    // Une coupure en plein transfert (« early EOF », connexion réinitialisée, délai
+    // dépassé) est souvent passagère : une seconde tentative, après une courte pause.
+    let mut attempt = 1;
+    loop {
+        let throttle = Throttle::new(progress);
+        let url = remote.url().ok().map(str::to_string);
+        let mut fo = fetch_options(creds, &throttle, url.as_deref());
+        if prune {
+            fo.prune(FetchPrune::On);
+        }
+        let error = match remote.fetch(&[] as &[&str], Some(&mut fo), Some("fetch")) {
+            Ok(()) => {
+                if attempt > 1 {
+                    log::info!("fetch « {name} » : réussi à la tentative {attempt}");
+                }
+                return Ok(());
+            }
+            Err(e) => throttle.error(e),
+        };
+        let transient = matches!(
+            error.code,
+            ErrorCode::TransportInterrupted | ErrorCode::Timeout
+        );
+        log::warn!(
+            "fetch « {name} » : tentative {attempt} en échec ({}){}",
+            error,
+            error
+                .detail
+                .as_deref()
+                .map(|d| format!(" : {d}"))
+                .unwrap_or_default()
+        );
+        if !transient || attempt >= FETCH_ATTEMPTS {
+            return Err(error);
+        }
+        attempt += 1;
+        std::thread::sleep(RETRY_DELAY);
+    }
+}
+
+/// Tentatives d'une récupération coupée en plein transfert, et pause entre les deux.
+const FETCH_ATTEMPTS: u32 = 2;
+const RETRY_DELAY: Duration = Duration::from_millis(1500);
+
+pub fn fetch(
+    path: &str,
+    options: &FetchOptions,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+) -> Result<()> {
+    let repo = open(path)?;
+    let names: Vec<String> = match &options.remote {
+        Some(name) => vec![name.clone()],
+        None => repo::strings(&repo.remotes()?),
+    };
+    for name in names {
+        fetch_remote(&repo, &name, options.prune, creds, progress)?;
+    }
+    done(progress);
+    Ok(())
+}
+
+pub(crate) fn done(progress: ProgressFn<'_>) {
+    progress(Progress {
+        phase: ProgressPhase::Done,
+        current: 1,
+        total: 1,
+        bytes: 0,
+    });
+}
+
+/// Branche courante et sa branche suivie (`refs/remotes/origin/x`) avec le remote.
+fn current_upstream(repo: &Repository) -> Result<(String, String, String)> {
+    let head = repo.head()?;
+    if !head.is_branch() {
+        bail!(DetachedHead);
+    }
+    let refname = head.name()?.to_string();
+    let branch = refname.trim_start_matches("refs/heads/").to_string();
+    let upstream = repo
+        .branch_upstream_name(&refname)
+        .ok()
+        .and_then(|b| b.as_str().ok().map(str::to_string))
+        .ok_or_else(|| err!(NoUpstream, &branch))?;
+    let remote = repo
+        .branch_upstream_remote(&refname)
+        .ok()
+        .and_then(|b| b.as_str().ok().map(str::to_string))
+        .ok_or_else(|| err!(NoUpstream, &branch))?;
+    Ok((branch, upstream, remote))
+}
+
+pub fn pull(
+    path: &str,
+    options: &PullOptions,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+) -> Result<MergeOutcome> {
+    let repo = open(path)?;
+    let (branch, upstream, upstream_remote) = current_upstream(&repo)?;
+    let remote = options.remote.clone().unwrap_or(upstream_remote);
+    fetch_remote(&repo, &remote, false, creds, progress)?;
+    done(progress);
+    let Ok(upstream_id) = repo.refname_to_id(&upstream) else {
+        bail!(UpstreamGone, upstream.trim_start_matches("refs/remotes/"));
+    };
+    // `pull.ff=only` : avance rapide, ou rien ; jamais de fusion ni de rebase.
+    if options.ff_only {
+        if let Some(head) = repo::head_commit(&repo)?.map(|c| c.id()) {
+            if head == upstream_id || repo.graph_descendant_of(head, upstream_id)? {
+                return Ok(MergeOutcome::UpToDate);
+            }
+            if !repo.graph_descendant_of(upstream_id, head)? {
+                bail!(NotFastForward, upstream.trim_start_matches("refs/remotes/"));
+            }
+        }
+    }
+    if options.rebase && !options.ff_only {
+        return Ok(match rebase_in(&repo, &upstream)? {
+            RebaseOutcome::UpToDate => MergeOutcome::UpToDate,
+            RebaseOutcome::Done => MergeOutcome::Merged,
+            RebaseOutcome::Conflicts => MergeOutcome::Conflicts,
+        });
+    }
+    let short = upstream.trim_start_matches("refs/remotes/").to_string();
+    let message = format!("Merge remote-tracking branch '{short}' into {branch}");
+    merge_in(
+        &repo,
+        &upstream,
+        &MergeOptions {
+            no_fast_forward: false,
+            message: Some(message),
+            no_verify: options.no_verify,
+        },
+    )
+}
+
+/* ── Poussée ──────────────────────────────────────────────────────────────── */
+
+/// Remote par défaut : celui de la branche suivie, sinon `origin`, sinon le seul remote.
+fn default_remote(repo: &Repository, refname: &str) -> Result<String> {
+    if let Some(name) = repo
+        .branch_upstream_remote(refname)
+        .ok()
+        .and_then(|b| b.as_str().ok().map(str::to_string))
+    {
+        return Ok(name);
+    }
+    let names = repo::strings(&repo.remotes()?);
+    if names.iter().any(|n| n == "origin") {
+        return Ok("origin".into());
+    }
+    match names.as_slice() {
+        [only] => Ok(only.clone()),
+        [] => bail!(NoRemote),
+        _ => bail!(AmbiguousRemote),
+    }
+}
+
+fn push_refspecs(
+    repo: &Repository,
+    remote_name: &str,
+    refspecs: &[String],
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+) -> Result<()> {
+    let throttle = Throttle::new(progress);
+    let mut remote = repo.find_remote(remote_name)?;
+    let rejected = RefCell::new(Vec::<String>::new());
+    let mut cb = callbacks(creds, &throttle);
+    cb.push_update_reference(|refname, status| {
+        if let Some(status) = status {
+            rejected.borrow_mut().push(format!("{refname} : {status}"));
+        }
+        Ok(())
+    });
+    let mut po = git2::PushOptions::new();
+    po.remote_callbacks(cb);
+    let push_url = remote
+        .pushurl()
+        .ok()
+        .flatten()
+        .or_else(|| remote.url().ok())
+        .map(str::to_string);
+    if let Some(header) = push_url.and_then(|u| auth_header(creds, &u)) {
+        po.custom_headers(&[&header]);
+    }
+    let mut proxy = ProxyOptions::new();
+    proxy.auto();
+    po.proxy_options(proxy);
+    let result = remote.push(refspecs, Some(&mut po));
+    drop(po);
+    result.map_err(|e| throttle.error(e))?;
+    let rejected = rejected.into_inner();
+    if !rejected.is_empty() {
+        return Err(err!(Rejected).detail(rejected.join(" ; ")));
+    }
+    Ok(())
+}
+
+/// Identifiant de `refname` sur le serveur (`None` : absente).
+fn remote_ref_id(
+    repo: &Repository,
+    remote_name: &str,
+    refname: &str,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+) -> Result<Option<git2::Oid>> {
+    let throttle = Throttle::new(progress);
+    let mut remote = repo.find_remote(remote_name)?;
+    let connection = remote
+        .connect_auth(Direction::Push, Some(callbacks(creds, &throttle)), None)
+        .map_err(|e| throttle.error(e))?;
+    let id = connection
+        .list()?
+        .iter()
+        .find(|h| h.name() == refname)
+        .map(|h| h.oid());
+    Ok(id)
+}
+
+/// Ce qu'un push enverra : branche locale, remote, branche distante et refspecs.
+pub(crate) struct PushPlan {
+    pub branch: String,
+    pub refname: String,
+    pub local: git2::Oid,
+    pub remote_name: String,
+    /// Référence visée sur le serveur (`refs/heads/x`).
+    pub target: String,
+    /// Branche de suivi locale (`refs/remotes/origin/x`).
+    pub tracking: String,
+    pub has_upstream: bool,
+    /// Tags poussés avec la branche (option `tags`).
+    pub tags: Vec<String>,
+}
+
+pub(crate) fn push_plan(repo: &Repository, options: &PushOptions) -> Result<PushPlan> {
+    let branch = match &options.branch {
+        Some(b) => b.clone(),
+        None => repo::head_info(repo)?
+            .branch
+            .filter(|_| !repo.head_detached().unwrap_or(false))
+            .ok_or_else(|| err!(DetachedHead))?,
+    };
+    let refname = format!("refs/heads/{branch}");
+    let local = repo
+        .refname_to_id(&refname)
+        .map_err(|_| err!(BranchNotFound, &branch))?;
+    let remote_name = match &options.remote {
+        Some(r) => r.clone(),
+        None => default_remote(repo, &refname)?,
+    };
+    let has_upstream = repo.branch_upstream_name(&refname).is_ok();
+    // Nom de la branche sur le serveur : celui de la branche suivie s'il est sur ce remote.
+    let target = repo
+        .branch_upstream_remote(&refname)
+        .ok()
+        .and_then(|r| r.as_str().ok().map(str::to_string))
+        .filter(|r| *r == remote_name)
+        .and_then(|_| repo.branch_upstream_merge(&refname).ok())
+        .and_then(|b| b.as_str().ok().map(str::to_string))
+        .unwrap_or_else(|| refname.clone());
+    let short_target = target.trim_start_matches("refs/heads/").to_string();
+    let tracking = format!("refs/remotes/{remote_name}/{short_target}");
+    let tags = if options.tags {
+        repo::strings(&repo.tag_names(None)?)
+    } else {
+        Vec::new()
+    };
+    Ok(PushPlan {
+        branch,
+        refname,
+        local,
+        remote_name,
+        target,
+        tracking,
+        has_upstream,
+        tags,
+    })
+}
+
+pub fn push(
+    path: &str,
+    options: &PushOptions,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+) -> Result<()> {
+    let repo = open(path)?;
+    let PushPlan {
+        branch,
+        refname,
+        local,
+        remote_name,
+        target,
+        tracking,
+        has_upstream,
+        tags,
+    } = push_plan(&repo, options)?;
+    let short_target = target.trim_start_matches("refs/heads/").to_string();
+
+    if options.force {
+        // Équivalent de --force-with-lease : le serveur doit être là où on l'a vu.
+        let expected = repo.refname_to_id(&tracking).ok();
+        let actual = remote_ref_id(&repo, &remote_name, &target, creds, progress)?;
+        if actual.is_some() && actual != expected {
+            bail!(StaleLease);
+        }
+    }
+
+    let mut refspecs = vec![format!(
+        "{}{refname}:{target}",
+        if options.force { "+" } else { "" }
+    )];
+    for tag in &tags {
+        refspecs.push(format!("refs/tags/{tag}:refs/tags/{tag}"));
+    }
+    push_refspecs(&repo, &remote_name, &refspecs, creds, progress)?;
+
+    repo.reference(&tracking, local, true, "push")?;
+    if !has_upstream {
+        let mut b = repo.find_branch(&branch, git2::BranchType::Local)?;
+        b.set_upstream(Some(&format!("{remote_name}/{short_target}")))?;
+    }
+    done(progress);
+    Ok(())
+}
+
+pub fn delete_remote_branch(
+    path: &str,
+    remote: &str,
+    branch: &str,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+) -> Result<()> {
+    let repo = open(path)?;
+    let branch = branch.strip_prefix(&format!("{remote}/")).unwrap_or(branch);
+    push_refspecs(
+        &repo,
+        remote,
+        &[format!(":refs/heads/{branch}")],
+        creds,
+        progress,
+    )?;
+    if let Ok(mut r) = repo.find_reference(&format!("refs/remotes/{remote}/{branch}")) {
+        r.delete()?;
+    }
+    Ok(())
+}
+
+/* ── Clonage ──────────────────────────────────────────────────────────────── */
+
+/// Nom de dossier déduit de l'URL (`https://…/depot.git` → `depot`).
+pub fn name_from_url(url: &str) -> String {
+    let trimmed = url.trim().trim_end_matches(['/', '\\']);
+    let last = trimmed.rsplit(['/', '\\', ':']).next().unwrap_or(trimmed);
+    let name = last.strip_suffix(".git").unwrap_or(last);
+    if name.is_empty() {
+        "depot".into()
+    } else {
+        name.to_string()
+    }
+}
+
+/// Clone dans `parent/<nom>` ; renvoie le chemin du dépôt.
+pub fn clone(
+    options: &CloneOptions,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+) -> Result<String> {
+    let name = options
+        .name
+        .clone()
+        .filter(|n| !n.trim().is_empty())
+        .unwrap_or_else(|| name_from_url(&options.url));
+    let dest = Path::new(&options.parent).join(name.trim());
+    if dest.exists() && std::fs::read_dir(&dest)?.next().is_some() {
+        bail!(DestinationExists, dest.to_string_lossy());
+    }
+    let created = !dest.exists();
+    let throttle = Throttle::new(progress);
+    let fo = fetch_options(creds, &throttle, Some(options.url.trim()));
+    let mut co = CheckoutBuilder::new();
+    co.progress(|_, current, total| {
+        throttle.emit(ProgressPhase::Checkout, current, total, 0);
+    });
+    let mut builder = RepoBuilder::new();
+    builder.fetch_options(fo).with_checkout(co);
+    if let Some(branch) = options
+        .branch
+        .as_deref()
+        .map(str::trim)
+        .filter(|b| !b.is_empty())
+    {
+        builder.branch(branch);
+    }
+    let result = builder.clone(options.url.trim(), &dest);
+    match result {
+        Ok(_) => {
+            let dest = dest.to_string_lossy().into_owned();
+            // Sous-modules : au mieux. Le dépôt est cloné même si l'un d'eux échoue (droits,
+            // réseau) ; il reste « non initialisé » et se met à jour depuis l'interface.
+            if options.submodules {
+                let _ = crate::submodule::update(&dest, None, true, true, creds, progress);
+            }
+            done(progress);
+            Ok(dest)
+        }
+        Err(e) => {
+            if created {
+                let _ = std::fs::remove_dir_all(&dest);
+            }
+            Err(throttle.error(e))
+        }
+    }
+}

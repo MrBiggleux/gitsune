@@ -1,0 +1,788 @@
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  BarChart3,
+  Check,
+  CircleHelp,
+  ScrollText,
+  FolderGit2,
+  FolderPlus,
+  GitBranch,
+  Link2,
+  Info,
+  Monitor,
+  Moon,
+  Palette,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Settings,
+  Sun,
+  Trash2,
+  X,
+  Webhook,
+  FolderOpen,
+  FolderTree,
+  UserRound,
+  KeyRound,
+} from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { useT, type MessageKey } from '../../i18n';
+import { openLogsFolder } from '../../lib/appLog';
+import { backend } from '../../lib/backend';
+import { useWorkspaces } from '../../store/workspaces';
+import { themeName } from '../../lib/themeName';
+import { THEMES, type ThemeInfo } from '../../lib/themes';
+import { useThemeKind } from '../../hooks/useTheme';
+import {
+  CODE_FONTS,
+  useSettings,
+  type CodeFont,
+  type Density,
+  type ThemeMode,
+} from '../../store/settings';
+import { repoName } from '../../store/recent';
+import { notify } from '../../store/toasts';
+import { confirm } from '../../store/ui';
+import { Modal, Segmented, Setting, Switch } from '../ui';
+import { Select } from '../Select';
+import type { DialogProps } from './Dialogs';
+import { LanguageSelect } from './LanguageSelect';
+import { FolderInput } from './SimpleDialogs';
+import { isMac, SHORTCUTS, type ShortcutName } from '../../lib/shortcuts';
+import { useHelp } from '../../store/help';
+import { useOnboarding } from '../../store/onboarding';
+import { ShortcutKeys } from '../ShortcutKeys';
+import { isWindows } from '../../lib/platform';
+import { AccountsSettings } from './AccountsDialog';
+import { GlobalHooksSettings } from './GlobalHooksSettings';
+import { SourcesSettings } from './SourcesSettings';
+import { LinksSettings } from './LinksSettings';
+import { LabelSettings } from '../RepoLabels';
+import { SpellSettings } from './SpellSettings';
+import { SpellCheck } from 'lucide-react';
+import { GlobalIdentitySettings } from './IdentityForm';
+
+type Section =
+  | 'appearance'
+  | 'spelling'
+  | 'accounts'
+  | 'ssh'
+  | 'git'
+  | 'hooks'
+  | 'sources'
+  | 'links'
+  | 'stats'
+  | 'about';
+
+/** Sections des Réglages, par groupes (séparés dans la navigation). */
+const GROUPS: { id: string; sections: { id: Section; icon: ReactNode }[] }[] = [
+  {
+    id: 'general',
+    sections: [
+      { id: 'appearance', icon: <Palette size={16} /> },
+      { id: 'spelling', icon: <SpellCheck size={16} /> },
+    ],
+  },
+  {
+    id: 'accounts',
+    sections: [
+      { id: 'accounts', icon: <UserRound size={16} /> },
+      { id: 'ssh', icon: <KeyRound size={16} /> },
+    ],
+  },
+  {
+    id: 'git',
+    sections: [
+      { id: 'git', icon: <GitBranch size={16} /> },
+      { id: 'hooks', icon: <Webhook size={16} /> },
+      { id: 'sources', icon: <FolderTree size={16} /> },
+      { id: 'links', icon: <Link2 size={16} /> },
+    ],
+  },
+  {
+    id: 'app',
+    sections: [
+      { id: 'stats', icon: <BarChart3 size={16} /> },
+      { id: 'about', icon: <Info size={16} /> },
+    ],
+  },
+];
+const SECTIONS = GROUPS.flatMap((g) => g.sections);
+
+export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'>) {
+  const t = useT();
+  const [section, setSection] = useState<Section>(() => {
+    // « Comptes » ouvert sur l'onglet SSH (anciens liens) : la section Clés SSH.
+    const wanted = dialog.section === 'accounts' && dialog.tab === 'ssh' ? 'ssh' : dialog.section;
+    return SECTIONS.some((s) => s.id === wanted) ? (wanted as Section) : 'appearance';
+  });
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={t('dialogs.settings.title')}
+      icon={<Settings size={18} />}
+      width={860}
+      className="settings-dialog"
+      resizable="settings"
+    >
+      <div className="settings-layout">
+        <nav className="settings-nav">
+          {GROUPS.map((group, gi) => (
+            <div key={group.id} className="settings-nav-group" role="group">
+              {gi > 0 && <span className="settings-nav-separator" aria-hidden />}
+              <span className="settings-nav-title">
+                {t(`dialogs.settings.groups.${group.id}` as MessageKey)}
+              </span>
+              {group.sections.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`settings-nav-item${section === s.id ? ' active' : ''}`}
+                  onClick={() => setSection(s.id)}
+                >
+                  {/* Astuce React : `layoutId` fait glisser le même élément d'un bouton à l'autre. */}
+                  {section === s.id && (
+                    <motion.span layoutId="settings-nav-pill" className="settings-nav-pill" />
+                  )}
+                  <span className="settings-nav-icon">{s.icon}</span>
+                  <span>{t(`dialogs.settings.sections.${s.id}`)}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="settings-content">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={section}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.14 }}
+            >
+              {section === 'appearance' && <Appearance />}
+              {section === 'accounts' && (
+                <AccountsSettings accountId={dialog.accountId} view="accounts" />
+              )}
+              {section === 'ssh' && <AccountsSettings view="ssh" />}
+              {section === 'git' && <GitSettings />}
+              {section === 'hooks' && <GlobalHooksSettings />}
+              {section === 'sources' && <SourcesSettings />}
+              {section === 'links' && <LinksSettings />}
+              {section === 'spelling' && <SpellSettings />}
+              {section === 'stats' && <Stats />}
+              {section === 'about' && <About />}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/* ── Apparence ───────────────────────────────────────────────────────────── */
+
+/** Accents proposés : couleurs des branches du graphe (variables du thème). */
+const ACCENTS = [
+  '--lane-1',
+  '--lane-0',
+  '--lane-3',
+  '--lane-2',
+  '--lane-6',
+  '--lane-5',
+  '--lane-4',
+];
+
+function Appearance() {
+  const t = useT();
+  const s = useSettings();
+  const kind = useThemeKind();
+  const dark = THEMES.filter((theme) => theme.kind === 'dark');
+  const light = THEMES.filter((theme) => theme.kind === 'light');
+
+  return (
+    <div className="settings-section">
+      <Setting title={t('dialogs.settings.language')} desc={t('dialogs.settings.languageDesc')}>
+        <LanguageSelect />
+      </Setting>
+      <h3>{t('dialogs.settings.theme')}</h3>
+      <Setting title={t('dialogs.settings.mode')} desc={t('dialogs.settings.modeDesc')}>
+        <Segmented<ThemeMode>
+          value={s.theme}
+          onChange={(theme) => s.set({ theme })}
+          options={[
+            {
+              value: 'system',
+              label: (
+                <>
+                  <Monitor size={13} /> {t('dialogs.settings.modeSystem')}
+                </>
+              ),
+            },
+            {
+              value: 'dark',
+              label: (
+                <>
+                  <Moon size={13} /> {t('dialogs.settings.modeDark')}
+                </>
+              ),
+            },
+            {
+              value: 'light',
+              label: (
+                <>
+                  <Sun size={13} /> {t('dialogs.settings.modeLight')}
+                </>
+              ),
+            },
+          ]}
+        />
+      </Setting>
+      <div className="theme-family">
+        <div className="theme-family-title">
+          <Moon size={13} /> {t('dialogs.settings.darkThemes')}
+          {kind === 'dark' && <span className="badge accent">{t('dialogs.settings.shown')}</span>}
+        </div>
+        <div className="theme-grid">
+          {dark.map((theme) => (
+            <ThemeCard
+              key={theme.id}
+              theme={theme}
+              selected={s.darkTheme === theme.id}
+              onSelect={() =>
+                s.set({ darkTheme: theme.id, ...(s.theme === 'light' && { theme: 'dark' }) })
+              }
+            />
+          ))}
+        </div>
+      </div>
+      <div className="theme-family">
+        <div className="theme-family-title">
+          <Sun size={13} /> {t('dialogs.settings.lightThemes')}
+          {kind === 'light' && <span className="badge accent">{t('dialogs.settings.shown')}</span>}
+        </div>
+        <div className="theme-grid">
+          {light.map((theme) => (
+            <ThemeCard
+              key={theme.id}
+              theme={theme}
+              selected={s.lightTheme === theme.id}
+              onSelect={() =>
+                s.set({ lightTheme: theme.id, ...(s.theme === 'dark' && { theme: 'light' }) })
+              }
+            />
+          ))}
+        </div>
+      </div>
+
+      <Setting title={t('dialogs.settings.accent')} desc={t('dialogs.settings.accentDesc')}>
+        <div className="accent-swatches">
+          <button
+            type="button"
+            className={`swatch theme-accent${!s.accent ? ' selected' : ''}`}
+            title={t('dialogs.settings.accentTheme')}
+            onClick={() => s.set({ accent: '' })}
+          >
+            {!s.accent && <Check size={12} />}
+          </button>
+          {ACCENTS.map((v) => {
+            const value = readVar(v);
+            return (
+              <button
+                key={v}
+                type="button"
+                className={`swatch${s.accent && s.accent === value ? ' selected' : ''}`}
+                style={{ background: `var(${v})` }}
+                title={value}
+                onClick={() => s.set({ accent: value })}
+              >
+                {s.accent && s.accent === value && <Check size={12} />}
+              </button>
+            );
+          })}
+          <label className="swatch custom" title={t('dialogs.settings.accentCustom')}>
+            <input
+              type="color"
+              value={s.accent || readVar('--accent') || '#888888'}
+              onChange={(e) => s.set({ accent: e.target.value })}
+            />
+            <Plus size={12} />
+          </label>
+          {s.accent && (
+            <button
+              type="button"
+              className="icon-btn small"
+              title={t('dialogs.settings.reset')}
+              onClick={() => s.set({ accent: '' })}
+            >
+              <RotateCcw size={13} />
+            </button>
+          )}
+        </div>
+      </Setting>
+
+      <h3>{t('dialogs.settings.display')}</h3>
+      <Setting title={t('dialogs.settings.density')} desc={t('dialogs.settings.densityDesc')}>
+        <Segmented<Density>
+          value={s.density}
+          onChange={(density) => s.set({ density })}
+          options={[
+            { value: 'compact', label: t('dialogs.settings.densityCompact') },
+            { value: 'normal', label: t('dialogs.settings.densityNormal') },
+            { value: 'comfortable', label: t('dialogs.settings.densityComfortable') },
+          ]}
+        />
+      </Setting>
+      <Setting title={t('dialogs.settings.codeFont')} desc={t('dialogs.settings.codeFontDesc')}>
+        <Select<CodeFont>
+          className="settings-select"
+          value={s.codeFont}
+          onChange={(codeFont) => s.set({ codeFont })}
+          options={[
+            { value: 'system', label: t('dialogs.settings.codeFontSystem') },
+            { value: 'jetbrains', label: 'JetBrains Mono' },
+            { value: 'fira', label: 'Fira Code' },
+          ]}
+        />
+      </Setting>
+      <Setting
+        title={t('dialogs.settings.codeSize')}
+        desc={t('dialogs.settings.codeSizeValue', { size: s.codeSize })}
+      >
+        <input
+          className="range"
+          type="range"
+          min={10}
+          max={16}
+          step={0.5}
+          value={s.codeSize}
+          onChange={(e) => s.set({ codeSize: Number(e.target.value) })}
+          style={{ fontFamily: CODE_FONTS[s.codeFont] }}
+        />
+      </Setting>
+      <Setting title={t('dialogs.settings.animations')} desc={t('dialogs.settings.animationsDesc')}>
+        <Switch on={s.animations} onChange={(animations) => s.set({ animations })} />
+      </Setting>
+      <Setting
+        title={t('dialogs.settings.relativeDates')}
+        desc={t('dialogs.settings.relativeDatesDesc')}
+      >
+        <Switch on={s.relativeDates} onChange={(relativeDates) => s.set({ relativeDates })} />
+      </Setting>
+      <Setting title={t('dialogs.settings.fileIcons')} desc={t('dialogs.settings.fileIconsDesc')}>
+        <Switch on={s.fileIcons} onChange={(fileIcons) => s.set({ fileIcons })} />
+      </Setting>
+      <Setting
+        title={t('dialogs.settings.graphIssues')}
+        desc={t('dialogs.settings.graphIssuesDesc')}
+      >
+        <Switch on={s.graphIssues} onChange={(graphIssues) => s.set({ graphIssues })} />
+      </Setting>
+      <Setting title={t('dialogs.settings.lineCounts')} desc={t('dialogs.settings.lineCountsDesc')}>
+        <Switch on={s.lineCounts} onChange={(lineCounts) => s.set({ lineCounts })} />
+      </Setting>
+      <h3>{t('labels.title')}</h3>
+      <LabelSettings />
+    </div>
+  );
+}
+
+/** Valeur calculée d'une variable CSS du thème courant. */
+const readVar = (name: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/**
+ * Carte de thème avec un aperçu réel : la miniature porte `data-palette`/`data-kind`, donc
+ * les variables du thème s'y appliquent comme sur l'application.
+ */
+function ThemeCard({
+  theme,
+  selected,
+  onSelect,
+}: {
+  theme: ThemeInfo;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const lanes = [0, 1, 2];
+  return (
+    <button
+      type="button"
+      className={`theme-card${selected ? ' selected' : ''}`}
+      onClick={onSelect}
+      aria-pressed={selected}
+    >
+      <div className="theme-preview" data-palette={theme.id} data-kind={theme.kind}>
+        <div className="tp-tabs">
+          <span className="tp-tab active" />
+          <span className="tp-tab" />
+          <span className="tp-accent" />
+        </div>
+        <div className="tp-body">
+          <div className="tp-side">
+            <span />
+            <span />
+            <span />
+          </div>
+          <svg className="tp-graph" viewBox="0 0 44 56" preserveAspectRatio="none">
+            <path d="M10 0 V56" stroke="var(--lane-0)" strokeWidth="2.4" fill="none" />
+            <path
+              d="M10 14 C10 22 22 18 22 26 V44 C22 50 10 46 10 52"
+              stroke="var(--lane-1)"
+              strokeWidth="2.4"
+              fill="none"
+            />
+            <path
+              d="M22 30 C22 36 34 32 34 40"
+              stroke="var(--lane-2)"
+              strokeWidth="2.4"
+              fill="none"
+            />
+            {lanes.map((l) => (
+              <circle
+                key={l}
+                cx={[10, 22, 34][l]}
+                cy={[8, 30, 42][l]}
+                r="3.4"
+                fill={`var(--lane-${l})`}
+              />
+            ))}
+          </svg>
+          <div className="tp-rows">
+            <span style={{ width: '82%' }} />
+            <span style={{ width: '64%' }} />
+            <span className="tp-sel" style={{ width: '74%' }} />
+            <span style={{ width: '56%' }} />
+          </div>
+        </div>
+      </div>
+      <div className="theme-card-name">
+        {themeName(theme)}
+        {selected && (
+          <motion.span
+            className="theme-check"
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 25 }}
+          >
+            <Check size={11} />
+          </motion.span>
+        )}
+      </div>
+    </button>
+  );
+}
+
+/* ── Git ─────────────────────────────────────────────────────────────────── */
+
+function GitSettings() {
+  const t = useT();
+  const s = useSettings();
+  return (
+    <div className="settings-section">
+      <h3>{t('identity.sections.identity')}</h3>
+      <GlobalIdentitySettings />
+      <h3>{t('dialogs.settings.sync')}</h3>
+      <Setting title={t('dialogs.settings.pullRebase')} desc={t('dialogs.settings.pullRebaseDesc')}>
+        <Switch on={s.pullRebase} onChange={(pullRebase) => s.set({ pullRebase })} />
+      </Setting>
+      <Setting title={t('dialogs.settings.autoFetch')} desc={t('dialogs.settings.autoFetchDesc')}>
+        <Segmented<string>
+          value={String(s.autoFetchMinutes)}
+          onChange={(v) => s.set({ autoFetchMinutes: Number(v) })}
+          options={[
+            { value: '0', label: t('dialogs.settings.never') },
+            ...[5, 10, 30].map((count) => ({
+              value: String(count),
+              label: t('dialogs.settings.minutes', { count }),
+            })),
+          ]}
+        />
+      </Setting>
+      <Setting
+        title={t('dialogs.settings.backgroundFetch')}
+        desc={t('dialogs.settings.backgroundFetchDesc')}
+      >
+        <Switch
+          label={t('dialogs.settings.backgroundFetch')}
+          on={s.backgroundFetch && s.autoFetchMinutes > 0}
+          onChange={(backgroundFetch) =>
+            s.set({
+              backgroundFetch,
+              ...(backgroundFetch && !s.autoFetchMinutes ? { autoFetchMinutes: 10 } : {}),
+            })
+          }
+        />
+      </Setting>
+      <h3>{t('dialogs.settings.graph')}</h3>
+      <Setting title={t('dialogs.settings.stashes')} desc={t('dialogs.settings.stashesDesc')}>
+        <Switch
+          on={s.showStashesInGraph}
+          onChange={(showStashesInGraph) => s.set({ showStashesInGraph })}
+        />
+      </Setting>
+      <Setting title={t('dialogs.settings.gravatar')} desc={t('dialogs.settings.gravatarDesc')}>
+        <Switch
+          label={t('dialogs.settings.gravatar')}
+          on={s.gravatar}
+          onChange={(gravatar) => s.set({ gravatar })}
+        />
+      </Setting>
+      <h3>{t('dialogs.settings.cloning')}</h3>
+      <div className="setting column">
+        <div>
+          <div>{t('dialogs.settings.cloneDir')}</div>
+          <div className="desc">{t('dialogs.settings.cloneDirDesc')}</div>
+        </div>
+        <FolderInput
+          value={s.cloneDir}
+          onChange={(cloneDir) => s.set({ cloneDir })}
+          title={t('dialogs.settings.cloneDir')}
+          placeholder={t('dialogs.settings.cloneDirAuto')}
+        />
+      </div>
+      <Setting
+        title={t('dialogs.settings.cloneFromClipboard')}
+        desc={t('dialogs.settings.cloneFromClipboardDesc')}
+      >
+        <Switch
+          label={t('dialogs.settings.cloneFromClipboard')}
+          on={s.cloneFromClipboard}
+          onChange={(cloneFromClipboard) => s.set({ cloneFromClipboard })}
+        />
+      </Setting>
+      <Setting
+        title={t('dialogs.settings.linkHandlers')}
+        desc={t('dialogs.settings.linkHandlersDesc')}
+      >
+        <Switch
+          label={t('dialogs.settings.linkHandlers')}
+          on={s.linkHandlers}
+          onChange={(linkHandlers) => s.set({ linkHandlers })}
+        />
+      </Setting>
+      <h3>{t('dialogs.settings.terminal')}</h3>
+      <div className="setting column">
+        <div>
+          <div>{t('dialogs.settings.terminalCommand')}</div>
+          <div className="desc">{t('dialogs.settings.terminalCommandDesc')}</div>
+        </div>
+        <input
+          className="input mono"
+          value={s.terminalCommand}
+          spellCheck={false}
+          onChange={(e) => s.set({ terminalCommand: e.target.value })}
+          placeholder={t(
+            isWindows
+              ? 'dialogs.settings.terminalAutoWindows'
+              : isMac
+                ? 'dialogs.settings.terminalAutoMac'
+                : 'dialogs.settings.terminalAutoLinux',
+          )}
+        />
+      </div>
+      <h3>{t('workspaces.title')}</h3>
+      <WorkspaceSettings />
+    </div>
+  );
+}
+
+/** Espaces de travail : liste, ajout, retrait (les dépôts s'affichent sur l'accueil). */
+function WorkspaceSettings() {
+  const t = useT();
+  const workspaces = useWorkspaces((s) => s.workspaces);
+  const scans = useWorkspaces((s) => s.scans);
+  return (
+    <div className="setting column">
+      <div className="desc">{t('workspaces.description')}</div>
+      <div className="ws-settings-list">
+        {workspaces.map((w) => {
+          const scan = scans[w.path];
+          return (
+            <div key={w.path} className="ws-settings-row">
+              <FolderGit2 size={15} />
+              <span className="grow ellipsis mono" title={w.path}>
+                {w.path}
+              </span>
+              <span className="faint">
+                {scan?.loading
+                  ? t('workspaces.scanning')
+                  : scan?.scan
+                    ? t('workspaces.repos', { count: scan.scan.repos.length })
+                    : ''}
+              </span>
+              <button
+                type="button"
+                className="icon-btn small"
+                title={t('workspaces.refresh')}
+                onClick={() => void useWorkspaces.getState().scan(w.path)}
+              >
+                <RefreshCw size={13} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn small"
+                title={t('workspaces.remove')}
+                onClick={() =>
+                  confirm({
+                    title: t('workspaces.removeTitle', { name: repoName(w.path) }),
+                    message: t('workspaces.removeMessage'),
+                    confirm: t('common.remove'),
+                    danger: true,
+                    onConfirm: () => useWorkspaces.getState().remove(w.path),
+                  })
+                }
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className="btn small"
+        onClick={async () => {
+          const path = await backend.pickFolder(t('workspaces.pickTitle'));
+          if (path) await useWorkspaces.getState().add(path);
+        }}
+      >
+        <FolderPlus size={14} /> {t('workspaces.add')}
+      </button>
+    </div>
+  );
+}
+
+/* ── Statistiques ────────────────────────────────────────────────────────── */
+
+function Stats() {
+  const t = useT();
+  const { myEmails, set } = useSettings();
+  const [email, setEmail] = useState('');
+  const add = (value: string) => {
+    const v = value.trim().toLowerCase();
+    if (!v || myEmails.includes(v)) return;
+    set({ myEmails: [...myEmails, v] });
+    setEmail('');
+  };
+  return (
+    <div className="settings-section">
+      <h3>{t('dialogs.settings.myEmails')}</h3>
+      <p className="muted section-desc">{t('dialogs.settings.myEmailsDesc')}</p>
+      <div className="email-list">
+        <AnimatePresence initial={false}>
+          {myEmails.map((e) => (
+            <motion.div
+              key={e}
+              className="email-chip"
+              layout
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+            >
+              <span className="mono">{e}</span>
+              <button
+                type="button"
+                className="icon-btn small"
+                aria-label={t('dialogs.settings.removeEmail', { email: e })}
+                onClick={() => set({ myEmails: myEmails.filter((x) => x !== e) })}
+              >
+                <X size={12} />
+              </button>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+      <form
+        className="input-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add(email);
+        }}
+      >
+        <input
+          className="input"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder={t('dialogs.settings.emailPlaceholder')}
+        />
+        <button type="submit" className="btn" disabled={!email.trim()}>
+          <Plus size={14} /> {t('dialogs.settings.add')}
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={async () => {
+            const identity = await backend.globalIdentity().catch(() => null);
+            if (identity?.email) add(identity.email);
+            else notify.info(t('dialogs.settings.noIdentity'));
+          }}
+        >
+          {t('dialogs.settings.myIdentity')}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+/* ── À propos ────────────────────────────────────────────────────────────── */
+
+function About() {
+  const t = useT();
+  const releaseNotes = useOnboarding((s) => s.releaseNotes);
+  return (
+    <div className="settings-section about">
+      <div className="about-head">
+        <img src="/gitsune.svg" alt="" width={64} height={64} />
+        <div>
+          <div className="about-name">Gitsune</div>
+          <div className="muted">{t('dialogs.settings.version', { version: __APP_VERSION__ })}</div>
+          <div className="faint">{t('dialogs.settings.tagline')}</div>
+        </div>
+      </div>
+      <Setting title={t('notifications.logsTitle')} desc={t('notifications.logsDesc')}>
+        <button
+          type="button"
+          className="btn"
+          disabled={backend.kind === 'demo'}
+          title={backend.kind === 'demo' ? t('notifications.logsDemo') : undefined}
+          onClick={() => void openLogsFolder()}
+        >
+          <FolderOpen size={14} /> {t('notifications.openLogs')}
+        </button>
+      </Setting>
+      <h3>{t('dialogs.settings.help')}</h3>
+      <Setting title={t('dialogs.settings.help')} desc={t('dialogs.settings.helpDesc')}>
+        <div className="about-help">
+          <button type="button" className="btn" onClick={() => useHelp.getState().show()}>
+            <CircleHelp size={14} /> {t('dialogs.settings.openHelp')}
+          </button>
+          <button type="button" className="btn" onClick={() => useHelp.getState().show('releases')}>
+            <ScrollText size={14} /> {t('dialogs.settings.releaseNotes')}
+          </button>
+        </div>
+      </Setting>
+      <Setting
+        title={t('dialogs.settings.releaseNotesOnUpdate')}
+        desc={t('dialogs.settings.releaseNotesOnUpdateDesc')}
+      >
+        <Switch
+          on={releaseNotes}
+          onChange={(on) => useOnboarding.getState().setReleaseNotes(on)}
+          label={t('dialogs.settings.releaseNotesOnUpdate')}
+        />
+      </Setting>
+      <h3>{t('dialogs.settings.shortcuts')}</h3>
+      <div className="shortcuts">
+        {(Object.keys(SHORTCUTS) as ShortcutName[]).map((name) => (
+          <div key={name} className="shortcut">
+            <span>{t(`dialogs.settings.shortcut.${name}`)}</span>
+            <ShortcutKeys name={name} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,287 @@
+# Architecture de Gitsune
+
+```
+┌─────────────────────────── Interface (src/) ───────────────────────────┐
+│ App ─ TabStrip (onglets, groupes)                                      │
+│     ├ Home (récents, stats, activité)                                  │
+│     ├ RepoView ─ Toolbar · Sidebar · CommitGraph / DiffView /          │
+│     │            ConflictView / PullRequests · DetailsPanel            │
+│     └ Dialogs (clone, comptes, réglages, flow, LFS…) · CommandPalette  │
+│ store/ (zustand) : tabs, recent, repos, accounts, settings, ui, toasts │
+│ lib/actions.ts : opérations Git + notifications + rechargement         │
+│ lib/backend : contrat `Backend` ─┬─ tauri.ts (moteur Rust)             │
+│                                  └─ demo.ts  (dépôts simulés)          │
+└──────────────────────────────────┬─────────────────────────────────────┘
+                     invoke / évènements (gitsune://progress, repo-changed)
+┌──────────────────────────────────┴─────────────────────────────────────┐
+│ src-tauri : commandes, surveillance des dossiers, comptes (JSON) et     │
+│ secrets (trousseau du système), hébergeurs (GitHub, Azure, GitLab)      │
+│ crates/gitsune-core : Git via libgit2 (git2, embarqué) — log, diff,     │
+│ index, branches, fusion, rebase, conflits, stash, remotes, Flow, LFS    │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+## Interface
+
+- **Un module par responsabilité** : les stores zustand gardent l'état (onglets persistés, dépôts
+  chargés en mémoire), les composants l'affichent. Les opérations qui modifient un dépôt passent
+  par `lib/actions.ts`, qui affiche le résultat et recharge le dépôt.
+- **Graphe** (`lib/graph.ts`, testé) : disposition en voies calculée côté interface à partir des
+  parents des commits (ordre topologique fourni par le moteur). Les voies ne glissent pas : les
+  traits restent droits et une voie libérée est réutilisée. Le rendu (`GraphCell`) dessine chaque
+  ligne en SVG ; la liste est virtualisée (`@tanstack/react-virtual`) et chargée par pages.
+- **Conflits** (`lib/conflict.ts`, testé) : découpage des marqueurs (diff3 compris) et
+  reconstruction du fichier selon les choix ; le moteur fournit aussi les versions base / nôtre /
+  leur de l'index.
+- **Mise en page adaptative** : trois colonnes sur grand écran ; sous 1080 px, les branches passent
+  en panneau superposé ; sous 820 px, les détails aussi. Barre d'outils et graphe s'adaptent par
+  requêtes de conteneur CSS.
+- **Thèmes** : variables CSS par palette (`data-palette`) et famille (`data-kind`) sur `<html>`.
+- **Rechargements** (`store/repos.ts`) : après un changement de fichier, l'historique n'est relu
+  que si les références, HEAD, les remises ou la portée du graphe ont changé ; les données
+  identiques gardent le même objet, pour que les composants ne se re-rendent pas. Les longues
+  listes (graphe, fichiers modifiés) sont virtualisées. Les rafraîchissements d'un dépôt sont
+  en série : une rafale d'événements du watcher n'en lance qu'un de plus après celui en cours.
+  À l'ouverture, l'onglet n'attend que la lecture légère du dépôt (`openRepo` sans comptes) ;
+  le graphe s'affiche avant l'état de la copie de travail, dont sont déduits les nombres de
+  fichiers modifiés.
+- **Défilement infini** (`CommitGraph.tsx`, `lib/graph.ts`) : première page courte (300
+  commits), puis des pages de 1 500 à l'approche du bas ; la disposition du graphe reprend là
+  où elle s'était arrêtée quand l'historique n'a fait que s'allonger.
+- **Comptes de lignes** : désactivés par défaut (réglage « Nombre de lignes modifiées ») ; le
+  moteur ne les calcule alors ni pour le détail d'un commit ni pour l'état.
+
+- **Aide intégrée** (`src/help/`, `components/help/`, chargée à la demande) : sujets en
+  données par langue (texte avec `code`, **gras**, liens `[…](#sujet)` et raccourcis
+  `{key:nom}` tirés de `lib/shortcuts.ts`), recherche sans accents. Ouverte par F1 (⌘⇧? sur
+  macOS), le bouton « ? » de la barre d'onglets, la palette et Réglages › À propos.
+- **Notes de version** : `CHANGELOG.md` (release-please) lu au build (`?raw`) et découpé par
+  `lib/releaseNotes.ts`. Au démarrage (`store/onboarding.ts`, clé `gitsune.onboarding`), si
+  la version installée est plus récente que `seenVersion` et que `releaseNotes` est vrai,
+  l'aide s'ouvre sur les notes en mode « nouveautés » (`useHelp().whatsNew`). `seenVersion`
+  n'est noté qu'à la fermeture : « Fermer » (ou Échap) les remontrera à la mise à jour
+  suivante, « Fermer et ne plus montrer » passe aussi `releaseNotes` à faux (réactivable dans
+  Réglages › À propos). Nouvelle installation : rien, la version est seulement notée ;
+  installation d'avant les notes (autres clés `gitsune.*`) : traitée comme une mise à jour.
+  Navigateur piloté (`navigator.webdriver`) : rien, sauf avec `?notes` dans l'adresse.
+
+## Moteur
+
+- **libgit2 embarqué** (`git2` avec `vendored-libgit2`) : aucune installation de Git n'est
+  nécessaire pour lire et modifier les dépôts, ni pour cloner, récupérer et pousser (HTTPS et SSH).
+- **Identifiants** : pour une opération réseau, le compte choisi pour le dépôt (sinon le premier
+  compte de l'hôte) fournit le jeton HTTPS ; en SSH : agent, clé du compte (phrase de passe dans le
+  trousseau), puis clés usuelles de `~/.ssh`. Les secrets ne quittent jamais le moteur.
+- **Git LFS** n'est pas géré par libgit2 : les installateurs embarquent une distribution Git
+  portable (`npm run git:bundle`, dugite-native, avec git-lfs) utilisée uniquement pour LFS ; à
+  défaut, le Git installé sur le système. libgit2 n'exécutant pas les filtres externes, un
+  fichier couvert par `filter=lfs` est indexé via `git lfs clean` (`lfs::stage_lfs`) : l'index
+  reçoit le pointeur, avec les informations du fichier réel pour qu'il ne paraisse pas modifié.
+- **Liens de clonage** : protocoles `x-github-client:`, `github-windows:`, `github-mac:`,
+  `git-client:`, `x-git:`, `git:` et `gitsune:` déclarés pour l'application
+  (`tauri-plugin-deep-link`, instance unique) ; `src-tauri/src/links.rs` garde les liens reçus
+  jusqu'à ce que l'interface les prenne, `src/lib/cloneLinks.ts` les analyse (et le texte du
+  presse-papier à l'ouverture du dialogue de clone) en n'acceptant que https, http, ssh, git
+  et la forme `utilisateur@hôte:chemin`.
+- **Caches en mémoire** (`history.rs`, `repo_stats.rs`) : l'ordre topologique de l'historique
+  (gardé tant que les références ne bougent pas : une page ne lit plus que ses commits), les
+  écarts en avance / en retard par paire de commits, et les lignes comptées par commit pour les
+  statistiques (calculées sur plusieurs fils). Un commit ne change jamais : ces résultats restent
+  justes.
+- **Ordre de l'historique hors mémoire** (`history.rs`) : quand les références ont seulement
+  avancé (commit, fetch, nouvelle branche, remise), seuls les nouveaux commits sont lus et
+  insérés dans l'ordre connu ; au moindre doute (branche reculée, commits devenus
+  inaccessibles, clone partiel), parcours complet. L'ordre est aussi écrit dans
+  `.git/gitsune/history-order` (écriture atomique, erreurs ignorées) : la première ouverture
+  après un redémarrage n'a pas à tout trier.
+- **Statut** (`diff.rs`) : les lignes +/- de chaque fichier sont gardées par versions comparées
+  (blobs côté index ; blob de l'index, taille et date côté copie de travail) ; un fichier
+  modifié il y a moins de 2 s est toujours recompté. Au-delà de 20 000 fichiers suivis, l'état
+  est calculé sur plusieurs fils, par groupes de dossiers de premier niveau (un renommage
+  indexé d'un groupe à l'autre apparaît alors comme suppression + ajout). Les fichiers non
+  suivis sont listés un à un jusqu'à 3 000 ; au-delà, leurs dossiers restent d'un bloc
+  (`directory`, comme `git status`), de même qu'un dépôt imbriqué.
+- **Surveillance des fichiers** (`src-tauri/src/watch.rs`) : sous Linux (inotify, une
+  surveillance par dossier), seuls les dossiers non ignorés par .gitignore sont surveillés,
+  complétés quand des dossiers apparaissent ou que .gitignore change ; ailleurs, surveillance
+  récursive. Partout, les changements de chemins ignorés et les simples lectures ne
+  déclenchent pas de rafraîchissement.
+- **Chargement à la demande** (`lib/lazyViews.ts`, `components/LazyViews.tsx`) : vues et
+  dialogues lourds ou rares (conflits, PR, issues, statistiques, comptes, paramètres, aide…) et
+  coloration syntaxique (Prism, `lib/highlight/lazy.ts`) sont chargés au premier besoin, puis
+  préchargés pendant les temps morts. Découpage du bundle dans `vite.config.ts` : les moteurs
+  (`demo.ts`, `tauri.ts`) et leurs dépendances restent hors du fichier commun, sinon le
+  `await import` de `lib/backend/index.ts` bloquerait le démarrage.
+- **Hébergeurs** : appels REST / GraphQL depuis Rust (reqwest) pour lister les dépôts d'un compte,
+  les pull requests, leurs relectures et leurs vérifications, ainsi que les issues et les
+  tableaux (`providers/issues.rs` : types communs et aiguillage selon l'hébergeur).
+  `github_issues.rs` : GraphQL pour la lecture et les projets v2, REST pour créer et modifier.
+  `gitlab_issues.rs` : API v4 ; un tableau GitLab est fait de listes d'étiquettes encadrées par
+  « Open » et « Closed », déplacer une carte change donc les étiquettes et l'état de l'issue.
+  `azure_issues.rs` : éléments de travail par WIQL puis lecture groupée des champs, textes HTML
+  convertis en Markdown simple, tableaux de l'équipe par défaut (un par niveau de backlog ; la
+  colonne fixe l'état associé). `bitbucket_issues.rs` : API 2.0 (filtres BBQL), sans tableaux.
+  Une portée de jeton absente (`read:project`, `api`, « Work Items (Read) », `issue:write`…)
+  donne l'erreur `missingScope`, qui nomme la portée à ajouter ; un suivi d'issues désactivé
+  donne `issuesDisabled`.
+- **Assistants IA** (`ai.rs`) : un catalogue décrit où chaque outil cherche ses fichiers
+  (instructions, skills, prompts, agents, réglages ; un emplacement en plus = une ligne de
+  `CATALOGUE`, et son miroir `lib/aiAssistants.ts` pour le moteur de démo et la création de
+  fichiers). La recherche reste bornée : chemins connus testés un à un, dossiers connus listés,
+  instructions imbriquées (`docs/AGENTS.md`…) trouvées dans l'index, puis par un parcours qui
+  respecte .gitignore et s'arrête à 6 niveaux et 10 000 éléments (`truncated`). L'état Git vient
+  de l'index et de l'arbre de HEAD déjà chargés (un `status` par fichier seulement si taille ou
+  date diffèrent) : ~11 ms sur 3 000 fichiers, ~110 ms sur 120 000 (surtout le chargement de
+  l'index par libgit2). L'accès aux fichiers (`read_repo_file`, `write_repo_file`,
+  `delete_repo_file`) est limité à la copie de travail : chemin relatif sans `..`, hors de
+  `.git`, ni absolu ni lecteur Windows, et le dossier existant le plus profond est résolu pour
+  qu'un lien symbolique ne fasse pas sortir du dépôt (`unsafePath`) ; lecture limitée à 1 Mo
+  (`fileTooLarge`) et au texte UTF-8 (`notText`). Ces briques servent au futur déploiement de
+  skills partagées.
+- **Issues citées par les commits** (`mentions.rs`) : en lisant une page d'historique, le moteur
+  relève dans le message complet `#12`, `owner/depot#12`, `GH-12`, `AB#123` et les URL d'issues
+  (`CommitSummary.issues`, avec `closes` après « Fixes », « Closes »…), sans réseau. L'interface
+  (colonne « Issues » du graphe, détail d'un commit) prend titres et états dans ce que la vue
+  Issues a déjà chargé (`store/issueTitles.ts`), puis demande les numéros inconnus visibles par
+  lots (`issue_titles` : une requête GraphQL à alias chez GitHub, `iids[]` chez GitLab,
+  `workitemsbatch` chez Azure, un filtre BBQL chez Bitbucket). Le moteur de démo porte le même
+  analyseur (`lib/issueMentions.ts`).
+
+## Paramètres d'un dépôt
+
+Stockés dans le `.git/config` du dépôt (niveau local seulement ; `repo_settings.rs`, commandes
+`repo_settings` / `set_repo_settings`, store `store/repoSettings.ts`, sections de
+`RepoSettingsSections.tsx`). Clés de Git quand elles existent, `gitsune.*` sinon :
+
+| Réglage                                 | Clés                                                                                                      | Utilisé par                                                                                                                    |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Branche principale                      | `gitsune.mainBranch`                                                                                      | `lib/mainBranch.ts` (avant Git Flow et develop, main, master, trunk) : bandeau « branche suivie disparue », état « fusionnée » |
+| Branches protégées                      | `gitsune.protected` (plusieurs valeurs)                                                                   | cadenas (barre latérale, zone de commit), confirmation avant suppression ou poussée forcée (`actions.ts`)                      |
+| Stratégie de pull                       | `pull.rebase`, `pull.ff=only`                                                                             | `git.pull` (sinon le réglage global) ; en avance rapide seulement, erreur `notFastForward`                                     |
+| Élagage                                 | `fetch.prune`                                                                                             | fetch manuel et automatique (sinon la configuration globale, sinon activé)                                                     |
+| Récupération automatique                | `gitsune.autoFetch` (minutes, `off`)                                                                      | onglet actif (`RepoView`) et onglets d'arrière-plan (`tabStatus.ts`)                                                           |
+| Signature                               | `commit.gpgsign`, `gpg.format`, `user.signingkey`, `gpg.program` / `gpg.ssh.program` / `gpg.x509.program` | moteur (`signing.rs`)                                                                                                          |
+| Langues du correcteur                   | `gitsune.spellLanguages`                                                                                  | zone de commit (sinon les langues des réglages)                                                                                |
+| Convention                              | `gitsune.convention`, `gitsune.conventionTypes`, `gitsune.conventionScopes`, `gitsune.blockNonConforming` | zone de commit (`lib/commitConvention.ts`, `CommitConvention.tsx`)                                                             |
+| Longueur du résumé, modèle              | `gitsune.maxSummary`, `commit.template`                                                                   | compteur ; message prérempli (lignes `#` en indication)                                                                        |
+| Branches masquées, portée à l'ouverture | `gitsune.hidden` (plusieurs valeurs), `gitsune.defaultScope`                                              | barre latérale, étiquettes et historique du graphe                                                                             |
+
+- **Motifs** (`lib/branchPatterns.ts`, miroir de `repo_settings::glob_match`) : `*` couvre
+  n'importe quels caractères, `/` compris, `?` un seul ; un motif vise le nom court d'une
+  branche locale ou distante, avec ou sans le remote ; jamais les tags ni `origin/HEAD`.
+- **Branches masquées** : l'interface transmet les motifs dans `LogOptions.hidden` (rien quand
+  la bascule de la barre latérale les montre) ; le moteur retire leurs références des sommets
+  parcourus. Les motifs font partie de l'instantané de `history.rs` (cache en mémoire et
+  fichier `history-order`, format v2) : changer de motifs ou basculer met à jour l'ordre par
+  morceaux, sans relire tout l'historique. HEAD reste toujours parcourue.
+- **Signature** (`signing.rs`) : comme Git, le commit est écrit dans un tampon
+  (`commit_create_buffer`), signé (`gpg --status-fd=2 -bsau <clé>` sur l'entrée standard, ligne
+  `SIG_CREATED` exigée ; `ssh-keygen -Y sign -n git -f <clé> <fichier>`, signature dans
+  `<fichier>.sig`, forme attendue aussi par les remplaçants comme `op-ssh-sign` ; clé SSH donnée
+  en clair : fichier temporaire et `-U`), enregistré (`commit_signed`), puis la branche (ou HEAD
+  détachée) avancée avec son reflog. Sans `commit.gpgsign`, `repo.commit` comme avant. Concerne
+  commit, amend, commit de fusion, cherry-pick, revert et leur suite après conflits (pas les
+  remises, ni les étapes de rebase qui passent par libgit2). Les phrases de passe restent chez
+  gpg-agent ou l'agent SSH. Échec : erreur `signingFailed` (programme en sujet, sortie d'erreur
+  en détail). `signing_keys` liste `gpg --list-secret-keys --with-colons` et les clés de
+  `~/.ssh` ; `test_signing` signe un court texte. `CommitDetail.signed` : en-tête `gpgsig`
+  présent (non vérifié).
+
+## Sources partagées (hooks et skills d'équipe)
+
+`gitsune-core/src/sources.rs` (sans Tauri : l'application lui passe ses dossiers) gère des
+sources : un dépôt Git ou un dossier (chemins Windows et UNC compris) qui fournit `hooks/`,
+`skills/<nom>/SKILL.md`, `instructions/<nom>.md` (en-tête facultatif : `title`, `description`,
+`applyTo`) et un `gitsune-pack.json` facultatif.
+
+- **Copie locale** dans `<données de l'application>/sources/<id>` : un clone extrait sur la
+  version visée (HEAD détachée) pour Git — canal « stable » : plus grand tag `vX.Y.Z` (sans
+  pré-version), canal « continu » : `origin/<branche>` — ou une copie pour un dossier, refaite
+  à côté puis échangée par renommage (`<id>.prev` garde la précédente). Un partage hors ligne
+  (`sourceUnavailable`) laisse la dernière copie en service. Le chemin ne change jamais : les
+  hooks globaux et les liens de skills suivent les mises à jour sans copie.
+- **Vérification** au démarrage (15 s après, sans bloquer l'interface), à l'intervalle choisi
+  (6 h par défaut) et à la demande ; une seule opération à la fois (verrou du magasin). Git :
+  fetch des branches et tags (avec l'identification HTTPS directe et les comptes), version
+  visée, journal des commits entre les deux (50 au plus). Politique « automatique » : appliquée
+  aussitôt ; « proposer » (par défaut dès que la source fournit des hooks, du code exécuté) :
+  signalée dans le centre de notifications, appliquée par « Mettre à jour ». « Revenir » extrait
+  la version précédente (Git) ou rééchange les dossiers. Les hooks récupérés sont rendus
+  exécutables (Unix).
+- **Hooks globaux** : `GlobalHooks.source` ; le dossier global pointe vers `<copie>/hooks`.
+- **Skills** : déployées dans `~/.claude/skills/<dossier>` et `~/.copilot/skills/<dossier>`
+  (assistants choisis par source, skills exclues une à une) par lien symbolique (Unix), jonction
+  `mklink /J` (Windows : ni droits d'administrateur ni mode développeur) ou, à défaut, copie.
+  Chaque déploiement est noté dans `sources-manifest.json` (chemin, mode, empreintes FNV-1a du
+  contenu pour les copies). Gitsune ne touche jamais un dossier absent du manifeste (conflit
+  « étranger ») ; une copie modifiée sur place n'est plus mise à jour (« Garder le mien » /
+  « Remplacer ») ; « Retirer » n'enlève que ce qu'il a créé (un lien est retiré sans toucher à
+  sa cible).
+- **Configuration** : `sources.json` (dossier de configuration, aucun secret) ; le journal note
+  ajouts, vérifications, mises à jour et déploiements, URL sans identifiants.
+
+### Éléments déployés dans un dépôt
+
+`gitsune-core/src/repo_sources.rs` déploie des éléments d'une source dans un dépôt, depuis la
+page « Assistants IA » de ses paramètres :
+
+- **Destinations** : skill dans `.claude/skills/<nom>` ou `.github/skills/<nom>` ; hooks ;
+  instructions en **bloc géré** dans `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md` ou
+  `.github/copilot-instructions.md`, ou en fichier Copilot entier
+  `.github/instructions/<source>-<nom>.instructions.md` (en-tête `applyTo`, `**` par défaut).
+- **Modes** : « local » (pour soi : lien, jonction ou copie, ajouté à `.git/info/exclude` ;
+  hooks : `core.hooksPath` vers la copie de la source, refusé si un autre réglage existe) ou
+  « partagé » (vrais fichiers, à commiter, jamais de lien ; hooks copiés dans `.githooks`).
+  Les blocs de `AGENTS.md`, `CLAUDE.md` et des instructions Copilot sont toujours partagés,
+  celui de `CLAUDE.local.md` toujours local. Noms vérifiés (`safe_skill_dir`), accès aux
+  fichiers par `safe_path` ; un chemin déjà présent et inconnu du manifeste n'est jamais
+  écrasé (`foreignPath`).
+- **Manifeste** `.git/gitsune/deployed.json` (jamais commité) : source, élément, destination,
+  mode, chemin, version déployée (et son libellé), empreinte FNV-1a de chaque fichier écrit —
+  pour un bloc, une seule entrée : sa clé et l'empreinte de son contenu —, version ignorée.
+- **Blocs gérés** :
+
+  ```text
+  <!-- gitsune:begin equipe/conventions@v1.4.0 -->
+  …contenu de instructions/conventions.md (sans son en-tête)…
+  <!-- gitsune:end equipe/conventions -->
+  ```
+
+  Ajouté en fin de fichier (après une ligne vide) ; une mise à jour ne remplace que le bloc,
+  fins de ligne (CRLF) conservées ; le retrait n'enlève que le bloc. Des balises mal formées
+  (début sans fin, fin inattendue) sont une erreur (`managedBlock`), jamais réparées. La même
+  lecture existe côté interface (`src/lib/managedBlocks.ts`) : badge « bloc géré » et alerte de
+  l'éditeur quand on modifie l'intérieur d'un bloc.
+
+- **Après une mise à jour de source** (`refresh_repos`, appelé par l'interface pour les onglets
+  et dépôts récents, 50 au plus, sous le verrou du magasin) : liens et hooks locaux suivent
+  seuls ; copies locales inchangées rafraîchies ; un élément modifié depuis son déploiement
+  (empreinte différente) n'est jamais écrasé et devient un **conflit** (« Garder le mien » note
+  le contenu actuel comme référence, « Prendre la nouvelle version » réécrit, « Voir le diff »).
+  Les fichiers partagés ne sont **jamais** modifiés sans accord : le bandeau du dépôt propose
+  « Voir », « Appliquer » (au besoin sur une nouvelle branche
+  `chore/gitsune-sources-<version>`), « Plus tard » (pour la session) et « Ignorer cette
+  version » (noté dans le manifeste) ; les fichiers écrits attendent ensuite un commit.
+
+## Journal de l'application et centre de notifications
+
+- **Fichiers** : `gitsune.log` dans le dossier des journaux du système (macOS
+  `~/Library/Logs/<identifiant>`, Windows `%LOCALAPPDATA%\<identifiant>\logs`, Linux
+  `~/.local/share/<identifiant>/logs`), via `tauri-plugin-log` : 1 Mo par fichier, les 5 plus
+  récents gardés, heure locale. Modules de Gitsune au niveau « info », dépendances à partir de
+  « warn » (`src-tauri/src/applog.rs`).
+- **Contenu** : chaque commande en échec (le point d'entrée unique `call` de
+  `src/lib/backend/tauri.ts` la note avec le dépôt et la durée), le résumé des opérations Git
+  (fetch, pull, push, commit, checkout…), les erreurs non rattrapées de l'interface, les
+  échecs des récupérations automatiques, les erreurs du watcher, les paniques. Commande
+  `log_frontend` limitée à 60 entrées par minute.
+- **Secrets** : tout texte passe par `applog::sanitize` avant d'être écrit (identifiants dans
+  les URL, en-têtes `Authorization`, `Bearer`, jetons GitHub / GitLab / Bitbucket).
+- **Récupérations** : une coupure en plein transfert (« early EOF », connexion
+  réinitialisée, délai) donne le code `transportInterrupted` et une seconde tentative
+  automatique après 1,5 s (`remote::fetch_remote`, donc aussi le fetch d'un pull). L'échec
+  d'un pull indique l'étape en cause : récupération, fusion / rebase ou hook.
+- **Notifications** : `notify.*` et les opérations avec progression (`src/store/toasts.ts`)
+  alimentent aussi l'historique (`src/store/notifications.ts`, 300 entrées, persistant), avec
+  le dépôt concerné ; `notify.flash` sert aux retours sans intérêt pour l'historique
+  (« Copié »). La cloche de la barre d'onglets (`NotificationCenter.tsx`) le relit.

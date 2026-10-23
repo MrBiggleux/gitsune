@@ -1,0 +1,244 @@
+//! Application de bureau Gitsune : fenêtre, plugins, état et commandes Tauri.
+//! Le moteur Git est dans `crates/gitsune-core` ; ce crate ajoute les comptes, le
+//! trousseau, les hébergeurs (API) et la surveillance des dépôts.
+
+mod accounts;
+mod applog;
+mod commands;
+mod credentials;
+mod global_hooks;
+mod links;
+mod providers;
+mod secrets;
+mod ssh_keys;
+mod terminal;
+mod watch;
+
+use std::sync::Arc;
+
+use gitsune_core::sources::{SourcesDirs, SourcesStore};
+use gitsune_core::GitRuntime;
+use tauri::Manager;
+
+use accounts::AccountStore;
+use commands::AppState;
+use global_hooks::GlobalHooksStore;
+use secrets::KeyringStore;
+use watch::Watchers;
+
+pub fn run() {
+    applog::install_panic_hook();
+    tauri::Builder::default()
+        // En premier : un second lancement (lien ouvert alors que Gitsune tourne) est
+        // renvoyé à cette instance, qui reçoit le lien par le plugin deep-link.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            links::show_main(app);
+        }))
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(applog::plugin())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            log::info!("Gitsune {} démarré", app.package_info().version);
+            // Liens de clonage : celui du lancement, puis ceux reçus ensuite.
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                app.manage(links::PendingLinks::default());
+                let handle = app.handle().clone();
+                app.deep_link().on_open_url(move |event| {
+                    links::push(&handle, event.urls().iter().map(|u| u.to_string()));
+                });
+                if let Ok(Some(urls)) = app.deep_link().get_current() {
+                    links::push(app.handle(), urls.iter().map(|u| u.to_string()));
+                }
+            }
+            app.manage(applog::FrontLimiter::default());
+            let config = app.path().app_config_dir()?;
+            let accounts =
+                AccountStore::load(config.join("accounts.json"), Arc::new(KeyringStore::new()));
+            // Git et Git LFS embarqués (facultatifs, voir scripts/git-bundle.mjs).
+            let bundled = app.path().resource_dir().ok().map(|d| d.join("git"));
+            let global_hooks = GlobalHooksStore::load(config.join("global-hooks.json"));
+            app.manage(ssh_keys::ImportedKeys::new(config.join("ssh-keys.json")));
+            // Sources partagées : configuration à côté des autres réglages, copies locales
+            // dans les données de l'application, skills déployées chez l'utilisateur.
+            let home = app.path().home_dir()?;
+            let sources = SourcesStore::load(SourcesDirs {
+                config: config.clone(),
+                cache: app.path().app_data_dir()?.join("sources"),
+                claude_skills: home.join(".claude").join("skills"),
+                copilot_skills: home.join(".copilot").join("skills"),
+                prefer_copy: false,
+            });
+            app.manage(AppState {
+                accounts: Arc::new(accounts),
+                global_hooks,
+                sources: Arc::new(sources),
+                runtime: GitRuntime::new(bundled),
+                http: providers::client(),
+                watchers: Watchers::default(),
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::default_clone_dir,
+            links::take_links,
+            links::set_link_handlers,
+            links::read_clipboard,
+            links::write_clipboard,
+            commands::import_ssh_key,
+            commands::forget_ssh_key,
+            commands::open_terminal,
+            commands::log_frontend,
+            commands::log_dir,
+            commands::open_repo,
+            commands::init_repo,
+            commands::trust_repository,
+            commands::refs,
+            commands::log,
+            commands::commit_detail,
+            commands::diff,
+            commands::status,
+            commands::watch,
+            commands::unwatch,
+            commands::stage,
+            commands::unstage,
+            commands::discard,
+            commands::stage_hunk,
+            commands::discard_hunk,
+            commands::commit,
+            commands::hooks_info,
+            commands::link_hooks,
+            commands::copy_hooks,
+            commands::unset_hooks_path,
+            commands::remove_hook,
+            commands::set_hook_enabled,
+            commands::global_hooks_info,
+            commands::set_global_hooks_dir,
+            commands::default_global_hooks_dir,
+            commands::set_global_hook_enabled,
+            commands::set_use_global_hooks,
+            commands::sources_info,
+            commands::add_source,
+            commands::set_source_options,
+            commands::remove_source,
+            commands::check_sources,
+            commands::update_source,
+            commands::rollback_source,
+            commands::resolve_source_skill,
+            commands::set_sources_check_hours,
+            commands::use_source_hooks,
+            commands::global_skills,
+            commands::repo_sources,
+            commands::deploy_to_repo,
+            commands::update_repo_deployments,
+            commands::resolve_repo_deployment,
+            commands::ignore_repo_source_version,
+            commands::remove_repo_deployment,
+            commands::repo_deployment_conflict,
+            commands::refresh_repos_sources,
+            commands::head_message,
+            commands::checkout,
+            commands::checkout_commit,
+            commands::create_branch,
+            commands::delete_branch,
+            commands::rename_branch,
+            commands::set_upstream,
+            commands::merge_states,
+            commands::merge,
+            commands::rebase,
+            commands::cherry_pick,
+            commands::revert,
+            commands::reset,
+            commands::create_tag,
+            commands::delete_tag,
+            commands::continue_operation,
+            commands::abort_operation,
+            commands::skip_rebase_step,
+            commands::conflicts,
+            commands::resolve_conflict,
+            commands::resolve_with,
+            commands::stashes,
+            commands::stash_save,
+            commands::stash_apply,
+            commands::stash_drop,
+            commands::add_remote,
+            commands::remove_remote,
+            commands::update_remote,
+            commands::ai_files,
+            commands::read_repo_file,
+            commands::write_repo_file,
+            commands::delete_repo_file,
+            commands::read_ignore,
+            commands::write_ignore,
+            commands::append_ignore,
+            commands::ignore_preview,
+            commands::read_attributes,
+            commands::write_attributes,
+            commands::attributes_preview,
+            commands::renormalize,
+            commands::untrack,
+            commands::fetch,
+            commands::pull,
+            commands::push,
+            commands::delete_remote_branch,
+            commands::clone,
+            commands::submodules,
+            commands::submodule_update,
+            commands::submodule_add,
+            commands::submodule_remove,
+            commands::submodule_sync,
+            commands::flow_config,
+            commands::flow_init,
+            commands::flow_disable,
+            commands::flow_start,
+            commands::flow_finish,
+            commands::lfs_info,
+            commands::lfs_status,
+            commands::lfs_install,
+            commands::lfs_prune,
+            commands::lfs_convert,
+            commands::lfs_track,
+            commands::lfs_untrack,
+            commands::lfs_pull,
+            commands::accounts,
+            commands::save_account,
+            commands::delete_account,
+            commands::set_default_account,
+            commands::check_account,
+            commands::check_account_input,
+            commands::remote_repos,
+            commands::pull_requests,
+            commands::issues,
+            commands::issue_detail,
+            commands::issue_meta,
+            commands::issue_titles,
+            commands::create_issue,
+            commands::update_issue,
+            commands::comment_issue,
+            commands::projects,
+            commands::project_board,
+            commands::move_project_item,
+            commands::add_to_project,
+            commands::ssh_keys,
+            commands::generate_ssh_key,
+            commands::upload_ssh_key,
+            commands::summaries,
+            commands::activity,
+            commands::repo_stats,
+            commands::branch_stats,
+            commands::global_identity,
+            commands::set_global_identity,
+            commands::repo_identity,
+            commands::set_repo_identity,
+            commands::repo_settings,
+            commands::set_repo_settings,
+            commands::signing_keys,
+            commands::test_signing,
+            commands::scan_workspace,
+            commands::avatars,
+            commands::file_blob,
+        ])
+        .run(tauri::generate_context!())
+        .expect("erreur au lancement de Gitsune");
+}

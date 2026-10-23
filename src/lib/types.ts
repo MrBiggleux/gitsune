@@ -1,0 +1,1382 @@
+/*
+ * Types échangés entre l'interface et le moteur Rust (`crates/gitsune-core`,
+ * `src-tauri`). Côté Rust, les mêmes structures sont sérialisées en camelCase : garder les
+ * deux côtés alignés.
+ */
+
+/** Erreur structurée du moteur : `code` traduit côté interface (i18n, namespace `errors`). */
+export interface AppError {
+  code: string;
+  subject?: string;
+  detail?: string;
+}
+
+/** Horodatages : secondes Unix. */
+export type UnixTime = number;
+
+export interface Signature {
+  name: string;
+  email: string;
+  time: UnixTime;
+}
+
+/** Opération en cours dans le dépôt (fichiers de `.git` : MERGE_HEAD, rebase-merge…). */
+export type RepoState =
+  'clean' | 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'bisect' | 'apply-mailbox';
+
+export interface HeadInfo {
+  /** Branche courante (nom court) ; `null` si HEAD est détachée. */
+  branch: string | null;
+  /** Commit pointé (`null` : dépôt vide). */
+  commit: string | null;
+  detached: boolean;
+  /** Dépôt sans commit : la branche existe dans HEAD mais pas encore dans les refs. */
+  unborn: boolean;
+  /** Branche suivie (`origin/main`). */
+  upstream: string | null;
+  /** Branche suivie configurée mais supprimée sur le serveur. */
+  upstreamGone?: boolean;
+  ahead: number;
+  behind: number;
+}
+
+export interface RemoteInfo {
+  name: string;
+  url: string;
+  /** URL d'envoi propre au remote (`remote.<nom>.pushurl`), sinon la même que `url`. */
+  pushUrl: string | null;
+  /** Dépôt hébergé reconnu d'après l'URL (GitHub, Azure DevOps, GitLab…). */
+  hosted: HostedRepo | null;
+}
+
+export interface RepoInfo {
+  path: string;
+  name: string;
+  head: HeadInfo;
+  state: RepoState;
+  remotes: RemoteInfo[];
+  /** Nombre de fichiers modifiés (indexés ou non), pour les badges. */
+  changes: number;
+  conflicts: number;
+}
+
+export type RefKind = 'local' | 'remote' | 'tag';
+
+/** Façon dont une branche a été fusionnée dans une autre (voir crates/gitsune-core/src/merged.rs). */
+export type MergeStatus = 'merged' | 'squashed' | 'rebased' | 'not-merged';
+
+export interface MergeState {
+  status: MergeStatus;
+  /** Commits de la branche dont les modifications sont introuvables (non fusionnée). */
+  unmergedCommits: number;
+  /** Commit de la branche principale qui apporte le squash, s'il est identifié. */
+  matchingCommit: string | null;
+}
+
+export interface BranchMergeState {
+  branch: string;
+  state: MergeState;
+}
+
+export interface RefInfo {
+  /** Nom complet (`refs/heads/main`). */
+  name: string;
+  /** Nom court (`main`, `origin/main`, `v1.0`). */
+  shorthand: string;
+  kind: RefKind;
+  /** Commit visé (tags annotés : le commit, pas l'objet tag). */
+  target: string;
+  isHead: boolean;
+  /** Branches locales : branche suivie et écart avec elle. */
+  upstream: string | null;
+  /** Branche suivie configurée mais supprimée sur le serveur (élaguée au fetch). */
+  upstreamGone?: boolean;
+  ahead: number;
+  behind: number;
+  /** Date : tags annotés, date du tag ; sinon, date du commit visé. */
+  time: UnixTime | null;
+}
+
+export interface CommitSummary {
+  id: string;
+  parents: string[];
+  author: Signature;
+  committer: Signature;
+  /** Première ligne du message. */
+  summary: string;
+  /** Issues citées dans le message complet (titre et corps). */
+  issues: IssueMention[];
+}
+
+/** Forme d'une mention : `#12` (ou URL d'issue), `GH-12`, `AB#123` (Azure Boards). */
+export type IssueMentionKind = 'hash' | 'github' | 'azure';
+
+export interface IssueMention {
+  number: number;
+  /** `owner/depot` quand la mention vise un autre dépôt (forme qualifiée ou URL). */
+  repo: string | null;
+  kind: IssueMentionKind;
+  /** Précédée d'un mot-clé de fermeture (`Fixes`, `Closes`, `Resolves`…). */
+  closes: boolean;
+}
+
+export interface CommitPage {
+  commits: CommitSummary[];
+  hasMore: boolean;
+}
+
+export interface LogOptions {
+  skip: number;
+  limit: number;
+  /** Inclure les remises (stash) dans le graphe. */
+  includeStashes?: boolean;
+  /**
+   * Historique d'une seule branche (`refs/heads/x`, `refs/remotes/origin/x`…) : ses
+   * commits et leurs ancêtres ; les remises faites ailleurs sont écartées.
+   */
+  branch?: string | null;
+  /**
+   * Motifs des branches masquées (paramètres du dépôt) : leurs commits ne sont pas
+   * parcourus (`*` : tout, `/` compris ; `?` : un caractère). Absent : toutes les branches.
+   */
+  hidden?: string[];
+}
+
+export type ChangeStatus =
+  | 'added'
+  | 'modified'
+  | 'deleted'
+  | 'renamed'
+  | 'copied'
+  | 'typechange'
+  | 'untracked'
+  | 'conflicted';
+
+export interface FileChange {
+  path: string;
+  oldPath: string | null;
+  status: ChangeStatus;
+  additions: number;
+  deletions: number;
+  binary: boolean;
+  /**
+   * Dossier non suivi montré d'un bloc (trop de fichiers pour les lister un à un, comme
+   * `git status`) : `path` est le dossier. L'indexer ou l'abandonner vaut pour son contenu.
+   */
+  directory?: boolean;
+}
+
+export interface CommitDetail extends CommitSummary {
+  message: string;
+  files: FileChange[];
+  additions: number;
+  deletions: number;
+  /** Commit signé (OpenPGP, SSH ou X.509), sans vérification de la signature. */
+  signed?: boolean;
+}
+
+export interface WorkingStatus {
+  staged: FileChange[];
+  unstaged: FileChange[];
+  conflicted: FileChange[];
+}
+
+export type DiffLineKind = 'context' | 'add' | 'del' | 'meta';
+
+export interface DiffLine {
+  kind: DiffLineKind;
+  oldNo: number | null;
+  newNo: number | null;
+  text: string;
+}
+
+export interface Hunk {
+  header: string;
+  oldStart: number;
+  oldLines: number;
+  newStart: number;
+  newLines: number;
+  lines: DiffLine[];
+}
+
+export interface FileDiff {
+  path: string;
+  oldPath: string | null;
+  status: ChangeStatus;
+  binary: boolean;
+  /** Fichier trop gros pour être affiché. */
+  tooLarge: boolean;
+  hunks: Hunk[];
+}
+
+/** Présentation d'un diff (les blocs dépendent de ces options : indexation comprise). */
+export interface DiffOptions {
+  /** Lignes de contexte autour des modifications (très grand : fichier entier). */
+  contextLines: number;
+  ignoreWhitespace: boolean;
+}
+
+/** Contexte « fichier entier ». */
+export const WHOLE_FILE_CONTEXT = 100_000;
+export const DEFAULT_DIFF_OPTIONS: DiffOptions = { contextLines: 3, ignoreWhitespace: false };
+
+/** Ce que l'on compare. */
+export type DiffTarget =
+  { kind: 'commit'; id: string; path: string } | { kind: 'workdir'; path: string; staged: boolean };
+
+export interface StashInfo {
+  index: number;
+  id: string;
+  message: string;
+  time: UnixTime;
+}
+
+export type MergeOutcome = 'up-to-date' | 'fast-forward' | 'merged' | 'conflicts';
+export type RebaseOutcome = 'up-to-date' | 'done' | 'conflicts';
+
+export interface MergeOptions {
+  /** Toujours créer un commit de fusion (`--no-ff`). */
+  noFastForward: boolean;
+  /** Message du commit de fusion (défaut : « Merge branch 'x' »). */
+  message?: string;
+  /** Comme `--no-verify` : `pre-merge-commit` et `commit-msg` sont sautés. */
+  noVerify?: boolean;
+}
+
+export type ResetMode = 'soft' | 'mixed' | 'hard';
+
+export interface PullOptions {
+  remote?: string;
+  /** Rebaser plutôt que fusionner. */
+  rebase: boolean;
+  /** Avance rapide seulement (`pull.ff=only`) : erreur `notFastForward` sinon. */
+  ffOnly?: boolean;
+  accountId?: string;
+  /** Comme `--no-verify` : hooks de fusion ou `pre-rebase` sautés. */
+  noVerify?: boolean;
+}
+
+export interface PushOptions {
+  remote?: string;
+  /** Branche locale à pousser (défaut : la branche courante). */
+  branch?: string;
+  /** Forcer (avec vérification de l'état distant connu, comme `--force-with-lease`). */
+  force: boolean;
+  /** Pousser aussi les tags. */
+  tags: boolean;
+  accountId?: string;
+  /** Comme `git push --no-verify` : le hook `pre-push` ne s'exécute pas. */
+  noVerify?: boolean;
+}
+
+export interface FetchOptions {
+  /** Défaut : tous les remotes. */
+  remote?: string;
+  prune: boolean;
+  accountId?: string;
+}
+
+export interface CloneOptions {
+  url: string;
+  /** Dossier parent ; le dépôt est cloné dans `parent/<nom>`. */
+  parent: string;
+  /** Nom du dossier (défaut : déduit de l'URL). */
+  name?: string;
+  accountId?: string;
+  /** Initialiser et récupérer aussi les sous-modules (récursivement). */
+  submodules?: boolean;
+  /** Branche à extraire après le clonage (défaut : celle du remote). */
+  branch?: string;
+}
+
+/** État d'un sous-module dans la copie de travail. */
+export type SubmoduleStatus = 'uninitialized' | 'up-to-date' | 'modified' | 'dirty' | 'missing';
+
+export interface SubmoduleInfo {
+  name: string;
+  /** Chemin relatif au dépôt principal (séparateur « / »). */
+  path: string;
+  url: string | null;
+  branch: string | null;
+  /** Commit enregistré dans HEAD du dépôt principal. */
+  headId: string | null;
+  /** Commit enregistré dans l'index du dépôt principal. */
+  indexId: string | null;
+  /** Commit extrait dans le sous-module. */
+  workdirId: string | null;
+  status: SubmoduleStatus;
+}
+
+/** Progression d'une opération réseau (évènement `gitsune://progress`). */
+/** Niveau d'une entrée du journal de l'application (fichiers, côté moteur). */
+export type LogLevel = 'error' | 'warn' | 'info';
+
+export interface ProgressEvent {
+  opId: string;
+  phase: 'counting' | 'receiving' | 'resolving' | 'checkout' | 'pushing' | 'done';
+  current: number;
+  total: number;
+  bytes: number;
+}
+
+/** Fichier en conflit : les trois versions et le contenu actuel (avec marqueurs). */
+export interface ConflictFile {
+  path: string;
+  base: string | null;
+  ours: string | null;
+  theirs: string | null;
+  current: string;
+  binary: boolean;
+  /** Libellés des deux côtés (« HEAD » / « feature/x »), pour l'interface. */
+  oursLabel: string;
+  theirsLabel: string;
+}
+
+export type FlowKind = 'feature' | 'release' | 'hotfix' | 'bugfix' | 'support';
+
+/** Git Flow, compatible avec `git flow` (AVH) : mêmes clés de configuration. */
+export interface FlowConfig {
+  enabled: boolean;
+  master: string;
+  develop: string;
+  prefixes: Record<FlowKind, string>;
+  versionTag: string;
+  /** Garder les branches terminées (`gitflow.<type>.finish.keep`). */
+  keepBranches: boolean;
+  /** Taguer les releases et hotfixes terminés (inverse de `gitflow.<type>.finish.notag`). */
+  tag: boolean;
+}
+
+export interface FlowFinishOptions {
+  /** Message du tag (release, hotfix) ; vide : pas de tag. */
+  tagMessage?: string;
+  keepBranch: boolean;
+}
+
+export interface LfsInfo {
+  /** Git LFS est utilisable (binaire embarqué ou installé). */
+  available: boolean;
+  version: string | null;
+  /** Le dépôt utilise LFS (motifs `filter=lfs` dans .gitattributes). */
+  enabled: boolean;
+  patterns: string[];
+}
+
+/** Motif suivi par LFS et nombre de fichiers suivis qu'il concerne. */
+export interface LfsPatternFiles {
+  pattern: string;
+  files: number;
+}
+
+/** État détaillé de Git LFS dans un dépôt (paramètres du dépôt › LFS). */
+export interface LfsStatus {
+  available: boolean;
+  version: string | null;
+  /** Filtres LFS configurés (`git lfs install`, pour ce dépôt ou globalement). */
+  installed: boolean;
+  patterns: LfsPatternFiles[];
+  /** Fichiers suivis enregistrés comme pointeurs LFS, et taille totale de leurs objets. */
+  files: number;
+  size: number;
+  /** Pointeurs dont le contenu n'est pas téléchargé (la copie de travail est le pointeur). */
+  missing: number;
+  missingSamples: string[];
+  /** Fichiers couverts par un motif LFS mais indexés en entier (hors LFS). */
+  unconverted: number;
+  unconvertedSamples: string[];
+  /** Cache local `.git/lfs/objects`. */
+  cacheSize: number;
+  cacheObjects: number;
+}
+
+/* ── Comptes et hébergeurs ─────────────────────────────────────────────────── */
+
+export type ProviderKind = 'github' | 'azure' | 'gitlab' | 'bitbucket' | 'generic';
+
+/** Dépôt hébergé, déduit de l'URL d'un remote. */
+export interface HostedRepo {
+  provider: ProviderKind;
+  host: string;
+  owner: string;
+  name: string;
+  /** Azure DevOps : projet. */
+  project: string | null;
+  webUrl: string;
+}
+
+export interface Account {
+  id: string;
+  provider: ProviderKind;
+  /** Libellé choisi (« Perso », « Travail »). */
+  label: string;
+  /** Hôte (github.com, dev.azure.com, gitlab.example.com…). */
+  host: string;
+  username: string;
+  /** Adresse utilisée pour signer les commits avec ce compte (optionnel). */
+  email: string | null;
+  /** Azure DevOps : organisation. */
+  organization: string | null;
+  /** Clé SSH propre au compte (sinon : agent SSH puis clés usuelles de ~/.ssh). */
+  sshKeyPath: string | null;
+  avatarUrl: string | null;
+  /** Un jeton est rangé dans le trousseau du système. */
+  hasToken: boolean;
+  hasSshPassphrase: boolean;
+  /**
+   * Compte par défaut de son hôte : utilisé quand aucun compte n'est choisi pour le dépôt et
+   * qu'aucun ne correspond à son propriétaire (au plus un par hôte).
+   */
+  isDefault: boolean;
+}
+
+export interface AccountInput {
+  id?: string;
+  provider: ProviderKind;
+  label: string;
+  host: string;
+  username: string;
+  email: string | null;
+  organization: string | null;
+  sshKeyPath: string | null;
+  /** `undefined` : inchangé ; chaîne vide : supprimé. */
+  token?: string;
+  sshPassphrase?: string;
+}
+
+export interface AccountCheck {
+  ok: boolean;
+  username: string | null;
+  name: string | null;
+  avatarUrl: string | null;
+  /** Adresse publique du compte (préremplit l'adresse des commits). */
+  email: string | null;
+  error: AppError | null;
+}
+
+export interface RemoteRepo {
+  accountId: string;
+  provider: ProviderKind;
+  fullName: string;
+  name: string;
+  owner: string;
+  description: string | null;
+  httpsUrl: string;
+  sshUrl: string | null;
+  webUrl: string;
+  private: boolean;
+  fork: boolean;
+  defaultBranch: string | null;
+  language: string | null;
+  updatedAt: UnixTime | null;
+}
+
+export type ReviewState =
+  'approved' | 'changes-requested' | 'review-required' | 'commented' | 'none';
+export type CheckState = 'success' | 'failure' | 'pending' | 'neutral' | 'none';
+
+export interface CheckRun {
+  name: string;
+  state: CheckState;
+  url: string | null;
+}
+
+export interface Reviewer {
+  name: string;
+  avatarUrl: string | null;
+  state: ReviewState;
+}
+
+export interface PullRequest {
+  id: string;
+  number: number;
+  title: string;
+  author: string;
+  authorAvatar: string | null;
+  sourceBranch: string;
+  targetBranch: string;
+  url: string;
+  draft: boolean;
+  state: 'open' | 'merged' | 'closed';
+  review: ReviewState;
+  reviewers: Reviewer[];
+  checks: CheckState;
+  checkRuns: CheckRun[];
+  comments: number;
+  additions: number | null;
+  deletions: number | null;
+  createdAt: UnixTime;
+  updatedAt: UnixTime;
+}
+
+/** PR à lister : ouvertes, fermées (fusionnées ou abandonnées) ou toutes. */
+export type PrFilter = 'open' | 'closed' | 'all';
+
+export interface PullRequestList {
+  /** L'hébergeur du remote sait lister ses PR (et un compte y est associé). */
+  supported: boolean;
+  hosted: HostedRepo | null;
+  accountId: string | null;
+  items: PullRequest[];
+  error: AppError | null;
+}
+
+/* ── Issues et projets (GitHub, GitLab, Azure Boards, Bitbucket) ──────────── */
+
+export interface IssueUser {
+  /** Identifiant chez l'hébergeur : login, adresse (Azure), UUID (Bitbucket). */
+  login: string;
+  avatarUrl: string | null;
+  /** Nom affiché quand il diffère de l'identifiant (Azure, Bitbucket, GitLab). */
+  name?: string | null;
+}
+
+export interface IssueLabel {
+  name: string;
+  /**
+   * Couleur de l'hébergeur en hexadécimal sans `#` (donnée : affichée telle quelle) ; vide
+   * quand l'hébergeur n'en a pas (tags Azure, composantes Bitbucket).
+   */
+  color: string;
+  description: string | null;
+}
+
+export type IssueState = 'open' | 'closed';
+export type IssueStateReason = 'completed' | 'not-planned' | 'reopened' | 'duplicate';
+
+export interface Issue {
+  /** Identifiant global (nœud GraphQL chez GitHub) : sert à l'ajout à un projet. */
+  id: string;
+  number: number;
+  title: string;
+  state: IssueState;
+  stateReason: IssueStateReason | null;
+  author: IssueUser | null;
+  labels: IssueLabel[];
+  assignees: IssueUser[];
+  comments: number;
+  milestone: string | null;
+  url: string;
+  createdAt: UnixTime;
+  updatedAt: UnixTime;
+  closedAt: UnixTime | null;
+  /** Type d'élément : `Bug`, `User Story`… (Azure), `bug`, `task`… (Bitbucket). */
+  workItemType?: string | null;
+  /** État nommé par l'hébergeur quand il est plus fin qu'ouverte/fermée (`Active`, `on hold`…). */
+  stateName?: string | null;
+}
+
+export interface IssueComment {
+  id: string;
+  author: IssueUser | null;
+  body: string;
+  url: string;
+  createdAt: UnixTime;
+}
+
+export interface LinkedPullRequest {
+  number: number;
+  title: string;
+  url: string;
+  state: 'open' | 'merged' | 'closed';
+}
+
+/** Place d'une issue dans un projet (colonne : nom de l'option « Status »). */
+export interface IssueProjectItem {
+  itemId: string;
+  projectId: string;
+  projectNumber: number;
+  projectTitle: string;
+  projectUrl: string;
+  status: string | null;
+}
+
+export interface IssueDetail {
+  issue: Issue;
+  body: string;
+  comments: IssueComment[];
+  linkedPullRequests: LinkedPullRequest[];
+  projects: IssueProjectItem[];
+  /** Projets illisibles (portée `read:project` absente…) : le reste du détail est là. */
+  projectsError: AppError | null;
+}
+
+/** Issues à lister : état, étiquettes (toutes requises), filtres « moi », texte libre. */
+export interface IssueQuery {
+  state: PrFilter;
+  labels: string[];
+  assignedToMe: boolean;
+  createdByMe: boolean;
+  search: string;
+}
+
+export interface IssueList {
+  /** L'hébergeur du remote gère les issues et un compte y est associé. */
+  supported: boolean;
+  hosted: HostedRepo | null;
+  accountId: string | null;
+  /** Identifiant du compte chez l'hébergeur. */
+  viewer: string | null;
+  items: Issue[];
+  /** Nombre total de résultats (la liste est limitée aux 50 plus récents). */
+  total: number;
+  error: AppError | null;
+}
+
+export interface IssueMeta {
+  labels: IssueLabel[];
+  assignees: IssueUser[];
+  viewer: string | null;
+  /** Types d'élément proposés à la création (Azure, Bitbucket) ; vide : pas de choix. */
+  workItemTypes?: string[];
+  /** Une seule personne assignée à la fois (Azure, Bitbucket). */
+  singleAssignee?: boolean;
+}
+
+/** Titre et état d'une issue (ou d'une pull request) citée par un commit. */
+export interface IssueTitle {
+  number: number;
+  title: string;
+  state: 'open' | 'closed' | 'merged';
+  /** Le numéro désigne une pull request (GitHub : même numérotation que les issues). */
+  pullRequest: boolean;
+  url: string;
+  workItemType: string | null;
+}
+
+export interface NewIssue {
+  title: string;
+  body: string;
+  labels: string[];
+  assignees: string[];
+  /** Type d'élément (voir `IssueMeta.workItemTypes`). */
+  workItemType?: string | null;
+}
+
+/** Modification d'une issue : seuls les champs présents changent. */
+export interface IssueUpdate {
+  title?: string;
+  body?: string;
+  state?: IssueState;
+  stateReason?: IssueStateReason;
+  labels?: string[];
+  assignees?: string[];
+}
+
+export interface ProjectSummary {
+  id: string;
+  number: number;
+  title: string;
+  url: string;
+  owner: string;
+  description: string | null;
+  closed: boolean;
+  /** Projet lié au dépôt (sinon : un projet de son propriétaire). */
+  linked: boolean;
+  items: number;
+}
+
+export interface ProjectList {
+  supported: boolean;
+  hosted: HostedRepo | null;
+  accountId: string | null;
+  items: ProjectSummary[];
+  error: AppError | null;
+}
+
+export type ProjectFieldKind = 'single-select' | 'iteration' | 'other';
+
+export interface ProjectOption {
+  id: string;
+  name: string;
+  /**
+   * Couleur nommée de GitHub (`gray`, `blue`, `green`…), traduite en variable du thème, ou
+   * couleur d'étiquette en hexadécimal (listes GitLab).
+   */
+  color: string | null;
+  description: string | null;
+}
+
+export interface ProjectField {
+  id: string;
+  name: string;
+  kind: ProjectFieldKind;
+  options: ProjectOption[];
+}
+
+export type ProjectItemKind = 'issue' | 'pull-request' | 'draft-issue' | 'redacted';
+
+export interface ProjectItem {
+  id: string;
+  kind: ProjectItemKind;
+  contentId: string | null;
+  number: number | null;
+  title: string;
+  url: string | null;
+  /** « open », « closed », « merged », « draft » (PR brouillon) ; `null` : brouillon d'issue. */
+  state: 'open' | 'closed' | 'merged' | 'draft' | null;
+  /** `owner/nom` du dépôt du contenu. */
+  repository: string | null;
+  labels: IssueLabel[];
+  assignees: IssueUser[];
+  /** Option du champ des colonnes ; `null` : sans statut. */
+  status: string | null;
+  /** Itération (jalon chez GitLab). */
+  iteration: string | null;
+  /** Type d'élément (Azure). */
+  workItemType?: string | null;
+}
+
+export interface ProjectBoard {
+  project: ProjectSummary;
+  /** Champ des colonnes : « Status », sinon le premier champ à choix unique. */
+  statusField: ProjectField | null;
+  fields: ProjectField[];
+  items: ProjectItem[];
+  /** Le projet a plus d'éléments que ceux chargés (500). */
+  truncated: boolean;
+}
+
+/** Déplacement d'un élément vers une option d'un champ à choix unique (`null` : aucune). */
+export interface ProjectItemMove {
+  projectId: string;
+  itemId: string;
+  fieldId: string;
+  optionId: string | null;
+}
+
+export interface SshKey {
+  path: string;
+  publicKey: string;
+  kind: string;
+  comment: string;
+  fingerprint: string;
+  /** Clé ajoutée depuis un autre dossier que ~/.ssh (son emplacement est retenu). */
+  imported?: boolean;
+}
+
+/* ── Accueil ───────────────────────────────────────────────────────────────── */
+
+export interface RepoSummary {
+  path: string;
+  name: string;
+  exists: boolean;
+  branch: string | null;
+  changes: number;
+  ahead: number;
+  behind: number;
+  lastCommit: { summary: string; time: UnixTime; author: string } | null;
+  hosted: HostedRepo | null;
+}
+
+export interface DayCount {
+  /** AAAA-MM-JJ, heure locale. */
+  date: string;
+  count: number;
+}
+
+export interface ActivityStats {
+  days: DayCount[];
+  total: number;
+  /** Dépôts les plus actifs sur la période. */
+  repos: { path: string; name: string; count: number }[];
+}
+
+/* ── Espaces de travail ────────────────────────────────────────────────────── */
+
+/** Dépôt trouvé dans un espace de travail. */
+export interface WorkspaceRepo {
+  path: string;
+  /** Chemin relatif à la racine, séparé par « / » (vide : la racine est un dépôt). */
+  relative: string;
+}
+
+export interface WorkspaceScan {
+  root: string;
+  repos: WorkspaceRepo[];
+  /** Parcours interrompu : trop de dépôts (racine trop large). */
+  truncated: boolean;
+}
+
+/* ── Avatars ───────────────────────────────────────────────────────────────── */
+
+/** Avatar demandé à l'hébergeur : l'adresse d'un auteur et un de ses commits. */
+export interface AvatarRequest {
+  email: string;
+  sha: string;
+}
+
+export interface AvatarResult {
+  email: string;
+  /** `null` : aucun compte de l'hébergeur ne correspond à cette adresse. */
+  url: string | null;
+}
+
+/* ── Fichiers médias ──────────────────────────────────────────────────────── */
+
+/** Côté d'une comparaison : avant ou après la modification. */
+export type FileSide = 'old' | 'new';
+
+/** Contenu binaire d'un fichier (images, vidéos), encodé en base64. */
+export interface FileBlob {
+  /** `null` : fichier trop volumineux pour être transmis. */
+  data: string | null;
+  size: number;
+  mime: string | null;
+}
+
+/* ── Identité Git ─────────────────────────────────────────────────────────── */
+
+/** Auteur des commits (`user.name`, `user.email`) ; `null` : non défini. */
+export interface Identity {
+  name: string | null;
+  email: string | null;
+}
+
+/** Identité d'un dépôt : surcharge locale, configuration globale et celle qui s'applique. */
+/* Hooks Git */
+
+/** Dossier des hooks actifs : `.git/hooks` ou celui de `core.hooksPath`. */
+/** Origine d'un hook : `.git/hooks`, `core.hooksPath`, ou hooks globaux de Gitsune. */
+export type HookSource = 'git-dir' | 'hooks-path' | 'global';
+
+export interface HookEntry {
+  name: string;
+  path: string;
+  /** Exécutable (toujours vrai sous Windows, où Git passe par `sh`). */
+  executable: boolean;
+  source: HookSource;
+  /** Désactivé dans Gitsune (`gitsune.disabledHooks`) : Gitsune ne le lance pas. */
+  enabled: boolean;
+  /** Hook du dépôt qui remplace un hook global du même nom. */
+  overridesGlobal: boolean;
+}
+
+/** Dossier de hooks fourni par le dépôt (`.githooks/`, `.husky/`…) ou choisi ailleurs. */
+export interface HookFolder {
+  /** Relatif à la racine du dépôt s'il s'y trouve, sinon absolu. */
+  path: string;
+  hooks: string[];
+}
+
+export interface HooksInfo {
+  /** `core.hooksPath` tel qu'écrit dans la configuration. */
+  hooksPath: string | null;
+  /** Dossier effectivement utilisé par Git. */
+  activeDir: string;
+  installed: HookEntry[];
+  /** Dossiers de hooks trouvés dans le dépôt. */
+  candidates: HookFolder[];
+  /** Dossier des hooks globaux de Gitsune (s'il est défini). */
+  globalDir: string | null;
+  /** Le dépôt utilise les hooks globaux (vrai par défaut). */
+  useGlobal: boolean;
+}
+
+/** Hooks globaux de Gitsune : appliqués à tous les dépôts, sauf ceux du même nom du dépôt. */
+export interface GlobalHooksInfo {
+  dir: string | null;
+  /** Source partagée qui fournit le dossier (identifiant), le cas échéant. */
+  source?: string | null;
+  hooks: HookEntry[];
+}
+
+/* ── Sources partagées (voir crates/gitsune-core/src/sources.rs) ──────────── */
+
+export type SourceKind = 'git' | 'folder';
+/** Dernier tag `vX.Y.Z` (« stable »), ou tête d'une branche (« continu »). */
+export type SourceChannel = 'stable' | 'continuous';
+export type UpdatePolicy = 'auto' | 'prompt';
+/** Assistant dont le dossier de l'utilisateur reçoit les skills. */
+export type SkillTarget = 'claude' | 'copilot';
+export type DeployMode = 'link' | 'junction' | 'copy';
+export type DeploymentStatus = 'ok' | 'modified' | 'kept' | 'foreign' | 'orphan' | 'failed';
+export type SourceStatus =
+  'up-to-date' | 'update-available' | 'error' | 'conflict' | 'not-installed';
+
+export interface ChangeEntry {
+  id: string;
+  summary: string;
+  author: string;
+  time: UnixTime;
+}
+
+export interface Source {
+  id: string;
+  name: string;
+  kind: SourceKind;
+  /** URL du dépôt Git, ou chemin du dossier. */
+  location: string;
+  channel: SourceChannel;
+  branch: string | null;
+  policy: UpdatePolicy;
+  accountId: string | null;
+  current: string | null;
+  currentLabel: string | null;
+  previous: string | null;
+  previousLabel: string | null;
+  available: string | null;
+  availableLabel: string | null;
+  changelog: ChangeEntry[];
+  lastCheck: UnixTime | null;
+  lastError: AppError | null;
+  targets: SkillTarget[];
+  excluded: string[];
+}
+
+export interface SourceSkill {
+  dir: string;
+  name: string;
+  description: string | null;
+  files: number;
+}
+
+export interface SourceContent {
+  pack: { name: string | null; description: string | null; version: string | null } | null;
+  hooks: string[];
+  skills: SourceSkill[];
+  instructions: number;
+  /** Fragments d'instructions (`instructions/<nom>.md`), à déployer en blocs gérés. */
+  instructionItems: SourceInstruction[];
+}
+
+export interface SourceInstruction {
+  name: string;
+  title: string;
+  description: string | null;
+  applyTo: string | null;
+}
+
+export interface DeploymentView {
+  skill: string;
+  target: SkillTarget;
+  path: string;
+  mode: DeployMode | null;
+  status: DeploymentStatus;
+  detail: string | null;
+}
+
+export interface SourceView extends Source {
+  status: SourceStatus;
+  content: SourceContent;
+  deployments: DeploymentView[];
+  hooksDir: string | null;
+  canRollback: boolean;
+}
+
+export interface SourcesInfo {
+  sources: SourceView[];
+  checkHours: number;
+  claudeDir: string;
+  copilotDir: string;
+}
+
+export interface SourceCheck {
+  id: string;
+  name: string;
+  available: string | null;
+  applied: string | null;
+  changes: number;
+  error: AppError | null;
+}
+
+export interface SourcesCheck {
+  info: SourcesInfo;
+  results: SourceCheck[];
+}
+
+export interface NewSource {
+  kind?: SourceKind | null;
+  location: string;
+  name?: string | null;
+  channel: SourceChannel;
+  branch?: string | null;
+  /** Absente : « proposer » si la source fournit des hooks, sinon « automatique ». */
+  policy?: UpdatePolicy | null;
+  accountId?: string | null;
+}
+
+/** Réglages d'une source : seuls les champs présents changent. */
+export interface SourceOptions {
+  name?: string;
+  channel?: SourceChannel;
+  /** Chaîne vide : branche par défaut. */
+  branch?: string;
+  policy?: UpdatePolicy;
+  accountId?: string;
+  targets?: SkillTarget[];
+  excluded?: string[];
+}
+
+/** Skill déployée dans les dossiers de l'utilisateur (valable dans tous les dépôts). */
+export interface GlobalSkill {
+  name: string;
+  source: string;
+  targets: SkillTarget[];
+}
+
+/* Sources partagées déployées dans un dépôt (voir crates/gitsune-core/src/repo_sources.rs) */
+
+export type RepoItemKind = 'skill' | 'hooks' | 'instruction';
+/**
+ * Destination dans le dépôt : skills Claude / Copilot, hooks, bloc géré dans un fichier
+ * d'instructions, ou fichier d'instructions Copilot entier.
+ */
+export type RepoTarget =
+  | 'claude'
+  | 'copilot'
+  | 'hooks'
+  | 'agents-md'
+  | 'claude-md'
+  | 'claude-local-md'
+  | 'copilot-instructions'
+  | 'copilot-file';
+/** `local` : non commité (exclu de Git) ; `shared` : fichiers commités pour l'équipe. */
+export type RepoMode = 'local' | 'shared';
+
+export interface RepoDeploymentKey {
+  sourceId: string;
+  kind: RepoItemKind;
+  item: string;
+  target: RepoTarget;
+}
+
+export interface RepoDeployment extends RepoDeploymentKey {
+  sourceName: string;
+  mode: RepoMode;
+  /** Chemin dans le dépôt ; hooks locaux : valeur de `core.hooksPath`. */
+  path: string;
+  link: DeployMode | null;
+  version: string | null;
+  versionLabel: string | null;
+  /** Empreinte de chaque fichier écrit (bloc géré : une seule entrée, sa clé). */
+  files: Record<string, string>;
+  ignored: string | null;
+}
+
+export type RepoDeploymentStatus =
+  'up-to-date' | 'update-available' | 'modified' | 'missing' | 'orphan' | 'source-missing';
+
+export interface RepoDeploymentView extends RepoDeployment {
+  status: RepoDeploymentStatus;
+  /** Une version plus récente de la source existe (même si l'élément est modifié). */
+  update: boolean;
+  availableLabel: string | null;
+  /** La version disponible a été ignorée (« Ignorer cette version »). */
+  versionIgnored: boolean;
+  /** Fichiers modifiés dans le dépôt depuis le déploiement. */
+  modified: string[];
+  detail: string | null;
+}
+
+export interface RepoSourceItem {
+  kind: RepoItemKind;
+  item: string;
+  title: string;
+  description: string | null;
+}
+
+export interface RepoSourceOffer {
+  sourceId: string;
+  sourceName: string;
+  versionLabel: string | null;
+  items: RepoSourceItem[];
+}
+
+export interface RepoSourcesInfo {
+  deployments: RepoDeploymentView[];
+  offers: RepoSourceOffer[];
+}
+
+export interface RepoDeployInput extends RepoDeploymentKey {
+  mode: RepoMode;
+}
+
+export interface RepoUpdateReport {
+  applied: RepoDeploymentKey[];
+  conflicts: RepoDeploymentKey[];
+}
+
+/** Fichier en conflit : contenu actuel dans le dépôt et nouvelle version de la source. */
+export interface SourceConflictFile {
+  path: string;
+  local: string;
+  incoming: string;
+}
+
+export interface RepoSourcesSummary {
+  path: string;
+  sources: string[];
+  /** Mises à jour partagées à proposer (non ignorées). */
+  pending: number;
+  conflicts: number;
+  /** Copies locales rafraîchies d'office. */
+  refreshed: number;
+}
+
+export interface RepoIdentity {
+  local: Identity;
+  global: Identity;
+  effective: Identity;
+}
+
+/* Paramètres d'un dépôt (`.git/config`) */
+
+export type PullStrategy = 'merge' | 'rebase' | 'ff-only';
+export type SigningFormat = 'openpgp' | 'ssh' | 'x509';
+export type CommitConvention = 'none' | 'conventional';
+export type DefaultGraphScope = 'all' | 'current';
+
+/** Signature des commits écrite dans le dépôt (`null` : configuration globale). */
+export interface SigningSettings {
+  /** `commit.gpgsign`. */
+  enabled: boolean | null;
+  /** `gpg.format`. */
+  format: SigningFormat | null;
+  /** `user.signingkey` : identifiant OpenPGP ou chemin d'une clé SSH. */
+  key: string | null;
+  /** `gpg.program`, `gpg.ssh.program` ou `gpg.x509.program`, selon le format. */
+  program: string | null;
+}
+
+/**
+ * Paramètres propres à un dépôt : clés de Git (`pull.rebase`, `fetch.prune`,
+ * `commit.gpgsign`, `commit.template`…) et clés `gitsune.*`, au niveau local seulement.
+ */
+export interface RepoSettings {
+  /** Branche principale (sinon devinée : Git Flow, develop, main, master, trunk). */
+  mainBranch: string | null;
+  /** Motifs des branches protégées (`main`, `release/*`…). */
+  protectedBranches: string[];
+  /** `null` : réglage global de Gitsune. */
+  pull: PullStrategy | null;
+  /** `fetch.prune` ; `null` : configuration globale, sinon activé. */
+  prune: boolean | null;
+  /** Minutes entre deux récupérations ; `0` : désactivée ; `null` : réglage global. */
+  autoFetch: number | null;
+  signing: SigningSettings;
+  /** Langues du correcteur (vide : celles des réglages). */
+  spellLanguages: string[];
+  convention: CommitConvention;
+  /** Types proposés (vide : types par défaut). */
+  conventionTypes: string[];
+  /** Portées proposées (facultatives). */
+  conventionScopes: string[];
+  /** Refuser un message non conforme (désactivé par défaut). */
+  blockNonConforming: boolean;
+  /** Longueur conseillée de la première ligne (72 par défaut). */
+  maxSummary: number | null;
+  /** `commit.template` : fichier modèle du message. */
+  template: string | null;
+  /** Motifs des branches masquées (barre latérale et graphe). */
+  hiddenBranches: string[];
+  /** Portée du graphe à l'ouverture (`null` : la dernière choisie). */
+  defaultScope: DefaultGraphScope | null;
+}
+
+/** Valeurs de la configuration globale, appliquées sans réglage dans le dépôt. */
+export interface InheritedSettings {
+  signingEnabled: boolean;
+  signingFormat: SigningFormat;
+  signingKey: string | null;
+  signingProgram: string | null;
+  prune: boolean | null;
+  template: string | null;
+}
+
+export interface RepoSettingsInfo {
+  settings: RepoSettings;
+  inherited: InheritedSettings;
+  /** Contenu du modèle de message qui s'applique (`commit.template`), s'il est lisible. */
+  templateText: string | null;
+}
+
+/** Clé de signature trouvée sur la machine (gpg, `~/.ssh`). */
+export interface SigningKey {
+  format: SigningFormat;
+  /** Valeur de `user.signingkey`. */
+  id: string;
+  label: string;
+}
+
+/* Statistiques d'un dépôt */
+
+export interface RepoStatsOptions {
+  /** Commits dont la date d'auteur est postérieure ; `null` : tout l'historique. */
+  since: UnixTime | null;
+  /** Toutes les branches (locales, distantes, tags) plutôt que la branche courante. */
+  allBranches: boolean;
+  /** Branche analysée (nom court, locale ou distante) ; `null` : HEAD. Ignorée avec `allBranches`. */
+  branch?: string | null;
+}
+
+export interface AuthorStats {
+  name: string;
+  email: string;
+  /** Dernier commit de l'auteur (pour demander son avatar à l'hébergeur). */
+  commit: string;
+  commits: number;
+  additions: number;
+  deletions: number;
+  first: UnixTime;
+  last: UnixTime;
+}
+
+export interface FileStats {
+  path: string;
+  commits: number;
+  additions: number;
+  deletions: number;
+}
+
+export interface ExtensionStats {
+  /** Extension en minuscules, ou nom du fichier s'il n'en a pas (`Dockerfile`). */
+  extension: string;
+  additions: number;
+  deletions: number;
+}
+
+export interface RepoStats {
+  commits: number;
+  merges: number;
+  first: UnixTime | null;
+  last: UnixTime | null;
+  activeDays: number;
+  additions: number;
+  deletions: number;
+  /** Commits dont les lignes ont été comptées (hors fusions, les plus récents). */
+  lineCommits: number;
+  /** Des commits plus anciens n'ont pas été comptés en lignes. */
+  truncated: boolean;
+  /** Par nombre de commits décroissant. */
+  authors: AuthorStats[];
+  /** Commits par jour (fuseau de l'auteur), jours actifs seulement. */
+  days: DayCount[];
+  /** [jour de la semaine, lundi = 0][heure] → commits (fuseau de l'auteur). */
+  punchCard: number[][];
+  files: FileStats[];
+  extensions: ExtensionStats[];
+  elapsedMs: number;
+}
+
+/* Statistiques par branche */
+
+export interface BranchStatsOptions {
+  /** Début de la période ; `null` : tout l'historique. */
+  since: UnixTime | null;
+  /** Ajoute les branches distantes sans branche locale du même nom. */
+  remotes: boolean;
+}
+
+export interface BranchStats {
+  /** Nom court (`develop`, `origin/feature/x`). */
+  name: string;
+  kind: RefKind;
+  current: boolean;
+  /** Branche de référence de la comparaison. */
+  isBase: boolean;
+  /** Dernier commit, sa date (auteur) et son auteur. */
+  commit: string;
+  last: UnixTime;
+  authorName: string;
+  authorEmail: string;
+  /** Commits absents de la base / commits de la base absents de la branche. */
+  ahead: number;
+  behind: number;
+  /** Commits propres à la branche dans la période (la base : tous ses commits). */
+  commits: number;
+  /** Auteurs distincts de ces commits. */
+  authors: number;
+  /** Ces commits par semaine, de la plus ancienne à la plus récente. */
+  weeks: number[];
+}
+
+export interface BranchStatsReport {
+  /** Branche de référence (cible de `origin/HEAD`, sinon main, master, develop…). */
+  base: string | null;
+  /** Par date du dernier commit, la plus récente d'abord. */
+  branches: BranchStats[];
+  /** Des branches ou des commits n'ont pas été comptés (limites atteintes). */
+  truncated: boolean;
+  elapsedMs: number;
+}
+
+/* ── Fichiers d'exclusion (.gitignore) ─────────────────────────────────────── */
+
+/** `.gitignore` à la racine (partagé) ou `.git/info/exclude` (local, non partagé). */
+export type IgnoreTarget = 'gitignore' | 'exclude';
+
+/** Élément que des règles ignoreraient : fichier, ou dossier entier (`path` finit par `/`). */
+export interface IgnoreEntry {
+  path: string;
+  isDir: boolean;
+  /** Suivi par Git : il le restera tant qu'il n'est pas retiré de l'index. */
+  tracked: boolean;
+  /** Fichiers concernés (un dossier déjà ignoré compte pour 1). */
+  files: number;
+}
+
+export interface IgnorePreview {
+  /** Dossiers d'abord, puis fichiers, par ordre alphabétique. */
+  entries: IgnoreEntry[];
+  total: number;
+  tracked: number;
+  truncated: boolean;
+}
+
+/* ── Attributs (.gitattributes) ──────────────────────────────────────────── */
+
+/** `.gitattributes` à la racine (partagé) ou `.git/info/attributes` (local, prioritaire). */
+export type AttributesTarget = 'gitattributes' | 'info';
+
+/** Fichiers suivis qu'une règle concerne. */
+export interface AttributesRuleMatch {
+  /** Ligne de la règle (à partir de 1). */
+  line: number;
+  files: number;
+  /** Premiers fichiers concernés, par ordre alphabétique. */
+  samples: string[];
+}
+
+export interface AttributesPreview {
+  /** Règles (lignes avec un motif) dans l'ordre du fichier, y compris sans fichier. */
+  rules: AttributesRuleMatch[];
+  /** Fichiers suivis examinés. */
+  files: number;
+  /** Lignes des règles qui concernent le chemin testé, dans l'ordre du fichier. */
+  probe: number[];
+}
+
+/* ── Assistants IA (instructions, skills, prompts) ─────────────────────────── */
+
+/** Nature d'un fichier lu par un assistant IA. */
+export type AiKind = 'instructions' | 'skill' | 'prompt' | 'agent' | 'settings';
+export type AiTool = 'claude' | 'copilot' | 'codex' | 'cursor' | 'gemini' | 'windsurf';
+export type AiFileState = 'tracked' | 'modified' | 'added' | 'untracked' | 'ignored';
+
+/** Fichier d'assistant IA trouvé dans le dépôt (voir crates/gitsune-core/src/ai.rs). */
+export interface AiFile {
+  /** Chemin relatif à la racine, séparé par `/`. */
+  path: string;
+  kind: AiKind;
+  tools: AiTool[];
+  /** En-tête YAML : `name` (dossier de la skill à défaut). */
+  name: string | null;
+  description: string | null;
+  /** Fichiers visés (`applyTo` de Copilot, `globs` de Cursor). */
+  applyTo: string | null;
+  /** Dossier couvert par des instructions imbriquées (`docs/AGENTS.md` : `docs`). */
+  scope: string | null;
+  size: number;
+  state: AiFileState;
+  /** Propre à ce poste (CLAUDE.local.md, settings.local.json) : pas à partager. */
+  local: boolean;
+  /** Autres fichiers du dossier d'une skill. */
+  extraFiles: number;
+}
+
+export interface AiFiles {
+  files: AiFile[];
+  /** La recherche des instructions imbriquées non suivies s'est arrêtée à sa limite. */
+  truncated: boolean;
+  elapsedMs: number;
+}

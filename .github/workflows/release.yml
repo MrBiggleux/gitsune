@@ -1,0 +1,114 @@
+# Publication des versions :
+# 1. release-please lit les commits de `main` (Conventional Commits, titres des PR fusionnées
+#    en squash) et tient à jour une PR « chore(main): release x.y.z » (CHANGELOG + numéros de
+#    version de package.json et Cargo) ;
+# 2. quand cette PR est fusionnée, il crée le tag et la release GitHub ;
+# 3. les installateurs Windows, macOS et Linux sont alors construits et attachés à la release.
+# Un tag `v*` poussé à la main (première version, rattrapage) construit et publie de même ;
+# une exécution manuelle ne produit que des artefacts. Le Git portable (pour Git LFS) est
+# téléchargé par `npm run git:bundle` et embarqué dans les ressources.
+# Le CHANGELOG.md est aussi lu par l'application : notes de version de l'aide, affichées
+# après une mise à jour.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  release-please:
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build:
+    needs: release-please
+    # `always()` : le job release-please est sauté pour un tag ou une exécution manuelle.
+    if: >-
+      always() && (needs.release-please.outputs.release_created == 'true' ||
+      github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
+    name: Installateur ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            platform: windows-latest
+            args: ''
+          - name: macOS (Apple Silicon)
+            platform: macos-latest
+            args: --target aarch64-apple-darwin
+          - name: macOS (Intel)
+            platform: macos-latest
+            args: --target x86_64-apple-darwin
+          - name: Linux
+            platform: ubuntu-22.04
+            args: ''
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Dépendances système (Linux)
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - run: npm ci
+
+      - name: Git portable embarqué (Git LFS)
+        run: node scripts/git-bundle.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITSUNE_GIT_ARCH: ${{ contains(matrix.args, 'x86_64') && 'x64' || '' }}
+
+      - name: Construire et publier
+        if: github.event_name == 'push'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ needs.release-please.outputs.tag_name || github.ref_name }}
+          releaseName: Gitsune ${{ needs.release-please.outputs.tag_name || github.ref_name }}
+          releaseDraft: false
+          args: ${{ matrix.args }}
+
+      - name: Construire seulement
+        if: github.event_name == 'workflow_dispatch'
+        run: npx tauri build ${{ matrix.args }}
+
+      - name: Artefacts (exécution manuelle)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v5
+        with:
+          name: gitsune-${{ matrix.platform }}-${{ strategy.job-index }}
+          path: target/**/release/bundle/**
+          if-no-files-found: ignore

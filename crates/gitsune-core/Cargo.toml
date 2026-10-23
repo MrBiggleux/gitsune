@@ -1,0 +1,31 @@
+[package]
+name = "gitsune-core"
+version.workspace = true
+description = "Moteur Git de Gitsune (libgit2 embarqué), sans Tauri"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# libgit2 et libssh2 compilés avec l'application : rien à installer chez l'utilisateur.
+# Windows : HTTPS par WinHTTP et SSH par CNG ; ailleurs, OpenSSL compilé aussi (vendored).
+git2 = { version = "0.21", features = ["vendored-libgit2", "https", "ssh"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+base64 = "0.22"
+# Règles .gitignore évaluées à part (aperçu de ce qu'ignoreraient de nouvelles règles).
+ignore = "0.4"
+# Motifs .gitattributes, tous évalués en une passe (aperçu des fichiers concernés).
+globset = "0.4"
+ssh-key = { version = "0.6", features = ["ed25519", "encryption", "getrandom"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+log = "0.4"
+
+[target.'cfg(unix)'.dependencies]
+git2 = { version = "0.21", features = ["vendored-libgit2", "vendored-openssl", "https", "ssh"] }
+
+[dev-dependencies]
+tempfile.workspace = true

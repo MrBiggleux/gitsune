@@ -1,0 +1,52 @@
+import type { Messages } from '../../index';
+import { common } from './common';
+import { app } from './app';
+import { home } from './home';
+import { repo } from './repo';
+import { dialogs } from './dialogs';
+import { errors } from './errors';
+import { layout } from './layout';
+import { links } from './links';
+import { gitignore } from './gitignore';
+import { gitattributes } from './gitattributes';
+import { lfs } from './lfs';
+import { gitflow } from './gitflow';
+import { identity } from './identity';
+import { workspaces } from './workspaces';
+import { submodules } from './submodules';
+import { spell } from './spell';
+import { stats } from './stats';
+import { hooks } from './hooks';
+import { labels } from './labels';
+import { issues } from './issues';
+import { notifications } from './notifications';
+import { ai } from './ai';
+import { sources } from './sources';
+import { repoSettings } from './repoSettings';
+
+export const sr: Messages = {
+  common,
+  app,
+  home,
+  repo,
+  dialogs,
+  errors,
+  workspaces,
+  layout,
+  links,
+  gitignore,
+  gitattributes,
+  lfs,
+  gitflow,
+  identity,
+  submodules,
+  spell,
+  stats,
+  hooks,
+  labels,
+  issues,
+  notifications,
+  ai,
+  sources,
+  repoSettings,
+};

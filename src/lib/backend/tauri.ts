@@ -1,0 +1,317 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { homeDir, join } from '@tauri-apps/api/path';
+import { open } from '@tauri-apps/plugin-dialog';
+import { openPath, openUrl } from '@tauri-apps/plugin-opener';
+import type { EngineError } from '../../i18n/errors';
+import { DEFAULT_DIFF_OPTIONS, type LogLevel, type ProgressEvent } from '../types';
+import type { Backend } from './index';
+
+/**
+ * Moteur Rust, par les commandes Tauri (`src-tauri/src/commands.rs`). Tauri convertit les
+ * noms d'arguments camelCase en snake_case côté Rust. Chaque échec de commande, et la
+ * durée des opérations qui modifient un dépôt, sont notés dans le journal de l'application
+ * (`commandLog`).
+ */
+const call =
+  <T>(command: string) =>
+  async (args?: Record<string, unknown>) => {
+    const started = performance.now();
+    try {
+      const result = await invoke<T>(command, args);
+      if (LOGGED_OPERATIONS.has(command)) logCommand('info', command, args, started, 'réussi');
+      return result;
+    } catch (error) {
+      logCommand('error', command, args, started, describeForLog(error));
+      throw error;
+    }
+  };
+
+/** Opérations Git dont le résumé (durée, résultat) est noté même en cas de succès. */
+const LOGGED_OPERATIONS = new Set([
+  'clone',
+  'fetch',
+  'pull',
+  'push',
+  'lfs_pull',
+  'merge',
+  'rebase',
+  'cherry_pick',
+  'revert',
+  'reset',
+  'checkout',
+  'checkout_commit',
+  'commit',
+  'continue_operation',
+  'abort_operation',
+  'skip_rebase_step',
+  'stash_save',
+  'stash_apply',
+]);
+
+// Garde locale plutôt que `isEngineError` (i18n/errors) : ce module est chargé par un
+// `await import` depuis lib/backend/index.ts ; s'il dépendait du code commun de
+// l'application, qui attend ce chargement, les deux s'attendraient et l'interface ne
+// démarrerait pas (page blanche dans l'application de bureau). `scripts/check-bundle.mjs`
+// le vérifie à chaque build.
+const isEngineError = (error: unknown): error is EngineError =>
+  typeof error === 'object' && error !== null && typeof (error as EngineError).code === 'string';
+
+/** Erreur du moteur pour le journal : code, sujet et détail (nettoyés côté Rust). */
+function describeForLog(error: unknown) {
+  if (isEngineError(error)) {
+    return [error.code, error.subject && `(${error.subject})`, error.detail && `: ${error.detail}`]
+      .filter(Boolean)
+      .join(' ');
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+function logCommand(
+  level: LogLevel,
+  command: string,
+  args: Record<string, unknown> | undefined,
+  started: number,
+  outcome: string,
+) {
+  if (command === 'log_frontend') return;
+  const path = typeof args?.path === 'string' ? ` [${args.path}]` : '';
+  const ms = Math.round(performance.now() - started);
+  void invoke('log_frontend', {
+    level,
+    message: `commande ${command}${path} : ${outcome} (${ms} ms)`,
+  }).catch(() => undefined);
+}
+
+export const tauriBackend: Backend = {
+  kind: 'tauri',
+
+  async pickFolder(title) {
+    const result = await open({ directory: true, multiple: false, title });
+    return typeof result === 'string' ? result : null;
+  },
+  openPath: (path) => openPath(path),
+  openTerminal: (path, admin, command) => call<void>('open_terminal')({ path, admin, command }),
+  openUrl: (url) => openUrl(url),
+  defaultCloneDir: () => call<string>('default_clone_dir')(),
+  takeLinks: () => call<string[]>('take_links')(),
+  onLinks(listener) {
+    const unlisten = listen('gitsune://links', () => listener());
+    return () => void unlisten.then((f) => f());
+  },
+  setLinkHandlers: (enabled) => call<void>('set_link_handlers')({ enabled }),
+  readClipboard: () => call<string | null>('read_clipboard')(),
+  writeClipboard: (text) => call<void>('write_clipboard')({ text }),
+  async pickPublicKey(title) {
+    const defaultPath = await homeDir()
+      .then((home) => join(home, '.ssh'))
+      .catch(() => undefined);
+    const result = await open({
+      multiple: false,
+      title,
+      defaultPath,
+      filters: [{ name: 'Clé publique SSH', extensions: ['pub'] }],
+    });
+    return typeof result === 'string' ? result : null;
+  },
+  logFrontend: (level, message) => invoke<void>('log_frontend', { level, message }),
+  logDir: () => call<string | null>('log_dir')(),
+
+  openRepo: (path, options) => call<never>('open_repo')({ path, counts: options?.counts ?? true }),
+  initRepo: (path) => call<never>('init_repo')({ path }),
+  refs: (path) => call<never>('refs')({ path }),
+  log: (path, options) => call<never>('log')({ path, options }),
+  commitDetail: (path, id, options) =>
+    call<never>('commit_detail')({ path, id, lineStats: options?.lineStats ?? true }),
+  diff: (path, target, options = DEFAULT_DIFF_OPTIONS) =>
+    call<never>('diff')({ path, target, options }),
+  fileBlob: (path, target, side) => call<never>('file_blob')({ path, target, side }),
+  status: (path, options) => call<never>('status')({ path, lineStats: options?.lineStats ?? true }),
+  watch: (path) => call<void>('watch')({ path }),
+  unwatch: (path) => call<void>('unwatch')({ path }),
+
+  stage: (path, files) => call<void>('stage')({ path, files }),
+  unstage: (path, files) => call<void>('unstage')({ path, files }),
+  discard: (path, files) => call<void>('discard')({ path, files }),
+  stageHunk: (path, file, hunk, staged, options = DEFAULT_DIFF_OPTIONS) =>
+    call<void>('stage_hunk')({ path, file, hunk, staged, options }),
+  discardHunk: (path, file, hunk, options = DEFAULT_DIFF_OPTIONS) =>
+    call<void>('discard_hunk')({ path, file, hunk, options }),
+  commit: (path, message, amend, noVerify) =>
+    call<string>('commit')({ path, message, amend, noVerify: noVerify ?? false }),
+  hooksInfo: (path) => call<never>('hooks_info')({ path }),
+  linkHooks: (path, folder) => call<void>('link_hooks')({ path, folder }),
+  copyHooks: (path, folder, overwrite) => call<never>('copy_hooks')({ path, folder, overwrite }),
+  unsetHooksPath: (path) => call<void>('unset_hooks_path')({ path }),
+  removeHook: (path, name) => call<void>('remove_hook')({ path, name }),
+  trustRepository: (path) => call<void>('trust_repository')({ path }),
+  globalHooksInfo: () => call<never>('global_hooks_info')({}),
+  setGlobalHooksDir: (dir) => call<never>('set_global_hooks_dir')({ dir }),
+  defaultGlobalHooksDir: () => call<never>('default_global_hooks_dir')({}),
+  setGlobalHookEnabled: (name, enabled) =>
+    call<never>('set_global_hook_enabled')({ name, enabled }),
+  setUseGlobalHooks: (path, enabled) => call<void>('set_use_global_hooks')({ path, enabled }),
+  useSourceHooks: (id) => call<never>('use_source_hooks')({ id }),
+  sourcesInfo: () => call<never>('sources_info')({}),
+  addSource: (input) => call<never>('add_source')({ input }),
+  setSourceOptions: (id, options) => call<never>('set_source_options')({ id, options }),
+  removeSource: (id) => call<never>('remove_source')({ id }),
+  checkSources: (id) => call<never>('check_sources')({ id }),
+  updateSource: (id) => call<never>('update_source')({ id }),
+  rollbackSource: (id) => call<never>('rollback_source')({ id }),
+  resolveSourceSkill: (id, skill, target, keep) =>
+    call<never>('resolve_source_skill')({ id, skill, target, keep }),
+  setSourcesCheckHours: (hours) => call<never>('set_sources_check_hours')({ hours }),
+  globalSkills: () => call<never>('global_skills')({}),
+  repoSources: (path) => call<never>('repo_sources')({ path }),
+  deployToRepo: (path, input) => call<never>('deploy_to_repo')({ path, input }),
+  updateRepoDeployments: (path, keys, force) =>
+    call<never>('update_repo_deployments')({ path, keys, force }),
+  resolveRepoDeployment: (path, key, keep) =>
+    call<never>('resolve_repo_deployment')({ path, key, keep }),
+  ignoreRepoSourceVersion: (path, sourceId) =>
+    call<never>('ignore_repo_source_version')({ path, sourceId }),
+  removeRepoDeployment: (path, key) => call<never>('remove_repo_deployment')({ path, key }),
+  repoDeploymentConflict: (path, key) => call<never>('repo_deployment_conflict')({ path, key }),
+  refreshReposSources: (paths) => call<never>('refresh_repos_sources')({ paths }),
+  setHookEnabled: (path, name, enabled) => call<void>('set_hook_enabled')({ path, name, enabled }),
+  headMessage: (path) => call<string>('head_message')({ path }),
+
+  checkout: (path, ref) => call<void>('checkout')({ path, reference: ref }),
+  checkoutCommit: (path, id) => call<void>('checkout_commit')({ path, id }),
+  createBranch: (path, name, from, checkout) =>
+    call<void>('create_branch')({ path, name, from, checkout }),
+  deleteBranch: (path, name, force) => call<void>('delete_branch')({ path, name, force }),
+  renameBranch: (path, from, to) => call<void>('rename_branch')({ path, from, to }),
+  setUpstream: (path, branch, upstream) => call<void>('set_upstream')({ path, branch, upstream }),
+  mergeStates: (path, branches, into) => call<never>('merge_states')({ path, branches, into }),
+  merge: (path, ref, options) => call<never>('merge')({ path, reference: ref, options }),
+  rebase: (path, onto, noVerify) =>
+    call<never>('rebase')({ path, onto, noVerify: noVerify ?? false }),
+  cherryPick: (path, id) => call<never>('cherry_pick')({ path, id }),
+  revert: (path, id) => call<never>('revert')({ path, id }),
+  reset: (path, id, mode) => call<void>('reset')({ path, id, mode }),
+  createTag: (path, name, target, message) =>
+    call<void>('create_tag')({ path, name, target, message }),
+  deleteTag: (path, name) => call<void>('delete_tag')({ path, name }),
+
+  continueOperation: (path, message, noVerify) =>
+    call<never>('continue_operation')({ path, message, noVerify: noVerify ?? false }),
+  abortOperation: (path) => call<void>('abort_operation')({ path }),
+  skipRebaseStep: (path) => call<never>('skip_rebase_step')({ path }),
+  conflicts: (path) => call<never>('conflicts')({ path }),
+  resolveConflict: (path, file, content) => call<void>('resolve_conflict')({ path, file, content }),
+  resolveWith: (path, file, side) => call<void>('resolve_with')({ path, file, side }),
+
+  stashes: (path) => call<never>('stashes')({ path }),
+  stashSave: (path, message, includeUntracked) =>
+    call<void>('stash_save')({ path, message, includeUntracked }),
+  stashApply: (path, index, pop) => call<never>('stash_apply')({ path, index, pop }),
+  stashDrop: (path, index) => call<void>('stash_drop')({ path, index }),
+
+  addRemote: (path, name, url) => call<void>('add_remote')({ path, name, url }),
+  removeRemote: (path, name) => call<void>('remove_remote')({ path, name }),
+  updateRemote: (path, name, newName, url, pushUrl) =>
+    call<void>('update_remote')({ path, name, newName, url, pushUrl }),
+  aiFiles: (path) => call<never>('ai_files')({ path }),
+  readRepoFile: (path, rel) => call<string>('read_repo_file')({ path, rel }),
+  writeRepoFile: (path, rel, content) => call<void>('write_repo_file')({ path, rel, content }),
+  deleteRepoFile: (path, rel) => call<void>('delete_repo_file')({ path, rel }),
+  readIgnore: (path, target) => call<string>('read_ignore')({ path, target }),
+  writeIgnore: (path, target, content) => call<void>('write_ignore')({ path, target, content }),
+  appendIgnore: (path, target, rules) => call<number>('append_ignore')({ path, target, rules }),
+  ignorePreview: (path, rules) => call<never>('ignore_preview')({ path, rules }),
+  readAttributes: (path, target) => call<string>('read_attributes')({ path, target }),
+  writeAttributes: (path, target, content) =>
+    call<void>('write_attributes')({ path, target, content }),
+  attributesPreview: (path, content, probe) =>
+    call<never>('attributes_preview')({ path, content, probe }),
+  renormalize: (path) => call<number>('renormalize')({ path }),
+  untrack: (path, files) => call<void>('untrack')({ path, files }),
+  fetch: (path, options, opId) => call<void>('fetch')({ path, options, opId }),
+  pull: (path, options, opId) => call<never>('pull')({ path, options, opId }),
+  push: (path, options, opId) => call<void>('push')({ path, options, opId }),
+  deleteRemoteBranch: (path, remote, branch, accountId) =>
+    call<void>('delete_remote_branch')({ path, remote, branch, accountId }),
+  clone: (options, opId) => call<string>('clone')({ options, opId }),
+  submodules: (path) => call<never>('submodules')({ path }),
+  submoduleUpdate: (path, names, accountId, opId) =>
+    call<void>('submodule_update')({ path, names, accountId, opId }),
+  submoduleAdd: (path, url, subPath, branch, accountId, opId) =>
+    call<void>('submodule_add')({ path, url, subPath, branch, accountId, opId }),
+  submoduleRemove: (path, name) => call<void>('submodule_remove')({ path, name }),
+  submoduleSync: (path) => call<void>('submodule_sync')({ path }),
+  onProgress(listener) {
+    const unlisten = listen<ProgressEvent>('gitsune://progress', (e) => listener(e.payload));
+    return () => void unlisten.then((f) => f());
+  },
+  onRepoChanged(listener) {
+    const unlisten = listen<string>('gitsune://repo-changed', (e) => listener(e.payload));
+    return () => void unlisten.then((f) => f());
+  },
+
+  flowConfig: (path) => call<never>('flow_config')({ path }),
+  flowInit: (path, config) => call<never>('flow_init')({ path, config }),
+  flowDisable: (path) => call<void>('flow_disable')({ path }),
+  flowStart: (path, kind, name) => call<string>('flow_start')({ path, kind, name }),
+  flowFinish: (path, kind, name, options) =>
+    call<never>('flow_finish')({ path, kind, name, options }),
+  lfsInfo: (path) => call<never>('lfs_info')({ path }),
+  lfsStatus: (path) => call<never>('lfs_status')({ path }),
+  lfsInstall: (path) => call<void>('lfs_install')({ path }),
+  lfsPrune: (path) => call<number>('lfs_prune')({ path }),
+  lfsConvert: (path) => call<number>('lfs_convert')({ path }),
+  lfsTrack: (path, pattern) => call<never>('lfs_track')({ path, pattern }),
+  lfsUntrack: (path, pattern) => call<never>('lfs_untrack')({ path, pattern }),
+  lfsPull: (path, accountId) => call<void>('lfs_pull')({ path, accountId }),
+
+  accounts: () => call<never>('accounts')(),
+  saveAccount: (input) => call<never>('save_account')({ input }),
+  deleteAccount: (id) => call<void>('delete_account')({ id }),
+  setDefaultAccount: (id, isDefault) => call<void>('set_default_account')({ id, isDefault }),
+  checkAccount: (id) => call<never>('check_account')({ id }),
+  checkAccountInput: (input) => call<never>('check_account_input')({ input }),
+  remoteRepos: (accountId) => call<never>('remote_repos')({ accountId }),
+  pullRequests: (path, accountId, filter = 'open') =>
+    call<never>('pull_requests')({ path, accountId, filter }),
+  issues: (path, accountId, query) => call<never>('issues')({ path, accountId, query }),
+  issueDetail: (path, number, accountId) =>
+    call<never>('issue_detail')({ path, accountId, number }),
+  issueMeta: (path, accountId) => call<never>('issue_meta')({ path, accountId }),
+  issueTitles: (path, numbers, accountId) =>
+    call<never>('issue_titles')({ path, numbers, accountId }),
+  createIssue: (path, issue, accountId) => call<never>('create_issue')({ path, accountId, issue }),
+  updateIssue: (path, number, update, accountId) =>
+    call<never>('update_issue')({ path, accountId, number, update }),
+  commentIssue: (path, number, body, accountId) =>
+    call<never>('comment_issue')({ path, accountId, number, body }),
+  projects: (path, accountId) => call<never>('projects')({ path, accountId }),
+  projectBoard: (path, projectId, accountId) =>
+    call<never>('project_board')({ path, accountId, projectId }),
+  moveProjectItem: (path, target, accountId) =>
+    call<void>('move_project_item')({ path, accountId, target }),
+  addToProject: (path, projectId, contentId, accountId) =>
+    call<string>('add_to_project')({ path, accountId, projectId, contentId }),
+  sshKeys: () => call<never>('ssh_keys')(),
+  generateSshKey: (name, comment, passphrase) =>
+    call<never>('generate_ssh_key')({ name, comment, passphrase }),
+  uploadSshKey: (accountId, keyPath, title) =>
+    call<void>('upload_ssh_key')({ accountId, keyPath, title }),
+  importSshKey: (path) => call<never>('import_ssh_key')({ path }),
+  forgetSshKey: (path) => call<void>('forget_ssh_key')({ path }),
+
+  avatars: (path, requests, accountId) => call<never>('avatars')({ path, requests, accountId }),
+  scanWorkspace: (path) => call<never>('scan_workspace')({ path }),
+  summaries: (paths) => call<never>('summaries')({ paths }),
+  activity: (paths, emails, days) => call<never>('activity')({ paths, emails, days }),
+  repoStats: (path, options) => call<never>('repo_stats')({ path, options }),
+  branchStats: (path, options) => call<never>('branch_stats')({ path, options }),
+  globalIdentity: () => call<never>('global_identity')(),
+  setGlobalIdentity: (identity) => call<void>('set_global_identity')({ identity }),
+  repoIdentity: (path) => call<never>('repo_identity')({ path }),
+  setRepoIdentity: (path, identity) => call<void>('set_repo_identity')({ path, identity }),
+  repoSettings: (path) => call<never>('repo_settings')({ path }),
+  setRepoSettings: (path, settings) => call<never>('set_repo_settings')({ path, settings }),
+  signingKeys: (path) => call<never>('signing_keys')({ path }),
+  testSigning: (path) => call<void>('test_signing')({ path }),
+};

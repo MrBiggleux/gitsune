@@ -1,0 +1,257 @@
+import { motion } from 'motion/react';
+import { useEffect, useMemo } from 'react';
+import {
+  BadgeCheck,
+  Copy,
+  FileDiff,
+  FileText,
+  FolderOpen,
+  GitCommitHorizontal,
+} from 'lucide-react';
+import { useT } from '../../i18n';
+import { absoluteTime, formatTime, shortId } from '../../lib/format';
+import { backend } from '../../lib/backend';
+import type { CommitDetail, FileChange } from '../../lib/types';
+import { useAvatars } from '../../store/avatars';
+import { useRepo, useRepos } from '../../store/repos';
+import { useSettings } from '../../store/settings';
+import { notify } from '../../store/toasts';
+import { Avatar, Empty, Spinner } from '../ui';
+import { LinkedText, useLinkRules } from '../LinkedText';
+import { openMenu } from '../Menu';
+import { FileList, FileViewToggle } from './FileList';
+import { CommitMentions } from './IssueMentions';
+import { openIssueHref } from '../../lib/openMention';
+import { useHosted } from './issueTools';
+import { supportsIssues } from '../../lib/issues';
+import { commitRefs } from '../../lib/commitRefs';
+import { WorkingTree } from './WorkingTree';
+
+/** Panneau de droite : indexation et commit (modifications en cours) ou détails d'un commit. */
+export function DetailsPanel({ path }: { path: string }) {
+  const t = useT();
+  const repo = useRepo(path);
+  const selection = repo?.selection;
+  if (!repo) return null;
+  if (selection?.kind === 'wip' || (!selection && repo.info?.head.unborn))
+    return <WorkingTree path={path} />;
+  if (selection?.kind !== 'commit') {
+    return <Empty icon={<GitCommitHorizontal size={36} />} title={t('repo.details.noSelection')} />;
+  }
+  if (!repo.detail || repo.detail.id !== selection.id) {
+    return (
+      <div className="details-loading">
+        <Spinner />
+      </div>
+    );
+  }
+  return <CommitDetails path={path} detail={repo.detail} />;
+}
+
+function CommitDetails({ path, detail }: { path: string; detail: CommitDetail }) {
+  const t = useT();
+  const relative = useSettings((s) => s.relativeDates);
+  const lineCounts = useSettings((s) => s.lineCounts);
+  const view = useRepo(path)?.view;
+  const commits = useRepo(path)?.commits;
+  const selectedFile =
+    view?.kind === 'diff' && view.target.kind === 'commit' ? view.target.path : null;
+  const [title, ...rest] = detail.message.split('\n');
+  const body = rest.join('\n').trim();
+  const sameCommitter =
+    detail.committer.email === detail.author.email &&
+    Math.abs(detail.committer.time - detail.author.time) < 60;
+  const copy = (text: string, what: string) => {
+    void navigator.clipboard.writeText(text);
+    notify.flash(t('repo.details.copied', { what }));
+  };
+  const rules = useLinkRules(path);
+  const hosted = useHosted(path);
+  // Issues liées : mentions du moteur (si l'hébergeur gère les issues) et références des
+  // règles personnalisées (Jira…), cherchées dans le message complet.
+  const issuesHost = supportsIssues(hosted?.provider);
+  const refs = useMemo(
+    () => commitRefs(detail.message, issuesHost ? (detail.issues ?? []) : [], rules, hosted),
+    [detail.message, detail.issues, issuesHost, rules, hosted],
+  );
+  const openHref = (href: string) => openIssueHref(path, href, hosted);
+  const copyText = (text: string) => {
+    void navigator.clipboard.writeText(text);
+    notify.flash(t('repo.menus.copied'));
+  };
+  const showDiff = (file: FileChange) =>
+    useRepos.getState().setView(path, {
+      kind: 'diff',
+      target: { kind: 'commit', id: detail.id, path: file.path },
+    });
+  // Avatars de l'auteur et du committer (commit hors de la partie visible du graphe).
+  useEffect(() => {
+    useAvatars.getState().request(path, [
+      { email: detail.author.email, sha: detail.id },
+      { email: detail.committer.email, sha: detail.id },
+    ]);
+  }, [path, detail]);
+  const goTo = (id: string) => useRepos.getState().select(path, { kind: 'commit', id });
+
+  return (
+    <motion.div
+      key={detail.id}
+      className="details"
+      initial={{ opacity: 0, x: 8 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.16 }}
+    >
+      <div className="details-head">
+        <div className="details-sha">
+          <span className="mono">{shortId(detail.id)}</span>
+          <button
+            type="button"
+            className="icon-btn small"
+            title={t('repo.details.copySha')}
+            onClick={() => copy(detail.id, 'SHA')}
+          >
+            <Copy size={13} />
+          </button>
+          {/* Signature présente (non vérifiée : Gitsune n'a pas les clés publiques). */}
+          {detail.signed && (
+            <span className="badge signed-badge" title={t('repo.details.signedTitle')}>
+              <BadgeCheck size={12} /> {t('repo.details.signed')}
+            </span>
+          )}
+          {detail.parents.length > 0 && (
+            <span className="details-parents">
+              {t('repo.details.parents', { count: detail.parents.length })}
+              {detail.parents.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  className="link mono"
+                  onClick={() => goTo(p)}
+                  disabled={!commits?.some((c) => c.id === p)}
+                >
+                  {shortId(p)}
+                </button>
+              ))}
+            </span>
+          )}
+        </div>
+        <h3 className="details-title">
+          <LinkedText text={title} rules={rules} onOpen={openHref} />
+        </h3>
+        {body && (
+          <pre className="details-body">
+            <LinkedText text={body} rules={rules} onOpen={openHref} />
+          </pre>
+        )}
+        <div className="details-people">
+          <Person
+            label={t('repo.details.author')}
+            name={detail.author.name}
+            email={detail.author.email}
+            time={detail.author.time}
+            relative={relative}
+          />
+          {!sameCommitter && (
+            <Person
+              label={t('repo.details.committedBy')}
+              name={detail.committer.name}
+              email={detail.committer.email}
+              time={detail.committer.time}
+              relative={relative}
+            />
+          )}
+        </div>
+        <CommitMentions path={path} mentions={refs.mentions} links={refs.links} hosted={hosted} />
+      </div>
+      <div className="details-files-head">
+        <span>{t('common.changedFiles', { count: detail.files.length })}</span>
+        <span className="grow" />
+        {lineCounts && (
+          <span className="file-stats">
+            <span className="add">+{detail.additions}</span>
+            <span className="del">−{detail.deletions}</span>
+          </span>
+        )}
+        <FileViewToggle />
+      </div>
+      <div className="details-files">
+        <FileList
+          files={detail.files}
+          selected={selectedFile}
+          onOpen={showDiff}
+          onContextMenu={(e, file) =>
+            openMenu(e, [
+              {
+                label: t('repo.menus.showDiff'),
+                icon: <FileDiff size={15} />,
+                onClick: () => showDiff(file),
+              },
+              '-',
+              {
+                label: t('repo.menus.copyPath'),
+                icon: <Copy size={15} />,
+                onClick: () => copyText(file.path),
+              },
+              {
+                label: t('repo.menus.copyName'),
+                onClick: () => copyText(file.path.split('/').pop() ?? file.path),
+              },
+              file.status !== 'deleted' && {
+                label: t('repo.menus.openFile'),
+                icon: <FileText size={15} />,
+                onClick: () => void backend.openPath(`${path}/${file.path}`),
+              },
+            ])
+          }
+          onDirContextMenu={(e, dir, tree) =>
+            openMenu(e, [
+              `#${dir.path}`,
+              {
+                label: t('repo.menus.copyPath'),
+                icon: <Copy size={15} />,
+                onClick: () => copyText(dir.path),
+              },
+              {
+                label: t('repo.menus.openFolder'),
+                icon: <FolderOpen size={15} />,
+                onClick: () => void backend.openPath(`${path}/${dir.path}`),
+              },
+              '-',
+              { label: t('repo.menus.expandAll'), onClick: tree.expandAll },
+              { label: t('repo.menus.collapseAll'), onClick: tree.collapseAll },
+            ])
+          }
+        />
+      </div>
+    </motion.div>
+  );
+}
+
+function Person({
+  label,
+  name,
+  email,
+  time,
+  relative,
+}: {
+  label: string;
+  name: string;
+  email: string;
+  time: number;
+  relative: boolean;
+}) {
+  useT(); // redessine les dates relatives au changement de langue
+  return (
+    <div className="person">
+      <Avatar name={name} email={email} size={30} />
+      <div className="person-text">
+        <div>
+          <strong>{name}</strong> <span className="faint">{label}</span>
+        </div>
+        <div className="faint" title={absoluteTime(time)}>
+          {email} · {formatTime(time, relative)}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Queue en croissant de lune : la queue du renard enroulée, pointe blanche, sous une étoile. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f2a44"/>
+      <stop offset="1" stop-color="#0d1222"/>
+    </linearGradient>
+    <linearGradient id="tail" x1="0.1" y1="0.9" x2="0.9" y2="0.4">
+      <stop offset="0" stop-color="#9a3412"/>
+      <stop offset="0.5" stop-color="#f97316"/>
+      <stop offset="0.85" stop-color="#fdba74"/>
+    </linearGradient>
+    <radialGradient id="tip" gradientUnits="userSpaceOnUse" cx="200" cy="100" r="90">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#fff7ed"/>
+      <stop offset="1" stop-color="#fff7ed" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="cut">
+      <rect width="512" height="512" fill="#fff"/>
+      <circle cx="308" cy="214" r="150" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g mask="url(#cut)">
+    <circle cx="246" cy="270" r="176" fill="url(#tail)"/>
+    <circle cx="246" cy="270" r="176" fill="url(#tip)"/>
+  </g>
+  <path fill="#ffe8a3" d="M352 168 L362 196 L392 198 L368 216 L376 246 L352 228 L328 246 L336 216 L312 198 L342 196 Z"/>
+</svg>

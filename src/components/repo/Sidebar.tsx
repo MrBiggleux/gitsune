@@ -1,0 +1,648 @@
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  Archive,
+  ArrowUpDown,
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ChevronRight,
+  Cloud,
+  Eye,
+  EyeOff,
+  Folder,
+  GitBranch,
+  GitPullRequest,
+  CircleDot,
+  Monitor,
+  Plus,
+  Search,
+  Tag,
+  Trash2,
+  GitCommitVertical,
+  Lock,
+} from 'lucide-react';
+import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useT } from '../../i18n';
+import { git } from '../../lib/actions';
+import { groupStacks } from '../../lib/prStacks';
+import { sortTags, type TagSort } from '../../lib/refSort';
+import type { RefInfo, StashInfo } from '../../lib/types';
+import { useIssues, useRepoIssues } from '../../store/issues';
+import { formatShortcut } from '../../lib/shortcuts';
+import { requestTogglePanel } from '../../store/layout';
+import { useRepos } from '../../store/repos';
+import { useShallow } from 'zustand/react/shallow';
+import { issueMenu } from './issueTools';
+import { useSettings } from '../../store/settings';
+import { useUi } from '../../store/ui';
+import { openMenu, openMenuBelow } from '../Menu';
+import { refMenu, remoteMenu } from './refMenu';
+import { SubmodulesSection } from './SubmodulesSection';
+import { GoneMark } from './GoneMark';
+import { refreshMergeStates } from '../../store/mergeStates';
+import {
+  useHiddenCount,
+  useProtected,
+  useRepoSettings,
+  useVisibleRefs,
+} from '../../store/repoSettings';
+
+interface TreeNode {
+  name: string;
+  key: string;
+  ref?: RefInfo;
+  children: TreeNode[];
+}
+
+/** Arbre des branches d'après les « / » de leur nom (feature/x, feature/y → dossier feature). */
+function buildTree(refs: RefInfo[], strip = 0): TreeNode[] {
+  const root: TreeNode = { name: '', key: '', children: [] };
+  for (const ref of refs) {
+    const parts = ref.shorthand.split('/').slice(strip);
+    let node = root;
+    parts.forEach((part, i) => {
+      const key = parts.slice(0, i + 1).join('/');
+      const leaf = i === parts.length - 1;
+      let child = node.children.find(
+        (c) => c.name === part && !!c.ref === leaf && (leaf || !c.ref),
+      );
+      if (!child) {
+        child = { name: part, key, children: [], ref: leaf ? ref : undefined };
+        node.children.push(child);
+      }
+      node = child;
+    });
+  }
+  const sort = (nodes: TreeNode[]): TreeNode[] =>
+    nodes
+      .sort((a, b) => Number(!!a.ref) - Number(!!b.ref) || a.name.localeCompare(b.name))
+      .map((n) => ({ ...n, children: sort(n.children) }));
+  return sort(root.children);
+}
+
+/**
+ * Accès rapide aux modifications en cours : sélectionne la ligne « Modifications en cours »
+ * du graphe et affiche le panneau Staging / Commit (comme Ctrl+Maj+M).
+ */
+function ChangesEntry({
+  path,
+  changes,
+  onNavigate,
+}: {
+  path: string;
+  changes: number;
+  onNavigate?: () => void;
+}) {
+  const t = useT();
+  // Sélecteur étroit : seul ce booléen fait re-rendre l'entrée quand la sélection change.
+  const active = useRepos((s) => s.repos[path]?.selection?.kind === 'wip');
+  const shortcut = formatShortcut({ mod: true, shift: true, key: 'M' }, t);
+  return (
+    <button
+      type="button"
+      className={`side-changes${active ? ' active' : ''}`}
+      title={`${t('repo.view.goToChanges')} (${shortcut})`}
+      onClick={() => {
+        requestTogglePanel('changes');
+        onNavigate?.();
+      }}
+    >
+      <GitCommitVertical size={14} />
+      <span className="side-title">{t('repo.sidebar.currentChanges')}</span>
+      <kbd className="kbd side-shortcut">{shortcut}</kbd>
+      <span className={`side-count${changes ? ' has-changes' : ''}`}>{changes}</span>
+    </button>
+  );
+}
+
+/** Panneau gauche : branches locales, remotes, tags, remises, pull requests. */
+export const Sidebar = memo(function Sidebar({
+  path,
+  onNavigate,
+}: {
+  path: string;
+  onNavigate?: () => void;
+}) {
+  const t = useT();
+  // Astuce React : `useShallow` compare champ par champ ; la barre latérale ne se re-rend
+  // pas quand seuls la sélection ou le détail du commit changent.
+  const repo = useRepos(
+    useShallow((s) => {
+      const r = s.repos[path];
+      return r ? { info: r.info, refs: r.refs, prs: r.prs, stashes: r.stashes } : undefined;
+    }),
+  );
+  const [filter, setFilter] = useState('');
+  const prGroups = useMemo(() => groupStacks(repo?.prs?.items ?? []), [repo?.prs]);
+  const openIssues = useRepoIssues(path).open;
+  // Branches masquées (paramètres du dépôt › Graphe) : retirées, sauf si on les montre.
+  const visible = useVisibleRefs(path, repo?.refs);
+  const hiddenCount = useHiddenCount(path, repo?.refs);
+  const showHidden = useRepoSettings((s) => !!s.showHidden[path]);
+  const refs = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    return visible.filter((r) => !q || r.shorthand.toLowerCase().includes(q));
+  }, [visible, filter]);
+  const tagSort = useSettings((s) => s.tagSort);
+  // Branches dont la branche suivie a disparu : fusionnées (squash, rebase…) ou non ?
+  useEffect(() => {
+    void refreshMergeStates(path);
+  }, [path, repo?.refs]);
+  if (!repo?.info) return null;
+
+  const locals = refs.filter((r) => r.kind === 'local');
+  const remoteRefs = refs.filter((r) => r.kind === 'remote' && !r.shorthand.endsWith('/HEAD'));
+  const tags = refs.filter((r) => r.kind === 'tag');
+  const remotes = repo.info.remotes.map((r) => r.name);
+  const prs = repo.prs?.items ?? [];
+  // PR empilées : la base, puis celles posées dessus, indentées sous elle.
+  const prRows = prGroups
+    .flatMap((g) =>
+      g.kind === 'single'
+        ? [{ pr: g.pr, depth: 0, stacked: false }]
+        : g.entries.map((e) => ({ pr: e.pr, depth: e.depth, stacked: true })),
+    )
+    .slice(0, 12);
+  const forced = filter.trim().length > 0;
+
+  const select = (id: string) => {
+    useRepos.getState().select(path, { kind: 'commit', id });
+    onNavigate?.();
+  };
+
+  return (
+    <div className="sidebar">
+      <div className="sidebar-filter">
+        <Search size={14} />
+        <input
+          className="sidebar-filter-input"
+          placeholder={t('repo.sidebar.filter')}
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && setFilter('')}
+        />
+      </div>
+      <div className="sidebar-scroll">
+        <ChangesEntry path={path} changes={repo.info.changes} onNavigate={onNavigate} />
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            className={`side-hidden${showHidden ? ' shown' : ''}`}
+            title={t('repoSettings.graph.toggleTitle')}
+            onClick={() => {
+              useRepoSettings.getState().toggleHidden(path);
+              // Le graphe suit : historique relu avec ou sans ces branches.
+              void useRepos.getState().refresh(path);
+            }}
+          >
+            {showHidden ? <Eye size={13} /> : <EyeOff size={13} />}
+            <span className="side-title">
+              {t(showHidden ? 'repoSettings.graph.shown' : 'repoSettings.graph.hidden', {
+                count: hiddenCount,
+              })}
+            </span>
+          </button>
+        )}
+        <Section
+          id="local"
+          title={t('repo.sidebar.localBranches')}
+          icon={<Monitor size={14} />}
+          count={locals.length}
+          forced={forced}
+          action={{
+            icon: <Plus size={14} />,
+            title: t('repo.sidebar.newBranch'),
+            onClick: () =>
+              useUi.getState().open({
+                kind: 'branch',
+                path,
+                from: repo.info!.head.commit ?? 'HEAD',
+                fromLabel: repo.info!.head.branch ?? 'HEAD',
+              }),
+          }}
+        >
+          <Tree nodes={buildTree(locals)} path={path} onSelect={select} forced={forced} />
+        </Section>
+
+        <Section
+          id="remote"
+          title={t('repo.sidebar.remotes')}
+          icon={<Cloud size={14} />}
+          count={remoteRefs.length}
+          forced={forced}
+          defaultOpen={false}
+          action={{
+            icon: <Plus size={14} />,
+            title: t('repo.sidebar.addRemote'),
+            onClick: () => useUi.getState().open({ kind: 'remote', path }),
+          }}
+        >
+          {remotes.map((remote) => (
+            <Folderish
+              key={remote}
+              name={remote}
+              icon={<Cloud size={13} />}
+              depth={0}
+              forced={forced}
+              defaultOpen={remote === 'origin'}
+              onContextMenu={(e) => openMenu(e, remoteMenu(path, remote))}
+            >
+              <Tree
+                nodes={buildTree(
+                  remoteRefs.filter((r) => r.shorthand.startsWith(`${remote}/`)),
+                  1,
+                )}
+                path={path}
+                onSelect={select}
+                depth={1}
+                forced={forced}
+              />
+            </Folderish>
+          ))}
+        </Section>
+
+        {prs.length > 0 && (
+          <Section
+            id="prs"
+            title={t('repo.sidebar.pullRequests')}
+            icon={<GitPullRequest size={14} />}
+            count={prs.length}
+            forced={false}
+          >
+            {prRows.map(({ pr, depth, stacked }) => (
+              <button
+                key={pr.id}
+                type="button"
+                className={`side-item${stacked ? ' stacked' : ''}${depth ? ' stacked-child' : ''}`}
+                style={
+                  {
+                    paddingLeft: 26 + depth * 14,
+                    '--indent': `${Math.max(0, depth - 1) * 14}px`,
+                  } as React.CSSProperties
+                }
+                title={pr.title}
+                onClick={() => {
+                  useRepos.getState().setView(path, { kind: 'prs' });
+                  onNavigate?.();
+                }}
+              >
+                <span className={`pr-dot ${pr.review}`} />
+                <span className="side-label">
+                  <span className="faint">#{pr.number}</span> {pr.title}
+                </span>
+              </button>
+            ))}
+          </Section>
+        )}
+
+        {openIssues?.supported && openIssues.items.length > 0 && (
+          <Section
+            id="issues"
+            title={t('issues.sidebar')}
+            icon={<CircleDot size={14} />}
+            count={openIssues.total}
+            forced={false}
+          >
+            {openIssues.items.slice(0, 10).map((issue) => (
+              <button
+                key={issue.number}
+                type="button"
+                className="side-item"
+                style={{ paddingLeft: 26 }}
+                title={issue.title}
+                onClick={() => {
+                  const issues = useIssues.getState();
+                  issues.patch(path, { tab: 'issues' });
+                  issues.select(path, issue.number);
+                  useRepos.getState().setView(path, { kind: 'issues' });
+                  onNavigate?.();
+                }}
+                onContextMenu={(e) => issueMenu(e, path, issue, t)}
+              >
+                <span className="issue-dot" />
+                <span className="side-label">
+                  <span className="faint">#{issue.number}</span> {issue.title}
+                </span>
+              </button>
+            ))}
+          </Section>
+        )}
+
+        <SubmodulesSection path={path} />
+
+        <Section
+          id="tags"
+          title={t('repo.sidebar.tags')}
+          icon={<Tag size={14} />}
+          count={tags.length}
+          forced={forced}
+          defaultOpen={false}
+          action={{
+            icon: <ArrowUpDown size={14} />,
+            title: t('repo.sidebar.tagSort.title'),
+            onClick: (e) =>
+              openMenuBelow(e.currentTarget, [
+                `#${t('repo.sidebar.tagSort.title')}`,
+                ...TAG_SORTS.map((mode) => ({
+                  label: t(`repo.sidebar.tagSort.${mode}`),
+                  icon: tagSort === mode ? <Check size={15} /> : undefined,
+                  onClick: () => useSettings.getState().set({ tagSort: mode }),
+                })),
+              ]),
+          }}
+        >
+          {sortTags(tags, tagSort).map((ref) => (
+            <RefItem
+              key={ref.name}
+              refInfo={ref}
+              label={ref.shorthand}
+              path={path}
+              depth={0}
+              onSelect={select}
+            />
+          ))}
+        </Section>
+
+        <Section
+          id="stashes"
+          title={t('repo.sidebar.stashes')}
+          icon={<Archive size={14} />}
+          count={repo.stashes.length}
+          forced={false}
+        >
+          {repo.stashes.map((stash) => (
+            <StashItem key={stash.id} stash={stash} path={path} onSelect={select} />
+          ))}
+        </Section>
+      </div>
+    </div>
+  );
+});
+
+/** Modes de tri des tags, dans l'ordre du menu. */
+const TAG_SORTS: TagSort[] = ['version', 'name-asc', 'name-desc', 'date'];
+
+// Sections repliées, mémorisées pour toute la session (tous dépôts confondus).
+const closedSections = new Set<string>(['tags']);
+
+function Section({
+  id,
+  title,
+  icon,
+  count,
+  children,
+  forced,
+  defaultOpen = true,
+  action,
+}: {
+  id: string;
+  title: string;
+  icon: ReactNode;
+  count: number;
+  children: ReactNode;
+  forced: boolean;
+  defaultOpen?: boolean;
+  action?: { icon: ReactNode; title: string; onClick: (e: React.MouseEvent<HTMLElement>) => void };
+}) {
+  const [open, setOpen] = useState(() =>
+    defaultOpen ? !closedSections.has(id) : closedSections.has(`+${id}`),
+  );
+  const shown = open || (forced && count > 0);
+  const toggle = () => {
+    setOpen(!open);
+    if (defaultOpen) {
+      if (open) closedSections.add(id);
+      else closedSections.delete(id);
+    } else if (open) closedSections.delete(`+${id}`);
+    else closedSections.add(`+${id}`);
+  };
+  return (
+    <div className="side-section">
+      <div className="side-header" onClick={toggle}>
+        <ChevronRight size={13} className={`chevron${shown ? ' open' : ''}`} />
+        {icon}
+        <span className="side-title">{title}</span>
+        <span className="side-count">{count}</span>
+        {action && (
+          <button
+            type="button"
+            className="icon-btn small side-action"
+            title={action.title}
+            onClick={(e) => {
+              e.stopPropagation();
+              action.onClick(e);
+            }}
+          >
+            {action.icon}
+          </button>
+        )}
+      </div>
+      <AnimatePresence initial={false}>
+        {shown && (
+          <motion.div
+            className="side-content"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            {children}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function Tree({
+  nodes,
+  path,
+  onSelect,
+  depth = 0,
+  forced,
+}: {
+  nodes: TreeNode[];
+  path: string;
+  onSelect: (id: string) => void;
+  depth?: number;
+  forced: boolean;
+}) {
+  return (
+    <>
+      {nodes.map((node) =>
+        node.ref ? (
+          <RefItem
+            key={node.key}
+            refInfo={node.ref}
+            label={node.name}
+            path={path}
+            depth={depth}
+            onSelect={onSelect}
+          />
+        ) : (
+          <Folderish
+            key={node.key}
+            name={node.name}
+            icon={<Folder size={13} />}
+            depth={depth}
+            forced={forced}
+          >
+            <Tree
+              nodes={node.children}
+              path={path}
+              onSelect={onSelect}
+              depth={depth + 1}
+              forced={forced}
+            />
+          </Folderish>
+        ),
+      )}
+    </>
+  );
+}
+
+function Folderish({
+  name,
+  icon,
+  depth,
+  forced,
+  defaultOpen = true,
+  onContextMenu,
+  children,
+}: {
+  name: string;
+  icon: ReactNode;
+  depth: number;
+  forced: boolean;
+  defaultOpen?: boolean;
+  onContextMenu?: (e: React.MouseEvent) => void;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const shown = open || forced;
+  return (
+    <>
+      <button
+        type="button"
+        className="side-item folder"
+        style={{ paddingLeft: 12 + depth * 14 }}
+        onClick={() => setOpen(!open)}
+        onContextMenu={onContextMenu}
+      >
+        <ChevronRight size={12} className={`chevron${shown ? ' open' : ''}`} />
+        {icon}
+        <span className="side-label">{name}</span>
+      </button>
+      {shown && children}
+    </>
+  );
+}
+
+function RefItem({
+  refInfo: ref,
+  label,
+  path,
+  depth,
+  onSelect,
+}: {
+  refInfo: RefInfo;
+  label: string;
+  path: string;
+  depth: number;
+  onSelect: (id: string) => void;
+}) {
+  const t = useT();
+  const selected = useRepos((s) => {
+    const sel = s.repos[path]?.selection;
+    return sel?.kind === 'commit' && sel.id === ref.target;
+  });
+  // Branche protégée (paramètres du dépôt › Branches) : cadenas.
+  const locked = useProtected(path, ref.kind === 'tag' ? null : ref.name);
+  const icon =
+    ref.kind === 'tag' ? (
+      <Tag size={13} />
+    ) : ref.isHead ? (
+      <Check size={13} />
+    ) : (
+      <GitBranch size={13} />
+    );
+  return (
+    <button
+      type="button"
+      className={`side-item${ref.isHead ? ' head' : ''}${selected ? ' selected' : ''}`}
+      style={{ paddingLeft: 26 + depth * 14 }}
+      title={`${ref.shorthand}${ref.upstream ? ` → ${ref.upstream}` : ''}${ref.upstreamGone ? ` (${t('repo.sidebar.upstreamGoneShort')})` : ''}\n${t('repo.sidebar.doubleClickCheckout')}`}
+      onClick={() => onSelect(ref.target)}
+      onDoubleClick={() => void git.checkoutRef(path, ref)}
+      onContextMenu={(e) => openMenu(e, refMenu(path, ref))}
+    >
+      <span className="side-icon">{icon}</span>
+      <span className="side-label">{label}</span>
+      {locked && (
+        <span className="side-lock" title={t('repoSettings.protection.badge')}>
+          <Lock size={11} />
+        </span>
+      )}
+      {/* Branche suivie supprimée sur le serveur : avertissement bien visible. */}
+      {ref.upstreamGone && <GoneMark path={path} refInfo={ref} />}
+      {ref.ahead > 0 && (
+        <span className="side-track" title={t('repo.sidebar.toPush', { count: ref.ahead })}>
+          <ArrowUp size={11} />
+          {ref.ahead}
+        </span>
+      )}
+      {ref.behind > 0 && (
+        <span className="side-track" title={t('repo.sidebar.toPull', { count: ref.behind })}>
+          <ArrowDown size={11} />
+          {ref.behind}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function StashItem({
+  stash,
+  path,
+  onSelect,
+}: {
+  stash: StashInfo;
+  path: string;
+  onSelect: (id: string) => void;
+}) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      className="side-item"
+      style={{ paddingLeft: 26 }}
+      title={`${stash.message}\n${t('repo.sidebar.doubleClickApply')}`}
+      onClick={() => onSelect(stash.id)}
+      onDoubleClick={() => void git.stashApply(path, stash.index, false)}
+      onContextMenu={(e) =>
+        openMenu(e, [
+          {
+            label: t('repo.sidebar.stashApply'),
+            onClick: () => void git.stashApply(path, stash.index, false),
+          },
+          {
+            label: t('repo.sidebar.stashPop'),
+            onClick: () => void git.stashApply(path, stash.index, true),
+          },
+          '-',
+          {
+            label: t('repo.sidebar.stashDrop'),
+            icon: <Trash2 size={15} />,
+            danger: true,
+            onClick: () => git.stashDrop(path, stash.index, stash.message),
+          },
+        ])
+      }
+    >
+      <span className="side-icon">
+        <Archive size={13} />
+      </span>
+      <span className="side-label">{stash.message}</span>
+    </button>
+  );
+}

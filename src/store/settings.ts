@@ -1,0 +1,136 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { systemLanguage, type Language } from '../i18n/languages';
+import type { IssueTracker } from '../lib/links';
+import type { TagSort } from '../lib/refSort';
+import { defaultSpellLanguages, type SpellLanguage } from '../lib/spell/languages';
+import { DEFAULT_THEMES } from '../lib/themes';
+
+export type ThemeMode = 'system' | 'dark' | 'light';
+export type Density = 'compact' | 'normal' | 'comfortable';
+
+/** Polices de l'interface et du code (diffs, conflits). */
+export const CODE_FONTS = {
+  system: 'ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+  jetbrains: '"JetBrains Mono", ui-monospace, monospace',
+  fira: '"Fira Code", ui-monospace, monospace',
+};
+export type CodeFont = keyof typeof CODE_FONTS;
+
+/** Hauteur d'une ligne du graphe, en px, selon la densité. */
+export const ROW_HEIGHTS: Record<Density, number> = { compact: 24, normal: 30, comfortable: 36 };
+
+export interface SettingsState {
+  /** Langue de l'interface (par défaut : celle du système si disponible, sinon l'anglais). */
+  language: Language;
+  theme: ThemeMode;
+  darkTheme: string;
+  lightTheme: string;
+  /** Couleur d'accent personnalisée (vide : celle du thème). */
+  accent: string;
+  density: Density;
+  codeFont: CodeFont;
+  codeSize: number;
+  /** Animations de l'interface (désactivées aussi si le système le demande). */
+  animations: boolean;
+  /** Tirer en rebasant plutôt qu'en fusionnant. */
+  pullRebase: boolean;
+  /** Récupérer les remotes à l'ouverture d'un dépôt et toutes les N minutes (0 : jamais). */
+  autoFetchMinutes: number;
+  /** Fetch automatique aussi pour les onglets en arrière-plan (badges « à tirer »). */
+  backgroundFetch: boolean;
+  showStashesInGraph: boolean;
+  /** Dates relatives (« il y a 3 h ») ou absolues. */
+  relativeDates: boolean;
+  /** Dossier de clonage par défaut (vide : celui proposé par le système). */
+  cloneDir: string;
+  /** Dialogue de clonage prérempli avec l'URL de dépôt du presse-papier (comme TortoiseGit). */
+  cloneFromClipboard: boolean;
+  /** Liens de clonage (x-github-client:, git-client:, git:…) ouverts par Gitsune. */
+  linkHandlers: boolean;
+  /** Commande du terminal (`{path}` : dossier du dépôt) ; vide : terminal du système. */
+  terminalCommand: string;
+  /** Adresses comptées comme « moi » dans les statistiques de l'accueil. */
+  myEmails: string[];
+  /** Diff : côte à côte ou unifié, lignes de contexte, fichier entier, espaces. */
+  diffMode: 'unified' | 'split';
+  diffContext: number;
+  diffWholeFile: boolean;
+  ignoreWhitespace: boolean;
+  showWhitespace: boolean;
+  syntaxHighlight: boolean;
+  /**
+   * Avatars Gravatar pour les adresses sans compte chez l'hébergeur (envoie un hachage des
+   * adresses à gravatar.com : désactivé par défaut).
+   */
+  gravatar: boolean;
+  /** Références de tickets en liens, d'après l'hébergeur du dépôt (#12, AB#34, !5…). */
+  autoIssueLinks: boolean;
+  /** Règles de suivi de tickets ajoutées (Jira, Linear…). */
+  issueTrackers: IssueTracker[];
+  /** Tri des tags dans la barre latérale. */
+  tagSort: TagSort;
+  /** Fichiers modifiés : liste à plat ou arborescence. */
+  fileView: 'list' | 'tree';
+  /** Icônes colorées selon le type de fichier dans les listes de fichiers. */
+  fileIcons: boolean;
+  /** Colonne « Issues » du graphe (issues citées dans les messages de commit). */
+  graphIssues: boolean;
+  /**
+   * Lignes ajoutées et supprimées par fichier (détail d'un commit, modifications en cours).
+   * Désactivé par défaut : les compter oblige à lire les deux versions de chaque fichier.
+   */
+  lineCounts: boolean;
+  /** Vérification orthographique des messages de commit (dictionnaires embarqués). */
+  spellCheck: boolean;
+  /** Langues vérifiées : un mot est correct s'il l'est dans l'une d'elles. */
+  spellLanguages: SpellLanguage[];
+  /** Dictionnaire personnel (noms de projets, jargon…). */
+  spellWords: string[];
+  set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
+}
+
+export const useSettings = create<SettingsState>()(
+  persist(
+    (set) => ({
+      language: systemLanguage(),
+      theme: 'system',
+      darkTheme: DEFAULT_THEMES.dark,
+      lightTheme: DEFAULT_THEMES.light,
+      accent: '',
+      density: 'normal',
+      codeFont: 'system',
+      codeSize: 12.5,
+      animations: true,
+      pullRebase: false,
+      autoFetchMinutes: 10,
+      backgroundFetch: true,
+      showStashesInGraph: true,
+      relativeDates: true,
+      cloneDir: '',
+      cloneFromClipboard: true,
+      linkHandlers: true,
+      terminalCommand: '',
+      myEmails: [],
+      diffMode: 'unified',
+      diffContext: 3,
+      diffWholeFile: false,
+      ignoreWhitespace: false,
+      showWhitespace: false,
+      syntaxHighlight: true,
+      fileView: 'list',
+      fileIcons: true,
+      graphIssues: true,
+      lineCounts: false,
+      spellCheck: true,
+      spellLanguages: defaultSpellLanguages(systemLanguage()),
+      spellWords: [],
+      tagSort: 'version',
+      autoIssueLinks: true,
+      issueTrackers: [],
+      gravatar: false,
+      set: (patch) => set(patch),
+    }),
+    { name: 'gitsune.settings', version: 1 },
+  ),
+);

@@ -1,0 +1,469 @@
+import type {
+  BranchMergeState,
+  GlobalSkill,
+  NewSource,
+  SkillTarget,
+  SourceOptions,
+  SourcesCheck,
+  SourcesInfo,
+  GlobalHooksInfo,
+  Account,
+  IgnorePreview,
+  AttributesPreview,
+  AttributesTarget,
+  AiFiles,
+  IgnoreTarget,
+  AccountCheck,
+  AccountInput,
+  ActivityStats,
+  AvatarRequest,
+  AvatarResult,
+  CloneOptions,
+  CommitDetail,
+  CommitPage,
+  ConflictFile,
+  DiffOptions,
+  DiffTarget,
+  FetchOptions,
+  FileBlob,
+  FileDiff,
+  FileSide,
+  FlowConfig,
+  FlowFinishOptions,
+  FlowKind,
+  Identity,
+  Issue,
+  IssueComment,
+  IssueDetail,
+  IssueList,
+  IssueMeta,
+  IssueQuery,
+  IssueTitle,
+  IssueUpdate,
+  NewIssue,
+  ProjectBoard,
+  ProjectItemMove,
+  ProjectList,
+  LfsInfo,
+  LfsStatus,
+  LogOptions,
+  MergeOptions,
+  MergeOutcome,
+  PrFilter,
+  ProgressEvent,
+  PullOptions,
+  PullRequestList,
+  PushOptions,
+  RebaseOutcome,
+  RefInfo,
+  RemoteRepo,
+  RepoIdentity,
+  RepoSettings,
+  RepoSettingsInfo,
+  SigningKey,
+  HooksInfo,
+  RepoInfo,
+  RepoStats,
+  RepoStatsOptions,
+  BranchStatsOptions,
+  BranchStatsReport,
+  RepoSummary,
+  ResetMode,
+  SshKey,
+  StashInfo,
+  SubmoduleInfo,
+  WorkingStatus,
+  WorkspaceScan,
+  LogLevel,
+  RepoDeployInput,
+  RepoDeploymentKey,
+  RepoSourcesInfo,
+  RepoSourcesSummary,
+  RepoUpdateReport,
+  SourceConflictFile,
+} from '../types';
+
+/**
+ * Contrat entre l'interface et le moteur. Deux implémentations :
+ * - `tauri` : le vrai moteur Rust (libgit2 embarqué), dans l'application de bureau ;
+ * - `demo`  : un dépôt simulé en mémoire, pour développer l'interface dans un navigateur.
+ *
+ * Chaque méthode correspond à une commande Tauri du même nom en snake_case
+ * (`src-tauri/src/commands.rs`) ; les arguments sont passés en camelCase.
+ * Les opérations réseau prennent un `opId` : leur progression arrive par `onProgress`.
+ */
+export interface Backend {
+  readonly kind: 'tauri' | 'demo';
+
+  /* Fichiers et système */
+  pickFolder(title?: string): Promise<string | null>;
+  openPath(path: string): Promise<void>;
+  /**
+   * Ouvre un terminal dans le dossier `path` ; `admin` : élevé (Windows) ; `command` :
+   * commande des réglages (`{path}` remplacé), vide pour le terminal du système.
+   */
+  openTerminal(path: string, admin: boolean, command: string): Promise<void>;
+  openUrl(url: string): Promise<void>;
+  /** Dossier où cloner par défaut (~/source ou ~/Projects s'il existe, sinon ~). */
+  defaultCloneDir(): Promise<string>;
+  /* Liens de clonage (x-github-client:, git-client:, git:…) et presse-papier */
+  /** Liens reçus depuis le dernier appel (au lancement ou pendant l'exécution). */
+  takeLinks(): Promise<string[]>;
+  /** Prévient qu'un lien est arrivé (le prendre avec `takeLinks`). */
+  onLinks(listener: () => void): () => void;
+  /** Associe (ou dissocie) les protocoles de clonage à Gitsune (Windows, Linux). */
+  setLinkHandlers(enabled: boolean): Promise<void>;
+  /** Texte du presse-papier, ou `null`. */
+  readClipboard(): Promise<string | null>;
+  /** Copie un texte dans le presse-papier du système. */
+  writeClipboard(text: string): Promise<void>;
+  /** Écrit une entrée dans le journal de l'application (nettoyée, débit limité). */
+  logFrontend(level: LogLevel, message: string): Promise<void>;
+  /** Dossier des fichiers du journal (`null` : mode démo). */
+  logDir(): Promise<string | null>;
+
+  /* Dépôt */
+  /**
+   * Informations du dépôt. `counts: false` : nombre de fichiers modifiés et en conflit non
+   * calculés (0) ; ce calcul parcourt toute la copie de travail, l'interface le déduit de
+   * `status` quand elle le charge aussi.
+   */
+  openRepo(path: string, options?: { counts?: boolean }): Promise<RepoInfo>;
+  initRepo(path: string): Promise<RepoInfo>;
+  refs(path: string): Promise<RefInfo[]>;
+  log(path: string, options: LogOptions): Promise<CommitPage>;
+  /** `lineStats: false` : lignes ajoutées et supprimées non comptées (0), bien plus rapide. */
+  commitDetail(path: string, id: string, options?: { lineStats?: boolean }): Promise<CommitDetail>;
+  /** `options` : défaut DEFAULT_DIFF_OPTIONS (3 lignes de contexte). */
+  diff(path: string, target: DiffTarget, options?: DiffOptions): Promise<FileDiff>;
+  /** `lineStats: false` : lignes ajoutées et supprimées par fichier non comptées (0). */
+  status(path: string, options?: { lineStats?: boolean }): Promise<WorkingStatus>;
+  /** Contenu avant (`old`) ou après (`new`) d'un fichier, pour comparer images et vidéos. */
+  fileBlob(path: string, target: DiffTarget, side: FileSide): Promise<FileBlob | null>;
+  /** Surveille le dossier : `onRepoChanged` est appelé après chaque modification. */
+  watch(path: string): Promise<void>;
+  unwatch(path: string): Promise<void>;
+
+  /* Index et commits */
+  stage(path: string, files: string[]): Promise<void>;
+  unstage(path: string, files: string[]): Promise<void>;
+  /** Abandonne les modifications (fichiers non suivis : supprimés). */
+  discard(path: string, files: string[]): Promise<void>;
+  /** Indexe (ou désindexe si `staged`) un seul bloc d'un fichier. */
+  stageHunk(
+    path: string,
+    file: string,
+    hunk: number,
+    staged: boolean,
+    options?: DiffOptions,
+  ): Promise<void>;
+  discardHunk(path: string, file: string, hunk: number, options?: DiffOptions): Promise<void>;
+  /** Commit ; les hooks pre-commit, commit-msg et post-commit s'exécutent sauf `noVerify`. */
+  commit(path: string, message: string, amend: boolean, noVerify?: boolean): Promise<string>;
+  /** Hooks actifs et dossiers de hooks fournis par le dépôt. */
+  hooksInfo(path: string): Promise<HooksInfo>;
+  /** Fait pointer `core.hooksPath` sur un dossier (relatif s'il est dans le dépôt). */
+  linkHooks(path: string, folder: string): Promise<void>;
+  /** Copie les hooks d'un dossier dans `.git/hooks` ; renvoie les hooks copiés. */
+  copyHooks(path: string, folder: string, overwrite: boolean): Promise<string[]>;
+  /** Retire `core.hooksPath` du dépôt. */
+  unsetHooksPath(path: string): Promise<void>;
+  /** Supprime un hook de `.git/hooks`. */
+  removeHook(path: string, name: string): Promise<void>;
+  /** Active ou désactive un hook dans Gitsune (le fichier n'est pas modifié). */
+  setHookEnabled(path: string, name: string, enabled: boolean): Promise<void>;
+  /** Ajoute le dépôt aux dossiers de confiance de Git (`safe.directory`, global). */
+  trustRepository(path: string): Promise<void>;
+  /** Hooks globaux de Gitsune (dossier et hooks trouvés). */
+  globalHooksInfo(): Promise<GlobalHooksInfo>;
+  /** Dossier des hooks globaux (`null` : aucun). */
+  setGlobalHooksDir(dir: string | null): Promise<GlobalHooksInfo>;
+  /** Crée le dossier proposé par défaut et en fait le dossier global. */
+  defaultGlobalHooksDir(): Promise<GlobalHooksInfo>;
+  setGlobalHookEnabled(name: string, enabled: boolean): Promise<GlobalHooksInfo>;
+  /** Hooks globaux fournis par une source partagée (`null` : plus de source). */
+  useSourceHooks(id: string | null): Promise<GlobalHooksInfo>;
+  /* Sources partagées (hooks et skills d'équipe) */
+  sourcesInfo(): Promise<SourcesInfo>;
+  /** Ajoute une source et l'installe (clone ou copie dans le cache de l'application). */
+  addSource(input: NewSource): Promise<SourcesInfo>;
+  setSourceOptions(id: string, options: SourceOptions): Promise<SourcesInfo>;
+  /** Retire une source et ce que Gitsune a déployé pour elle. */
+  removeSource(id: string): Promise<SourcesInfo>;
+  /** Vérifie une source (ou toutes) ; applique d'office selon sa politique. */
+  checkSources(id: string | null): Promise<SourcesCheck>;
+  updateSource(id: string): Promise<SourcesInfo>;
+  rollbackSource(id: string): Promise<SourcesInfo>;
+  /** Copie modifiée sur place : la garder (`keep`) ou la remplacer par celle de la source. */
+  resolveSourceSkill(
+    id: string,
+    skill: string,
+    target: SkillTarget,
+    keep: boolean,
+  ): Promise<SourcesInfo>;
+  setSourcesCheckHours(hours: number): Promise<SourcesInfo>;
+  /** Skills déployées dans les dossiers de l'utilisateur (tous les dépôts). */
+  globalSkills(): Promise<GlobalSkill[]>;
+  /* Sources partagées dans un dépôt (skills, hooks, blocs d'instructions) */
+  repoSources(path: string): Promise<RepoSourcesInfo>;
+  deployToRepo(path: string, input: RepoDeployInput): Promise<RepoSourcesInfo>;
+  /** Applique les mises à jour (`keys` : `null` = toutes) ; `force` : même si modifié. */
+  updateRepoDeployments(
+    path: string,
+    keys: RepoDeploymentKey[] | null,
+    force: boolean,
+  ): Promise<RepoUpdateReport>;
+  /** Conflit : garder le contenu du dépôt (`keep`) ou prendre la nouvelle version. */
+  resolveRepoDeployment(
+    path: string,
+    key: RepoDeploymentKey,
+    keep: boolean,
+  ): Promise<RepoSourcesInfo>;
+  /** « Ignorer cette version » d'une source dans ce dépôt. */
+  ignoreRepoSourceVersion(path: string, sourceId: string): Promise<RepoSourcesInfo>;
+  removeRepoDeployment(path: string, key: RepoDeploymentKey): Promise<RepoSourcesInfo>;
+  repoDeploymentConflict(path: string, key: RepoDeploymentKey): Promise<SourceConflictFile[]>;
+  /** Après une mise à jour de source : copies locales rafraîchies, mises à jour à proposer. */
+  refreshReposSources(paths: string[]): Promise<RepoSourcesSummary[]>;
+  /** Le dépôt utilise (ou non) les hooks globaux. */
+  setUseGlobalHooks(path: string, enabled: boolean): Promise<void>;
+  /** Message du dernier commit (pour « Modifier le dernier commit »). */
+  headMessage(path: string): Promise<string>;
+
+  /* Branches et historique */
+  checkout(path: string, ref: string): Promise<void>;
+  checkoutCommit(path: string, id: string): Promise<void>;
+  createBranch(path: string, name: string, from: string, checkout: boolean): Promise<void>;
+  deleteBranch(path: string, name: string, force: boolean): Promise<void>;
+  renameBranch(path: string, from: string, to: string): Promise<void>;
+  setUpstream(path: string, branch: string, upstream: string | null): Promise<void>;
+  /** Branches déjà fusionnées dans `into` (classique, squash, rebase) ; illisibles ignorées. */
+  mergeStates(path: string, branches: string[], into: string): Promise<BranchMergeState[]>;
+  merge(path: string, ref: string, options: MergeOptions): Promise<MergeOutcome>;
+  /** `noVerify` : comme `--no-verify`, le hook `pre-rebase` est sauté. */
+  rebase(path: string, onto: string, noVerify?: boolean): Promise<RebaseOutcome>;
+  cherryPick(path: string, id: string): Promise<MergeOutcome>;
+  revert(path: string, id: string): Promise<MergeOutcome>;
+  reset(path: string, id: string, mode: ResetMode): Promise<void>;
+  createTag(path: string, name: string, target: string, message: string | null): Promise<void>;
+  deleteTag(path: string, name: string): Promise<void>;
+
+  /* Opération en cours (fusion, rebase…) */
+  /** Termine l'opération en cours ; `noVerify` : hooks pre-commit et commit-msg sautés. */
+  continueOperation(
+    path: string,
+    message: string | null,
+    noVerify?: boolean,
+  ): Promise<RebaseOutcome>;
+  abortOperation(path: string): Promise<void>;
+  skipRebaseStep(path: string): Promise<RebaseOutcome>;
+  conflicts(path: string): Promise<ConflictFile[]>;
+  /** Écrit le contenu résolu et marque le fichier comme résolu (indexé). */
+  resolveConflict(path: string, file: string, content: string): Promise<void>;
+  resolveWith(path: string, file: string, side: 'ours' | 'theirs'): Promise<void>;
+
+  /* Remises */
+  stashes(path: string): Promise<StashInfo[]>;
+  stashSave(path: string, message: string, includeUntracked: boolean): Promise<void>;
+  stashApply(path: string, index: number, pop: boolean): Promise<MergeOutcome>;
+  stashDrop(path: string, index: number): Promise<void>;
+
+  /* Remotes et réseau */
+  addRemote(path: string, name: string, url: string): Promise<void>;
+  removeRemote(path: string, name: string): Promise<void>;
+  /** Renomme un remote et change ses URL (`pushUrl` vide ou `null` : la même que `url`). */
+  updateRemote(
+    path: string,
+    name: string,
+    newName: string,
+    url: string,
+    pushUrl: string | null,
+  ): Promise<void>;
+  /* Fichiers d'exclusion (.gitignore), sans commit */
+  /** Fichiers des assistants IA du dépôt (instructions, skills, prompts, agents, réglages). */
+  aiFiles(path: string): Promise<AiFiles>;
+  /** Fichier texte du dépôt, par chemin relatif (vide s'il n'existe pas). */
+  readRepoFile(path: string, rel: string): Promise<string>;
+  /** Écrit un fichier du dépôt (dossiers créés au besoin), sans commit. */
+  writeRepoFile(path: string, rel: string, content: string): Promise<void>;
+  /** Supprime un fichier du dépôt (et ses dossiers devenus vides), sans commit. */
+  deleteRepoFile(path: string, rel: string): Promise<void>;
+  readIgnore(path: string, target: IgnoreTarget): Promise<string>;
+  writeIgnore(path: string, target: IgnoreTarget, content: string): Promise<void>;
+  /** Ajoute des règles (sans doublon) ; renvoie le nombre de règles ajoutées. */
+  appendIgnore(path: string, target: IgnoreTarget, rules: string[]): Promise<number>;
+  /** Éléments du dépôt que ces règles ignoreraient (évaluées à part des règles en place). */
+  ignorePreview(path: string, rules: string): Promise<IgnorePreview>;
+  /* Attributs (.gitattributes), sans commit */
+  readAttributes(path: string, target: AttributesTarget): Promise<string>;
+  writeAttributes(path: string, target: AttributesTarget, content: string): Promise<void>;
+  /** Fichiers suivis concernés par chaque règle d'un brouillon, et règles du chemin testé. */
+  attributesPreview(
+    path: string,
+    content: string,
+    probe: string | null,
+  ): Promise<AttributesPreview>;
+  /** `git add --renormalize .` : renvoie le nombre de fichiers dont l'index a changé. */
+  renormalize(path: string): Promise<number>;
+  /** Retire des fichiers de l'index (`git rm --cached`) ; `dossier/` : tout le dossier. */
+  untrack(path: string, files: string[]): Promise<void>;
+  fetch(path: string, options: FetchOptions, opId: string): Promise<void>;
+  pull(path: string, options: PullOptions, opId: string): Promise<MergeOutcome>;
+  push(path: string, options: PushOptions, opId: string): Promise<void>;
+  deleteRemoteBranch(
+    path: string,
+    remote: string,
+    branch: string,
+    accountId?: string,
+  ): Promise<void>;
+  clone(options: CloneOptions, opId: string): Promise<string>;
+  onProgress(listener: (event: ProgressEvent) => void): () => void;
+  onRepoChanged(listener: (path: string) => void): () => void;
+
+  /* Sous-modules */
+  submodules(path: string): Promise<SubmoduleInfo[]>;
+  /** Init + récupération + extraction du commit enregistré, récursivement (tous si `names` absent). */
+  submoduleUpdate(
+    path: string,
+    names: string[] | null,
+    accountId: string | undefined,
+    opId: string,
+  ): Promise<void>;
+  /** Clone `url` dans `subPath` et le déclare comme sous-module (indexé, prêt à commiter). */
+  submoduleAdd(
+    path: string,
+    url: string,
+    subPath: string,
+    branch: string | null,
+    accountId: string | undefined,
+    opId: string,
+  ): Promise<void>;
+  /** Comme `git submodule deinit` + `git rm` : changements indexés. */
+  submoduleRemove(path: string, name: string): Promise<void>;
+  /** Recopie les URL de .gitmodules dans la configuration locale. */
+  submoduleSync(path: string): Promise<void>;
+
+  /* Git Flow et LFS */
+  flowConfig(path: string): Promise<FlowConfig>;
+  flowInit(path: string, config: FlowConfig): Promise<FlowConfig>;
+  /** Retire la configuration `gitflow.*` du dépôt (les branches restent). */
+  flowDisable(path: string): Promise<void>;
+  flowStart(path: string, kind: FlowKind, name: string): Promise<string>;
+  flowFinish(
+    path: string,
+    kind: FlowKind,
+    name: string,
+    options: FlowFinishOptions,
+  ): Promise<MergeOutcome>;
+  lfsInfo(path: string): Promise<LfsInfo>;
+  /** État détaillé : motifs et fichiers, pointeurs, contenus manquants, cache local. */
+  lfsStatus(path: string): Promise<LfsStatus>;
+  /** `git lfs install --local`. */
+  lfsInstall(path: string): Promise<void>;
+  /** `git lfs prune` : renvoie les octets libérés dans le cache local. */
+  lfsPrune(path: string): Promise<number>;
+  /** Indexe par LFS les fichiers couverts par un motif mais indexés en entier. */
+  lfsConvert(path: string): Promise<number>;
+  lfsTrack(path: string, pattern: string): Promise<LfsInfo>;
+  lfsUntrack(path: string, pattern: string): Promise<LfsInfo>;
+  /** `git lfs install` + `git lfs pull` (binaire Git LFS requis). */
+  lfsPull(path: string, accountId?: string): Promise<void>;
+
+  /* Comptes, secrets, hébergeurs */
+  accounts(): Promise<Account[]>;
+  saveAccount(input: AccountInput): Promise<Account>;
+  deleteAccount(id: string): Promise<void>;
+  /** Compte par défaut de son hôte (les autres comptes de cet hôte ne le sont plus). */
+  setDefaultAccount(id: string, isDefault: boolean): Promise<void>;
+  checkAccount(id: string): Promise<AccountCheck>;
+  /** Vérifie un compte avant de l'enregistrer (jeton saisi, sinon celui du trousseau). */
+  checkAccountInput(input: AccountInput): Promise<AccountCheck>;
+  remoteRepos(accountId: string): Promise<RemoteRepo[]>;
+  /** `filter` : ouvertes par défaut. */
+  pullRequests(path: string, accountId?: string, filter?: PrFilter): Promise<PullRequestList>;
+
+  /* Issues et projets (GitHub Issues, Projects v2 ; `supported: false` ailleurs) */
+  /** Issues du remote principal (50 plus récemment modifiées). */
+  issues(path: string, accountId?: string, query?: IssueQuery): Promise<IssueList>;
+  /** Détail : texte, commentaires, PR liées, projets. */
+  issueDetail(path: string, number: number, accountId?: string): Promise<IssueDetail>;
+  /** Étiquettes du dépôt et personnes assignables. */
+  issueMeta(path: string, accountId?: string): Promise<IssueMeta>;
+  /** Titres et états des numéros cités par des commits (50 au plus ; inconnus absents). */
+  issueTitles(path: string, numbers: number[], accountId?: string): Promise<IssueTitle[]>;
+  createIssue(path: string, issue: NewIssue, accountId?: string): Promise<Issue>;
+  updateIssue(
+    path: string,
+    number: number,
+    update: IssueUpdate,
+    accountId?: string,
+  ): Promise<Issue>;
+  commentIssue(
+    path: string,
+    number: number,
+    body: string,
+    accountId?: string,
+  ): Promise<IssueComment>;
+  /** Projets liés au dépôt, puis ceux de son propriétaire (portée `read:project`). */
+  projects(path: string, accountId?: string): Promise<ProjectList>;
+  projectBoard(path: string, projectId: string, accountId?: string): Promise<ProjectBoard>;
+  /** Change la colonne d'un élément (portée `project`). */
+  moveProjectItem(path: string, target: ProjectItemMove, accountId?: string): Promise<void>;
+  /** Ajoute une issue à un projet ; renvoie l'identifiant de l'élément créé. */
+  addToProject(
+    path: string,
+    projectId: string,
+    contentId: string,
+    accountId?: string,
+  ): Promise<string>;
+  sshKeys(): Promise<SshKey[]>;
+  /** Crée une clé ed25519 dans ~/.ssh ; la phrase de passe est gardée dans le trousseau. */
+  generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;
+  /** GitHub : ajoute la clé publique au compte. */
+  uploadSshKey(accountId: string, keyPath: string, title: string): Promise<void>;
+  /** Ajoute une clé existante (son `.pub`) d'un autre dossier : l'emplacement est retenu. */
+  importSshKey(path: string): Promise<SshKey>;
+  /** Retire une clé ajoutée de la liste (ses fichiers restent en place). */
+  forgetSshKey(path: string): Promise<void>;
+  /** Choisit un fichier de clé publique (`.pub`), en partant de ~/.ssh. */
+  pickPublicKey(title?: string): Promise<string | null>;
+
+  /* Avatars */
+  /** Avatars des auteurs chez l'hébergeur du dépôt (GitHub, GitLab ; vide sans compte). */
+  avatars(path: string, requests: AvatarRequest[], accountId?: string): Promise<AvatarResult[]>;
+
+  /* Espaces de travail */
+  /** Dépôts sous un dossier (sans descendre dans les dépôts, node_modules, dossiers cachés…). */
+  scanWorkspace(path: string): Promise<WorkspaceScan>;
+
+  /* Accueil */
+  summaries(paths: string[]): Promise<RepoSummary[]>;
+  activity(paths: string[], emails: string[], days: number): Promise<ActivityStats>;
+  /** Statistiques d'un dépôt : auteurs, activité, fichiers les plus modifiés… */
+  repoStats(path: string, options: RepoStatsOptions): Promise<RepoStats>;
+  /** Branches comparées à la branche de référence (avance, retard, activité propre). */
+  branchStats(path: string, options: BranchStatsOptions): Promise<BranchStatsReport>;
+  /** Identité de la configuration globale (et système). */
+  globalIdentity(): Promise<Identity>;
+  /** Écrit l'identité globale (`~/.gitconfig`) ; valeur vide : clé retirée. */
+  setGlobalIdentity(identity: Identity): Promise<void>;
+  /** Identité du dépôt : surcharge locale, globale et effective. */
+  repoIdentity(path: string): Promise<RepoIdentity>;
+  /** Identité propre au dépôt (`.git/config`) ; `null` : retour à l'identité globale. */
+  setRepoIdentity(path: string, identity: Identity | null): Promise<void>;
+  /** Paramètres du dépôt (`.git/config`), valeurs héritées et modèle de message. */
+  repoSettings(path: string): Promise<RepoSettingsInfo>;
+  /** Enregistre les paramètres du dépôt ; valeur vide ou `null` : clé retirée. */
+  setRepoSettings(path: string, settings: RepoSettings): Promise<RepoSettingsInfo>;
+  /** Clés de signature trouvées (gpg, `~/.ssh`). */
+  signingKeys(path: string | null): Promise<SigningKey[]>;
+  /** Essaie de signer avec les réglages du dépôt (erreur `signingFailed` sinon). */
+  testSigning(path: string): Promise<void>;
+}
+
+const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+/** Moteur actif (astuce React : un module partagé plutôt qu'un contexte, qui ne change pas). */
+export const backend: Backend = isTauri
+  ? (await import('./tauri')).tauriBackend
+  : (await import('./demo')).demoBackend;

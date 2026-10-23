@@ -1,0 +1,64 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+/** Panneaux redimensionnables et leurs tailles, en px (bornes : `PANELS`). */
+export const PANELS = {
+  sidebar: { initial: 250, min: 180, max: 10_000 },
+  // Pas de vraie limite : la vue du dépôt borne le panneau à la place disponible.
+  details: { initial: 380, min: 240, max: 10_000 },
+  // Modifications en cours : hauteur de la liste « Unstaged » (le reste pour « Staged »).
+  wipUnstaged: { initial: 300, min: 80, max: 10_000 },
+  conflictFiles: { initial: 230, min: 150, max: 480 },
+  resolverResult: { initial: 260, min: 120, max: 900 },
+} as const;
+
+export type Panel = keyof typeof PANELS;
+
+/** Panneaux latéraux de la vue d'un dépôt, masquables. */
+export type SidePanel = 'sidebar' | 'details';
+
+interface LayoutState {
+  sizes: Record<Panel, number>;
+  /** Panneaux latéraux masqués (la zone centrale prend la place). */
+  hidden: Record<SidePanel, boolean>;
+  toggle: (panel: SidePanel) => void;
+  resize: (panel: Panel, size: number) => void;
+  reset: (panel: Panel) => void;
+}
+
+export const clampSize = (panel: Panel, size: number) =>
+  Math.round(Math.min(PANELS[panel].max, Math.max(PANELS[panel].min, size)));
+
+const initial = Object.fromEntries(
+  Object.entries(PANELS).map(([k, v]) => [k, v.initial]),
+) as Record<Panel, number>;
+
+export const useLayout = create<LayoutState>()(
+  persist(
+    (set) => ({
+      sizes: initial,
+      hidden: { sidebar: false, details: false },
+      toggle: (panel) => set((s) => ({ hidden: { ...s.hidden, [panel]: !s.hidden[panel] } })),
+      resize: (panel, size) =>
+        set((s) => ({ sizes: { ...s.sizes, [panel]: clampSize(panel, size) } })),
+      reset: (panel) => set((s) => ({ sizes: { ...s.sizes, [panel]: PANELS[panel].initial } })),
+    }),
+    {
+      name: 'gitsune.layout',
+      version: 1,
+      // Panneaux ajoutés depuis l'enregistrement : taille initiale.
+      merge: (saved, current) => ({
+        ...current,
+        sizes: { ...current.sizes, ...((saved as Partial<LayoutState>)?.sizes ?? {}) },
+        hidden: { ...current.hidden, ...((saved as Partial<LayoutState>)?.hidden ?? {}) },
+      }),
+    },
+  ),
+);
+
+/** Demande d'affichage / masquage d'un panneau (palette, raccourcis), traitée par la vue. */
+export const TOGGLE_PANEL_EVENT = 'gitsune:toggle-panel';
+/** Commande de panneau : afficher / masquer, ou aller aux modifications (staging, commit). */
+export type PanelCommand = SidePanel | 'changes';
+export const requestTogglePanel = (panel: PanelCommand) =>
+  window.dispatchEvent(new CustomEvent<PanelCommand>(TOGGLE_PANEL_EVENT, { detail: panel }));

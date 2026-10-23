@@ -1,0 +1,284 @@
+/** Sources partagées : hooks et skills d'équipe (dépôt Git ou dossier). */
+export const sources = {
+  section: 'Sources partagées',
+  intro:
+    'Un dépôt Git ou un dossier (partage réseau compris) qui fournit des hooks et des skills à toute l’équipe. Gitsune en garde une copie locale et la tient à jour.',
+  add: 'Ajouter une source',
+  checkAll: 'Tout vérifier',
+  checking: 'Vérification…',
+  checkEvery: 'Vérifier les mises à jour',
+  checkEveryDesc: 'Au démarrage, puis à cet intervalle ; « Vérifier » le fait à la demande.',
+  hours: {
+    '0': 'Au démarrage seulement',
+    '1': 'Toutes les heures',
+    '3': 'Toutes les 3 heures',
+    '6': 'Toutes les 6 heures',
+    '12': 'Toutes les 12 heures',
+    '24': 'Une fois par jour',
+  },
+  emptyTitle: 'Aucune source partagée',
+  emptyBody:
+    'Ajoutez le dépôt ou le dossier où votre équipe range ses hooks et ses skills. Organisation attendue :',
+  emptyTree: `equipe-skills/
+├─ gitsune-pack.json        (facultatif : nom, version)
+├─ hooks/
+│  ├─ commit-msg
+│  └─ pre-push
+├─ skills/
+│  └─ revue-de-code/
+│     └─ SKILL.md
+└─ instructions/
+   └─ conventions.md        (bloc géré dans AGENTS.md…)`,
+  kind: { git: 'Dépôt Git', folder: 'Dossier' },
+  form: {
+    from: 'Dépôt',
+    fromAccounts: 'Depuis mes comptes',
+    fromUrl: 'Par son URL',
+    repository: 'Dépôt de vos comptes',
+    searchRepos: 'Rechercher un dépôt…',
+    loadingRepos: 'Lecture des dépôts du compte…',
+    noRepos: 'Aucun dépôt ne correspond.',
+    private: 'privé',
+    title: 'Nouvelle source',
+    kind: 'Type',
+    url: 'URL du dépôt',
+    urlPlaceholder: 'https://github.com/equipe/skills.git',
+    folder: 'Dossier',
+    folderPlaceholder: 'C:\\Partage\\skills, \\\\serveur\\partage\\skills ou /srv/skills',
+    pickFolder: 'Choisir un dossier',
+    name: 'Nom (facultatif)',
+    channel: 'Version suivie',
+    branch: 'Branche (vide : branche par défaut)',
+    account: 'Compte',
+    policy: 'Mises à jour',
+    policyDefault: 'Selon le contenu (proposer s’il y a des hooks)',
+    submit: 'Ajouter',
+    adding: 'Installation…',
+    cancel: 'Annuler',
+  },
+  channel: {
+    stable: 'Stable (dernier tag vX.Y.Z)',
+    continuous: 'Continu (tête d’une branche)',
+    stableShort: 'stable',
+    continuousShort: 'continu',
+  },
+  policy: {
+    auto: 'Automatiques',
+    prompt: 'Proposées',
+    autoDesc: 'Appliquées dès qu’elles sont trouvées.',
+    promptDesc: 'Signalées : vous relisez le journal puis « Mettre à jour ».',
+  },
+  signedTags: 'Exiger des tags signés',
+  signedTagsSoon: 'Pas encore pris en charge : la signature des tags n’est pas vérifiée.',
+  status: {
+    'up-to-date': 'À jour',
+    'update-available': 'Mise à jour disponible',
+    error: 'Erreur',
+    conflict: 'Conflit',
+    'not-installed': 'Non installée',
+  },
+  version: 'Version {version}',
+  noVersion: 'Aucune version installée',
+  lastCheck: 'Vérifiée {time}',
+  neverChecked: 'Jamais vérifiée',
+  available: '{version} disponible',
+  changelog: 'Changements',
+  changelogEmpty: 'Contenu du dossier modifié.',
+  changelogMore: 'et d’autres changements…',
+  check: 'Vérifier',
+  update: 'Mettre à jour',
+  updateTo: 'Mettre à jour vers {version}',
+  rollback: 'Revenir à {version}',
+  remove: 'Retirer',
+  removeTitle: 'Retirer la source « {name} » ?',
+  removeMessage:
+    'Sa copie locale est supprimée, ainsi que les skills que Gitsune a déployées pour elle. Les dossiers que Gitsune n’a pas créés ne sont pas touchés.',
+  settings: 'Réglages',
+  content: 'Contenu',
+  hooksTitle: 'Hooks',
+  hooksNone: 'Aucun hook',
+  useHooks: 'Utiliser comme hooks globaux',
+  usedHooks: 'Hooks globaux de Gitsune',
+  stopHooks: 'Ne plus utiliser',
+  useHooksDone: 'Les hooks de « {name} » servent de hooks globaux',
+  skillsTitle: 'Skills',
+  skillsNone: 'Aucune skill',
+  skillInclude: 'Déployer la skill « {name} »',
+  instructions:
+    '{count} fichier(s) d’instructions : à déployer depuis la page « Assistants IA » d’un dépôt',
+  targetsTitle: 'Déployer dans',
+  targetsDesc:
+    'Dossiers de l’utilisateur : ces skills s’appliquent dans tous les dépôts. Lien (ou jonction sous Windows), sinon copie.',
+  target: {
+    claude: 'Claude',
+    copilot: 'GitHub Copilot',
+  },
+  deploy: {
+    ok: 'Déployée',
+    modified: 'Copie modifiée sur place',
+    kept: 'Copie gardée (plus mise à jour)',
+    foreign:
+      'Un dossier « {skill} » existe déjà dans {dir} : il n’a pas été créé par Gitsune, il n’est pas touché.',
+    orphan: 'Retirée de la source, mais la copie a été modifiée : laissée en place.',
+    failed: 'Déploiement impossible',
+    keepMine: 'Garder le mien',
+    replace: 'Remplacer',
+    mode: { link: 'lien', junction: 'jonction', copy: 'copie' },
+  },
+  failed: {
+    add: 'Impossible d’ajouter la source',
+    check: 'Vérification de « {name} » impossible',
+    update: 'Mise à jour de « {name} » impossible',
+    action: 'Action sur la source impossible',
+  },
+  notify: {
+    available: '« {name} » : {version} disponible',
+    applied: '« {name} » mise à jour vers {version}',
+    upToDate: 'Sources partagées à jour',
+    added: 'Source « {name} » ajoutée',
+  },
+  /** Éléments déployés dans un dépôt (page « Assistants IA », bandeau du dépôt). */
+  repo: {
+    group: 'Sources partagées',
+    addFromSource: 'Depuis une source partagée…',
+    deployTitle: 'Déployer depuis une source partagée',
+    source: 'Source',
+    noOffers:
+      'Aucune source partagée avec du contenu. Ajoutez-en une dans Paramètres › Sources partagées.',
+    kinds: { skill: 'Skills', instruction: 'Instructions', hooks: 'Hooks' },
+    alreadyDeployed: 'déjà déployé',
+    skillTargets: 'Skills pour',
+    instructionTarget: 'Instructions dans',
+    targets: {
+      claude: 'Claude (.claude/skills)',
+      copilot: 'GitHub Copilot (.github/skills)',
+      hooks: 'Hooks du dépôt',
+      'agents-md': 'AGENTS.md (bloc géré)',
+      'claude-md': 'CLAUDE.md (bloc géré)',
+      'claude-local-md': 'CLAUDE.local.md (bloc géré, personnel)',
+      'copilot-instructions': '.github/copilot-instructions.md (bloc géré)',
+      'copilot-file': 'Fichier Copilot (.github/instructions)',
+    },
+    targetHints: {
+      claude: 'Dossier de skills lu par Claude Code.',
+      copilot: 'Dossier de skills lu par GitHub Copilot.',
+      hooks: 'Partagé : copiés dans .githooks ; local : core.hooksPath vers la copie de la source.',
+      'agents-md':
+        'Un bloc balisé est ajouté à la fin du fichier ; le reste du fichier n’est jamais touché.',
+      'claude-md':
+        'Un bloc balisé est ajouté à la fin du fichier ; le reste du fichier n’est jamais touché.',
+      'claude-local-md': 'Fichier personnel de Claude Code, jamais commité.',
+      'copilot-instructions':
+        'Un bloc balisé est ajouté à la fin du fichier ; le reste du fichier n’est jamais touché.',
+      'copilot-file':
+        'Un fichier entier <source>-<nom>.instructions.md, avec son motif applyTo (par défaut **).',
+    },
+    mode: { local: 'Local', shared: 'Partagé' },
+    modeLong: { local: 'Local, pour vous seul', shared: 'Partagé avec l’équipe (commité)' },
+    modeHint: {
+      local:
+        'Pour vous seul : lien vers la copie de la source (jonction sous Windows, sinon copie), exclu de Git par .git/info/exclude.',
+      shared:
+        'Fichiers réels, à commiter pour toute l’équipe. Les mises à jour de la source sont proposées, jamais appliquées sans votre accord.',
+    },
+    modeForced: '{target} : toujours en mode {mode}.',
+    toDeploy: { one: '{count} élément à déployer', other: '{count} éléments à déployer' },
+    deploy: 'Déployer',
+    deployed: { one: '{count} élément déployé', other: '{count} éléments déployés' },
+    deployFailed: 'Déploiement de « {item} » impossible',
+    facts: { source: 'Source', target: 'Destination', mode: 'Mode', files: 'Fichiers' },
+    status: {
+      'up-to-date': 'à jour',
+      'update-available': 'mise à jour',
+      modified: 'modifié',
+      missing: 'absent',
+      orphan: 'retiré de la source',
+      'source-missing': 'source retirée',
+    },
+    statusHint: {
+      missing:
+        'Les fichiers déployés ont disparu du dépôt. « Prendre la nouvelle version » les réécrit ; « Retirer » oublie l’élément.',
+      orphan:
+        'Cet élément n’existe plus dans la source. Les fichiers restent tels quels ; « Retirer » les supprime s’ils n’ont pas été modifiés.',
+      'source-missing':
+        'La source n’est plus installée (Paramètres › Sources partagées). Les fichiers restent tels quels.',
+    },
+    versionIgnored: 'version ignorée',
+    blockBadge: 'bloc géré : {key} {version}',
+    blockTitle:
+      'Bloc entre les balises <!-- gitsune:begin … --> et <!-- gitsune:end … --> : Gitsune le remplace à chaque mise à jour de la source.',
+    fileTitle: 'Déployé depuis la source partagée « {name} »',
+    upToDate:
+      'À jour. Une nouvelle version de la source sera proposée ici et dans le bandeau du dépôt.',
+    upToDateLocal:
+      'À jour. Les copies locales sont rafraîchies d’office à chaque mise à jour de la source.',
+    updateAvailable: '{version} disponible (installée : {installed})',
+    sharedHint:
+      'Fichiers partagés : rien n’est modifié sans votre accord. Après « Appliquer », les changements attendent un commit.',
+    localHint: 'Copie locale : elle sera rafraîchie à la prochaine réévaluation.',
+    conflictTitle: 'Modifié dans le dépôt, et {version} disponible',
+    conflictHint:
+      'Modifications locales dans : {files}. Choisissez la version à garder ; rien n’est écrasé sans votre accord.',
+    modifiedTitle: 'Modifié depuis son déploiement',
+    modifiedHint:
+      'Modifications locales dans : {files}. La prochaine mise à jour de la source vous demandera quelle version garder.',
+    keepMine: 'Garder le mien',
+    take: 'Prendre la nouvelle version',
+    restore: 'Restaurer la version de la source',
+    takeTitle: 'Remplacer « {item} » par la version de la source ?',
+    takeMessage:
+      'Vos modifications dans {files} sont remplacées (elles restent dans l’historique Git si elles ont été commitées).',
+    keptMine: '« {item} » : votre version est gardée',
+    tookIncoming: '« {item} » : nouvelle version appliquée',
+    showDiff: 'Voir le diff',
+    hideDiff: 'Masquer le diff',
+    diffLegend: ' — « − » : le dépôt, « + » : {version}',
+    diffNone: 'Aucune différence avec la source.',
+    diffFailed: 'Comparaison impossible',
+    remove: 'Retirer',
+    removeTitle: 'Retirer « {item} » du dépôt ?',
+    removeShared:
+      'Les fichiers déployés sont supprimés s’ils n’ont pas été modifiés (bloc géré : seul le bloc est retiré). La suppression apparaît dans les modifications.',
+    removeLocal: 'La copie ou le lien local est supprimé, ainsi que son exclusion de Git.',
+    removed: '« {item} » retiré du dépôt',
+    failed: 'Action sur les sources du dépôt impossible',
+    banner: 'Mises à jour disponibles de « {name} » {version} : {items}',
+    items: { one: '{count} élément', other: '{count} éléments' },
+    bannerConflicts: {
+      one: 'dont {count} modifié dans le dépôt, à résoudre',
+      other: 'dont {count} modifiés dans le dépôt, à résoudre',
+    },
+    see: 'Voir',
+    apply: 'Appliquer',
+    applyOptions: 'Autres façons d’appliquer',
+    applyOnBranch: 'Appliquer sur une nouvelle branche ({branch})',
+    resolve: 'Résoudre…',
+    later: 'Plus tard',
+    ignore: 'Ignorer cette version',
+    applied: {
+      one: '« {name} » {version} : {count} élément mis à jour',
+      other: '« {name} » {version} : {count} éléments mis à jour',
+    },
+    appliedHint: 'Les fichiers modifiés attendent un commit.',
+    conflictsLeft: {
+      one: '{count} élément modifié dans le dépôt n’a pas été mis à jour',
+      other: '{count} éléments modifiés dans le dépôt n’ont pas été mis à jour',
+    },
+    conflictsHint: 'Choisissez la version à garder dans Paramètres du dépôt › Assistants IA.',
+    editBlockWarning:
+      'Vous modifiez le bloc géré {keys} : la prochaine mise à jour de la source vous demandera quelle version garder.',
+    editFileWarning:
+      'Fichier déployé depuis « {name} » : le modifier créera un conflit à la prochaine mise à jour de la source.',
+    usedIn: 'Utilisée dans',
+    usedInNone: 'Aucun dépôt ouvert ou récent n’utilise cette source.',
+    usedInPending: { one: '{count} mise à jour', other: '{count} mises à jour' },
+    usedInConflicts: { one: '{count} conflit', other: '{count} conflits' },
+    openRepoAi: 'Ouvrir les assistants IA de {name}',
+  },
+  globalSkills: 'Skills globales (tous les dépôts) : {names}',
+  globalSkillsHint: 'Déployées depuis les sources partagées (Paramètres › Sources partagées).',
+  hooksFromSource: 'Hooks d’une source partagée',
+  hooksFromSourceNone: 'Aucune source avec des hooks',
+  hooksFromSourceHint:
+    'Le dossier global pointe vers la copie locale de la source : la mettre à jour met les hooks à jour.',
+};

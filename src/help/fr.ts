@@ -1,0 +1,485 @@
+import type { HelpContent } from './types';
+
+/** Aide en français (langue de référence). */
+export const fr: HelpContent = {
+  title: 'Aide',
+  search: 'Rechercher dans l’aide…',
+  noResults: 'Aucun sujet ne correspond.',
+  groups: {
+    use: 'Utiliser Gitsune',
+    collaborate: 'Travailler en équipe',
+    configure: 'Configurer',
+    reference: 'Repères',
+  },
+  copy: 'Copier',
+  copied: 'Copié',
+  shortcuts: {
+    head: ['Action', 'Raccourci'],
+    extra: [
+      ['Compléter le type Conventional Commits du résumé', 'Tab'],
+      ['Checkout d’une branche, apply d’un stash (barre latérale)', 'double-clic'],
+      ['Menu d’une branche, d’un commit, d’un fichier ou d’un onglet', 'clic droit'],
+      ['Ouvrir un terminal en administrateur (Windows)', 'clic droit sur le bouton Terminal'],
+      ['Fermer une fenêtre, l’aide, un menu ou la palette', 'Échap'],
+    ],
+  },
+  topics: {
+    start: {
+      title: 'Premiers pas',
+      summary: 'Ouvrir ou cloner un dépôt, se repérer dans l’accueil, les onglets et la palette.',
+      keywords:
+        'ouvrir cloner créer init dépôt accueil récents épinglés onglet groupe espace de travail palette ouverture rapide étiquette',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Gitsune est un client Git de bureau : chaque dépôt s’ouvre dans un **onglet** avec son graphe, ses branches et ses modifications. Le moteur Git (libgit2) est embarqué : rien d’autre à installer.',
+        },
+        {
+          type: 'steps',
+          items: [
+            '**Ouvrir** un dépôt existant ({key:open}), en **cloner** un ({key:clone}) ou en **créer** un nouveau depuis le bouton **+** de la barre d’onglets.',
+            'Au clonage, l’onglet **Mes dépôts** liste les dépôts de vos comptes (voir [Comptes et hébergeurs](#accounts)) ; une URL copiée est reprise du presse-papier.',
+            'Travaillez dans le dépôt : [graphe](#graph) au centre, branches à gauche ({key:sidebar}), détails et [modifications en cours](#changes) à droite ({key:details}, {key:changes}).',
+          ],
+        },
+        { type: 'h', text: 'Accueil' },
+        {
+          type: 'list',
+          items: [
+            '**Dépôts récents et épinglés** : branche, fichiers modifiés, commits en avance ou en retard, dernier commit.',
+            '**Espaces de travail** : ajoutez le dossier où vous rangez vos dépôts ; Gitsune les trouve et les affiche selon leur arborescence (aussi dans la palette).',
+            '**Statistiques** : commits sur 7 et 30 jours, série de jours, carte d’activité. Vos adresses se règlent dans Réglages › Statistiques.',
+            'Revenir à l’accueil : {key:home}.',
+          ],
+        },
+        { type: 'h', text: 'Onglets et groupes' },
+        {
+          type: 'list',
+          items: [
+            '**Ouverture rapide** d’un dépôt connu : {key:quickOpen} ; onglet suivant : {key:next} ; n-ième onglet : {key:goto} ; fermer : {key:close}.',
+            '**Clic droit** sur un onglet : le renommer, le placer dans un **groupe** (nom, couleur, repli), lui donner une **étiquette** (Perso, Travail…).',
+            'Réordonner : glisser-déposer, ou {key:moveTab}.',
+            'Les badges d’un onglet signalent les commits à puller ou à pusher, les fichiers modifiés et les conflits, même en arrière-plan.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'La **palette de commandes** ({key:palette}) trouve tout : actions du dépôt, branches, onglets, dépôts récents, espaces de travail et comptes. Tapez quelques lettres, même dans le désordre.',
+        },
+      ],
+    },
+    graph: {
+      title: 'Graphe et historique',
+      summary: 'Lire l’historique, chercher un commit, filtrer les branches et voir un diff.',
+      keywords:
+        'graphe historique commit recherche sha auteur portée branche courante masquées issues colonne diff côte à côte unifié cherry-pick revert reset statistiques',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Le graphe montre les commits de toutes les branches, colorés par branche, avec les étiquettes des branches (locale et distante réunies), des tags et des stashes. Il est chargé par pages : même un dépôt de dizaines de milliers de commits reste fluide.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Rechercher** par message, auteur ou SHA dans le champ du graphe : {key:searchNext} pour passer d’un résultat à l’autre.',
+            '**Portée** : toutes les branches, la branche courante seule, les branches locales ou distantes. Clic droit sur une branche : « Afficher seulement cette branche ».',
+            '**Branches masquées** (`dependabot/*`…) : réglées dans les [paramètres du dépôt](#repoSettings) ; un bouton de la barre latérale les montre le temps d’un coup d’œil.',
+            '**Colonne Issues** : les issues citées par chaque commit (`#12`, `AB#123`…), avec leur titre et leur état. Elle s’active dans Réglages › Apparence.',
+          ],
+        },
+        { type: 'h', text: 'Un commit' },
+        {
+          type: 'list',
+          items: [
+            '**Sélectionnez** un commit : message, auteur, parents, badge « Signé » et fichiers modifiés s’affichent à droite.',
+            '**Cliquez un fichier** pour voir son diff, unifié ou côte à côte, avec coloration syntaxique, lignes de contexte et symboles invisibles. {key:diffChange} : modification suivante ; {key:diffFile} : fichier suivant ; {key:diffBack} : retour au graphe.',
+            '**Clic droit** sur un commit : checkout, nouvelle branche ou tag ici, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copier le SHA ou le message.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Les **statistiques** du dépôt (activité, auteurs, heures de travail, par branche) s’ouvrent depuis la palette ({key:palette}, « Statistiques »).',
+        },
+      ],
+    },
+    changes: {
+      title: 'Modifications et commits',
+      summary: 'Stager des fichiers ou des blocs, écrire le message, commiter et pusher.',
+      keywords:
+        'stage unstage hunk bloc abandonner discard commit amend message résumé convention conventional commits correcteur orthographe modèle signature push',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Les **modifications en cours** ({key:changes}) apparaissent en haut du graphe et dans le panneau de droite : fichiers **unstaged** d’un côté, **staged** (prêts à commiter) de l’autre.',
+        },
+        {
+          type: 'steps',
+          items: [
+            '**Stagez** un fichier (bouton au survol ou clic droit), tout d’un coup (« Stage all »), ou seulement certains **blocs** depuis le diff du fichier (« Stage hunk »).',
+            '**Écrivez le résumé** du commit, puis une description facultative. La zone indique la branche visée ; un cadenas signale une branche protégée.',
+            '**Commitez** ({key:commit}), ou « Commit puis push » en une fois. « Amend » remplace le dernier commit.',
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            '**Abandonner** une modification (fichier ou bloc) demande confirmation : elle est perdue.',
+            '**Conventional Commits** : si le dépôt suit la convention (voir [paramètres du dépôt](#repoSettings)), le résumé est vérifié et Tab complète le type proposé.',
+            '**Correcteur orthographique** : mots soulignés, clic droit pour les suggestions ou l’ajout au dictionnaire. Langues dans Réglages › Orthographe (ou par dépôt).',
+            '**Signature** des commits (OpenPGP, SSH, X.509) : à activer dans les paramètres du dépôt, section Signature.',
+            '**Stash** : mettez de côté les modifications (bouton Stash de la barre d’outils) et reprenez-les plus tard (Pop, ou double-clic dans la barre latérale).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Les lignes ajoutées et supprimées par fichier sont désactivées par défaut (plus rapide sur les gros dépôts) : Réglages › Apparence, « Nombre de lignes modifiées ».',
+        },
+      ],
+    },
+    branches: {
+      title: 'Branches et tags',
+      summary: 'Créer, suivre, fusionner, rebaser et nettoyer les branches.',
+      keywords:
+        'branche checkout créer renommer supprimer suivie upstream suivi fusion merge rebase squash fusionnée protégée tag stash nettoyage principale',
+      blocks: [
+        {
+          type: 'p',
+          text: 'La barre latérale ({key:sidebar}) liste branches locales, remotes, pull requests, tags et stashes. **Double-clic** sur une branche pour son checkout ; **clic droit** pour toutes les actions.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Créer** une branche : bouton **Branche** de la barre d’outils, ou « Nouvelle branche ici… » sur un commit.',
+            '**Branche suivie** (upstream) : modifiable par « Branche suivie… » ; ses commits à puller ou à pusher s’affichent à côté du nom.',
+            '**Merge** (aussi `--no-ff`) et **rebase** depuis le menu d’une branche ; un conflit ouvre l’[assistant de résolution](#conflicts).',
+            '**Tags** : « Nouveau tag ici… » sur un commit, puis « Push des tags ».',
+          ],
+        },
+        { type: 'h', text: 'Après la fusion d’une pull request' },
+        {
+          type: 'list',
+          items: [
+            'Quand la **branche suivie a été supprimée** sur le serveur, un bandeau propose de passer sur la branche principale et de la mettre à jour, puis de supprimer l’ancienne branche.',
+            'Gitsune détecte les fusions **par squash** et **par rebase** : la branche est marquée « fusionnée », et le menu propose « Supprimer (fusionnée dans main) ».',
+            'Les **branches protégées** (paramètres du dépôt) portent un cadenas : Gitsune demande confirmation avant de les supprimer ou d’y pousser en force.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Pour un modèle de branches feature / release / hotfix, voir [Git Flow](#flow).',
+        },
+      ],
+    },
+    conflicts: {
+      title: 'Résoudre les conflits',
+      summary: 'Terminer un merge, un rebase ou un cherry-pick interrompu par des conflits.',
+      keywords:
+        'conflit merge rebase cherry-pick revert continuer skip abort la nôtre la leur les deux origine diff3 résolution',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Quand une opération s’arrête sur des conflits, un **bandeau** l’indique au-dessus du graphe avec le nombre de fichiers à résoudre et les boutons **Résoudre**, **Continue**, **Skip** (rebase) et **Abort**.',
+        },
+        {
+          type: 'steps',
+          items: [
+            '**Résoudre** ouvre l’assistant, fichier par fichier et conflit par conflit.',
+            'Pour chaque conflit, choisissez **la nôtre** (branche courante), **la leur** (branche fusionnée), **les deux** (dans un ordre ou l’autre) ou l’**origine** ; le résultat reste modifiable à la main.',
+            'Un fichier résolu est stagé. Quand tout est résolu, **Continue** termine l’opération (le commit de merge, l’étape suivante du rebase…).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: '**Abort** remet le dépôt dans l’état d’avant l’opération : rien n’est perdu de ce qui était commité.',
+        },
+      ],
+    },
+    remotes: {
+      title: 'Fetch, pull et push',
+      summary:
+        'Récupérer et envoyer des commits, régler la stratégie de pull et le fetch automatique.',
+      keywords:
+        'remote fetch pull push récupération rebase merge avance rapide ff-only push forcé force-with-lease prune élaguer automatique arrière-plan',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Fetch** récupère les nouveautés de tous les remotes (avec élagage des branches supprimées) ; **Pull** les intègre à la branche courante ; **Push** envoie vos commits.',
+            '**Stratégie de pull** : merge, rebase ou avance rapide seulement. Globale dans Réglages › Git, ou propre au dépôt (menu du bouton Pull, ou [paramètres du dépôt](#repoSettings)).',
+            '**Push forcé** : vérifie d’abord que la branche distante n’a pas bougé depuis votre dernier fetch, pour ne pas écraser le travail d’un autre.',
+            '**Fetch automatique** : toutes les N minutes, aussi pour les onglets en arrière-plan (leurs badges restent à jour). Réglages › Git, ou par dépôt.',
+            '**Remotes** : ajoutez-en depuis la barre latérale ; leur compte se choisit dans les paramètres du dépôt, section « Remotes et comptes ».',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Une coupure réseau pendant un transfert est retentée automatiquement une fois. Le détail des erreurs reste dans le centre de notifications (la cloche) et le journal de l’application.',
+        },
+      ],
+    },
+    accounts: {
+      title: 'Comptes et hébergeurs',
+      summary: 'GitHub, Azure DevOps, GitLab, Bitbucket : jetons, clés SSH et compte par dépôt.',
+      keywords:
+        'compte github gitlab azure devops bitbucket enterprise jeton token trousseau ssh clé ed25519 agent identité auteur',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Ajoutez vos comptes dans Réglages › **Comptes** (aussi depuis le bouton de la barre d’onglets). Les jetons sont rangés dans le **trousseau du système**, jamais dans un fichier.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Plusieurs comptes** par hébergeur : le compte d’un dépôt se choisit dans ses paramètres ; à défaut, le premier compte de l’hôte est utilisé.',
+            '**Clés SSH** (Réglages › Clés SSH) : agent SSH, clé par compte, création d’une clé ed25519 (phrase de passe dans le trousseau) ou ajout d’une clé existante (`.pub`, laissée à sa place), copie de la clé publique dans le presse-papier, envoi à GitHub.',
+            '**Identité Git** (nom et adresse des commits) : globale dans Réglages › Git, ou propre au dépôt.',
+            'Une **portée** de jeton manquante (issues, projets…) est signalée par son nom, à ajouter chez l’hébergeur.',
+          ],
+        },
+      ],
+    },
+    pullRequests: {
+      title: 'Pull requests et issues',
+      summary: 'Suivre les PR, leurs relectures et vérifications, gérer issues et tableaux.',
+      keywords:
+        'pull request pr relecture review vérifications ci checks pile issues tableaux projects boards azure boards gitlab bitbucket étiquettes',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Pull requests** (GitHub, Azure DevOps, GitLab) : bouton de la barre d’outils ou barre latérale. État de relecture, vérifications (CI) détaillées, checkout de la branche, PR fermées.',
+            '**Piles** : les PR qui s’appuient les unes sur les autres sont regroupées.',
+            '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket) : depuis la palette ({key:palette}, « Issues ») : filtres, détail et commentaires, création, fermeture, étiquettes, personnes assignées, branche pour une issue.',
+            '**Tableaux** : GitHub Projects, tableaux GitLab et Azure Boards, avec glisser-déposer des cartes.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Les références `#12`, `!34`, `AB#12` des messages de commit deviennent des liens ; ajoutez vos propres règles (Jira, Linear…) dans Réglages › Liens et tickets.',
+        },
+      ],
+    },
+    flow: {
+      title: 'Git Flow',
+      summary: 'Branches feature, release, hotfix et bugfix, compatibles avec `git flow`.',
+      keywords: 'git flow feature release hotfix bugfix develop démarrer terminer préfixes',
+      blocks: [
+        {
+          type: 'steps',
+          items: [
+            '**Initialisez** Git Flow dans les paramètres du dépôt, section **Git Flow** : branches de production et de développement, préfixes (`feature/`, `release/`…).',
+            '**Démarrez** une branche dans cette même section, ou depuis le menu Git Flow de la barre d’outils : Feature…, Release…, Hotfix… ou Bugfix….',
+            '**Terminez-la** (« Terminer une branche… ») : fusion dans les bonnes branches, tag pour une release ou un hotfix.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'La configuration est celle de `git flow` (section `gitflow` du `.git/config`) : les deux outils s’utilisent indifféremment.',
+        },
+      ],
+    },
+    repoSettings: {
+      title: 'Paramètres du dépôt',
+      summary: 'Réglages propres à un dépôt, enregistrés dans son `.git/config`.',
+      keywords:
+        'paramètres dépôt identité remotes signature branche principale protégées récupération graphe masquées messages convention longueur modèle',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Ouvrez-les par la palette ({key:palette}, « Paramètres du dépôt… »). Ils sont rangés dans le `.git/config` du dépôt : `git` les lit aussi.',
+        },
+        {
+          type: 'table',
+          head: ['Section', 'Contenu'],
+          rows: [
+            ['Identité', 'Auteur des commits de ce dépôt.'],
+            ['Remotes et comptes', 'URL des remotes et compte utilisé pour chacun.'],
+            ['Signature', 'Signer les commits (OpenPGP, SSH, X.509), clé, test.'],
+            [
+              'Branches',
+              'Branche principale et **branches protégées** (motifs comme `release/*`).',
+            ],
+            ['Récupération', 'Stratégie de pull, élagage, fetch automatique.'],
+            ['Git Flow', 'Voir [Git Flow](#flow).'],
+            ['Graphe', '**Branches masquées** et portée du graphe à l’ouverture.'],
+            ['Hooks', 'Voir [Hooks et sources partagées](#hooks).'],
+            ['.gitignore, .gitattributes, LFS', 'Voir [Fichiers et LFS](#files).'],
+            [
+              'Messages',
+              'Conventional Commits (types, portées, blocage), longueur du résumé, modèle.',
+            ],
+            ['Assistants IA', 'Voir [Assistants IA](#ai).'],
+          ],
+        },
+        {
+          type: 'tip',
+          text: '« Hériter » laisse un réglage suivre la configuration globale de Gitsune ou de Git.',
+        },
+      ],
+    },
+    hooks: {
+      title: 'Hooks et sources partagées',
+      summary: 'Scripts lancés par Git, partagés entre dépôts ou fournis par l’équipe.',
+      keywords:
+        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath globaux sources partagées skills équipe mise à jour',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Gitsune exécute les hooks de ses propres opérations : commit, merge, rebase, checkout, push… La section **Hooks** des paramètres du dépôt montre ceux qui sont actifs et ceux que fournit le dépôt (`.githooks/`, `.husky/`…).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Lier** un dossier de hooks (`core.hooksPath`) : ils suivent les mises à jour du dépôt. **Copier** dans `.git/hooks` : copie figée.',
+            'Chaque hook s’active ou se désactive un par un.',
+            '**Hooks globaux** (Réglages › Hooks) : pour tous les dépôts.',
+            '**Sources partagées** (Réglages › Sources partagées) : un dépôt Git ou un dossier, même sur un partage réseau, qui fournit hooks et skills à l’équipe. Gitsune en garde une copie à jour ; les mises à jour qui apportent du code exécuté sont proposées avant d’être appliquées.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Un hook est du code exécuté sur votre machine : n’activez que ceux dont vous connaissez la provenance.',
+        },
+      ],
+    },
+    ai: {
+      title: 'Assistants IA',
+      summary: 'Instructions, skills et prompts lus par Claude, Copilot, Codex, Cursor…',
+      keywords:
+        'ia ai claude copilot codex cursor gemini windsurf agents.md claude.md skills prompts instructions source unique',
+      blocks: [
+        {
+          type: 'p',
+          text: 'La section **Assistants IA** des paramètres du dépôt rassemble les fichiers lus par les assistants de code : `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.claude/skills/`…',
+        },
+        {
+          type: 'list',
+          items: [
+            'Modifiez-les sans quitter Gitsune, ou créez-les depuis des modèles.',
+            '**Source unique** : `CLAUDE.md` peut importer `AGENTS.md`, pour n’écrire les instructions qu’une fois.',
+            'Depuis une [source partagée](#hooks) : skills, hooks et instructions déployés en local (exclus de Git) ou partagés (commités). Les instructions forment un **bloc géré**, mis à jour sans toucher au reste du fichier.',
+          ],
+        },
+      ],
+    },
+    files: {
+      title: 'Fichiers et LFS',
+      summary: '.gitignore, .gitattributes et gros fichiers avec Git LFS.',
+      keywords:
+        'gitignore ignorer gitattributes eol fins de ligne lfs gros fichiers binaires pointeur',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**.gitignore** : éditeur avec modèles et aperçu des fichiers concernés. Clic droit sur un fichier modifié : l’ignorer, lui, son extension ou son dossier.',
+            '**.gitattributes** : fins de ligne, fichiers binaires, diff, filtres ; éditeur guidé dans les paramètres du dépôt.',
+            '**Git LFS** : les gros fichiers binaires sont stockés à part, le dépôt ne garde qu’un pointeur. La section **LFS** gère les motifs suivis, l’installation des filtres, le téléchargement des contenus et la conversion des fichiers déjà commités.',
+          ],
+        },
+        {
+          type: 'code',
+          title: '.gitattributes',
+          code: '*.psd filter=lfs diff=lfs merge=lfs -text\n*.sh text eol=lf',
+        },
+        {
+          type: 'tip',
+          text: 'LFS utilise le Git embarqué des installateurs (ou `git-lfs` installé sur le système). Sans lui, les motifs restent modifiables mais les transferts sont désactivés.',
+        },
+      ],
+    },
+    tools: {
+      title: 'Liens, terminal et presse-papier',
+      summary: '« Ouvrir avec… » des hébergeurs, URL copiée, terminal dans le dépôt.',
+      keywords:
+        'lien clonage ouvrir avec x-github-client git-client presse-papier url terminal administrateur commande dossier',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Liens de clonage** : les boutons « Ouvrir avec… » des hébergeurs (GitHub Desktop, Azure DevOps…) ouvrent le dialogue de clone prérempli. À activer dans Réglages › Git.',
+            '**Presse-papier** : une URL de dépôt copiée (lien, page du dépôt, commande `git clone`) est reprise à l’ouverture du dialogue de clone.',
+            '**Terminal** dans le dépôt : {key:terminal}, ou le bouton de la barre d’outils (clic droit : en administrateur sous Windows).',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Pour un autre terminal, renseignez sa commande dans Réglages › Git ; `{path}` y est remplacé par le dossier du dépôt :',
+        },
+        { type: 'code', title: 'Commande du terminal', code: 'wezterm start --cwd {path}' },
+      ],
+    },
+    settings: {
+      title: 'Réglages de l’application',
+      summary: 'Thèmes, langue, densité, orthographe, notifications.',
+      keywords:
+        'réglages thème sombre clair accent densité police langue orthographe notifications journal gravatar avatars animations',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Réglages : {key:settings}, ou la roue dentée de la barre d’onglets.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), couleur d’accent, densité, police du code, icônes de fichiers, animations.',
+            '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
+            '**Git** : identité, pull, fetch automatique, clonage, liens, terminal.',
+            '**Liens et tickets** : références cliquables vers Jira, Linear… ([Pull requests et issues](#pullRequests)).',
+            '**À propos** : version, journal de l’application, raccourcis, et l’option « Afficher les nouveautés après une mise à jour ».',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'La **cloche** de la barre d’onglets garde l’historique des notifications (erreurs comprises, avec le dépôt concerné).',
+        },
+      ],
+    },
+    shortcuts: {
+      title: 'Raccourcis clavier',
+      summary: 'Toutes les touches, adaptées à votre système.',
+      keywords: 'clavier touches raccourci ctrl cmd f1',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Sur macOS, Ctrl devient ⌘. Les raccourcis sont aussi listés dans Réglages › À propos.',
+        },
+        { type: 'shortcuts' },
+      ],
+    },
+    releases: {
+      title: 'Notes de version',
+      summary: 'Les changements de chaque version de Gitsune.',
+      keywords: 'notes de version nouveautés changelog mise à jour corrections',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Après une mise à jour, Gitsune ouvre ces notes une fois. **Fermer** les garde pour la prochaine mise à jour ; **Fermer et ne plus montrer** les désactive : réactivez-les dans Réglages › À propos, « Afficher les nouveautés après une mise à jour ».',
+        },
+        { type: 'releases' },
+      ],
+    },
+  },
+  releases: {
+    installed: 'Installée',
+    isNew: 'Nouveau',
+    note: '',
+    empty: 'Pas encore de notes de version.',
+    sections: {
+      '✨': 'Nouveautés',
+      '🐛': 'Corrections',
+      '⚡': 'Performances',
+      '♻️': 'Refonte du code',
+      '📚': 'Documentation',
+      '📦': 'Build et dépendances',
+    },
+  },
+  whatsNew: {
+    title: 'Nouveautés de Gitsune {version}',
+    hint: 'Ces notes restent dans l’aide ({key:help}), « Notes de version ».',
+    close: 'Fermer',
+    closeForever: 'Fermer et ne plus montrer',
+    closeTitle: 'Les notes de la prochaine version s’afficheront après sa mise à jour',
+    closeForeverTitle:
+      'Ne plus afficher les nouveautés après les mises à jour (réactivable dans Réglages › À propos)',
+  },
+};

@@ -1,0 +1,30 @@
+/** Étiquettes des dépôts (propres à Gitsune, distinctes des tags Git). */
+export const labels = {
+  title: 'Étiquettes',
+  newLabel: 'Nouvelle étiquette…',
+  newTitle: 'Nouvelle étiquette',
+  editTitle: 'Modifier l’étiquette',
+  name: 'Nom',
+  namePlaceholder: 'Perso, Travail, Client…',
+  color: 'Couleur',
+  create: 'Créer',
+  save: 'Enregistrer',
+  edit: 'Modifier…',
+  delete: 'Supprimer',
+  exists: 'Une étiquette porte déjà ce nom',
+  filter: 'Filtrer par étiquette',
+  filterAll: 'Tous les dépôts',
+  filterHint: 'Dépôts portant au moins une des étiquettes choisies',
+  noMatch: 'Aucun dépôt ne porte ces étiquettes.',
+  settingsDesc:
+    'Étiquettes pour classer les dépôts (accueil, ouverture rapide, onglets). Elles restent dans Gitsune : les tags Git ne sont pas concernés.',
+  none: 'Aucune étiquette : ajoutez-en ici ou depuis le menu d’un dépôt (clic droit).',
+  add: 'Ajouter une étiquette',
+  used: { one: '{count} dépôt', other: '{count} dépôts' },
+  deleteTitle: 'Supprimer l’étiquette « {name} » ?',
+  deleteMessage: {
+    one: 'Elle sera retirée de {count} dépôt. Les dépôts eux-mêmes ne changent pas.',
+    other: 'Elle sera retirée de {count} dépôts. Les dépôts eux-mêmes ne changent pas.',
+  },
+  quickOpenHint: '#étiquette pour filtrer',
+};

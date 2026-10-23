@@ -1,0 +1,59 @@
+# Gitsune — notes pour les agents
+
+Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (libgit2 embarqué via
+`git2`). Windows, macOS et Linux. Voir docs/ARCHITECTURE.md.
+
+- Moteur : `crates/gitsune-core` (sans Tauri, testable seul). Commandes Tauri, comptes, trousseau,
+  hébergeurs (GitHub, Azure DevOps, GitLab) : `src-tauri/src/`.
+- Interface : `src/` (zustand, @tanstack/react-virtual, motion, lucide-react). Le contrat interface ↔
+  moteur est `src/lib/backend/index.ts` + `src/lib/types.ts` ; garder `tauri.ts`, `demo.ts` et les
+  commandes Rust (`src-tauri/src/commands.rs`) alignés. Les types Rust sont sérialisés en camelCase
+  (énumérations en kebab-case).
+- `npm run dev` fait tourner l'interface dans un navigateur avec le moteur de démo (`demo.ts`,
+  dépôts simulés) : pratique pour développer et faire des captures.
+- Opérations qui modifient un dépôt : passer par `src/lib/actions.ts` (notification + rechargement).
+- Vérifications : `npm run format:check && npm run lint && npm run typecheck && npm test` et
+  `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
+  (sous Linux, `src-tauri` exige `dist/` : `mkdir -p dist && touch dist/index.html`).
+  `npm run build` vérifie aussi le découpage (`scripts/check-bundle.mjs`) : les moteurs
+  `tauri.ts` / `demo.ts`, chargés par `await import`, ne doivent dépendre que de types et de
+  modules exclus du morceau « app » (vite.config.ts), sinon page blanche au démarrage.
+- Secrets : jetons et phrases de passe uniquement dans le trousseau du système (crate `keyring`),
+  jamais dans un fichier ni envoyés à l'interface.
+- Thèmes : palettes en variables CSS (`src/styles/themes.css`, liste dans `src/lib/themes.ts`) ;
+  jamais de couleur en dur dans les composants. Couleurs des branches : `--lane-0` à `--lane-9`.
+- Listes déroulantes : toujours `Select` (choix dans une liste) ou `Combobox` (texte libre +
+  suggestions) de `src/components/Select.tsx`, jamais de `<select>` / `<datalist>` natifs
+  (liste dessinée par le système, hors thème ; interdits par ESLint).
+- Aide intégrée (F1, reprise de Makeneko et Loginu) : contenu en données par langue
+  (`src/help/fr.ts`, `en.ts`, `sr.ts`, mêmes sujets et mêmes blocs ; `{key:palette}` pour un
+  raccourci nommé de `src/lib/shortcuts.ts` (`SHORTCUTS`), jamais « Ctrl+… » en dur). Notes de
+  version lues dans `CHANGELOG.md` (tenu par release-please : ne pas le modifier à la main) et
+  affichées après une mise à jour (`store/onboarding.ts`). Nouvelle fonction visible : mettre
+  à jour le sujet d'aide concerné.
+- Textes de l'interface, commentaires et docs en français. Quelques « astuce React : … » en
+  commentaire sont bienvenus (l'auteur apprend React).
+- Titres de PR / commits en Conventional Commits.
+
+## Performances (à prendre en compte dans chaque développement)
+
+Cible : rester fluide sur un dépôt de 50 000 commits, des centaines de branches et des milliers
+de fichiers modifiés. Mesurer avant et après tout changement sur un chemin chaud :
+`cargo run --release -p gitsune-core --example perf -- <dépôt>` (moteur) et un profil Chromium
+du mode démo (tâches longues, images du défilement) pour l'interface.
+
+- Moteur : jamais de parcours complet de l'historique ni d'appel coûteux par branche ou par
+  fichier dans une boucle ; réutiliser les caches (`history.rs` : ordre de l'historique,
+  avance/retard) et lire la configuration une seule fois. Travail lourd hors du fil de
+  l'interface (`spawn_blocking`), parallélisé si utile.
+- Réseau : aucune requête par ligne ou par commit ; regrouper (lots, GraphQL avec alias),
+  différer (debounce), mettre en cache, et ne jamais bloquer l'affichage sur l'hébergeur.
+- Interface : listes longues virtualisées (`@tanstack/react-virtual`) ; lignes en `memo` avec
+  des props stables (pas de fonction ou d'objet recréé à chaque rendu) ; sélecteurs zustand
+  étroits (un champ, pas tout le store) ; calculs dérivés en `useMemo` ; ne pas réécrire le
+  store quand les données n'ont pas changé.
+- Rechargements : ne relire que ce qui a pu changer (statut seul après une écriture de fichier,
+  historique seulement si références, HEAD ou remises ont bougé) ; tâches de fond espacées et
+  sérialisées.
+- Vues lourdes et rarement ouvertes (statistiques, conflits, issues, correcteur, coloration) :
+  chargées à la demande (`React.lazy`).

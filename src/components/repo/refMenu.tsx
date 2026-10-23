@@ -1,0 +1,227 @@
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  GitBranchPlus,
+  GitMerge,
+  Link2,
+  ListFilter,
+  Pencil,
+  RefreshCw,
+  Tag,
+  Trash2,
+  Unlink,
+  Upload,
+} from 'lucide-react';
+import { t } from '../../i18n';
+import { git } from '../../lib/actions';
+import { backend } from '../../lib/backend';
+import { openLink } from '../../lib/openLink';
+import type { RefInfo } from '../../lib/types';
+import { ALL_BRANCHES, branchScope, scopeOf } from '../../store/graphScope';
+import { isMergedState, mainBranchOf, useMergeStates } from '../../store/mergeStates';
+import { useRepos } from '../../store/repos';
+import { attempt, notify } from '../../store/toasts';
+import { confirm, useUi } from '../../store/ui';
+import type { MenuItem } from '../Menu';
+
+/** Menu contextuel d'une branche ou d'un tag (aussi utilisé par le graphe). */
+export function refMenu(path: string, ref: RefInfo): MenuItem[] {
+  const repo = useRepos.getState().repos[path];
+  const head = repo?.info?.head;
+  const current = head?.branch ?? 'HEAD';
+  const open = useUi.getState().open;
+  const copy = () => void navigator.clipboard.writeText(ref.shorthand);
+
+  if (ref.kind === 'tag') {
+    return [
+      `#${t('repo.refMenu.tag', { name: ref.shorthand })}`,
+      { label: t('repo.refMenu.checkoutDetached'), onClick: () => void git.checkoutRef(path, ref) },
+      {
+        label: t('repo.refMenu.mergeInto', { branch: current }),
+        icon: <GitMerge size={15} />,
+        onClick: () => void git.merge(path, ref.shorthand),
+      },
+      {
+        label: t('repo.refMenu.newBranchHere'),
+        icon: <GitBranchPlus size={15} />,
+        onClick: () => open({ kind: 'branch', path, from: ref.target, fromLabel: ref.shorthand }),
+      },
+      {
+        label: t('repo.refMenu.pushTags'),
+        icon: <Upload size={15} />,
+        onClick: () => void git.pushTags(path),
+      },
+      { label: t('repo.refMenu.copyName'), icon: <Copy size={15} />, onClick: copy },
+      '-',
+      {
+        label: t('repo.refMenu.deleteTag'),
+        icon: <Trash2 size={15} />,
+        danger: true,
+        onClick: () => git.deleteTag(path, ref.shorthand),
+      },
+    ];
+  }
+
+  const isCurrent = ref.kind === 'local' && ref.isHead;
+  return [
+    `#${ref.shorthand}`,
+    !isCurrent && {
+      label: t(ref.kind === 'remote' ? 'repo.refMenu.checkoutTracking' : 'repo.refMenu.checkout'),
+      icon: <Check size={15} />,
+      onClick: () => void git.checkoutRef(path, ref),
+    },
+    !isCurrent && {
+      label: t('repo.refMenu.mergeInto', { branch: current }),
+      icon: <GitMerge size={15} />,
+      onClick: () => void git.merge(path, ref.shorthand),
+    },
+    !isCurrent && {
+      label: t('repo.refMenu.mergeIntoNoFf', { branch: current }),
+      onClick: () => void git.merge(path, ref.shorthand, true),
+    },
+    !isCurrent && {
+      label: t('repo.refMenu.rebaseOnto', { branch: current, onto: ref.shorthand }),
+      onClick: () => void git.rebase(path, ref.shorthand),
+    },
+    '-',
+    {
+      label: t('repo.refMenu.newBranchHere'),
+      icon: <GitBranchPlus size={15} />,
+      onClick: () => open({ kind: 'branch', path, from: ref.target, fromLabel: ref.shorthand }),
+    },
+    {
+      label: t('repo.refMenu.newTagHere'),
+      icon: <Tag size={15} />,
+      onClick: () => open({ kind: 'tag', path, target: ref.target }),
+    },
+    ref.kind === 'local' && {
+      label: t('repo.refMenu.tracking'),
+      icon: <Link2 size={15} />,
+      onClick: () =>
+        open({ kind: 'tracking', path, branch: ref.shorthand, upstream: ref.upstream }),
+    },
+    ref.kind === 'local' &&
+      ref.upstreamGone &&
+      ref.upstream && {
+        label: t('repo.refMenu.untrackGone', { upstream: ref.upstream }),
+        icon: <Unlink size={15} />,
+        onClick: () =>
+          void attempt(t('dialogs.tracking.failed'), async () => {
+            await backend.setUpstream(path, ref.shorthand, null);
+            notify.success(t('dialogs.tracking.undone', { branch: ref.shorthand }), undefined, {
+              path,
+            });
+            await useRepos.getState().refresh(path);
+          }),
+      },
+    deleteMergedEntry(path, ref, isCurrent),
+    ref.kind === 'local' && {
+      label: t('repo.refMenu.rename'),
+      icon: <Pencil size={15} />,
+      onClick: () => open({ kind: 'rename-branch', path, branch: ref.shorthand }),
+    },
+    isCurrent &&
+      head?.upstream && {
+        label: t('repo.refMenu.push'),
+        icon: <Upload size={15} />,
+        onClick: () => void git.push(path),
+      },
+    { label: t('repo.refMenu.copyName'), icon: <Copy size={15} />, onClick: copy },
+    '-',
+    scopedTo(path, ref)
+      ? {
+          label: t('repo.graph.scopeReset'),
+          icon: <ListFilter size={15} />,
+          onClick: () => void useRepos.getState().setGraphScope(path, ALL_BRANCHES),
+        }
+      : {
+          label: t('repo.graph.scopeOnly'),
+          icon: <ListFilter size={15} />,
+          onClick: () => void useRepos.getState().setGraphScope(path, branchScope(ref)),
+        },
+    !isCurrent && '-',
+    !isCurrent && {
+      label: t('repo.refMenu.delete'),
+      icon: <Trash2 size={15} />,
+      danger: true,
+      onClick: () => git.deleteBranch(path, ref),
+    },
+  ];
+}
+
+/**
+ * « Supprimer (fusionnée dans develop) » : branche locale dont la branche suivie a disparu
+ * et dont la fusion est connue (moteur : classique, squash, rebase ; ou PR fusionnée).
+ */
+function deleteMergedEntry(path: string, ref: RefInfo, isCurrent: boolean): MenuItem {
+  if (ref.kind !== 'local' || isCurrent || !ref.upstreamGone) return null;
+  const { states, mergedPrs } = useMergeStates.getState();
+  const cached = states[path]?.[ref.shorthand];
+  if (!isMergedState(cached?.state, mergedPrs[path]?.[ref.shorthand])) return null;
+  const into = cached?.into ?? mainBranchOf(path, ref.shorthand)?.name;
+  if (!into) return null;
+  return {
+    label: t('repo.refMenu.deleteMerged', { into }),
+    icon: <Trash2 size={15} />,
+    onClick: () => void git.offerDeleteMerged(path, ref.shorthand, into),
+  };
+}
+
+/** Le graphe n'affiche-t-il que cette branche (choisie, ou courante en portée « HEAD ») ? */
+function scopedTo(path: string, ref: RefInfo) {
+  const scope = scopeOf(path);
+  return (
+    (scope.kind === 'branch' && scope.ref === ref.name) ||
+    (scope.kind === 'current' && ref.kind === 'local' && ref.isHead)
+  );
+}
+
+/** Menu contextuel d'un remote : récupérer, copier l'URL, ouvrir sur l'hébergeur, supprimer. */
+export function remoteMenu(path: string, name: string): MenuItem[] {
+  const remote = useRepos.getState().repos[path]?.info?.remotes.find((r) => r.name === name);
+  const copyText = (text: string) => {
+    void navigator.clipboard.writeText(text);
+    notify.flash(t('repo.menus.copied'));
+  };
+  return [
+    `#${name}`,
+    {
+      label: t('repo.menus.fetchRemote', { name }),
+      icon: <RefreshCw size={15} />,
+      onClick: () => void git.fetchRemote(path, name),
+    },
+    remote?.hosted && {
+      label: t('dialogs.menus.openWeb'),
+      icon: <ExternalLink size={15} />,
+      onClick: () => void openLink(remote.hosted!.webUrl),
+    },
+    remote && {
+      label: t('repo.menus.copyUrl'),
+      icon: <Copy size={15} />,
+      onClick: () => copyText(remote.url),
+    },
+    '-',
+    {
+      label: t('repo.menus.editRemote'),
+      icon: <Pencil size={15} />,
+      onClick: () => useUi.getState().open({ kind: 'remote', path, name }),
+    },
+    {
+      label: t('repo.menus.removeRemote'),
+      icon: <Trash2 size={15} />,
+      danger: true,
+      onClick: () =>
+        confirm({
+          title: t('repo.menus.removeRemoteTitle', { name }),
+          message: t('repo.menus.removeRemoteMessage'),
+          confirm: t('common.delete'),
+          danger: true,
+          onConfirm: async () => {
+            await attempt(t('repo.menus.removeRemote'), () => backend.removeRemote(path, name));
+            await useRepos.getState().refresh(path);
+          },
+        }),
+    },
+  ];
+}

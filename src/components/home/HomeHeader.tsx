@@ -1,0 +1,111 @@
+import { motion } from 'motion/react';
+import { Download, FolderOpen, FolderPlus, Users } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { useLocale, useT, type MessageKey } from '../../i18n';
+import { openRepoFolder } from '../../lib/open';
+import { formatShortcut } from '../../lib/shortcuts';
+import { useAccounts } from '../../store/accounts';
+import { useUi } from '../../store/ui';
+import { Avatar, Kbd } from '../ui';
+import { rise } from './shared';
+
+export interface Identity {
+  name: string | null;
+  email: string | null;
+}
+
+/** Salutation selon l'heure. */
+function greeting(hour: number): MessageKey {
+  if (hour >= 5 && hour < 12) return 'home.greeting.morning';
+  if (hour >= 12 && hour < 18) return 'home.greeting.afternoon';
+  return 'home.greeting.evening';
+}
+
+/** Salutation, date du jour et actions rapides. */
+export function HomeHeader({ identity, compact }: { identity: Identity | null; compact: boolean }) {
+  const t = useT();
+  const locale = useLocale();
+  const open = useUi((s) => s.open);
+  const accounts = useAccounts((s) => s.accounts);
+  const now = new Date();
+  const firstName = identity?.name?.trim().split(/\s+/)[0];
+  const date = now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+
+  return (
+    <motion.header className="home-header" variants={rise}>
+      <div className="home-hello">
+        <h1>
+          {t(greeting(now.getHours()))}
+          {firstName ? (
+            <>
+              , <span className="home-name">{firstName}</span>
+            </>
+          ) : null}
+        </h1>
+        <p>{date.charAt(0).toUpperCase() + date.slice(1)}</p>
+      </div>
+
+      {!compact && (
+        <div className="quick-actions">
+          <QuickAction
+            icon={<FolderOpen size={18} />}
+            title={t('home.actions.open')}
+            hint={<Kbd>{formatShortcut({ mod: true, key: 'O' }, t)}</Kbd>}
+            onClick={() => void openRepoFolder()}
+          />
+          <QuickAction
+            icon={<Download size={18} />}
+            title={t('home.actions.clone')}
+            hint={<Kbd>{formatShortcut({ mod: true, shift: true, key: 'O' }, t)}</Kbd>}
+            onClick={() => open({ kind: 'clone' })}
+          />
+          <QuickAction
+            icon={<FolderPlus size={18} />}
+            title={t('home.actions.create')}
+            hint={<span className="faint">{t('home.actions.newRepo')}</span>}
+            onClick={() => open({ kind: 'init' })}
+          />
+          <QuickAction
+            icon={<Users size={18} />}
+            title={t('home.actions.accounts')}
+            hint={
+              accounts.length ? (
+                <span className="avatar-stack">
+                  {accounts.slice(0, 4).map((a) => (
+                    <Avatar key={a.id} name={a.label || a.username} url={a.avatarUrl} size={18} />
+                  ))}
+                  <span className="faint">{accounts.length}</span>
+                </span>
+              ) : (
+                <span className="faint">{t('home.actions.noAccount')}</span>
+              )
+            }
+            onClick={() => open({ kind: 'accounts' })}
+          />
+        </div>
+      )}
+    </motion.header>
+  );
+}
+
+function QuickAction({
+  icon,
+  title,
+  hint,
+  onClick,
+}: {
+  icon: ReactNode;
+  title: string;
+  hint: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className="quick-action" onClick={onClick}>
+      <span className="quick-icon">{icon}</span>
+      <span className="quick-text">
+        <span className="quick-title">{title}</span>
+        <span className="quick-hint">{hint}</span>
+      </span>
+    </button>
+  );
+}

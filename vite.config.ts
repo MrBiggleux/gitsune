@@ -1,0 +1,66 @@
+/// <reference types="vitest/config" />
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
+
+// Version affichée dans « À propos » : celle de package.json (aussi celle de Tauri).
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+
+// Tauri attend un port fixe ; TAURI_DEV_HOST sert au développement sur mobile/réseau.
+const host = process.env.TAURI_DEV_HOST;
+
+export default defineConfig({
+  plugins: [react()],
+  define: { __APP_VERSION__: JSON.stringify(version) },
+  clearScreen: false,
+  server: {
+    port: 1420,
+    strictPort: true,
+    host: host || false,
+    hmr: host ? { protocol: 'ws', host, port: 1421 } : undefined,
+    watch: { ignored: ['**/src-tauri/**', '**/target/**'] },
+  },
+  envPrefix: ['VITE_', 'TAURI_ENV_'],
+  build: {
+    target: 'es2022',
+    sourcemap: !!process.env.TAURI_ENV_DEBUG,
+    rolldownOptions: {
+      output: {
+        // Vues chargées à la demande (`React.lazy`) : sans regroupement, chaque icône ou
+        // module partagé devient un petit fichier, et le démarrage en charge des dizaines.
+        codeSplitting: {
+          groups: [
+            // Motifs de branches : partagés par le store des paramètres du dépôt et le moteur
+            // de démo ; dans leur propre fichier, sinon ils rejoindraient le fichier commun
+            // (« app ») que le moteur ne doit pas importer (voir plus bas).
+            {
+              name: 'branchPatterns',
+              test: /[\\/]src[\\/]lib[\\/]branchPatterns\.ts/,
+              priority: 3,
+            },
+            // Prism reste à part : la coloration est chargée à la demande.
+            { name: 'vendor', test: /node_modules[\\/](?!prismjs)/, priority: 2 },
+            // Modules de l'application partagés par plusieurs morceaux : un seul fichier. Sauf
+            // la coloration (hors du démarrage) et ce dont les moteurs (`demo.ts`, `tauri.ts`)
+            // dépendent : `lib/backend/index.ts` les charge par un `await import` ; si le moteur
+            // dépendait du fichier commun qui attend ce chargement, les deux s'attendraient
+            // l'un l'autre et l'interface ne démarrerait jamais.
+            {
+              name: 'app',
+              test: (id: string) =>
+                /[\\/]src[\\/]/.test(id) &&
+                !/[\\/]src[\\/]lib[\\/](highlight[\\/]|backend[\\/](?!index\.ts)|types\.ts|issueMentions\.ts|branchPatterns\.ts|gitignore\.ts|gitattributes\.ts|aiAssistants\.ts|managedBlocks\.ts)/.test(
+                  id,
+                ),
+              minShareCount: 2,
+              priority: 1,
+            },
+          ],
+        },
+      },
+    },
+  },
+  test: {
+    include: ['src/**/*.test.ts'],
+  },
+});

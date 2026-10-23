@@ -1,0 +1,53 @@
+/*
+ * Code : coloration syntaxique (classes `syn-*` posées par lib/highlight) et symboles
+ * invisibles. Couleurs du thème uniquement (--syn-* dans themes.css).
+ */
+
+.syn-keyword {
+  color: var(--syn-keyword);
+}
+.syn-string {
+  color: var(--syn-string);
+}
+.syn-number {
+  color: var(--syn-number);
+}
+.syn-comment {
+  color: var(--syn-comment);
+  font-style: italic;
+}
+.syn-type {
+  color: var(--syn-type);
+}
+.syn-method {
+  color: var(--syn-method);
+}
+.syn-key {
+  color: var(--syn-key);
+}
+.syn-constant {
+  color: var(--syn-constant);
+}
+.syn-path {
+  color: var(--syn-path);
+}
+.syn-punct {
+  color: var(--text-muted);
+}
+
+/* Espaces et tabulations rendus visibles ; ceux de fin de ligne sont signalés. */
+.ws {
+  color: var(--text-faint);
+  opacity: 0.55;
+}
+.ws-trailing {
+  opacity: 1;
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 18%, transparent);
+  border-radius: 2px;
+}
+.eol {
+  color: var(--text-faint);
+  opacity: 0.45;
+  padding-left: 2px;
+}

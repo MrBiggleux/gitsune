@@ -1,0 +1,294 @@
+//! Hébergeurs : vérification d'un compte, liste des dépôts, pull requests et checks,
+//! issues et projets (voir `issues.rs`).
+//! Les jetons restent côté Rust : l'interface ne les voit jamais.
+
+mod azure;
+mod azure_issues;
+mod bitbucket_issues;
+mod github;
+mod github_issues;
+mod gitlab;
+mod gitlab_issues;
+mod issues;
+
+pub use issues::*;
+
+use gitsune_core::types::{HostedRepo, ProviderKind, UnixTime};
+use gitsune_core::{err, Error};
+use serde::{Deserialize, Serialize};
+
+use crate::accounts::{Account, AccountCheck};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteRepo {
+    pub account_id: String,
+    pub provider: ProviderKind,
+    pub full_name: String,
+    pub name: String,
+    pub owner: String,
+    pub description: Option<String>,
+    pub https_url: String,
+    pub ssh_url: Option<String>,
+    pub web_url: String,
+    pub private: bool,
+    pub fork: bool,
+    pub default_branch: Option<String>,
+    pub language: Option<String>,
+    pub updated_at: Option<UnixTime>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ReviewState {
+    Approved,
+    ChangesRequested,
+    ReviewRequired,
+    Commented,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum CheckState {
+    Success,
+    Failure,
+    Pending,
+    Neutral,
+    None,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckRun {
+    pub name: String,
+    pub state: CheckState,
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Reviewer {
+    pub name: String,
+    pub avatar_url: Option<String>,
+    pub state: ReviewState,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PullRequest {
+    pub id: String,
+    pub number: u64,
+    pub title: String,
+    pub author: String,
+    pub author_avatar: Option<String>,
+    pub source_branch: String,
+    pub target_branch: String,
+    pub url: String,
+    pub draft: bool,
+    /// « open », « merged », « closed ».
+    pub state: String,
+    pub review: ReviewState,
+    pub reviewers: Vec<Reviewer>,
+    pub checks: CheckState,
+    pub check_runs: Vec<CheckRun>,
+    pub comments: u64,
+    pub additions: Option<u64>,
+    pub deletions: Option<u64>,
+    pub created_at: UnixTime,
+    pub updated_at: UnixTime,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PullRequestList {
+    pub supported: bool,
+    pub hosted: Option<HostedRepo>,
+    pub account_id: Option<String>,
+    pub items: Vec<PullRequest>,
+    pub error: Option<Error>,
+}
+
+pub fn client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .user_agent(concat!("Gitsune/", env!("CARGO_PKG_VERSION")))
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .unwrap_or_default()
+}
+
+/// Date RFC 3339 → secondes Unix (0 si illisible).
+pub(crate) fn parse_time(value: &serde_json::Value) -> UnixTime {
+    value
+        .as_str()
+        .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+        .map(|d| d.timestamp())
+        .unwrap_or(0)
+}
+
+pub(crate) fn text(value: &serde_json::Value) -> Option<String> {
+    value.as_str().map(str::to_string)
+}
+
+/// Erreur HTTP structurée : statut, hôte et message de l'API quand il y en a un.
+pub(crate) async fn check_status(response: reqwest::Response) -> Result<reqwest::Response, Error> {
+    let status = response.status();
+    if status.is_success() {
+        return Ok(response);
+    }
+    let host = response.url().host_str().unwrap_or_default().to_string();
+    let body = response.text().await.unwrap_or_default();
+    let message = serde_json::from_str::<serde_json::Value>(&body)
+        .ok()
+        .and_then(|v| v["message"].as_str().map(str::to_string))
+        .unwrap_or_default();
+    Err(match status.as_u16() {
+        401 => err!(TokenRejected, host),
+        403 => err!(Forbidden, host).detail(message),
+        404 => err!(ProviderNotFound, host),
+        code => err!(ProviderApi, host).detail(format!("{code} {message}")),
+    })
+}
+
+pub(crate) fn net_error(e: reqwest::Error) -> Error {
+    let host = e
+        .url()
+        .and_then(|u| u.host_str())
+        .unwrap_or_default()
+        .to_string();
+    if e.is_timeout() {
+        err!(Timeout, host)
+    } else if e.is_decode() {
+        err!(ProviderApi, host).detail(e)
+    } else {
+        err!(Network, host).detail(e)
+    }
+}
+
+pub(crate) fn unsupported(provider: ProviderKind) -> Error {
+    err!(UnsupportedProvider, format!("{provider:?}").to_lowercase())
+}
+
+pub async fn check_account(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+) -> AccountCheck {
+    let result = match account.provider {
+        ProviderKind::Github => github::check(client, account, token).await,
+        ProviderKind::Azure => azure::check(client, account, token).await,
+        ProviderKind::Gitlab => gitlab::check(client, account, token).await,
+        other => Err(unsupported(other)),
+    };
+    result.unwrap_or_else(|error| AccountCheck {
+        ok: false,
+        error: Some(error),
+        ..Default::default()
+    })
+}
+
+pub async fn remote_repos(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+) -> Result<Vec<RemoteRepo>, Error> {
+    match account.provider {
+        ProviderKind::Github => github::repos(client, account, token).await,
+        ProviderKind::Azure => azure::repos(client, account, token).await,
+        ProviderKind::Gitlab => gitlab::repos(client, account, token).await,
+        other => Err(unsupported(other)),
+    }
+}
+
+/// PR à lister : ouvertes, fermées (fusionnées ou abandonnées) ou toutes.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum PrFilter {
+    #[default]
+    Open,
+    Closed,
+    All,
+}
+
+impl PrFilter {
+    /// Garde une PR d'état « open », « merged » ou « closed ».
+    pub fn keeps(self, state: &str) -> bool {
+        match self {
+            PrFilter::Open => state == "open",
+            PrFilter::Closed => state != "open",
+            PrFilter::All => true,
+        }
+    }
+}
+
+pub fn supports_pull_requests(provider: ProviderKind) -> bool {
+    matches!(
+        provider,
+        ProviderKind::Github | ProviderKind::Azure | ProviderKind::Gitlab
+    )
+}
+
+pub async fn pull_requests(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    filter: PrFilter,
+) -> Result<Vec<PullRequest>, Error> {
+    let items = match hosted.provider {
+        ProviderKind::Github => github::pull_requests(client, account, token, hosted, filter).await,
+        ProviderKind::Azure => azure::pull_requests(client, account, token, hosted, filter).await,
+        ProviderKind::Gitlab => gitlab::pull_requests(client, account, token, hosted, filter).await,
+        other => Err(unsupported(other)),
+    }?;
+    Ok(items
+        .into_iter()
+        .filter(|pr| filter.keeps(&pr.state))
+        .collect())
+}
+
+/// Avatar demandé : l'adresse d'un auteur et un de ses commits (GitHub retrouve le compte
+/// lié à l'adresse à partir du commit).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AvatarRequest {
+    pub email: String,
+    pub sha: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AvatarResult {
+    pub email: String,
+    /// `None` : aucun compte de l'hébergeur ne correspond à cette adresse.
+    pub url: Option<String>,
+}
+
+/// Avatars des auteurs chez l'hébergeur du dépôt (GitHub, GitLab ; vide ailleurs).
+pub async fn avatars(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    requests: &[AvatarRequest],
+) -> Result<Vec<AvatarResult>, Error> {
+    match hosted.provider {
+        ProviderKind::Github => github::avatars(client, account, token, hosted, requests).await,
+        ProviderKind::Gitlab => gitlab::avatars(client, account, token, requests).await,
+        _ => Ok(Vec::new()),
+    }
+}
+
+pub async fn upload_ssh_key(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    title: &str,
+    key: &str,
+) -> Result<(), Error> {
+    match account.provider {
+        ProviderKind::Github => github::upload_key(client, account, token, title, key).await,
+        ProviderKind::Gitlab => gitlab::upload_key(client, account, token, title, key).await,
+        other => Err(unsupported(other)),
+    }
+}

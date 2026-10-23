@@ -1,0 +1,616 @@
+import {
+  Archive,
+  Check,
+  CircleAlert,
+  FolderOpen,
+  FolderPlus,
+  GitBranch,
+  GitBranchPlus,
+  Globe,
+  PenLine,
+  Tag,
+  TriangleAlert,
+} from 'lucide-react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useT } from '../../i18n';
+import { git } from '../../lib/actions';
+import { backend } from '../../lib/backend';
+import { initRepo } from '../../lib/open';
+import { useRepos } from '../../store/repos';
+import { accountsForHost, remoteTarget, useAccounts } from '../../store/accounts';
+import { AccountPicker, useChosenAccount } from './AccountPicker';
+import { useUi, type Confirmation } from '../../store/ui';
+import { attempt, notify } from '../../store/toasts';
+import { Field, Modal } from '../ui';
+import type { DialogProps } from './Dialogs';
+import { refNameError } from './refName';
+
+/** Formulaire de dialogue : Entrée valide, bouton principal désactivé tant que `valid` est faux. */
+function FormModal({
+  open,
+  onClose,
+  title,
+  icon,
+  submit,
+  valid,
+  busy,
+  danger,
+  onSubmit,
+  children,
+  width = 440,
+  focusSubmit,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  icon: ReactNode;
+  submit: string;
+  valid: boolean;
+  busy?: boolean;
+  danger?: boolean;
+  onSubmit: () => void | Promise<void>;
+  children: ReactNode;
+  width?: number;
+  /** Donne le focus au bouton principal (Entrée valide sans champ à remplir). */
+  focusSubmit?: boolean;
+}) {
+  const t = useT();
+  const handle = (e?: FormEvent) => {
+    e?.preventDefault();
+    if (valid && !busy) void onSubmit();
+  };
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={title}
+      icon={icon}
+      width={width}
+      footer={
+        <>
+          <button type="button" className="btn ghost" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button
+            type="button"
+            className={`btn ${danger ? 'danger' : 'primary'}`}
+            disabled={!valid || busy}
+            autoFocus={focusSubmit}
+            onClick={() => handle()}
+          >
+            {submit}
+          </button>
+        </>
+      }
+    >
+      <form onSubmit={handle} className="dialog-form">
+        {children}
+        {/* Bouton invisible : Entrée soumet le formulaire. */}
+        <button type="submit" hidden />
+      </form>
+    </Modal>
+  );
+}
+
+/** Champ dossier avec bouton « Parcourir ». */
+export function FolderInput({
+  value,
+  onChange,
+  title,
+  placeholder,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  title: string;
+  placeholder?: string;
+}) {
+  const t = useT();
+  return (
+    <div className="input-row">
+      <input
+        className="input mono"
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        spellCheck={false}
+      />
+      <button
+        type="button"
+        className="btn"
+        onClick={async () => {
+          const folder = await backend.pickFolder(title);
+          if (folder) onChange(folder);
+        }}
+      >
+        <FolderOpen size={15} />
+        {t('dialogs.folder.browse')}
+      </button>
+    </div>
+  );
+}
+
+export function InitDialog({ open, onClose }: DialogProps<'init'>) {
+  const t = useT();
+  const [path, setPath] = useState('');
+  return (
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={t('dialogs.init.title')}
+      icon={<FolderPlus size={18} />}
+      submit={t('dialogs.init.submit')}
+      valid={!!path.trim()}
+      onSubmit={async () => {
+        onClose();
+        await initRepo(path.trim());
+      }}
+    >
+      <Field label={t('dialogs.init.folder')} help={t('dialogs.init.folderHelp')}>
+        <FolderInput value={path} onChange={setPath} title={t('dialogs.init.pickTitle')} />
+      </Field>
+    </FormModal>
+  );
+}
+
+export function BranchDialog({ dialog, open, onClose }: DialogProps<'branch'>) {
+  const t = useT();
+  const [name, setName] = useState(dialog.name ?? '');
+  const [checkout, setCheckout] = useState(true);
+  const error = name ? refNameError(name) : null;
+  const exists = useRepos((s) =>
+    s.repos[dialog.path]?.refs.some((r) => r.kind === 'local' && r.shorthand === name),
+  );
+  return (
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={t('dialogs.branch.title')}
+      icon={<GitBranchPlus size={18} />}
+      submit={t(checkout ? 'dialogs.branch.createAndSwitch' : 'dialogs.branch.create')}
+      valid={!!name && !error && !exists}
+      onSubmit={async () => {
+        onClose();
+        await git.createBranch(dialog.path, name, dialog.from, checkout);
+      }}
+    >
+      <p className="dialog-lead">
+        {t('dialogs.branch.from')} <span className="ref-pill">{dialog.fromLabel}</span>
+      </p>
+      <Field
+        label={t('dialogs.branch.name')}
+        help={t(error ?? (exists ? 'dialogs.branch.exists' : 'dialogs.branch.example'))}
+      >
+        <input
+          autoFocus
+          className={`input mono${error || exists ? ' invalid' : ''}`}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          spellCheck={false}
+          placeholder={t('dialogs.branch.placeholder')}
+        />
+      </Field>
+      <label className="check">
+        <input type="checkbox" checked={checkout} onChange={(e) => setCheckout(e.target.checked)} />
+        {t('dialogs.branch.switch')}
+      </label>
+    </FormModal>
+  );
+}
+
+export function RenameBranchDialog({ dialog, open, onClose }: DialogProps<'rename-branch'>) {
+  const t = useT();
+  const [name, setName] = useState(dialog.branch);
+  const error = refNameError(name);
+  return (
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={t('dialogs.rename.title')}
+      icon={<PenLine size={18} />}
+      submit={t('dialogs.rename.submit')}
+      valid={!error && name !== dialog.branch}
+      onSubmit={async () => {
+        onClose();
+        await attempt(t('dialogs.rename.failed'), () =>
+          backend.renameBranch(dialog.path, dialog.branch, name),
+        );
+        await useRepos.getState().refresh(dialog.path);
+      }}
+    >
+      <Field label={t('dialogs.rename.newName')} help={t(error ?? 'dialogs.rename.help')}>
+        <input
+          autoFocus
+          className={`input mono${error ? ' invalid' : ''}`}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onFocus={(e) => e.target.select()}
+          spellCheck={false}
+        />
+      </Field>
+    </FormModal>
+  );
+}
+
+export function TagDialog({ dialog, open, onClose }: DialogProps<'tag'>) {
+  const t = useT();
+  const [name, setName] = useState('');
+  const [message, setMessage] = useState('');
+  const [push, setPush] = useState(false);
+  const error = name ? refNameError(name) : null;
+  return (
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={t('dialogs.tag.title')}
+      icon={<Tag size={18} />}
+      submit={t('dialogs.tag.submit')}
+      valid={!!name && !error}
+      onSubmit={async () => {
+        onClose();
+        const ok = await attempt(t('dialogs.tag.failed'), () =>
+          backend.createTag(dialog.path, name, dialog.target, message.trim() || null),
+        );
+        await useRepos.getState().refresh(dialog.path);
+        if (ok !== undefined && push) await git.pushTags(dialog.path);
+      }}
+    >
+      <p className="dialog-lead">
+        {t('dialogs.tag.onCommit')}{' '}
+        <span className="ref-pill mono">{dialog.target.slice(0, 7)}</span>
+      </p>
+      <Field label={t('dialogs.tag.name')} help={t(error ?? 'dialogs.tag.example')}>
+        <input
+          autoFocus
+          className={`input mono${error ? ' invalid' : ''}`}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          spellCheck={false}
+          placeholder="v1.0.0"
+        />
+      </Field>
+      <Field label={t('dialogs.tag.message')} help={t('dialogs.tag.messageHelp')}>
+        <textarea
+          className="textarea"
+          rows={3}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+        />
+      </Field>
+      <label className="check">
+        <input type="checkbox" checked={push} onChange={(e) => setPush(e.target.checked)} />
+        {t('dialogs.tag.push')}
+      </label>
+    </FormModal>
+  );
+}
+
+export function StashDialog({ dialog, open, onClose }: DialogProps<'stash'>) {
+  const t = useT();
+  const [message, setMessage] = useState('');
+  const [untracked, setUntracked] = useState(true);
+  return (
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={t('dialogs.stash.title')}
+      icon={<Archive size={18} />}
+      submit={t('dialogs.stash.submit')}
+      valid
+      onSubmit={async () => {
+        onClose();
+        await attempt(t('dialogs.stash.failed'), () =>
+          backend.stashSave(dialog.path, message.trim(), untracked),
+        );
+        await useRepos.getState().refresh(dialog.path);
+      }}
+    >
+      <p className="dialog-lead muted">{t('dialogs.stash.lead')}</p>
+      <Field label={t('dialogs.stash.message')}>
+        <input
+          autoFocus
+          className="input"
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder={t('dialogs.stash.placeholder')}
+        />
+      </Field>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={untracked}
+          onChange={(e) => setUntracked(e.target.checked)}
+        />
+        {t('dialogs.stash.untracked')}
+      </label>
+    </FormModal>
+  );
+}
+
+/** Ajout ou modification d'un remote : nom, URL (fetch et push) et compte utilisé. */
+export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
+  const t = useT();
+  const existing = useRepos((s) =>
+    dialog.name ? s.repos[dialog.path]?.info?.remotes.find((r) => r.name === dialog.name) : null,
+  );
+  const [name, setName] = useState(dialog.name ?? '');
+  const [url, setUrl] = useState(existing?.url ?? '');
+  const [splitPush, setSplitPush] = useState(!!existing?.pushUrl);
+  const [pushUrl, setPushUrl] = useState(existing?.pushUrl ?? '');
+  const exists = useRepos((s) =>
+    s.repos[dialog.path]?.info?.remotes.some((r) => r.name === name && r.name !== dialog.name),
+  );
+  const error = name ? (refNameError(name) ?? (exists ? 'dialogs.remote.exists' : null)) : null;
+
+  // Compte : d'après l'hôte de l'URL saisie (l'hébergeur reconnu tant qu'elle ne change pas).
+  const target = remoteTarget(url, url === existing?.url ? existing.hosted : null);
+  const chosen = useChosenAccount(dialog.path, target.host);
+  // Astuce React : `null` = « pas encore touché » ; on suit alors le choix enregistré, qui
+  // dépend de l'URL saisie, sans effet pour recopier l'état.
+  const [picked, setPicked] = useState<string | null>(null);
+  const accountId = picked ?? chosen;
+
+  return (
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={
+        dialog.name
+          ? t('dialogs.remote.editTitle', { name: dialog.name })
+          : t('dialogs.remote.title')
+      }
+      icon={<Globe size={18} />}
+      submit={dialog.name ? t('dialogs.remote.save') : t('dialogs.remote.submit')}
+      valid={!!name && !error && !!url.trim() && (!dialog.name || !!existing)}
+      width={500}
+      onSubmit={async () => {
+        onClose();
+        const ok = await attempt(
+          t(dialog.name ? 'dialogs.remote.editFailed' : 'dialogs.remote.failed'),
+          async () => {
+            if (dialog.name) {
+              await backend.updateRemote(
+                dialog.path,
+                dialog.name,
+                name,
+                url.trim(),
+                splitPush ? pushUrl.trim() || null : null,
+              );
+            } else {
+              await backend.addRemote(dialog.path, name, url.trim());
+            }
+            return true;
+          },
+        );
+        if (ok && target.host) {
+          // Un compte choisi avant de changer d'hôte dans l'URL ne s'applique plus.
+          const { accounts, setRepoAccount } = useAccounts.getState();
+          const valid = accountsForHost(accounts, target.host).some((a) => a.id === accountId);
+          setRepoAccount(dialog.path, target.host, valid ? accountId : null);
+        }
+        await useRepos.getState().refresh(dialog.path);
+      }}
+    >
+      <Field
+        label={t('dialogs.remote.name')}
+        help={t(
+          error ??
+            (dialog.name && name !== dialog.name
+              ? 'dialogs.remote.renameHelp'
+              : 'dialogs.remote.example'),
+        )}
+      >
+        <input
+          autoFocus
+          className={`input mono${error ? ' invalid' : ''}`}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          spellCheck={false}
+          placeholder="upstream"
+        />
+      </Field>
+      <Field label={t('dialogs.remote.url')} help={t('dialogs.remote.urlHelp')}>
+        <input
+          className="input mono"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          spellCheck={false}
+          placeholder={t('dialogs.remote.urlPlaceholder')}
+        />
+      </Field>
+      {dialog.name && (
+        <>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={splitPush}
+              onChange={(e) => setSplitPush(e.target.checked)}
+            />
+            {t('dialogs.remote.pushUrlToggle')}
+          </label>
+          {splitPush && (
+            <Field label={t('dialogs.remote.pushUrl')} help={t('dialogs.remote.pushUrlHelp')}>
+              <input
+                className="input mono"
+                value={pushUrl}
+                onChange={(e) => setPushUrl(e.target.value)}
+                spellCheck={false}
+                placeholder={url}
+              />
+            </Field>
+          )}
+        </>
+      )}
+      <Field
+        label={t('dialogs.remote.account')}
+        help={
+          !target.host ? (
+            t('dialogs.remote.accountLocal')
+          ) : (
+            <>
+              {t('dialogs.remote.accountHelp', { host: target.host })}{' '}
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => useUi.getState().open({ kind: 'accounts' })}
+              >
+                {t('dialogs.remote.manageAccounts')}
+              </button>
+            </>
+          )
+        }
+      >
+        <AccountPicker target={target} value={accountId} onChange={setPicked} />
+      </Field>
+    </FormModal>
+  );
+}
+
+export function ConfirmDialog({
+  dialog,
+  open,
+  onClose,
+}: {
+  dialog: Confirmation;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [option, setOption] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={dialog.title}
+      icon={
+        dialog.danger ? <CircleAlert size={18} className="danger-icon" /> : <GitBranch size={18} />
+      }
+      submit={dialog.confirm}
+      danger={dialog.danger}
+      valid
+      busy={busy}
+      width={460}
+      focusSubmit
+      onSubmit={async () => {
+        setBusy(true);
+        onClose();
+        await dialog.onConfirm(option);
+      }}
+    >
+      <p className="confirm-message">{dialog.message}</p>
+      {dialog.option && (
+        <label className="check">
+          <input type="checkbox" checked={option} onChange={(e) => setOption(e.target.checked)} />
+          {dialog.option}
+        </label>
+      )}
+    </FormModal>
+  );
+}
+
+/**
+ * Branche distante suivie par une branche locale : liste filtrable des branches distantes
+ * (même nom d'abord, puis les plus récentes), ou plus aucune. Astuce React : la liste triée
+ * est dérivée des références du store avec `useMemo`, recalculée seulement quand elles
+ * changent, pas à chaque frappe dans le filtre (qui ne fait que la restreindre).
+ */
+export function TrackingDialog({ dialog, open, onClose }: DialogProps<'tracking'>) {
+  const t = useT();
+  const refs = useRepos((s) => s.repos[dialog.path]?.refs);
+  const gone = useRepos(
+    (s) =>
+      !!s.repos[dialog.path]?.refs.find((r) => r.kind === 'local' && r.shorthand === dialog.branch)
+        ?.upstreamGone,
+  );
+  const [query, setQuery] = useState('');
+  const [choice, setChoice] = useState<string | null>(dialog.upstream);
+  const remotes = useMemo(() => {
+    const leaf = (name: string) => name.slice(name.indexOf('/') + 1);
+    return (refs ?? [])
+      .filter((r) => r.kind === 'remote' && !r.shorthand.endsWith('/HEAD'))
+      .sort(
+        (a, b) =>
+          Number(leaf(b.shorthand) === dialog.branch) -
+            Number(leaf(a.shorthand) === dialog.branch) || (b.time ?? 0) - (a.time ?? 0),
+      );
+  }, [refs, dialog.branch]);
+  const q = query.trim().toLowerCase();
+  const shown = q ? remotes.filter((r) => r.shorthand.toLowerCase().includes(q)) : remotes;
+  return (
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={t('dialogs.tracking.title', { branch: dialog.branch })}
+      icon={<GitBranch size={18} />}
+      submit={t(choice ? 'dialogs.tracking.submit' : 'dialogs.tracking.untrack')}
+      valid={choice !== dialog.upstream}
+      width={480}
+      onSubmit={async () => {
+        onClose();
+        const done = await attempt(t('dialogs.tracking.failed'), async () => {
+          await backend.setUpstream(dialog.path, dialog.branch, choice);
+          return true;
+        });
+        if (done)
+          notify.success(
+            choice
+              ? t('dialogs.tracking.done', { branch: dialog.branch, upstream: choice })
+              : t('dialogs.tracking.undone', { branch: dialog.branch }),
+            undefined,
+            { path: dialog.path },
+          );
+        await useRepos.getState().refresh(dialog.path);
+      }}
+    >
+      {dialog.upstream && gone && (
+        <div className="tracking-gone">
+          <TriangleAlert size={15} />
+          <span>{t('dialogs.tracking.goneHint', { upstream: dialog.upstream })}</span>
+        </div>
+      )}
+      <Field label={t('dialogs.tracking.remoteBranch')}>
+        <input
+          autoFocus
+          className="input mono"
+          placeholder={t('dialogs.tracking.filter')}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          spellCheck={false}
+        />
+      </Field>
+      <div className="tracking-list picker-list" role="listbox">
+        <button
+          type="button"
+          role="option"
+          aria-selected={choice === null}
+          className={`picker-item${choice === null ? ' active' : ''}`}
+          onClick={() => setChoice(null)}
+        >
+          <span className={`picker-check${choice === null ? ' on' : ''}`}>
+            {choice === null && <Check size={11} strokeWidth={3} />}
+          </span>
+          <span className="muted">{t('dialogs.tracking.none')}</span>
+        </button>
+        {shown.map((r) => (
+          <button
+            key={r.name}
+            type="button"
+            role="option"
+            aria-selected={choice === r.shorthand}
+            className={`picker-item${choice === r.shorthand ? ' active' : ''}`}
+            onClick={() => setChoice(r.shorthand)}
+            onDoubleClick={() => setChoice(r.shorthand)}
+          >
+            <span className={`picker-check${choice === r.shorthand ? ' on' : ''}`}>
+              {choice === r.shorthand && <Check size={11} strokeWidth={3} />}
+            </span>
+            <span className="mono ellipsis grow">{r.shorthand}</span>
+            {r.shorthand === dialog.upstream && (
+              <span className="badge">{t('dialogs.tracking.current')}</span>
+            )}
+          </button>
+        ))}
+        {!shown.length && <div className="tracking-empty muted">{t('dialogs.tracking.empty')}</div>}
+      </div>
+    </FormModal>
+  );
+}
