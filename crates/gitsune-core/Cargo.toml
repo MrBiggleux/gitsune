@@ -18,6 +18,8 @@ chrono.workspace = true
 base64 = "0.22"
 # Règles .gitignore évaluées à part (aperçu de ce qu'ignoreraient de nouvelles règles).
 ignore = "0.4"
+# Motifs .gitattributes, tous évalués en une passe (aperçu des fichiers concernés).
+globset = "0.4"
 ssh-key = { version = "0.6", features = ["ed25519", "encryption", "getrandom"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 log = "0.4"

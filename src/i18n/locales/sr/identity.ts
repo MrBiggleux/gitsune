@@ -31,6 +31,7 @@ export const identity: Messages['identity'] = {
     messages: 'Poruke',
     hooks: 'Hookovi',
     gitignore: '.gitignore',
+    gitattributes: '.gitattributes',
     ai: 'AI asistenti',
   },
   repoTitle: 'Autor commitova',

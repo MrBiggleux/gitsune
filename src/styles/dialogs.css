@@ -1889,6 +1889,187 @@
   opacity: 0.85;
 }
 
+/* Attributs (.gitattributes) : problèmes, règles avec leurs fichiers, chemin testé. */
+.attr-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--info) 40%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--info) 10%, transparent);
+  color: var(--text);
+  font-size: 12.5px;
+}
+.attr-banner > svg {
+  flex: none;
+  color: var(--info);
+}
+.attr-banner > span:not(.grow) {
+  flex: 1 1 260px;
+}
+.attr-problems {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.attr-problems li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warn) 9%, transparent);
+}
+.attr-problems li > svg {
+  flex: none;
+  color: var(--warn);
+}
+.attr-problems li > .mono {
+  flex: none;
+}
+.attr-problems li > span:nth-of-type(2) {
+  flex: 1;
+  min-width: 0;
+}
+.attr-problems .btn {
+  flex: none;
+  font-family: var(--font-code);
+}
+.attr-rule {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 26px;
+  padding: 2px 10px 2px 6px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.attr-rule:hover {
+  background: var(--bg-hover);
+}
+.attr-rule.none {
+  cursor: default;
+}
+.attr-rule.none .attr-rule-pattern {
+  color: var(--text-muted);
+}
+.attr-rule-toggle {
+  display: inline-flex;
+  flex: none;
+  width: 12px;
+  color: var(--text-faint);
+}
+.attr-rule-line {
+  flex: none;
+  min-width: 22px;
+  text-align: right;
+  font-size: 11px;
+}
+.attr-rule-pattern {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attr-chips {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.attr-rule-count {
+  flex: none;
+  font-size: 11.5px;
+}
+.attr-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-family: var(--font-code);
+  font-size: 11px;
+  background: var(--bg-elev-2);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.attr-chip[data-kind='eol'] {
+  background: color-mix(in srgb, var(--info) 16%, transparent);
+  color: color-mix(in srgb, var(--info) 70%, var(--text));
+}
+.attr-chip[data-kind='binary'] {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: color-mix(in srgb, var(--warn) 70%, var(--text));
+}
+.attr-chip[data-kind='lfs'] {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.attr-chip[data-kind='diff'] {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: color-mix(in srgb, var(--ok) 70%, var(--text));
+}
+.attr-samples {
+  padding: 0 0 4px 44px;
+  animation: attr-samples-in 0.16s ease-out;
+}
+@keyframes attr-samples-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+.attr-probe {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.attr-probe-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.attr-probe-field > svg {
+  position: absolute;
+  left: 9px;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.attr-probe-field .input {
+  width: 100%;
+  padding-left: 28px;
+}
+.attr-probe-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-height: 20px;
+  font-size: 12px;
+  transition: opacity 0.15s;
+}
+.attr-probe-result.stale {
+  opacity: 0.6;
+}
+.attr-probe-result .attr-chip {
+  cursor: help;
+}
+
 /* Hooks désactivés dans Gitsune : grisés, l'interrupteur reste lisible. */
 .hooks-list li.disabled > .mono {
   color: var(--text-faint);

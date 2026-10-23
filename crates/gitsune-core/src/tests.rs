@@ -2903,3 +2903,51 @@ fn commit_signe_avec_gpg() {
         .args(["--kill", "gpg-agent"])
         .status();
 }
+
+#[test]
+fn attributs_apercu_et_renormalisation() {
+    let r = Repo::new();
+    git2::Repository::open(r.p())
+        .unwrap()
+        .config()
+        .unwrap()
+        .set_bool("core.autocrlf", false)
+        .unwrap();
+    r.commit("src/app.rs", "fn main() {}\r\n", "premier");
+    r.commit("src/ui/logo.png", "png", "image");
+    r.commit("logo.png", "png", "image racine");
+    r.commit("docs/guide.md", "# Guide\r\n", "doc");
+
+    // Une passe pour toutes les règles ; dossier et négation ne concernent aucun fichier.
+    let draft = "# fins de ligne\n* text=auto\n*.png binary\n/docs/*.md diff=markdown\nsrc/ -text\n!*.rs eol=lf\n[attr]maison text\n";
+    let preview = attributes::attributes_preview(r.p(), draft, Some("/src/ui/logo.png")).unwrap();
+    assert_eq!(preview.files, 4);
+    let counts: Vec<(usize, usize)> = preview.rules.iter().map(|m| (m.line, m.files)).collect();
+    assert_eq!(counts, [(2, 4), (3, 2), (4, 1), (5, 0), (6, 0)]);
+    assert_eq!(preview.rules[1].samples, ["logo.png", "src/ui/logo.png"]);
+    assert_eq!(preview.probe, [2, 3]);
+
+    // Écriture, puis renormalisation : les CRLF suivis passent en LF dans l'index.
+    attributes::write_attributes(
+        r.p(),
+        AttributesTarget::Gitattributes,
+        "* text=auto\n*.png binary\n",
+    )
+    .unwrap();
+    assert_eq!(
+        attributes::read_attributes(r.p(), AttributesTarget::Gitattributes).unwrap(),
+        "* text=auto\n*.png binary\n"
+    );
+    assert_eq!(attributes::renormalize(r.p()).unwrap(), 2);
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let index = repo.index().unwrap();
+    let blob = repo
+        .find_blob(index.get_path(Path::new("src/app.rs"), 0).unwrap().id)
+        .unwrap();
+    assert_eq!(blob.content(), b"fn main() {}\n");
+    assert_eq!(attributes::renormalize(r.p()).unwrap(), 0);
+
+    // Fichier local (.git/info/attributes).
+    attributes::write_attributes(r.p(), AttributesTarget::Info, "*.bin -diff\n").unwrap();
+    assert!(r.path.join(".git/info/attributes").is_file());
+}

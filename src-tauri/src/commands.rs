@@ -6,6 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use gitsune_core::ai;
+use gitsune_core::attributes;
 use gitsune_core::gitignore;
 use gitsune_core::hooks;
 use gitsune_core::ownership;
@@ -725,6 +726,36 @@ pub async fn append_ignore(
 #[tauri::command]
 pub async fn ignore_preview(path: String, rules: String) -> CmdResult<IgnorePreview> {
     blocking(move || gitignore::ignore_preview(&path, &rules)).await
+}
+
+/* ── Attributs (.gitattributes) ───────────────────────────────────────────── */
+
+#[tauri::command]
+pub async fn read_attributes(path: String, target: AttributesTarget) -> CmdResult<String> {
+    blocking(move || attributes::read_attributes(&path, target)).await
+}
+
+#[tauri::command]
+pub async fn write_attributes(
+    path: String,
+    target: AttributesTarget,
+    content: String,
+) -> CmdResult<()> {
+    blocking(move || attributes::write_attributes(&path, target, &content)).await
+}
+
+#[tauri::command]
+pub async fn attributes_preview(
+    path: String,
+    content: String,
+    probe: Option<String>,
+) -> CmdResult<AttributesPreview> {
+    blocking(move || attributes::attributes_preview(&path, &content, probe.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn renormalize(path: String) -> CmdResult<usize> {
+    blocking(move || attributes::renormalize(&path)).await
 }
 
 #[tauri::command]

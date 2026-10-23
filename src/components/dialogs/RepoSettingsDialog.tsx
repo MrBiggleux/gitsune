@@ -3,6 +3,7 @@ import {
   ArrowDownToLine,
   Bot,
   EyeOff,
+  FileSliders,
   FolderCog,
   GitBranch,
   GitGraph,
@@ -26,6 +27,7 @@ import { IdentityFields } from './IdentityForm';
 import { RepoRemotesSection } from './RepoRemotesSection';
 import { RepoHooksSection } from './RepoHooksSection';
 import { GitignoreSettings } from './GitignoreSettings';
+import { GitattributesSettings } from './GitattributesSettings';
 import { AiAssistantsSettings } from './AiAssistantsSettings';
 import {
   RepoBranchesSection,
@@ -53,6 +55,7 @@ const GROUPS: { id: string; sections: { id: RepoSettingsSection; icon: ReactNode
       { id: 'graph', icon: <GitGraph size={16} /> },
       { id: 'hooks', icon: <Webhook size={16} /> },
       { id: 'gitignore', icon: <EyeOff size={16} /> },
+      { id: 'gitattributes', icon: <FileSliders size={16} /> },
     ],
   },
   {
@@ -76,7 +79,10 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
     unsaved
       ? confirm({
           title: t('ai.confirmLeave.title'),
-          message: t('ai.confirmLeave.message'),
+          message:
+            section === 'gitattributes'
+              ? t('gitattributes.confirmLeave')
+              : t('ai.confirmLeave.message'),
           confirm: t('ai.confirmLeave.confirm'),
           danger: true,
           onConfirm: () => {
@@ -138,6 +144,9 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
               {section === 'messages' && <RepoMessagesSection path={dialog.path} />}
               {section === 'hooks' && <RepoHooksSection path={dialog.path} />}
               {section === 'gitignore' && <GitignoreSettings path={dialog.path} />}
+              {section === 'gitattributes' && (
+                <GitattributesSettings path={dialog.path} onDirtyChange={setUnsaved} />
+              )}
               {section === 'ai' && (
                 <AiAssistantsSettings path={dialog.path} onDirtyChange={setUnsaved} />
               )}

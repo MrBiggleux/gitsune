@@ -1288,6 +1288,29 @@ export interface IgnorePreview {
   truncated: boolean;
 }
 
+/* ── Attributs (.gitattributes) ──────────────────────────────────────────── */
+
+/** `.gitattributes` à la racine (partagé) ou `.git/info/attributes` (local, prioritaire). */
+export type AttributesTarget = 'gitattributes' | 'info';
+
+/** Fichiers suivis qu'une règle concerne. */
+export interface AttributesRuleMatch {
+  /** Ligne de la règle (à partir de 1). */
+  line: number;
+  files: number;
+  /** Premiers fichiers concernés, par ordre alphabétique. */
+  samples: string[];
+}
+
+export interface AttributesPreview {
+  /** Règles (lignes avec un motif) dans l'ordre du fichier, y compris sans fichier. */
+  rules: AttributesRuleMatch[];
+  /** Fichiers suivis examinés. */
+  files: number;
+  /** Lignes des règles qui concernent le chemin testé, dans l'ordre du fichier. */
+  probe: number[];
+}
+
 /* ── Assistants IA (instructions, skills, prompts) ─────────────────────────── */
 
 /** Nature d'un fichier lu par un assistant IA. */

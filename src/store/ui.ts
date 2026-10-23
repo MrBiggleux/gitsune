@@ -10,6 +10,7 @@ export type RepoSettingsSection =
   | 'fetch'
   | 'hooks'
   | 'gitignore'
+  | 'gitattributes'
   | 'messages'
   | 'graph'
   | 'ai';

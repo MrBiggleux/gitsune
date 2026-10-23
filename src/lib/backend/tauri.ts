@@ -199,6 +199,12 @@ export const tauriBackend: Backend = {
   writeIgnore: (path, target, content) => call<void>('write_ignore')({ path, target, content }),
   appendIgnore: (path, target, rules) => call<number>('append_ignore')({ path, target, rules }),
   ignorePreview: (path, rules) => call<never>('ignore_preview')({ path, rules }),
+  readAttributes: (path, target) => call<string>('read_attributes')({ path, target }),
+  writeAttributes: (path, target, content) =>
+    call<void>('write_attributes')({ path, target, content }),
+  attributesPreview: (path, content, probe) =>
+    call<never>('attributes_preview')({ path, content, probe }),
+  renormalize: (path) => call<number>('renormalize')({ path }),
   untrack: (path, files) => call<void>('untrack')({ path, files }),
   fetch: (path, options, opId) => call<void>('fetch')({ path, options, opId }),
   pull: (path, options, opId) => call<never>('pull')({ path, options, opId }),

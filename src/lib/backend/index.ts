@@ -9,6 +9,8 @@ import type {
   GlobalHooksInfo,
   Account,
   IgnorePreview,
+  AttributesPreview,
+  AttributesTarget,
   AiFiles,
   IgnoreTarget,
   AccountCheck,
@@ -275,6 +277,17 @@ export interface Backend {
   appendIgnore(path: string, target: IgnoreTarget, rules: string[]): Promise<number>;
   /** Éléments du dépôt que ces règles ignoreraient (évaluées à part des règles en place). */
   ignorePreview(path: string, rules: string): Promise<IgnorePreview>;
+  /* Attributs (.gitattributes), sans commit */
+  readAttributes(path: string, target: AttributesTarget): Promise<string>;
+  writeAttributes(path: string, target: AttributesTarget, content: string): Promise<void>;
+  /** Fichiers suivis concernés par chaque règle d'un brouillon, et règles du chemin testé. */
+  attributesPreview(
+    path: string,
+    content: string,
+    probe: string | null,
+  ): Promise<AttributesPreview>;
+  /** `git add --renormalize .` : renvoie le nombre de fichiers dont l'index a changé. */
+  renormalize(path: string): Promise<number>;
   /** Retire des fichiers de l'index (`git rm --cached`) ; `dossier/` : tout le dossier. */
   untrack(path: string, files: string[]): Promise<void>;
   fetch(path: string, options: FetchOptions, opId: string): Promise<void>;

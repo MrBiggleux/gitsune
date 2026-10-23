@@ -146,16 +146,18 @@ export function GitignoreSettings({ path }: { path: string }) {
  * Zone de texte avec numéros de ligne. Astuce React : la colonne des numéros suit le
  * défilement de la zone de texte via une ref (aucun rendu à chaque défilement).
  */
-function RulesEditor({
+export function RulesEditor({
   value,
   onChange,
   onSave,
   lines,
+  label = '.gitignore',
 }: {
   value: string;
   onChange: (value: string) => void;
   onSave: () => void;
   lines: string;
+  label?: string;
 }) {
   const gutter = useRef<HTMLDivElement>(null);
   const count = Math.max(1, value.split('\n').length);
@@ -181,7 +183,7 @@ function RulesEditor({
             onSave();
           }
         }}
-        aria-label=".gitignore"
+        aria-label={label}
       />
       <span className="ignore-lines faint">{lines}</span>
     </div>

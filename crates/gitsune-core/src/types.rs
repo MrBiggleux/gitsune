@@ -944,6 +944,40 @@ pub struct IgnorePreview {
     pub truncated: bool,
 }
 
+/* ── Attributs (.gitattributes) ──────────────────────────────────────────── */
+
+/// Fichier d'attributs : `.gitattributes` à la racine (partagé) ou `.git/info/attributes`
+/// (local, prioritaire).
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum AttributesTarget {
+    #[default]
+    Gitattributes,
+    Info,
+}
+
+/// Fichiers suivis qu'une règle concerne.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AttributesRuleMatch {
+    /// Ligne de la règle (à partir de 1).
+    pub line: usize,
+    pub files: usize,
+    /// Premiers fichiers concernés, par ordre alphabétique.
+    pub samples: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AttributesPreview {
+    /// Règles (lignes avec un motif) dans l'ordre du fichier, y compris sans fichier.
+    pub rules: Vec<AttributesRuleMatch>,
+    /// Fichiers suivis examinés.
+    pub files: usize,
+    /// Lignes des règles qui concernent le chemin testé, dans l'ordre du fichier.
+    pub probe: Vec<usize>,
+}
+
 /* ── Hooks Git ──────────────────────────────────────────────────────────── */
 
 /// Dossier d'où viennent les hooks actifs.

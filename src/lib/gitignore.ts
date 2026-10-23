@@ -67,6 +67,9 @@ function compile(line: string): Rule | null {
   };
 }
 
+/** Motif simple (sans `!` ni `/` final) → expression régulière sur un chemin relatif. */
+export const globRegex = (pattern: string): RegExp | null => compile(pattern)?.regex ?? null;
+
 /** Évaluateur : `true` ignoré, `false` réinclus (`!`), `null` sans règle concernée. */
 export function ignoreMatcher(rules: string) {
   const compiled = rules

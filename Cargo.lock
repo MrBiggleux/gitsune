@@ -1743,6 +1743,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "git2",
+ "globset",
  "ignore",
  "log",
  "rand_core 0.6.4",

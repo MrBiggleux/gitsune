@@ -8,6 +8,7 @@ import { errors } from './errors';
 import { layout } from './layout';
 import { links } from './links';
 import { gitignore } from './gitignore';
+import { gitattributes } from './gitattributes';
 import { identity } from './identity';
 import { workspaces } from './workspaces';
 import { submodules } from './submodules';
@@ -32,6 +33,7 @@ export const sr: Messages = {
   layout,
   links,
   gitignore,
+  gitattributes,
   identity,
   submodules,
   spell,

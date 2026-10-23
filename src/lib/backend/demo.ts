@@ -11,6 +11,7 @@ import type {
   GlobalHooksInfo,
   MergeState,
   IgnoreTarget,
+  AttributesTarget,
   HookFolder,
   Account,
   PullRequest,
@@ -116,6 +117,7 @@ import {
 } from './demoData';
 import { demoBranchStats, demoStats } from './demoStats';
 import { ignoreMatcher, previewIgnore } from '../gitignore';
+import { previewAttributes } from '../gitattributes';
 import { refMatches } from '../branchPatterns';
 
 /** Réglages de la simulation (les tests mettent les latences à zéro). */
@@ -313,6 +315,22 @@ function applyIgnore(repo: DemoRepo, target: IgnoreTarget) {
   repo.work = repo.work.filter((f) => f.status !== 'untracked' || !ignored(f.path));
   changed(repo);
 }
+
+/* ── Attributs (démo) ────────────────────────────────────────────────────── */
+
+const attributeFiles = new Map<string, Record<AttributesTarget, string>>();
+const attributeFilesOf = (repo: DemoRepo) => {
+  let files = attributeFiles.get(repo.path);
+  if (!files) {
+    files = {
+      gitattributes:
+        '# Fins de ligne normalisées (LF dans le dépôt)\n* text=auto\n*.sh text eol=lf\n\n# Binaires\n*.png binary\n*.ico binary\n\nsrc-tauri/icons/ binary\n',
+      info: '',
+    };
+    attributeFiles.set(repo.path, files);
+  }
+  return files;
+};
 
 /* ── Références ────────────────────────────────────────────────────────────── */
 
@@ -1900,6 +1918,32 @@ export const demoBackend: Backend = {
   async ignorePreview(path, rules) {
     await read();
     return previewIgnore(ignoreCandidates(repoAt(path)), rules);
+  },
+  async readAttributes(path, target) {
+    await read();
+    return attributeFilesOf(repoAt(path))[target];
+  },
+  async writeAttributes(path, target, content) {
+    await write();
+    const repo = repoAt(path);
+    attributeFilesOf(repo)[target] = content;
+    // Le fichier partagé apparaît dans les modifications ; le fichier local, non suivi, non.
+    if (target === 'gitattributes' && !repo.work.some((f) => f.path === '.gitattributes')) {
+      repo.work.push(workFile('gitattributes', '.gitattributes', 'modified', 1, 0, false));
+    }
+    changed(repo);
+  },
+  async attributesPreview(path, content, probe) {
+    await read();
+    const files = ignoreCandidates(repoAt(path))
+      .filter((c) => c.tracked)
+      .map((c) => c.path);
+    return previewAttributes(files, content, probe);
+  },
+  async renormalize() {
+    // Les fichiers du dépôt de démo sont déjà normalisés.
+    await write();
+    return 0;
   },
   async untrack(path, files) {
     await write();

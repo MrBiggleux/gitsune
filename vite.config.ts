@@ -44,7 +44,7 @@ export default defineConfig({
               name: 'app',
               test: (id: string) =>
                 /[\\/]src[\\/]/.test(id) &&
-                !/[\\/]src[\\/]lib[\\/](highlight[\\/]|backend[\\/](?!index\.ts)|types\.ts|issueMentions\.ts|branchPatterns\.ts|gitignore\.ts|aiAssistants\.ts|managedBlocks\.ts)/.test(
+                !/[\\/]src[\\/]lib[\\/](highlight[\\/]|backend[\\/](?!index\.ts)|types\.ts|issueMentions\.ts|branchPatterns\.ts|gitignore\.ts|gitattributes\.ts|aiAssistants\.ts|managedBlocks\.ts)/.test(
                   id,
                 ),
               minShareCount: 2,
