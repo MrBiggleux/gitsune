@@ -44,14 +44,17 @@ import { useWorkspaces, workspaceRepos } from '../store/workspaces';
 import { ALL_BRANCHES, scopeOf } from '../store/graphScope';
 import { requestTogglePanel } from '../store/layout';
 import { useIssues } from '../store/issues';
+import { useAccounts } from '../store/accounts';
 import { useRepos } from '../store/repos';
+import { notify } from '../store/toasts';
+import { AccountAvatar } from './dialogs/common';
 import { useSettings } from '../store/settings';
 import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { Kbd } from './ui';
 import { formatShortcut } from '../lib/shortcuts';
 
-type Section = 'actions' | 'branches' | 'tabs' | 'recent' | 'workspaces';
+type Section = 'actions' | 'branches' | 'tabs' | 'recent' | 'workspaces' | 'accounts';
 
 interface Command {
   id: string;
@@ -250,6 +253,11 @@ function useCommands(close: () => void): Command[] {
   const activePath = tabs.find((t) => t.id === activeId)?.path ?? null;
   const repo = useRepos((s) => (activePath ? s.repos[activePath] : undefined));
   const recent = useRecent((s) => s.repos);
+  const accounts = useAccounts((s) => s.accounts);
+  const accountsLoaded = useAccounts((s) => s.loaded);
+  useEffect(() => {
+    if (!accountsLoaded) void useAccounts.getState().load();
+  }, [accountsLoaded]);
   const scans = useWorkspaces((s) => s.scans);
   const wsRepos = useMemo(() => workspaceRepos({ scans }), [scans]);
   const kind = useThemeKind();
@@ -441,6 +449,21 @@ function useCommands(close: () => void): Command[] {
       icon: <UserRound size={15} />,
       run: act(() => ui.open({ kind: 'accounts' })),
     });
+    if (accounts.length)
+      add({
+        id: 'accounts-refresh',
+        label: label('dialogs.palette.refreshAccounts'),
+        icon: <RefreshCw size={15} />,
+        run: act(() => {
+          void (async () => {
+            const { accounts: all, refreshInfo } = useAccounts.getState();
+            const results = await Promise.all(all.map((a) => refreshInfo(a.id).catch(() => null)));
+            const failed = results.filter((r) => !r?.ok).length;
+            if (failed) notify.error(t('dialogs.accounts.refreshSomeFailed', { count: failed }));
+            else notify.success(t('dialogs.accounts.refreshedAll'));
+          })();
+        }),
+      });
     add({
       id: 'settings',
       label: label('dialogs.palette.settings'),
@@ -531,6 +554,17 @@ function useCommands(close: () => void): Command[] {
         run: act(() => void openRepo(r.path)),
       });
     }
+    // Comptes : ouvre les Réglages sur le compte.
+    for (const a of accounts) {
+      list.push({
+        id: `account-${a.id}`,
+        section: 'accounts',
+        label: a.label || a.username,
+        hint: `${a.username} · ${a.host}`,
+        icon: <AccountAvatar account={a} size={18} />,
+        run: act(() => useUi.getState().open({ kind: 'accounts', accountId: a.id })),
+      });
+    }
     return list;
-  }, [activePath, repo, recent, tabs, aliases, kind, close, t, language, wsRepos]);
+  }, [activePath, repo, recent, tabs, aliases, accounts, kind, close, t, language, wsRepos]);
 }
