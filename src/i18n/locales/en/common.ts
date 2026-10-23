@@ -1,6 +1,18 @@
 import type { Messages } from '../../index';
 
 export const common: Messages['common'] = {
+  repoProblem: {
+    missing: 'Folder not found',
+    denied: 'Access denied',
+    'not-owner': 'Owned by another user',
+  },
+  repoProblemHint: {
+    missing: 'The folder was moved or deleted, or it is no longer a Git repository.',
+    denied:
+      'Your permissions do not allow reading this folder (for example another user’s working directory).',
+    'not-owner':
+      'For safety, Git refuses a repository owned by another account. Open it to trust it (safe.directory).',
+  },
   cancel: 'Cancel',
   maximize: 'Maximize',
   restoreSize: 'Restore size',

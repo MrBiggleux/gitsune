@@ -2664,6 +2664,8 @@ export const demoBackend: Backend = {
             path,
             name: path.split('/').filter(Boolean).pop() ?? path,
             exists: false,
+            // Démo : le répertoire d'un autre utilisateur (/home/<autre>/…) est illisible.
+            problem: /^\/home\/(?!demo\/)[^/]+\//.test(path) ? 'denied' : 'missing',
             branch: null,
             changes: 0,
             ahead: 0,
@@ -2678,6 +2680,7 @@ export const demoBackend: Backend = {
           path: repo.path,
           name: repo.name,
           exists: true,
+          problem: null,
           branch: i.head.branch,
           changes: i.changes,
           ahead: i.head.ahead,

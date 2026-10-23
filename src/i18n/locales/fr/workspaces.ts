@@ -31,5 +31,4 @@ export const workspaces = {
   openAll: 'Ouvrir les {count} dépôts dans un groupe d’onglets',
   expandAll: 'Tout déplier',
   collapseAll: 'Tout replier',
-  missing: 'Dossier introuvable',
 };

@@ -36,5 +36,4 @@ export const workspaces: Messages['workspaces'] = {
   openAll: 'Otvori {count} repozitorijuma u grupi kartica',
   expandAll: 'Raširi sve',
   collapseAll: 'Skupi sve',
-  missing: 'Folder nije pronađen',
 };

@@ -65,7 +65,6 @@ export const home = {
     toPush: { one: '{count} commit à pusher', other: '{count} commits à pusher' },
     toPull: { one: '{count} commit à puller', other: '{count} commits à puller' },
     openInTab: 'Ouvert dans un onglet',
-    missing: 'Dossier introuvable',
     noCommit: 'Aucun commit',
   },
 };

@@ -756,10 +756,18 @@ export interface SshKey {
 
 /* ── Accueil ───────────────────────────────────────────────────────────────── */
 
+/**
+ * Dépôt illisible : dossier disparu, droits insuffisants (répertoire d'un autre utilisateur…),
+ * ou autre propriétaire refusé par Git (on peut l'ouvrir pour lui faire confiance).
+ */
+export type RepoProblem = 'missing' | 'denied' | 'not-owner';
+
 export interface RepoSummary {
   path: string;
   name: string;
   exists: boolean;
+  /** Pourquoi le dépôt n'a pas pu être lu (`exists` faux). */
+  problem: RepoProblem | null;
   branch: string | null;
   changes: number;
   ahead: number;

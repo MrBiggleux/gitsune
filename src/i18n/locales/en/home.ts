@@ -66,7 +66,6 @@ export const home: Messages['home'] = {
     toPush: { one: '{count} commit to push', other: '{count} commits to push' },
     toPull: { one: '{count} commit to pull', other: '{count} commits to pull' },
     openInTab: 'Open in a tab',
-    missing: 'Folder not found',
     noCommit: 'No commits',
   },
 };

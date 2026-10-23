@@ -336,6 +336,7 @@ function RepoRow({
 }) {
   const t = useT();
   const opened = useTabs((s) => s.tabs.some((tab) => tab.path === repo.path));
+  const problem = summary?.problem ?? (summary?.exists === false ? 'missing' : null);
   return (
     <div
       className="ws-row ws-repo"
@@ -381,7 +382,11 @@ function RepoRow({
       {opened && <span className="ws-open-dot" />}
       <LabelChips path={repo.path} />
       <span className="grow" />
-      {summary?.exists === false && <span className="badge error">{t('workspaces.missing')}</span>}
+      {problem && (
+        <span className="badge error" title={t(`common.repoProblemHint.${problem}`)}>
+          {t(`common.repoProblem.${problem}`)}
+        </span>
+      )}
       {summary?.branch && <span className="ws-branch mono">{summary.branch}</span>}
       {!!summary?.changes && (
         <span className="badge warn" title={t('workspaces.changes', { count: summary.changes })}>

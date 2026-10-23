@@ -248,7 +248,10 @@ function RepoItem({
   const relative = useSettings((s) => s.relativeDates);
   const pinLabel = repo.pinned ? t('home.recent.unpin') : t('home.recent.pin');
   const { togglePin, remove } = useRecent.getState();
-  const missing = summary?.exists === false;
+  // Dépôt illisible : disparu ou accès refusé (ne s'ouvre pas), ou autre propriétaire (s'ouvre
+  // pour lui faire confiance).
+  const problem = summary?.problem ?? (summary?.exists === false ? 'missing' : null);
+  const missing = problem === 'missing' || problem === 'denied';
   const path = middleEllipsis(shortenPath(repo.path), view === 'grid' ? 44 : 60);
   const hue = hueOf(repo.name);
   // Nom choisi pour l'onglet (renommage), sinon celui du dépôt ; la teinte reste celle du dépôt.
@@ -274,7 +277,7 @@ function RepoItem({
     </button>
   );
 
-  const badges = summary && !missing && (
+  const badges = summary && !problem && (
     <span className="repo-badges">
       {summary.branch && (
         <span className="repo-branch" title={t('home.recent.branch', { name: summary.branch })}>
@@ -314,7 +317,7 @@ function RepoItem({
         title={repo.path}
       >
         <span className="repo-icon small" style={{ '--hue': hue } as React.CSSProperties}>
-          {missing ? <FolderX size={13} /> : name.charAt(0).toUpperCase()}
+          {problem ? <FolderX size={13} /> : name.charAt(0).toUpperCase()}
         </span>
         <span className={`repo-row-name ellipsis${alias ? ' renamed' : ''}`}>
           {name}
@@ -322,7 +325,13 @@ function RepoItem({
         </span>
         <LabelChips path={repo.path} />
         <span className="repo-row-path ellipsis faint">
-          {missing ? t('home.recent.missing') : path}
+          {problem ? (
+            <span title={t(`common.repoProblemHint.${problem}`)}>
+              {t(`common.repoProblem.${problem}`)}
+            </span>
+          ) : (
+            path
+          )}
         </span>
         {badges}
         <span className="repo-row-time faint">
@@ -344,7 +353,7 @@ function RepoItem({
     >
       <div className="repo-card-head">
         <span className="repo-icon" style={{ '--hue': hue } as React.CSSProperties}>
-          {missing ? <FolderX size={16} /> : name.charAt(0).toUpperCase()}
+          {problem ? <FolderX size={16} /> : name.charAt(0).toUpperCase()}
         </span>
         <div className="grow">
           <div className={`repo-card-name ellipsis${alias ? ' renamed' : ''}`}>
@@ -359,9 +368,9 @@ function RepoItem({
       </div>
       <LabelChips path={repo.path} className="repo-card-labels" />
 
-      {missing ? (
-        <div className="repo-missing">
-          <span>{t('home.recent.missing')}</span>
+      {problem ? (
+        <div className="repo-missing" title={t(`common.repoProblemHint.${problem}`)}>
+          <span>{t(`common.repoProblem.${problem}`)}</span>
           <button
             type="button"
             className="btn small"

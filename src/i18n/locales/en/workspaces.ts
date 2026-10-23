@@ -32,5 +32,4 @@ export const workspaces: Messages['workspaces'] = {
   openAll: 'Open the {count} repositories in a tab group',
   expandAll: 'Expand all',
   collapseAll: 'Collapse all',
-  missing: 'Folder not found',
 };

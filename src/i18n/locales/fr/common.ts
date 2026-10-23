@@ -1,5 +1,17 @@
 /** Textes partagés par toute l'interface. */
 export const common = {
+  repoProblem: {
+    missing: 'Dossier introuvable',
+    denied: 'Accès refusé',
+    'not-owner': 'Appartient à un autre utilisateur',
+  },
+  repoProblemHint: {
+    missing: 'Le dossier a été déplacé ou supprimé, ou ce n’est plus un dépôt Git.',
+    denied:
+      'Vos droits ne permettent pas de lire ce dossier (par exemple le répertoire de travail d’un autre utilisateur).',
+    'not-owner':
+      'Git refuse par sécurité un dépôt appartenant à un autre compte. Ouvrez-le pour lui faire confiance (safe.directory).',
+  },
   cancel: 'Annuler',
   maximize: 'Agrandir',
   restoreSize: 'Taille normale',

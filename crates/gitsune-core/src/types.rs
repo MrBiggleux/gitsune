@@ -533,12 +533,25 @@ pub struct LastCommit {
     pub author: String,
 }
 
+/// Dépôt illisible : dossier disparu, droits insuffisants (répertoire d'un autre utilisateur
+/// sur un serveur partagé…), ou dossier d'un autre propriétaire refusé par Git
+/// (`safe.directory`, il peut alors être déclaré de confiance).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum RepoProblem {
+    Missing,
+    Denied,
+    NotOwner,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoSummary {
     pub path: String,
     pub name: String,
     pub exists: bool,
+    /// Pourquoi le dépôt n'a pas pu être lu (`exists` faux) ; `None` s'il l'a été.
+    pub problem: Option<RepoProblem>,
     pub branch: Option<String>,
     pub changes: usize,
     pub ahead: usize,
