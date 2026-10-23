@@ -990,7 +990,11 @@
 .details-head {
   padding: 14px 16px 12px;
   border-bottom: 1px solid var(--border);
-  flex: none;
+  /* Hauteur maximale réglée au séparateur (style en ligne), défilement au-delà ; réduite si
+     la place manque, la liste des fichiers gardant sa hauteur minimale. */
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 .details-sha {
   display: flex;
@@ -1015,8 +1019,6 @@
 /* Corps du message, rendu en Markdown (listes, code, liens…), retours à la ligne gardés. */
 .details-body.markdown {
   margin: 0 0 10px;
-  max-height: 180px;
-  overflow: auto;
   font: 12.5px/1.5 var(--font-ui);
   color: var(--text-muted);
   user-select: text;
@@ -1071,7 +1073,7 @@
 }
 .details-files {
   flex: 1;
-  min-height: 0;
+  min-height: 72px;
   overflow-y: auto;
   padding-bottom: 8px;
 }

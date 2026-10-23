@@ -14,13 +14,16 @@ import { absoluteTime, formatTime, shortId } from '../../lib/format';
 import { openLink } from '../../lib/openLink';
 import { backend } from '../../lib/backend';
 import type { CommitDetail, FileChange } from '../../lib/types';
+import { useHeight } from '../../hooks/useHeight';
 import { useAvatars } from '../../store/avatars';
+import { useLayout } from '../../store/layout';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { Avatar, Empty, Spinner } from '../ui';
 import { LinkedText, useLinkRules } from '../LinkedText';
 import { Markdown } from '../Markdown';
+import { Splitter } from '../Splitter';
 import { openMenu } from '../Menu';
 import { FileList, FileViewToggle } from './FileList';
 import { CommitMentions } from './IssueMentions';
@@ -51,8 +54,16 @@ export function DetailsPanel({ path }: { path: string }) {
   return <CommitDetails path={path} detail={repo.detail} />;
 }
 
+/** Hauteur gardée pour la liste des fichiers (en-tête et quelques lignes). */
+const FILES_MIN = 120;
+
 function CommitDetails({ path, detail }: { path: string; detail: CommitDetail }) {
   const t = useT();
+  // Haut des détails : hauteur maximale choisie au séparateur (défilement au-delà) ; un
+  // message court ne réserve pas de place vide.
+  const headMax = useLayout((s) => s.sizes.detailsHead);
+  const [panelRef, panelShown] = useHeight<HTMLDivElement>();
+  const [headRef, headShown] = useHeight<HTMLDivElement>();
   const relative = useSettings((s) => s.relativeDates);
   const lineCounts = useSettings((s) => s.lineCounts);
   const view = useRepo(path)?.view;
@@ -100,11 +111,12 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
     <motion.div
       key={detail.id}
       className="details"
+      ref={panelRef}
       initial={{ opacity: 0, x: 8 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.16 }}
     >
-      <div className="details-head">
+      <div className="details-head" ref={headRef} style={{ maxHeight: headMax }}>
         <div className="details-sha">
           <span className="mono">{shortId(detail.id)}</span>
           <button
@@ -170,6 +182,13 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
         </div>
         <CommitMentions path={path} mentions={refs.mentions} links={refs.links} hosted={hosted} />
       </div>
+      <Splitter
+        panel="detailsHead"
+        edge="end"
+        orientation="horizontal"
+        current={headShown || undefined}
+        max={panelShown ? Math.max(panelShown - FILES_MIN, 80) : undefined}
+      />
       <div className="details-files-head">
         <span>{t('common.changedFiles', { count: detail.files.length })}</span>
         <span className="grow" />
