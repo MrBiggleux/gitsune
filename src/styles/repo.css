@@ -1823,7 +1823,7 @@
 .file-row .tree-chevron.open {
   transform: rotate(90deg);
 }
-.file-row .tree-folder {
+.tree-folder {
   flex: none;
   color: var(--text-faint);
 }
@@ -1855,7 +1855,7 @@
 .file-icon.purple {
   color: var(--ft-purple);
 }
-.file-row .tree-folder.colored {
+.tree-folder.colored {
   color: var(--ft-yellow);
   opacity: 0.85;
 }

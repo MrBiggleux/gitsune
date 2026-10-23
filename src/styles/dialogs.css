@@ -1905,18 +1905,15 @@
   padding: 0 10px;
   font-size: 12px;
 }
-.ignore-entry > :not(.ignore-entry-path) {
+.ignore-entry > :not(.file-path) {
   flex: none;
 }
 .ignore-entry:hover {
   background: var(--bg-hover);
 }
-.ignore-entry-path {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Chemin (PathLabel) : nom puis dossier parent atténué, comme les listes de fichiers. */
+.ignore-entry .file-dir {
+  font-size: 11px;
 }
 .ignore-untrack {
   margin-top: 10px;

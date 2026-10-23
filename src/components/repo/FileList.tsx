@@ -76,6 +76,36 @@ export function FileIcon({ path, size = 14 }: { path: string; size?: number }) {
 }
 
 /**
+ * Chemin d'un fichier ou d'un dossier (`dossier/` : finit par `/`) dans les aperçus des
+ * paramètres (.gitignore, attributs, LFS) : même rendu que les listes de fichiers d'un
+ * commit (icône selon le type ou dossier coloré, nom puis dossier parent atténué).
+ */
+export function PathLabel({ path }: { path: string }) {
+  const icons = useSettings((s) => s.fileIcons);
+  const isDir = path.endsWith('/');
+  const clean = path.replace(/\/+$/, '');
+  const { dir, file } = splitPath(clean);
+  return (
+    <>
+      {isDir ? (
+        <Folder size={14} className={`tree-folder${icons ? ' colored' : ''}`} />
+      ) : icons ? (
+        <FileIcon path={clean} />
+      ) : (
+        <File size={14} className="file-icon" aria-hidden />
+      )}
+      <span className="file-path">
+        <span className="file-name">
+          {file}
+          {isDir && '/'}
+        </span>
+        {dir && <span className="file-dir">{dir.replace(/\/$/, '')}</span>}
+      </span>
+    </>
+  );
+}
+
+/**
  * Bascules des listes de fichiers : icônes des fichiers, puis liste / arborescence
  * (réglages communs à toutes les listes).
  */

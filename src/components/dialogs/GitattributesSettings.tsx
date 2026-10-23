@@ -25,7 +25,7 @@ import { useRepos } from '../../store/repos';
 import { attempt, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { openMenuBelow } from '../Menu';
-import { FileIcon } from '../repo/FileList';
+import { PathLabel } from '../repo/FileList';
 import { Segmented, Spinner } from '../ui';
 import { RulesEditor } from './GitignoreSettings';
 
@@ -365,8 +365,7 @@ const RuleRow = memo(function RuleRow({
         <div className="attr-samples">
           {match.samples.map((file) => (
             <div key={file} className="ignore-entry" title={file}>
-              <FileIcon path={file} />
-              <span className="ignore-entry-path mono">{file}</span>
+              <PathLabel path={file} />
             </div>
           ))}
           {match.files > match.samples.length && (

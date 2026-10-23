@@ -17,7 +17,7 @@ import { formatBytes } from '../../lib/format';
 import type { LfsStatus } from '../../lib/types';
 import { useRepos } from '../../store/repos';
 import { attempt, notify, withProgress } from '../../store/toasts';
-import { FileIcon } from '../repo/FileList';
+import { PathLabel } from '../repo/FileList';
 import { Setting, Spinner } from '../ui';
 
 const SUGGESTIONS = ['*.psd', '*.png', '*.jpg', '*.zip', '*.mp4', '*.pdf', '*.dll', '*.bin'];
@@ -325,8 +325,7 @@ function Samples({ files, total }: { files: string[]; total: number }) {
     <div className="lfs-samples">
       {files.map((file) => (
         <div key={file} className="ignore-entry" title={file}>
-          <FileIcon path={file} />
-          <span className="ignore-entry-path mono">{file}</span>
+          <PathLabel path={file} />
         </div>
       ))}
       {total > files.length && (

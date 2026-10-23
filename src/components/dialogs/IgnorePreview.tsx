@@ -1,9 +1,8 @@
-import { Folder } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import type { IgnorePreview } from '../../lib/types';
-import { FileIcon } from '../repo/FileList';
+import { PathLabel } from '../repo/FileList';
 import { Spinner } from '../ui';
 
 /** Au-delà, la liste s'arrête (les compteurs restent exacts). */
@@ -80,12 +79,7 @@ export function IgnorePreviewList({
           <>
             {preview.entries.slice(0, SHOWN).map((entry) => (
               <div key={entry.path} className="ignore-entry" title={entry.path}>
-                {entry.isDir ? (
-                  <Folder size={14} className="tree-folder" />
-                ) : (
-                  <FileIcon path={entry.path} />
-                )}
-                <span className="ignore-entry-path mono">{entry.path}</span>
+                <PathLabel path={entry.path} />
                 {entry.isDir && entry.files > 1 && (
                   <span className="faint">
                     {t('gitignore.preview.files', { count: entry.files })}
