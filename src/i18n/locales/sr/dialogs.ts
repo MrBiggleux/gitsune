@@ -134,6 +134,12 @@ export const dialogs: Messages['dialogs'] = {
     urlHelp:
       'HTTPS (https://host/vlasnik/repozitorijum.git) ili SSH (git@host:vlasnik/repozitorijum.git). Nalog koji odgovara hostu koristi se automatski.',
     urlPlaceholder: 'https://github.com/vlasnik/repozitorijum.git',
+    fromClipboard: 'Preuzeto iz privremene memorije',
+    fromLink: 'Otvoreno iz linka',
+    branch: 'Grana',
+    branchPlaceholder: 'Podrazumevana',
+    linkUnknown: 'Link za clone nije prepoznat',
+    linkHandlersFailed: 'Povezivanje linkova za clone nije uspelo',
     parent: 'Roditeljska fascikla',
     parentPick: 'Fascikla za clone',
     folderName: 'Ime fascikle',
@@ -314,6 +320,12 @@ export const dialogs: Messages['dialogs'] = {
     cloneDir: 'Podrazumevana fascikla za clone',
     cloneDirDesc: 'Prazno: ~/source ili ~/Projects ako postoji, inače lična fascikla.',
     cloneDirAuto: 'Automatski',
+    cloneFromClipboard: 'URL iz privremene memorije',
+    cloneFromClipboardDesc:
+      'Pri otvaranju dijaloga za clone, kopirani URL repozitorijuma (link, stranica repozitorijuma, komanda git clone) preuzima se automatski.',
+    linkHandlers: 'Otvaraj linkove za clone',
+    linkHandlersDesc:
+      'Dugmad „Otvori sa…“ hostova i git: linkovi: x-github-client: (GitHub Desktop), git-client: (Azure DevOps), x-git:, git:. Na macOS-u se povezivanje vrši pri instalaciji.',
     myEmails: 'Moje adrese',
     myEmailsDesc:
       'Komitovi potpisani ovim adresama računaju se kao tvoji u aktivnosti na početnoj strani (ako je lista prazna, računaju se svi komitovi).',

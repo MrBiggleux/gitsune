@@ -101,6 +101,15 @@ export interface Backend {
   openUrl(url: string): Promise<void>;
   /** Dossier où cloner par défaut (~/source ou ~/Projects s'il existe, sinon ~). */
   defaultCloneDir(): Promise<string>;
+  /* Liens de clonage (x-github-client:, git-client:, git:…) et presse-papier */
+  /** Liens reçus depuis le dernier appel (au lancement ou pendant l'exécution). */
+  takeLinks(): Promise<string[]>;
+  /** Prévient qu'un lien est arrivé (le prendre avec `takeLinks`). */
+  onLinks(listener: () => void): () => void;
+  /** Associe (ou dissocie) les protocoles de clonage à Gitsune (Windows, Linux). */
+  setLinkHandlers(enabled: boolean): Promise<void>;
+  /** Texte du presse-papier, ou `null`. */
+  readClipboard(): Promise<string | null>;
   /** Écrit une entrée dans le journal de l'application (nettoyée, débit limité). */
   logFrontend(level: LogLevel, message: string): Promise<void>;
   /** Dossier des fichiers du journal (`null` : mode démo). */

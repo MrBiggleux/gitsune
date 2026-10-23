@@ -92,6 +92,13 @@ export const tauriBackend: Backend = {
   openPath: (path) => openPath(path),
   openUrl: (url) => openUrl(url),
   defaultCloneDir: () => call<string>('default_clone_dir')(),
+  takeLinks: () => call<string[]>('take_links')(),
+  onLinks(listener) {
+    const unlisten = listen('gitsune://links', () => listener());
+    return () => void unlisten.then((f) => f());
+  },
+  setLinkHandlers: (enabled) => call<void>('set_link_handlers')({ enabled }),
+  readClipboard: () => call<string | null>('read_clipboard')(),
   logFrontend: (level, message) => invoke<void>('log_frontend', { level, message }),
   logDir: () => call<string | null>('log_dir')(),
 

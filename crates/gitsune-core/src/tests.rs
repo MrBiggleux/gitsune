@@ -592,6 +592,7 @@ fn clonage_poussee_recuperation_tirage() {
             name: Some("b".into()),
             account_id: None,
             submodules: false,
+            branch: None,
         },
         &NoCredentials,
         &record,
@@ -610,11 +611,35 @@ fn clonage_poussee_recuperation_tirage() {
             name: Some("b".into()),
             account_id: None,
             submodules: false,
+            branch: None,
         },
         &NoCredentials,
         &progress,
     )
     .is_err());
+
+    // Branche demandée (lien « Ouvrir avec… ») : extraite ; absente : erreur, dossier retiré.
+    let with_branch = |branch: &str, name: &str| {
+        remote::clone(
+            &CloneOptions {
+                url: url.clone(),
+                parent: parent.path().to_string_lossy().into_owned(),
+                name: Some(name.into()),
+                account_id: None,
+                submodules: false,
+                branch: Some(branch.into()),
+            },
+            &NoCredentials,
+            &progress,
+        )
+    };
+    let main = with_branch("main", "c").unwrap();
+    assert_eq!(
+        repo::info(&main).unwrap().head.branch.as_deref(),
+        Some("main")
+    );
+    assert!(with_branch("absente", "d").is_err());
+    assert!(!parent.path().join("d").exists());
 
     // Nouveau commit poussé depuis A, récupéré puis tiré dans B.
     let c2 = a.commit("a.txt", "a2\n", "second");
@@ -2290,6 +2315,7 @@ fn tirage_avec_hook_bash_et_entree_fermee() {
             name: Some("b".into()),
             account_id: None,
             submodules: false,
+            branch: None,
         },
         &NoCredentials,
         &progress,
@@ -2692,6 +2718,7 @@ fn pull_en_avance_rapide_seulement() {
             name: Some("b".into()),
             account_id: None,
             submodules: false,
+            branch: None,
         },
         &NoCredentials,
         &progress,

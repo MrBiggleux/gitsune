@@ -364,6 +364,9 @@ pub struct CloneOptions {
     /// Initialiser et récupérer aussi les sous-modules (récursivement).
     #[serde(default)]
     pub submodules: bool,
+    /// Branche à extraire après le clonage (défaut : celle du remote).
+    #[serde(default)]
+    pub branch: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

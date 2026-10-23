@@ -317,6 +317,10 @@ function applyIgnore(repo: DemoRepo, target: IgnoreTarget) {
   changed(repo);
 }
 
+/* ── Liens de clonage (démo) ─────────────────────────────────────────────── */
+
+const demoLinks: string[] = [];
+
 /* ── Git LFS (démo) ──────────────────────────────────────────────────────── */
 
 const lfsStates = new Map<
@@ -1028,6 +1032,26 @@ export const demoBackend: Backend = {
   },
   async openUrl(url) {
     window.open(url, '_blank', 'noopener');
+  },
+  async takeLinks() {
+    return demoLinks.splice(0);
+  },
+  onLinks(listener) {
+    // Démo : un lien s'envoie par `window.dispatchEvent(new CustomEvent('gitsune:link', …))`.
+    const onLink = (e: Event) => {
+      demoLinks.push(String((e as CustomEvent).detail));
+      listener();
+    };
+    window.addEventListener('gitsune:link', onLink);
+    return () => window.removeEventListener('gitsune:link', onLink);
+  },
+  async setLinkHandlers() {},
+  async readClipboard() {
+    try {
+      return await navigator.clipboard.readText();
+    } catch {
+      return null;
+    }
   },
   async defaultCloneDir() {
     return DEMO_ROOT;

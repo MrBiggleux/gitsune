@@ -42,5 +42,20 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "gitsune",
+          "x-github-client",
+          "github-windows",
+          "github-mac",
+          "git-client",
+          "x-git",
+          "git"
+        ]
+      }
+    }
   }
 }

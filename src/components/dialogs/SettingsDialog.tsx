@@ -536,6 +536,26 @@ function GitSettings() {
           placeholder={t('dialogs.settings.cloneDirAuto')}
         />
       </div>
+      <Setting
+        title={t('dialogs.settings.cloneFromClipboard')}
+        desc={t('dialogs.settings.cloneFromClipboardDesc')}
+      >
+        <Switch
+          label={t('dialogs.settings.cloneFromClipboard')}
+          on={s.cloneFromClipboard}
+          onChange={(cloneFromClipboard) => s.set({ cloneFromClipboard })}
+        />
+      </Setting>
+      <Setting
+        title={t('dialogs.settings.linkHandlers')}
+        desc={t('dialogs.settings.linkHandlersDesc')}
+      >
+        <Switch
+          label={t('dialogs.settings.linkHandlers')}
+          on={s.linkHandlers}
+          onChange={(linkHandlers) => s.set({ linkHandlers })}
+        />
+      </Setting>
       <h3>{t('workspaces.title')}</h3>
       <WorkspaceSettings />
     </div>

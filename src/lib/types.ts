@@ -285,6 +285,8 @@ export interface CloneOptions {
   accountId?: string;
   /** Initialiser et récupérer aussi les sous-modules (récursivement). */
   submodules?: boolean;
+  /** Branche à extraire après le clonage (défaut : celle du remote). */
+  branch?: string;
 }
 
 /** État d'un sous-module dans la copie de travail. */

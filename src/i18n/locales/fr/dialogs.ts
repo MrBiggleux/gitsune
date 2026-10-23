@@ -133,6 +133,12 @@ export const dialogs = {
     urlHelp:
       'HTTPS (https://hôte/propriétaire/dépôt.git) ou SSH (git@hôte:propriétaire/dépôt.git). Le compte correspondant à l’hôte est utilisé automatiquement.',
     urlPlaceholder: 'https://github.com/propriétaire/dépôt.git',
+    fromClipboard: 'Repris du presse-papier',
+    fromLink: 'Ouvert depuis un lien',
+    branch: 'Branche',
+    branchPlaceholder: 'Par défaut',
+    linkUnknown: 'Lien de clonage non reconnu',
+    linkHandlersFailed: 'Association des liens de clonage impossible',
     parent: 'Dossier parent',
     parentPick: 'Dossier du clone',
     folderName: 'Nom du dossier',
@@ -315,6 +321,12 @@ export const dialogs = {
     cloneDir: 'Dossier de clone par défaut',
     cloneDirDesc: 'Vide : ~/source ou ~/Projects s’il existe, sinon le dossier personnel.',
     cloneDirAuto: 'Automatique',
+    cloneFromClipboard: 'URL du presse-papier',
+    cloneFromClipboardDesc:
+      'À l’ouverture du dialogue de clone, une URL de dépôt copiée (lien, page du dépôt, commande git clone) est reprise automatiquement.',
+    linkHandlers: 'Ouvrir les liens de clonage',
+    linkHandlersDesc:
+      'Boutons « Ouvrir avec… » des hébergeurs et liens git: : x-github-client: (GitHub Desktop), git-client: (Azure DevOps), x-git:, git:. Sur macOS, l’association est faite à l’installation.',
     myEmails: 'Mes adresses',
     myEmailsDesc:
       'Les commits signés avec ces adresses comptent comme les vôtres dans l’activité de l’accueil (tous les commits sont comptés si la liste est vide).',

@@ -925,6 +925,7 @@ impl SourcesStore {
                 name: Some(source.id.clone()),
                 account_id: None,
                 submodules: false,
+                branch: None,
             },
             creds,
             &progress,

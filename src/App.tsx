@@ -8,6 +8,7 @@ import { Home } from './components/home/Home';
 import { RepoView } from './components/repo/RepoView';
 import { TabStrip } from './components/TabStrip';
 import { Toasts } from './components/Toasts';
+import { useCloneLinks } from './hooks/useCloneLinks';
 import { useShortcuts } from './hooks/useShortcuts';
 import { useAnimations, useTheme } from './hooks/useTheme';
 import { backend } from './lib/backend';
@@ -23,6 +24,8 @@ import { useWorkspaces } from './store/workspaces';
 export function App() {
   useTheme();
   useShortcuts();
+  // Liens « Ouvrir avec… » des hébergeurs : dialogue de clone prérempli.
+  useCloneLinks();
   // Sources partagées : vérifiées peu après le démarrage, puis régulièrement.
   useSourcesSchedule();
   // … et les dépôts qui en utilisent des éléments, réévalués à chaque mise à jour.

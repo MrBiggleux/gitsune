@@ -133,6 +133,12 @@ export const dialogs: Messages['dialogs'] = {
     urlHelp:
       'HTTPS (https://host/owner/repo.git) or SSH (git@host:owner/repo.git). The account matching the host is used automatically.',
     urlPlaceholder: 'https://github.com/owner/repo.git',
+    fromClipboard: 'Taken from the clipboard',
+    fromLink: 'Opened from a link',
+    branch: 'Branch',
+    branchPlaceholder: 'Default',
+    linkUnknown: 'Unrecognized clone link',
+    linkHandlersFailed: 'Could not associate clone links',
     parent: 'Parent folder',
     parentPick: 'Folder to clone into',
     folderName: 'Folder name',
@@ -311,6 +317,12 @@ export const dialogs: Messages['dialogs'] = {
     cloneDir: 'Default clone folder',
     cloneDirDesc: 'Empty: ~/source or ~/Projects if it exists, otherwise your home folder.',
     cloneDirAuto: 'Automatic',
+    cloneFromClipboard: 'Clipboard URL',
+    cloneFromClipboardDesc:
+      'When the clone dialog opens, a copied repository URL (link, repository page, git clone command) is picked up automatically.',
+    linkHandlers: 'Open clone links',
+    linkHandlersDesc:
+      'Hosts’ “Open with…” buttons and git: links: x-github-client: (GitHub Desktop), git-client: (Azure DevOps), x-git:, git:. On macOS, the association is made at install time.',
     myEmails: 'My addresses',
     myEmailsDesc:
       'Commits signed with these addresses count as yours in the home activity (all commits count if the list is empty).',

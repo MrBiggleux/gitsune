@@ -7,6 +7,7 @@ mod applog;
 mod commands;
 mod credentials;
 mod global_hooks;
+mod links;
 mod providers;
 mod secrets;
 mod watch;
@@ -26,11 +27,29 @@ use watch::Watchers;
 pub fn run() {
     applog::install_panic_hook();
     tauri::Builder::default()
+        // En premier : un second lancement (lien ouvert alors que Gitsune tourne) est
+        // renvoyé à cette instance, qui reçoit le lien par le plugin deep-link.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            links::show_main(app);
+        }))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(applog::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             log::info!("Gitsune {} démarré", app.package_info().version);
+            // Liens de clonage : celui du lancement, puis ceux reçus ensuite.
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                app.manage(links::PendingLinks::default());
+                let handle = app.handle().clone();
+                app.deep_link().on_open_url(move |event| {
+                    links::push(&handle, event.urls().iter().map(|u| u.to_string()));
+                });
+                if let Ok(Some(urls)) = app.deep_link().get_current() {
+                    links::push(app.handle(), urls.iter().map(|u| u.to_string()));
+                }
+            }
             app.manage(applog::FrontLimiter::default());
             let config = app.path().app_config_dir()?;
             let accounts =
@@ -60,6 +79,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::default_clone_dir,
+            links::take_links,
+            links::set_link_handlers,
+            links::read_clipboard,
             commands::log_frontend,
             commands::log_dir,
             commands::open_repo,

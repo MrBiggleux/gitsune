@@ -19,7 +19,13 @@ export type RepoSettingsSection =
 
 /** Fenêtres de dialogue (une seule à la fois). */
 export type Dialog =
-  | { kind: 'clone'; url?: string }
+  | {
+      kind: 'clone';
+      url?: string;
+      branch?: string;
+      /** Ouvert par un lien d'application (navigateur) ou le presse-papier. */
+      origin?: 'link' | 'clipboard';
+    }
   | { kind: 'init' }
   | { kind: 'accounts'; accountId?: string; tab?: 'accounts' | 'ssh' }
   /** `section` : section ouverte d'emblée (« accounts » : compte `accountId`, onglet `tab`). */

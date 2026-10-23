@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CircleAlert,
+  ClipboardCheck,
+  GitBranch,
   Copy,
   Download,
   ExternalLink,
@@ -11,9 +13,10 @@ import {
   Search,
   UserPlus,
 } from 'lucide-react';
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
+import { cloneFromText } from '../../lib/cloneLinks';
 import { openLink } from '../../lib/openLink';
 import { hueOf, relativeTime } from '../../lib/format';
 import { openRepo } from '../../lib/open';
@@ -66,6 +69,12 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
   const [selected, setSelected] = useState<RemoteRepo | null>(null);
   const [protocol, setProtocol] = useState<Protocol>('https');
   const [url, setUrl] = useState(dialog.url ?? '');
+  const [branch, setBranch] = useState(dialog.branch ?? '');
+  // Origine de l'URL préremplie (lien d'application ou presse-papier), pour le signaler.
+  const [origin, setOrigin] = useState(dialog.origin);
+  const fromClipboard = useSettings((s) => s.cloneFromClipboard);
+  // Saisie commencée avant la lecture du presse-papier : elle n'est pas remplacée.
+  const typed = useRef(false);
   const [parent, setParent] = useState(cloneDir);
   const [name, setName] = useState<string | null>(null);
   const [withSubmodules, setWithSubmodules] = useState(true);
@@ -75,6 +84,25 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
   useEffect(() => {
     if (!loaded) void load();
   }, [loaded, load]);
+
+  // Comme TortoiseGit : une URL de dépôt dans le presse-papier préremplit le dialogue
+  // (sauf si un lien en fournit déjà une). Lu une fois, à l'ouverture.
+  useEffect(() => {
+    if (dialog.url || !fromClipboard) return;
+    let alive = true;
+    void backend.readClipboard().then((text) => {
+      const link = text ? cloneFromText(text) : null;
+      // L'utilisateur a déjà commencé à saisir : on ne remplace rien.
+      if (!alive || !link || typed.current) return;
+      setSource('url');
+      setUrl(link.url);
+      setBranch(link.branch ?? '');
+      setOrigin('clipboard');
+    });
+    return () => {
+      alive = false;
+    };
+  }, [dialog.url, fromClipboard]);
 
   // Premier compte par défaut (et onglet URL s'il n'y en a aucun).
   const firstAccount = accounts[0]?.id ?? null;
@@ -167,6 +195,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
             name: dirName,
             accountId: effectiveSource === 'repos' ? (effectiveAccount ?? undefined) : undefined,
             submodules: withSubmodules,
+            branch: effectiveSource === 'url' ? branch.trim() || undefined : undefined,
           },
           opId,
         ),
@@ -372,22 +401,50 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
           </div>
         )
       ) : (
-        <Field label={t('dialogs.clone.urlLabel')} help={t('dialogs.clone.urlHelp')}>
-          <div className="input-icon">
-            <Link2 size={15} />
-            <input
-              autoFocus
-              className="input mono"
-              value={url}
-              onChange={(e) => {
-                setUrl(e.target.value);
-                setName(null);
-              }}
-              spellCheck={false}
-              placeholder={t('dialogs.clone.urlPlaceholder')}
-            />
-          </div>
-        </Field>
+        <div className="clone-url">
+          <Field
+            label={t('dialogs.clone.urlLabel')}
+            help={
+              origin ? (
+                <span className="clone-origin">
+                  {origin === 'link' ? <ExternalLink size={12} /> : <ClipboardCheck size={12} />}
+                  {t(origin === 'link' ? 'dialogs.clone.fromLink' : 'dialogs.clone.fromClipboard')}
+                </span>
+              ) : (
+                t('dialogs.clone.urlHelp')
+              )
+            }
+          >
+            <div className="input-icon">
+              <Link2 size={15} />
+              <input
+                autoFocus
+                className="input mono"
+                value={url}
+                onChange={(e) => {
+                  typed.current = true;
+                  setUrl(e.target.value);
+                  setName(null);
+                  setOrigin(undefined);
+                }}
+                spellCheck={false}
+                placeholder={t('dialogs.clone.urlPlaceholder')}
+              />
+            </div>
+          </Field>
+          <Field label={t('dialogs.clone.branch')}>
+            <div className="input-icon">
+              <GitBranch size={15} />
+              <input
+                className="input mono"
+                value={branch}
+                onChange={(e) => setBranch(e.target.value)}
+                spellCheck={false}
+                placeholder={t('dialogs.clone.branchPlaceholder')}
+              />
+            </div>
+          </Field>
+        </div>
       )}
 
       <div className="clone-target">

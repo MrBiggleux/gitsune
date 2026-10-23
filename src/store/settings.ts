@@ -44,6 +44,10 @@ export interface SettingsState {
   relativeDates: boolean;
   /** Dossier de clonage par défaut (vide : celui proposé par le système). */
   cloneDir: string;
+  /** Dialogue de clonage prérempli avec l'URL de dépôt du presse-papier (comme TortoiseGit). */
+  cloneFromClipboard: boolean;
+  /** Liens de clonage (x-github-client:, git-client:, git:…) ouverts par Gitsune. */
+  linkHandlers: boolean;
   /** Adresses comptées comme « moi » dans les statistiques de l'accueil. */
   myEmails: string[];
   /** Diff : côte à côte ou unifié, lignes de contexte, fichier entier, espaces. */
@@ -102,6 +106,8 @@ export const useSettings = create<SettingsState>()(
       showStashesInGraph: true,
       relativeDates: true,
       cloneDir: '',
+      cloneFromClipboard: true,
+      linkHandlers: true,
       myEmails: [],
       diffMode: 'unified',
       diffContext: 3,

@@ -369,6 +369,7 @@ mod tests {
             name: Some(name.into()),
             account_id: None,
             submodules,
+            branch: None,
         };
         let bare = remote::clone(&options("sans", false), &NoCredentials, &progress).unwrap();
         assert_eq!(

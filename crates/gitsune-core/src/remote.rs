@@ -759,10 +759,17 @@ pub fn clone(
     co.progress(|_, current, total| {
         throttle.emit(ProgressPhase::Checkout, current, total, 0);
     });
-    let result = RepoBuilder::new()
-        .fetch_options(fo)
-        .with_checkout(co)
-        .clone(options.url.trim(), &dest);
+    let mut builder = RepoBuilder::new();
+    builder.fetch_options(fo).with_checkout(co);
+    if let Some(branch) = options
+        .branch
+        .as_deref()
+        .map(str::trim)
+        .filter(|b| !b.is_empty())
+    {
+        builder.branch(branch);
+    }
+    let result = builder.clone(options.url.trim(), &dest);
     match result {
         Ok(_) => {
             let dest = dest.to_string_lossy().into_owned();

@@ -63,6 +63,12 @@
   défaut, le Git installé sur le système. libgit2 n'exécutant pas les filtres externes, un
   fichier couvert par `filter=lfs` est indexé via `git lfs clean` (`lfs::stage_lfs`) : l'index
   reçoit le pointeur, avec les informations du fichier réel pour qu'il ne paraisse pas modifié.
+- **Liens de clonage** : protocoles `x-github-client:`, `github-windows:`, `github-mac:`,
+  `git-client:`, `x-git:`, `git:` et `gitsune:` déclarés pour l'application
+  (`tauri-plugin-deep-link`, instance unique) ; `src-tauri/src/links.rs` garde les liens reçus
+  jusqu'à ce que l'interface les prenne, `src/lib/cloneLinks.ts` les analyse (et le texte du
+  presse-papier à l'ouverture du dialogue de clone) en n'acceptant que https, http, ssh, git
+  et la forme `utilisateur@hôte:chemin`.
 - **Caches en mémoire** (`history.rs`, `repo_stats.rs`) : l'ordre topologique de l'historique
   (gardé tant que les références ne bougent pas : une page ne lit plus que ses commits), les
   écarts en avance / en retard par paire de commits, et les lignes comptées par commit pour les

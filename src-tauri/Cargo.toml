@@ -34,6 +34,12 @@ git2 = { version = "0.21", default-features = false }
 keyring = "3"
 tauri-plugin-log = "2"
 log = "0.4"
+# Liens de clonage (x-github-client:, git-client:, git:…) : protocoles déclarés pour
+# l'application, et instance unique pour qu'un lien ouvert arrive dans la fenêtre existante.
+tauri-plugin-deep-link = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+# Presse-papier (texte seul) : URL de clonage proposée à l'ouverture du dialogue.
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 
 # Trousseau du système : Gestionnaire d'identification (Windows), Trousseau (macOS),
 # Secret Service (Linux : GNOME Keyring, KWallet…), avec cache noyau.

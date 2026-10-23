@@ -344,6 +344,26 @@
   border-radius: 50%;
   background: var(--accent);
 }
+/* URL et branche (facultative) côte à côte ; origine de l'URL préremplie. */
+.clone-url {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0 12px;
+  align-items: start;
+}
+.clone-origin {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent-strong);
+  animation: clone-origin-in 0.25s ease-out;
+}
+@keyframes clone-origin-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
 .clone-target {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
