@@ -33,6 +33,7 @@ import {
 } from '../../store/repoSources';
 import { blockKeyOf, isBlockTarget } from '../../lib/repoSources';
 import { attempt } from '../../store/toasts';
+import { Select } from '../Select';
 import { TextDiff } from '../TextDiff';
 import { Segmented, Spinner } from '../ui';
 
@@ -453,21 +454,17 @@ export function DeployForm({
       <div className="repo-dep-body">
         <label className="field">
           <span className="field-label">{t('sources.repo.source')}</span>
-          <select
-            className="select"
+          <Select
             value={sourceId}
-            onChange={(e) => {
-              setSourceId(e.target.value);
+            onChange={(id) => {
+              setSourceId(id);
               setPicked(new Set());
             }}
-          >
-            {offers.map((o) => (
-              <option key={o.sourceId} value={o.sourceId}>
-                {o.sourceName}
-                {o.versionLabel ? ` · ${o.versionLabel}` : ''}
-              </option>
-            ))}
-          </select>
+            options={offers.map((o) => ({
+              value: o.sourceId,
+              label: o.sourceName + (o.versionLabel ? ` · ${o.versionLabel}` : ''),
+            }))}
+          />
         </label>
 
         {groups.map(({ kind, items }) => (
@@ -521,17 +518,14 @@ export function DeployForm({
             {kind === 'instruction' && (
               <label className="field repo-deploy-target">
                 <span className="field-label">{t('sources.repo.instructionTarget')}</span>
-                <select
-                  className="select"
+                <Select<RepoTarget>
                   value={instructionTarget}
-                  onChange={(e) => setInstructionTarget(e.target.value as RepoTarget)}
-                >
-                  {INSTRUCTION_TARGETS.map((target) => (
-                    <option key={target} value={target}>
-                      {t(`sources.repo.targets.${target}`)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setInstructionTarget}
+                  options={INSTRUCTION_TARGETS.map((target) => ({
+                    value: target,
+                    label: t(`sources.repo.targets.${target}`),
+                  }))}
+                />
                 <span className="faint">{t(`sources.repo.targetHints.${instructionTarget}`)}</span>
               </label>
             )}

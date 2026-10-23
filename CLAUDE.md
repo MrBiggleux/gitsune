@@ -22,6 +22,9 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
   jamais dans un fichier ni envoyés à l'interface.
 - Thèmes : palettes en variables CSS (`src/styles/themes.css`, liste dans `src/lib/themes.ts`) ;
   jamais de couleur en dur dans les composants. Couleurs des branches : `--lane-0` à `--lane-9`.
+- Listes déroulantes : toujours `Select` (choix dans une liste) ou `Combobox` (texte libre +
+  suggestions) de `src/components/Select.tsx`, jamais de `<select>` / `<datalist>` natifs
+  (liste dessinée par le système, hors thème ; interdits par ESLint).
 - Textes de l'interface, commentaires et docs en français. Quelques « astuce React : … » en
   commentaire sont bienvenus (l'auteur apprend React).
 - Titres de PR / commits en Conventional Commits.

@@ -12,6 +12,7 @@ import { useRepoSettings } from '../../store/repoSettings';
 import { useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { errorText, notify } from '../../store/toasts';
+import { Combobox } from '../Select';
 import { Segmented, Setting, Spinner, Switch } from '../ui';
 
 /* ── Outils communs ─────────────────────────────────────────────────────── */
@@ -49,12 +50,16 @@ function Loading() {
   );
 }
 
-/** Champ texte enregistré à la sortie du champ ou sur Entrée (pas à chaque frappe). */
+/**
+ * Champ texte enregistré à la sortie du champ ou sur Entrée (pas à chaque frappe). Avec
+ * `suggestions` : liste de suggestions thémée (Combobox), une suggestion choisie est
+ * enregistrée aussitôt.
+ */
 function CommitInput({
   value,
   onCommit,
   placeholder,
-  list,
+  suggestions,
   mono = true,
   type = 'text',
   width,
@@ -62,7 +67,7 @@ function CommitInput({
   value: string;
   onCommit: (value: string) => void;
   placeholder?: string;
-  list?: string;
+  suggestions?: readonly string[];
   mono?: boolean;
   type?: 'text' | 'number';
   width?: number;
@@ -74,7 +79,23 @@ function CommitInput({
     setSeen(value);
     setDraft(value);
   }
-  const commit = () => draft.trim() !== value && onCommit(draft.trim());
+  const commit = (text = draft) => text.trim() !== value && onCommit(text.trim());
+  if (suggestions) {
+    return (
+      <Combobox
+        className={mono ? 'mono' : undefined}
+        style={width ? { width } : undefined}
+        value={draft}
+        suggestions={suggestions}
+        placeholder={placeholder}
+        spellCheck={false}
+        onChange={setDraft}
+        onPick={commit}
+        onBlur={() => commit()}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+      />
+    );
+  }
   return (
     <input
       className={`input${mono ? ' mono' : ''}`}
@@ -82,11 +103,10 @@ function CommitInput({
       type={type}
       min={type === 'number' ? 20 : undefined}
       value={draft}
-      list={list}
       placeholder={placeholder}
       spellCheck={false}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
+      onBlur={() => commit()}
       onKeyDown={(e) => e.key === 'Enter' && commit()}
     />
   );
@@ -227,15 +247,10 @@ export function RepoBranchesSection({ path }: { path: string }) {
               ? t('repoSettings.branches.mainAuto', { branch: branchLabel(detected) })
               : t('repoSettings.branches.mainNone')
           }
-          list="repo-settings-branches"
+          suggestions={locals}
           width={240}
           onCommit={(v) => void update({ mainBranch: v || null })}
         />
-        <datalist id="repo-settings-branches">
-          {locals.map((b) => (
-            <option key={b} value={b} />
-          ))}
-        </datalist>
       </Setting>
 
       <h3>

@@ -7,6 +7,7 @@ import type { GlobalHooksInfo } from '../../lib/types';
 import { useHooks } from '../../store/hooks';
 import { useSources } from '../../store/sources';
 import { attempt } from '../../store/toasts';
+import { Select } from '../Select';
 import { Spinner, Switch } from '../ui';
 
 /**
@@ -158,18 +159,17 @@ function SourceHooksPicker({
       <label className="hooks-source-row">
         <FolderTree size={15} />
         <span className="grow">{t('sources.hooksFromSource')}</span>
-        <select
-          className="select"
+        <Select
           value={current ?? ''}
-          onChange={(e) => onChange(e.target.value || null)}
-        >
-          <option value="">{withHooks.length ? '—' : t('sources.hooksFromSourceNone')}</option>
-          {withHooks.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} ({s.content.hooks.join(', ')})
-            </option>
-          ))}
-        </select>
+          onChange={(id) => onChange(id || null)}
+          options={[
+            { value: '', label: withHooks.length ? '—' : t('sources.hooksFromSourceNone') },
+            ...withHooks.map((s) => ({
+              value: s.id,
+              label: `${s.name} (${s.content.hooks.join(', ')})`,
+            })),
+          ]}
+        />
       </label>
       <p className="faint">{t('sources.hooksFromSourceHint')}</p>
     </div>

@@ -25,6 +25,7 @@ import { useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
 import { LinkedText, useLinkRules } from '../LinkedText';
+import { Select } from '../Select';
 import { Empty, Segmented, Spinner } from '../ui';
 import { IssueDetailPanel } from './IssueDetail';
 import { ProjectsPane } from './ProjectBoard';
@@ -114,23 +115,18 @@ export function IssuesView({ path }: { path: string }) {
         )}
         <span className="grow" />
         {hosted && candidates.length > 1 && (
-          <select
-            className="select prs-account"
+          <Select
+            className="prs-account"
             value={accountId ?? candidates[0].id}
-            onChange={(e) => {
-              setRepoAccount(path, hosted.host, e.target.value);
+            onChange={(id) => {
+              setRepoAccount(path, hosted.host, id);
               // Autre compte : autres droits, autre « moi » ; tout est rechargé.
               useIssues.getState().forget(path);
               useIssues.getState().patch(path, { tab });
               void useIssues.getState().loadOpen(path);
             }}
-          >
-            {candidates.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.label} ({a.username})
-              </option>
-            ))}
-          </select>
+            options={candidates.map((a) => ({ value: a.id, label: `${a.label} (${a.username})` }))}
+          />
         )}
         <button
           type="button"

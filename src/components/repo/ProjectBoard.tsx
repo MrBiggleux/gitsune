@@ -11,7 +11,7 @@ import {
   Lock,
   Table2,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../../i18n';
 import { openLink } from '../../lib/openLink';
@@ -19,6 +19,7 @@ import { boardColumns, issueFeatures, optionColorVar, type BoardColumn } from '.
 import type { ProjectBoard, ProjectItem, ProjectOption, ProviderKind } from '../../lib/types';
 import { useIssues, useRepoIssues, type BoardMode } from '../../store/issues';
 import { openMenu } from '../Menu';
+import { Select, type SelectOption } from '../Select';
 import { Empty, Segmented, Spinner } from '../ui';
 import { AvatarStack, HostError, IssueStateIcon, LabelChip, WorkItemType } from './IssueParts';
 import { openOnLabel, useHosted } from './issueTools';
@@ -101,21 +102,20 @@ export function ProjectsPane({ path }: { path: string }) {
     <>
       <div className="issues-filters">
         <KanbanSquare size={15} className="faint" />
-        <select
-          className="select board-project"
+        <Select
+          className="board-project"
           aria-label={t('issues.board.project')}
           value={data.projectId ?? ''}
-          onChange={(e) => void store.openProject(path, e.target.value)}
-        >
-          {projects.items.map((p) => (
-            <option key={p.id} value={p.id}>
-              {/* Azure : un tableau par niveau de backlog de l'équipe. */}
-              {hosted?.provider === 'azure' ? `${p.owner} · ${p.title}` : p.title}
-              {p.linked && features.addToProject ? ` · ${t('issues.board.linked')}` : ''}
-              {p.closed ? ` · ${t('issues.board.closedProject')}` : ''}
-            </option>
-          ))}
-        </select>
+          onChange={(id) => void store.openProject(path, id)}
+          options={projects.items.map((p) => ({
+            value: p.id,
+            // Azure : un tableau par niveau de backlog de l'équipe.
+            label:
+              (hosted?.provider === 'azure' ? `${p.owner} · ${p.title}` : p.title) +
+              (p.linked && features.addToProject ? ` · ${t('issues.board.linked')}` : '') +
+              (p.closed ? ` · ${t('issues.board.closedProject')}` : ''),
+          }))}
+        />
         <Segmented<BoardMode>
           value={data.boardMode}
           onChange={(boardMode) => store.patch(path, { boardMode })}
@@ -503,6 +503,25 @@ function ProjectTable({ path, board }: { path: string; board: ProjectBoard }) {
   const hosted = useHosted(path);
   const openItem = useOpenItem(path);
   const field = board.statusField;
+  // Options du statut calculées une fois pour toute la table (pastille de la couleur de la
+  // colonne), avec et sans « Sans statut » : GitLab et Azure n'en ont pas, toute carte a
+  // une colonne.
+  const provider = hosted?.provider;
+  const statusOptions = useMemo(() => {
+    const dot = (color: string | null | undefined) => (
+      <span
+        className="board-dot"
+        style={{ '--column': optionColorVar(color) } as React.CSSProperties}
+      />
+    );
+    const columns: SelectOption<string>[] = (field?.options ?? []).map((o) => ({
+      value: o.id,
+      label: columnName(o, provider, t),
+      icon: dot(o.color),
+    }));
+    const none = { value: NO_STATUS, label: t('issues.board.noStatus'), icon: dot(null) };
+    return { columns, withNone: [none, ...columns] };
+  }, [field, provider, t]);
   return (
     <div className="board-table-scroll">
       <table className="board-table">
@@ -534,34 +553,18 @@ function ProjectTable({ path, board }: { path: string; board: ProjectBoard }) {
               </td>
               {field && (
                 <td>
-                  <span
-                    className="board-status-select"
-                    style={
-                      {
-                        '--column': optionColorVar(
-                          field.options.find((o) => o.id === item.status)?.color,
-                        ),
-                      } as React.CSSProperties
-                    }
-                  >
-                    <span className="board-dot" />
-                    <select
-                      className="select"
+                  <span className="board-status-select">
+                    <Select
                       value={item.status ?? NO_STATUS}
-                      onChange={(e) =>
-                        void useIssues.getState().moveItem(path, item.id, e.target.value || null)
+                      onChange={(status) =>
+                        void useIssues.getState().moveItem(path, item.id, status || null)
                       }
-                    >
-                      {/* GitLab et Azure : toute carte a une colonne. */}
-                      {(hosted?.provider === 'github' || !item.status) && (
-                        <option value={NO_STATUS}>{t('issues.board.noStatus')}</option>
-                      )}
-                      {field.options.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {columnName(o, hosted?.provider, t)}
-                        </option>
-                      ))}
-                    </select>
+                      options={
+                        provider === 'github' || !item.status
+                          ? statusOptions.withNone
+                          : statusOptions.columns
+                      }
+                    />
                   </span>
                 </td>
               )}

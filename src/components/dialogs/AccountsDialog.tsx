@@ -6,7 +6,6 @@ import {
   ExternalLink,
   KeyRound,
   Plus,
-  ChevronDown,
   ChevronRight,
   ShieldCheck,
   Star,
@@ -31,6 +30,7 @@ import { useIdentity } from '../../store/identity';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { openMenu, openMenuBelow } from '../Menu';
+import { Select } from '../Select';
 import { Avatar, Empty, Field, Setting, Spinner, Switch } from '../ui';
 import { AccountAvatar, ProviderMark } from './common';
 
@@ -645,22 +645,20 @@ function AccountForm({
                 />
               </Field>
               <Field label={t('dialogs.accounts.sshKey')} help={t('dialogs.accounts.sshKeyHelp')}>
-                <select
-                  className="select"
+                <Select
                   value={input.sshKeyPath ?? ''}
-                  onChange={(e) => set({ sshKeyPath: e.target.value || null })}
-                >
-                  <option value="">{t('dialogs.accounts.sshKeyAuto')}</option>
-                  {keys.map((k) => (
-                    <option key={k.path} value={k.path.replace(/\.pub$/, '')}>
-                      {k.path
+                  onChange={(path) => set({ sshKeyPath: path || null })}
+                  options={[
+                    { value: '', label: t('dialogs.accounts.sshKeyAuto') },
+                    ...keys.map((k) => ({
+                      value: k.path.replace(/\.pub$/, ''),
+                      label: `${k.path
                         .split(/[\\/]/)
                         .pop()
-                        ?.replace(/\.pub$/, '')}{' '}
-                      — {k.comment || k.kind}
-                    </option>
-                  ))}
-                </select>
+                        ?.replace(/\.pub$/, '')} — ${k.comment || k.kind}`,
+                    })),
+                  ]}
+                />
               </Field>
             </div>
           </motion.div>
@@ -698,24 +696,15 @@ function ProviderSelect({
   onChange: (provider: ProviderKind) => void;
 }) {
   return (
-    <button
-      type="button"
-      className="select provider-select"
-      onClick={(e) =>
-        openMenuBelow(
-          e.currentTarget,
-          (Object.keys(PROVIDERS) as ProviderKind[]).map((p) => ({
-            label: providerName(p),
-            icon: <ProviderMark provider={p} size={16} />,
-            onClick: () => onChange(p),
-          })),
-        )
-      }
-    >
-      <ProviderMark provider={value} size={18} />
-      <span className="grow">{providerName(value)}</span>
-      <ChevronDown size={14} className="provider-select-chevron" aria-hidden />
-    </button>
+    <Select<ProviderKind>
+      value={value}
+      onChange={onChange}
+      options={(Object.keys(PROVIDERS) as ProviderKind[]).map((p) => ({
+        value: p,
+        label: providerName(p),
+        icon: <ProviderMark provider={p} size={16} />,
+      }))}
+    />
   );
 }
 

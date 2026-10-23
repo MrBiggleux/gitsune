@@ -33,6 +33,7 @@ import { notify } from '../../store/toasts';
 import { useUi } from '../../store/ui';
 import { LinkedText, useLinkRules } from '../LinkedText';
 import { openMenu } from '../Menu';
+import { Select } from '../Select';
 import { Avatar, Empty, Segmented, Spinner } from '../ui';
 
 const REVIEW: Record<ReviewState, { key: MessageKey; tone: string }> = {
@@ -147,20 +148,15 @@ export function PullRequests({ path }: { path: string }) {
         )}
         <span className="grow" />
         {hosted && candidates.length > 1 && (
-          <select
-            className="select prs-account"
+          <Select
+            className="prs-account"
             value={accountId ?? candidates[0].id}
-            onChange={(e) => {
-              setRepoAccount(path, hosted.host, e.target.value);
-              void useRepos.getState().loadPullRequests(path, e.target.value, stateFilter);
+            onChange={(id) => {
+              setRepoAccount(path, hosted.host, id);
+              void useRepos.getState().loadPullRequests(path, id, stateFilter);
             }}
-          >
-            {candidates.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.label} ({a.username})
-              </option>
-            ))}
-          </select>
+            options={candidates.map((a) => ({ value: a.id, label: `${a.label} (${a.username})` }))}
+          />
         )}
         <Segmented<PrFilter>
           value={stateFilter}

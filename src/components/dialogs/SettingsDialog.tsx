@@ -42,6 +42,7 @@ import { repoName } from '../../store/recent';
 import { notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { Kbd, Modal, Segmented, Setting, Switch } from '../ui';
+import { Select } from '../Select';
 import type { DialogProps } from './Dialogs';
 import { LanguageSelect } from './LanguageSelect';
 import { FolderInput } from './SimpleDialogs';
@@ -328,15 +329,16 @@ function Appearance() {
         />
       </Setting>
       <Setting title={t('dialogs.settings.codeFont')} desc={t('dialogs.settings.codeFontDesc')}>
-        <select
-          className="select settings-select"
+        <Select<CodeFont>
+          className="settings-select"
           value={s.codeFont}
-          onChange={(e) => s.set({ codeFont: e.target.value as CodeFont })}
-        >
-          <option value="system">{t('dialogs.settings.codeFontSystem')}</option>
-          <option value="jetbrains">JetBrains Mono</option>
-          <option value="fira">Fira Code</option>
-        </select>
+          onChange={(codeFont) => s.set({ codeFont })}
+          options={[
+            { value: 'system', label: t('dialogs.settings.codeFontSystem') },
+            { value: 'jetbrains', label: 'JetBrains Mono' },
+            { value: 'fira', label: 'Fira Code' },
+          ]}
+        />
       </Setting>
       <Setting
         title={t('dialogs.settings.codeSize')}

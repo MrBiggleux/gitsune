@@ -1,4 +1,5 @@
 import { useT } from '../../i18n';
+import { Select } from '../Select';
 import {
   accountsForHost,
   resolveAccount,
@@ -32,26 +33,25 @@ export function AccountPicker({
         ? ''
         : t(`dialogs.remote.reason.${r}`);
   return (
-    <select
-      className="select"
+    <Select
       value={candidates.some((a) => a.id === value) ? value : ''}
       disabled={!candidates.length}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      <option value="">
-        {!target.host
-          ? t('dialogs.remote.accountAutoNone')
-          : auto
-            ? `${t('dialogs.remote.accountAuto', { label: auto.account.label })} (${reason(auto.reason)})`
-            : t('dialogs.remote.accountNone', { host: target.host })}
-      </option>
-      {candidates.map((a) => (
-        <option key={a.id} value={a.id}>
-          {a.label} · {a.username}
-          {a.isDefault ? ' ★' : ''}
-        </option>
-      ))}
-    </select>
+      onChange={onChange}
+      options={[
+        {
+          value: '',
+          label: !target.host
+            ? t('dialogs.remote.accountAutoNone')
+            : auto
+              ? `${t('dialogs.remote.accountAuto', { label: auto.account.label })} (${reason(auto.reason)})`
+              : t('dialogs.remote.accountNone', { host: target.host }),
+        },
+        ...candidates.map((a) => ({
+          value: a.id,
+          label: `${a.label} · ${a.username}${a.isDefault ? ' ★' : ''}`,
+        })),
+      ]}
+    />
   );
 }
 

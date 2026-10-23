@@ -43,6 +43,7 @@ import { attempt, notify, errorText } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { Segmented, Setting, Spinner, Switch } from '../ui';
 import { AccountPicker } from './AccountPicker';
+import { Select } from '../Select';
 
 const TARGETS: SkillTarget[] = ['claude', 'copilot'];
 const HOURS = ['0', '1', '3', '6', '12', '24'] as const;
@@ -141,20 +142,16 @@ export function SourcesSettings() {
 
       {info.sources.length > 0 && (
         <Setting title={t('sources.checkEvery')} desc={t('sources.checkEveryDesc')}>
-          <select
-            className="select"
+          <Select
             value={String(info.checkHours)}
-            onChange={(e) => void apply(() => backend.setSourcesCheckHours(Number(e.target.value)))}
-          >
-            {HOURS.map((h) => (
-              <option key={h} value={h}>
-                {t(`sources.hours.${h}`)}
-              </option>
-            ))}
-            {!HOURS.includes(String(info.checkHours) as (typeof HOURS)[number]) && (
-              <option value={String(info.checkHours)}>{info.checkHours} h</option>
-            )}
-          </select>
+            onChange={(h) => void apply(() => backend.setSourcesCheckHours(Number(h)))}
+            options={[
+              ...HOURS.map((h) => ({ value: h, label: t(`sources.hours.${h}`) })),
+              ...(HOURS.includes(String(info.checkHours) as (typeof HOURS)[number])
+                ? []
+                : [{ value: String(info.checkHours), label: `${info.checkHours} h` }]),
+            ]}
+          />
         </Setting>
       )}
     </div>
@@ -329,15 +326,15 @@ function AddSourceForm({ onDone }: { onDone: (id: string | null) => void }) {
       )}
       <label className="sources-field">
         <span className="field-label">{t('sources.form.policy')}</span>
-        <select
-          className="select"
+        <Select<UpdatePolicy | ''>
           value={policy}
-          onChange={(e) => setPolicy(e.target.value as UpdatePolicy | '')}
-        >
-          <option value="">{t('sources.form.policyDefault')}</option>
-          <option value="prompt">{t('sources.policy.prompt')}</option>
-          <option value="auto">{t('sources.policy.auto')}</option>
-        </select>
+          onChange={setPolicy}
+          options={[
+            { value: '', label: t('sources.form.policyDefault') },
+            { value: 'prompt', label: t('sources.policy.prompt') },
+            { value: 'auto', label: t('sources.policy.auto') },
+          ]}
+        />
       </label>
       <div className="sources-add-actions">
         <button type="button" className="btn ghost" onClick={() => onDone(null)}>
@@ -409,18 +406,15 @@ function AccountRepoPicker({
     <div className="sources-field sources-repo-picker">
       <span className="field-label">{t('sources.form.repository')}</span>
       <span className="input-row">
-        <select
-          className="select"
+        <Select
           value={accountId}
-          onChange={(e) => setAccountId(e.target.value)}
+          onChange={setAccountId}
           aria-label={t('sources.form.account')}
-        >
-          {accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.label || a.username} · {a.host}
-            </option>
-          ))}
-        </select>
+          options={accounts.map((a) => ({
+            value: a.id,
+            label: `${a.label || a.username} · ${a.host}`,
+          }))}
+        />
         <input
           className="input"
           value={query}
