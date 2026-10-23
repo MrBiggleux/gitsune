@@ -873,12 +873,19 @@ pub struct GlobalHooks {
     pub dir: Option<String>,
     #[serde(default)]
     pub disabled: Vec<String>,
+    /// Source partagée dont le dossier `hooks/` sert de dossier global (sinon : un dossier
+    /// choisi). Le dossier suit les mises à jour de la source sans copie.
+    #[serde(default)]
+    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct GlobalHooksInfo {
     pub dir: Option<String>,
+    /// Source partagée qui fournit le dossier (identifiant), le cas échéant.
+    #[serde(default)]
+    pub source: Option<String>,
     /// Hooks du dossier global (source `global`, `enabled` selon la liste globale).
     pub hooks: Vec<HookEntry>,
 }

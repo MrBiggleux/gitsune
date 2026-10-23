@@ -83,6 +83,10 @@ export const errors: Messages['errors'] = {
   unsafePath: 'Putanja nije dozvoljena: {subject} (mora ostati u radnoj kopiji, van .git).',
   fileTooLarge: 'Fajl je prevelik za uređivanje ovde: {subject}.',
   notText: '{subject} nije tekstualni fajl.',
+  noRelease:
+    'Nema objavljene verzije u „{subject}”: potreban je tag vX.Y.Z (ili izaberite kontinuirani kanal).',
+  sourceUnavailable:
+    'Folder izvora nije dostupan: {subject}. I dalje se koristi poslednja lokalna kopija.',
   locked: 'Repozitorijum je zaključao drugi program (.lock fajl).',
   alreadyExists: 'Već postoji.',
   notFound: 'Nije pronađeno.',

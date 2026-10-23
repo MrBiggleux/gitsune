@@ -101,6 +101,11 @@ pub enum ErrorCode {
     FileTooLarge,
     /// Fichier binaire (pas du texte UTF-8) ; `subject` : le chemin.
     NotText,
+    /* Sources partagées (hooks, skills) */
+    /// Source Git en canal « stable » sans tag de version `vX.Y.Z` ; `subject` : la source.
+    NoRelease,
+    /// Dossier source inaccessible (partage hors ligne, chemin supprimé) ; `subject` : le chemin.
+    SourceUnavailable,
     /* Génériques */
     Locked,
     AlreadyExists,
@@ -292,6 +297,8 @@ impl fmt::Display for Error {
             ErrorCode::UnsafePath => format!("chemin non autorisé « {s} »"),
             ErrorCode::FileTooLarge => format!("fichier trop volumineux « {s} »"),
             ErrorCode::NotText => format!("« {s} » n'est pas un fichier texte"),
+            ErrorCode::NoRelease => format!("aucune version (tag vX.Y.Z) dans « {s} »"),
+            ErrorCode::SourceUnavailable => format!("dossier source inaccessible « {s} »"),
             ErrorCode::Locked => "dépôt verrouillé (fichier .lock)".into(),
             ErrorCode::AlreadyExists => "existe déjà".into(),
             ErrorCode::HookFailed => format!("le hook « {s} » a refusé l'opération"),

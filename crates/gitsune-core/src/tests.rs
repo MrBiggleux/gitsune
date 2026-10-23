@@ -1515,6 +1515,7 @@ fn hooks_globaux_et_reference_transaction() {
     let settings = GlobalHooks {
         dir: Some(global.path().to_string_lossy().into_owned()),
         disabled: Vec::new(),
+        source: None,
     };
     let ctx = |global: &GlobalHooks| hooks::HookContext {
         runtime: GitRuntime::new(None),

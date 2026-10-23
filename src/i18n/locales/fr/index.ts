@@ -17,6 +17,7 @@ import { labels } from './labels';
 import { issues } from './issues';
 import { notifications } from './notifications';
 import { ai } from './ai';
+import { sources } from './sources';
 
 /** Référence des traductions : son type définit les clés (voir i18n/index.ts). */
 export const fr = {
@@ -39,4 +40,5 @@ export const fr = {
   issues,
   notifications,
   ai,
+  sources,
 };

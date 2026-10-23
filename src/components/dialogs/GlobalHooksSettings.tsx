@@ -1,10 +1,11 @@
-import { FolderOpen, FolderPlus, Globe, TriangleAlert, X } from 'lucide-react';
+import { FolderOpen, FolderPlus, FolderTree, Globe, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { RUN_BY_GITSUNE } from '../../lib/hooks';
 import type { GlobalHooksInfo } from '../../lib/types';
 import { useHooks } from '../../store/hooks';
+import { useSources } from '../../store/sources';
 import { attempt } from '../../store/toasts';
 import { Spinner, Switch } from '../ui';
 
@@ -72,6 +73,10 @@ export function GlobalHooksSettings() {
           </>
         )}
       </div>
+      <SourceHooksPicker
+        current={info.source ?? null}
+        onChange={(id) => void apply(() => backend.useSourceHooks(id))}
+      />
       <div className="row-gap hooks-global-actions">
         <button type="button" className="btn small" onClick={() => void pick()}>
           <FolderOpen size={14} /> {t('hooks.globalPick')}
@@ -126,6 +131,47 @@ export function GlobalHooksSettings() {
           <p className="faint hooks-hint">{t('hooks.globalCliNote')}</p>
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * Hooks globaux fournis par une source partagée : le dossier global pointe vers sa copie
+ * locale, mise à jour avec la source (aucune copie).
+ */
+function SourceHooksPicker({
+  current,
+  onChange,
+}: {
+  current: string | null;
+  onChange: (id: string | null) => void;
+}) {
+  const t = useT();
+  const info = useSources((s) => s.info);
+  useEffect(() => {
+    void useSources.getState().load();
+  }, []);
+  const withHooks = info?.sources.filter((s) => s.content.hooks.length > 0) ?? [];
+  if (!withHooks.length && !current) return null;
+  return (
+    <div className="hooks-source">
+      <label className="hooks-source-row">
+        <FolderTree size={15} />
+        <span className="grow">{t('sources.hooksFromSource')}</span>
+        <select
+          className="select"
+          value={current ?? ''}
+          onChange={(e) => onChange(e.target.value || null)}
+        >
+          <option value="">{withHooks.length ? '—' : t('sources.hooksFromSourceNone')}</option>
+          {withHooks.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name} ({s.content.hooks.join(', ')})
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="faint">{t('sources.hooksFromSourceHint')}</p>
     </div>
   );
 }

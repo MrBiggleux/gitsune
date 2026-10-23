@@ -48,6 +48,11 @@
   Claude, GitHub Copilot, Codex, Cursor, Gemini ou Windsurf (`AGENTS.md`, `CLAUDE.md`,
   `.github/copilot-instructions.md`, `.claude/skills/`…), édités sans commit, créés depuis des
   modèles ; « source unique » : `CLAUDE.md` importe `AGENTS.md`.
+- **Sources partagées** (Paramètres) : un dépôt Git (dernier tag `vX.Y.Z` ou tête d’une branche)
+  ou un dossier, même sur un partage réseau, qui fournit hooks et skills à l’équipe ; copie
+  locale vérifiée au démarrage puis régulièrement, journal des changements, mise à jour
+  automatique ou proposée, retour à la version précédente ; ses hooks peuvent servir de hooks
+  globaux, ses skills sont déployées dans `~/.claude/skills` et `~/.copilot/skills`.
 - **Thèmes** : Gitsune, Darcula, One Dark, Nord, Solarized, GitHub, IntelliJ… ; couleur d’accent,
   densité, police du code ; mise en page adaptée aux grands écrans comme aux fenêtres étroites ;
   animations (désactivables).

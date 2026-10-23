@@ -15,12 +15,15 @@ import { languageInfo } from './i18n';
 import { useAccounts } from './store/accounts';
 import { useRepos } from './store/repos';
 import { useSettings } from './store/settings';
+import { useSourcesSchedule } from './store/sources';
 import { useTabs } from './store/tabs';
 import { useWorkspaces } from './store/workspaces';
 
 export function App() {
   useTheme();
   useShortcuts();
+  // Sources partagées : vérifiées peu après le démarrage, puis régulièrement.
+  useSourcesSchedule();
   const animations = useAnimations();
   const { tabs, activeId } = useTabs();
   const active = tabs.find((t) => t.id === activeId);

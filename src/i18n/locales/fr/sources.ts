@@ -1,0 +1,136 @@
+/** Sources partagées : hooks et skills d'équipe (dépôt Git ou dossier). */
+export const sources = {
+  section: 'Sources partagées',
+  intro:
+    'Un dépôt Git ou un dossier (partage réseau compris) qui fournit des hooks et des skills à toute l’équipe. Gitsune en garde une copie locale et la tient à jour.',
+  add: 'Ajouter une source',
+  checkAll: 'Tout vérifier',
+  checking: 'Vérification…',
+  checkEvery: 'Vérifier les mises à jour',
+  checkEveryDesc: 'Au démarrage, puis à cet intervalle ; « Vérifier » le fait à la demande.',
+  hours: {
+    '0': 'Au démarrage seulement',
+    '1': 'Toutes les heures',
+    '3': 'Toutes les 3 heures',
+    '6': 'Toutes les 6 heures',
+    '12': 'Toutes les 12 heures',
+    '24': 'Une fois par jour',
+  },
+  emptyTitle: 'Aucune source partagée',
+  emptyBody:
+    'Ajoutez le dépôt ou le dossier où votre équipe range ses hooks et ses skills. Organisation attendue :',
+  emptyTree: `equipe-skills/
+├─ gitsune-pack.json        (facultatif : nom, version)
+├─ hooks/
+│  ├─ commit-msg
+│  └─ pre-push
+├─ skills/
+│  └─ revue-de-code/
+│     └─ SKILL.md
+└─ instructions/            (bientôt)`,
+  kind: { git: 'Dépôt Git', folder: 'Dossier' },
+  form: {
+    title: 'Nouvelle source',
+    kind: 'Type',
+    url: 'URL du dépôt',
+    urlPlaceholder: 'https://github.com/equipe/skills.git',
+    folder: 'Dossier',
+    folderPlaceholder: 'C:\\Partage\\skills, \\\\serveur\\partage\\skills ou /srv/skills',
+    pickFolder: 'Choisir un dossier',
+    name: 'Nom (facultatif)',
+    channel: 'Version suivie',
+    branch: 'Branche (vide : branche par défaut)',
+    account: 'Compte',
+    policy: 'Mises à jour',
+    policyDefault: 'Selon le contenu (proposer s’il y a des hooks)',
+    submit: 'Ajouter',
+    adding: 'Installation…',
+    cancel: 'Annuler',
+  },
+  channel: {
+    stable: 'Stable (dernier tag vX.Y.Z)',
+    continuous: 'Continu (tête d’une branche)',
+    stableShort: 'stable',
+    continuousShort: 'continu',
+  },
+  policy: {
+    auto: 'Automatiques',
+    prompt: 'Proposées',
+    autoDesc: 'Appliquées dès qu’elles sont trouvées.',
+    promptDesc: 'Signalées : vous relisez le journal puis « Mettre à jour ».',
+  },
+  signedTags: 'Exiger des tags signés',
+  signedTagsSoon: 'Pas encore pris en charge : la signature des tags n’est pas vérifiée.',
+  status: {
+    'up-to-date': 'À jour',
+    'update-available': 'Mise à jour disponible',
+    error: 'Erreur',
+    conflict: 'Conflit',
+    'not-installed': 'Non installée',
+  },
+  version: 'Version {version}',
+  noVersion: 'Aucune version installée',
+  lastCheck: 'Vérifiée {time}',
+  neverChecked: 'Jamais vérifiée',
+  available: '{version} disponible',
+  changelog: 'Changements',
+  changelogEmpty: 'Contenu du dossier modifié.',
+  changelogMore: 'et d’autres changements…',
+  check: 'Vérifier',
+  update: 'Mettre à jour',
+  updateTo: 'Mettre à jour vers {version}',
+  rollback: 'Revenir à {version}',
+  remove: 'Retirer',
+  removeTitle: 'Retirer la source « {name} » ?',
+  removeMessage:
+    'Sa copie locale est supprimée, ainsi que les skills que Gitsune a déployées pour elle. Les dossiers que Gitsune n’a pas créés ne sont pas touchés.',
+  settings: 'Réglages',
+  content: 'Contenu',
+  hooksTitle: 'Hooks',
+  hooksNone: 'Aucun hook',
+  useHooks: 'Utiliser comme hooks globaux',
+  usedHooks: 'Hooks globaux de Gitsune',
+  stopHooks: 'Ne plus utiliser',
+  useHooksDone: 'Les hooks de « {name} » servent de hooks globaux',
+  skillsTitle: 'Skills',
+  skillsNone: 'Aucune skill',
+  skillInclude: 'Déployer la skill « {name} »',
+  instructions: '{count} fichier(s) d’instructions (pris en charge bientôt)',
+  targetsTitle: 'Déployer dans',
+  targetsDesc:
+    'Dossiers de l’utilisateur : ces skills s’appliquent dans tous les dépôts. Lien (ou jonction sous Windows), sinon copie.',
+  target: {
+    claude: 'Claude',
+    copilot: 'GitHub Copilot',
+  },
+  deploy: {
+    ok: 'Déployée',
+    modified: 'Copie modifiée sur place',
+    kept: 'Copie gardée (plus mise à jour)',
+    foreign:
+      'Un dossier « {skill} » existe déjà dans {dir} : il n’a pas été créé par Gitsune, il n’est pas touché.',
+    orphan: 'Retirée de la source, mais la copie a été modifiée : laissée en place.',
+    failed: 'Déploiement impossible',
+    keepMine: 'Garder le mien',
+    replace: 'Remplacer',
+    mode: { link: 'lien', junction: 'jonction', copy: 'copie' },
+  },
+  failed: {
+    add: 'Impossible d’ajouter la source',
+    check: 'Vérification de « {name} » impossible',
+    update: 'Mise à jour de « {name} » impossible',
+    action: 'Action sur la source impossible',
+  },
+  notify: {
+    available: '« {name} » : {version} disponible',
+    applied: '« {name} » mise à jour vers {version}',
+    upToDate: 'Sources partagées à jour',
+    added: 'Source « {name} » ajoutée',
+  },
+  globalSkills: 'Skills globales (tous les dépôts) : {names}',
+  globalSkillsHint: 'Déployées depuis les sources partagées (Paramètres › Sources partagées).',
+  hooksFromSource: 'Hooks d’une source partagée',
+  hooksFromSourceNone: 'Aucune source avec des hooks',
+  hooksFromSourceHint:
+    'Le dossier global pointe vers la copie locale de la source : la mettre à jour met les hooks à jour.',
+};

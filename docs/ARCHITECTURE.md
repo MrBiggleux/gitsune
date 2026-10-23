@@ -125,6 +125,40 @@
   `workitemsbatch` chez Azure, un filtre BBQL chez Bitbucket). Le moteur de démo porte le même
   analyseur (`lib/issueMentions.ts`).
 
+## Sources partagées (hooks et skills d'équipe)
+
+`gitsune-core/src/sources.rs` (sans Tauri : l'application lui passe ses dossiers) gère des
+sources : un dépôt Git ou un dossier (chemins Windows et UNC compris) qui fournit `hooks/`,
+`skills/<nom>/SKILL.md`, plus tard `instructions/`, et un `gitsune-pack.json` facultatif.
+
+- **Copie locale** dans `<données de l'application>/sources/<id>` : un clone extrait sur la
+  version visée (HEAD détachée) pour Git — canal « stable » : plus grand tag `vX.Y.Z` (sans
+  pré-version), canal « continu » : `origin/<branche>` — ou une copie pour un dossier, refaite
+  à côté puis échangée par renommage (`<id>.prev` garde la précédente). Un partage hors ligne
+  (`sourceUnavailable`) laisse la dernière copie en service. Le chemin ne change jamais : les
+  hooks globaux et les liens de skills suivent les mises à jour sans copie.
+- **Vérification** au démarrage (15 s après, sans bloquer l'interface), à l'intervalle choisi
+  (6 h par défaut) et à la demande ; une seule opération à la fois (verrou du magasin). Git :
+  fetch des branches et tags (avec l'identification HTTPS directe et les comptes), version
+  visée, journal des commits entre les deux (50 au plus). Politique « automatique » : appliquée
+  aussitôt ; « proposer » (par défaut dès que la source fournit des hooks, du code exécuté) :
+  signalée dans le centre de notifications, appliquée par « Mettre à jour ». « Revenir » extrait
+  la version précédente (Git) ou rééchange les dossiers. Les hooks récupérés sont rendus
+  exécutables (Unix).
+- **Hooks globaux** : `GlobalHooks.source` ; le dossier global pointe vers `<copie>/hooks`.
+- **Skills** : déployées dans `~/.claude/skills/<dossier>` et `~/.copilot/skills/<dossier>`
+  (assistants choisis par source, skills exclues une à une) par lien symbolique (Unix), jonction
+  `mklink /J` (Windows : ni droits d'administrateur ni mode développeur) ou, à défaut, copie.
+  Chaque déploiement est noté dans `sources-manifest.json` (chemin, mode, empreintes FNV-1a du
+  contenu pour les copies). Gitsune ne touche jamais un dossier absent du manifeste (conflit
+  « étranger ») ; une copie modifiée sur place n'est plus mise à jour (« Garder le mien » /
+  « Remplacer ») ; « Retirer » n'enlève que ce qu'il a créé (un lien est retiré sans toucher à
+  sa cible).
+- **Configuration** : `sources.json` (dossier de configuration, aucun secret) ; le journal note
+  ajouts, vérifications, mises à jour et déploiements, URL sans identifiants.
+- À venir (phase B) : copies par dépôt avec manifeste local, bandeau pour les fichiers
+  commités, blocs d'instructions gérés.
+
 ## Journal de l'application et centre de notifications
 
 - **Fichiers** : `gitsune.log` dans le dossier des journaux du système (macOS

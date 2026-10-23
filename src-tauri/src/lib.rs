@@ -13,6 +13,7 @@ mod watch;
 
 use std::sync::Arc;
 
+use gitsune_core::sources::{SourcesDirs, SourcesStore};
 use gitsune_core::GitRuntime;
 use tauri::Manager;
 
@@ -37,9 +38,20 @@ pub fn run() {
             // Git et Git LFS embarqués (facultatifs, voir scripts/git-bundle.mjs).
             let bundled = app.path().resource_dir().ok().map(|d| d.join("git"));
             let global_hooks = GlobalHooksStore::load(config.join("global-hooks.json"));
+            // Sources partagées : configuration à côté des autres réglages, copies locales
+            // dans les données de l'application, skills déployées chez l'utilisateur.
+            let home = app.path().home_dir()?;
+            let sources = SourcesStore::load(SourcesDirs {
+                config: config.clone(),
+                cache: app.path().app_data_dir()?.join("sources"),
+                claude_skills: home.join(".claude").join("skills"),
+                copilot_skills: home.join(".copilot").join("skills"),
+                prefer_copy: false,
+            });
             app.manage(AppState {
                 accounts: Arc::new(accounts),
                 global_hooks,
+                sources: Arc::new(sources),
                 runtime: GitRuntime::new(bundled),
                 http: providers::client(),
                 watchers: Watchers::default(),
@@ -77,6 +89,17 @@ pub fn run() {
             commands::default_global_hooks_dir,
             commands::set_global_hook_enabled,
             commands::set_use_global_hooks,
+            commands::sources_info,
+            commands::add_source,
+            commands::set_source_options,
+            commands::remove_source,
+            commands::check_sources,
+            commands::update_source,
+            commands::rollback_source,
+            commands::resolve_source_skill,
+            commands::set_sources_check_hours,
+            commands::use_source_hooks,
+            commands::global_skills,
             commands::head_message,
             commands::checkout,
             commands::checkout_commit,

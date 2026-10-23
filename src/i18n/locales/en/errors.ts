@@ -83,6 +83,9 @@ export const errors: Messages['errors'] = {
   unsafePath: 'Path not allowed: {subject} (it must stay inside the working tree, outside .git).',
   fileTooLarge: 'File too large to be edited here: {subject}.',
   notText: '{subject} is not a text file.',
+  noRelease:
+    'No published version in “{subject}”: a vX.Y.Z tag is needed (or choose the continuous channel).',
+  sourceUnavailable: 'Source folder unavailable: {subject}. The last local copy is still used.',
   locked: 'The repository is locked by another program (.lock file).',
   alreadyExists: 'Already exists.',
   notFound: 'Not found.',

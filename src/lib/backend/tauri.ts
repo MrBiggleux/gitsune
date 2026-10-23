@@ -129,6 +129,18 @@ export const tauriBackend: Backend = {
   setGlobalHookEnabled: (name, enabled) =>
     call<never>('set_global_hook_enabled')({ name, enabled }),
   setUseGlobalHooks: (path, enabled) => call<void>('set_use_global_hooks')({ path, enabled }),
+  useSourceHooks: (id) => call<never>('use_source_hooks')({ id }),
+  sourcesInfo: () => call<never>('sources_info')({}),
+  addSource: (input) => call<never>('add_source')({ input }),
+  setSourceOptions: (id, options) => call<never>('set_source_options')({ id, options }),
+  removeSource: (id) => call<never>('remove_source')({ id }),
+  checkSources: (id) => call<never>('check_sources')({ id }),
+  updateSource: (id) => call<never>('update_source')({ id }),
+  rollbackSource: (id) => call<never>('rollback_source')({ id }),
+  resolveSourceSkill: (id, skill, target, keep) =>
+    call<never>('resolve_source_skill')({ id, skill, target, keep }),
+  setSourcesCheckHours: (hours) => call<never>('set_sources_check_hours')({ hours }),
+  globalSkills: () => call<never>('global_skills')({}),
   setHookEnabled: (path, name, enabled) => call<void>('set_hook_enabled')({ path, name, enabled }),
   headMessage: (path) => call<string>('head_message')({ path }),
 

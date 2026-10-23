@@ -52,6 +52,19 @@ import {
   updateDemoIssue,
 } from './demoIssues';
 import { demoAiFiles, demoDeleteRepoFile, demoReadRepoFile, demoWriteRepoFile } from './demoAi';
+import {
+  demoAddSource,
+  demoCheckSources,
+  demoGlobalSkills,
+  demoRemoveSource,
+  demoResolveSourceSkill,
+  demoRollbackSource,
+  demoSetSourceOptions,
+  demoSetSourcesCheckHours,
+  demoSourceHooks,
+  demoSourcesInfo,
+  demoUpdateSource,
+} from './demoSources';
 import { fakeCommitId, initialSubmodules } from './demoSubmodules';
 import type { Backend } from './index';
 import {
@@ -800,13 +813,17 @@ const demoHooks = new Map<
 >();
 
 /** Hooks globaux de la démo : dossier inventé, deux hooks. */
+const DEMO_GLOBAL_HOOKS = ['commit-msg', 'post-checkout'];
 const demoGlobal = {
   dir: null as string | null,
-  hooks: ['commit-msg', 'post-checkout'],
+  hooks: DEMO_GLOBAL_HOOKS,
   disabled: [] as string[],
+  /** Source partagée qui fournit le dossier global. */
+  source: null as string | null,
 };
 const globalInfo = (): GlobalHooksInfo => ({
   dir: demoGlobal.dir,
+  source: demoGlobal.source,
   hooks: demoGlobal.dir
     ? demoGlobal.hooks.map((name) => ({
         name,
@@ -1207,12 +1224,69 @@ export const demoBackend: Backend = {
   async setGlobalHooksDir(dir) {
     await write();
     demoGlobal.dir = dir;
+    demoGlobal.source = null;
+    demoGlobal.hooks = DEMO_GLOBAL_HOOKS;
     return globalInfo();
   },
   async defaultGlobalHooksDir() {
     await write();
     demoGlobal.dir = '/home/demo/.config/gitsune/hooks';
+    demoGlobal.source = null;
+    demoGlobal.hooks = DEMO_GLOBAL_HOOKS;
     return globalInfo();
+  },
+  async useSourceHooks(id) {
+    await write();
+    if (id) {
+      const { dir, hooks } = demoSourceHooks(id);
+      Object.assign(demoGlobal, { dir, hooks, source: id });
+    } else if (demoGlobal.source) {
+      Object.assign(demoGlobal, { dir: null, hooks: DEMO_GLOBAL_HOOKS, source: null });
+    }
+    return globalInfo();
+  },
+  async sourcesInfo() {
+    await read();
+    return demoSourcesInfo();
+  },
+  async addSource(input) {
+    // Clone ou copie simulés : un peu plus long qu'une écriture locale.
+    await sleep(networkDelay());
+    return demoAddSource(input);
+  },
+  async setSourceOptions(id, options) {
+    await write();
+    return demoSetSourceOptions(id, options);
+  },
+  async removeSource(id) {
+    await write();
+    if (demoGlobal.source === id)
+      Object.assign(demoGlobal, { dir: null, hooks: DEMO_GLOBAL_HOOKS, source: null });
+    return demoRemoveSource(id);
+  },
+  async checkSources(id) {
+    await sleep(networkDelay());
+    return demoCheckSources(id);
+  },
+  async updateSource(id) {
+    await sleep(networkDelay());
+    return demoUpdateSource(id);
+  },
+  async rollbackSource(id) {
+    await write();
+    return demoRollbackSource(id);
+  },
+  async resolveSourceSkill(id, skill, target, keep) {
+    await write();
+    return demoResolveSourceSkill(id, skill, target, keep);
+  },
+  async setSourcesCheckHours(hours) {
+    await write();
+    return demoSetSourcesCheckHours(hours);
+  },
+  async globalSkills() {
+    await read();
+    return demoGlobalSkills();
   },
   async setGlobalHookEnabled(name, enabled) {
     await write();

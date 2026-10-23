@@ -18,6 +18,7 @@ import { labels } from './labels';
 import { issues } from './issues';
 import { notifications } from './notifications';
 import { ai } from './ai';
+import { sources } from './sources';
 
 export const en: Messages = {
   common,
@@ -39,4 +40,5 @@ export const en: Messages = {
   issues,
   notifications,
   ai,
+  sources,
 };

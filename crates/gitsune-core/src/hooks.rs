@@ -261,6 +261,7 @@ pub fn global_hooks_info(global: &GlobalHooks) -> GlobalHooksInfo {
         .unwrap_or_default();
     GlobalHooksInfo {
         dir: global.dir.clone(),
+        source: global.source.clone(),
         hooks,
     }
 }

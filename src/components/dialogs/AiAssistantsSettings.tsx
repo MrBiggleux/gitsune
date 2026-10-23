@@ -19,6 +19,7 @@ import {
   Trash2,
   Wand2,
   Wind,
+  Globe,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
@@ -36,7 +37,7 @@ import {
   type AiTemplate,
 } from '../../lib/aiAssistants';
 import { backend } from '../../lib/backend';
-import type { AiFile, AiFiles, AiKind, AiTool } from '../../lib/types';
+import type { AiFile, AiFiles, AiKind, AiTool, GlobalSkill } from '../../lib/types';
 import { useRepos } from '../../store/repos';
 import { attempt, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
@@ -353,6 +354,7 @@ export function AiAssistantsSettings({
   return (
     <div className="ai-settings">
       <p className="faint ai-desc">{t('ai.desc')}</p>
+      <GlobalSkillsLine />
       <ToolOverview files={files} tool={tool} onTool={setTool} />
       <div className="ai-toolbar">
         <button type="button" className="btn small" onClick={(e) => addMenu(e.currentTarget)}>
@@ -792,5 +794,26 @@ function Editor({
         </span>
       </div>
     </div>
+  );
+}
+
+/**
+ * Skills déployées dans les dossiers de l'utilisateur depuis les sources partagées : elles
+ * s'appliquent aussi dans ce dépôt, sans y figurer. Lecture seule, une ligne.
+ */
+function GlobalSkillsLine() {
+  const t = useT();
+  const [skills, setSkills] = useState<GlobalSkill[]>([]);
+  useEffect(() => {
+    void backend.globalSkills().then(setSkills, () => setSkills([]));
+  }, []);
+  if (!skills.length) return null;
+  return (
+    <p className="ai-global-skills faint" title={t('sources.globalSkillsHint')}>
+      <Globe size={13} />
+      <span className="ellipsis">
+        {t('sources.globalSkills', { names: skills.map((s) => s.name).join(', ') })}
+      </span>
+    </p>
   );
 }

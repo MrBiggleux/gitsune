@@ -25,6 +25,7 @@ pub mod ownership;
 pub mod remote;
 pub mod repo;
 pub mod repo_stats;
+pub mod sources;
 pub mod ssh;
 pub mod stash;
 pub mod stats;

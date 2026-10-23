@@ -232,6 +232,7 @@ export const dialogs = {
   settings: {
     title: 'Réglages',
     sections: {
+      sources: 'Sources partagées',
       hooks: 'Hooks',
       appearance: 'Apparence',
       git: 'Git',

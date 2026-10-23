@@ -831,7 +831,134 @@ export interface HooksInfo {
 /** Hooks globaux de Gitsune : appliqués à tous les dépôts, sauf ceux du même nom du dépôt. */
 export interface GlobalHooksInfo {
   dir: string | null;
+  /** Source partagée qui fournit le dossier (identifiant), le cas échéant. */
+  source?: string | null;
   hooks: HookEntry[];
+}
+
+/* ── Sources partagées (voir crates/gitsune-core/src/sources.rs) ──────────── */
+
+export type SourceKind = 'git' | 'folder';
+/** Dernier tag `vX.Y.Z` (« stable »), ou tête d'une branche (« continu »). */
+export type SourceChannel = 'stable' | 'continuous';
+export type UpdatePolicy = 'auto' | 'prompt';
+/** Assistant dont le dossier de l'utilisateur reçoit les skills. */
+export type SkillTarget = 'claude' | 'copilot';
+export type DeployMode = 'link' | 'junction' | 'copy';
+export type DeploymentStatus = 'ok' | 'modified' | 'kept' | 'foreign' | 'orphan' | 'failed';
+export type SourceStatus =
+  'up-to-date' | 'update-available' | 'error' | 'conflict' | 'not-installed';
+
+export interface ChangeEntry {
+  id: string;
+  summary: string;
+  author: string;
+  time: UnixTime;
+}
+
+export interface Source {
+  id: string;
+  name: string;
+  kind: SourceKind;
+  /** URL du dépôt Git, ou chemin du dossier. */
+  location: string;
+  channel: SourceChannel;
+  branch: string | null;
+  policy: UpdatePolicy;
+  accountId: string | null;
+  current: string | null;
+  currentLabel: string | null;
+  previous: string | null;
+  previousLabel: string | null;
+  available: string | null;
+  availableLabel: string | null;
+  changelog: ChangeEntry[];
+  lastCheck: UnixTime | null;
+  lastError: AppError | null;
+  targets: SkillTarget[];
+  excluded: string[];
+}
+
+export interface SourceSkill {
+  dir: string;
+  name: string;
+  description: string | null;
+  files: number;
+}
+
+export interface SourceContent {
+  pack: { name: string | null; description: string | null; version: string | null } | null;
+  hooks: string[];
+  skills: SourceSkill[];
+  instructions: number;
+}
+
+export interface DeploymentView {
+  skill: string;
+  target: SkillTarget;
+  path: string;
+  mode: DeployMode | null;
+  status: DeploymentStatus;
+  detail: string | null;
+}
+
+export interface SourceView extends Source {
+  status: SourceStatus;
+  content: SourceContent;
+  deployments: DeploymentView[];
+  hooksDir: string | null;
+  canRollback: boolean;
+}
+
+export interface SourcesInfo {
+  sources: SourceView[];
+  checkHours: number;
+  claudeDir: string;
+  copilotDir: string;
+}
+
+export interface SourceCheck {
+  id: string;
+  name: string;
+  available: string | null;
+  applied: string | null;
+  changes: number;
+  error: AppError | null;
+}
+
+export interface SourcesCheck {
+  info: SourcesInfo;
+  results: SourceCheck[];
+}
+
+export interface NewSource {
+  kind?: SourceKind | null;
+  location: string;
+  name?: string | null;
+  channel: SourceChannel;
+  branch?: string | null;
+  /** Absente : « proposer » si la source fournit des hooks, sinon « automatique ». */
+  policy?: UpdatePolicy | null;
+  accountId?: string | null;
+}
+
+/** Réglages d'une source : seuls les champs présents changent. */
+export interface SourceOptions {
+  name?: string;
+  channel?: SourceChannel;
+  /** Chaîne vide : branche par défaut. */
+  branch?: string;
+  policy?: UpdatePolicy;
+  accountId?: string;
+  targets?: SkillTarget[];
+  excluded?: string[];
+}
+
+/** Skill déployée dans les dossiers de l'utilisateur (valable dans tous les dépôts). */
+export interface GlobalSkill {
+  name: string;
+  source: string;
+  targets: SkillTarget[];
 }
 
 export interface RepoIdentity {

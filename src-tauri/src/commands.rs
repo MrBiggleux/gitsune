@@ -9,6 +9,9 @@ use gitsune_core::ai;
 use gitsune_core::gitignore;
 use gitsune_core::hooks;
 use gitsune_core::ownership;
+use gitsune_core::sources::{
+    self, NewSource, SkillTarget, SourceOptions, SourcesCheck, SourcesInfo,
+};
 use gitsune_core::types::*;
 use gitsune_core::{
     conflicts, diff, err, flow, index, lfs, ops, remote, repo, ssh, stash, stats, Error,
@@ -29,6 +32,7 @@ pub const PROGRESS: &str = "gitsune://progress";
 pub struct AppState {
     pub accounts: Arc<AccountStore>,
     pub global_hooks: crate::global_hooks::GlobalHooksStore,
+    pub sources: Arc<sources::SourcesStore>,
     pub runtime: GitRuntime,
     pub http: reqwest::Client,
     pub watchers: Watchers,
@@ -313,7 +317,10 @@ pub fn set_global_hooks_dir(
             return Err(err!(PathNotFound, d));
         }
     }
-    let global = state.global_hooks.update(|g| g.dir = dir)?;
+    let global = state.global_hooks.update(|g| {
+        g.dir = dir;
+        g.source = None;
+    })?;
     Ok(hooks::global_hooks_info(&global))
 }
 
@@ -323,7 +330,10 @@ pub fn default_global_hooks_dir(state: State<'_, AppState>) -> CmdResult<GlobalH
     let dir = state.global_hooks.default_dir();
     std::fs::create_dir_all(&dir)?;
     let path = dir.to_string_lossy().into_owned();
-    let global = state.global_hooks.update(|g| g.dir = Some(path))?;
+    let global = state.global_hooks.update(|g| {
+        g.dir = Some(path);
+        g.source = None;
+    })?;
     Ok(hooks::global_hooks_info(&global))
 }
 
@@ -1491,4 +1501,121 @@ pub async fn repo_identity(path: String) -> CmdResult<RepoIdentity> {
 #[tauri::command]
 pub async fn set_repo_identity(path: String, identity: Option<Identity>) -> CmdResult<()> {
     blocking(move || gitsune_core::identity::set_repo_identity(&path, identity.as_ref())).await
+}
+
+/* ── Sources partagées (hooks et skills d'équipe) ─────────────────────────── */
+
+#[tauri::command]
+pub async fn sources_info(state: State<'_, AppState>) -> CmdResult<SourcesInfo> {
+    let store = state.sources.clone();
+    blocking(move || Ok(store.info())).await
+}
+
+/// Ajoute une source (clone ou copie dans le cache de l'application).
+#[tauri::command]
+pub async fn add_source(state: State<'_, AppState>, input: NewSource) -> CmdResult<SourcesInfo> {
+    let store = state.sources.clone();
+    let creds = credentials(&state, input.account_id.clone());
+    blocking(move || store.add(&input, &creds)).await
+}
+
+#[tauri::command]
+pub async fn set_source_options(
+    state: State<'_, AppState>,
+    id: String,
+    options: SourceOptions,
+) -> CmdResult<SourcesInfo> {
+    let store = state.sources.clone();
+    blocking(move || store.set_options(&id, &options)).await
+}
+
+/// Retire une source ; si ses hooks servaient de hooks globaux, plus de dossier global.
+#[tauri::command]
+pub async fn remove_source(state: State<'_, AppState>, id: String) -> CmdResult<SourcesInfo> {
+    if state.global_hooks.get().source.as_deref() == Some(id.as_str()) {
+        state.global_hooks.update(|g| {
+            g.dir = None;
+            g.source = None;
+        })?;
+    }
+    let store = state.sources.clone();
+    blocking(move || store.remove(&id)).await
+}
+
+/// Vérifie une source (ou toutes) ; applique d'office si sa politique est automatique.
+#[tauri::command]
+pub async fn check_sources(
+    state: State<'_, AppState>,
+    id: Option<String>,
+) -> CmdResult<SourcesCheck> {
+    let store = state.sources.clone();
+    let accounts = state.accounts.clone();
+    blocking(move || {
+        let creds_for = |s: &sources::Source| -> Box<dyn gitsune_core::CredentialProvider> {
+            Box::new(AppCredentials::new(accounts.clone(), s.account_id.clone()))
+        };
+        store.check(id.as_deref(), &creds_for)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn update_source(state: State<'_, AppState>, id: String) -> CmdResult<SourcesInfo> {
+    let store = state.sources.clone();
+    blocking(move || store.update(&id)).await
+}
+
+#[tauri::command]
+pub async fn rollback_source(state: State<'_, AppState>, id: String) -> CmdResult<SourcesInfo> {
+    let store = state.sources.clone();
+    blocking(move || store.rollback(&id)).await
+}
+
+/// Copie modifiée sur place d'une skill : la garder (`keep`) ou la remplacer.
+#[tauri::command]
+pub async fn resolve_source_skill(
+    state: State<'_, AppState>,
+    id: String,
+    skill: String,
+    target: SkillTarget,
+    keep: bool,
+) -> CmdResult<SourcesInfo> {
+    let store = state.sources.clone();
+    blocking(move || store.resolve(&id, &skill, target, keep)).await
+}
+
+#[tauri::command]
+pub fn set_sources_check_hours(state: State<'_, AppState>, hours: u32) -> CmdResult<SourcesInfo> {
+    state.sources.set_check_hours(hours)
+}
+
+/// Hooks globaux fournis par une source (`None` : plus de source). Le dossier global
+/// pointe vers la copie locale : mettre la source à jour met les hooks à jour.
+#[tauri::command]
+pub fn use_source_hooks(
+    state: State<'_, AppState>,
+    id: Option<String>,
+) -> CmdResult<GlobalHooksInfo> {
+    let global = match id {
+        Some(id) => {
+            let dir = state.sources.hooks_dir(&id)?;
+            state.global_hooks.update(|g| {
+                g.dir = Some(dir.to_string_lossy().into_owned());
+                g.source = Some(id);
+            })?
+        }
+        None => state.global_hooks.update(|g| {
+            if g.source.is_some() {
+                g.dir = None;
+                g.source = None;
+            }
+        })?,
+    };
+    Ok(hooks::global_hooks_info(&global))
+}
+
+/// Skills déployées dans les dossiers de l'utilisateur (valables dans tous les dépôts).
+#[tauri::command]
+pub fn global_skills(state: State<'_, AppState>) -> Vec<sources::GlobalSkill> {
+    state.sources.global_skills()
 }

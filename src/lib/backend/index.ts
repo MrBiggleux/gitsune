@@ -1,5 +1,11 @@
 import type {
   BranchMergeState,
+  GlobalSkill,
+  NewSource,
+  SkillTarget,
+  SourceOptions,
+  SourcesCheck,
+  SourcesInfo,
   GlobalHooksInfo,
   Account,
   IgnorePreview,
@@ -147,6 +153,29 @@ export interface Backend {
   /** Crée le dossier proposé par défaut et en fait le dossier global. */
   defaultGlobalHooksDir(): Promise<GlobalHooksInfo>;
   setGlobalHookEnabled(name: string, enabled: boolean): Promise<GlobalHooksInfo>;
+  /** Hooks globaux fournis par une source partagée (`null` : plus de source). */
+  useSourceHooks(id: string | null): Promise<GlobalHooksInfo>;
+  /* Sources partagées (hooks et skills d'équipe) */
+  sourcesInfo(): Promise<SourcesInfo>;
+  /** Ajoute une source et l'installe (clone ou copie dans le cache de l'application). */
+  addSource(input: NewSource): Promise<SourcesInfo>;
+  setSourceOptions(id: string, options: SourceOptions): Promise<SourcesInfo>;
+  /** Retire une source et ce que Gitsune a déployé pour elle. */
+  removeSource(id: string): Promise<SourcesInfo>;
+  /** Vérifie une source (ou toutes) ; applique d'office selon sa politique. */
+  checkSources(id: string | null): Promise<SourcesCheck>;
+  updateSource(id: string): Promise<SourcesInfo>;
+  rollbackSource(id: string): Promise<SourcesInfo>;
+  /** Copie modifiée sur place : la garder (`keep`) ou la remplacer par celle de la source. */
+  resolveSourceSkill(
+    id: string,
+    skill: string,
+    target: SkillTarget,
+    keep: boolean,
+  ): Promise<SourcesInfo>;
+  setSourcesCheckHours(hours: number): Promise<SourcesInfo>;
+  /** Skills déployées dans les dossiers de l'utilisateur (tous les dépôts). */
+  globalSkills(): Promise<GlobalSkill[]>;
   /** Le dépôt utilise (ou non) les hooks globaux. */
   setUseGlobalHooks(path: string, enabled: boolean): Promise<void>;
   /** Message du dernier commit (pour « Modifier le dernier commit »). */
