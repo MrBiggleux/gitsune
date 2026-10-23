@@ -12,8 +12,8 @@ export const ai: Messages['ai'] = {
   },
   toolFiles: { one: '{count} file', other: '{count} files' },
   toolNone: 'No instructions',
-  toolTitle: '{tool}: {files}. Click to show only its files.',
-  toolFilterOff: 'All assistants',
+  toolFilter: 'Assistant whose files to show',
+  toolFilterOff: 'Show all',
   kinds: {
     instructions: 'Instructions',
     skill: 'Skills',

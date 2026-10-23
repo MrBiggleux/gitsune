@@ -11,6 +11,8 @@ export const PANELS = {
   // Zone de commit : hauteur de la description (séparateur au-dessus de la zone).
   wipMessage: { initial: 76, min: 40, max: 10_000 },
   conflictFiles: { initial: 230, min: 150, max: 480 },
+  // Paramètres du dépôt › Assistants IA : largeur de la liste des fichiers.
+  aiList: { initial: 250, min: 180, max: 10_000 },
   resolverResult: { initial: 260, min: 120, max: 900 },
 } as const;
 

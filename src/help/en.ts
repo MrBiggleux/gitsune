@@ -366,6 +366,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             'Edit them without leaving Gitsune, or create them from templates.',
+            'The dropdown at the top shows only one assistant’s files (**Show all** by default); drag the separator between the list and the editor to resize them.',
             '**Single source**: `CLAUDE.md` can import `AGENTS.md`, so the instructions are written once.',
             'From a [shared source](#hooks): skills, hooks and instructions deployed locally (excluded from Git) or shared (committed). Instructions form a **managed block**, updated without touching the rest of the file.',
           ],

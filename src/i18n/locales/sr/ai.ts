@@ -12,8 +12,8 @@ export const ai: Messages['ai'] = {
   },
   toolFiles: { one: '{count} fajl', other: '{count} fajlova' },
   toolNone: 'Nema uputstava',
-  toolTitle: '{tool}: {files}. Kliknite da prikažete samo njegove fajlove.',
-  toolFilterOff: 'Svi asistenti',
+  toolFilter: 'Asistent čiji se fajlovi prikazuju',
+  toolFilterOff: 'Prikaži sve',
   kinds: {
     instructions: 'Uputstva',
     skill: 'Veštine',

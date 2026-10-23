@@ -2219,48 +2219,9 @@
   margin: 0;
   font-size: 12.5px;
 }
-.ai-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ai-tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-elev);
-  color: var(--text-faint);
-  font: inherit;
-  font-size: 12.5px;
-  cursor: pointer;
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-.ai-tool:hover {
-  border-color: var(--border-strong);
-}
-.ai-tool.on {
-  color: var(--text);
-}
-.ai-tool.on svg {
-  color: var(--accent);
-}
-.ai-tool.partial svg {
-  color: var(--text-muted);
-}
-.ai-tool.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.ai-tool-count {
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-faint);
+.select.ai-tool-filter {
+  flex: none;
+  width: 230px;
 }
 .ai-toolbar {
   display: flex;
@@ -2290,8 +2251,16 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(190px, 250px) minmax(0, 1fr);
-  gap: 10px;
+  /* Colonnes : liste (largeur choisie, style en ligne), séparateur, éditeur. */
+  grid-template-columns: 250px auto minmax(0, 1fr);
+}
+/* Le séparateur fait aussi l'espace entre la liste et l'éditeur. */
+.ai-panes > .splitter.vertical {
+  width: 10px;
+  margin: 0;
+}
+.ai-panes > .splitter.vertical::after {
+  left: 3.5px;
 }
 .ai-list,
 .ai-pane {

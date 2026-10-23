@@ -11,8 +11,8 @@ export const ai = {
   },
   toolFiles: { one: '{count} fichier', other: '{count} fichiers' },
   toolNone: 'Aucune instruction',
-  toolTitle: '{tool} : {files}. Cliquer pour ne montrer que ses fichiers.',
-  toolFilterOff: 'Tous les assistants',
+  toolFilter: 'Assistant dont montrer les fichiers',
+  toolFilterOff: 'Tout afficher',
   kinds: {
     instructions: 'Instructions',
     skill: 'Skills',

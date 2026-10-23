@@ -57,9 +57,13 @@ import { deploymentId, useRepoSources } from '../../store/repoSources';
 import { useRepos } from '../../store/repos';
 import { attempt, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
+import { useWidthRef } from '../../hooks/useWidth';
+import { PANELS, useLayout } from '../../store/layout';
 import { useLinkRules } from '../LinkedText';
 import { Markdown } from '../Markdown';
 import { openMenuBelow, type MenuItem } from '../Menu';
+import { Select, type SelectItem } from '../Select';
+import { Splitter } from '../Splitter';
 import { Segmented, Spinner } from '../ui';
 import { DeployForm, DeploymentPane, DeploymentRow } from './RepoSourcesPanes';
 
@@ -149,6 +153,12 @@ export function AiAssistantsSettings({
   const [docs, setDocs] = useState<Record<string, Doc>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [tool, setTool] = useState<AiTool | null>(null);
+  // Liste des fichiers : largeur choisie au séparateur, bornée par la place (l'éditeur garde
+  // au moins la moitié de la largeur).
+  const [panesRef, panesWidth] = useWidthRef<HTMLDivElement>();
+  const listPreferred = useLayout((s) => s.sizes.aiList);
+  const listMax = panesWidth > 0 ? Math.max(PANELS.aiList.min, panesWidth / 2) : undefined;
+  const listWidth = listMax === undefined ? listPreferred : Math.min(listPreferred, listMax);
   const [creating, setCreating] = useState<AiTemplate | null>(null);
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
   const [busy, setBusy] = useState(false);
@@ -498,8 +508,8 @@ export function AiAssistantsSettings({
         <>
           <p className="faint ai-desc">{t('ai.desc')}</p>
           <GlobalSkillsLine />
-          <ToolOverview files={files} tool={tool} onTool={setTool} />
           <div className="ai-toolbar">
+            <ToolFilter files={files} tool={tool} onTool={setTool} />
             <button type="button" className="btn small" onClick={(e) => addMenu(e.currentTarget)}>
               <Plus size={13} /> {t('ai.add')} <ChevronDown size={13} />
             </button>
@@ -554,7 +564,13 @@ export function AiAssistantsSettings({
           </div>
         </div>
       ) : (
-        <div className="ai-panes">
+        <div
+          className="ai-panes"
+          ref={panesRef}
+          style={
+            focused ? undefined : { gridTemplateColumns: `${listWidth}px auto minmax(0, 1fr)` }
+          }
+        >
           {!focused && (
             <FileList
               files={shown}
@@ -568,6 +584,7 @@ export function AiAssistantsSettings({
               empty={tool ? t('ai.noMatch') : t('ai.emptyTitle')}
             />
           )}
+          {!focused && <Splitter panel="aiList" edge="end" max={listMax} current={listWidth} />}
           <div className="ai-pane">
             {panel?.kind === 'deploy' && sourcesInfo ? (
               <DeployForm
@@ -634,8 +651,12 @@ const HINTS: Partial<Record<AiTemplate['id'], 'agents' | 'claude' | 'copilot'>> 
   copilot: 'copilot',
 };
 
-/** Assistants et nombre de fichiers que chacun lit ici ; un clic filtre la liste. */
-function ToolOverview({
+/**
+ * Assistant dont montrer les fichiers (tous par défaut), avec le nombre de fichiers que
+ * chacun lit ici. Une liste plutôt que des boutons : elle tient sur la ligne des commandes,
+ * quel que soit le nombre d'assistants pris en charge.
+ */
+function ToolFilter({
   files,
   tool,
   onTool,
@@ -645,30 +666,37 @@ function ToolOverview({
   onTool: (tool: AiTool | null) => void;
 }) {
   const t = useT();
-  return (
-    <div className="ai-tools" role="toolbar">
-      {AI_TOOLS.map((id) => {
+  // Astuce React : useMemo évite de recompter les fichiers de chaque assistant à chaque rendu
+  // (une frappe dans l'éditeur redessine la vue).
+  const options = useMemo<SelectItem<AiTool | 'all'>[]>(
+    () => [
+      {
+        value: 'all',
+        label: t('ai.toolFilterOff'),
+        icon: <Bot size={14} />,
+        hint: t('ai.toolFiles', { count: files.length }),
+      },
+      '-',
+      ...AI_TOOLS.map((id) => {
         const count = files.filter((f) => f.tools.includes(id)).length;
-        const instructions = files.some((f) => f.tools.includes(id) && f.kind === 'instructions');
-        const label = count ? t('ai.toolFiles', { count }) : t('ai.toolNone');
-        return (
-          <button
-            key={id}
-            type="button"
-            className={`ai-tool${count ? ' on' : ''}${tool === id ? ' active' : ''}${
-              count && !instructions ? ' partial' : ''
-            }`}
-            aria-pressed={tool === id}
-            title={t('ai.toolTitle', { tool: t(`ai.tools.${id}`), files: label })}
-            onClick={() => onTool(tool === id ? null : id)}
-          >
-            {TOOL_ICONS[id]}
-            <span className="ai-tool-name">{t(`ai.tools.${id}`)}</span>
-            <span className="ai-tool-count">{count || '—'}</span>
-          </button>
-        );
-      })}
-    </div>
+        return {
+          value: id,
+          label: t(`ai.tools.${id}`),
+          icon: TOOL_ICONS[id],
+          hint: count ? t('ai.toolFiles', { count }) : t('ai.toolNone'),
+        };
+      }),
+    ],
+    [files, t],
+  );
+  return (
+    <Select
+      className="ai-tool-filter"
+      value={tool ?? 'all'}
+      options={options}
+      title={t('ai.toolFilter')}
+      onChange={(value) => onTool(value === 'all' ? null : value)}
+    />
   );
 }
 

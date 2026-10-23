@@ -367,6 +367,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             'Menjajte ih bez napuštanja Gitsune-a, ili ih kreirajte iz šablona.',
+            'Padajuća lista na vrhu prikazuje samo fajlove jednog asistenta (podrazumevano **Prikaži sve**); prevucite razdelnik između liste i editora da promenite njihovu veličinu.',
             '**Jedinstveni izvor**: `CLAUDE.md` može da uveze `AGENTS.md`, pa se uputstva pišu jednom.',
             'Iz [deljenog izvora](#hooks): skills, hookovi i uputstva postavljeni lokalno (izuzeti iz Git-a) ili deljeno (commitovani). Uputstva čine **upravljani blok**, koji se ažurira bez diranja ostatka fajla.',
           ],
