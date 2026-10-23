@@ -15,6 +15,11 @@ export const identity = {
     'Sur GitHub, l’adresse « noreply » de votre compte garde votre adresse personnelle privée.',
   repoSettings: 'Paramètres du dépôt',
   repoSettingsEllipsis: 'Paramètres du dépôt…',
+  groups: {
+    access: 'Identité et accès',
+    git: 'Git',
+    ai: 'IA',
+  },
   sections: {
     identity: 'Identité',
     remotes: 'Remotes et comptes',

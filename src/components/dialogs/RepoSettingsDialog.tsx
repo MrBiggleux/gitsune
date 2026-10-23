@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { Bot, EyeOff, FolderCog, Globe, TriangleAlert, UserPen, Webhook } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useT } from '../../i18n';
+import { useT, type MessageKey } from '../../i18n';
 import type { Identity } from '../../lib/types';
 import { repoName } from '../../store/recent';
 import { hasOverride, isComplete, useIdentity } from '../../store/identity';
@@ -16,12 +16,26 @@ import { GitignoreSettings } from './GitignoreSettings';
 import { AiAssistantsSettings } from './AiAssistantsSettings';
 
 /** Sections des paramètres d'un dépôt (ajouter ici les suivantes : remotes, comptes…). */
-const SECTIONS: { id: RepoSettingsSection; icon: ReactNode }[] = [
-  { id: 'identity', icon: <UserPen size={16} /> },
-  { id: 'remotes', icon: <Globe size={16} /> },
-  { id: 'hooks', icon: <Webhook size={16} /> },
-  { id: 'gitignore', icon: <EyeOff size={16} /> },
-  { id: 'ai', icon: <Bot size={16} /> },
+/** Sections, par groupes séparés dans la navigation (comme les Réglages). */
+const GROUPS: { id: string; sections: { id: RepoSettingsSection; icon: ReactNode }[] }[] = [
+  {
+    id: 'access',
+    sections: [
+      { id: 'identity', icon: <UserPen size={16} /> },
+      { id: 'remotes', icon: <Globe size={16} /> },
+    ],
+  },
+  {
+    id: 'git',
+    sections: [
+      { id: 'hooks', icon: <Webhook size={16} /> },
+      { id: 'gitignore', icon: <EyeOff size={16} /> },
+    ],
+  },
+  {
+    id: 'ai',
+    sections: [{ id: 'ai', icon: <Bot size={16} /> }],
+  },
 ];
 
 /** Paramètres propres à un dépôt (stockés dans son `.git/config`). */
@@ -56,19 +70,27 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
     >
       <div className="settings-layout">
         <nav className="settings-nav">
-          {SECTIONS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className={`settings-nav-item${section === s.id ? ' active' : ''}`}
-              onClick={() => s.id !== section && leave(() => setSection(s.id))}
-            >
-              {section === s.id && (
-                <motion.span layoutId="repo-settings-nav-pill" className="settings-nav-pill" />
-              )}
-              <span className="settings-nav-icon">{s.icon}</span>
-              <span>{t(`identity.sections.${s.id}`)}</span>
-            </button>
+          {GROUPS.map((group, gi) => (
+            <div key={group.id} className="settings-nav-group" role="group">
+              {gi > 0 && <span className="settings-nav-separator" aria-hidden />}
+              <span className="settings-nav-title">
+                {t(`identity.groups.${group.id}` as MessageKey)}
+              </span>
+              {group.sections.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`settings-nav-item${section === s.id ? ' active' : ''}`}
+                  onClick={() => s.id !== section && leave(() => setSection(s.id))}
+                >
+                  {section === s.id && (
+                    <motion.span layoutId="repo-settings-nav-pill" className="settings-nav-pill" />
+                  )}
+                  <span className="settings-nav-icon">{s.icon}</span>
+                  <span>{t(`identity.sections.${s.id}`)}</span>
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="settings-content">

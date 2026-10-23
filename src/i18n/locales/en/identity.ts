@@ -15,6 +15,11 @@ export const identity: Messages['identity'] = {
   emailHint: 'On GitHub, your account’s “noreply” address keeps your personal email private.',
   repoSettings: 'Repository settings',
   repoSettingsEllipsis: 'Repository settings…',
+  groups: {
+    access: 'Identity & access',
+    git: 'Git',
+    ai: 'AI',
+  },
   sections: {
     identity: 'Identity',
     remotes: 'Remotes and accounts',

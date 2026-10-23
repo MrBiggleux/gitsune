@@ -15,6 +15,11 @@ export const identity: Messages['identity'] = {
   emailHint: 'Na GitHub-u, „noreply” adresa vašeg naloga čuva vašu ličnu adresu privatnom.',
   repoSettings: 'Podešavanja repozitorijuma',
   repoSettingsEllipsis: 'Podešavanja repozitorijuma…',
+  groups: {
+    access: 'Identitet i pristup',
+    git: 'Git',
+    ai: 'VI',
+  },
   sections: {
     identity: 'Identitet',
     remotes: 'Remote-ovi i nalozi',
