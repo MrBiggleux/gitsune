@@ -147,6 +147,13 @@ export const dialogs: Messages['dialogs'] = {
     choose: 'Izaberi nalog',
   },
   accounts: {
+    refresh: 'Osveži podatke',
+    refreshed: 'Nalog „{name}” je osvežen',
+    refreshAll: 'Osveži sve',
+    refreshAllTitle:
+      'Ponovo učitaj avatar, korisničko ime i adresu svakog naloga sa njegovog servisa',
+    refreshedAll: 'Nalozi su osveženi',
+    refreshSomeFailed: '{count} nalog(a) nije moguće osvežiti',
     title: 'Nalozi i SSH ključevi',
     tabAccounts: 'Nalozi',
     tabSsh: 'SSH ključevi',
@@ -233,6 +240,7 @@ export const dialogs: Messages['dialogs'] = {
   settings: {
     title: 'Podešavanja',
     sections: {
+      accounts: 'Nalozi',
       sources: 'Deljeni izvori',
       hooks: 'Hookovi',
       appearance: 'Izgled',

@@ -9,7 +9,8 @@ export type Dialog =
   | { kind: 'clone'; url?: string }
   | { kind: 'init' }
   | { kind: 'accounts'; accountId?: string; tab?: 'accounts' | 'ssh' }
-  | { kind: 'settings' }
+  /** `section` : section ouverte d'emblée (« accounts » : compte `accountId`, onglet `tab`). */
+  | { kind: 'settings'; section?: string; accountId?: string; tab?: 'accounts' | 'ssh' }
   /** `name` : nom proposé (branche pour une issue). */
   | { kind: 'branch'; path: string; from: string; fromLabel: string; name?: string }
   | { kind: 'rename-branch'; path: string; branch: string }

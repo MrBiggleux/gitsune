@@ -365,12 +365,15 @@
 
 /* ── Comptes et clés SSH ─────────────────────────────────────────────────── */
 
-.accounts-dialog {
-  height: min(680px, 100%);
-}
-.accounts-dialog .modal-body {
+/* Section « Comptes » des Réglages : remplit la fenêtre (redimensionnable), la liste et le
+   formulaire défilent chacun de leur côté. */
+.accounts-settings {
   display: flex;
   flex-direction: column;
+  height: calc(var(--modal-h, 700px) - 104px);
+  max-height: calc(100vh - 150px);
+  min-height: 420px;
+  padding-top: 10px;
 }
 .accounts-top {
   display: flex;
@@ -2233,6 +2236,340 @@
   gap: 6px;
   margin-top: 6px;
 }
+/* Éditeur agrandi : la liste et les en-têtes s'effacent, l'éditeur prend toute la place. */
+.ai-settings.editor-focus .ai-panes {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ai-settings.editor-focus .ai-pane {
+  animation: ai-focus-in 0.18s ease-out;
+}
+@keyframes ai-focus-in {
+  from {
+    opacity: 0.6;
+    transform: scale(0.995);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-settings.editor-focus .ai-pane {
+    animation: none;
+  }
+}
+.ai-editor-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--warn) 35%, var(--border));
+  background: color-mix(in srgb, var(--warn) 10%, var(--bg-elev));
+  font-size: 12px;
+}
+.ai-editor-warning svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warn);
+}
+
+/* Fichiers protégés par une source partagée (bloc géré, skill déployée). */
+.ai-guards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.ai-row .ai-guards {
+  grid-column: 1 / -1;
+  margin-top: 2px;
+}
+.badge.ai-managed {
+  height: 18px;
+  padding: 0 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 550;
+}
+.ai-editor-head .ai-guards {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+/* Sources partagées déployées dans le dépôt : liste, détail, déploiement. */
+.repo-dep-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-faint);
+}
+.repo-dep-status.update-available {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.repo-dep-status.modified {
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  color: var(--warn);
+}
+.repo-dep-status.missing,
+.repo-dep-status.orphan,
+.repo-dep-status.source-missing {
+  background: color-mix(in srgb, var(--error) 15%, transparent);
+  color: var(--error);
+}
+.repo-dep-status.up-to-date {
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+  color: var(--ok);
+}
+.repo-dep,
+.repo-deploy {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.repo-dep-title {
+  min-width: 0;
+  font-weight: 600;
+}
+.repo-dep-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.repo-dep-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.repo-dep-facts dt {
+  color: var(--text-faint);
+}
+.repo-dep-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.repo-dep-facts dd > svg {
+  color: var(--text-faint);
+}
+.repo-dep-files {
+  flex-direction: column;
+  align-items: flex-start !important;
+  gap: 2px !important;
+}
+.repo-dep-files .link-btn {
+  max-width: 100%;
+  font-size: 12px;
+}
+.repo-dep-files .link-btn:disabled {
+  color: var(--text-muted);
+  cursor: default;
+  text-decoration: none;
+}
+.repo-dep-files .link-btn.modified {
+  color: var(--warn);
+}
+.repo-dep-callout {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12.5px;
+}
+.repo-dep-callout > svg {
+  flex: none;
+  margin-top: 1px;
+}
+.repo-dep-callout p {
+  margin: 4px 0 0;
+}
+.repo-dep-callout.update {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-elev));
+}
+.repo-dep-callout.update > svg {
+  color: var(--accent);
+}
+.repo-dep-callout.conflict {
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--border));
+  background: color-mix(in srgb, var(--warn) 9%, var(--bg-elev));
+}
+.repo-dep-callout.conflict > svg,
+.repo-dep-callout.warn > svg {
+  color: var(--warn);
+}
+.repo-dep-callout.warn p {
+  margin: 0;
+}
+.repo-dep-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.repo-dep-actions .btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.repo-dep-ok {
+  margin: 0;
+  font-size: 12.5px;
+}
+.repo-dep-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.repo-dep-diff h5 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.repo-dep-diff h5 .faint {
+  font-family: var(--font-ui);
+  font-weight: 400;
+}
+.repo-deploy .field {
+  margin: 0;
+}
+.repo-deploy-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.repo-deploy-group legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.repo-deploy-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 2px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.repo-deploy-item:hover {
+  background: var(--bg-hover);
+}
+.repo-deploy-item input {
+  flex: none;
+  accent-color: var(--accent);
+}
+.repo-deploy-item.done {
+  cursor: default;
+  opacity: 0.7;
+}
+.repo-deploy-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.repo-deploy-text .faint {
+  font-size: 11.5px;
+}
+.repo-deploy-targets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 6px;
+  font-size: 12.5px;
+}
+.repo-deploy-target {
+  margin-top: 6px !important;
+}
+.repo-deploy-target .faint,
+.repo-deploy-mode .faint {
+  font-size: 11.5px;
+}
+.repo-deploy-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.repo-deploy-mode p {
+  margin: 0;
+}
+.repo-deploy-mode .segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.repo-deploy-foot {
+  align-items: center;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+.repo-deploy-foot .grow {
+  font-size: 12px;
+}
+
+/* Diff de texte (fichier du dépôt / nouvelle version d'une source). */
+.text-diff {
+  overflow: auto;
+  max-height: 420px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 18px;
+}
+.text-diff-line {
+  display: grid;
+  grid-template-columns: 34px 34px 16px minmax(0, 1fr);
+  min-width: max-content;
+}
+.text-diff-line.added {
+  background: var(--diff-add);
+}
+.text-diff-line.removed {
+  background: var(--diff-del);
+}
+.text-diff-no {
+  padding-right: 6px;
+  text-align: right;
+  color: var(--text-faint);
+  user-select: none;
+}
+.text-diff-sign {
+  text-align: center;
+  color: var(--text-faint);
+  user-select: none;
+}
+.text-diff-line.added .text-diff-sign {
+  color: var(--ok);
+}
+.text-diff-line.removed .text-diff-sign {
+  color: var(--error);
+}
+.text-diff-text {
+  padding-right: 10px;
+  white-space: pre;
+}
+
 /* Fenêtre étroite : la liste au-dessus de l'éditeur. */
 @media (max-width: 760px) {
   .ai-settings {
@@ -2242,6 +2579,9 @@
   .ai-panes {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 200px 380px;
+  }
+  .ai-settings.editor-focus .ai-panes {
+    grid-template-rows: 520px;
   }
 }
 
@@ -2488,6 +2828,39 @@
 .source-block p {
   margin: 4px 0 0;
   font-size: 12px;
+}
+.source-used-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.source-used-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.source-used-list .link-btn {
+  flex: none;
+  max-width: 40%;
+  font-weight: 600;
+}
+.source-used-list .mono {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+}
+.badge.source-used-pending {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.badge.source-used-conflicts {
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  color: var(--warn);
 }
 .source-chips {
   display: flex;

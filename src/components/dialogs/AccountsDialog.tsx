@@ -12,7 +12,7 @@ import {
   Star,
   Trash2,
   Upload,
-  UserRound,
+  RefreshCw,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { t as translate, useT } from '../../i18n';
@@ -31,15 +31,26 @@ import { useIdentity } from '../../store/identity';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { openMenu, openMenuBelow } from '../Menu';
-import { Avatar, Empty, Field, Modal, Segmented, Setting, Spinner, Switch } from '../ui';
-import type { DialogProps } from './Dialogs';
+import { Avatar, Empty, Field, Segmented, Setting, Spinner, Switch } from '../ui';
 import { AccountAvatar, ProviderMark } from './common';
 
-type Tab = 'accounts' | 'ssh';
+export type AccountsTab = 'accounts' | 'ssh';
+type Tab = AccountsTab;
 
-export function AccountsDialog({ dialog, open, onClose }: DialogProps<'accounts'>) {
+/**
+ * Comptes et clés SSH : section « Comptes » des Réglages (les commandes « Comptes » ouvrent
+ * les Réglages sur cette section).
+ */
+export function AccountsSettings({
+  accountId,
+  initialTab,
+}: {
+  accountId?: string;
+  initialTab?: Tab;
+}) {
   const t = useT();
-  const [tab, setTab] = useState<Tab>(dialog.tab ?? 'accounts');
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'accounts');
+  const [refreshing, setRefreshing] = useState(false);
   const [keys, setKeys] = useState<SshKey[] | null>(null);
 
   // Hors rendu : `translate` lit la langue courante (pas de dépendance pour l'effet).
@@ -53,15 +64,22 @@ export function AccountsDialog({ dialog, open, onClose }: DialogProps<'accounts'
     void reloadKeys();
   }, []);
 
+  // Relit le profil de tous les comptes (avatar, identifiant, adresse publique).
+  const refreshAll = async () => {
+    setRefreshing(true);
+    const { accounts, refreshInfo } = useAccounts.getState();
+    let failed = 0;
+    for (const a of accounts) {
+      const check = await refreshInfo(a.id).catch(() => null);
+      if (!check?.ok) failed++;
+    }
+    setRefreshing(false);
+    if (failed) notify.error(t('dialogs.accounts.refreshSomeFailed', { count: failed }));
+    else notify.success(t('dialogs.accounts.refreshedAll'));
+  };
+
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={t('dialogs.accounts.title')}
-      icon={<UserRound size={18} />}
-      width={860}
-      className="accounts-dialog"
-    >
+    <div className="accounts-settings">
       <div className="accounts-top">
         <Segmented<Tab>
           value={tab}
@@ -75,13 +93,41 @@ export function AccountsDialog({ dialog, open, onClose }: DialogProps<'accounts'
           <ShieldCheck size={14} />
           {t('dialogs.accounts.secure')}
         </span>
+        {tab === 'accounts' && (
+          <button
+            type="button"
+            className="btn small"
+            disabled={refreshing}
+            onClick={() => void refreshAll()}
+            title={t('dialogs.accounts.refreshAllTitle')}
+          >
+            {refreshing ? <Spinner /> : <RefreshCw size={14} />}
+            {t('dialogs.accounts.refreshAll')}
+          </button>
+        )}
       </div>
       {tab === 'accounts' ? (
-        <AccountsTab initial={dialog.accountId} keys={keys ?? []} />
+        <AccountsTab initial={accountId} keys={keys ?? []} />
       ) : (
         <SshTab keys={keys} reload={reloadKeys} />
       )}
-    </Modal>
+    </div>
+  );
+}
+
+/** Relit le profil d'un compte et dit ce qui a changé. */
+async function refreshAccount(a: Account) {
+  const check = await attempt(translate('dialogs.accounts.checkFailed'), () =>
+    useAccounts.getState().refreshInfo(a.id),
+  );
+  if (!check) return;
+  if (!check.ok) {
+    notify.error(translate('dialogs.accounts.checkFailed'), check.error ?? undefined);
+    return;
+  }
+  notify.success(
+    translate('dialogs.accounts.refreshed', { name: a.label || a.username }),
+    check.name ?? check.username ?? undefined,
   );
 }
 
@@ -147,6 +193,11 @@ function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
   const accountMenu = (e: React.MouseEvent, a: Account) =>
     openMenu(e, [
       `#${a.label || a.username}`,
+      {
+        label: t('dialogs.accounts.refresh'),
+        icon: <RefreshCw size={15} />,
+        onClick: () => void refreshAccount(a),
+      },
       {
         label: t('dialogs.accounts.verify'),
         icon: <ShieldCheck size={15} />,

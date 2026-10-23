@@ -2,7 +2,6 @@ import { Suspense, useState } from 'react';
 import { useUi, type Confirmation, type Dialog } from '../../store/ui';
 // Dialogues lourds ou rares : chargés à la demande.
 import {
-  AccountsDialog,
   CloneDialog,
   FlowDialog,
   GitignoreDialog,
@@ -87,7 +86,20 @@ function MainDialog() {
     case 'init':
       return <InitDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'accounts':
-      return <AccountsDialog key={key} dialog={shown} open={open} onClose={close} />;
+      // Les comptes sont une section des Réglages : les commandes « Comptes » y mènent.
+      return (
+        <SettingsDialog
+          key={key}
+          dialog={{
+            kind: 'settings',
+            section: 'accounts',
+            accountId: shown.accountId,
+            tab: shown.tab,
+          }}
+          open={open}
+          onClose={close}
+        />
+      );
     case 'settings':
       return <SettingsDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'branch':

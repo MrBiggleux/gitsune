@@ -20,6 +20,7 @@ import {
   Webhook,
   FolderOpen,
   FolderTree,
+  UserRound,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
@@ -44,6 +45,7 @@ import type { DialogProps } from './Dialogs';
 import { LanguageSelect } from './LanguageSelect';
 import { FolderInput } from './SimpleDialogs';
 import { comboKeys, type Combo } from '../../lib/shortcuts';
+import { AccountsSettings } from './AccountsDialog';
 import { GlobalHooksSettings } from './GlobalHooksSettings';
 import { SourcesSettings } from './SourcesSettings';
 import { LinksSettings } from './LinksSettings';
@@ -53,10 +55,19 @@ import { SpellCheck } from 'lucide-react';
 import { GlobalIdentitySettings } from './IdentityForm';
 
 type Section =
-  'appearance' | 'git' | 'hooks' | 'sources' | 'links' | 'spelling' | 'stats' | 'about';
+  | 'appearance'
+  | 'accounts'
+  | 'git'
+  | 'hooks'
+  | 'sources'
+  | 'links'
+  | 'spelling'
+  | 'stats'
+  | 'about';
 
 const SECTIONS: { id: Section; icon: ReactNode }[] = [
   { id: 'appearance', icon: <Palette size={16} /> },
+  { id: 'accounts', icon: <UserRound size={16} /> },
   { id: 'git', icon: <GitBranch size={16} /> },
   { id: 'hooks', icon: <Webhook size={16} /> },
   { id: 'sources', icon: <FolderTree size={16} /> },
@@ -66,9 +77,11 @@ const SECTIONS: { id: Section; icon: ReactNode }[] = [
   { id: 'about', icon: <Info size={16} /> },
 ];
 
-export function SettingsDialog({ open, onClose }: DialogProps<'settings'>) {
+export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'>) {
   const t = useT();
-  const [section, setSection] = useState<Section>('appearance');
+  const [section, setSection] = useState<Section>(() =>
+    SECTIONS.some((s) => s.id === dialog.section) ? (dialog.section as Section) : 'appearance',
+  );
   return (
     <Modal
       open={open}
@@ -77,6 +90,7 @@ export function SettingsDialog({ open, onClose }: DialogProps<'settings'>) {
       icon={<Settings size={18} />}
       width={860}
       className="settings-dialog"
+      resizable="settings"
     >
       <div className="settings-layout">
         <nav className="settings-nav">
@@ -106,6 +120,9 @@ export function SettingsDialog({ open, onClose }: DialogProps<'settings'>) {
               transition={{ duration: 0.14 }}
             >
               {section === 'appearance' && <Appearance />}
+              {section === 'accounts' && (
+                <AccountsSettings accountId={dialog.accountId} initialTab={dialog.tab} />
+              )}
               {section === 'git' && <GitSettings />}
               {section === 'hooks' && <GlobalHooksSettings />}
               {section === 'sources' && <SourcesSettings />}

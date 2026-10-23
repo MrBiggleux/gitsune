@@ -146,6 +146,13 @@ export const dialogs = {
     choose: 'Choisir un compte',
   },
   accounts: {
+    refresh: 'Actualiser les infos',
+    refreshed: 'Compte « {name} » actualisé',
+    refreshAll: 'Tout actualiser',
+    refreshAllTitle:
+      'Relire l’avatar, l’identifiant et l’adresse de chaque compte chez son hébergeur',
+    refreshedAll: 'Comptes actualisés',
+    refreshSomeFailed: '{count} compte(s) n’ont pas pu être actualisés',
     title: 'Comptes et clés SSH',
     tabAccounts: 'Comptes',
     tabSsh: 'Clés SSH',
@@ -232,6 +239,7 @@ export const dialogs = {
   settings: {
     title: 'Réglages',
     sections: {
+      accounts: 'Comptes',
       sources: 'Sources partagées',
       hooks: 'Hooks',
       appearance: 'Apparence',

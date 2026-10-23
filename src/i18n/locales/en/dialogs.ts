@@ -146,6 +146,12 @@ export const dialogs: Messages['dialogs'] = {
     choose: 'Choose an account',
   },
   accounts: {
+    refresh: 'Refresh info',
+    refreshed: 'Account “{name}” refreshed',
+    refreshAll: 'Refresh all',
+    refreshAllTitle: 'Re-read each account’s avatar, username and email from its host',
+    refreshedAll: 'Accounts refreshed',
+    refreshSomeFailed: '{count} account(s) could not be refreshed',
     title: 'Accounts and SSH keys',
     tabAccounts: 'Accounts',
     tabSsh: 'SSH keys',
@@ -231,6 +237,7 @@ export const dialogs: Messages['dialogs'] = {
   settings: {
     title: 'Settings',
     sections: {
+      accounts: 'Accounts',
       sources: 'Shared sources',
       hooks: 'Hooks',
       appearance: 'Appearance',

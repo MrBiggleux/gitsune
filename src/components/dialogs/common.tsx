@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useT } from '../../i18n';
-import { providerName } from '../../store/accounts';
+import { providerName, useAccounts } from '../../store/accounts';
 import type { Account, ProviderKind } from '../../lib/types';
 import { openMenuBelow } from '../Menu';
 import { Avatar } from '../ui';
@@ -42,9 +42,16 @@ export function ProviderMark({ provider, size = 18 }: { provider: ProviderKind; 
 
 /** Avatar d'un compte, avec la pastille de son hébergeur en médaillon. */
 export function AccountAvatar({ account, size = 28 }: { account: Account; size?: number }) {
+  // Après « Actualiser les infos », l'adresse de l'avatar peut rester la même (GitHub) :
+  // un paramètre propre au rafraîchissement contourne le cache du navigateur.
+  const stamp = useAccounts((s) => s.avatarStamps[account.id]);
+  const url =
+    account.avatarUrl && stamp
+      ? `${account.avatarUrl}${account.avatarUrl.includes('?') ? '&' : '?'}gs=${stamp}`
+      : account.avatarUrl;
   return (
     <span className="account-avatar" style={{ width: size, height: size }}>
-      <Avatar name={account.label || account.username} url={account.avatarUrl} size={size} />
+      <Avatar name={account.label || account.username} url={url} size={size} />
       <ProviderMark provider={account.provider} size={Math.round(size * 0.55)} />
     </span>
   );

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
-import type { Account, AccountInput, HostedRepo, ProviderKind } from '../lib/types';
+import type { Account, AccountCheck, AccountInput, HostedRepo, ProviderKind } from '../lib/types';
 
 interface AccountsState {
   accounts: Account[];
@@ -19,6 +19,13 @@ interface AccountsState {
   setRepoAccount: (path: string, host: string, accountId: string | null) => void;
   /** Compte par défaut de son hôte (ou retrait de ce rôle). */
   setDefault: (id: string, isDefault: boolean) => Promise<void>;
+  /**
+   * Relit le profil chez l'hébergeur (avatar, identifiant, adresse publique) et met le
+   * compte à jour ; renvoie la vérification (en échec : rien n'est modifié).
+   */
+  refreshInfo: (id: string) => Promise<AccountCheck>;
+  /** Avatars relus (par compte) : force le navigateur à recharger l'image. */
+  avatarStamps: Record<string, number>;
 }
 
 export const useAccounts = create<AccountsState>()(
@@ -64,6 +71,32 @@ export const useAccounts = create<AccountsState>()(
       async setDefault(id, isDefault) {
         await backend.setDefaultAccount(id, isDefault);
         await get().load();
+      },
+      avatarStamps: {},
+      async refreshInfo(id) {
+        const before = get().accounts.find((a) => a.id === id);
+        // La vérification relit le profil et enregistre déjà le nouvel avatar côté moteur.
+        const check = await backend.checkAccount(id);
+        if (!check.ok || !before) return check;
+        const username = check.username?.trim() || before.username;
+        const email = check.email?.trim() || before.email;
+        // Libellé : suit l'identifiant s'il n'avait pas été personnalisé.
+        const label = !before.label || before.label === before.username ? username : before.label;
+        if (username !== before.username || email !== before.email || label !== before.label) {
+          await backend.saveAccount({
+            id: before.id,
+            provider: before.provider,
+            label,
+            host: before.host,
+            username,
+            email,
+            organization: before.organization,
+            sshKeyPath: before.sshKeyPath,
+          });
+        }
+        await get().load();
+        set((s) => ({ avatarStamps: { ...s.avatarStamps, [id]: Date.now() } }));
+        return check;
       },
     }),
     {
