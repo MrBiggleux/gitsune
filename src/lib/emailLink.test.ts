@@ -7,7 +7,9 @@ describe('emailLink', () => {
       kind: 'mail',
       href: 'mailto:ada@example.com',
     });
-    expect(emailLink(' x+tag@mail.example.org ')?.href).toBe('mailto:x+tag@mail.example.org');
+    expect(emailLink(' x+tag@mail.example.org ')?.href).toBe('mailto:x%2Btag@mail.example.org');
+    // Paramètres injectés dans l'adresse : encodés, sans effet.
+    expect(emailLink('x?cc=y@evil.example.com')?.href).toBe('mailto:x%3Fcc%3Dy@evil.example.com');
   });
 
   it('adresse noreply de GitHub : profil', () => {

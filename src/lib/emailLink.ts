@@ -16,5 +16,10 @@ export function emailLink(email: string): EmailLink | null {
     const [, login, host] = noreply;
     return { kind: 'profile', href: `https://${host}/${login}`, login, host };
   }
-  return EMAIL.test(value) ? { kind: 'mail', href: `mailto:${encodeURI(value)}` } : null;
+  if (!EMAIL.test(value)) return null;
+  // Chaque partie encodée : une adresse d'auteur piégée (`x?cc=y@…`) ne doit pas ajouter de
+  // destinataire ni de texte au courriel.
+  const at = value.lastIndexOf('@');
+  const href = `mailto:${encodeURIComponent(value.slice(0, at))}@${encodeURIComponent(value.slice(at + 1))}`;
+  return { kind: 'mail', href };
 }

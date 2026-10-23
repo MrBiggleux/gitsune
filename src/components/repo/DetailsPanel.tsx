@@ -142,7 +142,13 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
           <LinkedText text={title} rules={rules} onOpen={openHref} />
         </h3>
         {body && (
-          <Markdown className="details-body" source={body} rules={rules} onOpen={openHref} />
+          <Markdown
+            className="details-body"
+            source={body}
+            rules={rules}
+            onOpen={openHref}
+            indentedCode
+          />
         )}
         <div className="details-people">
           <Person

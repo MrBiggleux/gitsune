@@ -15,6 +15,7 @@ export function Markdown({
   base,
   onOpen,
   className,
+  indentedCode = false,
 }: {
   source: string;
   rules: LinkRule[];
@@ -23,9 +24,14 @@ export function Markdown({
   /** Ouverture des références et adresses du texte (par défaut : navigateur). */
   onOpen?: (href: string) => void;
   className?: string;
+  /** Lignes indentées en blocs de code (messages de commit, voir `MarkdownOptions`). */
+  indentedCode?: boolean;
 }) {
   // Astuce React : l'analyse ne refait son travail que si le texte ou la base change.
-  const blocks = useMemo(() => parseMarkdown(source, base), [source, base]);
+  const blocks = useMemo(
+    () => parseMarkdown(source, base, { indentedCode }),
+    [source, base, indentedCode],
+  );
   const links: Links = { rules, onOpen };
   return (
     <div className={`markdown${className ? ` ${className}` : ''}`}>
