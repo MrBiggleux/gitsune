@@ -453,10 +453,23 @@ pub fn workspace_level(
     location: &Path,
 ) -> Result<Option<WorkspaceLevel>> {
     let location = location.to_string_lossy();
-    let Some(root) = roots
+    // Le dépôt ouvert a son chemin réel (libgit2 résout les liens symboliques) : une racine
+    // choisie derrière un lien est aussi comparée une fois résolue (quelques appels système,
+    // une fois par racine).
+    let matched = |root: &String| -> Option<usize> {
+        if root.trim().is_empty() {
+            return None;
+        }
+        if contains(root, &location, cfg!(windows)) {
+            return Some(normalized(root, false).len());
+        }
+        let real = real_path(root)?;
+        contains(&real, &location, cfg!(windows)).then(|| normalized(&real, false).len())
+    };
+    let Some((root, _)) = roots
         .iter()
-        .filter(|r| !r.trim().is_empty() && contains(r, &location, cfg!(windows)))
-        .max_by_key(|r| normalized(r, false).len())
+        .filter_map(|r| matched(r).map(|len| (r, len)))
+        .max_by_key(|(_, len)| *len)
     else {
         return Ok(None);
     };
@@ -465,6 +478,22 @@ pub fn workspace_level(
         name: base_name(root),
         settings: workspace_rules(files, root)?,
     }))
+}
+
+/// Chemin réel d'un dossier (liens symboliques résolus), au format de libgit2 : `/` sous
+/// Windows, sans le préfixe `\\?\` de `canonicalize`. `None` s'il n'existe pas ou est
+/// déjà réel.
+fn real_path(path: &str) -> Option<String> {
+    let real = std::fs::canonicalize(path).ok()?;
+    let text = real.to_string_lossy();
+    let text = if cfg!(windows) {
+        text.strip_prefix(r"\\?\")
+            .unwrap_or(&text)
+            .replace('\\', "/")
+    } else {
+        text.into_owned()
+    };
+    (normalized(&text, cfg!(windows)) != normalized(path, cfg!(windows))).then_some(text)
 }
 
 /// Écrit les règles d'un espace : son fichier, et l'entrée `includeIf` de la configuration
@@ -676,6 +705,26 @@ mod tests {
             common: config.join("common.gitconfig"),
             workspaces_dir: config.join("workspaces"),
         }
+    }
+
+    /// Espace de travail choisi derrière un lien symbolique : le dépôt ouvert a son chemin
+    /// réel, l'espace (et ses règles) s'applique quand même.
+    #[cfg(unix)]
+    #[test]
+    fn espace_derriere_un_lien() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = files(dir.path());
+        let real = dir.path().join("vrai");
+        std::fs::create_dir_all(real.join("app")).unwrap();
+        let link = dir.path().join("lien");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let roots = vec![link.to_string_lossy().into_owned()];
+        let level = workspace_level(&files, &roots, &real.join("app")).unwrap();
+        assert_eq!(level.map(|l| l.root), Some(roots[0].clone()));
+        // Hors de l'espace : rien.
+        let other = dir.path().join("ailleurs");
+        std::fs::create_dir_all(&other).unwrap();
+        assert!(workspace_level(&files, &roots, &other).unwrap().is_none());
     }
 
     fn global_of(files: &RuleFiles) -> PathBuf {

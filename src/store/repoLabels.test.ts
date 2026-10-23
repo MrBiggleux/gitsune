@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   hasLabelPrefixes,
   labelsOf,
+  legacyScanPath,
+  moveAssignments,
   matchesLabels,
   nextLabelColor,
   parseLabelQuery,
@@ -17,6 +19,24 @@ const labels: RepoLabel[] = [
 ];
 
 describe('étiquettes des dépôts', () => {
+  it('retrouve les étiquettes posées sous l’ancien chemin d’une recherche', () => {
+    expect(legacyScanPath('/home/me/lien', 'perso/app')).toBe('/home/me/lien/perso/app');
+    expect(legacyScanPath('/home/me/lien/', '')).toBe('/home/me/lien/');
+    expect(legacyScanPath('C:\\Dev', 'perso/app')).toBe('C:\\Dev\\perso\\app');
+    const a = { '/lien/app': ['perso'], '/vrai/app': ['travail'], '/autre': ['perso'] };
+    expect(moveAssignments(a, [['/lien/app', '/vrai/app']])).toEqual({
+      '/vrai/app': ['travail', 'perso'],
+      '/autre': ['perso'],
+    });
+    // Rien à déplacer : pas de nouvel objet (le store n'est pas réécrit).
+    expect(
+      moveAssignments(a, [
+        ['/vrai/app', '/vrai/app'],
+        ['/rien', '/x'],
+      ]),
+    ).toBeNull();
+  });
+
   it('ajoute et retire une étiquette', () => {
     let a = toggleAssignment({}, '/a', 'perso');
     a = toggleAssignment(a, '/a', 'travail');

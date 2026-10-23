@@ -64,8 +64,15 @@ pub fn scan(root: &str, max_depth: usize) -> Result<WorkspaceScan> {
                 .map(|c| c.as_os_str().to_string_lossy().into_owned())
                 .collect::<Vec<_>>()
                 .join("/");
+            // Chemin tel que l'ouverture du dépôt le donnera (libgit2 : liens symboliques
+            // résolus, `/` sous Windows) : étiquettes, onglet et récents désignent alors le
+            // même dépôt, qu'on l'ait choisi fermé ou ouvert.
+            let path = git2::Repository::open(&dir)
+                .ok()
+                .and_then(|repo| crate::repo::workdir(&repo).ok())
+                .unwrap_or_else(|| dir.clone());
             repos.push(WorkspaceRepo {
-                path: dir.to_string_lossy().into_owned(),
+                path: path.to_string_lossy().into_owned(),
                 relative,
             });
             continue;
@@ -101,6 +108,25 @@ mod tests {
     fn mkrepo(path: &Path) {
         fs::create_dir_all(path).unwrap();
         git2::Repository::init(path).unwrap();
+    }
+
+    /// Espace de travail derrière un lien symbolique : le chemin d'un dépôt trouvé est celui
+    /// que donne son ouverture (sinon ses étiquettes ne le suivent pas dans l'onglet).
+    #[cfg(unix)]
+    #[test]
+    fn chemin_identique_a_l_ouverture() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("vrai");
+        mkrepo(&real.join("perso/app"));
+        let link = dir.path().join("lien");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let scan = scan(&link.to_string_lossy(), DEFAULT_DEPTH).unwrap();
+        let found = &scan.repos[0];
+        assert_eq!(found.relative, "perso/app");
+        let opened = crate::repo::info_with(&link.join("perso/app").to_string_lossy(), false)
+            .unwrap()
+            .path;
+        assert_eq!(found.path, opened);
     }
 
     #[test]
