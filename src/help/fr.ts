@@ -369,7 +369,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             'Modifiez-les sans quitter Gitsune, ou créez-les depuis des modèles.',
-            'La liste en haut ne montre que les fichiers d’un assistant (**Tout afficher** par défaut) ; glissez le séparateur entre la liste et l’éditeur pour les redimensionner.',
+            'Les listes en haut ne montrent que les fichiers d’un assistant (**Tout afficher** par défaut) ou d’un type (instructions, skills, prompts…) ; glissez le séparateur entre la liste et l’éditeur pour les redimensionner.',
             '**Source unique** : `CLAUDE.md` peut importer `AGENTS.md`, pour n’écrire les instructions qu’une fois.',
             'Depuis une [source partagée](#hooks) : skills, hooks et instructions déployés en local (exclus de Git) ou partagés (commités). Les instructions forment un **bloc géré**, mis à jour sans toucher au reste du fichier.',
           ],

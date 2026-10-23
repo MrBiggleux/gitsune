@@ -14,6 +14,9 @@ export const ai: Messages['ai'] = {
   toolNone: 'No instructions',
   toolFilter: 'Assistant whose files to show',
   toolFilterOff: 'Show all',
+  kindFilter: 'Type of files to show',
+  kindFilterOff: 'All types',
+  kindNone: 'No files',
   kinds: {
     instructions: 'Instructions',
     skill: 'Skills',
@@ -49,7 +52,7 @@ export const ai: Messages['ai'] = {
   emptyTitle: 'No AI assistant files',
   emptyBody:
     'Add an AGENTS.md (read by Copilot, Codex and Cursor) or a CLAUDE.md to guide assistants in this repository.',
-  noMatch: 'No files for this assistant.',
+  noMatch: 'No file matches the filters.',
   loadFailed: 'Could not read the assistant files',
   add: 'Add',
   templates: {

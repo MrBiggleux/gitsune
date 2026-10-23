@@ -52,6 +52,7 @@ import type {
   AiTool,
   GlobalSkill,
   RepoDeploymentView,
+  RepoItemKind,
 } from '../../lib/types';
 import { deploymentId, useRepoSources } from '../../store/repoSources';
 import { useRepos } from '../../store/repos';
@@ -153,6 +154,7 @@ export function AiAssistantsSettings({
   const [docs, setDocs] = useState<Record<string, Doc>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [tool, setTool] = useState<AiTool | null>(null);
+  const [kind, setKind] = useState<AiKind | null>(null);
   // Liste des fichiers : largeur choisie au séparateur, bornée par la place (l'éditeur garde
   // au moins la moitié de la largeur).
   const [panesRef, panesWidth] = useWidthRef<HTMLDivElement>();
@@ -472,7 +474,13 @@ export function AiAssistantsSettings({
     );
   }
 
-  const shown = tool ? files.filter((f) => f.tools.includes(tool)) : files;
+  // Deux filtres croisés : chaque liste compte les fichiers retenus par l'autre.
+  const ofTool = tool ? files.filter((f) => f.tools.includes(tool)) : files;
+  const ofKind = kind ? files.filter((f) => f.kind === kind) : files;
+  const shown = kind ? ofTool.filter((f) => f.kind === kind) : ofTool;
+  const deploymentsShown = kind
+    ? deployments.filter((d) => DEPLOYMENT_KINDS[d.kind] === kind)
+    : deployments;
   const current = selected ? files.find((f) => f.path === selected) : undefined;
   const deployment =
     panel?.kind === 'deployment'
@@ -509,7 +517,8 @@ export function AiAssistantsSettings({
           <p className="faint ai-desc">{t('ai.desc')}</p>
           <GlobalSkillsLine />
           <div className="ai-toolbar">
-            <ToolFilter files={files} tool={tool} onTool={setTool} />
+            <ToolFilter files={ofKind} tool={tool} onTool={setTool} />
+            <KindFilter files={ofTool} kind={kind} onKind={setKind} />
             <button type="button" className="btn small" onClick={(e) => addMenu(e.currentTarget)}>
               <Plus size={13} /> {t('ai.add')} <ChevronDown size={13} />
             </button>
@@ -578,10 +587,10 @@ export function AiAssistantsSettings({
               docs={docs}
               guards={guards}
               onSelect={select}
-              deployments={deployments}
+              deployments={deploymentsShown}
               activeDeployment={panel?.kind === 'deployment' ? panel.id : null}
               onSelectDeployment={selectDeployment}
-              empty={tool ? t('ai.noMatch') : t('ai.emptyTitle')}
+              empty={tool || kind ? t('ai.noMatch') : t('ai.emptyTitle')}
             />
           )}
           {!focused && <Splitter panel="aiList" edge="end" max={listMax} current={listWidth} />}
@@ -644,6 +653,13 @@ export function AiAssistantsSettings({
 
 const EMPTY_DEPLOYMENTS: RepoDeploymentView[] = [];
 
+/** Type de fichier d'un élément déployé (filtre par type ; les hooks n'en ont pas). */
+const DEPLOYMENT_KINDS: Record<RepoItemKind, AiKind | null> = {
+  skill: 'skill',
+  instruction: 'instructions',
+  hooks: null,
+};
+
 /** Indications ajoutées à certains modèles dans le menu « Ajouter ». */
 const HINTS: Partial<Record<AiTemplate['id'], 'agents' | 'claude' | 'copilot'>> = {
   agents: 'agents',
@@ -696,6 +712,49 @@ function ToolFilter({
       options={options}
       title={t('ai.toolFilter')}
       onChange={(value) => onTool(value === 'all' ? null : value)}
+    />
+  );
+}
+
+/** Type des fichiers à montrer (tous par défaut) : instructions, skills, prompts… */
+function KindFilter({
+  files,
+  kind,
+  onKind,
+}: {
+  files: AiFile[];
+  kind: AiKind | null;
+  onKind: (kind: AiKind | null) => void;
+}) {
+  const t = useT();
+  const options = useMemo<SelectItem<AiKind | 'all'>[]>(
+    () => [
+      {
+        value: 'all',
+        label: t('ai.kindFilterOff'),
+        icon: <FolderTree size={14} />,
+        hint: t('ai.toolFiles', { count: files.length }),
+      },
+      '-',
+      ...AI_KINDS.map((id) => {
+        const count = files.filter((f) => f.kind === id).length;
+        return {
+          value: id,
+          label: t(`ai.kinds.${id}`),
+          icon: KIND_ICONS[id],
+          hint: count ? t('ai.toolFiles', { count }) : t('ai.kindNone'),
+        };
+      }),
+    ],
+    [files, t],
+  );
+  return (
+    <Select
+      className="ai-kind-filter"
+      value={kind ?? 'all'}
+      options={options}
+      title={t('ai.kindFilter')}
+      onChange={(value) => onKind(value === 'all' ? null : value)}
     />
   );
 }
