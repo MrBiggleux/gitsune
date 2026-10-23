@@ -1838,10 +1838,10 @@ mod tests {
         // Des hooks : mises à jour seulement proposées.
         assert_eq!(view.source.policy, UpdatePolicy::Prompt);
         let id = view.source.id.clone();
-        let hooks = h.store.hooks_dir(&id).unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
+            let hooks = h.store.hooks_dir(&id).unwrap();
             let mode = fs::metadata(hooks.join("pre-commit"))
                 .unwrap()
                 .permissions()

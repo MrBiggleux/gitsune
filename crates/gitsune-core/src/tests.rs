@@ -2300,6 +2300,8 @@ fn coupure_de_transfert_reconnue() {
     assert!(started.elapsed() < std::time::Duration::from_millis(1400));
 }
 
+// Hook en bash rendu exécutable par chmod : Unix, comme les autres tests de hooks.
+#[cfg(unix)]
 #[test]
 fn tirage_avec_hook_bash_et_entree_fermee() {
     use crate::lfs::GitRuntime;
