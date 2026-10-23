@@ -116,7 +116,7 @@ import {
   type WorkFile,
 } from './demoData';
 import { demoBranchStats, demoStats } from './demoStats';
-import { ignoreMatcher, previewIgnore } from '../gitignore';
+import { globRegex, ignoreMatcher, previewIgnore } from '../gitignore';
 import { previewAttributes } from '../gitattributes';
 import { refMatches } from '../branchPatterns';
 
@@ -315,6 +315,21 @@ function applyIgnore(repo: DemoRepo, target: IgnoreTarget) {
   repo.work = repo.work.filter((f) => f.status !== 'untracked' || !ignored(f.path));
   changed(repo);
 }
+
+/* ── Git LFS (démo) ──────────────────────────────────────────────────────── */
+
+const lfsStates = new Map<
+  string,
+  { installed: boolean; pulled: boolean; converted: boolean; pruned: boolean }
+>();
+const demoLfs = (repo: DemoRepo) => {
+  let state = lfsStates.get(repo.path);
+  if (!state) {
+    state = { installed: false, pulled: false, converted: false, pruned: false };
+    lfsStates.set(repo.path, state);
+  }
+  return state;
+};
 
 /* ── Attributs (démo) ────────────────────────────────────────────────────── */
 
@@ -2194,6 +2209,60 @@ export const demoBackend: Backend = {
       patterns: [...repo.lfs],
     };
   },
+  async lfsStatus(path) {
+    await read();
+    const repo = repoAt(path);
+    const tracked = ignoreCandidates(repo)
+      .filter((c) => c.tracked)
+      .map((c) => c.path)
+      .sort();
+    const patterns = repo.lfs.map((pattern) => {
+      const re = globRegex(pattern);
+      // Le dépôt de démo n'a pas de gros fichiers : quelques-uns sont simulés par motif.
+      const real = re ? tracked.filter((f) => re.test(f)).length : 0;
+      return { pattern, files: real || 2 + (pattern.length % 6) };
+    });
+    const count = patterns.reduce((n, p) => n + p.files, 0);
+    const state = demoLfs(repo);
+    return {
+      available: true,
+      version: '3.6.1',
+      installed: state.installed,
+      patterns,
+      files: count,
+      size: count * 13_400_000,
+      missing: state.pulled || !count ? 0 : 3,
+      missingSamples:
+        state.pulled || !count
+          ? []
+          : ['docs/captures/demo.mp4', 'design/maquette.psd', 'design/icones.psd'],
+      unconverted: state.converted || !count ? 0 : 1,
+      unconvertedSamples: state.converted || !count ? [] : ['design/ancien-logo.psd'],
+      cacheSize: state.pruned ? 141_000_000 : 412_600_000,
+      cacheObjects: state.pruned ? 11 : 37,
+    };
+  },
+  async lfsInstall(path) {
+    await write();
+    demoLfs(repoAt(path)).installed = true;
+  },
+  async lfsPrune(path) {
+    await sleep(networkDelay());
+    const state = demoLfs(repoAt(path));
+    if (state.pruned) return 0;
+    state.pruned = true;
+    return 412_600_000 - 141_000_000;
+  },
+  async lfsConvert(path) {
+    await write();
+    const repo = repoAt(path);
+    const state = demoLfs(repo);
+    if (state.converted) return 0;
+    state.converted = true;
+    putWork(repo, workFile('lfs-convert', 'design/ancien-logo.psd', 'modified', 0, 0, true));
+    changed(repo);
+    return 1;
+  },
   async lfsTrack(path, pattern) {
     await write();
     const repo = repoAt(path);
@@ -2217,6 +2286,7 @@ export const demoBackend: Backend = {
     const repo = repoAt(path);
     if (!repo.lfs.length) fail('lfsUnavailable');
     await sleep(networkDelay());
+    demoLfs(repo).pulled = true;
   },
 
   async accounts() {

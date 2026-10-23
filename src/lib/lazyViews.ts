@@ -16,7 +16,6 @@ export const loaders = {
   flow: () => import('../components/dialogs/FlowDialog'),
   repoSettings: () => import('../components/dialogs/RepoSettingsDialog'),
   gitignore: () => import('../components/dialogs/GitignoreDialog'),
-  lfs: () => import('../components/dialogs/LfsDialog'),
   submodule: () => import('../components/dialogs/SubmoduleDialog'),
   newIssue: () => import('../components/dialogs/NewIssueDialog'),
   label: () => import('../components/dialogs/LabelDialog'),

@@ -3,12 +3,18 @@
 //! libgit2 ne gère pas LFS : les transferts passent par Git et Git LFS, embarqués dans les
 //! ressources de l'application (`resources/git`, voir scripts/git-bundle.mjs) ou installés.
 
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{SystemTime, UNIX_EPOCH};
 
+use git2::{AttrCheckFlags, Index, IndexEntry, IndexTime, Oid, Repository};
+use globset::{GlobBuilder, GlobSetBuilder};
+
+use crate::attributes::glob_of;
 use crate::error::Result;
 use crate::repo::{self, open};
-use crate::types::LfsInfo;
+use crate::types::{LfsInfo, LfsPatternFiles, LfsStatus};
 
 const EXE: &str = if cfg!(windows) { ".exe" } else { "" };
 
@@ -205,32 +211,350 @@ fn basic_auth(user: &str, token: &str) -> String {
     format!("Authorization: Basic {out}")
 }
 
-/// `git lfs install --local` puis `git lfs pull`. Le jeton passe par l'environnement
-/// (GIT_CONFIG_COUNT…), jamais par les arguments (visibles des autres processus).
-pub fn lfs_pull(path: &str, runtime: &GitRuntime, auth: Option<(String, String)>) -> Result<()> {
-    let repo = open(path)?;
-    let dir = repo::workdir(&repo)?;
+/// Lance `git <args>` dans la copie de travail. Le jeton éventuel passe par
+/// l'environnement (GIT_CONFIG_COUNT…), jamais par les arguments (visibles des autres
+/// processus). Renvoie la sortie standard.
+fn run_git(
+    runtime: &GitRuntime,
+    dir: &Path,
+    args: &[&str],
+    auth: Option<&(String, String)>,
+) -> Result<String> {
     let git = runtime.git().ok_or_else(|| err!(GitUnavailable))?;
     if runtime.lfs().is_none() {
         bail!(LfsUnavailable);
     }
+    let mut cmd = runtime.command(&git);
+    cmd.args(args)
+        .current_dir(dir)
+        .env("GIT_TERMINAL_PROMPT", "0");
+    if let Some((user, token)) = auth {
+        cmd.env("GIT_CONFIG_COUNT", "1")
+            .env("GIT_CONFIG_KEY_0", "http.extraHeader")
+            .env("GIT_CONFIG_VALUE_0", basic_auth(user, token));
+    }
+    let out = cmd.output()?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(err!(CommandFailed, format!("git {}", args.join(" "))).detail(err));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// `git lfs install --local` puis `git lfs pull`.
+pub fn lfs_pull(path: &str, runtime: &GitRuntime, auth: Option<(String, String)>) -> Result<()> {
+    let repo = open(path)?;
+    let dir = repo::workdir(&repo)?;
     for args in [&["lfs", "install", "--local"][..], &["lfs", "pull"][..]] {
-        let mut cmd = runtime.command(&git);
-        cmd.args(args)
-            .current_dir(&dir)
-            .env("GIT_TERMINAL_PROMPT", "0");
-        if let Some((user, token)) = &auth {
-            cmd.env("GIT_CONFIG_COUNT", "1")
-                .env("GIT_CONFIG_KEY_0", "http.extraHeader")
-                .env("GIT_CONFIG_VALUE_0", basic_auth(user, token));
-        }
-        let out = cmd.output()?;
-        if !out.status.success() {
-            let err = String::from_utf8_lossy(&out.stderr);
-            return Err(err!(CommandFailed, format!("git {}", args.join(" "))).detail(err));
-        }
+        run_git(runtime, &dir, args, auth.as_ref())?;
     }
     Ok(())
+}
+
+/// `git lfs install --local` : filtres LFS configurés pour ce dépôt (et hooks LFS).
+pub fn lfs_install(path: &str, runtime: &GitRuntime) -> Result<()> {
+    let repo = open(path)?;
+    run_git(
+        runtime,
+        &repo::workdir(&repo)?,
+        &["lfs", "install", "--local"],
+        None,
+    )?;
+    Ok(())
+}
+
+/// `git lfs prune` : supprime du cache local les objets qui ne servent plus (ni à HEAD,
+/// ni aux commits récents, ni à ce qui reste à pousser). Renvoie les octets libérés.
+pub fn lfs_prune(path: &str, runtime: &GitRuntime) -> Result<u64> {
+    let repo = open(path)?;
+    let cache = repo.path().join("lfs").join("objects");
+    let before = dir_size(&cache).0;
+    run_git(runtime, &repo::workdir(&repo)?, &["lfs", "prune"], None)?;
+    Ok(before.saturating_sub(dir_size(&cache).0))
+}
+
+/// Taille maximale d'un pointeur LFS (au-delà, ce n'en est pas un).
+const POINTER_MAX: u64 = 1024;
+/// Fichiers donnés en exemple.
+const SAMPLES: usize = 5;
+
+/// Taille de l'objet désigné par un pointeur LFS, ou `None` si ce n'en est pas un.
+pub fn pointer_size(data: &[u8]) -> Option<u64> {
+    let text = std::str::from_utf8(data).ok()?;
+    if !text.starts_with("version https://git-lfs.github.com/spec/") {
+        return None;
+    }
+    text.lines()
+        .find_map(|l| l.strip_prefix("size "))
+        .and_then(|n| n.trim().parse().ok())
+}
+
+/// Fichier de la copie de travail resté à l'état de pointeur (contenu non téléchargé).
+fn worktree_is_pointer(file: &Path) -> bool {
+    let Ok(meta) = fs::metadata(file) else {
+        return false;
+    };
+    if meta.len() > POINTER_MAX {
+        return false;
+    }
+    fs::read(file).is_ok_and(|data| pointer_size(&data).is_some())
+}
+
+/// Taille et nombre de fichiers d'un dossier (récursif).
+fn dir_size(dir: &Path) -> (u64, usize) {
+    let mut total = (0, 0);
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            match entry.file_type() {
+                Ok(t) if t.is_dir() => stack.push(entry.path()),
+                Ok(t) if t.is_file() => {
+                    total.0 += entry.metadata().map(|m| m.len()).unwrap_or(0);
+                    total.1 += 1;
+                }
+                _ => {}
+            }
+        }
+    }
+    total
+}
+
+/// Le dépôt déclare-t-il des fichiers LFS (`filter=lfs` dans ses fichiers d'attributs) ?
+/// Vérification rapide avant d'interroger les attributs fichier par fichier.
+pub fn declares_lfs(repo: &Repository) -> bool {
+    let mut files = vec![repo.path().join("info").join("attributes")];
+    if let Some(dir) = repo.workdir() {
+        files.push(dir.join(".gitattributes"));
+    }
+    files
+        .iter()
+        .any(|f| fs::read_to_string(f).is_ok_and(|t| t.contains("filter=lfs")))
+}
+
+/// Un fichier (chemin relatif) est-il suivi par LFS d'après les attributs ?
+pub fn is_lfs_file(repo: &Repository, rel: &Path) -> bool {
+    matches!(
+        repo.get_attr(rel, "filter", AttrCheckFlags::FILE_THEN_INDEX),
+        Ok(Some("lfs"))
+    )
+}
+
+/// Entrée d'index pour `rel` : les informations de la copie de travail (taille, dates…),
+/// comme Git, et l'objet `id` (le pointeur) : la copie de travail reste « inchangée ».
+fn index_entry(rel: &Path, id: Oid, meta: &fs::Metadata) -> IndexEntry {
+    let time = |t: std::io::Result<SystemTime>| {
+        t.ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| IndexTime::new(d.as_secs() as i32, d.subsec_nanos()))
+            .unwrap_or_else(|| IndexTime::new(0, 0))
+    };
+    let path = rel.to_string_lossy().replace('\\', "/").into_bytes();
+    #[cfg(unix)]
+    let (ctime, dev, ino, uid, gid, exec) = {
+        use std::os::unix::fs::MetadataExt;
+        (
+            IndexTime::new(meta.ctime() as i32, meta.ctime_nsec() as u32),
+            meta.dev() as u32,
+            meta.ino() as u32,
+            meta.uid(),
+            meta.gid(),
+            meta.mode() & 0o111 != 0,
+        )
+    };
+    #[cfg(not(unix))]
+    let (ctime, dev, ino, uid, gid, exec) = (time(meta.created()), 0, 0, 0, 0, false);
+    IndexEntry {
+        ctime,
+        mtime: time(meta.modified()),
+        dev,
+        ino,
+        mode: if exec { 0o100755 } else { 0o100644 },
+        uid,
+        gid,
+        file_size: meta.len() as u32,
+        id,
+        flags: path.len().min(0xfff) as u16,
+        flags_extended: 0,
+        path,
+    }
+}
+
+/// Indexe un fichier suivi par LFS comme le fait Git : `git lfs clean` range son contenu
+/// dans .git/lfs/objects et renvoie le pointeur, seul enregistré dans l'index (libgit2
+/// n'exécute pas les filtres externes).
+pub fn stage_lfs(
+    repo: &Repository,
+    index: &mut Index,
+    rel: &Path,
+    runtime: &GitRuntime,
+) -> Result<()> {
+    let root = repo::workdir(repo)?;
+    let full = root.join(rel);
+    let git = runtime.git().ok_or_else(|| err!(GitUnavailable))?;
+    if runtime.lfs().is_none() {
+        bail!(LfsUnavailable);
+    }
+    let mut cmd = runtime.command(&git);
+    cmd.args(["lfs", "clean", "--"])
+        .arg(rel)
+        .current_dir(&root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = cmd.spawn()?;
+    // Contenu envoyé depuis un autre fil : le pointeur (petit) est lu pendant ce temps.
+    let mut input = fs::File::open(&full)?;
+    let mut stdin = child
+        .stdin
+        .take()
+        .ok_or_else(|| err!(CommandFailed, "git lfs clean"))?;
+    let writer = std::thread::spawn(move || std::io::copy(&mut input, &mut stdin));
+    let out = child.wait_with_output()?;
+    let _ = writer.join();
+    let subject = format!("git lfs clean {}", rel.display());
+    if !out.status.success() {
+        let detail = String::from_utf8_lossy(&out.stderr);
+        return Err(err!(CommandFailed, subject).detail(detail));
+    }
+    if pointer_size(&out.stdout).is_none() {
+        bail!(CommandFailed, subject);
+    }
+    let id = repo.blob(&out.stdout)?;
+    let meta = fs::metadata(&full)?;
+    index.add(&index_entry(rel, id, &meta))?;
+    Ok(())
+}
+
+/// Motifs LFS du .gitattributes racine, compilés ensemble.
+fn pattern_set(patterns: &[String]) -> (globset::GlobSet, Vec<usize>) {
+    let mut builder = GlobSetBuilder::new();
+    let mut owners = Vec::new();
+    for (i, pattern) in patterns.iter().enumerate() {
+        let glob = glob_of(pattern).and_then(|g| {
+            GlobBuilder::new(&g)
+                .literal_separator(true)
+                .backslash_escape(true)
+                .build()
+                .ok()
+        });
+        if let Some(glob) = glob {
+            builder.add(glob);
+            owners.push(i);
+        }
+    }
+    (
+        builder
+            .build()
+            .unwrap_or_else(|_| globset::GlobSet::empty()),
+        owners,
+    )
+}
+
+/// Fichiers suivis couverts par un motif LFS : (chemin, objet indexé, motifs concernés).
+fn lfs_candidates(
+    repo: &Repository,
+    patterns: &[String],
+) -> Result<Vec<(String, Oid, Vec<usize>)>> {
+    let (set, owners) = pattern_set(patterns);
+    if set.is_empty() {
+        return Ok(Vec::new());
+    }
+    let index = repo.index()?;
+    let mut hits = Vec::new();
+    let mut out = Vec::new();
+    for entry in index.iter() {
+        if (entry.flags >> 12) & 0x3 != 0 || entry.mode == 0o160000 {
+            continue;
+        }
+        let rel = String::from_utf8_lossy(&entry.path).into_owned();
+        set.matches_into(Path::new(&rel), &mut hits);
+        if !hits.is_empty() {
+            out.push((rel, entry.id, hits.iter().map(|&h| owners[h]).collect()));
+        }
+    }
+    Ok(out)
+}
+
+/// Objet indexé : taille de l'objet LFS s'il s'agit d'un pointeur.
+fn indexed_pointer(odb: &git2::Odb, id: Oid) -> Option<u64> {
+    let (size, _) = odb.read_header(id).ok()?;
+    if size as u64 > POINTER_MAX {
+        return None;
+    }
+    odb.read(id).ok().and_then(|o| pointer_size(o.data()))
+}
+
+/// État détaillé : motifs et fichiers concernés, pointeurs, contenus non téléchargés,
+/// fichiers restés hors LFS, cache local. Seuls les fichiers couverts par un motif sont lus.
+pub fn lfs_status(path: &str, runtime: &GitRuntime) -> Result<LfsStatus> {
+    let repo = open(path)?;
+    let root = repo::workdir(&repo)?;
+    let text = fs::read_to_string(attributes_path(&repo)?).unwrap_or_default();
+    let patterns = lfs_patterns(&text);
+    let odb = repo.odb()?;
+    let mut status = LfsStatus {
+        version: lfs_version(runtime),
+        installed: repo.config().is_ok_and(|c| {
+            c.get_string("filter.lfs.process").is_ok() || c.get_string("filter.lfs.smudge").is_ok()
+        }),
+        ..Default::default()
+    };
+    status.available = status.version.is_some();
+    let mut counts = vec![0; patterns.len()];
+    for (rel, id, owners) in lfs_candidates(&repo, &patterns)? {
+        for owner in owners {
+            counts[owner] += 1;
+        }
+        match indexed_pointer(&odb, id) {
+            Some(size) => {
+                status.files += 1;
+                status.size += size;
+                if worktree_is_pointer(&root.join(&rel)) {
+                    status.missing += 1;
+                    if status.missing_samples.len() < SAMPLES {
+                        status.missing_samples.push(rel);
+                    }
+                }
+            }
+            None => {
+                status.unconverted += 1;
+                if status.unconverted_samples.len() < SAMPLES {
+                    status.unconverted_samples.push(rel);
+                }
+            }
+        }
+    }
+    status.patterns = patterns
+        .into_iter()
+        .zip(counts)
+        .map(|(pattern, files)| LfsPatternFiles { pattern, files })
+        .collect();
+    (status.cache_size, status.cache_objects) = dir_size(&repo.path().join("lfs").join("objects"));
+    Ok(status)
+}
+
+/// Passe dans LFS les fichiers couverts par un motif mais indexés en entier : leur pointeur
+/// remplace leur contenu dans l'index (à commiter ; l'historique passé n'est pas réécrit).
+/// Renvoie le nombre de fichiers convertis.
+pub fn lfs_convert(path: &str, runtime: &GitRuntime) -> Result<usize> {
+    let repo = open(path)?;
+    let root = repo::workdir(&repo)?;
+    let text = fs::read_to_string(attributes_path(&repo)?).unwrap_or_default();
+    let odb = repo.odb()?;
+    let todo: Vec<String> = lfs_candidates(&repo, &lfs_patterns(&text))?
+        .into_iter()
+        .filter(|(rel, id, _)| indexed_pointer(&odb, *id).is_none() && root.join(rel).is_file())
+        .map(|(rel, _, _)| rel)
+        .collect();
+    let mut index = repo.index()?;
+    for rel in &todo {
+        stage_lfs(&repo, &mut index, Path::new(rel), runtime)?;
+    }
+    index.write()?;
+    Ok(todo.len())
 }
 
 #[cfg(test)]

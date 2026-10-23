@@ -1,0 +1,62 @@
+import type { Messages } from '../../index';
+
+export const lfs: Messages['lfs'] = {
+  section: 'LFS',
+  lead: 'Veliki binarni fajlovi praćeni kroz LFS čuvaju se odvojeno: repozitorijum zadržava samo lagani pokazivač. Obrasci se upisuju u .gitattributes (za commit).',
+  missingTool:
+    'Git LFS zahteva Git ugrađen u aplikaciju (instalacije) ili instaliran git-lfs. Obrasci ostaju izmenljivi; indeksiranje LFS fajlova, preuzimanje i čišćenje su isključeni.',
+  version: 'Git LFS {version}',
+  reading: 'Čitanje LFS stanja…',
+  loadFailed: 'Čitanje LFS stanja nije uspelo',
+  stats: {
+    files: { one: 'fajl u LFS-u', few: 'fajla u LFS-u', other: 'fajlova u LFS-u' },
+    missing: { one: 'nepreuzet', few: 'nepreuzeta', other: 'nepreuzetih' },
+    unconverted: { one: 'van LFS-a', other: 'van LFS-a' },
+    cache: 'lokalni keš',
+    cacheObjects: { one: '{count} objekat', few: '{count} objekta', other: '{count} objekata' },
+  },
+  install: {
+    title: 'LFS filteri',
+    desc: 'Neophodni da bi Git smeštao praćene fajlove u LFS i preuzimao njihov sadržaj (git lfs install --local).',
+    installed: 'Instalirani',
+    action: 'Instaliraj',
+    done: 'LFS filteri instalirani za ovaj repozitorijum',
+    failed: 'Instalacija LFS filtera nije uspela',
+  },
+  pull: {
+    title: 'Nepreuzeti sadržaji',
+    desc: 'Ovi fajlovi sadrže samo svoj pokazivač: preuzmite njihov sadržaj sa LFS servera.',
+    action: 'Preuzmi',
+    pulling: 'Pull LFS fajlova',
+    pulled: 'LFS fajlovi su ažurni',
+  },
+  convert: {
+    title: 'Fajlovi van LFS-a',
+    desc: 'Obuhvaćeni obrascem, ali sačuvani u celosti u Gitu. Konverzija indeksira njihov pokazivač (za commit); već commitovane verzije ostaju u istoriji.',
+    action: 'Konvertuj',
+    done: {
+      one: '{count} fajl prebačen u LFS: za commit',
+      few: '{count} fajla prebačena u LFS: za commit',
+      other: '{count} fajlova prebačeno u LFS: za commit',
+    },
+    failed: 'Konverzija u LFS nije uspela',
+  },
+  prune: {
+    title: 'Lokalni keš',
+    desc: 'Briše LFS objekte koji više nisu potrebni ni tekućem commitu, ni skorašnjim commitima, ni onome što treba poslati (git lfs prune).',
+    action: 'Očisti',
+    running: 'Čišćenje LFS keša',
+    done: 'Oslobođeno {size}',
+    nothing: 'Nema šta da se očisti',
+  },
+  more: { one: '… i još {count}', other: '… i još {count}' },
+  patterns: 'Praćeni obrasci',
+  none: 'Nijedan fajl nije praćen kroz LFS.',
+  files: { one: '{count} fajl', few: '{count} fajla', other: '{count} fajlova' },
+  noFile: 'nijedan fajl',
+  untrack: 'Prestani da pratiš ovaj obrazac',
+  untrackFailed: 'Uklanjanje obrasca nije uspelo',
+  track: 'Prati',
+  trackFailed: 'Praćenje kroz LFS nije uspelo',
+  placeholder: '*.psd, assets/videos/**',
+};

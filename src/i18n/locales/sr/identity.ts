@@ -32,6 +32,7 @@ export const identity: Messages['identity'] = {
     hooks: 'Hookovi',
     gitignore: '.gitignore',
     gitattributes: '.gitattributes',
+    lfs: 'LFS',
     ai: 'AI asistenti',
   },
   repoTitle: 'Autor commitova',

@@ -45,6 +45,7 @@ import type {
   ProjectItemMove,
   ProjectList,
   LfsInfo,
+  LfsStatus,
   LogOptions,
   MergeOptions,
   MergeOutcome,
@@ -337,6 +338,14 @@ export interface Backend {
     options: FlowFinishOptions,
   ): Promise<MergeOutcome>;
   lfsInfo(path: string): Promise<LfsInfo>;
+  /** État détaillé : motifs et fichiers, pointeurs, contenus manquants, cache local. */
+  lfsStatus(path: string): Promise<LfsStatus>;
+  /** `git lfs install --local`. */
+  lfsInstall(path: string): Promise<void>;
+  /** `git lfs prune` : renvoie les octets libérés dans le cache local. */
+  lfsPrune(path: string): Promise<number>;
+  /** Indexe par LFS les fichiers couverts par un motif mais indexés en entier. */
+  lfsConvert(path: string): Promise<number>;
   lfsTrack(path: string, pattern: string): Promise<LfsInfo>;
   lfsUntrack(path: string, pattern: string): Promise<LfsInfo>;
   /** `git lfs install` + `git lfs pull` (binaire Git LFS requis). */

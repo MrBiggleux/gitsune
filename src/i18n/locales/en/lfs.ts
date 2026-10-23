@@ -1,0 +1,61 @@
+import type { Messages } from '../../index';
+
+export const lfs: Messages['lfs'] = {
+  section: 'LFS',
+  lead: 'Large binary files tracked by LFS are stored separately: the repository only keeps a lightweight pointer. Patterns are saved in .gitattributes (to commit).',
+  missingTool:
+    'Git LFS needs the app’s bundled Git (installers) or git-lfs installed. Patterns stay editable; staging LFS files, downloading and cleaning are disabled.',
+  version: 'Git LFS {version}',
+  reading: 'Reading LFS status…',
+  loadFailed: 'Could not read the LFS status',
+  stats: {
+    files: { one: 'file in LFS', other: 'files in LFS' },
+    missing: { one: 'not downloaded', other: 'not downloaded' },
+    unconverted: { one: 'outside LFS', other: 'outside LFS' },
+    cache: 'local cache',
+    cacheObjects: { one: '{count} object', other: '{count} objects' },
+  },
+  install: {
+    title: 'LFS filters',
+    desc: 'Required for Git to store tracked files in LFS and fetch their content (git lfs install --local).',
+    installed: 'Installed',
+    action: 'Install',
+    done: 'LFS filters installed for this repository',
+    failed: 'Could not install the LFS filters',
+  },
+  pull: {
+    title: 'Content not downloaded',
+    desc: 'These files only contain their pointer: download their content from the LFS server.',
+    action: 'Download',
+    pulling: 'Pulling LFS files',
+    pulled: 'LFS files up to date',
+  },
+  convert: {
+    title: 'Files outside LFS',
+    desc: 'Matched by a pattern but stored in full in Git. Converting stages their pointer (to commit); versions already committed stay in the history.',
+    action: 'Convert',
+    done: {
+      one: '{count} file moved to LFS: to commit',
+      other: '{count} files moved to LFS: to commit',
+    },
+    failed: 'Could not convert to LFS',
+  },
+  prune: {
+    title: 'Local cache',
+    desc: 'Deletes LFS objects no longer needed by the current commit, recent commits or anything left to push (git lfs prune).',
+    action: 'Clean up',
+    running: 'Cleaning the LFS cache',
+    done: '{size} freed',
+    nothing: 'Nothing to clean up',
+  },
+  more: { one: '… and {count} more', other: '… and {count} more' },
+  patterns: 'Tracked patterns',
+  none: 'No file is tracked by LFS.',
+  files: { one: '{count} file', other: '{count} files' },
+  noFile: 'no file',
+  untrack: 'Stop tracking this pattern',
+  untrackFailed: 'Could not remove the pattern',
+  track: 'Track',
+  trackFailed: 'Could not track with LFS',
+  placeholder: '*.psd, assets/videos/**',
+};

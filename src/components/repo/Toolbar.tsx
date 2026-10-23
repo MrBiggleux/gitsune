@@ -258,7 +258,7 @@ export function Toolbar({
           label="LFS"
           title={t('repo.toolbar.lfsTitle')}
           active={!!repo.lfs?.enabled}
-          onClick={() => open({ kind: 'lfs', path })}
+          onClick={() => open({ kind: 'repo-settings', path, section: 'lfs' })}
         />
         {prsSupported && (
           <ToolButton

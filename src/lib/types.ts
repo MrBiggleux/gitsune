@@ -356,6 +356,33 @@ export interface LfsInfo {
   patterns: string[];
 }
 
+/** Motif suivi par LFS et nombre de fichiers suivis qu'il concerne. */
+export interface LfsPatternFiles {
+  pattern: string;
+  files: number;
+}
+
+/** État détaillé de Git LFS dans un dépôt (paramètres du dépôt › LFS). */
+export interface LfsStatus {
+  available: boolean;
+  version: string | null;
+  /** Filtres LFS configurés (`git lfs install`, pour ce dépôt ou globalement). */
+  installed: boolean;
+  patterns: LfsPatternFiles[];
+  /** Fichiers suivis enregistrés comme pointeurs LFS, et taille totale de leurs objets. */
+  files: number;
+  size: number;
+  /** Pointeurs dont le contenu n'est pas téléchargé (la copie de travail est le pointeur). */
+  missing: number;
+  missingSamples: string[];
+  /** Fichiers couverts par un motif LFS mais indexés en entier (hors LFS). */
+  unconverted: number;
+  unconvertedSamples: string[];
+  /** Cache local `.git/lfs/objects`. */
+  cacheSize: number;
+  cacheObjects: number;
+}
+
 /* ── Comptes et hébergeurs ─────────────────────────────────────────────────── */
 
 export type ProviderKind = 'github' | 'azure' | 'gitlab' | 'bitbucket' | 'generic';

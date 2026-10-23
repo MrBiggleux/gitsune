@@ -6,7 +6,6 @@ import {
   FlowDialog,
   GitignoreDialog,
   LabelDialog,
-  LfsDialog,
   NewIssueDialog,
   RepoSettingsDialog,
   SettingsDialog,
@@ -124,8 +123,6 @@ function MainDialog() {
       return <GitignoreDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'flow':
       return <FlowDialog key={key} dialog={shown} open={open} onClose={close} />;
-    case 'lfs':
-      return <LfsDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'new-issue':
       return <NewIssueDialog key={key} dialog={shown} open={open} onClose={close} />;
   }

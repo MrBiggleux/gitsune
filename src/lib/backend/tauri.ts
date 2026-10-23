@@ -234,6 +234,10 @@ export const tauriBackend: Backend = {
   flowFinish: (path, kind, name, options) =>
     call<never>('flow_finish')({ path, kind, name, options }),
   lfsInfo: (path) => call<never>('lfs_info')({ path }),
+  lfsStatus: (path) => call<never>('lfs_status')({ path }),
+  lfsInstall: (path) => call<void>('lfs_install')({ path }),
+  lfsPrune: (path) => call<number>('lfs_prune')({ path }),
+  lfsConvert: (path) => call<number>('lfs_convert')({ path }),
   lfsTrack: (path, pattern) => call<never>('lfs_track')({ path, pattern }),
   lfsUntrack: (path, pattern) => call<never>('lfs_untrack')({ path, pattern }),
   lfsPull: (path, accountId) => call<void>('lfs_pull')({ path, accountId }),

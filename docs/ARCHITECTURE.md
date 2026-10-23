@@ -60,7 +60,9 @@
   trousseau), puis clés usuelles de `~/.ssh`. Les secrets ne quittent jamais le moteur.
 - **Git LFS** n'est pas géré par libgit2 : les installateurs embarquent une distribution Git
   portable (`npm run git:bundle`, dugite-native, avec git-lfs) utilisée uniquement pour LFS ; à
-  défaut, le Git installé sur le système.
+  défaut, le Git installé sur le système. libgit2 n'exécutant pas les filtres externes, un
+  fichier couvert par `filter=lfs` est indexé via `git lfs clean` (`lfs::stage_lfs`) : l'index
+  reçoit le pointeur, avec les informations du fichier réel pour qu'il ne paraisse pas modifié.
 - **Caches en mémoire** (`history.rs`, `repo_stats.rs`) : l'ordre topologique de l'historique
   (gardé tant que les références ne bougent pas : une page ne lit plus que ses commits), les
   écarts en avance / en retard par paire de commits, et les lignes comptées par commit pour les

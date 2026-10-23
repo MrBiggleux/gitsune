@@ -29,7 +29,6 @@ export const RepoSettingsDialog = lazy(() =>
 export const GitignoreDialog = lazy(() =>
   loaders.gitignore().then((m) => ({ default: m.GitignoreDialog })),
 );
-export const LfsDialog = lazy(() => loaders.lfs().then((m) => ({ default: m.LfsDialog })));
 export const SubmoduleDialog = lazy(() =>
   loaders.submodule().then((m) => ({ default: m.SubmoduleDialog })),
 );

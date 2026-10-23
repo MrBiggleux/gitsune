@@ -447,6 +447,37 @@ pub struct LfsInfo {
     pub patterns: Vec<String>,
 }
 
+/// Motif suivi par LFS et nombre de fichiers suivis qu'il concerne.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LfsPatternFiles {
+    pub pattern: String,
+    pub files: usize,
+}
+
+/// État détaillé de Git LFS dans un dépôt (paramètres du dépôt › LFS).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LfsStatus {
+    pub available: bool,
+    pub version: Option<String>,
+    /// Filtres LFS configurés (`git lfs install`, pour ce dépôt ou globalement).
+    pub installed: bool,
+    pub patterns: Vec<LfsPatternFiles>,
+    /// Fichiers suivis enregistrés comme pointeurs LFS, et taille totale de leurs objets.
+    pub files: usize,
+    pub size: u64,
+    /// Pointeurs dont le contenu n'est pas téléchargé (la copie de travail est le pointeur).
+    pub missing: usize,
+    pub missing_samples: Vec<String>,
+    /// Fichiers couverts par un motif LFS mais indexés en entier (hors LFS).
+    pub unconverted: usize,
+    pub unconverted_samples: Vec<String>,
+    /// Cache local `.git/lfs/objects`.
+    pub cache_size: u64,
+    pub cache_objects: usize,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "kebab-case")]
 pub enum ProviderKind {

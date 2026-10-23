@@ -1,24 +1,48 @@
 //! Index (zone de préparation) et commits.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use git2::{build::CheckoutBuilder, ApplyLocation, ApplyOptions, Repository, Status};
 
 use crate::diff::workdir_diff;
 use crate::error::Result;
+use crate::lfs::{self, GitRuntime};
 use crate::repo::{self, open};
 use crate::types::DiffOptions;
 
 pub fn stage(path: &str, files: &[String]) -> Result<()> {
+    stage_with(path, files, &GitRuntime::default())
+}
+
+/// Indexe des fichiers (ou des dossiers non suivis entiers). Un fichier suivi par LFS
+/// passe par `git lfs clean` : l'index reçoit son pointeur, pas son contenu.
+pub fn stage_with(path: &str, files: &[String], runtime: &GitRuntime) -> Result<()> {
     let repo = open(path)?;
     let dir = repo::workdir(&repo)?;
+    let lfs = lfs::declares_lfs(&repo);
     let mut index = repo.index()?;
+    // Fichiers LFS rencontrés dans les dossiers, indexés ensuite par `git lfs clean`.
+    let mut lfs_files: Vec<PathBuf> = Vec::new();
     for file in files {
         let full = dir.join(file);
         if full.symlink_metadata().is_ok() {
             if full.is_dir() {
                 // Dossier non suivi : tout son contenu.
-                index.add_all([format!("{file}/*")], git2::IndexAddOption::DEFAULT, None)?;
+                let mut skip = |rel: &Path, _: &[u8]| -> i32 {
+                    if lfs && lfs::is_lfs_file(&repo, rel) {
+                        lfs_files.push(rel.to_path_buf());
+                        1
+                    } else {
+                        0
+                    }
+                };
+                index.add_all(
+                    [format!("{file}/*")],
+                    git2::IndexAddOption::DEFAULT,
+                    Some(&mut skip),
+                )?;
+            } else if lfs && lfs::is_lfs_file(&repo, Path::new(file)) {
+                lfs_files.push(PathBuf::from(file));
             } else {
                 index.add_path(Path::new(file))?;
             }
@@ -29,6 +53,9 @@ pub fn stage(path: &str, files: &[String]) -> Result<()> {
                 Err(e) => return Err(e.into()),
             }
         }
+    }
+    for rel in &lfs_files {
+        lfs::stage_lfs(&repo, &mut index, rel, runtime)?;
     }
     index.write()?;
     Ok(())

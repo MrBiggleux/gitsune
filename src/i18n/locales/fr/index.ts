@@ -8,6 +8,7 @@ import { layout } from './layout';
 import { links } from './links';
 import { gitignore } from './gitignore';
 import { gitattributes } from './gitattributes';
+import { lfs } from './lfs';
 import { identity } from './identity';
 import { workspaces } from './workspaces';
 import { submodules } from './submodules';
@@ -34,6 +35,7 @@ export const fr = {
   links,
   gitignore,
   gitattributes,
+  lfs,
   identity,
   submodules,
   spell,

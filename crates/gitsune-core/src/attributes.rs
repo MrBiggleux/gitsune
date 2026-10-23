@@ -10,6 +10,7 @@ use git2::Repository;
 use globset::{GlobBuilder, GlobSetBuilder};
 
 use crate::error::Result;
+use crate::lfs::{self, GitRuntime};
 use crate::repo::{open, workdir};
 use crate::types::{AttributesPreview, AttributesRuleMatch, AttributesTarget};
 
@@ -56,7 +57,7 @@ fn pattern_of(line: &str) -> Option<&str> {
 /// Motif `.gitattributes` → glob sur un chemin relatif. Comme pour .gitignore, un motif
 /// sans « / » vaut à tout niveau ; mais un motif de dossier (`/` final) ou négatif ne
 /// concerne aucun fichier (Git l'ignore).
-fn glob_of(pattern: &str) -> Option<String> {
+pub(crate) fn glob_of(pattern: &str) -> Option<String> {
     if pattern.starts_with('!') || pattern.ends_with('/') {
         return None;
     }
@@ -151,9 +152,10 @@ pub fn attributes_preview(
 
 /// Relit tous les fichiers suivis à travers les filtres en place (fins de ligne, LFS…) et
 /// met l'index à jour, comme `git add --renormalize .`. Renvoie le nombre de fichiers dont
-/// le contenu indexé a changé (à commiter).
-pub fn renormalize(path: &str) -> Result<usize> {
+/// le contenu indexé a changé (à commiter). Les fichiers LFS passent par `git lfs clean`.
+pub fn renormalize(path: &str, runtime: &GitRuntime) -> Result<usize> {
     let repo = open(path)?;
+    let lfs = lfs::declares_lfs(&repo);
     let root = workdir(&repo)?;
     let mut index = repo.index()?;
     let entries: Vec<(PathBuf, git2::Oid)> = index
@@ -170,7 +172,11 @@ pub fn renormalize(path: &str) -> Result<usize> {
         // Comme Git, libgit2 ne normalise pas (`text=auto`) un fichier dont la version
         // indexée contient déjà des CRLF : on retire l'entrée avant de l'ajouter de nouveau.
         index.remove_path(&rel)?;
-        index.add_path(&rel)?;
+        if lfs && lfs::is_lfs_file(&repo, &rel) {
+            lfs::stage_lfs(&repo, &mut index, &rel, runtime)?;
+        } else {
+            index.add_path(&rel)?;
+        }
         if index.get_path(&rel, 0).is_some_and(|e| e.id != before) {
             changed += 1;
         }

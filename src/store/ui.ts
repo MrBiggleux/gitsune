@@ -11,6 +11,7 @@ export type RepoSettingsSection =
   | 'hooks'
   | 'gitignore'
   | 'gitattributes'
+  | 'lfs'
   | 'messages'
   | 'graph'
   | 'ai';
@@ -30,7 +31,6 @@ export type Dialog =
   | { kind: 'tag'; path: string; target: string }
   | { kind: 'stash'; path: string }
   | { kind: 'flow'; path: string; start?: FlowKind }
-  | { kind: 'lfs'; path: string }
   | { kind: 'remote'; path: string; /** Remote à modifier (sinon : ajout). */ name?: string }
   | { kind: 'submodule'; path: string }
   /** Étiquette de dépôt : création (ajoutée à `assignTo`) ou modification (`id`). */

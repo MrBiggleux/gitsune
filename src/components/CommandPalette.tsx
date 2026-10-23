@@ -348,7 +348,7 @@ function useCommands(close: () => void): Command[] {
         id: 'lfs',
         label: label('dialogs.palette.lfs'),
         icon: <HardDrive size={15} />,
-        run: act(() => ui.open({ kind: 'lfs', path: p })),
+        run: act(() => ui.open({ kind: 'repo-settings', path: p, section: 'lfs' })),
       });
       add({
         id: 'prs',

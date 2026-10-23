@@ -32,6 +32,7 @@ export const identity = {
     hooks: 'Hooks',
     gitignore: '.gitignore',
     gitattributes: '.gitattributes',
+    lfs: 'LFS',
     ai: 'Assistants IA',
   },
   repoTitle: 'Auteur des commits',

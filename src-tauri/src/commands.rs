@@ -208,8 +208,9 @@ pub async fn unwatch(app: AppHandle, path: String) {
 
 #[tauri::command]
 pub async fn stage(state: State<'_, AppState>, path: String, files: Vec<String>) -> CmdResult<()> {
+    let runtime = state.runtime.clone();
     with_ref_hooks(&state, true, path.clone(), move || {
-        index::stage(&path, &files)?;
+        index::stage_with(&path, &files, &runtime)?;
         hooks::after_index_change(&path, false);
         Ok(())
     })
@@ -754,8 +755,9 @@ pub async fn attributes_preview(
 }
 
 #[tauri::command]
-pub async fn renormalize(path: String) -> CmdResult<usize> {
-    blocking(move || attributes::renormalize(&path)).await
+pub async fn renormalize(state: State<'_, AppState>, path: String) -> CmdResult<usize> {
+    let runtime = state.runtime.clone();
+    blocking(move || attributes::renormalize(&path, &runtime)).await
 }
 
 #[tauri::command]
@@ -961,6 +963,30 @@ pub async fn flow_finish(
 pub async fn lfs_info(state: State<'_, AppState>, path: String) -> CmdResult<LfsInfo> {
     let runtime = state.runtime.clone();
     blocking(move || lfs::lfs_info(&path, &runtime)).await
+}
+
+#[tauri::command]
+pub async fn lfs_status(state: State<'_, AppState>, path: String) -> CmdResult<LfsStatus> {
+    let runtime = state.runtime.clone();
+    blocking(move || lfs::lfs_status(&path, &runtime)).await
+}
+
+#[tauri::command]
+pub async fn lfs_install(state: State<'_, AppState>, path: String) -> CmdResult<()> {
+    let runtime = state.runtime.clone();
+    blocking(move || lfs::lfs_install(&path, &runtime)).await
+}
+
+#[tauri::command]
+pub async fn lfs_prune(state: State<'_, AppState>, path: String) -> CmdResult<u64> {
+    let runtime = state.runtime.clone();
+    blocking(move || lfs::lfs_prune(&path, &runtime)).await
+}
+
+#[tauri::command]
+pub async fn lfs_convert(state: State<'_, AppState>, path: String) -> CmdResult<usize> {
+    let runtime = state.runtime.clone();
+    blocking(move || lfs::lfs_convert(&path, &runtime)).await
 }
 
 #[tauri::command]

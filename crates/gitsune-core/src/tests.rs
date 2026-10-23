@@ -2938,16 +2938,87 @@ fn attributs_apercu_et_renormalisation() {
         attributes::read_attributes(r.p(), AttributesTarget::Gitattributes).unwrap(),
         "* text=auto\n*.png binary\n"
     );
-    assert_eq!(attributes::renormalize(r.p()).unwrap(), 2);
+    assert_eq!(
+        attributes::renormalize(r.p(), &crate::lfs::GitRuntime::default()).unwrap(),
+        2
+    );
     let repo = git2::Repository::open(r.p()).unwrap();
     let index = repo.index().unwrap();
     let blob = repo
         .find_blob(index.get_path(Path::new("src/app.rs"), 0).unwrap().id)
         .unwrap();
     assert_eq!(blob.content(), b"fn main() {}\n");
-    assert_eq!(attributes::renormalize(r.p()).unwrap(), 0);
+    assert_eq!(
+        attributes::renormalize(r.p(), &crate::lfs::GitRuntime::default()).unwrap(),
+        0
+    );
 
     // Fichier local (.git/info/attributes).
     attributes::write_attributes(r.p(), AttributesTarget::Info, "*.bin -diff\n").unwrap();
     assert!(r.path.join(".git/info/attributes").is_file());
+}
+
+/// Git LFS installé sur la machine (sinon les tests LFS réels sont sautés).
+fn lfs_present() -> bool {
+    use crate::lfs::GitRuntime;
+    GitRuntime::default().lfs().is_some() && GitRuntime::default().git().is_some()
+}
+
+#[test]
+fn lfs_indexation_par_pointeur_et_etat() {
+    if !lfs_present() {
+        eprintln!("git-lfs absent : test sauté");
+        return;
+    }
+    let runtime = crate::lfs::GitRuntime::default();
+    let r = Repo::new();
+    r.commit("lisez-moi.md", "# Démo\n", "premier");
+    // Image commitée en entier avant le suivi par LFS : elle restera « hors LFS ».
+    r.commit("ancien.psd", "ancien contenu binaire", "image hors LFS");
+    lfs::lfs_track(r.p(), "*.psd", &runtime).unwrap();
+    lfs::lfs_install(r.p(), &runtime).unwrap();
+
+    // Nouveau fichier LFS indexé (seul ou par son dossier) : l'index reçoit le pointeur.
+    let content = "x".repeat(4096);
+    r.write("assets/logo.psd", &content);
+    r.write("assets/sous/fond.psd", &content);
+    index::stage_with(r.p(), &[".gitattributes".into(), "assets".into()], &runtime).unwrap();
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let blob_of = |rel: &str| {
+        let index = repo.index().unwrap();
+        let id = index.get_path(Path::new(rel), 0).unwrap().id;
+        repo.find_blob(id).unwrap().content().to_vec()
+    };
+    assert_eq!(lfs::pointer_size(&blob_of("assets/logo.psd")), Some(4096));
+    assert_eq!(
+        lfs::pointer_size(&blob_of("assets/sous/fond.psd")),
+        Some(4096)
+    );
+    // La copie de travail n'apparaît pas modifiée (informations du fichier réel indexées).
+    let status = diff::status(r.p(), false).unwrap();
+    assert!(
+        status.unstaged.iter().all(|c| !c.path.ends_with(".psd")),
+        "{:?}",
+        status.unstaged
+    );
+
+    let status = lfs::lfs_status(r.p(), &runtime).unwrap();
+    assert!(status.installed && status.available);
+    assert_eq!(status.patterns.len(), 1);
+    assert_eq!(status.patterns[0].files, 3);
+    assert_eq!((status.files, status.size), (2, 8192));
+    assert_eq!(status.unconverted_samples, ["ancien.psd"]);
+    assert_eq!(status.missing, 0);
+    assert_eq!(status.cache_objects, 1);
+
+    // Conversion du fichier resté hors LFS, puis renormalisation sans dégâts.
+    assert_eq!(lfs::lfs_convert(r.p(), &runtime).unwrap(), 1);
+    assert_eq!(lfs::lfs_status(r.p(), &runtime).unwrap().unconverted, 0);
+    attributes::renormalize(r.p(), &runtime).unwrap();
+    assert_eq!(lfs::pointer_size(&blob_of("assets/logo.psd")), Some(4096));
+
+    // Contenu non téléchargé : la copie de travail est le pointeur.
+    std::fs::write(r.path.join("assets/logo.psd"), blob_of("assets/logo.psd")).unwrap();
+    let status = lfs::lfs_status(r.p(), &runtime).unwrap();
+    assert_eq!(status.missing_samples, ["assets/logo.psd"]);
 }
