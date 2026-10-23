@@ -765,7 +765,12 @@ fn ouverture_depuis_un_sous_dossier() {
     let sub = r.path.join("dossier");
     let info = repo::info(sub.to_str().unwrap()).unwrap();
     assert_eq!(info.name, "depot");
-    assert_eq!(Path::new(&info.path), r.path.as_path());
+    // Chemins réels des deux côtés : sur macOS, le dossier temporaire /var est un lien vers
+    // /private/var, et la racine renvoyée par le moteur est le chemin réel.
+    assert_eq!(
+        std::fs::canonicalize(&info.path).unwrap(),
+        std::fs::canonicalize(&r.path).unwrap()
+    );
     assert_eq!(
         repo::open("/chemin/inexistant/vraiment")
             .err()
