@@ -230,6 +230,7 @@ export const tauriBackend: Backend = {
 
   flowConfig: (path) => call<never>('flow_config')({ path }),
   flowInit: (path, config) => call<never>('flow_init')({ path, config }),
+  flowDisable: (path) => call<void>('flow_disable')({ path }),
   flowStart: (path, kind, name) => call<string>('flow_start')({ path, kind, name }),
   flowFinish: (path, kind, name, options) =>
     call<never>('flow_finish')({ path, kind, name, options }),

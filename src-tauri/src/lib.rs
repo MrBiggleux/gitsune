@@ -161,6 +161,7 @@ pub fn run() {
             commands::submodule_sync,
             commands::flow_config,
             commands::flow_init,
+            commands::flow_disable,
             commands::flow_start,
             commands::flow_finish,
             commands::lfs_info,

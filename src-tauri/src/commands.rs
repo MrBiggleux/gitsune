@@ -933,6 +933,11 @@ pub async fn flow_init(
 }
 
 #[tauri::command]
+pub async fn flow_disable(path: String) -> CmdResult<()> {
+    blocking(move || flow::flow_disable(&path)).await
+}
+
+#[tauri::command]
 pub async fn flow_start(
     state: State<'_, AppState>,
     path: String,

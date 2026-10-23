@@ -516,6 +516,27 @@ fn git_flow() {
     assert_eq!(tag.target, main.target);
     assert_eq!(r.info().head.branch.as_deref(), Some("develop"));
     assert!(r.path.join("version.txt").exists());
+
+    // Préférences de fin (clés git flow AVH), puis désactivation : les branches restent.
+    assert!(cfg.tag && !cfg.keep_branches);
+    let cfg = flow::flow_init(
+        r.p(),
+        &FlowConfig {
+            keep_branches: true,
+            tag: false,
+            ..cfg
+        },
+    )
+    .unwrap();
+    assert!(cfg.keep_branches && !cfg.tag);
+    let config = git2::Repository::open(r.p()).unwrap().config().unwrap();
+    assert!(config.get_bool("gitflow.hotfix.finish.keep").unwrap());
+    assert!(config.get_bool("gitflow.release.finish.notag").unwrap());
+    flow::flow_disable(r.p()).unwrap();
+    let cfg = flow::flow_config(r.p()).unwrap();
+    assert!(!cfg.enabled && cfg.tag && !cfg.keep_branches);
+    let refs = repo::refs(r.p()).unwrap();
+    assert!(refs.iter().any(|r| r.shorthand == "develop"));
 }
 
 #[test]

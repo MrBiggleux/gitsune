@@ -12,6 +12,7 @@ export type RepoSettingsSection =
   | 'gitignore'
   | 'gitattributes'
   | 'lfs'
+  | 'flow'
   | 'messages'
   | 'graph'
   | 'ai';

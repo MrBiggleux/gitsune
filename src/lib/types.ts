@@ -339,6 +339,10 @@ export interface FlowConfig {
   develop: string;
   prefixes: Record<FlowKind, string>;
   versionTag: string;
+  /** Garder les branches terminées (`gitflow.<type>.finish.keep`). */
+  keepBranches: boolean;
+  /** Taguer les releases et hotfixes terminés (inverse de `gitflow.<type>.finish.notag`). */
+  tag: boolean;
 }
 
 export interface FlowFinishOptions {

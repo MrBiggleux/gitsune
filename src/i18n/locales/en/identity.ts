@@ -33,6 +33,7 @@ export const identity: Messages['identity'] = {
     gitignore: '.gitignore',
     gitattributes: '.gitattributes',
     lfs: 'LFS',
+    flow: 'Git Flow',
     ai: 'AI assistants',
   },
   repoTitle: 'Commit author',

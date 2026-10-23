@@ -95,6 +95,7 @@ import {
   buildNotylus,
   buildSmall,
   mentionIssues,
+  DEFAULT_FLOW,
   DEMO_ROOT,
   emptyRepo,
   fileChangeOf,
@@ -2149,6 +2150,12 @@ export const demoBackend: Backend = {
     repo.flow = { ...copy(config), enabled: true };
     changed(repo);
     return copy(repo.flow);
+  },
+  async flowDisable(path) {
+    await write();
+    const repo = repoAt(path);
+    repo.flow = { ...structuredClone(DEFAULT_FLOW), master: repo.flow.master };
+    changed(repo);
   },
   async flowStart(path, kind, name) {
     await write();

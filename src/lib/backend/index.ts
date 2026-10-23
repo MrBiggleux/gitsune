@@ -330,6 +330,8 @@ export interface Backend {
   /* Git Flow et LFS */
   flowConfig(path: string): Promise<FlowConfig>;
   flowInit(path: string, config: FlowConfig): Promise<FlowConfig>;
+  /** Retire la configuration `gitflow.*` du dépôt (les branches restent). */
+  flowDisable(path: string): Promise<void>;
   flowStart(path: string, kind: FlowKind, name: string): Promise<string>;
   flowFinish(
     path: string,

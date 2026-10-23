@@ -14,6 +14,7 @@ import {
   TriangleAlert,
   UserPen,
   Webhook,
+  Workflow,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
@@ -30,6 +31,7 @@ import { RepoHooksSection } from './RepoHooksSection';
 import { GitignoreSettings } from './GitignoreSettings';
 import { GitattributesSettings } from './GitattributesSettings';
 import { LfsSettings } from './LfsSettings';
+import { FlowSettings } from './FlowSettings';
 import { AiAssistantsSettings } from './AiAssistantsSettings';
 import {
   RepoBranchesSection,
@@ -54,6 +56,7 @@ const GROUPS: { id: string; sections: { id: RepoSettingsSection; icon: ReactNode
     sections: [
       { id: 'branches', icon: <GitBranch size={16} /> },
       { id: 'fetch', icon: <ArrowDownToLine size={16} /> },
+      { id: 'flow', icon: <Workflow size={16} /> },
       { id: 'graph', icon: <GitGraph size={16} /> },
       { id: 'hooks', icon: <Webhook size={16} /> },
       { id: 'gitignore', icon: <EyeOff size={16} /> },
@@ -148,6 +151,7 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
               {section === 'hooks' && <RepoHooksSection path={dialog.path} />}
               {section === 'gitignore' && <GitignoreSettings path={dialog.path} />}
               {section === 'lfs' && <LfsSettings path={dialog.path} />}
+              {section === 'flow' && <FlowSettings path={dialog.path} />}
               {section === 'gitattributes' && (
                 <GitattributesSettings path={dialog.path} onDirtyChange={setUnsaved} />
               )}

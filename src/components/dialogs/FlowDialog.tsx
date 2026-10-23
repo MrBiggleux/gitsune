@@ -31,6 +31,8 @@ const DEFAULT_CONFIG: FlowConfig = {
     support: 'support/',
   },
   versionTag: 'v',
+  keepBranches: false,
+  tag: true,
 };
 
 type Tab = 'start' | 'finish';
@@ -182,7 +184,8 @@ function FlowActions({
   const [name, setName] = useState('');
   const [finishing, setFinishing] = useState<string | null>(null);
   const [tagMessage, setTagMessage] = useState('');
-  const [keepBranch, setKeepBranch] = useState(false);
+  // Valeurs par défaut : préférences du dépôt (paramètres › Git Flow).
+  const [keepBranch, setKeepBranch] = useState(config.keepBranches);
 
   const info = KINDS.find((k) => k.kind === kind)!;
   const kindLabel = (k: FlowKind) => t(`dialogs.flow.kinds.${k}`);
@@ -316,7 +319,10 @@ function FlowActions({
                   className="flow-branch-head"
                   onClick={() => {
                     setFinishing(selected ? null : b.shorthand);
-                    setTagMessage('');
+                    const version = b.shorthand.slice(config.prefixes[k].length);
+                    setTagMessage(
+                      tagged && config.tag ? t('dialogs.flow.tagPlaceholder', { version }) : '',
+                    );
                   }}
                 >
                   <span className="badge">{kindLabel(k)}</span>

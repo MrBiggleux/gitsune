@@ -158,6 +158,8 @@ export const DEFAULT_FLOW: FlowConfig = {
     support: 'support/',
   },
   versionTag: 'v',
+  keepBranches: false,
+  tag: true,
 };
 
 export function emptyRepo(path: string): DemoRepo {

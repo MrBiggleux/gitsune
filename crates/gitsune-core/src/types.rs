@@ -428,6 +428,16 @@ pub struct FlowConfig {
     pub develop: String,
     pub prefixes: FlowPrefixes,
     pub version_tag: String,
+    /// Garder les branches terminées (`gitflow.<type>.finish.keep`).
+    #[serde(default)]
+    pub keep_branches: bool,
+    /// Taguer les releases et hotfixes terminés (inverse de `gitflow.<type>.finish.notag`).
+    #[serde(default = "yes")]
+    pub tag: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

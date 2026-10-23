@@ -33,6 +33,7 @@ export const identity = {
     gitignore: '.gitignore',
     gitattributes: '.gitattributes',
     lfs: 'LFS',
+    flow: 'Git Flow',
     ai: 'Assistants IA',
   },
   repoTitle: 'Auteur des commits',

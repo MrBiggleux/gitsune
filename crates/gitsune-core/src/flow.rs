@@ -35,8 +35,17 @@ fn read_config(repo: &Repository) -> Result<FlowConfig> {
             support: get(&config, "gitflow.prefix.support").unwrap_or_else(|| "support/".into()),
         },
         version_tag: get(&config, "gitflow.prefix.versiontag").unwrap_or_default(),
+        keep_branches: config
+            .get_bool("gitflow.feature.finish.keep")
+            .unwrap_or(false),
+        tag: !config
+            .get_bool("gitflow.release.finish.notag")
+            .unwrap_or(false),
     })
 }
+
+/// Types terminés par une fusion (`support` ne se termine pas).
+const FINISHED: [&str; 4] = ["feature", "bugfix", "release", "hotfix"];
 
 pub fn flow_config(path: &str) -> Result<FlowConfig> {
     let repo = open(path)?;
@@ -75,7 +84,32 @@ pub fn flow_init(path: &str, config: &FlowConfig) -> Result<FlowConfig> {
     ] {
         cfg.set_str(&format!("gitflow.prefix.{key}"), value.trim())?;
     }
+    // Mêmes clés que git flow (AVH) : les deux outils suivent les mêmes préférences.
+    for kind in FINISHED {
+        cfg.set_bool(&format!("gitflow.{kind}.finish.keep"), config.keep_branches)?;
+    }
+    for kind in ["release", "hotfix"] {
+        cfg.set_bool(&format!("gitflow.{kind}.finish.notag"), !config.tag)?;
+    }
     read_config(&repo)
+}
+
+/// Désactive Git Flow : retire la configuration `gitflow.*` du dépôt. Les branches restent.
+pub fn flow_disable(path: &str) -> Result<()> {
+    let repo = open(path)?;
+    let mut local = repo.config()?.open_level(git2::ConfigLevel::Local)?;
+    let mut names: Vec<String> = Vec::new();
+    local.entries(Some("^gitflow\\."))?.for_each(|entry| {
+        if let Ok(name) = entry.name() {
+            names.push(name.to_string());
+        }
+    })?;
+    names.sort();
+    names.dedup();
+    for name in names {
+        local.remove_multivar(&name, ".*")?;
+    }
+    Ok(())
 }
 
 fn prefix(config: &FlowConfig, kind: FlowKind) -> &str {
