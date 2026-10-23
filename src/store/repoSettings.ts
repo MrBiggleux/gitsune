@@ -129,15 +129,6 @@ export const useRepoSettings = create<RepoSettingsState>()((set, get) => {
   };
 });
 
-// Espaces de travail ajoutés ou retirés : l'espace (et donc les règles) d'un dépôt peut
-// changer. Astuce React : `subscribe` hors composant, sans rendu.
-useWorkspaces.subscribe((s, previous) => {
-  if (s.workspaces.length !== previous.workspaces.length) {
-    void useRepoSettings.getState().reloadAll();
-    useRepoSettings.setState({ workspaceRules: {} });
-  }
-});
-
 /** Ce qui s'applique à un dépôt (sans lecture), ou `null`. */
 export const repoSettingsOf = (path: string): RepoSettings | null =>
   useRepoSettings.getState().infos[path]?.effective ?? null;

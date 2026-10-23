@@ -25,7 +25,15 @@ import {
   Wind,
   Globe,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { create } from 'zustand';
 import { useT } from '../../i18n';
 import {
@@ -576,9 +584,8 @@ export function AiAssistantsSettings({
         <div
           className="ai-panes"
           ref={panesRef}
-          style={
-            focused ? undefined : { gridTemplateColumns: `${listWidth}px auto minmax(0, 1fr)` }
-          }
+          // Largeur par une variable : la mise en page étroite (CSS) peut l'ignorer.
+          style={{ '--ai-list-width': `${listWidth}px` } as CSSProperties}
         >
           {!focused && (
             <FileList

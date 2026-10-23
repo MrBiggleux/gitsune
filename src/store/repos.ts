@@ -18,6 +18,7 @@ import { ALL_BRANCHES, scopeBranch, scopeOf, useGraphScope, type GraphScope } fr
 import { hiddenPatternsOf, useRepoSettings } from './repoSettings';
 import { useSettings } from './settings';
 import { errorText } from './toasts';
+import { useWorkspaces } from './workspaces';
 
 /** Commits chargés par page dans le graphe (défilement infini : page suivante à l'approche du bas). */
 export const PAGE_SIZE = 1500;
@@ -457,3 +458,25 @@ export const useRepos = create<ReposState>()((set, get) => {
 
 /** Données d'un dépôt (astuce React : un sélecteur précis évite les rendus inutiles). */
 export const useRepo = (path: string) => useRepos((s) => s.repos[path]);
+
+// Espaces de travail ajoutés ou retirés : l'espace (et donc les règles) d'un dépôt peut
+// changer. Règles relues, graphes rafraîchis là où les branches masquées ont changé ; seules
+// les règles des espaces retirés quittent le cache (un éditeur ouvert garde les siennes).
+// Astuce React : `subscribe` hors composant, sans rendu.
+useWorkspaces.subscribe((s, previous) => {
+  if (s.workspaces === previous.workspaces) return;
+  const roots = new Set(s.workspaces.map((w) => w.path));
+  const before = new Set(previous.workspaces.map((w) => w.path));
+  if (roots.size === before.size && [...roots].every((r) => before.has(r))) return;
+  useRepoSettings.setState((st) => ({
+    workspaceRules: Object.fromEntries(
+      Object.entries(st.workspaceRules).filter(([root]) => roots.has(root)),
+    ),
+  }));
+  void useRepoSettings
+    .getState()
+    .reloadAll()
+    .then((changed) => {
+      for (const path of changed) void useRepos.getState().refresh(path);
+    });
+});

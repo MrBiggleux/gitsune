@@ -2252,8 +2252,8 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  /* Colonnes : liste (largeur choisie, style en ligne), séparateur, éditeur. */
-  grid-template-columns: 250px auto minmax(0, 1fr);
+  /* Colonnes : liste (largeur choisie, `--ai-list-width`), séparateur, éditeur. */
+  grid-template-columns: var(--ai-list-width, 250px) auto minmax(0, 1fr);
 }
 /* Le séparateur fait aussi l'espace entre la liste et l'éditeur. */
 .ai-panes > .splitter.vertical {
@@ -2851,6 +2851,10 @@
   .ai-panes {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 200px 380px;
+  }
+  /* Liste au-dessus : pas de séparateur vertical. */
+  .ai-panes > .splitter {
+    display: none;
   }
   .ai-settings.editor-focus .ai-panes {
     grid-template-rows: 520px;
