@@ -1012,14 +1012,22 @@
   line-height: 1.35;
   user-select: text;
 }
-.details-body {
+/* Corps du message, rendu en Markdown (listes, code, liens…), retours à la ligne gardés. */
+.details-body.markdown {
   margin: 0 0 10px;
   max-height: 180px;
   overflow: auto;
-  white-space: pre-wrap;
   font: 12.5px/1.5 var(--font-ui);
   color: var(--text-muted);
   user-select: text;
+}
+.details-body.markdown h3 {
+  font-size: 13.5px;
+}
+.details-body.markdown h4,
+.details-body.markdown h5,
+.details-body.markdown h6 {
+  font-size: 12.5px;
 }
 .details-people {
   display: flex;
@@ -1040,6 +1048,14 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+/* Adresse cliquable : discrète comme le reste de la ligne, soulignée au survol. */
+.person-email.link-btn {
+  display: inline;
+  color: inherit;
+}
+.person-email.link-btn:hover {
+  color: var(--accent);
 }
 .details-files-head {
   display: flex;

@@ -13,25 +13,41 @@ export function Markdown({
   source,
   rules,
   base,
+  onOpen,
+  className,
 }: {
   source: string;
   rules: LinkRule[];
   /** Adresse de la page (issue, commentaire) : les liens relatifs sont résolus par rapport à elle. */
   base?: string | null;
+  /** Ouverture des références et adresses du texte (par défaut : navigateur). */
+  onOpen?: (href: string) => void;
+  className?: string;
 }) {
   // Astuce React : l'analyse ne refait son travail que si le texte ou la base change.
   const blocks = useMemo(() => parseMarkdown(source, base), [source, base]);
-  return <div className="markdown">{blocks.map((b, i) => renderBlock(b, i, rules))}</div>;
+  const links: Links = { rules, onOpen };
+  return (
+    <div className={`markdown${className ? ` ${className}` : ''}`}>
+      {blocks.map((b, i) => renderBlock(b, i, links))}
+    </div>
+  );
 }
 
-function renderBlock(block: Block, key: number, rules: LinkRule[]): ReactNode {
+/** Règles de liens du texte et ouverture d'un lien. */
+interface Links {
+  rules: LinkRule[];
+  onOpen?: (href: string) => void;
+}
+
+function renderBlock(block: Block, key: number, links: Links): ReactNode {
   switch (block.kind) {
     case 'heading': {
       const Tag = `h${Math.min(6, block.level + 2)}` as 'h3';
-      return <Tag key={key}>{renderInline(block.content, rules)}</Tag>;
+      return <Tag key={key}>{renderInline(block.content, links)}</Tag>;
     }
     case 'paragraph':
-      return <p key={key}>{renderInline(block.content, rules)}</p>;
+      return <p key={key}>{renderInline(block.content, links)}</p>;
     case 'code':
       return (
         <pre key={key} className="markdown-code">
@@ -40,7 +56,7 @@ function renderBlock(block: Block, key: number, rules: LinkRule[]): ReactNode {
       );
     case 'quote':
       return (
-        <blockquote key={key}>{block.blocks.map((b, i) => renderBlock(b, i, rules))}</blockquote>
+        <blockquote key={key}>{block.blocks.map((b, i) => renderBlock(b, i, links))}</blockquote>
       );
     case 'rule':
       return <hr key={key} />;
@@ -50,7 +66,7 @@ function renderBlock(block: Block, key: number, rules: LinkRule[]): ReactNode {
           {item.checked !== null && (
             <input type="checkbox" checked={item.checked} readOnly tabIndex={-1} />
           )}
-          {renderInline(item.content, rules)}
+          {renderInline(item.content, links)}
         </li>
       ));
       return block.ordered ? (
@@ -64,7 +80,7 @@ function renderBlock(block: Block, key: number, rules: LinkRule[]): ReactNode {
   }
 }
 
-function renderInline(content: Inline[], rules: LinkRule[]): ReactNode {
+function renderInline(content: Inline[], links: Links): ReactNode {
   return content.map((node, i) => {
     switch (node.kind) {
       case 'text':
@@ -74,7 +90,7 @@ function renderInline(content: Inline[], rules: LinkRule[]): ReactNode {
             {node.text.split('\n').map((line, j) => (
               <Fragment key={j}>
                 {j > 0 && <br />}
-                <LinkedText text={line} rules={rules} />
+                <LinkedText text={line} rules={links.rules} onOpen={links.onOpen} />
               </Fragment>
             ))}
           </Fragment>
@@ -82,11 +98,11 @@ function renderInline(content: Inline[], rules: LinkRule[]): ReactNode {
       case 'code':
         return <code key={i}>{node.text}</code>;
       case 'strong':
-        return <strong key={i}>{renderInline(node.children, rules)}</strong>;
+        return <strong key={i}>{renderInline(node.children, links)}</strong>;
       case 'em':
-        return <em key={i}>{renderInline(node.children, rules)}</em>;
+        return <em key={i}>{renderInline(node.children, links)}</em>;
       case 'del':
-        return <del key={i}>{renderInline(node.children, rules)}</del>;
+        return <del key={i}>{renderInline(node.children, links)}</del>;
       case 'link':
         return (
           <a
@@ -96,10 +112,11 @@ function renderInline(content: Inline[], rules: LinkRule[]): ReactNode {
             title={node.href}
             onClick={(e) => {
               e.preventDefault();
-              void openLink(node.href);
+              if (links.onOpen) links.onOpen(node.href);
+              else void openLink(node.href);
             }}
           >
-            {renderInline(node.children, [])}
+            {renderInline(node.children, { rules: [] })}
           </a>
         );
     }

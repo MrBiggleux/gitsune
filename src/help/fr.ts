@@ -91,7 +91,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Sélectionnez** un commit : message, auteur, parents, badge « Signé » et fichiers modifiés s’affichent à droite.',
+            '**Sélectionnez** un commit : message, auteur, parents, badge « Signé » et fichiers modifiés s’affichent à droite. La description est rendue en **Markdown** (listes, `code`, liens…) ; un clic sur une adresse écrit à l’auteur (ou ouvre son profil GitHub pour une adresse « noreply »).',
             '**Cliquez un fichier** pour voir son diff, unifié ou côte à côte, avec coloration syntaxique, lignes de contexte et symboles invisibles. {key:diffChange} : modification suivante ; {key:diffFile} : fichier suivant ; {key:diffBack} : retour au graphe.',
             '**Clic droit** sur un commit : checkout, nouvelle branche ou tag ici, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copier le SHA ou le message.',
           ],
@@ -116,7 +116,7 @@ export const fr: HelpContent = {
           type: 'steps',
           items: [
             '**Stagez** un fichier (bouton au survol ou clic droit), tout d’un coup (« Stage all »), ou seulement certains **blocs** depuis le diff du fichier (« Stage hunk »).',
-            '**Écrivez le résumé** du commit, puis une description facultative. La zone indique la branche visée ; un cadenas signale une branche protégée.',
+            '**Écrivez le résumé** du commit, puis une description facultative (Markdown accepté). La zone indique la branche visée ; un cadenas signale une branche protégée.',
             '**Commitez** ({key:commit}), ou « Commit puis push » en une fois. « Amend » remplace le dernier commit.',
           ],
         },

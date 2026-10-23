@@ -207,6 +207,8 @@ export const repo: Messages['repo'] = {
     copyMessage: 'Kopiraj poruku',
   },
   details: {
+    mailTo: 'Pošalji mejl na {email}',
+    profile: 'Otvori profil korisnika {login} na {host} („noreply” adresa, ne prima mejlove)',
     signed: 'Potpisan',
     signedTitle: 'Potpisan commit (OpenPGP, SSH ili X.509). Gitsune ne proverava potpis.',
     noSelection: 'Nijedan komit nije izabran',

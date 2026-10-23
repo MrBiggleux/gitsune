@@ -9,7 +9,9 @@ import {
   GitCommitHorizontal,
 } from 'lucide-react';
 import { useT } from '../../i18n';
+import { emailLink } from '../../lib/emailLink';
 import { absoluteTime, formatTime, shortId } from '../../lib/format';
+import { openLink } from '../../lib/openLink';
 import { backend } from '../../lib/backend';
 import type { CommitDetail, FileChange } from '../../lib/types';
 import { useAvatars } from '../../store/avatars';
@@ -18,6 +20,7 @@ import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { Avatar, Empty, Spinner } from '../ui';
 import { LinkedText, useLinkRules } from '../LinkedText';
+import { Markdown } from '../Markdown';
 import { openMenu } from '../Menu';
 import { FileList, FileViewToggle } from './FileList';
 import { CommitMentions } from './IssueMentions';
@@ -139,9 +142,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
           <LinkedText text={title} rules={rules} onOpen={openHref} />
         </h3>
         {body && (
-          <pre className="details-body">
-            <LinkedText text={body} rules={rules} onOpen={openHref} />
-          </pre>
+          <Markdown className="details-body" source={body} rules={rules} onOpen={openHref} />
         )}
         <div className="details-people">
           <Person
@@ -240,7 +241,8 @@ function Person({
   time: number;
   relative: boolean;
 }) {
-  useT(); // redessine les dates relatives au changement de langue
+  const t = useT(); // redessine aussi les dates relatives au changement de langue
+  const link = emailLink(email);
   return (
     <div className="person">
       <Avatar name={name} email={email} size={30} />
@@ -248,8 +250,24 @@ function Person({
         <div>
           <strong>{name}</strong> <span className="faint">{label}</span>
         </div>
-        <div className="faint" title={absoluteTime(time)}>
-          {email} · {formatTime(time, relative)}
+        <div className="faint">
+          {link ? (
+            <button
+              type="button"
+              className="link-btn person-email"
+              title={
+                link.kind === 'mail'
+                  ? t('repo.details.mailTo', { email })
+                  : t('repo.details.profile', { login: link.login, host: link.host })
+              }
+              onClick={() => void openLink(link.href)}
+            >
+              {email}
+            </button>
+          ) : (
+            email
+          )}{' '}
+          · <span title={absoluteTime(time)}>{formatTime(time, relative)}</span>
         </div>
       </div>
     </div>

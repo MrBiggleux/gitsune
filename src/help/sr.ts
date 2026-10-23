@@ -92,7 +92,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Izaberite** commit: poruka, autor, roditelji, značka „Potpisan” i izmenjeni fajlovi pojavljuju se desno.',
+            '**Izaberite** commit: poruka, autor, roditelji, značka „Potpisan” i izmenjeni fajlovi pojavljuju se desno. Opis se prikazuje kao **Markdown** (liste, `code`, linkovi…); klik na adresu šalje mejl autoru (ili otvara njegov GitHub profil za „noreply” adresu).',
             '**Kliknite na fajl** da vidite njegov diff, objedinjen ili uporedo, sa bojenjem sintakse, linijama konteksta i nevidljivim simbolima. {key:diffChange}: sledeća izmena; {key:diffFile}: sledeći fajl; {key:diffBack}: povratak na graf.',
             '**Desni klik** na commit: checkout, nova grana ili tag ovde, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), kopiranje SHA ili poruke.',
           ],
@@ -117,7 +117,7 @@ export const sr: HelpContent = {
           type: 'steps',
           items: [
             '**Stage-ujte** fajl (dugme pri prelasku mišem ili desni klik), sve odjednom („Stage all”), ili samo neke **blokove** iz diff-a fajla („Stage hunk”).',
-            '**Napišite rezime** commita, pa opcioni opis. Zona commita prikazuje ciljnu granu; katanac označava zaštićenu granu.',
+            '**Napišite rezime** commita, pa opcioni opis (Markdown je dozvoljen). Zona commita prikazuje ciljnu granu; katanac označava zaštićenu granu.',
             '**Commit** ({key:commit}), ili „Commit, pa push” odjednom. „Amend” zamenjuje poslednji commit.',
           ],
         },

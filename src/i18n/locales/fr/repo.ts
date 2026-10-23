@@ -193,6 +193,9 @@ export const repo = {
     copyMessage: 'Copier le message',
   },
   details: {
+    mailTo: 'Écrire à {email}',
+    profile:
+      'Ouvrir le profil de {login} sur {host} (adresse « noreply », qui ne reçoit pas de courriel)',
     signed: 'Signé',
     signedTitle: 'Commit signé (OpenPGP, SSH ou X.509). Gitsune n’en vérifie pas la signature.',
     noSelection: 'Aucun commit sélectionné',
