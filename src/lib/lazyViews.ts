@@ -13,7 +13,6 @@ export const loaders = {
   accounts: () => import('../components/dialogs/AccountsDialog'),
   settings: () => import('../components/dialogs/SettingsDialog'),
   clone: () => import('../components/dialogs/CloneDialog'),
-  flow: () => import('../components/dialogs/FlowDialog'),
   repoSettings: () => import('../components/dialogs/RepoSettingsDialog'),
   gitignore: () => import('../components/dialogs/GitignoreDialog'),
   submodule: () => import('../components/dialogs/SubmoduleDialog'),

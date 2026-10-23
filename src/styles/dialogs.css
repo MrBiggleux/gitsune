@@ -539,12 +539,55 @@
 .ok-icon {
   color: var(--ok);
 }
-.ssh-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
-  gap: 18px;
+/* Clés SSH : ajout en haut (créer ou ajouter une clé existante), liste en dessous. */
+.ssh-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   flex: 1;
   min-height: 0;
+}
+.ssh-add {
+  padding: 12px 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.ssh-add-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.ssh-add-head h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.ssh-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  column-gap: 14px;
+}
+.ssh-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.ssh-form .input-row .grow {
+  flex: 1;
+  min-width: 0;
+}
+.ssh-list-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 .ssh-keys {
   display: flex;
@@ -589,26 +632,25 @@
   height: 17px;
   font-size: 10px;
 }
-.ssh-fingerprint {
+.ssh-fingerprint,
+.ssh-path {
   font-size: 11px;
 }
-.ssh-new {
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
-  align-self: start;
+.ssh-key .btn.ok {
+  color: var(--ok);
 }
-.ssh-new h3 {
-  margin: 0 0 12px;
-  font-size: 13px;
+/* Clé créée ou ajoutée à l'instant : brève mise en évidence. */
+.ssh-key.fresh {
+  animation: ssh-fresh 1.6s ease-out;
 }
-.ssh-new .btn {
-  width: 100%;
+@keyframes ssh-fresh {
+  from {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
 }
 @media (max-width: 760px) {
-  .accounts-layout,
-  .ssh-layout {
+  .accounts-layout {
     grid-template-columns: 1fr;
   }
   .accounts-list {
@@ -1222,6 +1264,16 @@
 
 /* ── Git Flow (paramètres du dépôt) ──────────────────────────────────────── */
 
+.flow-actions-card {
+  margin: 4px 0 6px;
+  padding: 12px 14px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.flow-actions-card > h3 {
+  margin-top: 0;
+}
 .flow-settings-head {
   display: flex;
   align-items: center;

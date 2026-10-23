@@ -2,7 +2,7 @@
 export const gitflow = {
   on: 'Activé',
   off: 'Désactivé',
-  start: 'Démarrer une branche…',
+  actionsTitle: 'Démarrer ou terminer une branche',
   loadFailed: 'Lecture de la configuration Git Flow impossible',
   branchesTitle: 'Branches permanentes',
   masterDesc: 'Versions publiées : reçoit les releases et les hotfixes, avec leur tag.',
@@ -17,7 +17,6 @@ export const gitflow = {
   tag: 'Taguer les releases et hotfixes',
   tagDesc:
     'Message du tag prérempli à la fin d’une release ou d’un hotfix (gitflow.<type>.finish.notag).',
-  active: { one: 'Branche en cours ({count})', other: 'Branches en cours ({count})' },
   save: 'Enregistrer',
   saved: 'Configuration Git Flow enregistrée',
   saveFailed: 'Enregistrement de la configuration Git Flow impossible',

@@ -1430,8 +1430,41 @@ pub async fn add_to_project(
 }
 
 #[tauri::command]
-pub async fn ssh_keys() -> CmdResult<Vec<SshKey>> {
-    blocking(ssh::list_keys).await
+pub async fn ssh_keys(
+    imported: State<'_, crate::ssh_keys::ImportedKeys>,
+) -> CmdResult<Vec<SshKey>> {
+    let paths = imported.paths();
+    blocking(move || ssh::list_keys_with(&paths)).await
+}
+
+/// Ajoute une clé existante d'un autre dossier (son `.pub`) ; une clé de ~/.ssh est déjà
+/// listée et n'est pas retenue en plus.
+#[tauri::command]
+pub async fn import_ssh_key(
+    imported: State<'_, crate::ssh_keys::ImportedKeys>,
+    path: String,
+) -> CmdResult<SshKey> {
+    let mut key = blocking(move || ssh::read_public(Path::new(&path))).await?;
+    let known = blocking(ssh::list_keys).await?;
+    if !known.iter().any(|k| k.path == key.path) {
+        let public = Path::new(&key.path).with_extension("pub");
+        imported
+            .add(&public)
+            .map_err(|e| err!(CommandFailed, "ssh-keys.json").detail(e.to_string()))?;
+        key.imported = true;
+    }
+    Ok(key)
+}
+
+/// Retire une clé ajoutée de la liste (ses fichiers restent en place).
+#[tauri::command]
+pub async fn forget_ssh_key(
+    imported: State<'_, crate::ssh_keys::ImportedKeys>,
+    path: String,
+) -> CmdResult<()> {
+    imported
+        .remove(Path::new(&path))
+        .map_err(|e| err!(CommandFailed, "ssh-keys.json").detail(e.to_string()))
 }
 
 #[tauri::command]

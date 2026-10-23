@@ -151,7 +151,7 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
               {section === 'hooks' && <RepoHooksSection path={dialog.path} />}
               {section === 'gitignore' && <GitignoreSettings path={dialog.path} />}
               {section === 'lfs' && <LfsSettings path={dialog.path} />}
-              {section === 'flow' && <FlowSettings path={dialog.path} />}
+              {section === 'flow' && <FlowSettings path={dialog.path} start={dialog.flow} />}
               {section === 'gitattributes' && (
                 <GitattributesSettings path={dialog.path} onDirtyChange={setUnsaved} />
               )}

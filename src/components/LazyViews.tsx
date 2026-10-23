@@ -22,7 +22,6 @@ export const SettingsDialog = lazy(() =>
   loaders.settings().then((m) => ({ default: m.SettingsDialog })),
 );
 export const CloneDialog = lazy(() => loaders.clone().then((m) => ({ default: m.CloneDialog })));
-export const FlowDialog = lazy(() => loaders.flow().then((m) => ({ default: m.FlowDialog })));
 export const RepoSettingsDialog = lazy(() =>
   loaders.repoSettings().then((m) => ({ default: m.RepoSettingsDialog })),
 );

@@ -10,6 +10,7 @@ mod global_hooks;
 mod links;
 mod providers;
 mod secrets;
+mod ssh_keys;
 mod terminal;
 mod watch;
 
@@ -58,6 +59,7 @@ pub fn run() {
             // Git et Git LFS embarqués (facultatifs, voir scripts/git-bundle.mjs).
             let bundled = app.path().resource_dir().ok().map(|d| d.join("git"));
             let global_hooks = GlobalHooksStore::load(config.join("global-hooks.json"));
+            app.manage(ssh_keys::ImportedKeys::new(config.join("ssh-keys.json")));
             // Sources partagées : configuration à côté des autres réglages, copies locales
             // dans les données de l'application, skills déployées chez l'utilisateur.
             let home = app.path().home_dir()?;
@@ -83,6 +85,9 @@ pub fn run() {
             links::take_links,
             links::set_link_handlers,
             links::read_clipboard,
+            links::write_clipboard,
+            commands::import_ssh_key,
+            commands::forget_ssh_key,
             commands::open_terminal,
             commands::log_frontend,
             commands::log_dir,

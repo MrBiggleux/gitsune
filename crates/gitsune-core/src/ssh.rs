@@ -21,7 +21,40 @@ fn describe(private: &Path, public: &PublicKey) -> SshKey {
         kind: public.algorithm().as_str().to_string(),
         comment: public.comment().to_string(),
         fingerprint: public.fingerprint(HashAlg::Sha256).to_string(),
+        imported: false,
     }
+}
+
+/// Clé publique existante (`.pub`, ou la clé privée dont le `.pub` est à côté) : `path` est
+/// la clé privée correspondante (même nom sans `.pub`), présente ou non (clé matérielle,
+/// agent).
+pub fn read_public(file: &Path) -> Result<SshKey> {
+    let public_path = if file.extension().is_some_and(|e| e == "pub") {
+        file.to_path_buf()
+    } else {
+        file.with_extension("pub")
+    };
+    if !public_path.is_file() {
+        bail!(PathNotFound, public_path.to_string_lossy());
+    }
+    let public = PublicKey::read_openssh_file(&public_path)
+        .map_err(|e| err!(SshKeyFailed, public_path.to_string_lossy()).detail(e))?;
+    Ok(describe(&public_path.with_extension(""), &public))
+}
+
+/// Clés de ~/.ssh, puis celles ajoutées d'ailleurs (`imported`, chemins des `.pub`), sans
+/// doublon ; une clé ajoutée devenue introuvable est omise.
+pub fn list_keys_with(imported: &[PathBuf]) -> Result<Vec<SshKey>> {
+    let mut keys = list_keys()?;
+    for file in imported {
+        if let Ok(mut key) = read_public(file) {
+            if !keys.iter().any(|k| k.path == key.path) {
+                key.imported = true;
+                keys.push(key);
+            }
+        }
+    }
+    Ok(keys)
 }
 
 /// Clés publiques de `dir` (fichiers `*.pub` lisibles) ; `path` est la clé privée.
@@ -144,5 +177,21 @@ mod tests {
         assert!(generate_key_in(&ssh, "id_test", "", "").is_err());
         assert!(generate_key_in(&ssh, "../x", "", "").is_err());
         assert_eq!(public_key_of(&keys[0].path).unwrap(), key.public_key);
+    }
+
+    #[test]
+    fn cle_existante_ailleurs() {
+        let dir = tempfile::tempdir().unwrap();
+        let key = generate_key_in(dir.path(), "id_travail", "travail@exemple", "").unwrap();
+        // Par le .pub ou par la clé privée : même clé, la privée en `path`.
+        let by_pub = read_public(&dir.path().join("id_travail.pub")).unwrap();
+        let by_private = read_public(&dir.path().join("id_travail")).unwrap();
+        assert_eq!(by_pub, by_private);
+        assert_eq!(by_pub.path, key.path);
+        assert_eq!(by_pub.fingerprint, key.fingerprint);
+        // Fichier qui n'est pas une clé, fichier absent.
+        std::fs::write(dir.path().join("notes.pub"), "pas une clé").unwrap();
+        assert!(read_public(&dir.path().join("notes.pub")).is_err());
+        assert!(read_public(&dir.path().join("absente.pub")).is_err());
     }
 }

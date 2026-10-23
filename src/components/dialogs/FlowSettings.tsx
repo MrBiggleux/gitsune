@@ -1,4 +1,4 @@
-import { GitBranch, Play, Power, Save, Workflow } from 'lucide-react';
+import { Power, Save, Workflow } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
@@ -8,6 +8,7 @@ import { attempt, notify } from '../../store/toasts';
 import { confirm, useUi } from '../../store/ui';
 import { Combobox } from '../Select';
 import { Field, Setting, Spinner, Switch } from '../ui';
+import { FlowActions } from './FlowActions';
 import { refNameError } from './refName';
 
 const KINDS: FlowKind[] = ['feature', 'bugfix', 'release', 'hotfix', 'support'];
@@ -17,7 +18,7 @@ const KINDS: FlowKind[] = ['feature', 'bugfix', 'release', 'hotfix', 'support'];
  * de fin (garder la branche, taguer) et branches en cours. Mêmes clés `gitflow.*` que git
  * flow (AVH), dans .git/config.
  */
-export function FlowSettings({ path }: { path: string }) {
+export function FlowSettings({ path, start }: { path: string; start?: FlowKind | 'finish' }) {
   const t = useT();
   const [saved, setSaved] = useState<FlowConfig | null>(null);
   const [draft, setDraft] = useState<FlowConfig | null>(null);
@@ -60,16 +61,6 @@ export function FlowSettings({ path }: { path: string }) {
     !!refNameError(draft.master.trim()) ||
     !!refNameError(draft.develop.trim()) ||
     draft.master.trim() === draft.develop.trim();
-  const active = saved.enabled
-    ? (refs ?? []).filter(
-        (r) =>
-          r.kind === 'local' &&
-          KINDS.some((k) => saved.prefixes[k] && r.shorthand.startsWith(saved.prefixes[k])),
-      )
-    : [];
-  const kindOf = (branch: string) =>
-    KINDS.find((k) => saved.prefixes[k] && branch.startsWith(saved.prefixes[k]))!;
-
   const reload = async () => {
     await useRepos.getState().refresh(path);
     void useRepos.getState().refreshExtras(path);
@@ -120,27 +111,21 @@ export function FlowSettings({ path }: { path: string }) {
           <Workflow size={12} />
           {t(saved.enabled ? 'gitflow.on' : 'gitflow.off')}
         </span>
-        {saved.enabled && (
-          <>
-            <span className="ref-pill">{saved.master}</span>
-            <span className="faint">{t('dialogs.flow.production')}</span>
-            <span className="ref-pill">{saved.develop}</span>
-            <span className="faint">{t('dialogs.flow.development')}</span>
-          </>
-        )}
         <span className="grow" />
-        {saved.enabled && (
-          <button
-            type="button"
-            className="btn small"
-            onClick={() => useUi.getState().open({ kind: 'flow', path })}
-          >
-            <Play size={13} />
-            {t('gitflow.start')}
-          </button>
-        )}
       </div>
       <p className="faint gitignore-desc">{t('dialogs.flow.explain')}</p>
+
+      {saved.enabled && (
+        <section className="flow-actions-card">
+          <h3>{t('gitflow.actionsTitle')}</h3>
+          <FlowActions
+            path={path}
+            config={saved}
+            start={start}
+            onClose={() => useUi.getState().close()}
+          />
+        </section>
+      )}
 
       <h3>{t('gitflow.branchesTitle')}</h3>
       <Setting
@@ -209,25 +194,6 @@ export function FlowSettings({ path }: { path: string }) {
       <Setting title={t('gitflow.tag')} desc={t('gitflow.tagDesc')}>
         <Switch on={draft.tag} onChange={(tag) => set({ tag })} label={t('gitflow.tag')} />
       </Setting>
-
-      {saved.enabled && (
-        <>
-          <h3>{t('gitflow.active', { count: active.length })}</h3>
-          {active.length ? (
-            <div className="flow-active">
-              {active.map((b) => (
-                <span key={b.name} className="flow-active-branch">
-                  <span className="badge">{t(`dialogs.flow.kinds.${kindOf(b.shorthand)}`)}</span>
-                  <GitBranch size={12} />
-                  <span className="mono">{b.shorthand}</span>
-                </span>
-              ))}
-            </div>
-          ) : (
-            <p className="faint flow-none">{t('dialogs.flow.noBranches')}</p>
-          )}
-        </>
-      )}
 
       <div className="form-actions">
         {saved.enabled && (

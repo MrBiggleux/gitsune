@@ -520,6 +520,9 @@ pub struct SshKey {
     pub kind: String,
     pub comment: String,
     pub fingerprint: String,
+    /// Clé ajoutée depuis un autre dossier que ~/.ssh (son emplacement est retenu).
+    #[serde(default)]
+    pub imported: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

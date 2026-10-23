@@ -226,7 +226,7 @@ export function Toolbar({
           icon={<Workflow size={17} />}
           label="Git Flow"
           active={!!repo.flow?.enabled}
-          onClick={() => open({ kind: 'flow', path })}
+          onClick={() => open({ kind: 'repo-settings', path, section: 'flow' })}
           menu={
             repo.flow?.enabled
               ? (el) =>
@@ -234,24 +234,29 @@ export function Toolbar({
                     `#${t('repo.toolbar.flowStart')}` as const,
                     {
                       label: t('repo.toolbar.flowFeature'),
-                      onClick: () => open({ kind: 'flow', path, start: 'feature' }),
+                      onClick: () =>
+                        open({ kind: 'repo-settings', path, section: 'flow', flow: 'feature' }),
                     },
                     {
                       label: t('repo.toolbar.flowRelease'),
-                      onClick: () => open({ kind: 'flow', path, start: 'release' }),
+                      onClick: () =>
+                        open({ kind: 'repo-settings', path, section: 'flow', flow: 'release' }),
                     },
                     {
                       label: t('repo.toolbar.flowHotfix'),
-                      onClick: () => open({ kind: 'flow', path, start: 'hotfix' }),
+                      onClick: () =>
+                        open({ kind: 'repo-settings', path, section: 'flow', flow: 'hotfix' }),
                     },
                     {
                       label: t('repo.toolbar.flowBugfix'),
-                      onClick: () => open({ kind: 'flow', path, start: 'bugfix' }),
+                      onClick: () =>
+                        open({ kind: 'repo-settings', path, section: 'flow', flow: 'bugfix' }),
                     },
                     '-',
                     {
                       label: t('repo.toolbar.flowFinish'),
-                      onClick: () => open({ kind: 'flow', path }),
+                      onClick: () =>
+                        open({ kind: 'repo-settings', path, section: 'flow', flow: 'finish' }),
                     },
                   ])
               : undefined

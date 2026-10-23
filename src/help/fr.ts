@@ -231,7 +231,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             '**Plusieurs comptes** par hébergeur : le compte d’un dépôt se choisit dans ses paramètres ; à défaut, le premier compte de l’hôte est utilisé.',
-            '**Clés SSH** (Réglages › Clés SSH) : agent SSH, clé par compte, génération d’une clé ed25519 (phrase de passe dans le trousseau), ajout de la clé publique à GitHub.',
+            '**Clés SSH** (Réglages › Clés SSH) : agent SSH, clé par compte, création d’une clé ed25519 (phrase de passe dans le trousseau) ou ajout d’une clé existante (`.pub`, laissée à sa place), copie de la clé publique dans le presse-papier, envoi à GitHub.',
             '**Identité Git** (nom et adresse des commits) : globale dans Réglages › Git, ou propre au dépôt.',
             'Une **portée** de jeton manquante (issues, projets…) est signalée par son nom, à ajouter chez l’hébergeur.',
           ],
@@ -268,7 +268,7 @@ export const fr: HelpContent = {
           type: 'steps',
           items: [
             '**Initialisez** Git Flow dans les paramètres du dépôt, section **Git Flow** : branches de production et de développement, préfixes (`feature/`, `release/`…).',
-            '**Démarrez** une branche depuis le menu Git Flow de la barre d’outils : Feature…, Release…, Hotfix… ou Bugfix….',
+            '**Démarrez** une branche dans cette même section, ou depuis le menu Git Flow de la barre d’outils : Feature…, Release…, Hotfix… ou Bugfix….',
             '**Terminez-la** (« Terminer une branche… ») : fusion dans les bonnes branches, tag pour une release ou un hotfix.',
           ],
         },

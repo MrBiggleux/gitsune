@@ -115,6 +115,8 @@ export interface Backend {
   setLinkHandlers(enabled: boolean): Promise<void>;
   /** Texte du presse-papier, ou `null`. */
   readClipboard(): Promise<string | null>;
+  /** Copie un texte dans le presse-papier du système. */
+  writeClipboard(text: string): Promise<void>;
   /** Écrit une entrée dans le journal de l'application (nettoyée, débit limité). */
   logFrontend(level: LogLevel, message: string): Promise<void>;
   /** Dossier des fichiers du journal (`null` : mode démo). */
@@ -419,6 +421,12 @@ export interface Backend {
   generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;
   /** GitHub : ajoute la clé publique au compte. */
   uploadSshKey(accountId: string, keyPath: string, title: string): Promise<void>;
+  /** Ajoute une clé existante (son `.pub`) d'un autre dossier : l'emplacement est retenu. */
+  importSshKey(path: string): Promise<SshKey>;
+  /** Retire une clé ajoutée de la liste (ses fichiers restent en place). */
+  forgetSshKey(path: string): Promise<void>;
+  /** Choisit un fichier de clé publique (`.pub`), en partant de ~/.ssh. */
+  pickPublicKey(title?: string): Promise<string | null>;
 
   /* Avatars */
   /** Avatars des auteurs chez l'hébergeur du dépôt (GitHub, GitLab ; vide sans compte). */

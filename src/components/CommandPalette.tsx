@@ -336,7 +336,7 @@ function useCommands(close: () => void): Command[] {
         id: 'flow',
         label: label('dialogs.palette.flow'),
         icon: <Workflow size={15} />,
-        run: act(() => ui.open({ kind: 'flow', path: p })),
+        run: act(() => ui.open({ kind: 'repo-settings', path: p, section: 'flow' })),
       });
       add({
         id: 'repo-settings',

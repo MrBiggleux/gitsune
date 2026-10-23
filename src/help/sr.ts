@@ -232,7 +232,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Više naloga** po hostu: nalog repozitorijuma se bira u njegovim podešavanjima; inače se koristi prvi nalog tog hosta.',
-            '**SSH ključevi** (Podešavanja › SSH ključevi): SSH agent, ključ po nalogu, generisanje ed25519 ključa (lozinka u privesku ključeva), dodavanje javnog ključa na GitHub.',
+            '**SSH ključevi** (Podešavanja › SSH ključevi): SSH agent, ključ po nalogu, pravljenje ed25519 ključa (lozinka u privesku ključeva) ili dodavanje postojećeg ključa (`.pub`, ostaje na svom mestu), kopiranje javnog ključa u privremenu memoriju, slanje na GitHub.',
             '**Git identitet** (ime i adresa commitova): globalno u Podešavanja › Git, ili po repozitorijumu.',
             'Nedostajući **opseg** tokena (issues, projekti…) prijavljuje se po imenu, da ga dodate kod hosta.',
           ],
@@ -269,7 +269,7 @@ export const sr: HelpContent = {
           type: 'steps',
           items: [
             '**Inicijalizujte** Git Flow u podešavanjima repozitorijuma, odeljak **Git Flow**: produkciona i razvojna grana, prefiksi (`feature/`, `release/`…).',
-            '**Započnite** granu iz Git Flow menija na traci alata: Feature…, Release…, Hotfix… ili Bugfix….',
+            '**Započnite** granu u istom odeljku ili iz Git Flow menija na traci alata: Feature…, Release…, Hotfix… ili Bugfix….',
             '**Završite je** („Završi granu…”): spajanje u prave grane, tag za release ili hotfix.',
           ],
         },

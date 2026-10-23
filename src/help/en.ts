@@ -231,7 +231,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Several accounts** per host: a repository’s account is chosen in its settings; otherwise the first account of the host is used.',
-            '**SSH keys** (Settings › SSH keys): SSH agent, key per account, ed25519 key generation (passphrase in the keychain), public key added to GitHub.',
+            '**SSH keys** (Settings › SSH keys): SSH agent, key per account, ed25519 key creation (passphrase in the keychain) or adding an existing key (`.pub`, left where it is), copying the public key to the clipboard, sending it to GitHub.',
             '**Git identity** (name and email of commits): global in Settings › Git, or per repository.',
             'A missing token **scope** (issues, projects…) is reported by name, to add at the host.',
           ],
@@ -268,7 +268,7 @@ export const en: HelpContent = {
           type: 'steps',
           items: [
             '**Initialize** Git Flow in the repository settings, **Git Flow** section: production and development branches, prefixes (`feature/`, `release/`…).',
-            '**Start** a branch from the Git Flow menu of the toolbar: Feature…, Release…, Hotfix… or Bugfix….',
+            '**Start** a branch in this same section, or from the Git Flow menu of the toolbar: Feature…, Release…, Hotfix… or Bugfix….',
             '**Finish** it (“Finish a branch…”): merged into the right branches, tagged for a release or a hotfix.',
           ],
         },

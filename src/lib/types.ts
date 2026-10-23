@@ -750,6 +750,8 @@ export interface SshKey {
   kind: string;
   comment: string;
   fingerprint: string;
+  /** Clé ajoutée depuis un autre dossier que ~/.ssh (son emplacement est retenu). */
+  imported?: boolean;
 }
 
 /* ── Accueil ───────────────────────────────────────────────────────────────── */

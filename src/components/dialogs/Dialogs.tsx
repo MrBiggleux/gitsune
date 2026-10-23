@@ -3,7 +3,6 @@ import { useUi, type Confirmation, type Dialog } from '../../store/ui';
 // Dialogues lourds ou rares : chargés à la demande.
 import {
   CloneDialog,
-  FlowDialog,
   GitignoreDialog,
   LabelDialog,
   NewIssueDialog,
@@ -121,8 +120,6 @@ function MainDialog() {
       return <RepoSettingsDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'gitignore':
       return <GitignoreDialog key={key} dialog={shown} open={open} onClose={close} />;
-    case 'flow':
-      return <FlowDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'new-issue':
       return <NewIssueDialog key={key} dialog={shown} open={open} onClose={close} />;
   }

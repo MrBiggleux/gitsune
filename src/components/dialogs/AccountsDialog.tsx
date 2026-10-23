@@ -10,7 +10,6 @@ import {
   ShieldCheck,
   Star,
   Trash2,
-  Upload,
   RefreshCw,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -29,10 +28,11 @@ import {
 import { useIdentity } from '../../store/identity';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
-import { openMenu, openMenuBelow } from '../Menu';
+import { openMenu } from '../Menu';
 import { Select } from '../Select';
-import { Avatar, Empty, Field, Setting, Spinner, Switch } from '../ui';
+import { Avatar, Field, Setting, Spinner, Switch } from '../ui';
 import { AccountAvatar, ProviderMark } from './common';
+import { SshKeysSettings } from './SshKeysSettings';
 
 export type AccountsTab = 'accounts' | 'ssh';
 type Tab = AccountsTab;
@@ -101,7 +101,7 @@ export function AccountsSettings({
       {tab === 'accounts' ? (
         <AccountsTab initial={accountId} keys={keys ?? []} />
       ) : (
-        <SshTab keys={keys} reload={reloadKeys} />
+        <SshKeysSettings keys={keys} reload={reloadKeys} />
       )}
     </div>
   );
@@ -705,168 +705,6 @@ function ProviderSelect({
         icon: <ProviderMark provider={p} size={16} />,
       }))}
     />
-  );
-}
-
-/* ── Clés SSH ────────────────────────────────────────────────────────────── */
-
-function SshTab({ keys, reload }: { keys: SshKey[] | null; reload: () => Promise<void> }) {
-  const t = useT();
-  const accounts = useAccounts((s) => s.accounts);
-  const githubAccounts = accounts.filter((a) => a.provider === 'github');
-  const [copied, setCopied] = useState<string | null>(null);
-
-  const copy = async (key: SshKey) => {
-    try {
-      await navigator.clipboard.writeText(key.publicKey);
-      setCopied(key.path);
-      setTimeout(() => setCopied((c) => (c === key.path ? null : c)), 1600);
-    } catch (e) {
-      notify.error(t('dialogs.ssh.copyFailed'), e);
-    }
-  };
-
-  const upload = (key: SshKey, account: Account) =>
-    attempt(t('dialogs.ssh.uploadFailed'), async () => {
-      const title = `Gitsune — ${key.comment || key.path.split(/[\\/]/).pop()}`;
-      await backend.uploadSshKey(account.id, key.path, title);
-      notify.success(t('dialogs.ssh.uploaded'), `${account.label} (${account.username})`);
-    });
-
-  return (
-    <div className="ssh-layout">
-      <div className="ssh-keys">
-        {keys === null ? (
-          <div className="list-placeholder">
-            <Spinner size={16} /> {t('dialogs.ssh.reading')}
-          </div>
-        ) : keys.length === 0 ? (
-          <Empty icon={<KeyRound size={28} />} title={t('dialogs.ssh.none')}>
-            {t('dialogs.ssh.noneBody')}
-          </Empty>
-        ) : (
-          keys.map((k) => (
-            <div key={k.path} className="ssh-key">
-              <KeyRound size={18} className="ssh-key-icon" />
-              <div className="ssh-key-text">
-                <div className="ssh-key-name">
-                  {k.path
-                    .split(/[\\/]/)
-                    .pop()
-                    ?.replace(/\.pub$/, '')}
-                  <span className="badge">{k.kind}</span>
-                </div>
-                {k.comment && <div className="muted ellipsis">{k.comment}</div>}
-                <div className="faint mono ellipsis ssh-fingerprint" title={k.fingerprint}>
-                  {k.fingerprint}
-                </div>
-              </div>
-              <button type="button" className="btn small" onClick={() => void copy(k)}>
-                {copied === k.path ? <Check size={13} /> : <Copy size={13} />}
-                {t(copied === k.path ? 'dialogs.ssh.copied' : 'dialogs.ssh.copy')}
-              </button>
-              {githubAccounts.length > 0 && (
-                <button
-                  type="button"
-                  className="btn small"
-                  onClick={(e) =>
-                    githubAccounts.length === 1
-                      ? void upload(k, githubAccounts[0])
-                      : openMenuBelow(
-                          e.currentTarget,
-                          githubAccounts.map((a) => ({
-                            label: `${a.label} (${a.username})`,
-                            icon: <ProviderMark provider="github" size={16} />,
-                            onClick: () => void upload(k, a),
-                          })),
-                        )
-                  }
-                >
-                  <Upload size={13} />
-                  {t('dialogs.ssh.toGithub')}
-                </button>
-              )}
-            </div>
-          ))
-        )}
-      </div>
-      <NewKeyForm onCreated={reload} />
-    </div>
-  );
-}
-
-function NewKeyForm({ onCreated }: { onCreated: () => Promise<void> }) {
-  const t = useT();
-  const accounts = useAccounts((s) => s.accounts);
-  const [name, setName] = useState('id_ed25519_gitsune');
-  const [comment, setComment] = useState(accounts.find((a) => a.email)?.email ?? '');
-  const [passphrase, setPassphrase] = useState('');
-  const [again, setAgain] = useState('');
-  const [busy, setBusy] = useState(false);
-  const mismatch = !!again && passphrase !== again;
-  const nameError = /[\\/\s]/.test(name) ? t('dialogs.ssh.fileNameError') : null;
-
-  return (
-    <form
-      className="ssh-new"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (mismatch || nameError || !name) return;
-        setBusy(true);
-        const key = await attempt(t('dialogs.ssh.createFailed'), () =>
-          backend.generateSshKey(name, comment, passphrase),
-        );
-        setBusy(false);
-        if (key) {
-          notify.success(t('dialogs.ssh.created'), key.path);
-          setPassphrase('');
-          setAgain('');
-          await onCreated();
-        }
-      }}
-    >
-      <h3>{t('dialogs.ssh.newTitle')}</h3>
-      <Field label={t('dialogs.ssh.fileName')} help={nameError ?? t('dialogs.ssh.fileNameHelp')}>
-        <input
-          className={`input mono${nameError ? ' invalid' : ''}`}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          spellCheck={false}
-        />
-      </Field>
-      <Field label={t('dialogs.ssh.comment')} help={t('dialogs.ssh.commentHelp')}>
-        <input className="input" value={comment} onChange={(e) => setComment(e.target.value)} />
-      </Field>
-      <Field label={t('dialogs.ssh.passphrase')} help={t('dialogs.ssh.passphraseHelp')}>
-        <input
-          className="input"
-          type="password"
-          value={passphrase}
-          onChange={(e) => setPassphrase(e.target.value)}
-          autoComplete="new-password"
-        />
-      </Field>
-      <Field
-        label={t('dialogs.ssh.confirm')}
-        help={mismatch ? t('dialogs.ssh.mismatch') : undefined}
-      >
-        <input
-          className={`input${mismatch ? ' invalid' : ''}`}
-          type="password"
-          value={again}
-          onChange={(e) => setAgain(e.target.value)}
-          autoComplete="new-password"
-        />
-      </Field>
-      <button
-        type="submit"
-        className="btn primary"
-        disabled={busy || mismatch || !!nameError || !name}
-      >
-        {busy ? <Spinner size={13} /> : <KeyRound size={15} />}
-        {t('dialogs.ssh.create')}
-      </button>
-    </form>
   );
 }
 

@@ -86,3 +86,16 @@ pub async fn read_clipboard() -> Option<String> {
     .ok()
     .flatten()
 }
+
+/// Copie un texte dans le presse-papier (clé publique…) : fiable même hors d'un geste de
+/// l'utilisateur, contrairement à l'API du navigateur dans la fenêtre de l'application.
+#[tauri::command]
+pub async fn write_clipboard(text: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        arboard::Clipboard::new()
+            .and_then(|mut clipboard| clipboard.set_text(text))
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}

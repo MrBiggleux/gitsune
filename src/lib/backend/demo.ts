@@ -1050,6 +1050,9 @@ export const demoBackend: Backend = {
     return () => window.removeEventListener('gitsune:link', onLink);
   },
   async setLinkHandlers() {},
+  async writeClipboard(text) {
+    await navigator.clipboard.writeText(text);
+  },
   async readClipboard() {
     try {
       return await navigator.clipboard.readText();
@@ -2588,6 +2591,27 @@ export const demoBackend: Backend = {
     const key = sshKey(makeRng(hashString(path)), path, comment);
     sshKeys = [...sshKeys, key];
     return copy(key);
+  },
+  async importSshKey(path) {
+    await sleep(300);
+    const pub = path.endsWith('.pub') ? path : `${path}.pub`;
+    const keyPath = pub.slice(0, -4);
+    const known = sshKeys.find((k) => k.path === keyPath);
+    if (known) return copy(known);
+    const name = keyPath.split('/').pop() ?? keyPath;
+    const key: SshKey = {
+      ...sshKey(makeRng(hashString(keyPath)), keyPath, `${name}@poste-travail`),
+      imported: !keyPath.startsWith('/home/demo/.ssh/'),
+    };
+    sshKeys = [...sshKeys, key];
+    return copy(key);
+  },
+  async forgetSshKey(path) {
+    await sleep(100);
+    sshKeys = sshKeys.filter((k) => !(k.imported && k.path === path));
+  },
+  async pickPublicKey(title) {
+    return window.prompt(title ?? 'Clé publique (démo)', '/home/demo/cles/id_ed25519_travail.pub');
   },
   async uploadSshKey(accountId, keyPath) {
     await sleep(800);

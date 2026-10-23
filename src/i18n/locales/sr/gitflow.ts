@@ -3,7 +3,7 @@ import type { Messages } from '../../index';
 export const gitflow: Messages['gitflow'] = {
   on: 'Uključen',
   off: 'Isključen',
-  start: 'Započni granu…',
+  actionsTitle: 'Započni ili završi granu',
   loadFailed: 'Čitanje Git Flow konfiguracije nije uspelo',
   branchesTitle: 'Stalne grane',
   masterDesc: 'Objavljene verzije: prima release i hotfix grane, sa njihovim tagom.',
@@ -18,11 +18,6 @@ export const gitflow: Messages['gitflow'] = {
   tag: 'Taguj release i hotfix grane',
   tagDesc:
     'Poruka taga unapred popunjena pri završetku release ili hotfix grane (gitflow.<type>.finish.notag).',
-  active: {
-    one: 'Grana u toku ({count})',
-    few: 'Grane u toku ({count})',
-    other: 'Grana u toku ({count})',
-  },
   save: 'Sačuvaj',
   saved: 'Git Flow konfiguracija sačuvana',
   saveFailed: 'Čuvanje Git Flow konfiguracije nije uspelo',

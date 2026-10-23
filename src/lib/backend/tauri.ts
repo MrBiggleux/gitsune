@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { homeDir, join } from '@tauri-apps/api/path';
 import { open } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl } from '@tauri-apps/plugin-opener';
 import type { EngineError } from '../../i18n/errors';
@@ -100,6 +101,19 @@ export const tauriBackend: Backend = {
   },
   setLinkHandlers: (enabled) => call<void>('set_link_handlers')({ enabled }),
   readClipboard: () => call<string | null>('read_clipboard')(),
+  writeClipboard: (text) => call<void>('write_clipboard')({ text }),
+  async pickPublicKey(title) {
+    const defaultPath = await homeDir()
+      .then((home) => join(home, '.ssh'))
+      .catch(() => undefined);
+    const result = await open({
+      multiple: false,
+      title,
+      defaultPath,
+      filters: [{ name: 'Clé publique SSH', extensions: ['pub'] }],
+    });
+    return typeof result === 'string' ? result : null;
+  },
   logFrontend: (level, message) => invoke<void>('log_frontend', { level, message }),
   logDir: () => call<string | null>('log_dir')(),
 
@@ -283,6 +297,8 @@ export const tauriBackend: Backend = {
     call<never>('generate_ssh_key')({ name, comment, passphrase }),
   uploadSshKey: (accountId, keyPath, title) =>
     call<void>('upload_ssh_key')({ accountId, keyPath, title }),
+  importSshKey: (path) => call<never>('import_ssh_key')({ path }),
+  forgetSshKey: (path) => call<void>('forget_ssh_key')({ path }),
 
   avatars: (path, requests, accountId) => call<never>('avatars')({ path, requests, accountId }),
   scanWorkspace: (path) => call<never>('scan_workspace')({ path }),

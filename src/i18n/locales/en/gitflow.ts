@@ -3,7 +3,7 @@ import type { Messages } from '../../index';
 export const gitflow: Messages['gitflow'] = {
   on: 'Enabled',
   off: 'Disabled',
-  start: 'Start a branch…',
+  actionsTitle: 'Start or finish a branch',
   loadFailed: 'Could not read the Git Flow configuration',
   branchesTitle: 'Permanent branches',
   masterDesc: 'Released versions: receives releases and hotfixes, with their tag.',
@@ -18,7 +18,6 @@ export const gitflow: Messages['gitflow'] = {
   tag: 'Tag releases and hotfixes',
   tagDesc:
     'Tag message prefilled when finishing a release or hotfix (gitflow.<type>.finish.notag).',
-  active: { one: 'Ongoing branch ({count})', other: 'Ongoing branches ({count})' },
   save: 'Save',
   saved: 'Git Flow configuration saved',
   saveFailed: 'Could not save the Git Flow configuration',

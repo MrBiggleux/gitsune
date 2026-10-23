@@ -37,12 +37,17 @@ export type Dialog =
   | { kind: 'tracking'; path: string; branch: string; upstream: string | null }
   | { kind: 'tag'; path: string; target: string }
   | { kind: 'stash'; path: string }
-  | { kind: 'flow'; path: string; start?: FlowKind }
   | { kind: 'remote'; path: string; /** Remote à modifier (sinon : ajout). */ name?: string }
   | { kind: 'submodule'; path: string }
   /** Étiquette de dépôt : création (ajoutée à `assignTo`) ou modification (`id`). */
   | { kind: 'label'; id?: string; assignTo?: string }
-  | { kind: 'repo-settings'; path: string; section?: RepoSettingsSection }
+  | {
+      kind: 'repo-settings';
+      path: string;
+      section?: RepoSettingsSection;
+      /** Section Git Flow : type de branche à démarrer, ou les branches à terminer. */
+      flow?: FlowKind | 'finish';
+    }
   /** Règles à ajouter au .gitignore (motif personnalisé), avec aperçu. */
   | { kind: 'gitignore'; path: string; initial?: string }
   /** Nouvelle issue chez l'hébergeur du dépôt (GitHub). */

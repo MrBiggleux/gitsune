@@ -1,13 +1,12 @@
 import { motion } from 'motion/react';
-import { Flag, GitBranch, GitMerge, Play, Workflow } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Flag, GitBranch, GitMerge, Play } from 'lucide-react';
+import { useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import type { FlowConfig, FlowKind } from '../../lib/types';
 import { useRepo, useRepos } from '../../store/repos';
 import { attempt, notify } from '../../store/toasts';
-import { Empty, Field, Modal, Segmented, Spinner } from '../ui';
-import type { DialogProps } from './Dialogs';
+import { Empty, Field, Segmented } from '../ui';
 import { refNameError } from './refName';
 
 /** Types de branches Git Flow et branche de départ (libellés : `dialogs.flow.kinds.*`). */
@@ -19,147 +18,14 @@ const KINDS: { kind: FlowKind; from: 'develop' | 'master' }[] = [
   { kind: 'support', from: 'master' },
 ];
 
-const DEFAULT_CONFIG: FlowConfig = {
-  enabled: false,
-  master: 'main',
-  develop: 'develop',
-  prefixes: {
-    feature: 'feature/',
-    bugfix: 'bugfix/',
-    release: 'release/',
-    hotfix: 'hotfix/',
-    support: 'support/',
-  },
-  versionTag: 'v',
-  keepBranches: false,
-  tag: true,
-};
-
 type Tab = 'start' | 'finish';
 
-export function FlowDialog({ dialog, open, onClose }: DialogProps<'flow'>) {
-  const t = useT();
-  const [config, setConfig] = useState<FlowConfig | null>(null);
-
-  useEffect(() => {
-    backend.flowConfig(dialog.path).then(setConfig, () => setConfig(DEFAULT_CONFIG));
-  }, [dialog.path]);
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={t('dialogs.flow.title')}
-      icon={<Workflow size={18} />}
-      width={580}
-      className="flow-dialog"
-    >
-      {!config ? (
-        <div className="list-placeholder">
-          <Spinner size={16} /> {t('dialogs.flow.reading')}
-        </div>
-      ) : config.enabled ? (
-        <FlowActions path={dialog.path} config={config} start={dialog.start} onClose={onClose} />
-      ) : (
-        <FlowInit path={dialog.path} initial={config} onDone={setConfig} />
-      )}
-    </Modal>
-  );
-}
-
-function FlowInit({
-  path,
-  initial,
-  onDone,
-}: {
-  path: string;
-  initial: FlowConfig;
-  onDone: (config: FlowConfig) => void;
-}) {
-  const t = useT();
-  const refs = useRepo(path)?.refs ?? [];
-  // Branche de production : main ou master, selon ce qui existe.
-  const hasMain = refs.some((r) => r.kind === 'local' && r.shorthand === 'main');
-  const hasMaster = refs.some((r) => r.kind === 'local' && r.shorthand === 'master');
-  const [config, setConfig] = useState<FlowConfig>({
-    ...DEFAULT_CONFIG,
-    ...initial,
-    master: hasMain || !hasMaster ? initial.master || 'main' : 'master',
-  });
-  const [busy, setBusy] = useState(false);
-  const setPrefix = (kind: FlowKind, value: string) =>
-    setConfig((c) => ({ ...c, prefixes: { ...c.prefixes, [kind]: value } }));
-
-  return (
-    <div className="flow-init">
-      <div className="flow-explain">
-        <GitBranch size={18} />
-        <p>{t('dialogs.flow.explain')}</p>
-      </div>
-      <div className="form-grid">
-        <Field label={t('dialogs.flow.master')}>
-          <input
-            className="input mono"
-            value={config.master}
-            onChange={(e) => setConfig({ ...config, master: e.target.value })}
-          />
-        </Field>
-        <Field label={t('dialogs.flow.develop')} help={t('dialogs.flow.developHelp')}>
-          <input
-            className="input mono"
-            value={config.develop}
-            onChange={(e) => setConfig({ ...config, develop: e.target.value })}
-          />
-        </Field>
-        {KINDS.map(({ kind }) => (
-          <Field
-            key={kind}
-            label={t('dialogs.flow.prefix', { kind: t(`dialogs.flow.kinds.${kind}`) })}
-          >
-            <input
-              className="input mono"
-              value={config.prefixes[kind]}
-              onChange={(e) => setPrefix(kind, e.target.value)}
-            />
-          </Field>
-        ))}
-        <Field label={t('dialogs.flow.versionTag')} help={t('dialogs.flow.versionTagHelp')}>
-          <input
-            className="input mono"
-            value={config.versionTag}
-            onChange={(e) => setConfig({ ...config, versionTag: e.target.value })}
-          />
-        </Field>
-      </div>
-      <div className="form-actions">
-        <span className="grow" />
-        <button
-          type="button"
-          className="btn primary"
-          disabled={busy || !!refNameError(config.master) || !!refNameError(config.develop)}
-          onClick={async () => {
-            setBusy(true);
-            const result = await attempt(t('dialogs.flow.initFailed'), () =>
-              backend.flowInit(path, { ...config, enabled: true }),
-            );
-            setBusy(false);
-            await useRepos.getState().refresh(path);
-            void useRepos.getState().refreshExtras(path);
-            if (result) {
-              notify.success(t('dialogs.flow.enabled'));
-              onDone(result);
-            }
-          }}
-        >
-          {busy ? <Spinner size={13} /> : <Workflow size={15} />}
-          {t('dialogs.flow.enable')}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function FlowActions({
+/**
+ * Démarrer ou terminer une branche Git Flow (paramètres du dépôt › Git Flow). `start` :
+ * type proposé d'emblée (menu Git Flow de la barre d'outils) ; « finish » : l'onglet des
+ * branches en cours. `onDone` : après l'action (la fenêtre se ferme pour travailler).
+ */
+export function FlowActions({
   path,
   config,
   start,
@@ -167,7 +33,7 @@ function FlowActions({
 }: {
   path: string;
   config: FlowConfig;
-  start?: FlowKind;
+  start?: FlowKind | 'finish';
   onClose: () => void;
 }) {
   const t = useT();
@@ -179,8 +45,10 @@ function FlowActions({
         ({ kind }) => config.prefixes[kind] && r.shorthand.startsWith(config.prefixes[kind]),
       ),
   );
-  const [tab, setTab] = useState<Tab>(start || !flowBranches.length ? 'start' : 'finish');
-  const [kind, setKind] = useState<FlowKind>(start ?? 'feature');
+  const [tab, setTab] = useState<Tab>(
+    start === 'finish' && flowBranches.length ? 'finish' : 'start',
+  );
+  const [kind, setKind] = useState<FlowKind>(start && start !== 'finish' ? start : 'feature');
   const [name, setName] = useState('');
   const [finishing, setFinishing] = useState<string | null>(null);
   const [tagMessage, setTagMessage] = useState('');
