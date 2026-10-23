@@ -1,6 +1,9 @@
 /** Textes partagés par toute l'interface. */
 export const common = {
   cancel: 'Annuler',
+  maximize: 'Agrandir',
+  restoreSize: 'Taille normale',
+  resizeHint: 'Glisser pour redimensionner · double-clic : taille par défaut',
   close: 'Fermer',
   confirm: 'Confirmer',
   save: 'Enregistrer',

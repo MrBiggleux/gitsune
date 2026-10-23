@@ -52,6 +52,7 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
       icon={<FolderCog size={18} />}
       width={900}
       className="settings-dialog"
+      resizable="repo-settings"
     >
       <div className="settings-layout">
         <nav className="settings-nav">

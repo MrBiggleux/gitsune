@@ -1728,3 +1728,36 @@ body.dragging-tab * {
 .notification:focus-within .actions {
   opacity: 1;
 }
+
+/* Fenêtre redimensionnable : poignée en bas à droite, agrandissement. */
+.modal.maximized {
+  width: calc(100vw - 32px) !important;
+  height: calc(100vh - 32px) !important;
+}
+.modal.sized {
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+}
+.modal-resize {
+  /* Un peu en retrait : le coin arrondi de la fenêtre est découpé (overflow), un clic dans
+     l'arrondi tomberait sur le fond et fermerait presque la fenêtre. */
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 12px;
+  height: 12px;
+  z-index: 2;
+  cursor: nwse-resize;
+  border-right: 2px solid var(--border-strong);
+  border-bottom: 2px solid var(--border-strong);
+  border-bottom-right-radius: 6px;
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.modal-resize:hover {
+  opacity: 1;
+  border-color: var(--accent);
+}
+.modal {
+  position: relative;
+}

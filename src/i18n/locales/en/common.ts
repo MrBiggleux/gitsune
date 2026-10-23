@@ -2,6 +2,9 @@ import type { Messages } from '../../index';
 
 export const common: Messages['common'] = {
   cancel: 'Cancel',
+  maximize: 'Maximize',
+  restoreSize: 'Restore size',
+  resizeHint: 'Drag to resize · double-click: default size',
   close: 'Close',
   confirm: 'Confirm',
   save: 'Save',

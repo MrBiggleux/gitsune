@@ -2,6 +2,9 @@ import type { Messages } from '../../index';
 
 export const common: Messages['common'] = {
   cancel: 'Otkaži',
+  maximize: 'Uvećaj',
+  restoreSize: 'Normalna veličina',
+  resizeHint: 'Prevucite za promenu veličine · dvoklik: podrazumevana veličina',
   close: 'Zatvori',
   confirm: 'Potvrdi',
   save: 'Sačuvaj',

@@ -598,7 +598,7 @@
 
 /* ── Réglages ────────────────────────────────────────────────────────────── */
 
-.settings-dialog {
+.settings-dialog:not(.sized):not(.maximized) {
   height: min(700px, 100%);
 }
 .settings-dialog .modal-body {
@@ -1908,7 +1908,9 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  height: 596px;
+  /* Remplit la fenêtre, redimensionnée ou agrandie (`--modal-h` posée par la fenêtre) ;
+     104 px : en-tête de la fenêtre et marges de la section. */
+  height: calc(var(--modal-h, 700px) - 104px);
   max-height: calc(100vh - 150px);
   min-height: 420px;
 }
