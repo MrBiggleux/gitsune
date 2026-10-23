@@ -48,6 +48,7 @@ export const fr: HelpContent = {
           items: [
             '**Dépôts récents et épinglés** : branche, fichiers modifiés, commits en avance ou en retard, dernier commit.',
             '**Espaces de travail** : ajoutez le dossier où vous rangez vos dépôts ; Gitsune les trouve et les affiche selon leur arborescence (aussi dans la palette).',
+            'Un dépôt illisible l’indique : **Dossier introuvable**, **Accès refusé** (le répertoire d’un autre utilisateur, sur un serveur partagé) ou **Appartient à un autre utilisateur** (Git le refuse ; ouvrez-le pour lui faire confiance).',
             '**Statistiques** : commits sur 7 et 30 jours, série de jours, carte d’activité. Vos adresses se règlent dans Réglages › Statistiques.',
             'Revenir à l’accueil : {key:home}.',
           ],
@@ -91,7 +92,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Sélectionnez** un commit : message, auteur, parents, badge « Signé » et fichiers modifiés s’affichent à droite. La description est rendue en **Markdown** (listes, `code`, liens…) ; un clic sur une adresse écrit à l’auteur (ou ouvre son profil GitHub pour une adresse « noreply »).',
+            '**Sélectionnez** un commit : message, auteur, parents, badge « Signé » et fichiers modifiés s’affichent à droite. La description est rendue en **Markdown** (listes, `code`, liens…) ; un clic sur une adresse écrit à l’auteur (ou ouvre son profil GitHub pour une adresse « noreply »). Glissez le séparateur sous le message pour partager la place avec la liste des fichiers.',
             '**Cliquez un fichier** pour voir son diff, unifié ou côte à côte, avec coloration syntaxique, lignes de contexte et symboles invisibles. {key:diffChange} : modification suivante ; {key:diffFile} : fichier suivant ; {key:diffBack} : retour au graphe.',
             '**Clic droit** sur un commit : checkout, nouvelle branche ou tag ici, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copier le SHA ou le message.',
           ],
@@ -314,7 +315,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Règles communes et espaces de travail' },
         {
           type: 'p',
-          text: 'Branches protégées et masquées, branche principale, portée du graphe, récupération automatique, langues du correcteur, convention et longueur des messages se définissent aussi pour **tous les dépôts** (Réglages › Règles communes, dans `~/.gitconfig`) ou pour les dépôts d’un **espace de travail** (bouton « Règles… » de Réglages › Git › Espaces de travail, fichier inclus par Git avec `includeIf`).',
+          text: 'Branches protégées et masquées, branche principale, portée du graphe, récupération automatique, langues du correcteur, convention et longueur des messages se définissent aussi pour **tous les dépôts** (Réglages › Règles communes, fichier de Gitsune inclus par `~/.gitconfig`) ou pour les dépôts d’un **espace de travail** (bouton « Règles… » de Réglages › Git › Espaces de travail, fichier inclus par Git avec `includeIf`).',
         },
         {
           type: 'list',
@@ -436,6 +437,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), couleur d’accent, densité, police du code, icônes de fichiers, animations.',
+            '**Étiquettes** : créez, renommez et colorez les étiquettes qui classent vos dépôts (accueil, ouverture rapide, onglets).',
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
             '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail.',
             '**Règles communes** : branches protégées et masquées, convention des messages… pour tous les dépôts ou ceux d’un espace de travail ([Paramètres du dépôt](#repoSettings)).',

@@ -49,6 +49,7 @@ export const sr: HelpContent = {
           items: [
             '**Nedavni i zakačeni repozitorijumi**: grana, izmenjeni fajlovi, commitovi ispred ili iza, poslednji commit.',
             '**Radni prostori**: dodajte folder u kome čuvate repozitorijume; Gitsune ih pronalazi i prikazuje po strukturi foldera (i u paleti).',
+            'Nečitljiv repozitorijum to i kaže: **Folder nije pronađen**, **Pristup odbijen** (direktorijum drugog korisnika na deljenom serveru) ili **Pripada drugom korisniku** (Git ga odbija; otvorite ga da biste mu verovali).',
             '**Statistika**: commitovi za 7 i 30 dana, niz dana, mapa aktivnosti. Vaše adrese se podešavaju u Podešavanja › Statistika.',
             'Povratak na početnu: {key:home}.',
           ],
@@ -92,7 +93,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Izaberite** commit: poruka, autor, roditelji, značka „Potpisan” i izmenjeni fajlovi pojavljuju se desno. Opis se prikazuje kao **Markdown** (liste, `code`, linkovi…); klik na adresu šalje mejl autoru (ili otvara njegov GitHub profil za „noreply” adresu).',
+            '**Izaberite** commit: poruka, autor, roditelji, značka „Potpisan” i izmenjeni fajlovi pojavljuju se desno. Opis se prikazuje kao **Markdown** (liste, `code`, linkovi…); klik na adresu šalje mejl autoru (ili otvara njegov GitHub profil za „noreply” adresu). Prevucite razdelnik ispod poruke da podelite prostor sa listom fajlova.',
             '**Kliknite na fajl** da vidite njegov diff, objedinjen ili uporedo, sa bojenjem sintakse, linijama konteksta i nevidljivim simbolima. {key:diffChange}: sledeća izmena; {key:diffFile}: sledeći fajl; {key:diffBack}: povratak na graf.',
             '**Desni klik** na commit: checkout, nova grana ili tag ovde, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), kopiranje SHA ili poruke.',
           ],
@@ -312,7 +313,7 @@ export const sr: HelpContent = {
         { type: 'h', text: 'Zajednička pravila i radni prostori' },
         {
           type: 'p',
-          text: 'Zaštićene i skrivene grane, glavna grana, opseg grafa, automatsko preuzimanje, jezici provere pravopisa, konvencija i dužina poruka mogu se definisati i za **sve repozitorijume** (Podešavanja › Zajednička pravila, u `~/.gitconfig`) ili za repozitorijume jednog **radnog prostora** (dugme „Pravila…” u Podešavanja › Git › Radni prostori, fajl koji Git uključuje preko `includeIf`).',
+          text: 'Zaštićene i skrivene grane, glavna grana, opseg grafa, automatsko preuzimanje, jezici provere pravopisa, konvencija i dužina poruka mogu se definisati i za **sve repozitorijume** (Podešavanja › Zajednička pravila, fajl Gitsune-a koji `~/.gitconfig` uključuje) ili za repozitorijume jednog **radnog prostora** (dugme „Pravila…” u Podešavanja › Git › Radni prostori, fajl koji Git uključuje preko `includeIf`).',
         },
         {
           type: 'list',
@@ -434,6 +435,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), boja akcenta, gustina, font koda, ikone fajlova, animacije.',
+            '**Oznake**: pravite, preimenujte i bojite oznake koje razvrstavaju vaše repozitorijume (početna, brzo otvaranje, kartice).',
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
             '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori.',
             '**Zajednička pravila**: zaštićene i skrivene grane, konvencija poruka… za sve repozitorijume ili za one iz jednog radnog prostora ([Podešavanja repozitorijuma](#repoSettings)).',

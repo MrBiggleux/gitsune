@@ -48,6 +48,7 @@ export const en: HelpContent = {
           items: [
             '**Recent and pinned repositories**: branch, changed files, commits ahead or behind, last commit.',
             '**Workspaces**: add the folder where you keep your repositories; Gitsune finds them and shows them as a tree (also in the palette).',
+            'An unreadable repository says why: **Folder not found**, **Access denied** (another user’s directory on a shared server) or **Owned by another user** (Git refuses it; open it to trust it).',
             '**Statistics**: commits over 7 and 30 days, streak, activity map. Your addresses are set in Settings › Statistics.',
             'Back to home: {key:home}.',
           ],
@@ -91,7 +92,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Select** a commit: message, author, parents, “Signed” badge and changed files appear on the right. The description is rendered as **Markdown** (lists, `code`, links…); clicking an address emails the author (or opens their GitHub profile for a “noreply” address).',
+            '**Select** a commit: message, author, parents, “Signed” badge and changed files appear on the right. The description is rendered as **Markdown** (lists, `code`, links…); clicking an address emails the author (or opens their GitHub profile for a “noreply” address). Drag the separator below the message to share the space with the file list.',
             '**Click a file** to see its diff, unified or side by side, with syntax highlighting, context lines and whitespace symbols. {key:diffChange}: next change; {key:diffFile}: next file; {key:diffBack}: back to the graph.',
             '**Right-click** a commit: checkout, new branch or tag here, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copy the SHA or the message.',
           ],
@@ -311,7 +312,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Common rules and workspaces' },
         {
           type: 'p',
-          text: 'Protected and hidden branches, main branch, graph scope, automatic fetch, spell checker languages, message convention and length can also be set for **all repositories** (Settings › Common rules, in `~/.gitconfig`) or for the repositories of a **workspace** (“Rules…” button in Settings › Git › Workspaces, a file Git includes with `includeIf`).',
+          text: 'Protected and hidden branches, main branch, graph scope, automatic fetch, spell checker languages, message convention and length can also be set for **all repositories** (Settings › Common rules, a Gitsune file included by `~/.gitconfig`) or for the repositories of a **workspace** (“Rules…” button in Settings › Git › Workspaces, a file Git includes with `includeIf`).',
         },
         {
           type: 'list',
@@ -432,6 +433,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), accent color, density, code font, file icons, animations.',
+            '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs).',
             '**Spelling**: languages checked in commit messages, personal dictionary.',
             '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces.',
             '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',
