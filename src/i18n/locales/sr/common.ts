@@ -56,7 +56,8 @@ export const common: Messages['common'] = {
     generic: 'Drugo (Git)',
   },
   tokenHelp: {
-    github: 'Lični pristupni token (fine-grained ili klasični) sa dozvolama „repo” i „read:org”.',
+    github:
+      'Lični pristupni token (fine-grained ili klasični) sa dozvolama „repo” i „read:org”, i „read:project” za projekte issue-a („project” za izmenu).',
     azure: 'Personal Access Token sa dozvolom Code (Read & Write).',
     gitlab: 'Lični pristupni token sa dozvolama „api” i „write_repository”.',
     bitbucket: 'Lozinka aplikacije (App password) sa dozvolama Repositories.',
