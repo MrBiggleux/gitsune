@@ -20,8 +20,7 @@ const ifMissing = process.argv.includes('--if-missing');
 
 /** Suffixe de l'archive pour ce système (noms des assets de dugite-native). */
 function assetSuffix() {
-  // GITSUNE_GIT_ARCH : architecture visée si elle diffère de la machine (macOS Intel depuis
-  // un Mac Apple Silicon, en CI).
+  // GITSUNE_GIT_ARCH : architecture visée si elle diffère de la machine (compilation croisée).
   const platform = process.platform;
   const arch = process.env.GITSUNE_GIT_ARCH || process.arch;
   const cpu = { x64: 'x64', arm64: 'arm64', ia32: 'x86', arm: 'arm' }[arch];
