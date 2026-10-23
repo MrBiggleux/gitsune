@@ -10,6 +10,7 @@ export const app = {
     palette: 'Palette de commandes',
     accounts: 'Comptes et clés SSH',
     settings: 'Réglages',
+    help: 'Aide',
     behind: { one: '{count} commit à tirer (pull)', other: '{count} commits à tirer (pull)' },
     ahead: { one: '{count} commit à pousser (push)', other: '{count} commits à pousser (push)' },
     changes: { one: '{count} fichier modifié', other: '{count} fichiers modifiés' },

@@ -19,6 +19,7 @@ export const loaders = {
   submodule: () => import('../components/dialogs/SubmoduleDialog'),
   newIssue: () => import('../components/dialogs/NewIssueDialog'),
   label: () => import('../components/dialogs/LabelDialog'),
+  help: () => import('../components/help/HelpDialog'),
 };
 
 /** Précharge tout, un module à la fois, quand le navigateur n'a rien d'autre à faire. */

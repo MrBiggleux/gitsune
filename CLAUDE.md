@@ -25,6 +25,12 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
 - Listes déroulantes : toujours `Select` (choix dans une liste) ou `Combobox` (texte libre +
   suggestions) de `src/components/Select.tsx`, jamais de `<select>` / `<datalist>` natifs
   (liste dessinée par le système, hors thème ; interdits par ESLint).
+- Aide intégrée (F1, reprise de Makeneko et Loginu) : contenu en données par langue
+  (`src/help/fr.ts`, `en.ts`, `sr.ts`, mêmes sujets et mêmes blocs ; `{key:palette}` pour un
+  raccourci nommé de `src/lib/shortcuts.ts` (`SHORTCUTS`), jamais « Ctrl+… » en dur). Notes de
+  version lues dans `CHANGELOG.md` (tenu par release-please : ne pas le modifier à la main) et
+  affichées après une mise à jour (`store/onboarding.ts`). Nouvelle fonction visible : mettre
+  à jour le sujet d'aide concerné.
 - Textes de l'interface, commentaires et docs en français. Quelques « astuce React : … » en
   commentaire sont bienvenus (l'auteur apprend React).
 - Titres de PR / commits en Conventional Commits.

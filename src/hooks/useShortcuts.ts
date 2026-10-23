@@ -1,15 +1,25 @@
 import { useEffect } from 'react';
 import { toggleQuickOpen } from '../components/TabStrip';
 import { openRepoFolder, openTerminal } from '../lib/open';
+import { isHelpKey } from '../lib/shortcuts';
+import { useHelp } from '../store/help';
 import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
 
-/** Raccourcis globaux (Ctrl ou ⌘). */
+/** Raccourcis globaux (Ctrl ou ⌘, et F1 pour l'aide ; liste dans lib/shortcuts.ts). */
 export function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Aide (F1, ⌘⇧? sur macOS) : ouverte ou refermée, même par-dessus une fenêtre.
+      if (isHelpKey(e)) {
+        e.preventDefault();
+        const help = useHelp.getState();
+        return help.open ? help.close() : help.show();
+      }
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
+      // Aide ouverte : les raccourcis de l'application attendent sa fermeture.
+      if (useHelp.getState().open) return;
       const tabs = useTabs.getState();
       const ui = useUi.getState();
       const key = e.key.toLowerCase();

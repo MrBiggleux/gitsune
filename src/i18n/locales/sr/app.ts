@@ -11,6 +11,7 @@ export const app: Messages['app'] = {
     palette: 'Paleta komandi',
     accounts: 'Nalozi i SSH ključevi',
     settings: 'Podešavanja',
+    help: 'Pomoć',
     behind: {
       one: '{count} commit za pull',
       few: '{count} commita za pull',

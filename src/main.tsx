@@ -11,6 +11,7 @@ import './styles/home.css';
 import './styles/dialogs.css';
 import './styles/code.css';
 import './styles/stats.css';
+import './styles/help.css';
 
 // Erreurs non rattrapées : journal de l'application et centre de notifications.
 installErrorLogging();

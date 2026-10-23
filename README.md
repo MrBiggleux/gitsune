@@ -68,6 +68,8 @@
   densité, police du code ; mise en page adaptée aux grands écrans comme aux fenêtres étroites ;
   animations (désactivables).
 - **Palette de commandes** (Ctrl+K) : actions, branches, dépôts récents, onglets.
+- **Aide intégrée** (F1) : guide par sujets avec recherche, raccourcis clavier, notes de
+  version affichées après chaque mise à jour.
 
 ## Développer
 

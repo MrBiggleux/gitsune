@@ -11,6 +11,7 @@ export const app: Messages['app'] = {
     palette: 'Command palette',
     accounts: 'Accounts and SSH keys',
     settings: 'Settings',
+    help: 'Help',
     behind: { one: '{count} commit to pull', other: '{count} commits to pull' },
     ahead: { one: '{count} commit to push', other: '{count} commits to push' },
     changes: { one: '{count} changed file', other: '{count} changed files' },

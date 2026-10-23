@@ -1,0 +1,481 @@
+import type { HelpContent } from './types';
+
+/** Help in English. */
+export const en: HelpContent = {
+  title: 'Help',
+  search: 'Search help…',
+  noResults: 'No topic matches.',
+  groups: {
+    use: 'Using Gitsune',
+    collaborate: 'Working with a team',
+    configure: 'Configuration',
+    reference: 'Reference',
+  },
+  copy: 'Copy',
+  copied: 'Copied',
+  shortcuts: {
+    head: ['Action', 'Shortcut'],
+    extra: [
+      ['Complete the Conventional Commits type of the summary', 'Tab'],
+      ['Check out a branch, apply a stash (sidebar)', 'double-click'],
+      ['Menu of a branch, commit, file or tab', 'right-click'],
+      ['Open a terminal as administrator (Windows)', 'right-click the Terminal button'],
+      ['Close a dialog, help, a menu or the palette', 'Esc'],
+    ],
+  },
+  topics: {
+    start: {
+      title: 'Getting started',
+      summary: 'Open or clone a repository, find your way around home, tabs and the palette.',
+      keywords:
+        'open clone create init repository home recent pinned tab group workspace palette quick open label',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Gitsune is a desktop Git client: each repository opens in a **tab** with its graph, branches and changes. The Git engine (libgit2) is built in: nothing else to install.',
+        },
+        {
+          type: 'steps',
+          items: [
+            '**Open** an existing repository ({key:open}), **clone** one ({key:clone}) or **create** a new one from the **+** button of the tab bar.',
+            'When cloning, the **My repositories** tab lists the repositories of your accounts (see [Accounts and hosts](#accounts)); a copied URL is picked up from the clipboard.',
+            'Work in the repository: [graph](#graph) in the middle, branches on the left ({key:sidebar}), details and [current changes](#changes) on the right ({key:details}, {key:changes}).',
+          ],
+        },
+        { type: 'h', text: 'Home' },
+        {
+          type: 'list',
+          items: [
+            '**Recent and pinned repositories**: branch, changed files, commits ahead or behind, last commit.',
+            '**Workspaces**: add the folder where you keep your repositories; Gitsune finds them and shows them as a tree (also in the palette).',
+            '**Statistics**: commits over 7 and 30 days, streak, activity map. Your addresses are set in Settings › Statistics.',
+            'Back to home: {key:home}.',
+          ],
+        },
+        { type: 'h', text: 'Tabs and groups' },
+        {
+          type: 'list',
+          items: [
+            '**Quick open** a known repository: {key:quickOpen}; next tab: {key:next}; n-th tab: {key:goto}; close: {key:close}.',
+            '**Right-click** a tab: rename it, put it in a **group** (name, color, collapse), give it a **label** (Personal, Work…).',
+            'Reorder: drag and drop, or {key:moveTab}.',
+            'Tab badges show commits to pull or push, changed files and conflicts, even in the background.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'The **command palette** ({key:palette}) finds everything: repository actions, branches, tabs, recent repositories, workspaces and accounts. Type a few letters, even out of order.',
+        },
+      ],
+    },
+    graph: {
+      title: 'Graph and history',
+      summary: 'Read the history, find a commit, filter branches and view a diff.',
+      keywords:
+        'graph history commit search sha author scope current branch hidden issues column diff split unified cherry-pick revert reset statistics',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The graph shows the commits of every branch, colored by branch, with labels for branches (local and remote together), tags and stashes. It loads page by page: even a repository with tens of thousands of commits stays smooth.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Search** by message, author or SHA in the graph field: {key:searchNext} to move between matches.',
+            '**Scope**: all branches, the current branch only, local or remote branches. Right-click a branch: “Show only this branch”.',
+            '**Hidden branches** (`dependabot/*`…): set in the [repository settings](#repoSettings); a sidebar button shows them for a quick look.',
+            '**Issues column**: the issues mentioned by each commit (`#12`, `AB#123`…), with their title and state. Turn it on in Settings › Appearance.',
+          ],
+        },
+        { type: 'h', text: 'A commit' },
+        {
+          type: 'list',
+          items: [
+            '**Select** a commit: message, author, parents, “Signed” badge and changed files appear on the right.',
+            '**Click a file** to see its diff, unified or side by side, with syntax highlighting, context lines and whitespace symbols. {key:diffChange}: next change; {key:diffFile}: next file; {key:diffBack}: back to the graph.',
+            '**Right-click** a commit: checkout, new branch or tag here, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copy the SHA or the message.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Repository **statistics** (activity, authors, working hours, per branch) open from the palette ({key:palette}, “Statistics”).',
+        },
+      ],
+    },
+    changes: {
+      title: 'Changes and commits',
+      summary: 'Stage files or hunks, write the message, commit and push.',
+      keywords:
+        'stage unstage hunk discard commit amend message summary convention conventional commits spell checker template signing push',
+      blocks: [
+        {
+          type: 'p',
+          text: '**Current changes** ({key:changes}) appear at the top of the graph and in the right panel: **unstaged** files on one side, **staged** files (ready to commit) on the other.',
+        },
+        {
+          type: 'steps',
+          items: [
+            '**Stage** a file (hover button or right-click), everything at once (“Stage all”), or only some **hunks** from the file diff (“Stage hunk”).',
+            '**Write the summary** of the commit, then an optional description. The commit area shows the target branch; a padlock marks a protected branch.',
+            '**Commit** ({key:commit}), or “Commit and push” in one go. “Amend” replaces the last commit.',
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            '**Discarding** a change (file or hunk) asks for confirmation: it is lost.',
+            '**Conventional Commits**: if the repository follows the convention (see [repository settings](#repoSettings)), the summary is checked and Tab completes the suggested type.',
+            '**Spell checker**: underlined words, right-click for suggestions or to add to the dictionary. Languages in Settings › Spelling (or per repository).',
+            '**Signing** commits (OpenPGP, SSH, X.509): turn it on in the repository settings, Signing section.',
+            '**Stash**: put changes aside (Stash button of the toolbar) and get them back later (Pop, or double-click in the sidebar).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Added and removed lines per file are off by default (faster on large repositories): Settings › Appearance, “Changed line counts”.',
+        },
+      ],
+    },
+    branches: {
+      title: 'Branches and tags',
+      summary: 'Create, track, merge, rebase and clean up branches.',
+      keywords:
+        'branch checkout create rename delete tracked upstream tracking merge rebase squash merged protected tag stash cleanup main',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The sidebar ({key:sidebar}) lists local branches, remotes, pull requests, tags and stashes. **Double-click** a branch to check it out; **right-click** for every action.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Create** a branch: **Branch** button of the toolbar, or “New branch here…” on a commit.',
+            '**Tracked branch** (upstream): change it with “Tracked branch…”; its commits to pull or push are shown next to the name.',
+            '**Merge** (also `--no-ff`) and **rebase** from a branch menu; a conflict opens the [resolution assistant](#conflicts).',
+            '**Tags**: “New tag here…” on a commit, then “Push tags”.',
+          ],
+        },
+        { type: 'h', text: 'After a pull request is merged' },
+        {
+          type: 'list',
+          items: [
+            'When the **tracked branch was deleted** on the server, a banner offers to switch to the main branch and update it, then to delete the old branch.',
+            'Gitsune detects merges **by squash** and **by rebase**: the branch is marked “merged”, and its menu offers “Delete (merged into main)”.',
+            '**Protected branches** (repository settings) show a padlock: Gitsune asks for confirmation before deleting them or force pushing to them.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'For a feature / release / hotfix branching model, see [Git Flow](#flow).',
+        },
+      ],
+    },
+    conflicts: {
+      title: 'Resolving conflicts',
+      summary: 'Finish a merge, rebase or cherry-pick interrupted by conflicts.',
+      keywords:
+        'conflict merge rebase cherry-pick revert continue skip abort ours theirs both base diff3 resolution',
+      blocks: [
+        {
+          type: 'p',
+          text: 'When an operation stops on conflicts, a **banner** above the graph says so, with the number of files to resolve and the **Resolve**, **Continue**, **Skip** (rebase) and **Abort** buttons.',
+        },
+        {
+          type: 'steps',
+          items: [
+            '**Resolve** opens the assistant, file by file and conflict by conflict.',
+            'For each conflict, pick **ours** (current branch), **theirs** (merged branch), **both** (in either order) or the **base**; the result stays editable by hand.',
+            'A resolved file is staged. When everything is resolved, **Continue** finishes the operation (the merge commit, the next rebase step…).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: '**Abort** puts the repository back as it was before the operation: nothing that was committed is lost.',
+        },
+      ],
+    },
+    remotes: {
+      title: 'Fetch, pull and push',
+      summary: 'Get and send commits, set the pull strategy and automatic fetch.',
+      keywords:
+        'remote fetch pull push rebase merge fast-forward ff-only force push force-with-lease prune automatic background',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Fetch** gets the news from every remote (pruning deleted branches); **Pull** brings them into the current branch; **Push** sends your commits.',
+            '**Pull strategy**: merge, rebase or fast-forward only. Global in Settings › Git, or per repository (Pull button menu, or [repository settings](#repoSettings)).',
+            '**Force push**: first checks that the remote branch has not moved since your last fetch, so you do not overwrite someone else’s work.',
+            '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date). Settings › Git, or per repository.',
+            '**Remotes**: add them from the sidebar; their account is chosen in the repository settings, “Remotes and accounts” section.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'A network drop during a transfer is retried once automatically. Error details stay in the notification center (the bell) and in the application log.',
+        },
+      ],
+    },
+    accounts: {
+      title: 'Accounts and hosts',
+      summary:
+        'GitHub, Azure DevOps, GitLab, Bitbucket: tokens, SSH keys and account per repository.',
+      keywords:
+        'account github gitlab azure devops bitbucket enterprise token keychain ssh key ed25519 agent identity author',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Add your accounts in Settings › **Accounts** (also from the tab bar button). Tokens are kept in the **system keychain**, never in a file.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Several accounts** per host: a repository’s account is chosen in its settings; otherwise the first account of the host is used.',
+            '**SSH keys** (Settings › SSH keys): SSH agent, key per account, ed25519 key generation (passphrase in the keychain), public key added to GitHub.',
+            '**Git identity** (name and email of commits): global in Settings › Git, or per repository.',
+            'A missing token **scope** (issues, projects…) is reported by name, to add at the host.',
+          ],
+        },
+      ],
+    },
+    pullRequests: {
+      title: 'Pull requests and issues',
+      summary: 'Follow PRs, their reviews and checks, manage issues and boards.',
+      keywords:
+        'pull request pr review checks ci stack issues boards projects azure boards gitlab bitbucket labels',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Pull requests** (GitHub, Azure DevOps, GitLab): toolbar button or sidebar. Review state, detailed checks (CI), branch checkout, closed PRs.',
+            '**Stacks**: PRs built on top of each other are grouped.',
+            '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket): from the palette ({key:palette}, “Issues”): filters, details and comments, creation, closing, labels, assignees, branch for an issue.',
+            '**Boards**: GitHub Projects, GitLab boards and Azure Boards, with drag and drop of cards.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'References like `#12`, `!34`, `AB#12` in commit messages become links; add your own rules (Jira, Linear…) in Settings › Links and issues.',
+        },
+      ],
+    },
+    flow: {
+      title: 'Git Flow',
+      summary: 'Feature, release, hotfix and bugfix branches, compatible with `git flow`.',
+      keywords: 'git flow feature release hotfix bugfix develop start finish prefixes',
+      blocks: [
+        {
+          type: 'steps',
+          items: [
+            '**Initialize** Git Flow in the repository settings, **Git Flow** section: production and development branches, prefixes (`feature/`, `release/`…).',
+            '**Start** a branch from the Git Flow menu of the toolbar: Feature…, Release…, Hotfix… or Bugfix….',
+            '**Finish** it (“Finish a branch…”): merged into the right branches, tagged for a release or a hotfix.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'The configuration is the one of `git flow` (`gitflow` section of `.git/config`): both tools can be used interchangeably.',
+        },
+      ],
+    },
+    repoSettings: {
+      title: 'Repository settings',
+      summary: 'Settings specific to one repository, stored in its `.git/config`.',
+      keywords:
+        'settings repository identity remotes signing main branch protected fetching graph hidden messages convention length template',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Open them from the palette ({key:palette}, “Repository settings…”). They are stored in the repository’s `.git/config`: `git` reads them too.',
+        },
+        {
+          type: 'table',
+          head: ['Section', 'Content'],
+          rows: [
+            ['Identity', 'Author of the commits of this repository.'],
+            ['Remotes and accounts', 'Remote URLs and the account used for each.'],
+            ['Signing', 'Sign commits (OpenPGP, SSH, X.509), key, test.'],
+            ['Branches', 'Main branch and **protected branches** (patterns like `release/*`).'],
+            ['Fetching', 'Pull strategy, pruning, automatic fetch.'],
+            ['Git Flow', 'See [Git Flow](#flow).'],
+            ['Graph', '**Hidden branches** and graph scope when opening.'],
+            ['Hooks', 'See [Hooks and shared sources](#hooks).'],
+            ['.gitignore, .gitattributes, LFS', 'See [Files and LFS](#files).'],
+            [
+              'Messages',
+              'Conventional Commits (types, scopes, blocking), summary length, template.',
+            ],
+            ['AI assistants', 'See [AI assistants](#ai).'],
+          ],
+        },
+        {
+          type: 'tip',
+          text: '“Inherit” lets a setting follow the global configuration of Gitsune or Git.',
+        },
+      ],
+    },
+    hooks: {
+      title: 'Hooks and shared sources',
+      summary: 'Scripts run by Git, shared between repositories or provided by the team.',
+      keywords:
+        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath global shared sources skills team update',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Gitsune runs the hooks of its own operations: commit, merge, rebase, checkout, push… The **Hooks** section of the repository settings shows the active ones and those provided by the repository (`.githooks/`, `.husky/`…).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Link** a hooks folder (`core.hooksPath`): they follow the repository’s updates. **Copy** to `.git/hooks`: a frozen copy.',
+            'Each hook can be turned on or off one by one.',
+            '**Global hooks** (Settings › Hooks): for every repository.',
+            '**Shared sources** (Settings › Shared sources): a Git repository or a folder, even on a network share, that provides hooks and skills to the team. Gitsune keeps an up-to-date copy; updates that bring executed code are offered before being applied.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'A hook is code run on your machine: only enable the ones whose origin you know.',
+        },
+      ],
+    },
+    ai: {
+      title: 'AI assistants',
+      summary: 'Instructions, skills and prompts read by Claude, Copilot, Codex, Cursor…',
+      keywords:
+        'ai claude copilot codex cursor gemini windsurf agents.md claude.md skills prompts instructions single source',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The **AI assistants** section of the repository settings gathers the files read by coding assistants: `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.claude/skills/`…',
+        },
+        {
+          type: 'list',
+          items: [
+            'Edit them without leaving Gitsune, or create them from templates.',
+            '**Single source**: `CLAUDE.md` can import `AGENTS.md`, so the instructions are written once.',
+            'From a [shared source](#hooks): skills, hooks and instructions deployed locally (excluded from Git) or shared (committed). Instructions form a **managed block**, updated without touching the rest of the file.',
+          ],
+        },
+      ],
+    },
+    files: {
+      title: 'Files and LFS',
+      summary: '.gitignore, .gitattributes and large files with Git LFS.',
+      keywords: 'gitignore ignore gitattributes eol line endings lfs large files binaries pointer',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**.gitignore**: editor with templates and a preview of the matching files. Right-click a changed file: ignore it, its extension or its folder.',
+            '**.gitattributes**: line endings, binary files, diff, filters; guided editor in the repository settings.',
+            '**Git LFS**: large binary files are stored apart, the repository only keeps a pointer. The **LFS** section manages tracked patterns, filter installation, content download and conversion of files already committed.',
+          ],
+        },
+        {
+          type: 'code',
+          title: '.gitattributes',
+          code: '*.psd filter=lfs diff=lfs merge=lfs -text\n*.sh text eol=lf',
+        },
+        {
+          type: 'tip',
+          text: 'LFS uses the Git bundled with the installers (or `git-lfs` installed on the system). Without it, patterns stay editable but transfers are disabled.',
+        },
+      ],
+    },
+    tools: {
+      title: 'Links, terminal and clipboard',
+      summary: 'Hosts’ “Open with…” buttons, copied URL, terminal in the repository.',
+      keywords:
+        'clone link open with x-github-client git-client clipboard url terminal administrator command folder',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Clone links**: the hosts’ “Open with…” buttons (GitHub Desktop, Azure DevOps…) open the clone dialog prefilled. Turn them on in Settings › Git.',
+            '**Clipboard**: a copied repository URL (link, repository page, `git clone` command) is picked up when the clone dialog opens.',
+            '**Terminal** in the repository: {key:terminal}, or the toolbar button (right-click: as administrator on Windows).',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'For another terminal, set its command in Settings › Git; `{path}` is replaced by the repository folder:',
+        },
+        { type: 'code', title: 'Terminal command', code: 'wezterm start --cwd {path}' },
+      ],
+    },
+    settings: {
+      title: 'Application settings',
+      summary: 'Themes, language, density, spelling, notifications.',
+      keywords:
+        'settings theme dark light accent density font language spelling notifications log gravatar avatars animations',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Settings: {key:settings}, or the gear of the tab bar.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), accent color, density, code font, file icons, animations.',
+            '**Spelling**: languages checked in commit messages, personal dictionary.',
+            '**Git**: identity, pull, automatic fetch, cloning, links, terminal.',
+            '**Links and issues**: clickable references to Jira, Linear… ([Pull requests and issues](#pullRequests)).',
+            '**About**: version, application log, shortcuts, and the “Show what’s new after an update” option.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'The **bell** of the tab bar keeps the notification history (errors included, with the repository concerned).',
+        },
+      ],
+    },
+    shortcuts: {
+      title: 'Keyboard shortcuts',
+      summary: 'Every key, adapted to your system.',
+      keywords: 'keyboard keys shortcut ctrl cmd f1',
+      blocks: [
+        {
+          type: 'p',
+          text: 'On macOS, Ctrl becomes ⌘. Shortcuts are also listed in Settings › About.',
+        },
+        { type: 'shortcuts' },
+      ],
+    },
+    releases: {
+      title: 'Release notes',
+      summary: 'The changes of each Gitsune version.',
+      keywords: 'release notes what’s new changelog update fixes',
+      blocks: [
+        {
+          type: 'p',
+          text: 'After an update, Gitsune opens these notes once. **Close** keeps them for the next update; **Close and don’t show again** turns them off: turn them back on in Settings › About, “Show what’s new after an update”.',
+        },
+        { type: 'releases' },
+      ],
+    },
+  },
+  releases: {
+    installed: 'Installed',
+    isNew: 'New',
+    note: 'Release notes are written in French.',
+    empty: 'No release notes yet.',
+    sections: {
+      '✨': 'New features',
+      '🐛': 'Bug fixes',
+      '⚡': 'Performance',
+      '♻️': 'Refactoring',
+      '📚': 'Documentation',
+      '📦': 'Build and dependencies',
+    },
+  },
+  whatsNew: {
+    title: 'What’s new in Gitsune {version}',
+    hint: 'These notes stay in help ({key:help}), “Release notes”.',
+    close: 'Close',
+    closeForever: 'Close and don’t show again',
+    closeTitle: 'The notes of the next version will show after it is installed',
+    closeForeverTitle:
+      'Stop showing what’s new after updates (can be turned back on in Settings › About)',
+  },
+};

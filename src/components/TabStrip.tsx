@@ -6,6 +6,7 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  CircleHelp,
   Download,
   FolderOpen,
   FolderPlus,
@@ -37,7 +38,8 @@ import { useUi } from '../store/ui';
 import { openMenu, type MenuItem } from './Menu';
 import { NotificationCenter } from './NotificationCenter';
 import { labelMenuItems } from './RepoLabels';
-import { formatShortcut } from '../lib/shortcuts';
+import { formatShortcut, shortcutText } from '../lib/shortcuts';
+import { useHelp } from '../store/help';
 
 /** Raccourci affiché selon le système (« ⌘⇧O » sur macOS, « Ctrl+Maj+O » ailleurs). */
 const keys = (key: string, shift = false) => formatShortcut({ mod: true, shift, key }, t);
@@ -348,6 +350,15 @@ export function TabStrip() {
           <kbd className="kbd">{formatShortcut({ mod: true, key: 'K' }, t)}</kbd>
         </button>
         <NotificationCenter />
+        <button
+          type="button"
+          className="icon-btn"
+          title={`${t('app.tabs.help')} (${shortcutText('help', t)})`}
+          aria-label={t('app.tabs.help')}
+          onClick={() => useHelp.getState().show()}
+        >
+          <CircleHelp size={16} />
+        </button>
         <button
           type="button"
           className="icon-btn"

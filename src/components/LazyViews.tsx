@@ -36,3 +36,4 @@ export const NewIssueDialog = lazy(() =>
   loaders.newIssue().then((m) => ({ default: m.NewIssueDialog })),
 );
 export const LabelDialog = lazy(() => loaders.label().then((m) => ({ default: m.LabelDialog })));
+export const HelpDialog = lazy(() => loaders.help().then((m) => ({ default: m.HelpDialog })));

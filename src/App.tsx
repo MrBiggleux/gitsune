@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
+import { HelpDialog } from './components/LazyViews';
 import { ContextMenu } from './components/Menu';
 import { QuickOpen } from './components/QuickOpen';
 import { Dialogs } from './components/dialogs/Dialogs';
@@ -14,6 +15,7 @@ import { useAnimations, useTheme } from './hooks/useTheme';
 import { backend } from './lib/backend';
 import { languageInfo } from './i18n';
 import { useAccounts } from './store/accounts';
+import { greetAfterUpdate, useHelp } from './store/help';
 import { useRepos } from './store/repos';
 import { useSettings } from './store/settings';
 import { useRepoSourcesSync } from './store/repoSources';
@@ -34,6 +36,12 @@ export function App() {
   const { tabs, activeId } = useTabs();
   const active = tabs.find((t) => t.id === activeId);
   const language = useSettings((s) => s.language);
+  // Aide : chargée à la première ouverture (`React.lazy`), puis gardée pour son animation
+  // de fermeture. Astuce React : mettre à jour un état pendant le rendu pour « suivre » une
+  // valeur, sans effet ni rendu intermédiaire.
+  const helpOpen = useHelp((s) => s.open);
+  const [helpUsed, setHelpUsed] = useState(helpOpen);
+  if (helpOpen && !helpUsed) setHelpUsed(true);
 
   // Langue du document : lecteurs d'écran, césure, correcteur orthographique.
   useEffect(() => {
@@ -46,6 +54,11 @@ export function App() {
     void useWorkspaces.getState().scan();
     // Surveillance des dossiers : le moteur signale chaque modification d'un dépôt ouvert.
     return backend.onRepoChanged((path) => void useRepos.getState().refresh(path));
+  }, []);
+
+  // Après une mise à jour : les notes de version, une fois (voir store/onboarding.ts).
+  useEffect(() => {
+    greetAfterUpdate();
   }, []);
 
   return (
@@ -66,6 +79,12 @@ export function App() {
         </AnimatePresence>
       </main>
       <Dialogs />
+      {/* Après les dialogues : l'aide s'ouvre par-dessus (depuis les Réglages, par F1…). */}
+      {helpUsed && (
+        <Suspense fallback={null}>
+          <HelpDialog />
+        </Suspense>
+      )}
       <CommandPalette />
       <QuickOpen />
       <ContextMenu />

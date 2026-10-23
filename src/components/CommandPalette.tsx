@@ -3,6 +3,8 @@ import {
   Archive,
   ArrowDownToLine,
   ChartColumnBig,
+  CircleHelp,
+  ScrollText,
   ArrowUpFromLine,
   CircleDot,
   KanbanSquare,
@@ -56,7 +58,8 @@ import { useSettings } from '../store/settings';
 import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { Kbd } from './ui';
-import { formatShortcut } from '../lib/shortcuts';
+import { formatShortcut, shortcutText } from '../lib/shortcuts';
+import { useHelp } from '../store/help';
 
 type Section = 'actions' | 'branches' | 'tabs' | 'recent' | 'workspaces' | 'accounts';
 
@@ -494,6 +497,19 @@ function useCommands(close: () => void): Command[] {
       icon: <Settings size={15} />,
       shortcut: formatShortcut({ mod: true, key: ',' }, t),
       run: act(() => ui.open({ kind: 'settings' })),
+    });
+    add({
+      id: 'help',
+      label: label('dialogs.palette.help'),
+      icon: <CircleHelp size={15} />,
+      shortcut: shortcutText('help', t),
+      run: act(() => useHelp.getState().show()),
+    });
+    add({
+      id: 'release-notes',
+      label: label('dialogs.palette.releaseNotes'),
+      icon: <ScrollText size={15} />,
+      run: act(() => useHelp.getState().show('releases')),
     });
     add({
       id: 'home',

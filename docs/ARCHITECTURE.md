@@ -51,6 +51,20 @@
 - **Comptes de lignes** : désactivés par défaut (réglage « Nombre de lignes modifiées ») ; le
   moteur ne les calcule alors ni pour le détail d'un commit ni pour l'état.
 
+- **Aide intégrée** (`src/help/`, `components/help/`, chargée à la demande) : sujets en
+  données par langue (texte avec `code`, **gras**, liens `[…](#sujet)` et raccourcis
+  `{key:nom}` tirés de `lib/shortcuts.ts`), recherche sans accents. Ouverte par F1 (⌘⇧? sur
+  macOS), le bouton « ? » de la barre d'onglets, la palette et Réglages › À propos.
+- **Notes de version** : `CHANGELOG.md` (release-please) lu au build (`?raw`) et découpé par
+  `lib/releaseNotes.ts`. Au démarrage (`store/onboarding.ts`, clé `gitsune.onboarding`), si
+  la version installée est plus récente que `seenVersion` et que `releaseNotes` est vrai,
+  l'aide s'ouvre sur les notes en mode « nouveautés » (`useHelp().whatsNew`). `seenVersion`
+  n'est noté qu'à la fermeture : « Fermer » (ou Échap) les remontrera à la mise à jour
+  suivante, « Fermer et ne plus montrer » passe aussi `releaseNotes` à faux (réactivable dans
+  Réglages › À propos). Nouvelle installation : rien, la version est seulement notée ;
+  installation d'avant les notes (autres clés `gitsune.*`) : traitée comme une mise à jour.
+  Navigateur piloté (`navigator.webdriver`) : rien, sauf avec `?notes` dans l'adresse.
+
 ## Moteur
 
 - **libgit2 embarqué** (`git2` avec `vendored-libgit2`) : aucune installation de Git n'est
@@ -93,7 +107,7 @@
   récursive. Partout, les changements de chemins ignorés et les simples lectures ne
   déclenchent pas de rafraîchissement.
 - **Chargement à la demande** (`lib/lazyViews.ts`, `components/LazyViews.tsx`) : vues et
-  dialogues lourds ou rares (conflits, PR, issues, statistiques, comptes, paramètres…) et
+  dialogues lourds ou rares (conflits, PR, issues, statistiques, comptes, paramètres, aide…) et
   coloration syntaxique (Prism, `lib/highlight/lazy.ts`) sont chargés au premier besoin, puis
   préchargés pendant les temps morts. Découpage du bundle dans `vite.config.ts` : les moteurs
   (`demo.ts`, `tauri.ts`) et leurs dépendances restent hors du fichier commun, sinon le

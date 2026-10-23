@@ -2,6 +2,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   BarChart3,
   Check,
+  CircleHelp,
+  ScrollText,
   FolderGit2,
   FolderPlus,
   GitBranch,
@@ -41,12 +43,15 @@ import {
 import { repoName } from '../../store/recent';
 import { notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
-import { Kbd, Modal, Segmented, Setting, Switch } from '../ui';
+import { Modal, Segmented, Setting, Switch } from '../ui';
 import { Select } from '../Select';
 import type { DialogProps } from './Dialogs';
 import { LanguageSelect } from './LanguageSelect';
 import { FolderInput } from './SimpleDialogs';
-import { comboKeys, isMac, type Combo } from '../../lib/shortcuts';
+import { isMac, SHORTCUTS, type ShortcutName } from '../../lib/shortcuts';
+import { useHelp } from '../../store/help';
+import { useOnboarding } from '../../store/onboarding';
+import { ShortcutKeys } from '../ShortcutKeys';
 import { isWindows } from '../../lib/platform';
 import { AccountsSettings } from './AccountsDialog';
 import { GlobalHooksSettings } from './GlobalHooksSettings';
@@ -724,22 +729,9 @@ function Stats() {
 
 /* ── À propos ────────────────────────────────────────────────────────────── */
 
-/** Raccourcis de l'application et leur description (touches affichées selon le système). */
-const SHORTCUTS: [Combo, MessageKey][] = [
-  [{ mod: true, key: 'K' }, 'dialogs.settings.shortcut.palette'],
-  [{ mod: true, key: 'T' }, 'dialogs.settings.shortcut.quickOpen'],
-  [{ mod: true, key: 'O' }, 'dialogs.settings.shortcut.open'],
-  [{ mod: true, shift: true, key: 'O' }, 'dialogs.settings.shortcut.clone'],
-  [{ mod: true, key: 'W' }, 'dialogs.settings.shortcut.close'],
-  [{ mod: true, key: 'Tab' }, 'dialogs.settings.shortcut.next'],
-  [{ mod: true, key: '1…9' }, 'dialogs.settings.shortcut.goto'],
-  [{ mod: true, key: ',' }, 'dialogs.settings.shortcut.settings'],
-  [{ mod: true, shift: true, key: 'H' }, 'dialogs.settings.shortcut.home'],
-  [{ mod: true, key: 'Enter' }, 'dialogs.settings.shortcut.commit'],
-];
-
 function About() {
   const t = useT();
+  const releaseNotes = useOnboarding((s) => s.releaseNotes);
   return (
     <div className="settings-section about">
       <div className="about-head">
@@ -761,16 +753,33 @@ function About() {
           <FolderOpen size={14} /> {t('notifications.openLogs')}
         </button>
       </Setting>
+      <h3>{t('dialogs.settings.help')}</h3>
+      <Setting title={t('dialogs.settings.help')} desc={t('dialogs.settings.helpDesc')}>
+        <div className="about-help">
+          <button type="button" className="btn" onClick={() => useHelp.getState().show()}>
+            <CircleHelp size={14} /> {t('dialogs.settings.openHelp')}
+          </button>
+          <button type="button" className="btn" onClick={() => useHelp.getState().show('releases')}>
+            <ScrollText size={14} /> {t('dialogs.settings.releaseNotes')}
+          </button>
+        </div>
+      </Setting>
+      <Setting
+        title={t('dialogs.settings.releaseNotesOnUpdate')}
+        desc={t('dialogs.settings.releaseNotesOnUpdateDesc')}
+      >
+        <Switch
+          on={releaseNotes}
+          onChange={(on) => useOnboarding.getState().setReleaseNotes(on)}
+          label={t('dialogs.settings.releaseNotesOnUpdate')}
+        />
+      </Setting>
       <h3>{t('dialogs.settings.shortcuts')}</h3>
       <div className="shortcuts">
-        {SHORTCUTS.map(([combo, label]) => (
-          <div key={label} className="shortcut">
-            <span>{t(label)}</span>
-            <span className="shortcut-keys">
-              {comboKeys(combo, t).map((k) => (
-                <Kbd key={k}>{k}</Kbd>
-              ))}
-            </span>
+        {(Object.keys(SHORTCUTS) as ShortcutName[]).map((name) => (
+          <div key={name} className="shortcut">
+            <span>{t(`dialogs.settings.shortcut.${name}`)}</span>
+            <ShortcutKeys name={name} />
           </div>
         ))}
       </div>
