@@ -278,6 +278,7 @@ export const dialogs: Messages['dialogs'] = {
       sources: 'Deljeni izvori',
       hooks: 'Hookovi',
       appearance: 'Izgled',
+      labels: 'Oznake',
       git: 'Git',
       rules: 'Zajednička pravila',
       stats: 'Statistika',

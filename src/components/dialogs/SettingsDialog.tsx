@@ -19,6 +19,7 @@ import {
   Sun,
   Trash2,
   X,
+  Tags,
   Webhook,
   FolderOpen,
   FolderTree,
@@ -67,6 +68,7 @@ import { RulesSettings } from './RulesSettings';
 
 type Section =
   | 'appearance'
+  | 'labels'
   | 'spelling'
   | 'accounts'
   | 'ssh'
@@ -84,6 +86,7 @@ const GROUPS: { id: string; sections: { id: Section; icon: ReactNode }[] }[] = [
     id: 'general',
     sections: [
       { id: 'appearance', icon: <Palette size={16} /> },
+      { id: 'labels', icon: <Tags size={16} /> },
       { id: 'spelling', icon: <SpellCheck size={16} /> },
     ],
   },
@@ -184,6 +187,11 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
               {section === 'hooks' && <GlobalHooksSettings />}
               {section === 'sources' && <SourcesSettings />}
               {section === 'links' && <LinksSettings />}
+              {section === 'labels' && (
+                <div className="settings-section">
+                  <LabelSettings />
+                </div>
+              )}
               {section === 'spelling' && <SpellSettings />}
               {section === 'stats' && <Stats />}
               {section === 'about' && <About />}
@@ -396,8 +404,6 @@ function Appearance() {
       <Setting title={t('dialogs.settings.lineCounts')} desc={t('dialogs.settings.lineCountsDesc')}>
         <Switch on={s.lineCounts} onChange={(lineCounts) => s.set({ lineCounts })} />
       </Setting>
-      <h3>{t('labels.title')}</h3>
-      <LabelSettings />
     </div>
   );
 }

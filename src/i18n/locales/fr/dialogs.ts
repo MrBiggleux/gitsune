@@ -277,6 +277,7 @@ export const dialogs = {
       sources: 'Sources partagées',
       hooks: 'Hooks',
       appearance: 'Apparence',
+      labels: 'Étiquettes',
       git: 'Git',
       rules: 'Règles communes',
       stats: 'Statistiques',
