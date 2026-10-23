@@ -445,6 +445,13 @@ export const repo = {
     deleteBranchMessage:
       'La branche locale sera supprimée. Ses commits restent accessibles s’ils sont mergés ou pushés.',
     deleteBranchForce: 'Forcer (même si elle n’est pas mergée)',
+    deleteMergedTitle: 'Supprimer l’ancienne branche « {name} » ?',
+    deleteMergedMessage:
+      'Sa branche distante a été supprimée, sa pull request a sans doute été fusionnée dans {into}. La branche locale n’est supprimée que si tous ses commits sont dans {into}.',
+    deleteUnmergedTitle: '« {name} » n’est pas entièrement fusionnée',
+    deleteUnmergedMessage:
+      'Certains de ses commits ne sont pas dans {into}. C’est normal si la pull request a été fusionnée par squash ou rebase ; sinon, ces commits seraient perdus.',
+    deleteAnyway: 'Supprimer quand même',
     branchDeleted: 'Branche {name} supprimée',
     mergeFailed: 'Merge impossible',
     mergeOf: 'Merge de {ref}',

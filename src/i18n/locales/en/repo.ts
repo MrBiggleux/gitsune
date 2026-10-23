@@ -447,6 +447,13 @@ export const repo: Messages['repo'] = {
     deleteBranchMessage:
       'The local branch will be deleted. Its commits stay reachable if they were merged or pushed.',
     deleteBranchForce: 'Force (even if it isn’t merged)',
+    deleteMergedTitle: 'Delete the old branch “{name}”?',
+    deleteMergedMessage:
+      'Its remote branch was deleted, so its pull request was probably merged into {into}. The local branch is only deleted if all its commits are in {into}.',
+    deleteUnmergedTitle: '“{name}” is not fully merged',
+    deleteUnmergedMessage:
+      'Some of its commits are not in {into}. That’s expected if the pull request was squash- or rebase-merged; otherwise those commits would be lost.',
+    deleteAnyway: 'Delete anyway',
     branchDeleted: 'Branch {name} deleted',
     mergeFailed: 'Merge failed',
     mergeOf: 'Merge of {ref}',

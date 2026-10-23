@@ -335,6 +335,46 @@ export const git = {
     });
   },
 
+  /**
+   * Après le retour sur la branche principale (bandeau « branche suivie supprimée ») :
+   * propose de supprimer l'ancienne branche, dont la pull request a sans doute été
+   * fusionnée. Une fusion par squash ou rebase laisse ses commits « non fusionnés » au sens
+   * de Git : on l'explique avant de proposer de forcer.
+   */
+  offerDeleteMerged(path: string, branch: string, into: string) {
+    const deleted = () =>
+      notify.success(t('repo.actions.branchDeleted', { name: branch }), undefined, { path });
+    confirm({
+      title: t('repo.actions.deleteMergedTitle', { name: branch }),
+      message: t('repo.actions.deleteMergedMessage', { name: branch, into }),
+      confirm: t('repo.actions.delete'),
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await backend.deleteBranch(path, branch, false);
+          deleted();
+          await refresh(path);
+        } catch (error) {
+          if (!isEngineError(error) || error.code !== 'notMerged') {
+            notify.error(t('repo.actions.deleteFailed'), errorText(error), { path });
+            return;
+          }
+          confirm({
+            title: t('repo.actions.deleteUnmergedTitle', { name: branch }),
+            message: t('repo.actions.deleteUnmergedMessage', { name: branch, into }),
+            confirm: t('repo.actions.deleteAnyway'),
+            danger: true,
+            onConfirm: () =>
+              run(path, t('repo.actions.deleteFailed'), async () => {
+                await backend.deleteBranch(path, branch, true);
+                deleted();
+              }).then(() => undefined),
+          });
+        }
+      },
+    });
+  },
+
   merge: (path: string, ref: string, noFastForward = false) =>
     hooked(path, t('repo.actions.mergeFailed'), t('repo.actions.mergeOf', { ref }), (noVerify) =>
       backend.merge(path, ref, { noFastForward, noVerify }),

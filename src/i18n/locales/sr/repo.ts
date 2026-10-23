@@ -475,6 +475,13 @@ export const repo: Messages['repo'] = {
     deleteBranchMessage:
       'Lokalna grana biće obrisana. Njeni komiti ostaju dostupni ako su merge-ovani ili push-ovani.',
     deleteBranchForce: 'Forsiraj (čak i ako nije merge-ovana)',
+    deleteMergedTitle: 'Obrisati staru granu „{name}”?',
+    deleteMergedMessage:
+      'Njena udaljena grana je obrisana, pa je njen pull request verovatno spojen u {into}. Lokalna grana se briše samo ako su svi njeni commitovi u {into}.',
+    deleteUnmergedTitle: '„{name}” nije potpuno spojena',
+    deleteUnmergedMessage:
+      'Neki njeni commitovi nisu u {into}. To je očekivano ako je pull request spojen squash-om ili rebase-om; u suprotnom bi ti commitovi bili izgubljeni.',
+    deleteAnyway: 'Ipak obriši',
     branchDeleted: 'Grana {name} je obrisana',
     mergeFailed: 'Merge nije uspeo',
     mergeOf: 'Merge {ref}',

@@ -67,9 +67,13 @@ export function UpstreamGoneBanner({ path }: { path: string }) {
 
   const switchAndUpdate = async (ref: RefInfo) => {
     const target = label(ref);
+    const previous = head.branch;
     await git.checkoutRef(path, ref);
     // Checkout refusé (modifications en cours…) : l'erreur est déjà affichée, pas de pull.
-    if (useRepos.getState().repos[path]?.info?.head.branch === target) await git.pull(path);
+    if (useRepos.getState().repos[path]?.info?.head.branch !== target) return;
+    await git.pull(path);
+    // Puis l'ancienne branche, devenue inutile si sa pull request a été fusionnée.
+    if (previous) git.offerDeleteMerged(path, previous, target);
   };
 
   const locals = () =>
