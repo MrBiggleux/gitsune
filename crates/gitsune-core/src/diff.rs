@@ -128,6 +128,7 @@ pub fn commit_detail(path: &str, id: &str, line_stats: bool) -> Result<CommitDet
         files,
         additions,
         deletions,
+        signed: repo.extract_signature(&commit.id(), None).is_ok(),
     })
 }
 

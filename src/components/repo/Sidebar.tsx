@@ -7,6 +7,8 @@ import {
   Check,
   ChevronRight,
   Cloud,
+  Eye,
+  EyeOff,
   Folder,
   GitBranch,
   GitPullRequest,
@@ -17,6 +19,7 @@ import {
   Tag,
   Trash2,
   GitCommitVertical,
+  Lock,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
@@ -37,6 +40,12 @@ import { refMenu, remoteMenu } from './refMenu';
 import { SubmodulesSection } from './SubmodulesSection';
 import { GoneMark } from './GoneMark';
 import { refreshMergeStates } from '../../store/mergeStates';
+import {
+  useHiddenCount,
+  useProtected,
+  useRepoSettings,
+  useVisibleRefs,
+} from '../../store/repoSettings';
 
 interface TreeNode {
   name: string;
@@ -126,10 +135,14 @@ export const Sidebar = memo(function Sidebar({
   const [filter, setFilter] = useState('');
   const prGroups = useMemo(() => groupStacks(repo?.prs?.items ?? []), [repo?.prs]);
   const openIssues = useRepoIssues(path).open;
+  // Branches masquées (paramètres du dépôt › Graphe) : retirées, sauf si on les montre.
+  const visible = useVisibleRefs(path, repo?.refs);
+  const hiddenCount = useHiddenCount(path, repo?.refs);
+  const showHidden = useRepoSettings((s) => !!s.showHidden[path]);
   const refs = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    return (repo?.refs ?? []).filter((r) => !q || r.shorthand.toLowerCase().includes(q));
-  }, [repo?.refs, filter]);
+    return visible.filter((r) => !q || r.shorthand.toLowerCase().includes(q));
+  }, [visible, filter]);
   const tagSort = useSettings((s) => s.tagSort);
   // Branches dont la branche suivie a disparu : fusionnées (squash, rebase…) ou non ?
   useEffect(() => {
@@ -171,6 +184,25 @@ export const Sidebar = memo(function Sidebar({
       </div>
       <div className="sidebar-scroll">
         <ChangesEntry path={path} changes={repo.info.changes} onNavigate={onNavigate} />
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            className={`side-hidden${showHidden ? ' shown' : ''}`}
+            title={t('repoSettings.graph.toggleTitle')}
+            onClick={() => {
+              useRepoSettings.getState().toggleHidden(path);
+              // Le graphe suit : historique relu avec ou sans ces branches.
+              void useRepos.getState().refresh(path);
+            }}
+          >
+            {showHidden ? <Eye size={13} /> : <EyeOff size={13} />}
+            <span className="side-title">
+              {t(showHidden ? 'repoSettings.graph.shown' : 'repoSettings.graph.hidden', {
+                count: hiddenCount,
+              })}
+            </span>
+          </button>
+        )}
         <Section
           id="local"
           title={t('repo.sidebar.localBranches')}
@@ -524,6 +556,8 @@ function RefItem({
     const sel = s.repos[path]?.selection;
     return sel?.kind === 'commit' && sel.id === ref.target;
   });
+  // Branche protégée (paramètres du dépôt › Branches) : cadenas.
+  const locked = useProtected(path, ref.kind === 'tag' ? null : ref.name);
   const icon =
     ref.kind === 'tag' ? (
       <Tag size={13} />
@@ -544,6 +578,11 @@ function RefItem({
     >
       <span className="side-icon">{icon}</span>
       <span className="side-label">{label}</span>
+      {locked && (
+        <span className="side-lock" title={t('repoSettings.protection.badge')}>
+          <Lock size={11} />
+        </span>
+      )}
       {/* Branche suivie supprimée sur le serveur : avertissement bien visible. */}
       {ref.upstreamGone && <GoneMark path={path} refInfo={ref} />}
       {ref.ahead > 0 && (

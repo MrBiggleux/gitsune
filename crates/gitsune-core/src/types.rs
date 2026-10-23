@@ -142,6 +142,10 @@ pub struct LogOptions {
     /// tout nom résolvable) : seuls ses commits et leurs ancêtres sont parcourus.
     #[serde(default)]
     pub branch: Option<String>,
+    /// Motifs des branches masquées (paramètres du dépôt) : leurs sommets ne sont pas
+    /// parcourus (`*` : tout, `/` compris ; `?` : un caractère). Vide : toutes les branches.
+    #[serde(default)]
+    pub hidden: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -185,6 +189,9 @@ pub struct CommitDetail {
     pub files: Vec<FileChange>,
     pub additions: usize,
     pub deletions: usize,
+    /// Commit signé (en-tête `gpgsig` : OpenPGP, SSH ou X.509), sans vérification.
+    #[serde(default)]
+    pub signed: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -313,6 +320,10 @@ pub struct PullOptions {
     pub remote: Option<String>,
     #[serde(default)]
     pub rebase: bool,
+    /// Avance rapide seulement (`pull.ff=only`) : erreur `notFastForward` si les branches
+    /// ont divergé.
+    #[serde(default)]
+    pub ff_only: bool,
     pub account_id: Option<String>,
     /// Comme `--no-verify` : hooks de fusion ou `pre-rebase` sautés.
     #[serde(default)]
@@ -527,6 +538,130 @@ pub struct RepoIdentity {
     pub local: Identity,
     pub global: Identity,
     pub effective: Identity,
+}
+
+/* ── Paramètres d'un dépôt ─────────────────────────────────────────────── */
+
+/// Stratégie de pull d'un dépôt (`pull.rebase`, `pull.ff=only`).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum PullStrategy {
+    Merge,
+    Rebase,
+    FfOnly,
+}
+
+/// Format de signature des commits (`gpg.format`).
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum SigningFormat {
+    #[default]
+    Openpgp,
+    Ssh,
+    X509,
+}
+
+/// Convention des messages de commit.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum CommitConvention {
+    #[default]
+    None,
+    Conventional,
+}
+
+/// Portée du graphe à l'ouverture du dépôt.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum DefaultGraphScope {
+    All,
+    Current,
+}
+
+/// Signature des commits, telle qu'écrite dans `.git/config` (`None` : non définie ici,
+/// la configuration globale s'applique).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SigningSettings {
+    /// `commit.gpgsign`.
+    pub enabled: Option<bool>,
+    /// `gpg.format`.
+    pub format: Option<SigningFormat>,
+    /// `user.signingkey` : identifiant OpenPGP, ou chemin d'une clé SSH.
+    pub key: Option<String>,
+    /// `gpg.program` (OpenPGP), `gpg.ssh.program` (SSH) ou `gpg.x509.program`.
+    pub program: Option<String>,
+}
+
+/// Paramètres propres à un dépôt, stockés dans son `.git/config` : clés de Git quand elles
+/// existent (`pull.rebase`, `fetch.prune`, `commit.gpgsign`, `commit.template`…), clés
+/// `gitsune.*` pour les préférences de Gitsune. Lus et écrits au niveau local seulement.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RepoSettings {
+    /// `gitsune.mainBranch` : branche principale (sinon devinée : develop, main, master…).
+    pub main_branch: Option<String>,
+    /// `gitsune.protected` (plusieurs valeurs) : motifs des branches protégées.
+    pub protected_branches: Vec<String>,
+    /// `pull.rebase` / `pull.ff` ; `None` : réglage global de Gitsune.
+    pub pull: Option<PullStrategy>,
+    /// `fetch.prune`.
+    pub prune: Option<bool>,
+    /// `gitsune.autoFetch` : minutes entre deux récupérations, `0` : désactivée, `None` :
+    /// réglage global.
+    pub auto_fetch: Option<u32>,
+    pub signing: SigningSettings,
+    /// `gitsune.spellLanguages` : langues du correcteur (vide : celles des réglages).
+    pub spell_languages: Vec<String>,
+    /// `gitsune.convention`.
+    pub convention: CommitConvention,
+    /// `gitsune.conventionTypes` (vide : types par défaut).
+    pub convention_types: Vec<String>,
+    /// `gitsune.conventionScopes` : portées proposées (facultatives).
+    pub convention_scopes: Vec<String>,
+    /// `gitsune.blockNonConforming` : refuser un message non conforme.
+    pub block_non_conforming: bool,
+    /// `gitsune.maxSummary` : longueur conseillée de la première ligne (72 par défaut).
+    pub max_summary: Option<u32>,
+    /// `commit.template` : fichier modèle du message.
+    pub template: Option<String>,
+    /// `gitsune.hidden` (plusieurs valeurs) : motifs des branches masquées.
+    pub hidden_branches: Vec<String>,
+    /// `gitsune.defaultScope` : portée du graphe à l'ouverture (`None` : la dernière).
+    pub default_scope: Option<DefaultGraphScope>,
+}
+
+/// Valeurs héritées de la configuration globale (ou système), affichées comme défauts.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct InheritedSettings {
+    pub signing_enabled: bool,
+    pub signing_format: SigningFormat,
+    pub signing_key: Option<String>,
+    pub signing_program: Option<String>,
+    pub prune: Option<bool>,
+    pub template: Option<String>,
+}
+
+/// Paramètres d'un dépôt, valeurs héritées et texte du modèle de message qui s'applique.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoSettingsInfo {
+    pub settings: RepoSettings,
+    pub inherited: InheritedSettings,
+    /// Contenu du modèle de message (`commit.template` effectif), s'il est lisible.
+    pub template_text: Option<String>,
+}
+
+/// Clé de signature trouvée sur la machine (`gpg --list-secret-keys`, `~/.ssh`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SigningKey {
+    pub format: SigningFormat,
+    /// Valeur de `user.signingkey` : identifiant long OpenPGP, ou chemin de la clé SSH.
+    pub id: String,
+    /// Identité (OpenPGP) ou commentaire et type (SSH).
+    pub label: String,
 }
 
 #[cfg(test)]

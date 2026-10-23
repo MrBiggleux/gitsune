@@ -1,5 +1,5 @@
 import { BookPlus, Check, EyeOff, Languages, SpellCheck } from 'lucide-react';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { t, useT } from '../i18n';
 import {
   addToDictionary,
@@ -40,6 +40,11 @@ interface SpellFieldProps {
   placeholder?: string;
   rows?: number;
   autoFocus?: boolean;
+  /** Langues propres au dépôt (paramètres › Messages) ; sinon celles des réglages. */
+  languages?: SpellLanguage[];
+  /** Début du texte non vérifié (en-tête `feat(ui): ` d'un message conventionnel). */
+  ignoreBefore?: number;
+  onKeyDown?: (e: React.KeyboardEvent<FieldElement>) => void;
 }
 
 /**
@@ -48,10 +53,21 @@ interface SpellFieldProps {
  * permettent pas de styler une partie de leur texte). Clic droit sur un mot souligné :
  * suggestions, ajout au dictionnaire, ignorer.
  */
-export function SpellField({ value, onChange, multiline, ...props }: SpellFieldProps) {
+export function SpellField({
+  value,
+  onChange,
+  multiline,
+  languages,
+  ignoreBefore = 0,
+  ...props
+}: SpellFieldProps) {
   const field = useRef<FieldElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
-  const wrong = useMisspellings(value);
+  const all = useMisspellings(value, true, languages);
+  const wrong = useMemo(
+    () => (ignoreBefore ? all.filter((w) => w.start >= ignoreBefore) : all),
+    [all, ignoreBefore],
+  );
 
   // Astuce React : `useLayoutEffect` s'exécute avant que le navigateur ne peigne ; le
   // calque est recalé sur le champ sans clignotement (taille, police, défilement).
@@ -110,7 +126,7 @@ export function SpellField({ value, onChange, multiline, ...props }: SpellFieldP
     if (!token) return; // Ailleurs : menu habituel (copier, coller…).
     e.preventDefault();
     const at = { clientX: e.clientX, clientY: e.clientY, preventDefault: () => {} };
-    const langs = useSettings.getState().spellLanguages;
+    const langs = languages ?? useSettings.getState().spellLanguages;
     void spellChecker.suggest(langs, token.word).then((suggestions) =>
       openMenu(at, [
         `#${token.word}`,
@@ -191,17 +207,26 @@ function highlight(text: string, wrong: SpellToken[]): ReactNode[] {
   return out;
 }
 
-/** Entrées de menu : langues vérifiées (cochées) et activation. */
-function languageItems(): MenuItem[] {
-  const { spellLanguages, spellCheck, set } = useSettings.getState();
-  const toggle = (id: SpellLanguage) =>
-    set({
-      spellLanguages: spellLanguages.includes(id)
-        ? spellLanguages.filter((l) => l !== id)
-        : [...spellLanguages, id],
-    });
+/**
+ * Entrées de menu : langues vérifiées (cochées) et activation. Avec des langues propres au
+ * dépôt (`own`), ce sont elles qui sont cochées et modifiées (`onOwnChange`).
+ */
+function languageItems(
+  own?: SpellLanguage[] | null,
+  onOwnChange?: (languages: SpellLanguage[]) => void,
+): MenuItem[] {
+  const { spellCheck, set } = useSettings.getState();
+  const repo = !!own?.length && !!onOwnChange;
+  const spellLanguages = repo ? own : useSettings.getState().spellLanguages;
+  const toggle = (id: SpellLanguage) => {
+    const next = spellLanguages.includes(id)
+      ? spellLanguages.filter((l) => l !== id)
+      : [...spellLanguages, id];
+    if (repo) onOwnChange(next);
+    else set({ spellLanguages: next });
+  };
   return [
-    `#${t('spell.languages')}`,
+    `#${t(repo ? 'spell.repoLanguages' : 'spell.languages')}`,
     ...SPELL_LANGUAGES.map((l) => ({
       label: l.name,
       icon: spellLanguages.includes(l.id) ? <Check size={15} /> : <span />,
@@ -216,11 +241,21 @@ function languageItems(): MenuItem[] {
   ];
 }
 
-/** Bouton discret des langues vérifiées (« FR · EN »), à côté de la zone de commit. */
-export function SpellLanguagesButton() {
+/**
+ * Bouton discret des langues vérifiées (« FR · EN »), à côté de la zone de commit. `own` :
+ * langues propres au dépôt, modifiées par `onOwnChange`.
+ */
+export function SpellLanguagesButton({
+  own,
+  onOwnChange,
+}: {
+  own?: SpellLanguage[] | null;
+  onOwnChange?: (languages: SpellLanguage[]) => void;
+}) {
   const tr = useT();
   const on = useSettings((s) => s.spellCheck);
-  const langs = useSettings((s) => s.spellLanguages);
+  const global = useSettings((s) => s.spellLanguages);
+  const langs = own?.length ? own : global;
   const label = on && langs.length ? langs.map((l) => spellLanguageInfo(l)?.short).join(' · ') : '';
   return (
     <button
@@ -228,7 +263,7 @@ export function SpellLanguagesButton() {
       className={`btn small ghost spell-langs${on ? '' : ' off'}`}
       data-tip={tr('spell.button')}
       aria-label={tr('spell.button')}
-      onClick={(e) => openMenuBelow(e.currentTarget, languageItems())}
+      onClick={(e) => openMenuBelow(e.currentTarget, languageItems(own, onOwnChange))}
     >
       {on ? <SpellCheck size={14} /> : <Languages size={14} />}
       {label && <span>{label}</span>}

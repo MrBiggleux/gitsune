@@ -418,7 +418,7 @@ pub fn log(path: &str, options: &LogOptions) -> Result<CommitPage> {
                 })
         });
     }
-    let ids = crate::history::ordered_ids(&repo, tip, &stashes)?;
+    let ids = crate::history::ordered_ids(&repo, tip, &stashes, &options.hidden)?;
     let mut commits = Vec::with_capacity(options.limit.min(ids.len()));
     for id in ids.iter().skip(options.skip).take(options.limit) {
         let commit = repo.find_commit(*id)?;

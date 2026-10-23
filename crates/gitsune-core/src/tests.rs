@@ -52,6 +52,8 @@ fn configure(path: &Path) {
     let mut config = repo.config().unwrap();
     config.set_str("user.name", "Testeur").unwrap();
     config.set_str("user.email", "testeur@exemple.fr").unwrap();
+    // Indépendant de la configuration globale de la machine (signature activée…).
+    config.set_bool("commit.gpgsign", false).unwrap();
 }
 
 fn all_log(path: &str) -> Vec<CommitSummary> {
@@ -62,6 +64,7 @@ fn all_log(path: &str) -> Vec<CommitSummary> {
             limit: 1000,
             include_stashes: false,
             branch: None,
+            hidden: Vec::new(),
         },
     )
     .unwrap()
@@ -128,6 +131,7 @@ fn historique_graphe_et_pagination() {
             limit: 2,
             include_stashes: false,
             branch: None,
+            hidden: Vec::new(),
         },
     )
     .unwrap();
@@ -433,6 +437,7 @@ fn remises() {
             limit: 100,
             include_stashes: true,
             branch: None,
+            hidden: Vec::new(),
         },
     )
     .unwrap();
@@ -1234,6 +1239,7 @@ fn historique_d_une_seule_branche() {
                 limit: 100,
                 include_stashes: true,
                 branch: branch.map(str::to_string),
+                hidden: Vec::new(),
             },
         )
         .unwrap()
@@ -1260,6 +1266,7 @@ fn historique_d_une_seule_branche() {
                 limit: 10,
                 include_stashes: false,
                 branch: Some("refs/heads/disparue".into()),
+                hidden: Vec::new(),
             },
         )
         .unwrap_err()
@@ -1702,6 +1709,7 @@ fn historique_en_cache_suit_les_references() {
             limit: 1,
             include_stashes: true,
             branch: None,
+            hidden: Vec::new(),
         },
     )
     .unwrap();
@@ -1781,12 +1789,12 @@ fn check_order(r: &Repo, stashes: &[git2::Oid], expected: history::Source) {
     use std::collections::{HashMap, HashSet};
     let repo = git2::Repository::open(&r.path).unwrap();
     let stashes: HashSet<git2::Oid> = stashes.iter().copied().collect();
-    let (ids, source) = history::ordered_ids_from(&repo, None, &stashes).unwrap();
+    let (ids, source) = history::ordered_ids_from(&repo, None, &stashes, &[]).unwrap();
     // Rien n'a bougé (suppression d'une référence déjà absente…) : l'ordre gardé.
     if !(expected == history::Source::Incremental && source == history::Source::Memory) {
         assert_eq!(source, expected);
     }
-    let full = history::ordered_ids_uncached(&repo, None, &stashes).unwrap();
+    let full = history::ordered_ids_uncached(&repo, None, &stashes, &[]).unwrap();
     assert_eq!(ids.len(), full.len());
     let got: HashSet<_> = ids.iter().collect();
     assert_eq!(got, full.iter().collect::<HashSet<_>>());
@@ -2560,4 +2568,338 @@ fn branche_suivie_supprimee_puis_changee() {
     assert!(!info.upstream_gone);
     ops::set_upstream(r.p(), &head, None).unwrap();
     assert_eq!(local(&repo::refs(r.p()).unwrap()).upstream, None);
+}
+
+/* ── Paramètres du dépôt ─────────────────────────────────────────────────── */
+
+fn log_hiding(path: &str, hidden: &[&str]) -> Vec<CommitSummary> {
+    repo::log(
+        path,
+        &LogOptions {
+            skip: 0,
+            limit: 1000,
+            include_stashes: false,
+            branch: None,
+            hidden: hidden.iter().map(|s| s.to_string()).collect(),
+        },
+    )
+    .unwrap()
+    .commits
+}
+
+#[test]
+fn branches_masquees_hors_du_graphe() {
+    let r = Repo::new();
+    r.commit("a.txt", "1", "base");
+    ops::create_branch(r.p(), "dependabot/npm/vite", "main", true).unwrap();
+    r.commit("b.txt", "1", "maj vite");
+    ops::create_branch(r.p(), "feature/x", "main", true).unwrap();
+    r.commit("c.txt", "1", "fonction x");
+    ops::checkout(r.p(), "main").unwrap();
+    r.commit("a.txt", "2", "suite");
+
+    let summaries =
+        |log: Vec<CommitSummary>| log.into_iter().map(|c| c.summary).collect::<Vec<_>>();
+    let all = summaries(log_hiding(r.p(), &[]));
+    assert!(all.contains(&"maj vite".to_string()));
+    // Masquée : ses commits disparaissent (le cache suit les motifs), les autres restent.
+    let hidden = summaries(log_hiding(r.p(), &["dependabot/*"]));
+    assert!(!hidden.contains(&"maj vite".to_string()), "{hidden:?}");
+    assert!(hidden.contains(&"fonction x".to_string()));
+    assert_eq!(hidden.len(), all.len() - 1);
+    // Le même résultat qu'un parcours complet, depuis le cache puis sans lui.
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let none = std::collections::HashSet::new();
+    let pattern = vec!["dependabot/*".to_string()];
+    assert_eq!(
+        *history::ordered_ids(&repo, None, &none, &pattern).unwrap(),
+        history::ordered_ids_uncached(&repo, None, &none, &pattern).unwrap()
+    );
+    // Retour à toutes les branches (même date partout : l'ordre entre branches peut varier).
+    let mut back = summaries(log_hiding(r.p(), &[]));
+    let mut expected = all.clone();
+    back.sort();
+    expected.sort();
+    assert_eq!(back, expected);
+    // La branche courante n'est jamais perdue : HEAD reste parcourue.
+    ops::checkout(r.p(), "feature/x").unwrap();
+    let hidden = summaries(log_hiding(r.p(), &["feature/*", "dependabot/*"]));
+    assert!(hidden.contains(&"fonction x".to_string()));
+}
+
+#[test]
+fn parametres_du_depot_dans_la_configuration() {
+    let r = Repo::new();
+    let info = repo_settings::repo_settings(r.p()).unwrap();
+    assert_eq!(info.settings.main_branch, None);
+    assert!(info.settings.hidden_branches.is_empty());
+    r.write(".gitmessage", "feat: \n\n# Pourquoi ?\n");
+    let settings = RepoSettings {
+        main_branch: Some("develop".into()),
+        protected_branches: vec!["main".into(), "release/*".into()],
+        pull: Some(PullStrategy::Rebase),
+        prune: Some(true),
+        auto_fetch: Some(30),
+        template: Some(".gitmessage".into()),
+        hidden_branches: vec!["dependabot/*".into()],
+        ..Default::default()
+    };
+    let info = repo_settings::set_repo_settings(r.p(), &settings).unwrap();
+    assert_eq!(info.settings, settings);
+    assert_eq!(
+        info.template_text.as_deref(),
+        Some("feat: \n\n# Pourquoi ?\n")
+    );
+    let text = std::fs::read_to_string(r.path.join(".git/config")).unwrap();
+    assert!(text.contains("protected = release/*"), "{text}");
+    assert!(text.contains("rebase = true"), "{text}");
+}
+
+#[test]
+fn pull_en_avance_rapide_seulement() {
+    let (_server, url) = bare_server();
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", &url).unwrap();
+    let progress = no_progress();
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    let parent = tempfile::tempdir().unwrap();
+    let cloned = remote::clone(
+        &CloneOptions {
+            url: url.clone(),
+            parent: parent.path().to_string_lossy().into_owned(),
+            name: Some("b".into()),
+            account_id: None,
+            submodules: false,
+        },
+        &NoCredentials,
+        &progress,
+    )
+    .unwrap();
+    configure(Path::new(&cloned));
+    let b = Repo {
+        _dir: tempfile::tempdir().unwrap(),
+        path: PathBuf::from(&cloned),
+    };
+    let ff_only = PullOptions {
+        ff_only: true,
+        ..Default::default()
+    };
+    a.commit("a.txt", "a2\n", "second");
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    let outcome = remote::pull(b.p(), &ff_only, &NoCredentials, &progress).unwrap();
+    assert_eq!(outcome, MergeOutcome::FastForward);
+    let outcome = remote::pull(b.p(), &ff_only, &NoCredentials, &progress).unwrap();
+    assert_eq!(outcome, MergeOutcome::UpToDate);
+    // Branches divergentes : erreur claire, rien n'est fusionné.
+    a.commit("a.txt", "a3\n", "troisième");
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    let local = b.commit("b.txt", "b\n", "local");
+    let err = remote::pull(b.p(), &ff_only, &NoCredentials, &progress).unwrap_err();
+    assert_eq!(err.code, ErrorCode::NotFastForward, "{err}");
+    assert_eq!(err.subject.as_deref(), Some("origin/main"));
+    assert_eq!(b.info().head.commit, Some(local));
+}
+
+/// Clé SSH sans phrase de passe pour signer ; `None` si ssh-keygen est absent.
+fn ssh_signing_key(dir: &Path) -> Option<PathBuf> {
+    let key = dir.join("signer");
+    let ok = std::process::Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "gitsune-test", "-f"])
+        .arg(&key)
+        .status()
+        .ok()?
+        .success();
+    ok.then_some(key)
+}
+
+fn signature_of(path: &str, id: &str) -> Option<String> {
+    let repo = git2::Repository::open(path).unwrap();
+    let id = git2::Oid::from_str(id).unwrap();
+    repo.extract_signature(&id, None)
+        .ok()
+        .map(|(sig, _)| String::from_utf8_lossy(&sig).into_owned())
+}
+
+#[test]
+fn commits_signes_avec_une_cle_ssh() {
+    let keys = tempfile::tempdir().unwrap();
+    let Some(key) = ssh_signing_key(keys.path()) else {
+        eprintln!("ssh-keygen absent : test de signature SSH sauté");
+        return;
+    };
+    let r = Repo::new();
+    let first = r.commit("a.txt", "1", "non signé");
+    assert!(signature_of(r.p(), &first).is_none());
+    repo_settings::set_repo_settings(
+        r.p(),
+        &RepoSettings {
+            signing: SigningSettings {
+                enabled: Some(true),
+                format: Some(SigningFormat::Ssh),
+                key: Some(key.to_string_lossy().into_owned()),
+                program: Some("ssh-keygen".into()),
+            },
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    signing::test_signing(r.p()).unwrap();
+
+    // Commit : signé, branche avancée, reflog écrit.
+    let second = r.commit("a.txt", "2", "signé");
+    let sig = signature_of(r.p(), &second).expect("signature");
+    assert!(sig.starts_with("-----BEGIN SSH SIGNATURE-----"), "{sig}");
+    assert_eq!(r.info().head.commit.as_deref(), Some(second.as_str()));
+    assert_eq!(all_log(r.p())[1].id, first);
+    let detail = diff::commit_detail(r.p(), &second, false).unwrap();
+    assert!(detail.signed);
+    assert!(!diff::commit_detail(r.p(), &first, false).unwrap().signed);
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let reflog = repo.reflog("refs/heads/main").unwrap();
+    assert_eq!(
+        reflog.get(0).unwrap().message().unwrap(),
+        Some("commit: signé")
+    );
+    drop(repo);
+
+    // Amend : signé, mêmes parents.
+    r.write("a.txt", "3");
+    index::stage(r.p(), &["a.txt".to_string()]).unwrap();
+    let amended = index::commit(r.p(), "signé (corrigé)", true).unwrap();
+    assert!(signature_of(r.p(), &amended).is_some());
+    let log = all_log(r.p());
+    assert_eq!(log.len(), 2);
+    assert_eq!(log[0].parents, vec![first.clone()]);
+
+    // Cherry-pick et fusion avec commit de fusion : signés aussi.
+    ops::create_branch(r.p(), "autre", &first, true).unwrap();
+    let picked_from = r.commit("b.txt", "b", "à reprendre");
+    ops::checkout(r.p(), "main").unwrap();
+    assert_eq!(
+        ops::cherry_pick(r.p(), &picked_from).unwrap(),
+        MergeOutcome::Merged
+    );
+    let picked = r.info().head.commit.unwrap();
+    assert!(signature_of(r.p(), &picked).is_some());
+    ops::checkout(r.p(), "autre").unwrap();
+    r.commit("c.txt", "c", "encore");
+    ops::checkout(r.p(), "main").unwrap();
+    let merged = ops::merge(r.p(), "autre", &MergeOptions::default()).unwrap();
+    assert_eq!(merged, MergeOutcome::Merged);
+    let merge_commit = r.info().head.commit.unwrap();
+    assert!(signature_of(r.p(), &merge_commit).is_some());
+    assert_eq!(all_log(r.p())[0].parents.len(), 2);
+
+    // Revert : signé.
+    assert_eq!(ops::revert(r.p(), &picked).unwrap(), MergeOutcome::Merged);
+    assert!(signature_of(r.p(), &r.info().head.commit.unwrap()).is_some());
+
+    // Clé introuvable : erreur `signingFailed`, rien n'est validé.
+    let before = r.info().head.commit;
+    let repo = git2::Repository::open(r.p()).unwrap();
+    repo.config()
+        .unwrap()
+        .set_str("user.signingkey", "/introuvable/cle")
+        .unwrap();
+    r.write("a.txt", "4");
+    index::stage(r.p(), &["a.txt".to_string()]).unwrap();
+    let err = index::commit(r.p(), "refusé", false).unwrap_err();
+    assert_eq!(err.code, ErrorCode::SigningFailed, "{err}");
+    assert_eq!(err.subject.as_deref(), Some("ssh-keygen"));
+    assert!(err.detail.is_some());
+    assert_eq!(r.info().head.commit, before);
+}
+
+#[test]
+fn premier_commit_signe_cree_la_branche() {
+    let keys = tempfile::tempdir().unwrap();
+    let Some(key) = ssh_signing_key(keys.path()) else {
+        return;
+    };
+    let r = Repo::new();
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let mut config = repo.config().unwrap();
+    config.set_bool("commit.gpgsign", true).unwrap();
+    config.set_str("gpg.format", "ssh").unwrap();
+    config
+        .set_str("user.signingkey", &key.to_string_lossy())
+        .unwrap();
+    config.set_str("gpg.ssh.program", "ssh-keygen").unwrap();
+    let id = r.commit("a.txt", "1", "initial");
+    assert!(signature_of(r.p(), &id).is_some());
+    assert_eq!(r.info().head.branch.as_deref(), Some("main"));
+    assert_eq!(r.info().head.commit, Some(id));
+}
+
+/// Signature OpenPGP réelle avec un trousseau gpg temporaire (Unix, gpg installé).
+#[cfg(unix)]
+#[test]
+fn commit_signe_avec_gpg() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let gpg_home = home.path().join("g");
+    std::fs::create_dir(&gpg_home).unwrap();
+    std::fs::set_permissions(&gpg_home, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let created = std::process::Command::new("gpg")
+        .arg("--homedir")
+        .arg(&gpg_home)
+        .args([
+            "--batch",
+            "--passphrase",
+            "",
+            "--quick-gen-key",
+            "Testeur <testeur@exemple.fr>",
+            "ed25519",
+            "sign",
+            "never",
+        ])
+        .output();
+    if !created.is_ok_and(|o| o.status.success()) {
+        eprintln!("gpg absent ou inutilisable : test sauté");
+        return;
+    }
+    // Programme de signature : gpg sur ce trousseau (comme un `gpg.program` personnalisé).
+    let wrapper = home.path().join("gpg-test");
+    std::fs::write(
+        &wrapper,
+        format!(
+            "#!/bin/sh\nexec gpg --homedir '{}' --batch --pinentry-mode loopback --passphrase '' \"$@\"\n",
+            gpg_home.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let keys = signing::parse_gpg_keys(&String::from_utf8_lossy(
+        &std::process::Command::new(&wrapper)
+            .args(["--list-secret-keys", "--with-colons"])
+            .output()
+            .unwrap()
+            .stdout,
+    ));
+    assert_eq!(keys.len(), 1, "{keys:?}");
+    assert_eq!(keys[0].label, "Testeur <testeur@exemple.fr>");
+
+    let r = Repo::new();
+    repo_settings::set_repo_settings(
+        r.p(),
+        &RepoSettings {
+            signing: SigningSettings {
+                enabled: Some(true),
+                format: Some(SigningFormat::Openpgp),
+                key: Some(keys[0].id.clone()),
+                program: Some(wrapper.to_string_lossy().into_owned()),
+            },
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let id = r.commit("a.txt", "1", "signé gpg");
+    let sig = signature_of(r.p(), &id).expect("signature");
+    assert!(sig.starts_with("-----BEGIN PGP SIGNATURE-----"), "{sig}");
+    let _ = std::process::Command::new("gpgconf")
+        .arg("--homedir")
+        .arg(&gpg_home)
+        .args(["--kill", "gpg-agent"])
+        .status();
 }

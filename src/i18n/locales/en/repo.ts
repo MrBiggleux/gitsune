@@ -28,6 +28,8 @@ export const repo: Messages['repo'] = {
     pull: 'Pull',
     pullMerge: 'Pull (merge)',
     pullRebase: 'Pull (rebase)',
+    pullFfOnly: 'Pull (fast-forward only)',
+    repoPullStrategy: 'This repository’s pull strategy…',
     defaultMerge: 'Default: merge (change)',
     defaultRebase: 'Default: rebase (change)',
     push: 'Push',
@@ -188,6 +190,8 @@ export const repo: Messages['repo'] = {
     copyMessage: 'Copy message',
   },
   details: {
+    signed: 'Signed',
+    signedTitle: 'Signed commit (OpenPGP, SSH or X.509). Gitsune does not verify the signature.',
     noSelection: 'No commit selected',
     copied: '{what} copied',
     copySha: 'Copy full SHA',
@@ -203,6 +207,7 @@ export const repo: Messages['repo'] = {
       detachedTitle:
         'Create or switch to a branch before committing so you don’t lose track of this commit.',
       mainTitle: 'Main branch: make sure the commit really belongs here (it’s often protected).',
+      protectedTitle: 'Protected branch (repository settings): make sure the commit belongs here.',
     },
     stage: 'Stage',
     unstage: 'Unstage',
@@ -436,6 +441,7 @@ export const repo: Messages['repo'] = {
     pushFailed: 'Push failed',
     pulling: 'Pulling',
     pullingRebase: 'Pulling (rebase)',
+    pullingFfOnly: 'Pulling (fast-forward only)',
     pullConflicts: 'Pull: conflicts',
     branchUpToDate: 'Branch up to date',
     pushDetached: 'Can’t push: HEAD is detached',

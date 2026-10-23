@@ -5,6 +5,7 @@ export const spell = {
   enabledDesc:
     'Souligne les mots inconnus du message de commit. Le code (`…`), les URL, les chemins, les identifiants et les références de tickets sont ignorés. Tout reste sur l’ordinateur.',
   languages: 'Langues vérifiées',
+  repoLanguages: 'Langues de ce dépôt',
   languagesDesc: 'Un mot est accepté s’il existe dans l’une des langues choisies.',
   dictionary: 'Dictionnaire personnel',
   dictionaryDesc: 'Mots toujours acceptés (noms de projets, jargon…).',

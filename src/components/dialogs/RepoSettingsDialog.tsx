@@ -1,5 +1,18 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Bot, EyeOff, FolderCog, Globe, TriangleAlert, UserPen, Webhook } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  Bot,
+  EyeOff,
+  FolderCog,
+  GitBranch,
+  GitGraph,
+  Globe,
+  MessageSquareText,
+  Signature,
+  TriangleAlert,
+  UserPen,
+  Webhook,
+} from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import type { Identity } from '../../lib/types';
@@ -14,23 +27,37 @@ import { RepoRemotesSection } from './RepoRemotesSection';
 import { RepoHooksSection } from './RepoHooksSection';
 import { GitignoreSettings } from './GitignoreSettings';
 import { AiAssistantsSettings } from './AiAssistantsSettings';
+import {
+  RepoBranchesSection,
+  RepoFetchSection,
+  RepoGraphSection,
+  RepoMessagesSection,
+  RepoSigningSection,
+} from './RepoSettingsSections';
 
-/** Sections des paramètres d'un dépôt (ajouter ici les suivantes : remotes, comptes…). */
-/** Sections, par groupes séparés dans la navigation (comme les Réglages). */
+/** Sections des paramètres d'un dépôt, par groupes séparés dans la navigation (comme les Réglages). */
 const GROUPS: { id: string; sections: { id: RepoSettingsSection; icon: ReactNode }[] }[] = [
   {
     id: 'access',
     sections: [
       { id: 'identity', icon: <UserPen size={16} /> },
       { id: 'remotes', icon: <Globe size={16} /> },
+      { id: 'signing', icon: <Signature size={16} /> },
     ],
   },
   {
     id: 'git',
     sections: [
+      { id: 'branches', icon: <GitBranch size={16} /> },
+      { id: 'fetch', icon: <ArrowDownToLine size={16} /> },
+      { id: 'graph', icon: <GitGraph size={16} /> },
       { id: 'hooks', icon: <Webhook size={16} /> },
       { id: 'gitignore', icon: <EyeOff size={16} /> },
     ],
+  },
+  {
+    id: 'commits',
+    sections: [{ id: 'messages', icon: <MessageSquareText size={16} /> }],
   },
   {
     id: 'ai',
@@ -104,6 +131,11 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
             >
               {section === 'identity' && <RepoIdentitySection path={dialog.path} />}
               {section === 'remotes' && <RepoRemotesSection path={dialog.path} />}
+              {section === 'signing' && <RepoSigningSection path={dialog.path} />}
+              {section === 'branches' && <RepoBranchesSection path={dialog.path} />}
+              {section === 'fetch' && <RepoFetchSection path={dialog.path} />}
+              {section === 'graph' && <RepoGraphSection path={dialog.path} />}
+              {section === 'messages' && <RepoMessagesSection path={dialog.path} />}
               {section === 'hooks' && <RepoHooksSection path={dialog.path} />}
               {section === 'gitignore' && <GitignoreSettings path={dialog.path} />}
               {section === 'ai' && (

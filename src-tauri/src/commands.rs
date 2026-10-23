@@ -1504,6 +1504,35 @@ pub async fn set_repo_identity(path: String, identity: Option<Identity>) -> CmdR
     blocking(move || gitsune_core::identity::set_repo_identity(&path, identity.as_ref())).await
 }
 
+/* ── Paramètres du dépôt ──────────────────────────────────────────────────── */
+
+/// Paramètres propres au dépôt (`.git/config`), valeurs héritées et modèle de message.
+#[tauri::command]
+pub async fn repo_settings(path: String) -> CmdResult<RepoSettingsInfo> {
+    blocking(move || gitsune_core::repo_settings::repo_settings(&path)).await
+}
+
+#[tauri::command]
+pub async fn set_repo_settings(
+    path: String,
+    settings: RepoSettings,
+) -> CmdResult<RepoSettingsInfo> {
+    blocking(move || gitsune_core::repo_settings::set_repo_settings(&path, &settings)).await
+}
+
+/// Clés de signature trouvées (gpg, `~/.ssh`) ; `path` : pour le `gpg.program` du dépôt.
+#[tauri::command]
+pub async fn signing_keys(path: Option<String>) -> CmdResult<Vec<SigningKey>> {
+    blocking(move || Ok(gitsune_core::signing::signing_keys(path.as_deref()))).await
+}
+
+/// Essaie de signer avec les réglages du dépôt (le programme peut demander la phrase de
+/// passe par son propre dialogue : jamais par Gitsune).
+#[tauri::command]
+pub async fn test_signing(path: String) -> CmdResult<()> {
+    blocking(move || gitsune_core::signing::test_signing(&path)).await
+}
+
 /* ── Sources partagées (hooks et skills d'équipe) ─────────────────────────── */
 
 #[tauri::command]

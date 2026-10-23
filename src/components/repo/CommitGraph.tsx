@@ -39,6 +39,7 @@ import { openIssueHref } from '../../lib/openMention';
 import { LinkedText, useLinkRules } from '../LinkedText';
 import { refMenu } from './refMenu';
 import { formatShortcut } from '../../lib/shortcuts';
+import { useVisibleRefs } from '../../store/repoSettings';
 
 /** Identifiant de la ligne « modifications en cours » en tête du graphe. */
 const WIP = '__wip__';
@@ -139,7 +140,9 @@ export function CommitGraph({ path }: { path: string }) {
     return { rows, lanes: graph.width };
   }, [commits, stashes, wip, headCommit, layout]);
 
-  const labels = useMemo(() => labelsByCommit(repo?.refs ?? []), [repo?.refs]);
+  // Étiquettes des branches visibles (sans les branches masquées des paramètres du dépôt).
+  const visibleRefs = useVisibleRefs(path, repo?.refs);
+  const labels = useMemo(() => labelsByCommit(visibleRefs), [visibleRefs]);
   // Colonne « Issues » : hébergeur qui gère les issues, et au moins une mention chargée.
   const graphIssues = useSettings((s) => s.graphIssues);
   const remotes = info?.remotes;

@@ -2,7 +2,17 @@ import { create } from 'zustand';
 import type { FlowKind } from '../lib/types';
 
 /** Sections des paramètres d'un dépôt. */
-export type RepoSettingsSection = 'identity' | 'remotes' | 'hooks' | 'gitignore' | 'ai';
+export type RepoSettingsSection =
+  | 'identity'
+  | 'remotes'
+  | 'signing'
+  | 'branches'
+  | 'fetch'
+  | 'hooks'
+  | 'gitignore'
+  | 'messages'
+  | 'graph'
+  | 'ai';
 
 /** Fenêtres de dialogue (une seule à la fois). */
 export type Dialog =

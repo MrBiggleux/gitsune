@@ -3,6 +3,7 @@ import { backend } from '../lib/backend';
 import { branchLabel, mainBranches } from '../lib/mainBranch';
 import type { MergeState, PullRequest } from '../lib/types';
 import { accountFor } from './accounts';
+import { mainBranchSetting } from './repoSettings';
 import { useRepos } from './repos';
 
 /**
@@ -33,7 +34,7 @@ const prsRequested = new Set<string>();
 /** Branche principale du dépôt (nom local et commit visé), ou `null`. */
 export function mainBranchOf(path: string, exclude?: string | null) {
   const repo = useRepos.getState().repos[path];
-  const main = mainBranches(repo?.refs, repo?.flow?.develop, exclude)[0];
+  const main = mainBranches(repo?.refs, repo?.flow?.develop, exclude, mainBranchSetting(path))[0];
   return main ? { name: branchLabel(main), target: main.target } : null;
 }
 

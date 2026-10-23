@@ -34,3 +34,20 @@ describe('mainBranches', () => {
     expect(mainBranches([], undefined)).toEqual([]);
   });
 });
+
+describe('branche principale choisie', () => {
+  it('passe avant git flow et les noms usuels', () => {
+    const refs = [ref('main'), ref('develop'), ref('origin/trunk', 'remote')];
+    expect(mainBranches(refs, 'develop', null, 'trunk').map(branchLabel)).toEqual([
+      'trunk',
+      'develop',
+      'main',
+    ]);
+    // Absente du dépôt : ignorée.
+    expect(mainBranches(refs, null, null, 'production').map(branchLabel)).toEqual([
+      'develop',
+      'main',
+      'trunk',
+    ]);
+  });
+});

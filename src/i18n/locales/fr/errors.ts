@@ -39,6 +39,8 @@ export const errors = {
   // Remotes et réseau
   noUpstream: 'La branche « {subject} » ne suit aucune branche distante : faites d’abord un push.',
   upstreamGone: 'La branche suivie « {subject} » n’existe plus sur le serveur.',
+  notFastForward:
+    '« {subject} » a divergé de la branche locale : le pull en avance rapide seulement (pull.ff=only) ne fusionne ni ne rebase. Choisissez Pull (fusion) ou Pull (rebase).',
   noRemote: 'Aucun remote : ajoutez-en un.',
   ambiguousRemote: 'Plusieurs remotes : choisissez celui à utiliser.',
   dubiousOwnership:
@@ -74,6 +76,8 @@ export const errors = {
   invalidKeyName: 'Nom de clé invalide : « {subject} ».',
   keyExists: 'La clé « {subject} » existe déjà.',
   sshKeyFailed: 'Impossible de créer la clé SSH.',
+  signingFailed:
+    'Impossible de signer le commit avec {subject}. Vérifiez la clé de signature (paramètres du dépôt › Signature).',
   // Comptes et hébergeurs
   keyringUnavailable: 'Le trousseau du système est indisponible.',
   accountNotFound: 'Compte introuvable : {subject}.',

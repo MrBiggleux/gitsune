@@ -22,12 +22,12 @@ use git2::{Oid, Repository, Sort};
 
 use crate::error::Result;
 
-/// Dépôts (et portées : tout l'historique ou une branche) dont l'ordre est gardé.
+/// Ordres gardés : par dépôt, portée (tout l'historique ou une branche) et branches masquées.
 const CAPACITY: usize = 8;
 /// Au-delà, l'ordre n'est pas écrit sur disque (fichier de plus de 40 Mo).
 const DISK_MAX_COMMITS: usize = 2_000_000;
-/// Version du format du fichier `history-order`.
-const DISK_VERSION: u32 = 1;
+/// Version du format du fichier `history-order` (2 : motifs des branches masquées).
+const DISK_VERSION: u32 = 2;
 
 /// Ce qui détermine l'historique affiché : les références parcourues (cible brute) et HEAD,
 /// ou le sommet d'une branche ; les remises ; le fichier `shallow`.
@@ -41,6 +41,9 @@ struct Snapshot {
     stashes: Vec<Oid>,
     /// Taille et date du fichier `shallow` (clone partiel).
     shallow: Option<(u64, u128)>,
+    /// Motifs des branches masquées (paramètres du dépôt) : leurs références sont absentes
+    /// de `refs`, et l'ordre gardé n'est réutilisé qu'avec les mêmes motifs.
+    hidden: Vec<String>,
 }
 
 struct Entry {
@@ -60,16 +63,32 @@ pub enum Source {
     Full,
 }
 
-fn snapshot(repo: &Repository, tip: Option<Oid>, stashes: &HashSet<Oid>) -> Result<Snapshot> {
+fn snapshot(
+    repo: &Repository,
+    tip: Option<Oid>,
+    stashes: &HashSet<Oid>,
+    hidden: &[String],
+) -> Result<Snapshot> {
     let mut refs: Vec<(String, Oid)> = Vec::new();
+    // Branche seule : les motifs ne s'appliquent pas (on l'a choisie).
+    let hidden: Vec<String> = if tip.is_none() {
+        hidden
+            .iter()
+            .map(|p| p.trim().to_string())
+            .filter(|p| !p.is_empty())
+            .collect()
+    } else {
+        Vec::new()
+    };
     if tip.is_none() {
         for reference in repo.references()?.flatten() {
             let Ok(name) = reference.name() else {
                 continue;
             };
-            if name.starts_with("refs/heads/")
+            if (name.starts_with("refs/heads/")
                 || name.starts_with("refs/remotes/")
-                || name.starts_with("refs/tags/")
+                || name.starts_with("refs/tags/"))
+                && !crate::repo_settings::ref_matches(name, &hidden)
             {
                 if let Some(target) = reference.target() {
                     refs.push((name.to_string(), target));
@@ -98,6 +117,7 @@ fn snapshot(repo: &Repository, tip: Option<Oid>, stashes: &HashSet<Oid>) -> Resu
         refs,
         stashes,
         shallow,
+        hidden,
     })
 }
 
@@ -118,6 +138,14 @@ fn full_walk(repo: &Repository, snapshot: &Snapshot) -> Result<Vec<Oid>> {
     walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
     match snapshot.tip {
         Some(tip) => walk.push(tip)?,
+        // Branches masquées : les sommets retenus un par un (tags annotés : le commit).
+        None if !snapshot.hidden.is_empty() => {
+            for (_, target) in &snapshot.refs {
+                if let Some(id) = peel(repo, *target) {
+                    walk.push(id)?;
+                }
+            }
+        }
         None => {
             walk.push_glob("refs/heads")?;
             walk.push_glob("refs/remotes")?;
@@ -157,6 +185,11 @@ fn time_of(repo: &Repository, id: Oid) -> i64 {
 /// supprimée, réécrite, remise abandonnée) retirés. `None` : relire tout l'historique.
 fn incremental(repo: &Repository, old: &Snapshot, ids: &[Oid], new: &Snapshot) -> Option<Vec<Oid>> {
     if old.shallow != new.shallow || old.tip.is_some() != new.tip.is_some() {
+        return None;
+    }
+    // Nouveaux motifs de branches masquées : chercher les commits devenus inaccessibles
+    // coûterait autant qu'un parcours complet (souvent plus, avec des centaines de branches).
+    if new.hidden.iter().any(|p| !old.hidden.contains(p)) {
         return None;
     }
     let refs = |snapshot: &Snapshot| -> HashMap<String, Oid> {
@@ -375,6 +408,11 @@ fn encode(snapshot: &Snapshot, ids: &[Oid]) -> Vec<u8> {
         }
         None => out.push(0),
     }
+    out.extend_from_slice(&(snapshot.hidden.len() as u32).to_le_bytes());
+    for pattern in &snapshot.hidden {
+        out.extend_from_slice(&(pattern.len() as u32).to_le_bytes());
+        out.extend_from_slice(pattern.as_bytes());
+    }
     out.extend_from_slice(&(snapshot.refs.len() as u32).to_le_bytes());
     for (name, target) in &snapshot.refs {
         out.extend_from_slice(&(name.len() as u32).to_le_bytes());
@@ -432,6 +470,12 @@ fn decode(data: &[u8]) -> Option<(Snapshot, Vec<Oid>)> {
         _ => None,
     };
     let count = r.u32()? as usize;
+    let mut hidden = Vec::with_capacity(count.min(1000));
+    for _ in 0..count {
+        let len = r.u32()? as usize;
+        hidden.push(std::str::from_utf8(r.take(len)?).ok()?.to_string());
+    }
+    let count = r.u32()? as usize;
     let mut refs = Vec::with_capacity(count.min(100_000));
     for _ in 0..count {
         let len = r.u32()? as usize;
@@ -456,6 +500,7 @@ fn decode(data: &[u8]) -> Option<(Snapshot, Vec<Oid>)> {
         refs,
         stashes,
         shallow,
+        hidden,
     };
     Some((snapshot, ids))
 }
@@ -494,14 +539,16 @@ fn save(dir: &Path, snapshot: Snapshot, ids: Arc<Vec<Oid>>) {
 }
 
 /// Identifiants de l'historique, du plus récent au plus ancien, dans l'ordre topologique :
-/// d'une branche (`tip`) ou de toutes les références et de HEAD, avec les remises (sans
-/// leurs commits internes : index, fichiers non suivis).
+/// d'une branche (`tip`) ou de toutes les références (sauf les branches masquées par
+/// `hidden`) et de HEAD, avec les remises (sans leurs commits internes : index, fichiers
+/// non suivis).
 pub fn ordered_ids(
     repo: &Repository,
     tip: Option<Oid>,
     stashes: &HashSet<Oid>,
+    hidden: &[String],
 ) -> Result<Arc<Vec<Oid>>> {
-    ordered_ids_from(repo, tip, stashes).map(|(ids, _)| ids)
+    ordered_ids_from(repo, tip, stashes, hidden).map(|(ids, _)| ids)
 }
 
 /// Comme [`ordered_ids`], en disant d'où vient l'ordre.
@@ -509,14 +556,21 @@ pub fn ordered_ids_from(
     repo: &Repository,
     tip: Option<Oid>,
     stashes: &HashSet<Oid>,
+    hidden: &[String],
 ) -> Result<(Arc<Vec<Oid>>, Source)> {
-    let snapshot = snapshot(repo, tip, stashes)?;
+    let snapshot = snapshot(repo, tip, stashes, hidden)?;
     let dir = repo.path().to_path_buf();
     let scoped = tip.is_some();
+    // Ordre gardé pour les mêmes branches masquées (basculer de l'un à l'autre ne relit
+    // rien), sinon le plus récent du dépôt, mis à jour par morceaux.
     let previous = CACHE.lock().ok().and_then(|cache| {
+        let same = |e: &&Entry| e.dir == dir && e.snapshot.tip.is_some() == scoped;
         cache
             .iter()
-            .find(|e| e.dir == dir && e.snapshot.tip.is_some() == scoped)
+            .rev()
+            .filter(same)
+            .find(|e| e.snapshot.hidden == snapshot.hidden)
+            .or_else(|| cache.iter().rev().find(same))
             .map(|e| (e.snapshot.clone(), e.ids.clone()))
     });
     if let Some((known, ids)) = &previous {
@@ -544,7 +598,11 @@ pub fn ordered_ids_from(
     }
 
     if let Ok(mut cache) = CACHE.lock() {
-        cache.retain(|e| !(e.dir == dir && e.snapshot.tip.is_some() == scoped));
+        cache.retain(|e| {
+            !(e.dir == dir
+                && e.snapshot.tip.is_some() == scoped
+                && e.snapshot.hidden == snapshot.hidden)
+        });
         if cache.len() >= CAPACITY {
             cache.remove(0);
         }
@@ -569,8 +627,9 @@ pub fn ordered_ids_uncached(
     repo: &Repository,
     tip: Option<Oid>,
     stashes: &HashSet<Oid>,
+    hidden: &[String],
 ) -> Result<Vec<Oid>> {
-    full_walk(repo, &snapshot(repo, tip, stashes)?)
+    full_walk(repo, &snapshot(repo, tip, stashes, hidden)?)
 }
 
 /// Écarts déjà calculés (dépôt, commit, référence) → (en avance, en retard).

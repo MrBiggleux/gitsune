@@ -6,6 +6,7 @@ export const spell: Messages['spell'] = {
   enabledDesc:
     'Podvlači nepoznate reči u poruci commita. Kod (`…`), URL adrese, putanje, identifikatori i reference tiketa se ignorišu. Sve ostaje na računaru.',
   languages: 'Jezici za proveru',
+  repoLanguages: 'Jezici ovog repozitorijuma',
   languagesDesc: 'Reč se prihvata ako postoji u bilo kom od izabranih jezika.',
   dictionary: 'Lični rečnik',
   dictionaryDesc: 'Reči koje se uvek prihvataju (nazivi projekata, žargon…).',

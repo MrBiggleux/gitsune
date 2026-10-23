@@ -27,6 +27,8 @@ export const repo = {
     pull: 'Pull',
     pullMerge: 'Pull (merge)',
     pullRebase: 'Pull (rebase)',
+    pullFfOnly: 'Pull (avance rapide seulement)',
+    repoPullStrategy: 'Stratégie de pull de ce dépôt…',
     defaultMerge: 'Par défaut : merge (changer)',
     defaultRebase: 'Par défaut : rebase (changer)',
     push: 'Push',
@@ -187,6 +189,8 @@ export const repo = {
     copyMessage: 'Copier le message',
   },
   details: {
+    signed: 'Signé',
+    signedTitle: 'Commit signé (OpenPGP, SSH ou X.509). Gitsune n’en vérifie pas la signature.',
     noSelection: 'Aucun commit sélectionné',
     copied: '{what} copié',
     copySha: 'Copier le SHA complet',
@@ -203,6 +207,8 @@ export const repo = {
         'Créez ou changez de branche avant de commiter pour ne pas perdre ce commit de vue.',
       mainTitle:
         'Branche principale : vérifiez que le commit doit bien y aller (elle est souvent protégée).',
+      protectedTitle:
+        'Branche protégée (paramètres du dépôt) : vérifiez que le commit doit bien y aller.',
     },
     stage: 'Stage',
     unstage: 'Unstage',
@@ -434,6 +440,7 @@ export const repo = {
     pushFailed: 'Échec du push',
     pulling: 'Pull',
     pullingRebase: 'Pull (rebase)',
+    pullingFfOnly: 'Pull (avance rapide seulement)',
     pullConflicts: 'Pull : conflits',
     branchUpToDate: 'Branche à jour',
     pushDetached: 'Push impossible : HEAD est détachée',

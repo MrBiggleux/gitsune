@@ -32,6 +32,9 @@ pub enum ErrorCode {
     HunkWithIgnoredWhitespace,
     FileNotInCommit,
     NothingToStash,
+    /// Signature du commit impossible (gpg, ssh-keygen) ; `subject` : le programme,
+    /// `detail` : sa sortie d'erreur.
+    SigningFailed,
     /* Opérations et conflits */
     Conflicts,
     DirtyWorktree,
@@ -45,6 +48,9 @@ pub enum ErrorCode {
     /* Remotes et réseau */
     NoUpstream,
     UpstreamGone,
+    /// Pull en avance rapide seulement (`pull.ff=only`) alors que les branches ont divergé ;
+    /// `subject` : la branche suivie.
+    NotFastForward,
     NoRemote,
     AmbiguousRemote,
     RemoteNotFound,
@@ -246,6 +252,7 @@ impl fmt::Display for Error {
             }
             ErrorCode::FileNotInCommit => format!("« {s} » n'est pas modifié par ce commit"),
             ErrorCode::NothingToStash => "aucune modification à remiser".into(),
+            ErrorCode::SigningFailed => format!("signature du commit impossible avec « {s} »"),
             ErrorCode::Conflicts => "des conflits restent à résoudre".into(),
             ErrorCode::DirtyWorktree => "des modifications locales seraient écrasées".into(),
             ErrorCode::OperationInProgress => "une opération est déjà en cours".into(),
@@ -258,6 +265,9 @@ impl fmt::Display for Error {
             ErrorCode::InvalidSide => format!("côté inconnu « {s} »"),
             ErrorCode::NoUpstream => format!("la branche « {s} » ne suit aucune branche distante"),
             ErrorCode::UpstreamGone => format!("la branche suivie « {s} » n'existe plus"),
+            ErrorCode::NotFastForward => {
+                format!("« {s} » a divergé : avance rapide impossible (pull.ff=only)")
+            }
             ErrorCode::NoRemote => "aucun remote".into(),
             ErrorCode::AmbiguousRemote => "plusieurs remotes : choisissez-en un".into(),
             ErrorCode::RemoteNotFound => format!("remote introuvable « {s} »"),

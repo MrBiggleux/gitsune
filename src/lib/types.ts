@@ -135,6 +135,11 @@ export interface LogOptions {
    * commits et leurs ancêtres ; les remises faites ailleurs sont écartées.
    */
   branch?: string | null;
+  /**
+   * Motifs des branches masquées (paramètres du dépôt) : leurs commits ne sont pas
+   * parcourus (`*` : tout, `/` compris ; `?` : un caractère). Absent : toutes les branches.
+   */
+  hidden?: string[];
 }
 
 export type ChangeStatus =
@@ -166,6 +171,8 @@ export interface CommitDetail extends CommitSummary {
   files: FileChange[];
   additions: number;
   deletions: number;
+  /** Commit signé (OpenPGP, SSH ou X.509), sans vérification de la signature. */
+  signed?: boolean;
 }
 
 export interface WorkingStatus {
@@ -242,6 +249,8 @@ export interface PullOptions {
   remote?: string;
   /** Rebaser plutôt que fusionner. */
   rebase: boolean;
+  /** Avance rapide seulement (`pull.ff=only`) : erreur `notFastForward` sinon. */
+  ffOnly?: boolean;
   accountId?: string;
   /** Comme `--no-verify` : hooks de fusion ou `pre-rebase` sautés. */
   noVerify?: boolean;
@@ -1073,6 +1082,85 @@ export interface RepoIdentity {
   local: Identity;
   global: Identity;
   effective: Identity;
+}
+
+/* Paramètres d'un dépôt (`.git/config`) */
+
+export type PullStrategy = 'merge' | 'rebase' | 'ff-only';
+export type SigningFormat = 'openpgp' | 'ssh' | 'x509';
+export type CommitConvention = 'none' | 'conventional';
+export type DefaultGraphScope = 'all' | 'current';
+
+/** Signature des commits écrite dans le dépôt (`null` : configuration globale). */
+export interface SigningSettings {
+  /** `commit.gpgsign`. */
+  enabled: boolean | null;
+  /** `gpg.format`. */
+  format: SigningFormat | null;
+  /** `user.signingkey` : identifiant OpenPGP ou chemin d'une clé SSH. */
+  key: string | null;
+  /** `gpg.program`, `gpg.ssh.program` ou `gpg.x509.program`, selon le format. */
+  program: string | null;
+}
+
+/**
+ * Paramètres propres à un dépôt : clés de Git (`pull.rebase`, `fetch.prune`,
+ * `commit.gpgsign`, `commit.template`…) et clés `gitsune.*`, au niveau local seulement.
+ */
+export interface RepoSettings {
+  /** Branche principale (sinon devinée : Git Flow, develop, main, master, trunk). */
+  mainBranch: string | null;
+  /** Motifs des branches protégées (`main`, `release/*`…). */
+  protectedBranches: string[];
+  /** `null` : réglage global de Gitsune. */
+  pull: PullStrategy | null;
+  /** `fetch.prune` ; `null` : configuration globale, sinon activé. */
+  prune: boolean | null;
+  /** Minutes entre deux récupérations ; `0` : désactivée ; `null` : réglage global. */
+  autoFetch: number | null;
+  signing: SigningSettings;
+  /** Langues du correcteur (vide : celles des réglages). */
+  spellLanguages: string[];
+  convention: CommitConvention;
+  /** Types proposés (vide : types par défaut). */
+  conventionTypes: string[];
+  /** Portées proposées (facultatives). */
+  conventionScopes: string[];
+  /** Refuser un message non conforme (désactivé par défaut). */
+  blockNonConforming: boolean;
+  /** Longueur conseillée de la première ligne (72 par défaut). */
+  maxSummary: number | null;
+  /** `commit.template` : fichier modèle du message. */
+  template: string | null;
+  /** Motifs des branches masquées (barre latérale et graphe). */
+  hiddenBranches: string[];
+  /** Portée du graphe à l'ouverture (`null` : la dernière choisie). */
+  defaultScope: DefaultGraphScope | null;
+}
+
+/** Valeurs de la configuration globale, appliquées sans réglage dans le dépôt. */
+export interface InheritedSettings {
+  signingEnabled: boolean;
+  signingFormat: SigningFormat;
+  signingKey: string | null;
+  signingProgram: string | null;
+  prune: boolean | null;
+  template: string | null;
+}
+
+export interface RepoSettingsInfo {
+  settings: RepoSettings;
+  inherited: InheritedSettings;
+  /** Contenu du modèle de message qui s'applique (`commit.template`), s'il est lisible. */
+  templateText: string | null;
+}
+
+/** Clé de signature trouvée sur la machine (gpg, `~/.ssh`). */
+export interface SigningKey {
+  format: SigningFormat;
+  /** Valeur de `user.signingkey`. */
+  id: string;
+  label: string;
 }
 
 /* Statistiques d'un dépôt */

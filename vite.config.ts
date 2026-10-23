@@ -25,6 +25,14 @@ export default defineConfig({
         // module partagé devient un petit fichier, et le démarrage en charge des dizaines.
         codeSplitting: {
           groups: [
+            // Motifs de branches : partagés par le store des paramètres du dépôt et le moteur
+            // de démo ; dans leur propre fichier, sinon ils rejoindraient le fichier commun
+            // (« app ») que le moteur ne doit pas importer (voir plus bas).
+            {
+              name: 'branchPatterns',
+              test: /[\\/]src[\\/]lib[\\/]branchPatterns\.ts/,
+              priority: 3,
+            },
             // Prism reste à part : la coloration est chargée à la demande.
             { name: 'vendor', test: /node_modules[\\/](?!prismjs)/, priority: 2 },
             // Modules de l'application partagés par plusieurs morceaux : un seul fichier. Sauf
@@ -36,7 +44,7 @@ export default defineConfig({
               name: 'app',
               test: (id: string) =>
                 /[\\/]src[\\/]/.test(id) &&
-                !/[\\/]src[\\/]lib[\\/](highlight[\\/]|backend[\\/](?!index\.ts)|types\.ts|issueMentions\.ts|gitignore\.ts|aiAssistants\.ts|managedBlocks\.ts)/.test(
+                !/[\\/]src[\\/]lib[\\/](highlight[\\/]|backend[\\/](?!index\.ts)|types\.ts|issueMentions\.ts|branchPatterns\.ts|gitignore\.ts|aiAssistants\.ts|managedBlocks\.ts)/.test(
                   id,
                 ),
               minShareCount: 2,

@@ -385,14 +385,7 @@ fn finish_pick(repo: &Repository, original: &Commit<'_>) -> Result<()> {
     let head = repo::head_commit(repo)?.ok_or_else(|| err!(UnbornHead))?;
     let message = String::from_utf8_lossy(original.message_bytes()).into_owned();
     let message = hooks::commit_message(repo, &message, "message", None)?;
-    repo.commit(
-        Some("HEAD"),
-        &original.author(),
-        &sig,
-        &message,
-        &tree,
-        &[&head],
-    )?;
+    crate::signing::commit(repo, &original.author(), &sig, &message, &tree, &[&head])?;
     repo.cleanup_state()?;
     hooks::notify_hook(repo, "post-commit", &[], None);
     Ok(())
@@ -522,7 +515,7 @@ pub fn continue_operation(path: &str, message: Option<&str>) -> Result<RebaseOut
                 .or_else(|| prepared_message(&repo))
                 .unwrap_or_else(|| String::from_utf8_lossy(pick.message_bytes()).into_owned());
             let text = hooks::commit_message(&repo, &text, "message", None)?;
-            repo.commit(Some("HEAD"), &pick.author(), &sig, &text, &tree, &[&head])?;
+            crate::signing::commit(&repo, &pick.author(), &sig, &text, &tree, &[&head])?;
             repo.cleanup_state()?;
             hooks::notify_hook(&repo, "post-commit", &[], None);
             Ok(RebaseOutcome::Done)

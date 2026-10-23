@@ -1,9 +1,10 @@
-import { ArrowRight, GitBranch, TriangleAlert } from 'lucide-react';
+import { ArrowRight, GitBranch, Lock, TriangleAlert } from 'lucide-react';
 import { useEffect } from 'react';
 import { useT } from '../../i18n';
 import { shortId } from '../../lib/format';
 import type { HeadInfo } from '../../lib/types';
 import { hasOverride, isComplete, useIdentity } from '../../store/identity';
+import { useProtected, useProtectedPatterns } from '../../store/repoSettings';
 import { useUi } from '../../store/ui';
 import { Avatar } from '../ui';
 
@@ -51,16 +52,21 @@ export function CommitAuthor({ path }: { path: string }) {
   );
 }
 
-/** Branches dont un commit direct mérite un coup d'œil (souvent protégées côté hébergeur). */
-const MAIN_BRANCHES = new Set(['main', 'master', 'trunk', 'production', 'prod']);
+/**
+ * Sans branches protégées dans les paramètres du dépôt : celles dont un commit direct mérite
+ * quand même un coup d'œil (souvent protégées côté hébergeur).
+ */
+const USUAL_PROTECTED = new Set(['main', 'master', 'trunk', 'production', 'prod']);
 
 /**
  * Branche qui recevra le prochain commit, sous l'auteur : dernière vérification avant de
- * commiter. HEAD détachée (le commit ne serait sur aucune branche) et branche principale
- * sont signalées.
+ * commiter. HEAD détachée (le commit ne serait sur aucune branche) et branche protégée
+ * (paramètres du dépôt, sinon les noms usuels) sont signalées.
  */
-export function CommitTarget({ head }: { head: HeadInfo }) {
+export function CommitTarget({ head, path }: { head: HeadInfo; path: string }) {
   const t = useT();
+  const configured = useProtectedPatterns(path);
+  const isProtected = useProtected(path, head.branch ? `refs/heads/${head.branch}` : null);
   if (head.detached || !head.branch) {
     return (
       <div className="commit-target detached" title={t('repo.wip.target.detachedTitle')}>
@@ -71,13 +77,18 @@ export function CommitTarget({ head }: { head: HeadInfo }) {
       </div>
     );
   }
-  const main = MAIN_BRANCHES.has(head.branch);
+  const configuredOnes = !!configured?.length;
+  const main = configuredOnes ? isProtected : USUAL_PROTECTED.has(head.branch);
   return (
     <div
       className={`commit-target${main ? ' main-branch' : ''}`}
-      title={main ? t('repo.wip.target.mainTitle') : undefined}
+      title={
+        main
+          ? t(configuredOnes ? 'repo.wip.target.protectedTitle' : 'repo.wip.target.mainTitle')
+          : undefined
+      }
     >
-      <GitBranch size={13} />
+      {main && configuredOnes ? <Lock size={13} /> : <GitBranch size={13} />}
       <span className="faint">
         {t(head.unborn ? 'repo.wip.target.first' : 'repo.wip.target.on')}
       </span>

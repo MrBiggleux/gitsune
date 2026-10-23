@@ -32,7 +32,10 @@ import type {
   RefInfo,
   RemoteInfo,
   RepoInfo,
+  RepoSettings,
+  RepoSettingsInfo,
   RepoSummary,
+  SigningKey,
   SshKey,
   SubmoduleInfo,
   WorkingStatus,
@@ -113,6 +116,7 @@ import {
 } from './demoData';
 import { demoBranchStats, demoStats } from './demoStats';
 import { ignoreMatcher, previewIgnore } from '../gitignore';
+import { refMatches } from '../branchPatterns';
 
 /** Réglages de la simulation (les tests mettent les latences à zéro). */
 export const demoTuning = { latency: 1 };
@@ -470,6 +474,79 @@ function effectiveIdentity(path: string): Identity {
   };
 }
 
+/* Paramètres des dépôts (`.git/config` local) */
+
+const emptySettings = (): RepoSettings => ({
+  mainBranch: null,
+  protectedBranches: [],
+  pull: null,
+  prune: null,
+  autoFetch: null,
+  signing: { enabled: null, format: null, key: null, program: null },
+  spellLanguages: [],
+  convention: 'none',
+  conventionTypes: [],
+  conventionScopes: [],
+  blockNonConforming: false,
+  maxSummary: null,
+  template: null,
+  hiddenBranches: [],
+  defaultScope: null,
+});
+
+/** Dépôt de démo « gitsune » : branches protégées et masquées, convention, signature SSH. */
+const repoSettings = new Map<string, RepoSettings>([
+  [
+    `${DEMO_ROOT}/gitsune`,
+    {
+      ...emptySettings(),
+      protectedBranches: ['main', 'release/*'],
+      hiddenBranches: ['dependabot/*'],
+      convention: 'conventional',
+      conventionScopes: ['core', 'graphe', 'onglets', 'themes', 'push', 'palette'],
+      signing: {
+        enabled: true,
+        format: 'ssh',
+        key: '/home/demo/.ssh/id_ed25519',
+        program: null,
+      },
+    },
+  ],
+]);
+const settingsOf = (path: string) => repoSettings.get(normalize(path)) ?? emptySettings();
+/** Modèle de message simulé (`commit.template`). */
+const DEMO_TEMPLATE = '\n\n# Pourquoi ce changement ?\n# Ticket : #\n';
+
+function settingsInfo(path: string): RepoSettingsInfo {
+  const settings = settingsOf(path);
+  return {
+    settings: copy(settings),
+    inherited: {
+      signingEnabled: false,
+      signingFormat: 'openpgp',
+      signingKey: null,
+      signingProgram: null,
+      prune: null,
+      template: null,
+    },
+    templateText: settings.template ? DEMO_TEMPLATE : null,
+  };
+}
+
+/** Signature simulée : `signingFailed` si la clé SSH choisie n'existe pas. */
+function signs(path: string): boolean {
+  const { signing } = settingsOf(path);
+  if (!signing.enabled) return false;
+  if (signing.format === 'ssh' && !sshKeys.some((k) => k.path === signing.key)) {
+    throw {
+      code: 'signingFailed',
+      subject: signing.program ?? 'ssh-keygen',
+      detail: `Couldn't load public key ${signing.key ?? ''}: No such file or directory`,
+    } satisfies AppError;
+  }
+  return true;
+}
+
 function newCommit(
   repo: DemoRepo,
   summaryOrMessage: string,
@@ -493,6 +570,8 @@ function newCommit(
     files,
     seq: ++repo.seq,
     hunks,
+    // Signé si le dépôt le demande (comme le moteur ; pas les remises).
+    signed: !extra.stash && signs(repo.path),
     ...extra,
   };
   repo.commits.set(commit.id, commit);
@@ -987,7 +1066,7 @@ export const demoBackend: Backend = {
     }
     return copy(refs);
   },
-  async log(path, { skip, limit, includeStashes, branch }) {
+  async log(path, { skip, limit, includeStashes, branch, hidden }) {
     await read();
     const repo = repoAt(path);
     // Branche seule (comme le moteur) : son historique, et les remises faites dessus.
@@ -1001,8 +1080,13 @@ export const demoBackend: Backend = {
         ? [tip]
         : [
             headCommit(repo),
-            ...repo.branches.values(),
-            ...repo.remoteBranches.values(),
+            // Branches masquées (paramètres du dépôt) : sommets non parcourus.
+            ...[...repo.branches]
+              .filter(([name]) => !refMatches(`refs/heads/${name}`, hidden))
+              .map(([, id]) => id),
+            ...[...repo.remoteBranches]
+              .filter(([name]) => !refMatches(`refs/remotes/${name}`, hidden))
+              .map(([, id]) => id),
             ...[...repo.tags.values()].map((t) => t.target),
           ]),
       ...stashes.map((s) => s.commit.id),
@@ -1029,6 +1113,7 @@ export const demoBackend: Backend = {
       files,
       additions: files.reduce((s, f) => s + f.additions, 0),
       deletions: files.reduce((s, f) => s + f.deletions, 0),
+      signed: !!c.signed,
     };
     return detail;
   },
@@ -1865,7 +1950,13 @@ export const demoBackend: Backend = {
       name: upstream,
       id: repo.remoteBranches.get(upstream)!,
     };
-    if (options.rebase) {
+    // `pull.ff=only` : avance rapide, ou erreur si les branches ont divergé.
+    const head = headCommit(repo);
+    if (options.ffOnly && head && head !== target.id) {
+      if (ancestors(repo, [head]).has(target.id)) return 'up-to-date';
+      if (!ancestors(repo, [target.id]).has(head)) fail('notFastForward', upstream);
+    }
+    if (options.rebase && !options.ffOnly) {
       const outcome = rebaseOnto(repo, target);
       return outcome === 'done' ? 'merged' : outcome;
     }
@@ -2479,5 +2570,37 @@ export const demoBackend: Backend = {
     const clean = identity && cleanIdentity(identity);
     if (clean && (clean.name || clean.email)) localIdentities.set(path, clean);
     else localIdentities.delete(path);
+  },
+  async repoSettings(path) {
+    await read();
+    repoAt(path);
+    return settingsInfo(path);
+  },
+  async setRepoSettings(path, settings) {
+    await write();
+    repoAt(path);
+    repoSettings.set(normalize(path), copy(settings));
+    return settingsInfo(path);
+  },
+  async signingKeys() {
+    await sleep(120);
+    const keys: SigningKey[] = [
+      { format: 'openpgp', id: '3AA5C34371567BD2', label: `${ME.name} <${ME.email}>` },
+      ...sshKeys.map((k): SigningKey => ({
+        format: 'ssh',
+        id: k.path,
+        label: `${k.comment} · ${k.kind}`,
+      })),
+    ];
+    return keys;
+  },
+  async testSigning(path) {
+    await sleep(400);
+    repoAt(path);
+    const { signing } = settingsOf(path);
+    // Essai même si la signature n'est pas activée (comme le moteur).
+    if (signing.format === 'ssh' && !sshKeys.some((k) => k.path === signing.key)) {
+      fail('signingFailed', signing.program ?? 'ssh-keygen');
+    }
   },
 };

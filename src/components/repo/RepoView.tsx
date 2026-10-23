@@ -19,6 +19,7 @@ import { PANELS, TOGGLE_PANEL_EVENT, useLayout, type PanelCommand } from '../../
 import { useRecent } from '../../store/recent';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
+import { autoFetchMinutesOf, useRepoSettings } from '../../store/repoSettings';
 import { attempt } from '../../store/toasts';
 import { useTabs } from '../../store/tabs';
 import { Splitter } from '../Splitter';
@@ -50,7 +51,9 @@ export function RepoView({ path }: { path: string }) {
   const repo = useRepo(path);
   const ref = useRef<HTMLDivElement>(null);
   const width = useWidth(ref);
-  const autoFetch = useSettings((s) => s.autoFetchMinutes);
+  // Récupération automatique : intervalle du dépôt (ou désactivée), sinon le réglage global.
+  const globalAutoFetch = useSettings((s) => s.autoFetchMinutes);
+  const autoFetch = useRepoSettings((s) => s.infos[path]?.settings.autoFetch) ?? globalAutoFetch;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   // Fonction stable : la barre latérale (memo) ne se re-rend pas à chaque sélection.
@@ -118,7 +121,7 @@ export function RepoView({ path }: { path: string }) {
       void repos.load(path).then(() => {
         const r = useRepos.getState().repos[path];
         if (r?.info) useRecent.getState().touch(path, r.info.name);
-        if (r?.info?.remotes.length && useSettings.getState().autoFetchMinutes > 0) {
+        if (r?.info?.remotes.length && autoFetchMinutesOf(path) > 0) {
           void git.fetch(path, true);
         }
         // Pull requests en arrière-plan, pour la barre latérale et la barre d'outils.

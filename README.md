@@ -44,6 +44,14 @@
   d’élément chez Azure et Bitbucket), fermeture (terminée ou non prévue), étiquettes et personnes
   assignées, branche pour une issue ; tableaux avec glisser-déposer des cartes : GitHub Projects
   (colonne « Status »), tableaux GitLab (listes d’étiquettes) et tableaux d’équipe Azure Boards.
+- **Paramètres du dépôt** (dans son `.git/config`) : branche principale et **branches
+  protégées** (cadenas, confirmation avant suppression ou poussée forcée) ; stratégie de pull
+  (fusion, rebase, avance rapide seulement), élagage et récupération automatique propres au
+  dépôt ; **signature des commits** OpenPGP, SSH ou X.509 (clés trouvées, test de signature ;
+  commits, amend, fusions, cherry-pick et revert signés, badge « Signé ») ; langues du
+  correcteur, convention **Conventional Commits** (types, portées, « ! », aide à la saisie,
+  blocage facultatif), longueur du résumé et modèle de message ; **branches masquées** du graphe
+  et de la barre latérale (`dependabot/*`…), portée du graphe à l’ouverture.
 - **Assistants IA** (paramètres du dépôt) : instructions, skills, prompts et agents lus par
   Claude, GitHub Copilot, Codex, Cursor, Gemini ou Windsurf (`AGENTS.md`, `CLAUDE.md`,
   `.github/copilot-instructions.md`, `.claude/skills/`…), édités sans commit, créés depuis des

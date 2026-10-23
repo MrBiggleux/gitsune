@@ -28,6 +28,8 @@ export const repo: Messages['repo'] = {
     pull: 'Pull',
     pullMerge: 'Pull (merge)',
     pullRebase: 'Pull (rebase)',
+    pullFfOnly: 'Pull (samo unapred)',
+    repoPullStrategy: 'Strategija pull-a ovog repozitorijuma…',
     defaultMerge: 'Podrazumevano: merge (promeni)',
     defaultRebase: 'Podrazumevano: rebase (promeni)',
     push: 'Push',
@@ -201,6 +203,8 @@ export const repo: Messages['repo'] = {
     copyMessage: 'Kopiraj poruku',
   },
   details: {
+    signed: 'Potpisan',
+    signedTitle: 'Potpisan commit (OpenPGP, SSH ili X.509). Gitsune ne proverava potpis.',
     noSelection: 'Nijedan komit nije izabran',
     copied: '{what} kopirano',
     copySha: 'Kopiraj ceo SHA',
@@ -216,6 +220,7 @@ export const repo: Messages['repo'] = {
       detachedTitle:
         'Napravite granu ili pređite na nju pre commita da ga ne biste izgubili iz vida.',
       mainTitle: 'Glavna grana: proverite da commit zaista ide ovde (često je zaštićena).',
+      protectedTitle: 'Zaštićena grana (podešavanja repozitorijuma): proverite da commit ide ovde.',
     },
     stage: 'Stage',
     unstage: 'Unstage',
@@ -464,6 +469,7 @@ export const repo: Messages['repo'] = {
     pushFailed: 'Push nije uspeo',
     pulling: 'Pull',
     pullingRebase: 'Pull (rebase)',
+    pullingFfOnly: 'Pull (samo unapred)',
     pullConflicts: 'Pull: konflikti',
     branchUpToDate: 'Grana je ažurna',
     pushDetached: 'Push nije moguć: HEAD je odvojen',

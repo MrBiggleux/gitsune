@@ -477,10 +477,21 @@ pub fn pull(
     let remote = options.remote.clone().unwrap_or(upstream_remote);
     fetch_remote(&repo, &remote, false, creds, progress)?;
     done(progress);
-    if repo.refname_to_id(&upstream).is_err() {
+    let Ok(upstream_id) = repo.refname_to_id(&upstream) else {
         bail!(UpstreamGone, upstream.trim_start_matches("refs/remotes/"));
+    };
+    // `pull.ff=only` : avance rapide, ou rien ; jamais de fusion ni de rebase.
+    if options.ff_only {
+        if let Some(head) = repo::head_commit(&repo)?.map(|c| c.id()) {
+            if head == upstream_id || repo.graph_descendant_of(head, upstream_id)? {
+                return Ok(MergeOutcome::UpToDate);
+            }
+            if !repo.graph_descendant_of(upstream_id, head)? {
+                bail!(NotFastForward, upstream.trim_start_matches("refs/remotes/"));
+            }
+        }
     }
-    if options.rebase {
+    if options.rebase && !options.ff_only {
         return Ok(match rebase_in(&repo, &upstream)? {
             RebaseOutcome::UpToDate => MergeOutcome::UpToDate,
             RebaseOutcome::Done => MergeOutcome::Merged,

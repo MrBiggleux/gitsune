@@ -21,12 +21,21 @@ import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { useRepoIssues } from '../../store/issues';
 import { useRepo, useRepos } from '../../store/repos';
+import { useRepoSettings } from '../../store/repoSettings';
 import { useSettings } from '../../store/settings';
 import { useTabs } from '../../store/tabs';
 import { useUi } from '../../store/ui';
 import { openMenuBelow } from '../Menu';
 import { supportsIssues } from '../../lib/issues';
 import { formatShortcut } from '../../lib/shortcuts';
+import type { PullStrategy } from '../../lib/types';
+
+/** Infobulle du bouton Pull selon la stratégie qui s'applique. */
+const PULL_LABELS = {
+  merge: 'repo.toolbar.pullMerge',
+  rebase: 'repo.toolbar.pullRebase',
+  'ff-only': 'repo.toolbar.pullFfOnly',
+} as const satisfies Record<PullStrategy, string>;
 
 /**
  * Barre d'outils d'un dépôt, à la GitKraken : icône + libellé (libellés masqués quand la
@@ -45,6 +54,9 @@ export function Toolbar({
   const repo = useRepo(path);
   const open = useUi((s) => s.open);
   const pullRebase = useSettings((s) => s.pullRebase);
+  // Stratégie du dépôt (`pull.rebase`, `pull.ff=only`), sinon le réglage global.
+  const repoPull = useRepoSettings((s) => s.infos[path]?.settings.pull);
+  const strategy = repoPull ?? (pullRebase ? 'rebase' : 'merge');
   const openIssues = useRepoIssues(path).open;
   // Nom choisi pour l'onglet (renommage), sinon celui du dépôt.
   const alias = useTabs((s) => s.aliases[path]);
@@ -124,20 +136,32 @@ export function Toolbar({
         <ToolButton
           icon={<ArrowDownToLine size={17} />}
           label={t('repo.toolbar.pull')}
-          title={t(pullRebase ? 'repo.toolbar.pullRebase' : 'repo.toolbar.pullMerge')}
+          title={t(PULL_LABELS[strategy])}
           count={head.behind}
           disabled={!hasRemote || !head.upstream}
           onClick={() => void git.pull(path)}
           menu={(el) =>
             openMenuBelow(el, [
-              { label: t('repo.toolbar.pullMerge'), onClick: () => void git.pull(path, false) },
-              { label: t('repo.toolbar.pullRebase'), onClick: () => void git.pull(path, true) },
+              { label: t('repo.toolbar.pullMerge'), onClick: () => void git.pull(path, 'merge') },
+              { label: t('repo.toolbar.pullRebase'), onClick: () => void git.pull(path, 'rebase') },
+              {
+                label: t('repo.toolbar.pullFfOnly'),
+                onClick: () => void git.pull(path, 'ff-only'),
+              },
               '-',
               { label: t('repo.toolbar.fetchAll'), onClick: () => void git.fetch(path) },
-              {
-                label: t(pullRebase ? 'repo.toolbar.defaultRebase' : 'repo.toolbar.defaultMerge'),
-                onClick: () => useSettings.getState().set({ pullRebase: !pullRebase }),
-              },
+              // Stratégie propre au dépôt : elle se change dans ses paramètres.
+              repoPull
+                ? {
+                    label: t('repo.toolbar.repoPullStrategy'),
+                    onClick: () => open({ kind: 'repo-settings', path, section: 'fetch' }),
+                  }
+                : {
+                    label: t(
+                      pullRebase ? 'repo.toolbar.defaultRebase' : 'repo.toolbar.defaultMerge',
+                    ),
+                    onClick: () => useSettings.getState().set({ pullRebase: !pullRebase }),
+                  },
             ])
           }
         />

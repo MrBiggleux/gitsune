@@ -18,11 +18,17 @@ export const identity: Messages['identity'] = {
   groups: {
     access: 'Identity & access',
     git: 'Git',
+    commits: 'Commits',
     ai: 'AI',
   },
   sections: {
     identity: 'Identity',
     remotes: 'Remotes and accounts',
+    signing: 'Signing',
+    branches: 'Branches',
+    fetch: 'Fetching',
+    graph: 'Graph',
+    messages: 'Messages',
     hooks: 'Hooks',
     gitignore: '.gitignore',
     ai: 'AI assistants',

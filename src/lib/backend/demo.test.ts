@@ -118,6 +118,41 @@ describe('moteur de démonstration', () => {
   });
 });
 
+describe('paramètres du dépôt (démo)', () => {
+  it('branches masquées : hors du log, sauf la branche courante', async () => {
+    const all = await b.log(GITSUNE, { skip: 0, limit: 10_000 });
+    const hidden = await b.log(GITSUNE, { skip: 0, limit: 10_000, hidden: ['dependabot/*'] });
+    const deps = (log: typeof all) =>
+      log.commits.filter((c) => c.author.name === 'dependabot[bot]' && c.parents.length === 1);
+    expect(hidden.commits.length).toBe(all.commits.length - 3);
+    expect(deps(hidden).length).toBe(deps(all).length - 3);
+    const settings = await b.repoSettings(GITSUNE);
+    expect(settings.settings.hiddenBranches).toEqual(['dependabot/*']);
+    expect(settings.settings.protectedBranches).toContain('release/*');
+  });
+
+  it('commits signés : badge du détail, et signature des nouveaux commits', async () => {
+    const [head] = (await b.log(GITSUNE, { skip: 0, limit: 1 })).commits;
+    expect((await b.commitDetail(GITSUNE, head.id)).signed).toBe(true);
+    await b.testSigning(GITSUNE);
+    const info = await b.repoSettings(GITSUNE);
+    // Clé SSH introuvable : `signingFailed`.
+    await b.setRepoSettings(GITSUNE, {
+      ...info.settings,
+      signing: { ...info.settings.signing, key: '/introuvable' },
+    });
+    await expect(b.testSigning(GITSUNE)).rejects.toMatchObject({ code: 'signingFailed' });
+    await b.setRepoSettings(GITSUNE, info.settings);
+  });
+
+  it('pull en avance rapide seulement : erreur si les branches ont divergé', async () => {
+    // develop : 2 commits locaux et 1 distant, donc divergée.
+    await expect(b.pull(GITSUNE, { rebase: false, ffOnly: true }, 'test-ff')).rejects.toMatchObject(
+      { code: 'notFastForward', subject: 'origin/develop' },
+    );
+  });
+});
+
 describe('issues des autres hébergeurs', () => {
   const query = {
     state: 'open' as const,

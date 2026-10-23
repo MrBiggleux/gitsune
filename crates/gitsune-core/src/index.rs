@@ -166,14 +166,8 @@ pub fn commit_in(repo: &Repository, message: &str, amend: bool) -> Result<String
 
     if amend {
         let head = head.ok_or_else(|| err!(UnbornHead))?;
-        let id = head.amend(
-            Some("HEAD"),
-            None,
-            Some(&sig),
-            None,
-            Some(&message),
-            Some(&tree),
-        )?;
+        // Signé si le dépôt le demande (`commit.gpgsign`), comme les autres commits.
+        let id = crate::signing::amend(repo, &head, &sig, &message, &tree)?;
         return Ok(id.to_string());
     }
 
@@ -198,7 +192,7 @@ pub fn commit_in(repo: &Repository, message: &str, amend: bool) -> Result<String
         parents.push(repo.find_commit(id)?);
     }
     let refs: Vec<&git2::Commit<'_>> = parents.iter().collect();
-    let id = repo.commit(Some("HEAD"), &sig, &sig, &message, &tree, &refs)?;
+    let id = crate::signing::commit(repo, &sig, &sig, &message, &tree, &refs)?;
     if merging {
         repo.cleanup_state()?;
     }

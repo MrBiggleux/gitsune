@@ -55,6 +55,9 @@ import type {
   RefInfo,
   RemoteRepo,
   RepoIdentity,
+  RepoSettings,
+  RepoSettingsInfo,
+  SigningKey,
   HooksInfo,
   RepoInfo,
   RepoStats,
@@ -402,6 +405,14 @@ export interface Backend {
   repoIdentity(path: string): Promise<RepoIdentity>;
   /** Identité propre au dépôt (`.git/config`) ; `null` : retour à l'identité globale. */
   setRepoIdentity(path: string, identity: Identity | null): Promise<void>;
+  /** Paramètres du dépôt (`.git/config`), valeurs héritées et modèle de message. */
+  repoSettings(path: string): Promise<RepoSettingsInfo>;
+  /** Enregistre les paramètres du dépôt ; valeur vide ou `null` : clé retirée. */
+  setRepoSettings(path: string, settings: RepoSettings): Promise<RepoSettingsInfo>;
+  /** Clés de signature trouvées (gpg, `~/.ssh`). */
+  signingKeys(path: string | null): Promise<SigningKey[]>;
+  /** Essaie de signer avec les réglages du dépôt (erreur `signingFailed` sinon). */
+  testSigning(path: string): Promise<void>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

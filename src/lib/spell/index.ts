@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { useSettings } from '../../store/settings';
 import type { SpellRequest, SpellResponse } from './protocol';
 import { spellTokens, type SpellToken } from './tokenize';
+import type { SpellLanguage } from './languages';
 
 export type { SpellToken } from './tokenize';
 
@@ -78,9 +79,15 @@ export function addToDictionary(word: string) {
  * courte pause de frappe ; entre-temps, les mots déjà connus restent soulignés à leur
  * nouvelle place (le cache est indexé par mot, pas par position).
  */
-export function useMisspellings(text: string, enabled = true): SpellToken[] {
+export function useMisspellings(
+  text: string,
+  enabled = true,
+  languages?: SpellLanguage[],
+): SpellToken[] {
   const on = useSettings((s) => s.spellCheck) && enabled;
-  const langs = useSettings((s) => s.spellLanguages);
+  const global = useSettings((s) => s.spellLanguages);
+  // Langues propres au dépôt (paramètres › Messages), sinon celles des réglages.
+  const langs = languages?.length ? languages : global;
   const personal = useSettings((s) => s.spellWords);
   const ignored = useSpellIgnored((s) => s.words);
   const tokens = useMemo(() => (on && langs.length ? spellTokens(text) : []), [text, on, langs]);

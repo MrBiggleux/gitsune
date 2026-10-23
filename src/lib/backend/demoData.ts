@@ -77,6 +77,8 @@ export interface DemoCommit extends Omit<CommitSummary, 'issues'> {
   /** Ordre de création : un parent a toujours un rang inférieur à ses enfants. */
   seq: number;
   stash?: boolean;
+  /** Commit signé (en-tête `gpgsig`). */
+  signed?: boolean;
   /** Différences exactes (commits créés depuis l'interface) ; sinon générées à la volée. */
   hunks?: Record<string, Hunk[]>;
 }
@@ -965,6 +967,42 @@ export function buildGitsune(): DemoRepo {
   );
   repo.upstreams.set('feature/raccourcis-graphe', 'origin/feature/raccourcis-graphe');
 
+  // Version en préparation, suivie (protégée par les paramètres du dépôt de démo).
+  const release = `release/0.${minor}.0`;
+  repo.branches.set(release, b.tip('develop'));
+  b.commit(
+    release,
+    `chore(release): 0.${minor}.0`,
+    b.changes(['package.json', 'Cargo.toml', 'CHANGELOG.md']),
+    { author: me, body: '' },
+  );
+  repo.remoteBranches.set(`origin/${release}`, b.tip(release));
+  repo.upstreams.set(release, `origin/${release}`);
+  // Mises à jour proposées par Dependabot (branches distantes) : masquées dans la barre
+  // latérale et le graphe par les paramètres du dépôt de démo (`dependabot/*`).
+  for (const [branch, summary, files] of [
+    [
+      'dependabot/npm_and_yarn/vite-6.0.7',
+      'build(deps-dev): bump vite from 6.0.6 to 6.0.7',
+      ['package.json', 'package-lock.json'],
+    ],
+    [
+      'dependabot/cargo/serde-1.0.217',
+      'build(deps): bump serde from 1.0.216 to 1.0.217',
+      ['Cargo.lock'],
+    ],
+    [
+      'dependabot/github_actions/actions/cache-4.2.0',
+      'ci(deps): bump actions/cache from 4.1.2 to 4.2.0',
+      ['.github/workflows/ci.yml'],
+    ],
+  ] as const) {
+    repo.branches.set(branch, b.tip('develop'));
+    b.commit(branch, summary, b.changes([...files]), { author: DEPENDABOT, body: '' });
+    repo.remoteBranches.set(`origin/${branch}`, b.tip(branch));
+    repo.branches.delete(branch);
+  }
+
   // develop : 1 commit distant à récupérer, 2 commits locaux à pousser.
   const base = b.tip('develop');
   const remote = b.commit(
@@ -975,18 +1013,19 @@ export function buildGitsune(): DemoRepo {
   );
   repo.remoteBranches.set('origin/develop', remote.id);
   repo.branches.set('develop', base);
+  // Les deux derniers commits sont signés (clé SSH : paramètres du dépôt de démo).
   b.commit(
     'develop',
     'feat(graphe): survol des voies et mise en évidence (#62)',
     b.changes(['src/components/CommitGraph.tsx', 'src/lib/graph.ts']),
     { author: me },
-  );
+  ).signed = true;
   b.commit(
     'develop',
     'style(themes): ajuste les couleurs des branches',
     b.changes(['src/styles/themes.css']),
     { author: me },
-  );
+  ).signed = true;
   repo.remoteBranches.set('origin/main', b.tip('main'));
   repo.upstreams.set('develop', 'origin/develop');
   repo.upstreams.set('main', 'origin/main');

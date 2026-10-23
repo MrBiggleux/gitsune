@@ -51,6 +51,7 @@ fn main() {
         limit,
         include_stashes: true,
         branch: None,
+        hidden: Vec::new(),
     };
     let first = time("historique : 1re page", || {
         repo::log(path, &page(0, 1500)).unwrap()
@@ -63,6 +64,27 @@ fn main() {
     });
     time("historique : rechargement (6000)", || {
         repo::log(path, &page(0, 6000)).unwrap()
+    });
+    // Branches masquées (paramètres du dépôt) : premier parcours avec les motifs, cache,
+    // puis retour à toutes les branches (mise à jour par morceaux).
+    let hidden = |skip, limit| LogOptions {
+        hidden: vec!["feature/*".into(), "dependabot/*".into()],
+        ..page(skip, limit)
+    };
+    time("historique masqué : 1re page", || {
+        repo::log(path, &hidden(0, 1500)).unwrap()
+    });
+    time("historique masqué : 1re page (2e appel)", || {
+        repo::log(path, &hidden(0, 1500)).unwrap()
+    });
+    time("historique : retour à toutes les branches", || {
+        repo::log(path, &page(0, 1500)).unwrap()
+    });
+    time("historique masqué : de nouveau (bascule)", || {
+        repo::log(path, &hidden(0, 1500)).unwrap()
+    });
+    time("historique : toutes les branches (bascule)", || {
+        repo::log(path, &page(0, 1500)).unwrap()
     });
     let git = git2::Repository::open(path).unwrap();
     // Laisse l'écriture de l'ordre sur disque se terminer (arrière-plan).

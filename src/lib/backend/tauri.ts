@@ -275,4 +275,8 @@ export const tauriBackend: Backend = {
   setGlobalIdentity: (identity) => call<void>('set_global_identity')({ identity }),
   repoIdentity: (path) => call<never>('repo_identity')({ path }),
   setRepoIdentity: (path, identity) => call<void>('set_repo_identity')({ path, identity }),
+  repoSettings: (path) => call<never>('repo_settings')({ path }),
+  setRepoSettings: (path, settings) => call<never>('set_repo_settings')({ path, settings }),
+  signingKeys: (path) => call<never>('signing_keys')({ path }),
+  testSigning: (path) => call<void>('test_signing')({ path }),
 };

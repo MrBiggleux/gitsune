@@ -33,6 +33,8 @@ export const errors: Messages['errors'] = {
   invalidSide: 'Unknown side: {subject}.',
   noUpstream: 'Branch “{subject}” has no upstream branch: push it first.',
   upstreamGone: 'Upstream branch “{subject}” no longer exists on the server.',
+  notFastForward:
+    '“{subject}” has diverged from the local branch: a fast-forward-only pull (pull.ff=only) neither merges nor rebases. Choose Pull (merge) or Pull (rebase).',
   noRemote: 'No remote: add one first.',
   ambiguousRemote: 'Several remotes: choose which one to use.',
   dubiousOwnership:
@@ -65,6 +67,8 @@ export const errors: Messages['errors'] = {
   invalidKeyName: 'Invalid key name: “{subject}”.',
   keyExists: 'Key “{subject}” already exists.',
   sshKeyFailed: 'Could not create the SSH key.',
+  signingFailed:
+    'Could not sign the commit with {subject}. Check the signing key (repository settings › Signing).',
   keyringUnavailable: 'The system keychain is unavailable.',
   accountNotFound: 'Account not found: {subject}.',
   missingToken: 'No token for account “{subject}”: add one.',

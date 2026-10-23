@@ -8,6 +8,7 @@ import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { branchLabel, mainBranches } from '../../lib/mainBranch';
 import type { RefInfo } from '../../lib/types';
+import { useRepoSettings } from '../../store/repoSettings';
 import { useRepos } from '../../store/repos';
 import { useUi } from '../../store/ui';
 import { openMenuBelow } from '../Menu';
@@ -40,14 +41,15 @@ export function UpstreamGoneBanner({ path }: { path: string }) {
   );
   const refs = useRepos((s) => s.repos[path]?.refs);
   const develop = useRepos((s) => s.repos[path]?.flow?.develop);
+  const configured = useRepoSettings((s) => s.infos[path]?.settings.mainBranch);
   const key = `${path}|${head.branch}|${head.upstream}`;
   const dismissed = useDismissed((s) => !!s.keys[key]);
 
   // Branches principales disponibles (locales, sinon distantes : le checkout crée alors la
   // branche locale qui la suit), sans la branche courante.
   const mains = useMemo(
-    () => mainBranches(refs, develop, head.branch),
-    [refs, develop, head.branch],
+    () => mainBranches(refs, develop, head.branch, configured),
+    [refs, develop, head.branch, configured],
   );
 
   const show = head.gone && !!head.branch && !!head.upstream && !dismissed;

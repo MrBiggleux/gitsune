@@ -125,6 +125,46 @@
   `workitemsbatch` chez Azure, un filtre BBQL chez Bitbucket). Le moteur de démo porte le même
   analyseur (`lib/issueMentions.ts`).
 
+## Paramètres d'un dépôt
+
+Stockés dans le `.git/config` du dépôt (niveau local seulement ; `repo_settings.rs`, commandes
+`repo_settings` / `set_repo_settings`, store `store/repoSettings.ts`, sections de
+`RepoSettingsSections.tsx`). Clés de Git quand elles existent, `gitsune.*` sinon :
+
+| Réglage                                 | Clés                                                                                                      | Utilisé par                                                                                                                    |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Branche principale                      | `gitsune.mainBranch`                                                                                      | `lib/mainBranch.ts` (avant Git Flow et develop, main, master, trunk) : bandeau « branche suivie disparue », état « fusionnée » |
+| Branches protégées                      | `gitsune.protected` (plusieurs valeurs)                                                                   | cadenas (barre latérale, zone de commit), confirmation avant suppression ou poussée forcée (`actions.ts`)                      |
+| Stratégie de pull                       | `pull.rebase`, `pull.ff=only`                                                                             | `git.pull` (sinon le réglage global) ; en avance rapide seulement, erreur `notFastForward`                                     |
+| Élagage                                 | `fetch.prune`                                                                                             | fetch manuel et automatique (sinon la configuration globale, sinon activé)                                                     |
+| Récupération automatique                | `gitsune.autoFetch` (minutes, `off`)                                                                      | onglet actif (`RepoView`) et onglets d'arrière-plan (`tabStatus.ts`)                                                           |
+| Signature                               | `commit.gpgsign`, `gpg.format`, `user.signingkey`, `gpg.program` / `gpg.ssh.program` / `gpg.x509.program` | moteur (`signing.rs`)                                                                                                          |
+| Langues du correcteur                   | `gitsune.spellLanguages`                                                                                  | zone de commit (sinon les langues des réglages)                                                                                |
+| Convention                              | `gitsune.convention`, `gitsune.conventionTypes`, `gitsune.conventionScopes`, `gitsune.blockNonConforming` | zone de commit (`lib/commitConvention.ts`, `CommitConvention.tsx`)                                                             |
+| Longueur du résumé, modèle              | `gitsune.maxSummary`, `commit.template`                                                                   | compteur ; message prérempli (lignes `#` en indication)                                                                        |
+| Branches masquées, portée à l'ouverture | `gitsune.hidden` (plusieurs valeurs), `gitsune.defaultScope`                                              | barre latérale, étiquettes et historique du graphe                                                                             |
+
+- **Motifs** (`lib/branchPatterns.ts`, miroir de `repo_settings::glob_match`) : `*` couvre
+  n'importe quels caractères, `/` compris, `?` un seul ; un motif vise le nom court d'une
+  branche locale ou distante, avec ou sans le remote ; jamais les tags ni `origin/HEAD`.
+- **Branches masquées** : l'interface transmet les motifs dans `LogOptions.hidden` (rien quand
+  la bascule de la barre latérale les montre) ; le moteur retire leurs références des sommets
+  parcourus. Les motifs font partie de l'instantané de `history.rs` (cache en mémoire et
+  fichier `history-order`, format v2) : changer de motifs ou basculer met à jour l'ordre par
+  morceaux, sans relire tout l'historique. HEAD reste toujours parcourue.
+- **Signature** (`signing.rs`) : comme Git, le commit est écrit dans un tampon
+  (`commit_create_buffer`), signé (`gpg --status-fd=2 -bsau <clé>` sur l'entrée standard, ligne
+  `SIG_CREATED` exigée ; `ssh-keygen -Y sign -n git -f <clé> <fichier>`, signature dans
+  `<fichier>.sig`, forme attendue aussi par les remplaçants comme `op-ssh-sign` ; clé SSH donnée
+  en clair : fichier temporaire et `-U`), enregistré (`commit_signed`), puis la branche (ou HEAD
+  détachée) avancée avec son reflog. Sans `commit.gpgsign`, `repo.commit` comme avant. Concerne
+  commit, amend, commit de fusion, cherry-pick, revert et leur suite après conflits (pas les
+  remises, ni les étapes de rebase qui passent par libgit2). Les phrases de passe restent chez
+  gpg-agent ou l'agent SSH. Échec : erreur `signingFailed` (programme en sujet, sortie d'erreur
+  en détail). `signing_keys` liste `gpg --list-secret-keys --with-colons` et les clés de
+  `~/.ssh` ; `test_signing` signe un court texte. `CommitDetail.signed` : en-tête `gpgsig`
+  présent (non vérifié).
+
 ## Sources partagées (hooks et skills d'équipe)
 
 `gitsune-core/src/sources.rs` (sans Tauri : l'application lui passe ses dossiers) gère des

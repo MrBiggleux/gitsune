@@ -6,6 +6,7 @@ export const spell: Messages['spell'] = {
   enabledDesc:
     'Underlines unknown words in the commit message. Code (`…`), URLs, paths, identifiers and issue references are ignored. Everything stays on your computer.',
   languages: 'Checked languages',
+  repoLanguages: 'Languages for this repository',
   languagesDesc: 'A word is accepted if it exists in any of the chosen languages.',
   dictionary: 'Personal dictionary',
   dictionaryDesc: 'Words that are always accepted (project names, jargon…).',

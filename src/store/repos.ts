@@ -15,6 +15,7 @@ import type {
   WorkingStatus,
 } from '../lib/types';
 import { ALL_BRANCHES, scopeBranch, scopeOf, useGraphScope, type GraphScope } from './graphScope';
+import { hiddenPatternsOf, useRepoSettings } from './repoSettings';
 import { useSettings } from './settings';
 import { errorText } from './toasts';
 
@@ -115,12 +116,14 @@ async function logInScope(
 ) {
   const scope = scopeOf(path);
   const branch = scopeBranch(scope);
+  // Branches masquées (paramètres du dépôt) : hors du graphe, sauf si on les montre.
+  const hidden = hiddenPatternsOf(path);
   try {
-    return await backend.log(path, { ...options, branch });
+    return await backend.log(path, { ...options, branch, hidden });
   } catch (error) {
     if (!branch || !isEngineError(error) || error.code !== 'refNotFound') throw error;
     if (scope.kind === 'branch') useGraphScope.getState().set(path, ALL_BRANCHES);
-    return backend.log(path, options);
+    return backend.log(path, { ...options, hidden });
   }
 }
 
@@ -134,7 +137,10 @@ const waiting = new Map<string, Promise<void>>();
 // Détail affiché calculé avec ou sans comptes de lignes, par dépôt.
 const detailStats = new Map<string, boolean>();
 
-/** Ce qui détermine l'historique : références, HEAD, remises, portée du graphe. */
+/**
+ * Ce qui détermine l'historique : références, HEAD, remises, portée du graphe, branches
+ * masquées.
+ */
 function historyKey(
   info: RepoInfo,
   refs: RefInfo[],
@@ -147,6 +153,7 @@ function historyKey(
     refs.map((r) => `${r.name} ${r.target}`),
     includeStashes ? stashes.map((s) => s.id) : null,
     scopeOf(path),
+    hiddenPatternsOf(path),
   ]);
 }
 
@@ -350,6 +357,13 @@ export const useRepos = create<ReposState>()((set, get) => {
     async load(path) {
       if (!get().repos[path]) set((s) => ({ repos: { ...s.repos, [path]: empty(path) } }));
       else patch(path, { loading: true, error: null });
+      // Paramètres du dépôt avant l'historique : branches masquées, portée à l'ouverture.
+      const settings = await useRepoSettings.getState().load(path, true);
+      const scope = settings?.settings.defaultScope;
+      if (scope)
+        useGraphScope
+          .getState()
+          .set(path, scope === 'current' ? { kind: 'current' } : ALL_BRANCHES);
       // Les rafraîchissements demandés pendant le premier chargement attendent sa fin.
       const run = reload(path, true).finally(() => {
         if (running.get(path) === run) running.delete(path);

@@ -18,11 +18,17 @@ export const identity: Messages['identity'] = {
   groups: {
     access: 'Identitet i pristup',
     git: 'Git',
+    commits: 'Commit-ovi',
     ai: 'AI',
   },
   sections: {
     identity: 'Identitet',
     remotes: 'Remote-ovi i nalozi',
+    signing: 'Potpisivanje',
+    branches: 'Grane',
+    fetch: 'Preuzimanje',
+    graph: 'Graf',
+    messages: 'Poruke',
     hooks: 'Hookovi',
     gitignore: '.gitignore',
     ai: 'AI asistenti',

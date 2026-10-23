@@ -11,7 +11,7 @@ import {
   Swords,
   Undo2,
 } from 'lucide-react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
@@ -30,6 +30,18 @@ import { Kbd } from '../ui';
 import { FileList, FileViewToggle, type TreeControls } from './FileList';
 import { CommitAuthor, CommitTarget } from './CommitAuthor';
 import { formatShortcut } from '../../lib/shortcuts';
+import {
+  checkConventional,
+  conventionRules,
+  DEFAULT_MAX_SUMMARY,
+  parseHeader,
+  templateDraft,
+  typeSuggestions,
+  withType,
+} from '../../lib/commitConvention';
+import type { SpellLanguage } from '../../lib/spell/languages';
+import { useRepoSettings } from '../../store/repoSettings';
+import { ConventionBar } from './CommitConvention';
 
 /** Brouillons de message de commit, par dépôt (gardés en changeant d'onglet). */
 const drafts = new Map<string, { summary: string; body: string }>();
@@ -58,6 +70,26 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
     (s) =>
       s.infos[path]?.installed.some((h) => h.enabled && COMMIT_HOOKS.includes(h.name)) ?? false,
   );
+  // Paramètres du dépôt › Messages : convention, longueur conseillée, modèle, langues.
+  const repoSettings = useRepoSettings((s) => s.infos[path]?.settings);
+  const templateText = useRepoSettings((s) => s.infos[path]?.templateText ?? null);
+  const rules = useMemo(() => conventionRules(repoSettings), [repoSettings]);
+  const template = useMemo(() => templateDraft(templateText), [templateText]);
+  const ownLanguages = repoSettings?.spellLanguages.length
+    ? (repoSettings.spellLanguages as SpellLanguage[])
+    : undefined;
+  const maxSummary = repoSettings?.maxSummary ?? DEFAULT_MAX_SUMMARY;
+  // Modèle de message (`commit.template`) : prérempli quand la zone est vide. Astuce React :
+  // on compare au modèle déjà vu pendant le rendu plutôt que dans un effet (pas de rendu
+  // intermédiaire avec une zone vide).
+  const [seenTemplate, setSeenTemplate] = useState<string | null>(null);
+  if (template && templateText !== seenTemplate) {
+    setSeenTemplate(templateText);
+    if (!summary && !body) {
+      setSummary(template.summary);
+      setBody(template.body);
+    }
+  }
 
   useEffect(() => {
     drafts.set(path, { summary, body });
@@ -93,8 +125,16 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
   };
 
   const message = body.trim() ? `${summary.trim()}\n\n${body.trim()}` : summary.trim();
+  // Convention : un conseil, qui ne bloque que si le dépôt le demande.
+  const issue = rules ? checkConventional(summary, rules) : null;
+  const blocked = !!issue && !!repoSettings?.blockNonConforming;
+  // Modèle laissé tel quel : comme Git, pas de commit (« vous n'avez pas modifié le message »).
+  const untouched =
+    !!template && summary.trim() === template.summary.trim() && body.trim() === template.body;
   const canCommit =
     !!summary.trim() &&
+    !untouched &&
+    !blocked &&
     (status.staged.length > 0 || amend) &&
     status.conflicted.length === 0 &&
     !busy;
@@ -105,8 +145,8 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
     const id = await git.commit(path, message, amend, commitHooks && noVerify);
     setBusy(false);
     if (!id) return;
-    setSummary('');
-    setBody('');
+    setSummary(template?.summary ?? '');
+    setBody(template?.body ?? '');
     setAmend(false);
     drafts.delete(path);
     if (push) await git.push(path, amend);
@@ -386,25 +426,54 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
         onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && void commit(false)}
       >
         <CommitAuthor path={path} />
-        <CommitTarget head={info.head} />
+        <CommitTarget head={info.head} path={path} />
         <div className="commit-summary-field">
           <SpellField
             className="input"
-            placeholder={t(info.state === 'merge' ? 'repo.wip.mergeMessage' : 'repo.wip.summary')}
+            placeholder={t(
+              info.state === 'merge'
+                ? 'repo.wip.mergeMessage'
+                : rules
+                  ? 'repoSettings.convention.placeholder'
+                  : 'repo.wip.summary',
+            )}
             value={summary}
             onChange={setSummary}
+            languages={ownLanguages}
+            ignoreBefore={rules ? (parseHeader(summary)?.prefix ?? 0) : 0}
+            onKeyDown={(e) => {
+              // Tab : le premier type proposé (saisie d'un type sans « : »).
+              if (e.key !== 'Tab' || e.shiftKey || !rules || !summary.trim()) return;
+              const [first] = typeSuggestions(summary, rules.types);
+              if (!first) return;
+              e.preventDefault();
+              setSummary(withType(summary, first));
+            }}
           />
-          <span className={`commit-count${summary.length > 72 ? ' over' : ''}`}>
+          <span
+            className={`commit-count${summary.length > maxSummary ? ' over' : ''}`}
+            title={t('repoSettings.convention.maxSummary', { count: maxSummary })}
+          >
             {summary.length}
           </span>
         </div>
+        {rules && (
+          <ConventionBar
+            summary={summary}
+            rules={rules}
+            issue={issue}
+            blocking={blocked}
+            onChange={setSummary}
+          />
+        )}
         <SpellField
           multiline
           className="textarea"
           rows={3}
-          placeholder={t('repo.wip.description')}
+          placeholder={template?.hint || t('repo.wip.description')}
           value={body}
           onChange={setBody}
+          languages={ownLanguages}
         />
         <div className="commit-actions">
           <label className="check" title={t('repo.wip.amendTitle')}>
@@ -416,7 +485,18 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
             />
             {t('repo.wip.amend')}
           </label>
-          <SpellLanguagesButton />
+          <SpellLanguagesButton
+            own={ownLanguages}
+            onOwnChange={(spellLanguages) => {
+              if (repoSettings)
+                void useRepoSettings
+                  .getState()
+                  .save(path, { ...repoSettings, spellLanguages })
+                  .catch((error: unknown) =>
+                    notify.error(t('repoSettings.saveFailed'), error, { path }),
+                  );
+            }}
+          />
           {commitHooks && (
             <label className="check" title={t('hooks.skipHint')}>
               <input

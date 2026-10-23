@@ -33,6 +33,8 @@ export const errors: Messages['errors'] = {
   invalidSide: 'Nepoznata strana: {subject}.',
   noUpstream: 'Grana „{subject}” ne prati nijednu udaljenu granu: prvo uradite push.',
   upstreamGone: 'Praćena grana „{subject}” više ne postoji na serveru.',
+  notFastForward:
+    '„{subject}” se razišla sa lokalnom granom: pull samo unapred (pull.ff=only) ne spaja i ne rebase-uje. Izaberite Pull (spajanje) ili Pull (rebase).',
   noRemote: 'Nema remote-a: dodajte ga.',
   ambiguousRemote: 'Ima više remote-ova: izaberite koji da se koristi.',
   dubiousOwnership:
@@ -65,6 +67,8 @@ export const errors: Messages['errors'] = {
   invalidKeyName: 'Neispravan naziv ključa: „{subject}”.',
   keyExists: 'Ključ „{subject}” već postoji.',
   sshKeyFailed: 'Nije moguće napraviti SSH ključ.',
+  signingFailed:
+    'Nije moguće potpisati commit pomoću {subject}. Proverite ključ za potpisivanje (podešavanja repozitorijuma › Potpisivanje).',
   keyringUnavailable: 'Sistemski privezak ključeva (keychain) nije dostupan.',
   accountNotFound: 'Nalog nije pronađen: {subject}.',
   missingToken: 'Nalog „{subject}” nema token: dodajte ga.',

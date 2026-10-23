@@ -7,14 +7,21 @@ import { t } from '../i18n';
 import { isEngineError, type EngineError } from '../i18n/errors';
 import { accountFor } from '../store/accounts';
 import { useRepos } from '../store/repos';
-import { useSettings } from '../store/settings';
+import { protectionOf, pruneOf, pullStrategyOf } from '../store/repoSettings';
 import { attempt, errorText, notify, withProgress } from '../store/toasts';
 import { appLog, errorForLog } from './appLog';
 import { mergeHow } from './mergeHow';
 import { isMergedState, loadMergedPrs, useMergeStates } from '../store/mergeStates';
 import { confirm, useUi } from '../store/ui';
 import { backend } from './backend';
-import type { IgnoreTarget, MergeOutcome, RebaseOutcome, RefInfo, ResetMode } from './types';
+import type {
+  IgnoreTarget,
+  MergeOutcome,
+  PullStrategy,
+  RebaseOutcome,
+  RefInfo,
+  ResetMode,
+} from './types';
 
 const refresh = (path: string) => useRepos.getState().refresh(path);
 const repo = (path: string) => useRepos.getState().repos[path];
@@ -108,6 +115,15 @@ function pullStage(error: unknown, rebase: boolean): FailureStage {
   return rebase ? 'rebase' : 'merge';
 }
 
+/**
+ * Message d'une branche protégée (paramètres du dépôt), ajouté avant une confirmation de
+ * poussée forcée ou de suppression ; `null` si la branche n'est pas protégée.
+ */
+function protectedWarning(path: string, refname: string, name: string) {
+  const pattern = protectionOf(path, refname);
+  return pattern ? t('repoSettings.protection.warning', { name, pattern }) : null;
+}
+
 /** Message d'échec précédé de l'étape (« Récupération (fetch) : … »). */
 function failureAt(stage: FailureStage, error: unknown) {
   const name = isEngineError(error) ? (error.subject ?? 'hook') : 'hook';
@@ -125,7 +141,8 @@ async function run<T>(path: string, title: string, action: () => Promise<T>) {
 
 export const git = {
   async fetch(path: string, quiet = false) {
-    const options = { prune: true, accountId: repoAccount(path) };
+    // `fetch.prune` du dépôt (sinon de la configuration globale, sinon activé).
+    const options = { prune: pruneOf(path), accountId: repoAccount(path) };
     const result = quiet
       ? await backend.fetch(path, options, `auto-${Date.now()}`).then(
           () => true,
@@ -158,7 +175,11 @@ export const git = {
       t('repo.actions.fetching'),
       t('repo.actions.fetched'),
       (opId) =>
-        backend.fetch(path, { remote, prune: true, accountId: repoAccount(path, remote) }, opId),
+        backend.fetch(
+          path,
+          { remote, prune: pruneOf(path), accountId: repoAccount(path, remote) },
+          opId,
+        ),
       {
         path,
         describe: (error) => failureAt('fetch', error),
@@ -168,13 +189,24 @@ export const git = {
     await refresh(path);
   },
 
-  async pull(path: string, rebase = useSettings.getState().pullRebase, noVerify = false) {
+  /**
+   * Pull selon `strategy`, par défaut celle du dépôt (`pull.rebase`, `pull.ff=only`), sinon
+   * le réglage global. En avance rapide seulement, des branches divergentes donnent une
+   * erreur claire (`notFastForward`), sans fusion ni rebase.
+   */
+  async pull(path: string, strategy: PullStrategy = pullStrategyOf(path), noVerify = false) {
+    const rebase = strategy === 'rebase';
+    const ffOnly = strategy === 'ff-only';
     let refused: EngineError | null = null;
     // Compte du remote réellement suivi par la branche (« upstream/x » : upstream), pas
     // forcément origin.
     const tracked = repo(path)?.info?.head.upstream?.split('/')[0];
     const result = await withProgress<MergeOutcome>(
-      rebase ? t('repo.actions.pullingRebase') : t('repo.actions.pulling'),
+      rebase
+        ? t('repo.actions.pullingRebase')
+        : ffOnly
+          ? t('repo.actions.pullingFfOnly')
+          : t('repo.actions.pulling'),
       (r) =>
         r === 'up-to-date'
           ? t('repo.actions.upToDate')
@@ -183,7 +215,7 @@ export const git = {
             : t('repo.actions.branchUpToDate'),
       (opId) =>
         backend
-          .pull(path, { rebase, accountId: repoAccount(path, tracked), noVerify }, opId)
+          .pull(path, { rebase, ffOnly, accountId: repoAccount(path, tracked), noVerify }, opId)
           .catch((error: unknown) => {
             if (isEngineError(error) && error.code === 'hookFailed') refused = error;
             throw error;
@@ -204,7 +236,7 @@ export const git = {
       offerSkipHooks(hookError, async () => {
         if (repo(path)?.info?.state === 'merge') {
           await git.continueOperation(path, null);
-        } else await git.pull(path, rebase, true);
+        } else await git.pull(path, strategy, true);
       });
     }
   },
@@ -253,18 +285,27 @@ export const git = {
       }
     };
     if (force || head.behind > 0) {
+      // Branche protégée (paramètres du dépôt), locale ou distante : avertissement en tête.
+      const guard =
+        protectedWarning(path, `refs/heads/${head.branch}`, head.branch) ??
+        (head.upstream
+          ? protectedWarning(path, `refs/remotes/${head.upstream}`, head.upstream)
+          : null);
+      const message = force
+        ? t('repo.actions.forcePushMessage', {
+            upstream: head.upstream ?? t('repo.actions.remoteBranch'),
+            branch: head.branch,
+          })
+        : t('repo.actions.behindMessage', {
+            upstream: head.upstream ?? t('repo.actions.remoteBranch'),
+            count: head.behind,
+          });
       confirm({
-        title: t('repo.actions.forcePushTitle'),
-        message: force
-          ? t('repo.actions.forcePushMessage', {
-              upstream: head.upstream ?? t('repo.actions.remoteBranch'),
-              branch: head.branch,
-            })
-          : t('repo.actions.behindMessage', {
-              upstream: head.upstream ?? t('repo.actions.remoteBranch'),
-              count: head.behind,
-            }),
-        confirm: t('repo.actions.force'),
+        title: guard
+          ? t('repoSettings.protection.forcePushTitle', { name: head.branch })
+          : t('repo.actions.forcePushTitle'),
+        message: guard ? `${guard}\n\n${message}` : message,
+        confirm: guard ? t('repoSettings.protection.forceAnyway') : t('repo.actions.force'),
         danger: true,
         onConfirm: () => send(true),
       });
@@ -303,13 +344,18 @@ export const git = {
     }),
 
   deleteBranch(path: string, ref: RefInfo) {
+    // Branche protégée (paramètres du dépôt) : avertissement en tête de la confirmation.
+    const guard = protectedWarning(path, ref.name, ref.shorthand);
     if (ref.kind === 'remote') {
       const [remote, ...rest] = ref.shorthand.split('/');
       const branch = rest.join('/');
+      const message = t('repo.actions.deleteRemoteMessage', { branch, remote });
       confirm({
-        title: t('repo.actions.deleteRemoteTitle'),
-        message: t('repo.actions.deleteRemoteMessage', { branch, remote }),
-        confirm: t('repo.actions.delete'),
+        title: guard
+          ? t('repoSettings.protection.deleteTitle', { name: ref.shorthand })
+          : t('repo.actions.deleteRemoteTitle'),
+        message: guard ? `${guard}\n\n${message}` : message,
+        confirm: guard ? t('repoSettings.protection.deleteAnyway') : t('repo.actions.delete'),
         danger: true,
         onConfirm: () =>
           run(path, t('repo.actions.deleteFailed'), async () => {
@@ -322,9 +368,13 @@ export const git = {
       return;
     }
     confirm({
-      title: t('repo.actions.deleteBranchTitle', { name: ref.shorthand }),
-      message: t('repo.actions.deleteBranchMessage'),
-      confirm: t('repo.actions.delete'),
+      title: guard
+        ? t('repoSettings.protection.deleteTitle', { name: ref.shorthand })
+        : t('repo.actions.deleteBranchTitle', { name: ref.shorthand }),
+      message: guard
+        ? `${guard}\n\n${t('repo.actions.deleteBranchMessage')}`
+        : t('repo.actions.deleteBranchMessage'),
+      confirm: guard ? t('repoSettings.protection.deleteAnyway') : t('repo.actions.delete'),
       danger: true,
       option: t('repo.actions.deleteBranchForce'),
       onConfirm: (force) =>

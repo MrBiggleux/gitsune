@@ -1,6 +1,13 @@
 import { motion } from 'motion/react';
 import { useEffect, useMemo } from 'react';
-import { Copy, FileDiff, FileText, FolderOpen, GitCommitHorizontal } from 'lucide-react';
+import {
+  BadgeCheck,
+  Copy,
+  FileDiff,
+  FileText,
+  FolderOpen,
+  GitCommitHorizontal,
+} from 'lucide-react';
 import { useT } from '../../i18n';
 import { absoluteTime, formatTime, shortId } from '../../lib/format';
 import { backend } from '../../lib/backend';
@@ -105,6 +112,12 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
           >
             <Copy size={13} />
           </button>
+          {/* Signature présente (non vérifiée : Gitsune n'a pas les clés publiques). */}
+          {detail.signed && (
+            <span className="badge signed-badge" title={t('repo.details.signedTitle')}>
+              <BadgeCheck size={12} /> {t('repo.details.signed')}
+            </span>
+          )}
           {detail.parents.length > 0 && (
             <span className="details-parents">
               {t('repo.details.parents', { count: detail.parents.length })}

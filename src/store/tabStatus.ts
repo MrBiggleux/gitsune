@@ -4,6 +4,7 @@ import { appLog, errorForLog } from '../lib/appLog';
 import { backend } from '../lib/backend';
 import type { RepoInfo } from '../lib/types';
 import { accountFor } from './accounts';
+import { autoFetchMinutesOf, pruneOf, useRepoSettings } from './repoSettings';
 import { useRepos } from './repos';
 import { useSettings } from './settings';
 
@@ -73,10 +74,16 @@ async function refresh(path: string, force = false) {
   lastRead.set(path, { at: Date.now(), took: Date.now() - start });
 }
 
-/** Fetch silencieux d'un dépôt d'arrière-plan, au rythme du fetch automatique. */
-async function fetchQuietly(path: string, minutes: number) {
+/**
+ * Fetch silencieux d'un dépôt d'arrière-plan, au rythme du fetch automatique : celui du
+ * dépôt (paramètres : intervalle propre ou désactivé), sinon le réglage global.
+ */
+async function fetchQuietly(path: string) {
   const info = useTabStatus.getState().infos[path];
-  if (!minutes || !useSettings.getState().backgroundFetch || !info?.remotes.length) return;
+  if (!useSettings.getState().backgroundFetch || !info?.remotes.length) return;
+  await useRepoSettings.getState().load(path);
+  const minutes = autoFetchMinutesOf(path);
+  if (!minutes) return;
   const loadedAt = useRepos.getState().repos[path]?.lastFetch ?? 0;
   if (Date.now() - Math.max(lastFetch.get(path) ?? 0, loadedAt) < minutes * 60_000 - 5000) return;
   lastFetch.set(path, Date.now());
@@ -90,7 +97,7 @@ async function fetchQuietly(path: string, minutes: number) {
   try {
     await backend.fetch(
       path,
-      { prune: true, accountId: accountFor(path, origin) },
+      { prune: pruneOf(path), accountId: accountFor(path, origin) },
       `auto-bg-${Date.now()}`,
     );
     mark(false, true);
@@ -108,7 +115,8 @@ async function fetchQuietly(path: string, minutes: number) {
  * traités l'un après l'autre pour ne pas saturer le réseau ni le disque.
  */
 export function useTabMonitor(paths: string[], activePath: string | null) {
-  const minutes = useSettings((s) => (s.backgroundFetch ? s.autoFetchMinutes : 0));
+  // Réglage global changé : le suivi repart (premier tour aussitôt).
+  const global = useSettings((s) => (s.backgroundFetch ? s.autoFetchMinutes : 0));
   const key = paths.join('\n');
   useEffect(() => {
     let alive = true;
@@ -117,7 +125,7 @@ export function useTabMonitor(paths: string[], activePath: string | null) {
       for (const path of background) {
         if (!alive) return;
         await refresh(path);
-        if (withFetch && alive) await fetchQuietly(path, minutes);
+        if (withFetch && alive) await fetchQuietly(path);
       }
     };
     void tick(true);
@@ -129,5 +137,5 @@ export function useTabMonitor(paths: string[], activePath: string | null) {
       clearInterval(timer);
       window.removeEventListener('focus', onFocus);
     };
-  }, [key, activePath, minutes]);
+  }, [key, activePath, global]);
 }
