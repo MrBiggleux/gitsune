@@ -20,6 +20,7 @@ export const identity = {
     remotes: 'Remotes et comptes',
     hooks: 'Hooks',
     gitignore: '.gitignore',
+    ai: 'Assistants IA',
   },
   repoTitle: 'Auteur des commits',
   commitsAs: 'Les commits de ce dépôt sont signés',

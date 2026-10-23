@@ -2,6 +2,7 @@ import type {
   GlobalHooksInfo,
   Account,
   IgnorePreview,
+  AiFiles,
   IgnoreTarget,
   AccountCheck,
   AccountInput,
@@ -198,6 +199,14 @@ export interface Backend {
     pushUrl: string | null,
   ): Promise<void>;
   /* Fichiers d'exclusion (.gitignore), sans commit */
+  /** Fichiers des assistants IA du dépôt (instructions, skills, prompts, agents, réglages). */
+  aiFiles(path: string): Promise<AiFiles>;
+  /** Fichier texte du dépôt, par chemin relatif (vide s'il n'existe pas). */
+  readRepoFile(path: string, rel: string): Promise<string>;
+  /** Écrit un fichier du dépôt (dossiers créés au besoin), sans commit. */
+  writeRepoFile(path: string, rel: string, content: string): Promise<void>;
+  /** Supprime un fichier du dépôt (et ses dossiers devenus vides), sans commit. */
+  deleteRepoFile(path: string, rel: string): Promise<void>;
   readIgnore(path: string, target: IgnoreTarget): Promise<string>;
   writeIgnore(path: string, target: IgnoreTarget, content: string): Promise<void>;
   /** Ajoute des règles (sans doublon) ; renvoie le nombre de règles ajoutées. */

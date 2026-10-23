@@ -92,6 +92,10 @@ export const errors = {
   issuesDisabled:
     'Le suivi des issues est désactivé pour {subject} : activez-le dans les réglages du dépôt chez l’hébergeur.',
   // Génériques
+  unsafePath:
+    'Chemin non autorisé : {subject} (il doit rester dans la copie de travail, hors de .git).',
+  fileTooLarge: 'Fichier trop volumineux pour être modifié ici : {subject}.',
+  notText: '{subject} n’est pas un fichier texte.',
   locked: 'Le dépôt est verrouillé par un autre programme (fichier .lock).',
   alreadyExists: 'Existe déjà.',
   notFound: 'Introuvable.',

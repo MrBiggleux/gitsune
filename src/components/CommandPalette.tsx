@@ -30,6 +30,7 @@ import {
   GitCommitVertical,
   PanelLeft,
   PanelRight,
+  Bot,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeKind } from '../hooks/useTheme';
@@ -327,6 +328,12 @@ function useCommands(close: () => void): Command[] {
         label: label('identity.repoSettingsEllipsis'),
         icon: <FolderCog size={15} />,
         run: act(() => ui.open({ kind: 'repo-settings', path: p })),
+      });
+      add({
+        id: 'repo-ai',
+        label: label('ai.palette'),
+        icon: <Bot size={15} />,
+        run: act(() => ui.open({ kind: 'repo-settings', path: p, section: 'ai' })),
       });
       add({
         id: 'lfs',

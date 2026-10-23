@@ -948,3 +948,38 @@ export interface IgnorePreview {
   tracked: number;
   truncated: boolean;
 }
+
+/* ── Assistants IA (instructions, skills, prompts) ─────────────────────────── */
+
+/** Nature d'un fichier lu par un assistant IA. */
+export type AiKind = 'instructions' | 'skill' | 'prompt' | 'agent' | 'settings';
+export type AiTool = 'claude' | 'copilot' | 'codex' | 'cursor' | 'gemini' | 'windsurf';
+export type AiFileState = 'tracked' | 'modified' | 'added' | 'untracked' | 'ignored';
+
+/** Fichier d'assistant IA trouvé dans le dépôt (voir crates/gitsune-core/src/ai.rs). */
+export interface AiFile {
+  /** Chemin relatif à la racine, séparé par `/`. */
+  path: string;
+  kind: AiKind;
+  tools: AiTool[];
+  /** En-tête YAML : `name` (dossier de la skill à défaut). */
+  name: string | null;
+  description: string | null;
+  /** Fichiers visés (`applyTo` de Copilot, `globs` de Cursor). */
+  applyTo: string | null;
+  /** Dossier couvert par des instructions imbriquées (`docs/AGENTS.md` : `docs`). */
+  scope: string | null;
+  size: number;
+  state: AiFileState;
+  /** Propre à ce poste (CLAUDE.local.md, settings.local.json) : pas à partager. */
+  local: boolean;
+  /** Autres fichiers du dossier d'une skill. */
+  extraFiles: number;
+}
+
+export interface AiFiles {
+  files: AiFile[];
+  /** La recherche des instructions imbriquées non suivies s'est arrêtée à sa limite. */
+  truncated: boolean;
+  elapsedMs: number;
+}

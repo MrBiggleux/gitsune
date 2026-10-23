@@ -882,3 +882,81 @@ pub struct GlobalHooksInfo {
     /// Hooks du dossier global (source `global`, `enabled` selon la liste globale).
     pub hooks: Vec<HookEntry>,
 }
+
+/* ── Assistants IA (instructions, skills, prompts) ─────────────────────────── */
+
+/// Nature d'un fichier lu par un assistant IA.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "kebab-case")]
+pub enum AiKind {
+    /// Consignes générales ou par chemin (AGENTS.md, CLAUDE.md, copilot-instructions…).
+    Instructions,
+    /// Compétence (`SKILL.md` et les fichiers de son dossier).
+    Skill,
+    /// Prompt réutilisable ou commande (`/commande`).
+    Prompt,
+    /// Agent personnalisé (ou mode de discussion).
+    Agent,
+    /// Réglages de l'outil (`.claude/settings.json`, `.mcp.json`…).
+    Settings,
+}
+
+/// Assistant qui lit un fichier.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "kebab-case")]
+pub enum AiTool {
+    Claude,
+    Copilot,
+    Codex,
+    Cursor,
+    Gemini,
+    Windsurf,
+}
+
+/// État Git d'un fichier d'assistant.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum AiFileState {
+    /// Suivi, sans modification.
+    Tracked,
+    /// Suivi et modifié (dans la copie de travail ou l'index).
+    Modified,
+    /// Nouveau, déjà indexé.
+    Added,
+    Untracked,
+    Ignored,
+}
+
+/// Fichier d'assistant IA trouvé dans le dépôt.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AiFile {
+    /// Chemin relatif à la racine, séparé par `/`.
+    pub path: String,
+    pub kind: AiKind,
+    /// Assistants qui le lisent.
+    pub tools: Vec<AiTool>,
+    /// En-tête YAML : `name` (dossier de la skill à défaut).
+    pub name: Option<String>,
+    pub description: Option<String>,
+    /// Fichiers visés (`applyTo` de Copilot, `globs` de Cursor).
+    pub apply_to: Option<String>,
+    /// Dossier couvert par des instructions imbriquées (`docs/AGENTS.md` : `docs`).
+    pub scope: Option<String>,
+    pub size: u64,
+    pub state: AiFileState,
+    /// Propre à ce poste (CLAUDE.local.md, settings.local.json) : pas à partager.
+    pub local: bool,
+    /// Autres fichiers du dossier d'une skill (scripts, modèles…).
+    pub extra_files: usize,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AiFiles {
+    /// Par nature, puis par chemin.
+    pub files: Vec<AiFile>,
+    /// La recherche des instructions imbriquées non suivies s'est arrêtée à sa limite.
+    pub truncated: bool,
+    pub elapsed_ms: u64,
+}

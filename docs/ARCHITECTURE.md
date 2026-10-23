@@ -102,6 +102,20 @@
   Une portée de jeton absente (`read:project`, `api`, « Work Items (Read) », `issue:write`…)
   donne l'erreur `missingScope`, qui nomme la portée à ajouter ; un suivi d'issues désactivé
   donne `issuesDisabled`.
+- **Assistants IA** (`ai.rs`) : un catalogue décrit où chaque outil cherche ses fichiers
+  (instructions, skills, prompts, agents, réglages ; un emplacement en plus = une ligne de
+  `CATALOGUE`, et son miroir `lib/aiAssistants.ts` pour le moteur de démo et la création de
+  fichiers). La recherche reste bornée : chemins connus testés un à un, dossiers connus listés,
+  instructions imbriquées (`docs/AGENTS.md`…) trouvées dans l'index, puis par un parcours qui
+  respecte .gitignore et s'arrête à 6 niveaux et 10 000 éléments (`truncated`). L'état Git vient
+  de l'index et de l'arbre de HEAD déjà chargés (un `status` par fichier seulement si taille ou
+  date diffèrent) : ~11 ms sur 3 000 fichiers, ~110 ms sur 120 000 (surtout le chargement de
+  l'index par libgit2). L'accès aux fichiers (`read_repo_file`, `write_repo_file`,
+  `delete_repo_file`) est limité à la copie de travail : chemin relatif sans `..`, hors de
+  `.git`, ni absolu ni lecteur Windows, et le dossier existant le plus profond est résolu pour
+  qu'un lien symbolique ne fasse pas sortir du dépôt (`unsafePath`) ; lecture limitée à 1 Mo
+  (`fileTooLarge`) et au texte UTF-8 (`notText`). Ces briques servent au futur déploiement de
+  skills partagées.
 - **Issues citées par les commits** (`mentions.rs`) : en lisant une page d'historique, le moteur
   relève dans le message complet `#12`, `owner/depot#12`, `GH-12`, `AB#123` et les URL d'issues
   (`CommitSummary.issues`, avec `closes` après « Fixes », « Closes »…), sans réseau. L'interface

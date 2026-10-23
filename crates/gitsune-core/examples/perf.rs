@@ -8,7 +8,7 @@
 use std::time::Instant;
 
 use gitsune_core::types::{BranchStatsOptions, LogOptions, RepoStatsOptions};
-use gitsune_core::{diff, history, repo, repo_stats, stash};
+use gitsune_core::{ai, diff, history, repo, repo_stats, stash};
 
 fn time<T>(label: &str, work: impl FnOnce() -> T) -> T {
     let start = Instant::now();
@@ -133,4 +133,15 @@ fn main() {
     time("statistiques par branche (2e appel)", || {
         repo_stats::branch_stats(path, &branches).unwrap()
     });
+    let found = time("assistants IA (catalogue)", || ai::ai_files(path).unwrap());
+    println!(
+        "  {} fichiers{}",
+        found.files.len(),
+        if found.truncated {
+            ", recherche imbriquée tronquée"
+        } else {
+            ""
+        }
+    );
+    time("assistants IA (2e appel)", || ai::ai_files(path).unwrap());
 }

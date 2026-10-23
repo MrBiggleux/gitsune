@@ -2355,6 +2355,176 @@ fn identification_https_directe_et_erreurs_winhttp() {
 }
 
 #[test]
+fn assistants_ia_catalogue_et_etats() {
+    let a = Repo::new();
+    a.commit("AGENTS.md", "# Consignes\n", "agents");
+    a.commit("CLAUDE.md", "@AGENTS.md\n", "claude");
+    a.commit("docs/AGENTS.md", "# Docs\n", "agents imbriqué");
+    a.write("AGENTS.md", "# Consignes modifiées\n");
+    a.write(
+        ".github/instructions/rust.instructions.md",
+        "---\napplyTo: \"crates/**/*.rs\"\n---\nRust idiomatique.\n",
+    );
+    a.write(
+        ".claude/skills/revue/SKILL.md",
+        "---\nname: revue-code\ndescription: >\n  Relit un diff\n  et liste les risques.\n---\n# Revue\n",
+    );
+    a.write(".claude/skills/revue/scripts/check.sh", "echo ok\n");
+    a.write(".claude/skills/sans-skill/notes.md", "pas de SKILL.md\n");
+    a.write(
+        ".claude/commands/outils/release.md",
+        "Prépare une release.\n",
+    );
+    a.write(
+        ".github/prompts/tests.prompt.md",
+        "---\ndescription: Écrit des tests\n---\n",
+    );
+    a.write("src/module/CLAUDE.md", "Module.\n");
+    a.write("CLAUDE.local.md", "Mes notes.\n");
+    a.write(".gitignore", "CLAUDE.local.md\n");
+    a.write(".claude/settings.json", "{}\n");
+
+    let found = ai::ai_files(a.p()).unwrap();
+    let get = |p: &str| {
+        found
+            .files
+            .iter()
+            .find(|f| f.path == p)
+            .unwrap_or_else(|| panic!("{p} absent de {:?}", found.files))
+    };
+    assert!(!found.truncated);
+    assert_eq!(get("AGENTS.md").state, AiFileState::Modified);
+    assert_eq!(
+        get("AGENTS.md").tools,
+        vec![AiTool::Codex, AiTool::Copilot, AiTool::Cursor]
+    );
+    assert_eq!(get("CLAUDE.md").state, AiFileState::Tracked);
+    assert_eq!(get("docs/AGENTS.md").scope.as_deref(), Some("docs"));
+    assert_eq!(
+        get("src/module/CLAUDE.md").scope.as_deref(),
+        Some("src/module")
+    );
+    assert_eq!(get("src/module/CLAUDE.md").state, AiFileState::Untracked);
+    let rust = get(".github/instructions/rust.instructions.md");
+    assert_eq!(rust.apply_to.as_deref(), Some("crates/**/*.rs"));
+    assert_eq!(rust.tools, vec![AiTool::Copilot]);
+    let skill = get(".claude/skills/revue/SKILL.md");
+    assert_eq!(skill.kind, AiKind::Skill);
+    assert_eq!(skill.name.as_deref(), Some("revue-code"));
+    assert_eq!(
+        skill.description.as_deref(),
+        Some("Relit un diff et liste les risques.")
+    );
+    assert_eq!(skill.extra_files, 1);
+    assert!(!found.files.iter().any(|f| f.path.contains("sans-skill")));
+    assert_eq!(
+        get(".claude/commands/outils/release.md").kind,
+        AiKind::Prompt
+    );
+    assert_eq!(
+        get(".github/prompts/tests.prompt.md")
+            .description
+            .as_deref(),
+        Some("Écrit des tests")
+    );
+    let local = get("CLAUDE.local.md");
+    assert!(local.local);
+    assert_eq!(local.state, AiFileState::Ignored);
+    assert_eq!(get(".claude/settings.json").kind, AiKind::Settings);
+    // Instructions avant skills, prompts, agents, réglages ; la racine avant l'imbriqué.
+    let kinds: Vec<AiKind> = found.files.iter().map(|f| f.kind).collect();
+    let mut sorted = kinds.clone();
+    sorted.sort();
+    assert_eq!(kinds, sorted);
+    assert_eq!(found.files[0].path, "AGENTS.md");
+
+    // Fichier à créer : outils qui le liront.
+    assert!(ai::tools_for(".github/skills/x/SKILL.md").contains(&AiTool::Copilot));
+    assert!(ai::tools_for("docs/CLAUDE.md").contains(&AiTool::Claude));
+    assert!(ai::tools_for("README.md").is_empty());
+}
+
+#[test]
+fn assistants_ia_en_tete_yaml() {
+    let fm = ai::parse_frontmatter(
+        "---\nname: 'docs'\ndescription: Une ligne\nglobs: [\"*.ts\", \"*.tsx\"]\nautre: x\n---\nCorps\n",
+    );
+    assert_eq!(fm.name.as_deref(), Some("docs"));
+    assert_eq!(fm.description.as_deref(), Some("Une ligne"));
+    assert_eq!(fm.apply_to.as_deref(), Some("*.ts, *.tsx"));
+    assert_eq!(
+        ai::parse_frontmatter("# Pas d'en-tête\nname: x\n"),
+        ai::Frontmatter::default()
+    );
+    // Fin de ligne Windows et BOM.
+    let fm = ai::parse_frontmatter("\u{feff}---\r\nname: x\r\n---\r\n");
+    assert_eq!(fm.name.as_deref(), Some("x"));
+}
+
+#[test]
+fn fichiers_du_depot_acces_sur() {
+    let a = Repo::new();
+    // Lecture d'un fichier absent : vide ; écriture avec création des dossiers.
+    assert_eq!(
+        ai::read_repo_file(a.p(), ".claude/skills/x/SKILL.md").unwrap(),
+        ""
+    );
+    ai::write_repo_file(a.p(), ".claude\\skills\\x\\SKILL.md", "# X\n").unwrap();
+    assert_eq!(a.read(".claude/skills/x/SKILL.md"), "# X\n");
+    assert_eq!(
+        ai::read_repo_file(a.p(), "./.claude/skills/x/SKILL.md").unwrap(),
+        "# X\n"
+    );
+    // Chemins refusés : sortie du dépôt, absolu, .git, vide.
+    for bad in [
+        "../dehors.md",
+        "docs/../../dehors.md",
+        "/etc/passwd",
+        "C:/Windows/win.ini",
+        ".git/config",
+        "sous/.GIT/hooks/pre-commit",
+        "",
+        ".",
+    ] {
+        let e = ai::write_repo_file(a.p(), bad, "x").unwrap_err();
+        assert_eq!(e.code, ErrorCode::UnsafePath, "{bad}");
+        assert_eq!(
+            ai::read_repo_file(a.p(), bad).unwrap_err().code,
+            ErrorCode::UnsafePath,
+            "{bad}"
+        );
+    }
+    // Lien symbolique vers l'extérieur : refusé.
+    #[cfg(unix)]
+    {
+        let outside = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(outside.path(), a.path.join("lien")).unwrap();
+        assert_eq!(
+            ai::write_repo_file(a.p(), "lien/fuite.md", "x")
+                .unwrap_err()
+                .code,
+            ErrorCode::UnsafePath
+        );
+        assert!(!outside.path().join("fuite.md").exists());
+    }
+    // Trop volumineux, binaire.
+    a.write("gros.md", &"x".repeat(ai::MAX_READ as usize + 1));
+    assert_eq!(
+        ai::read_repo_file(a.p(), "gros.md").unwrap_err().code,
+        ErrorCode::FileTooLarge
+    );
+    std::fs::write(a.path.join("image.md"), [0xff, 0xfe, 0x00, 0x80]).unwrap();
+    assert_eq!(
+        ai::read_repo_file(a.p(), "image.md").unwrap_err().code,
+        ErrorCode::NotText
+    );
+    // Suppression : le fichier puis les dossiers devenus vides.
+    ai::delete_repo_file(a.p(), ".claude/skills/x/SKILL.md").unwrap();
+    assert!(!a.path.join(".claude").exists());
+    ai::delete_repo_file(a.p(), "absent.md").unwrap();
+}
+
+#[test]
 fn branche_suivie_supprimee_puis_changee() {
     let r = Repo::new();
     let first = r.commit("a.txt", "1", "un");

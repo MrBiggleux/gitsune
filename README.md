@@ -44,6 +44,10 @@
   d’élément chez Azure et Bitbucket), fermeture (terminée ou non prévue), étiquettes et personnes
   assignées, branche pour une issue ; tableaux avec glisser-déposer des cartes : GitHub Projects
   (colonne « Status »), tableaux GitLab (listes d’étiquettes) et tableaux d’équipe Azure Boards.
+- **Assistants IA** (paramètres du dépôt) : instructions, skills, prompts et agents lus par
+  Claude, GitHub Copilot, Codex, Cursor, Gemini ou Windsurf (`AGENTS.md`, `CLAUDE.md`,
+  `.github/copilot-instructions.md`, `.claude/skills/`…), édités sans commit, créés depuis des
+  modèles ; « source unique » : `CLAUDE.md` importe `AGENTS.md`.
 - **Thèmes** : Gitsune, Darcula, One Dark, Nord, Solarized, GitHub, IntelliJ… ; couleur d’accent,
   densité, police du code ; mise en page adaptée aux grands écrans comme aux fenêtres étroites ;
   animations (désactivables).

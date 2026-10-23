@@ -94,6 +94,13 @@ pub enum ErrorCode {
     MissingScope,
     /// Le suivi des issues est désactivé pour ce dépôt chez l'hébergeur ; `subject` : le dépôt.
     IssuesDisabled,
+    /* Fichiers du dépôt (édition dans Gitsune) */
+    /// Chemin hors de la copie de travail, dans `.git`, ou absolu ; `subject` : le chemin.
+    UnsafePath,
+    /// Fichier trop volumineux pour être édité ; `subject` : le chemin.
+    FileTooLarge,
+    /// Fichier binaire (pas du texte UTF-8) ; `subject` : le chemin.
+    NotText,
     /* Génériques */
     Locked,
     AlreadyExists,
@@ -282,6 +289,9 @@ impl fmt::Display for Error {
             ErrorCode::UnsupportedProvider => format!("non pris en charge pour « {s} »"),
             ErrorCode::MissingScope => format!("portée « {s} » absente du jeton"),
             ErrorCode::IssuesDisabled => format!("suivi des issues désactivé pour « {s} »"),
+            ErrorCode::UnsafePath => format!("chemin non autorisé « {s} »"),
+            ErrorCode::FileTooLarge => format!("fichier trop volumineux « {s} »"),
+            ErrorCode::NotText => format!("« {s} » n'est pas un fichier texte"),
             ErrorCode::Locked => "dépôt verrouillé (fichier .lock)".into(),
             ErrorCode::AlreadyExists => "existe déjà".into(),
             ErrorCode::HookFailed => format!("le hook « {s} » a refusé l'opération"),

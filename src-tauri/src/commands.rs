@@ -5,6 +5,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use gitsune_core::ai;
 use gitsune_core::gitignore;
 use gitsune_core::hooks;
 use gitsune_core::ownership;
@@ -654,6 +655,29 @@ pub async fn update_remote(
         remote::update_remote(&path, &name, &new_name, &url, push_url.as_deref())
     })
     .await
+}
+
+/* ── Assistants IA (instructions, skills, prompts) ─────────────────────────── */
+
+#[tauri::command]
+pub async fn ai_files(path: String) -> CmdResult<AiFiles> {
+    blocking(move || ai::ai_files(&path)).await
+}
+
+/// Fichier texte du dépôt (chemin relatif, limité à la copie de travail).
+#[tauri::command]
+pub async fn read_repo_file(path: String, rel: String) -> CmdResult<String> {
+    blocking(move || ai::read_repo_file(&path, &rel)).await
+}
+
+#[tauri::command]
+pub async fn write_repo_file(path: String, rel: String, content: String) -> CmdResult<()> {
+    blocking(move || ai::write_repo_file(&path, &rel, &content)).await
+}
+
+#[tauri::command]
+pub async fn delete_repo_file(path: String, rel: String) -> CmdResult<()> {
+    blocking(move || ai::delete_repo_file(&path, &rel)).await
 }
 
 /* ── Fichiers d'exclusion (.gitignore) ────────────────────────────────────── */

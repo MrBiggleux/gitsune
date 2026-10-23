@@ -17,6 +17,7 @@ import { hooks } from './hooks';
 import { labels } from './labels';
 import { issues } from './issues';
 import { notifications } from './notifications';
+import { ai } from './ai';
 
 export const en: Messages = {
   common,
@@ -37,4 +38,5 @@ export const en: Messages = {
   labels,
   issues,
   notifications,
+  ai,
 };

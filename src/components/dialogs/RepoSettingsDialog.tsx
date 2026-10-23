@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { EyeOff, FolderCog, Globe, TriangleAlert, UserPen, Webhook } from 'lucide-react';
+import { Bot, EyeOff, FolderCog, Globe, TriangleAlert, UserPen, Webhook } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import type { Identity } from '../../lib/types';
 import { repoName } from '../../store/recent';
 import { hasOverride, isComplete, useIdentity } from '../../store/identity';
-import { useUi, type RepoSettingsSection } from '../../store/ui';
+import { confirm, useUi, type RepoSettingsSection } from '../../store/ui';
 import { Avatar, Modal, Setting, Spinner, Switch } from '../ui';
 import type { DialogProps } from './Dialogs';
 import { useIdentityDraft } from '../../hooks/useIdentityDraft';
@@ -13,6 +13,7 @@ import { IdentityFields } from './IdentityForm';
 import { RepoRemotesSection } from './RepoRemotesSection';
 import { RepoHooksSection } from './RepoHooksSection';
 import { GitignoreSettings } from './GitignoreSettings';
+import { AiAssistantsSettings } from './AiAssistantsSettings';
 
 /** Sections des paramètres d'un dépôt (ajouter ici les suivantes : remotes, comptes…). */
 const SECTIONS: { id: RepoSettingsSection; icon: ReactNode }[] = [
@@ -20,16 +21,33 @@ const SECTIONS: { id: RepoSettingsSection; icon: ReactNode }[] = [
   { id: 'remotes', icon: <Globe size={16} /> },
   { id: 'hooks', icon: <Webhook size={16} /> },
   { id: 'gitignore', icon: <EyeOff size={16} /> },
+  { id: 'ai', icon: <Bot size={16} /> },
 ];
 
 /** Paramètres propres à un dépôt (stockés dans son `.git/config`). */
 export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-settings'>) {
   const t = useT();
   const [section, setSection] = useState<RepoSettingsSection>(dialog.section ?? 'identity');
+  // Fichiers des assistants IA modifiés sans être enregistrés : on demande avant de les perdre
+  // (changement de section ou fermeture).
+  const [unsaved, setUnsaved] = useState(false);
+  const leave = (then: () => void) =>
+    unsaved
+      ? confirm({
+          title: t('ai.confirmLeave.title'),
+          message: t('ai.confirmLeave.message'),
+          confirm: t('ai.confirmLeave.confirm'),
+          danger: true,
+          onConfirm: () => {
+            setUnsaved(false);
+            then();
+          },
+        })
+      : then();
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={() => leave(onClose)}
       title={`${t('identity.repoSettings')} · ${repoName(dialog.path)}`}
       icon={<FolderCog size={18} />}
       width={900}
@@ -42,7 +60,7 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
               key={s.id}
               type="button"
               className={`settings-nav-item${section === s.id ? ' active' : ''}`}
-              onClick={() => setSection(s.id)}
+              onClick={() => s.id !== section && leave(() => setSection(s.id))}
             >
               {section === s.id && (
                 <motion.span layoutId="repo-settings-nav-pill" className="settings-nav-pill" />
@@ -65,6 +83,9 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
               {section === 'remotes' && <RepoRemotesSection path={dialog.path} />}
               {section === 'hooks' && <RepoHooksSection path={dialog.path} />}
               {section === 'gitignore' && <GitignoreSettings path={dialog.path} />}
+              {section === 'ai' && (
+                <AiAssistantsSettings path={dialog.path} onDirtyChange={setUnsaved} />
+              )}
             </motion.div>
           </AnimatePresence>
         </div>

@@ -20,6 +20,7 @@ export const identity: Messages['identity'] = {
     remotes: 'Remote-ovi i nalozi',
     hooks: 'Hookovi',
     gitignore: '.gitignore',
+    ai: 'AI asistenti',
   },
   repoTitle: 'Autor commitova',
   commitsAs: 'Commitove u ovom repozitorijumu potpisuje',

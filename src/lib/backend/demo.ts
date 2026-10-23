@@ -50,6 +50,7 @@ import {
   moveDemoItem,
   updateDemoIssue,
 } from './demoIssues';
+import { demoAiFiles, demoDeleteRepoFile, demoReadRepoFile, demoWriteRepoFile } from './demoAi';
 import { fakeCommitId, initialSubmodules } from './demoSubmodules';
 import type { Backend } from './index';
 import {
@@ -1546,6 +1547,38 @@ export const demoBackend: Backend = {
     }
     remote.url = url.trim();
     remote.pushUrl = pushUrl?.trim() || null;
+    changed(repo);
+  },
+  async aiFiles(path) {
+    await read();
+    repoAt(path);
+    return copy(demoAiFiles(normalize(path)));
+  },
+  async readRepoFile(path, rel) {
+    await read();
+    repoAt(path);
+    return demoReadRepoFile(normalize(path), rel);
+  },
+  async writeRepoFile(path, rel, content) {
+    await write();
+    const repo = repoAt(path);
+    const state = demoWriteRepoFile(normalize(path), rel, content);
+    // Le fichier apparaît dans les modifications (non suivi ou modifié), comme sur disque.
+    const file = rel.replace(/\\/g, '/');
+    if (state !== 'ignored' && !repo.work.some((f) => f.path === file)) {
+      const status = state === 'untracked' ? 'untracked' : 'modified';
+      repo.work.push(workFile(file, file, status, content.split('\n').length, 1, false));
+    }
+    changed(repo);
+  },
+  async deleteRepoFile(path, rel) {
+    await write();
+    const repo = repoAt(path);
+    const file = rel.replace(/\\/g, '/');
+    const before = demoDeleteRepoFile(normalize(path), rel);
+    repo.work = repo.work.filter((f) => f.path !== file);
+    if (before === 'tracked' || before === 'modified')
+      repo.work.push(workFile(file, file, 'deleted', 0, 4, false));
     changed(repo);
   },
   async readIgnore(path, target) {

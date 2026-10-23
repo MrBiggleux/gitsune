@@ -20,6 +20,7 @@ export const identity: Messages['identity'] = {
     remotes: 'Remotes and accounts',
     hooks: 'Hooks',
     gitignore: '.gitignore',
+    ai: 'AI assistants',
   },
   repoTitle: 'Commit author',
   commitsAs: 'Commits in this repository are authored by',

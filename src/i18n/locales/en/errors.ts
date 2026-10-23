@@ -80,6 +80,9 @@ export const errors: Messages['errors'] = {
   missingScope: 'The token lacks the required “{subject}” scope.',
   issuesDisabled:
     'The issue tracker is disabled for {subject}: enable it in the repository settings on the host.',
+  unsafePath: 'Path not allowed: {subject} (it must stay inside the working tree, outside .git).',
+  fileTooLarge: 'File too large to be edited here: {subject}.',
+  notText: '{subject} is not a text file.',
   locked: 'The repository is locked by another program (.lock file).',
   alreadyExists: 'Already exists.',
   notFound: 'Not found.',
