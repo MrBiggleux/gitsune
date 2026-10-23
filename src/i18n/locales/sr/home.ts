@@ -60,6 +60,7 @@ export const home: Messages['home'] = {
     pin: 'Zakači',
     unpin: 'Otkači',
     openFolder: 'Otvori folder',
+    openTerminal: 'Otvori terminal',
     removeFromList: 'Ukloni sa liste',
     remove: 'Ukloni',
     branch: 'Grana {name}',

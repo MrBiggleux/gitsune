@@ -64,6 +64,8 @@ export const errors: Messages['errors'] = {
   hookExists: 'Već postoje drugačiji hookovi: {subject}.',
   noHooks: 'Nema hookova u „{subject}”.',
   commandFailed: 'Komanda „{subject}” nije uspela.',
+  terminalNotFound:
+    'Terminal nije pronađen: unesite njegovu komandu u podešavanjima (Git › Terminal).',
   invalidKeyName: 'Neispravan naziv ključa: „{subject}”.',
   keyExists: 'Ključ „{subject}” već postoji.',
   sshKeyFailed: 'Nije moguće napraviti SSH ključ.',

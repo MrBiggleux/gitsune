@@ -90,6 +90,7 @@ export const tauriBackend: Backend = {
     return typeof result === 'string' ? result : null;
   },
   openPath: (path) => openPath(path),
+  openTerminal: (path, admin, command) => call<void>('open_terminal')({ path, admin, command }),
   openUrl: (url) => openUrl(url),
   defaultCloneDir: () => call<string>('default_clone_dir')(),
   takeLinks: () => call<string[]>('take_links')(),

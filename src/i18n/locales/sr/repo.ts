@@ -49,6 +49,10 @@ export const repo: Messages['repo'] = {
     lfsTitle: 'Git LFS: veliki fajlovi',
     pullRequests: 'Pull requestovi',
     openFolder: 'Otvori folder',
+    terminal: 'Otvori terminal',
+    terminalAdmin: 'Otvori terminal kao administrator',
+    terminalAdminHint: 'Desni klik: kao administrator',
+    terminalFailed: 'Otvaranje terminala nije uspelo',
     options: '{label}: opcije',
   },
   banner: {

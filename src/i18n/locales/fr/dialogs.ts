@@ -321,6 +321,13 @@ export const dialogs = {
     cloneDir: 'Dossier de clone par défaut',
     cloneDirDesc: 'Vide : ~/source ou ~/Projects s’il existe, sinon le dossier personnel.',
     cloneDirAuto: 'Automatique',
+    terminal: 'Terminal',
+    terminalCommand: 'Commande du terminal',
+    terminalCommandDesc:
+      'Vide : celui du système. {path} est remplacé par le dossier du dépôt ; guillemets pour un chemin avec des espaces. Ex. "C:\\Program Files\\Git\\git-bash.exe" --cd={path}, open -a iTerm {path}, wezterm start --cwd {path}.',
+    terminalAutoWindows: 'Automatique : Windows Terminal, sinon PowerShell',
+    terminalAutoMac: 'Automatique : Terminal',
+    terminalAutoLinux: 'Automatique : $TERMINAL ou le terminal installé',
     cloneFromClipboard: 'URL du presse-papier',
     cloneFromClipboardDesc:
       'À l’ouverture du dialogue de clone, une URL de dépôt copiée (lien, page du dépôt, commande git clone) est reprise automatiquement.',
@@ -434,6 +441,8 @@ export const dialogs = {
     tag: 'Nouveau tag…',
     flow: 'Git Flow…',
     lfs: 'Git LFS…',
+    terminal: 'Ouvrir un terminal dans le dépôt',
+    terminalAdmin: 'Ouvrir un terminal en administrateur',
     prs: 'Pull requests',
     open: 'Ouvrir un dépôt…',
     clone: 'Clone d’un dépôt…',

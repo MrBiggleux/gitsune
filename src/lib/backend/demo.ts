@@ -1027,6 +1027,10 @@ export const demoBackend: Backend = {
   async pickFolder(title) {
     return window.prompt(title ?? 'Dossier (démo)', DEMO_ROOT);
   },
+  async openTerminal(path, admin) {
+    // Démo : pas de terminal, juste une trace.
+    console.info(`[démo] terminal${admin ? ' (administrateur)' : ''} dans ${path}`);
+  },
   async openPath(path) {
     console.info('[démo] ouverture de', path);
   },

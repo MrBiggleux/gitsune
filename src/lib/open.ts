@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { repoName, useRecent } from '../store/recent';
 import { useRepos } from '../store/repos';
+import { useSettings } from '../store/settings';
 import { attempt } from '../store/toasts';
 import { useTabs } from '../store/tabs';
 import { backend } from './backend';
@@ -17,6 +18,12 @@ export async function openRepo(path: string) {
   useRecent.getState().touch(info.path, info.name || repoName(info.path));
   useTabs.getState().open(info.path);
   return true;
+}
+
+/** Ouvre un terminal dans le dossier du dépôt (élevé sous Windows si `admin`). */
+export async function openTerminal(path: string, admin = false) {
+  const command = useSettings.getState().terminalCommand;
+  await attempt(t('repo.toolbar.terminalFailed'), () => backend.openTerminal(path, admin, command));
 }
 
 /** Choisit un dossier et l'ouvre. */

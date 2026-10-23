@@ -32,13 +32,16 @@ import {
   PanelRight,
   Bot,
   KeyRound,
+  ShieldAlert,
+  SquareTerminal,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeKind } from '../hooks/useTheme';
 import { LANGUAGES, languageInfo, useT, type MessageKey } from '../i18n';
 import { git } from '../lib/actions';
 import { issueFeatures, supportsIssues } from '../lib/issues';
-import { openRepo, openRepoFolder } from '../lib/open';
+import { openRepo, openRepoFolder, openTerminal } from '../lib/open';
+import { isWindows } from '../lib/platform';
 import type { RefInfo } from '../lib/types';
 import { repoName, sortRecent, useRecent } from '../store/recent';
 import { useWorkspaces, workspaceRepos } from '../store/workspaces';
@@ -350,6 +353,20 @@ function useCommands(close: () => void): Command[] {
         icon: <HardDrive size={15} />,
         run: act(() => ui.open({ kind: 'repo-settings', path: p, section: 'lfs' })),
       });
+      add({
+        id: 'terminal',
+        label: label('dialogs.palette.terminal'),
+        icon: <SquareTerminal size={15} />,
+        shortcut: formatShortcut({ mod: true, shift: true, key: 'T' }, t),
+        run: act(() => void openTerminal(p)),
+      });
+      if (isWindows)
+        add({
+          id: 'terminal-admin',
+          label: label('dialogs.palette.terminalAdmin'),
+          icon: <ShieldAlert size={15} />,
+          run: act(() => void openTerminal(p, true)),
+        });
       add({
         id: 'prs',
         label: label('dialogs.palette.prs'),

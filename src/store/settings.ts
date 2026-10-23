@@ -48,6 +48,8 @@ export interface SettingsState {
   cloneFromClipboard: boolean;
   /** Liens de clonage (x-github-client:, git-client:, git:…) ouverts par Gitsune. */
   linkHandlers: boolean;
+  /** Commande du terminal (`{path}` : dossier du dépôt) ; vide : terminal du système. */
+  terminalCommand: string;
   /** Adresses comptées comme « moi » dans les statistiques de l'accueil. */
   myEmails: string[];
   /** Diff : côte à côte ou unifié, lignes de contexte, fichier entier, espaces. */
@@ -108,6 +110,7 @@ export const useSettings = create<SettingsState>()(
       cloneDir: '',
       cloneFromClipboard: true,
       linkHandlers: true,
+      terminalCommand: '',
       myEmails: [],
       diffMode: 'unified',
       diffContext: 3,

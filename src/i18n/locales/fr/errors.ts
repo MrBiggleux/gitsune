@@ -72,6 +72,8 @@ export const errors = {
   hookExists: 'Des hooks différents existent déjà : {subject}.',
   noHooks: 'Aucun hook dans « {subject} ».',
   commandFailed: 'La commande « {subject} » a échoué.',
+  terminalNotFound:
+    'Aucun terminal trouvé : indiquez sa commande dans les réglages (Git › Terminal).',
   // Clés SSH
   invalidKeyName: 'Nom de clé invalide : « {subject} ».',
   keyExists: 'La clé « {subject} » existe déjà.',

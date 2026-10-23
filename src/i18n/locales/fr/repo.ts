@@ -48,6 +48,10 @@ export const repo = {
     lfsTitle: 'Git LFS : fichiers volumineux',
     pullRequests: 'Pull requests',
     openFolder: 'Ouvrir le dossier',
+    terminal: 'Ouvrir un terminal',
+    terminalAdmin: 'Ouvrir un terminal en administrateur',
+    terminalAdminHint: 'Clic droit : en administrateur',
+    terminalFailed: 'Ouverture du terminal impossible',
     options: '{label} : options',
   },
   banner: {

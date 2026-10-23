@@ -8,6 +8,8 @@ import {
   CircleDot,
   FolderCog,
   FolderOpen,
+  ShieldAlert,
+  SquareTerminal,
   GitBranchPlus,
   GitPullRequest,
   HardDriveDownload,
@@ -25,7 +27,9 @@ import { useRepoSettings } from '../../store/repoSettings';
 import { useSettings } from '../../store/settings';
 import { useTabs } from '../../store/tabs';
 import { useUi } from '../../store/ui';
-import { openMenuBelow } from '../Menu';
+import { openMenu, openMenuBelow } from '../Menu';
+import { openTerminal } from '../../lib/open';
+import { isWindows } from '../../lib/platform';
 import { supportsIssues } from '../../lib/issues';
 import { formatShortcut } from '../../lib/shortcuts';
 import type { PullStrategy } from '../../lib/types';
@@ -319,6 +323,31 @@ export function Toolbar({
           onClick={() => void backend.openPath(path)}
         >
           <FolderOpen size={17} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          title={`${t('repo.toolbar.terminal')} (${formatShortcut({ mod: true, shift: true, key: 'T' }, t)})${isWindows ? `\n${t('repo.toolbar.terminalAdminHint')}` : ''}`}
+          onClick={() => void openTerminal(path)}
+          onContextMenu={
+            isWindows
+              ? (e) =>
+                  openMenu(e, [
+                    {
+                      label: t('repo.toolbar.terminal'),
+                      icon: <SquareTerminal size={15} />,
+                      onClick: () => void openTerminal(path),
+                    },
+                    {
+                      label: t('repo.toolbar.terminalAdmin'),
+                      icon: <ShieldAlert size={15} />,
+                      onClick: () => void openTerminal(path, true),
+                    },
+                  ])
+              : undefined
+          }
+        >
+          <SquareTerminal size={17} />
         </button>
         {trailing}
       </div>

@@ -40,6 +40,8 @@ tauri-plugin-deep-link = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 # Presse-papier (texte seul) : URL de clonage proposée à l'ouverture du dialogue.
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+# Terminal sous Windows : script PowerShell passé encodé (-EncodedCommand), sans guillemets.
+base64 = "0.22"
 
 # Trousseau du système : Gestionnaire d'identification (Windows), Trousseau (macOS),
 # Secret Service (Linux : GNOME Keyring, KWallet…), avec cache noyau.

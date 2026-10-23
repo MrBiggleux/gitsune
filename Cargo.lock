@@ -1813,6 +1813,7 @@ name = "gitsune"
 version = "0.1.0"
 dependencies = [
  "arboard",
+ "base64 0.22.1",
  "chrono",
  "futures",
  "git2",

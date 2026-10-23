@@ -320,6 +320,13 @@ export const dialogs: Messages['dialogs'] = {
     cloneDir: 'Podrazumevana fascikla za clone',
     cloneDirDesc: 'Prazno: ~/source ili ~/Projects ako postoji, inače lična fascikla.',
     cloneDirAuto: 'Automatski',
+    terminal: 'Terminal',
+    terminalCommand: 'Komanda terminala',
+    terminalCommandDesc:
+      'Prazno: sistemski terminal. {path} se zamenjuje folderom repozitorijuma; navodnici za putanju sa razmacima. Npr. "C:\\Program Files\\Git\\git-bash.exe" --cd={path}, open -a iTerm {path}, wezterm start --cwd {path}.',
+    terminalAutoWindows: 'Automatski: Windows Terminal, inače PowerShell',
+    terminalAutoMac: 'Automatski: Terminal',
+    terminalAutoLinux: 'Automatski: $TERMINAL ili instalirani terminal',
     cloneFromClipboard: 'URL iz privremene memorije',
     cloneFromClipboardDesc:
       'Pri otvaranju dijaloga za clone, kopirani URL repozitorijuma (link, stranica repozitorijuma, komanda git clone) preuzima se automatski.',
@@ -432,6 +439,8 @@ export const dialogs: Messages['dialogs'] = {
     tag: 'Novi tag…',
     flow: 'Git Flow…',
     lfs: 'Git LFS…',
+    terminal: 'Otvori terminal u repozitorijumu',
+    terminalAdmin: 'Otvori terminal kao administrator',
     prs: 'Pull request-ovi',
     open: 'Otvori repozitorijum…',
     clone: 'Clone repozitorijuma…',

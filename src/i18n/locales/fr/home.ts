@@ -58,6 +58,7 @@ export const home = {
     pin: 'Épingler',
     unpin: 'Désépingler',
     openFolder: 'Ouvrir le dossier',
+    openTerminal: 'Ouvrir un terminal',
     removeFromList: 'Retirer de la liste',
     remove: 'Retirer',
     branch: 'Branche {name}',

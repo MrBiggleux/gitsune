@@ -1798,3 +1798,14 @@ pub async fn refresh_repos_sources(
     let store = state.sources.clone();
     blocking(move || Ok(store.refresh_repos(&paths))).await
 }
+
+/* ── Terminal ─────────────────────────────────────────────────────────────── */
+
+/// Ouvre un terminal dans le dossier du dépôt (`admin` : élevé, Windows seulement) ;
+/// `command` : commande des réglages (vide : terminal du système).
+#[tauri::command]
+pub async fn open_terminal(path: String, admin: bool, command: String) -> CmdResult<()> {
+    tauri::async_runtime::spawn_blocking(move || crate::terminal::open(&path, admin, &command))
+        .await
+        .map_err(|e| err!(CommandFailed, "terminal").detail(e.to_string()))?
+}

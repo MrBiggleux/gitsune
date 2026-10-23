@@ -59,6 +59,7 @@ export const home: Messages['home'] = {
     pin: 'Pin',
     unpin: 'Unpin',
     openFolder: 'Open folder',
+    openTerminal: 'Open a terminal',
     removeFromList: 'Remove from list',
     remove: 'Remove',
     branch: 'Branch {name}',

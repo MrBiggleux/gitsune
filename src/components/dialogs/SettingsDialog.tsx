@@ -46,7 +46,8 @@ import { Select } from '../Select';
 import type { DialogProps } from './Dialogs';
 import { LanguageSelect } from './LanguageSelect';
 import { FolderInput } from './SimpleDialogs';
-import { comboKeys, type Combo } from '../../lib/shortcuts';
+import { comboKeys, isMac, type Combo } from '../../lib/shortcuts';
+import { isWindows } from '../../lib/platform';
 import { AccountsSettings } from './AccountsDialog';
 import { GlobalHooksSettings } from './GlobalHooksSettings';
 import { SourcesSettings } from './SourcesSettings';
@@ -556,6 +557,26 @@ function GitSettings() {
           onChange={(linkHandlers) => s.set({ linkHandlers })}
         />
       </Setting>
+      <h3>{t('dialogs.settings.terminal')}</h3>
+      <div className="setting column">
+        <div>
+          <div>{t('dialogs.settings.terminalCommand')}</div>
+          <div className="desc">{t('dialogs.settings.terminalCommandDesc')}</div>
+        </div>
+        <input
+          className="input mono"
+          value={s.terminalCommand}
+          spellCheck={false}
+          onChange={(e) => s.set({ terminalCommand: e.target.value })}
+          placeholder={t(
+            isWindows
+              ? 'dialogs.settings.terminalAutoWindows'
+              : isMac
+                ? 'dialogs.settings.terminalAutoMac'
+                : 'dialogs.settings.terminalAutoLinux',
+          )}
+        />
+      </div>
       <h3>{t('workspaces.title')}</h3>
       <WorkspaceSettings />
     </div>

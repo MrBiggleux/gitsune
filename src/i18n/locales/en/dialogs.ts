@@ -317,6 +317,13 @@ export const dialogs: Messages['dialogs'] = {
     cloneDir: 'Default clone folder',
     cloneDirDesc: 'Empty: ~/source or ~/Projects if it exists, otherwise your home folder.',
     cloneDirAuto: 'Automatic',
+    terminal: 'Terminal',
+    terminalCommand: 'Terminal command',
+    terminalCommandDesc:
+      'Empty: the system one. {path} is replaced by the repository folder; quotes for a path with spaces. E.g. "C:\\Program Files\\Git\\git-bash.exe" --cd={path}, open -a iTerm {path}, wezterm start --cwd {path}.',
+    terminalAutoWindows: 'Automatic: Windows Terminal, otherwise PowerShell',
+    terminalAutoMac: 'Automatic: Terminal',
+    terminalAutoLinux: 'Automatic: $TERMINAL or the installed terminal',
     cloneFromClipboard: 'Clipboard URL',
     cloneFromClipboardDesc:
       'When the clone dialog opens, a copied repository URL (link, repository page, git clone command) is picked up automatically.',
@@ -429,6 +436,8 @@ export const dialogs: Messages['dialogs'] = {
     tag: 'New tag…',
     flow: 'Git Flow…',
     lfs: 'Git LFS…',
+    terminal: 'Open a terminal in the repository',
+    terminalAdmin: 'Open a terminal as administrator',
     prs: 'Pull requests',
     open: 'Open a repository…',
     clone: 'Clone a repository…',

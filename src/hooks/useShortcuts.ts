@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { toggleQuickOpen } from '../components/TabStrip';
-import { openRepoFolder } from '../lib/open';
+import { openRepoFolder, openTerminal } from '../lib/open';
 import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
 
@@ -15,7 +15,11 @@ export function useShortcuts() {
       const key = e.key.toLowerCase();
       let handled = true;
       if (key === 'k' || (key === 'p' && e.shiftKey)) ui.setPalette(!ui.palette);
-      else if (key === 't') toggleQuickOpen();
+      else if (key === 't' && e.shiftKey) {
+        // Ctrl+Maj+T : terminal dans le dépôt de l'onglet actif.
+        const active = tabs.tabs.find((tab) => tab.id === tabs.activeId);
+        if (active) void openTerminal(active.path);
+      } else if (key === 't') toggleQuickOpen();
       else if (key === 'tab') tabs.cycle(e.shiftKey ? -1 : 1);
       else if (e.shiftKey && (key === 'pageup' || key === 'pagedown')) {
         // Ctrl+Maj+Page préc. / suiv. : déplace l'onglet actif (comme les navigateurs).

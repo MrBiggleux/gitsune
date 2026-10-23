@@ -10,6 +10,7 @@ mod global_hooks;
 mod links;
 mod providers;
 mod secrets;
+mod terminal;
 mod watch;
 
 use std::sync::Arc;
@@ -82,6 +83,7 @@ pub fn run() {
             links::take_links,
             links::set_link_handlers,
             links::read_clipboard,
+            commands::open_terminal,
             commands::log_frontend,
             commands::log_dir,
             commands::open_repo,

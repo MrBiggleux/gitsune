@@ -98,6 +98,11 @@ export interface Backend {
   /* Fichiers et système */
   pickFolder(title?: string): Promise<string | null>;
   openPath(path: string): Promise<void>;
+  /**
+   * Ouvre un terminal dans le dossier `path` ; `admin` : élevé (Windows) ; `command` :
+   * commande des réglages (`{path}` remplacé), vide pour le terminal du système.
+   */
+  openTerminal(path: string, admin: boolean, command: string): Promise<void>;
   openUrl(url: string): Promise<void>;
   /** Dossier où cloner par défaut (~/source ou ~/Projects s'il existe, sinon ~). */
   defaultCloneDir(): Promise<string>;

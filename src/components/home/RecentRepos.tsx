@@ -15,13 +15,14 @@ import {
   StarOff,
   Trash2,
   X,
+  SquareTerminal,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useAnimations } from '../../hooks/useTheme';
 import { backend } from '../../lib/backend';
 import { t as translate, useT } from '../../i18n';
 import { formatTime, hueOf } from '../../lib/format';
-import { openRepo } from '../../lib/open';
+import { openRepo, openTerminal } from '../../lib/open';
 import type { HostedRepo, RepoSummary } from '../../lib/types';
 import { providerName } from '../../store/accounts';
 import { useRecent, type RecentRepo } from '../../store/recent';
@@ -214,6 +215,11 @@ function repoMenu(repo: RecentRepo, missing: boolean) {
       label: translate('home.recent.openFolder'),
       icon: <FolderOpen size={15} />,
       onClick: () => void backend.openPath(repo.path),
+    },
+    !missing && {
+      label: translate('home.recent.openTerminal'),
+      icon: <SquareTerminal size={15} />,
+      onClick: () => void openTerminal(repo.path),
     },
     '-' as const,
     ...labelMenuItems(repo.path),

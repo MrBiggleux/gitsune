@@ -75,6 +75,7 @@ pub enum ErrorCode {
     GitUnavailable,
     LfsUnavailable,
     CommandFailed,
+    TerminalNotFound,
     /* Hooks */
     HookFailed,
     HookExists,
@@ -295,6 +296,7 @@ impl fmt::Display for Error {
             ErrorCode::GitUnavailable => "Git introuvable".into(),
             ErrorCode::LfsUnavailable => "Git LFS introuvable".into(),
             ErrorCode::CommandFailed => format!("la commande « {s} » a échoué"),
+            ErrorCode::TerminalNotFound => "aucun terminal trouvé".into(),
             ErrorCode::InvalidKeyName => format!("nom de clé invalide « {s} »"),
             ErrorCode::KeyExists => format!("la clé « {s} » existe déjà"),
             ErrorCode::SshKeyFailed => "création de la clé SSH impossible".into(),

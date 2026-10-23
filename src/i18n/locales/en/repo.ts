@@ -49,6 +49,10 @@ export const repo: Messages['repo'] = {
     lfsTitle: 'Git LFS: large files',
     pullRequests: 'Pull requests',
     openFolder: 'Open folder',
+    terminal: 'Open a terminal',
+    terminalAdmin: 'Open a terminal as administrator',
+    terminalAdminHint: 'Right-click: as administrator',
+    terminalFailed: 'Could not open the terminal',
     options: '{label}: options',
   },
   banner: {

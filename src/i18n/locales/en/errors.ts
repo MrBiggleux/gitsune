@@ -64,6 +64,7 @@ export const errors: Messages['errors'] = {
   hookExists: 'Different hooks already exist: {subject}.',
   noHooks: 'No hooks in “{subject}”.',
   commandFailed: 'Command “{subject}” failed.',
+  terminalNotFound: 'No terminal found: set its command in the settings (Git › Terminal).',
   invalidKeyName: 'Invalid key name: “{subject}”.',
   keyExists: 'Key “{subject}” already exists.',
   sshKeyFailed: 'Could not create the SSH key.',
