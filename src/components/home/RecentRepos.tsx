@@ -323,17 +323,21 @@ function RepoItem({
           {name}
           {isOpen && <span className="repo-open-dot" title={t('home.recent.openInTab')} />}
         </span>
-        <LabelChips path={repo.path} />
-        <span className="repo-row-path ellipsis faint">
-          {problem ? (
-            <span title={t(`common.repoProblemHint.${problem}`)}>
-              {t(`common.repoProblem.${problem}`)}
-            </span>
-          ) : (
-            path
-          )}
+        {/* Une cellule par colonne de la grille, quoi qu'il arrive : étiquettes et chemin
+            partagent la même, les badges gardent la leur même vide. */}
+        <span className="repo-row-main">
+          <LabelChips path={repo.path} />
+          <span className="repo-row-path ellipsis faint">
+            {problem ? (
+              <span title={t(`common.repoProblemHint.${problem}`)}>
+                {t(`common.repoProblem.${problem}`)}
+              </span>
+            ) : (
+              path
+            )}
+          </span>
         </span>
-        {badges}
+        {badges || <span />}
         <span className="repo-row-time faint">
           {summary?.lastCommit ? formatTime(summary.lastCommit.time, relative) : ''}
         </span>
