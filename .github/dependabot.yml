@@ -1,9 +1,10 @@
 version: 2
 updates:
+  # Mensuel : chaque PR de mise à jour lance la CI (minutes Actions limitées).
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: build
     groups:
@@ -17,7 +18,7 @@ updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: build
     groups:
