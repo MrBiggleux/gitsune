@@ -13,6 +13,8 @@ export type Dialog =
   /** `name` : nom proposé (branche pour une issue). */
   | { kind: 'branch'; path: string; from: string; fromLabel: string; name?: string }
   | { kind: 'rename-branch'; path: string; branch: string }
+  /** Choix de la branche distante suivie par une branche locale. */
+  | { kind: 'tracking'; path: string; branch: string; upstream: string | null }
   | { kind: 'tag'; path: string; target: string }
   | { kind: 'stash'; path: string }
   | { kind: 'flow'; path: string; start?: FlowKind }

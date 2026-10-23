@@ -28,6 +28,7 @@ import { DetailsPanel } from './DetailsPanel';
 import { DiffView } from './DiffView';
 import { OperationBanner } from './OperationBanner';
 import { HooksBanner } from './HooksBanner';
+import { UpstreamGoneBanner } from './UpstreamGoneBanner';
 // Vues lourdes ou rares : chargées à la demande.
 import { ConflictView, IssuesView, PullRequests, RepoStatsView } from '../LazyViews';
 import { useIssues } from '../../store/issues';
@@ -297,6 +298,7 @@ export function RepoView({ path }: { path: string }) {
         }
       />
       <OperationBanner path={path} />
+      <UpstreamGoneBanner path={path} />
       <HooksBanner path={path} />
       <div className="repo-body">
         {showSidebar && (

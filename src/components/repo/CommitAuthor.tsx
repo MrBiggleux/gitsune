@@ -83,8 +83,15 @@ export function CommitTarget({ head }: { head: HeadInfo }) {
       </span>
       <span className="commit-target-branch ellipsis">{head.branch}</span>
       {head.upstream && (
-        <span className="commit-target-upstream ellipsis">
-          <ArrowRight size={11} />
+        <span
+          className={`commit-target-upstream ellipsis${head.upstreamGone ? ' gone' : ''}`}
+          title={
+            head.upstreamGone
+              ? t('repo.sidebar.upstreamGone', { upstream: head.upstream })
+              : undefined
+          }
+        >
+          {head.upstreamGone ? <TriangleAlert size={11} /> : <ArrowRight size={11} />}
           {head.upstream}
         </span>
       )}

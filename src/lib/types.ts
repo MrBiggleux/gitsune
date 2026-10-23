@@ -34,6 +34,8 @@ export interface HeadInfo {
   unborn: boolean;
   /** Branche suivie (`origin/main`). */
   upstream: string | null;
+  /** Branche suivie configurée mais supprimée sur le serveur. */
+  upstreamGone?: boolean;
   ahead: number;
   behind: number;
 }
@@ -71,6 +73,8 @@ export interface RefInfo {
   isHead: boolean;
   /** Branches locales : branche suivie et écart avec elle. */
   upstream: string | null;
+  /** Branche suivie configurée mais supprimée sur le serveur (élaguée au fetch). */
+  upstreamGone?: boolean;
   ahead: number;
   behind: number;
   /** Date : tags annotés, date du tag ; sinon, date du commit visé. */

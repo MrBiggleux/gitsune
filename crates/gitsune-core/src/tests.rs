@@ -2353,3 +2353,40 @@ fn identification_https_directe_et_erreurs_winhttp() {
     let other = git2::Error::new(G::GenericError, C::Os, "failed to send request");
     assert_eq!(throttle.error(other).code, ErrorCode::Network);
 }
+
+#[test]
+fn branche_suivie_supprimee_puis_changee() {
+    let r = Repo::new();
+    let first = r.commit("a.txt", "1", "un");
+    let repo = git2::Repository::open(r.p()).unwrap();
+    repo.remote("origin", "https://exemple.fr/x.git").unwrap();
+    let id = first.parse().unwrap();
+    repo.reference("refs/remotes/origin/fonction", id, true, "")
+        .unwrap();
+    repo.reference("refs/remotes/origin/autre", id, true, "")
+        .unwrap();
+    let head = repo.head().unwrap().shorthand().unwrap().to_string();
+    ops::set_upstream(r.p(), &head, Some("origin/fonction")).unwrap();
+    let local = |refs: &[RefInfo]| refs.iter().find(|x| x.shorthand == head).cloned().unwrap();
+    let info = local(&repo::refs(r.p()).unwrap());
+    assert_eq!(info.upstream.as_deref(), Some("origin/fonction"));
+    assert!(!info.upstream_gone);
+
+    // Supprimée sur le serveur puis élaguée au fetch : la branche reste configurée, absente.
+    repo.find_reference("refs/remotes/origin/fonction")
+        .unwrap()
+        .delete()
+        .unwrap();
+    let info = local(&repo::refs(r.p()).unwrap());
+    assert_eq!(info.upstream.as_deref(), Some("origin/fonction"));
+    assert!(info.upstream_gone);
+    assert!(repo::info(r.p()).unwrap().head.upstream_gone);
+
+    // Nouvelle branche suivie, puis plus aucune.
+    ops::set_upstream(r.p(), &head, Some("origin/autre")).unwrap();
+    let info = local(&repo::refs(r.p()).unwrap());
+    assert_eq!(info.upstream.as_deref(), Some("origin/autre"));
+    assert!(!info.upstream_gone);
+    ops::set_upstream(r.p(), &head, None).unwrap();
+    assert_eq!(local(&repo::refs(r.p()).unwrap()).upstream, None);
+}

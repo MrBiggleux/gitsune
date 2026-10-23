@@ -3428,3 +3428,71 @@ body.dragging-card * {
 .side-changes:focus-visible .side-shortcut {
   opacity: 1;
 }
+
+/* Branche locale dont la branche suivie a été supprimée sur le serveur. */
+.side-gone {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--error);
+  animation: side-gone-pulse 1.6s ease-in-out 2;
+}
+@keyframes side-gone-pulse {
+  50% {
+    transform: scale(1.25);
+  }
+}
+.commit-target-upstream.gone {
+  color: var(--error);
+  text-decoration: line-through;
+}
+
+/* Choix de la branche suivie. */
+.tracking-gone {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+  color: var(--error);
+  font-size: 12.5px;
+}
+.tracking-gone > svg {
+  flex: none;
+  margin-top: 1px;
+}
+.tracking-list {
+  max-height: 260px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.tracking-list .picker-item .badge {
+  flex: none;
+}
+.tracking-empty {
+  padding: 8px;
+  font-size: 12.5px;
+}
+
+/* Bandeau « branche suivie supprimée » : en couleur d'erreur pour être vu tout de suite. */
+.gone-banner {
+  background: color-mix(in srgb, var(--error) 12%, var(--bg-elev));
+  border-bottom-color: color-mix(in srgb, var(--error) 35%, var(--border));
+}
+.gone-banner .op-banner-inner > svg {
+  color: var(--error);
+}
+.btn-split {
+  display: inline-flex;
+}
+.btn-split > .btn:first-child:not(:last-child) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.btn-split-more {
+  padding: 0 6px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid color-mix(in srgb, var(--bg) 30%, transparent);
+}

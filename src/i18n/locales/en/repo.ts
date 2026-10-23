@@ -67,7 +67,20 @@ export const repo: Messages['repo'] = {
     continue: 'Continue',
     abort: 'Abort',
   },
+  upstreamGone: {
+    title: 'Tracked branch {upstream} was deleted on the server',
+    hint: 'Its pull request was probably merged: “{branch}” is no longer attached.',
+    switchMain: 'Switch to {branch} and update it',
+    otherMains: 'Other main branches',
+    switchTo: 'Switch to branch',
+    switch: 'Switch branch',
+    track: 'Track another branch…',
+    ignore: 'Ignore',
+  },
   sidebar: {
+    upstreamGone:
+      'Tracked branch {upstream} was deleted on the server: this branch is no longer attached',
+    upstreamGoneShort: 'tracked branch deleted',
     currentChanges: 'Current changes',
     filter: 'Filter branches and tags',
     localBranches: 'Local branches',
@@ -93,6 +106,8 @@ export const repo: Messages['repo'] = {
     },
   },
   refMenu: {
+    tracking: 'Tracked branch…',
+    untrackGone: 'Stop tracking {upstream} (deleted)',
     tag: 'Tag {name}',
     checkout: 'Checkout',
     checkoutDetached: 'Checkout (detached HEAD)',

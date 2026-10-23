@@ -66,7 +66,20 @@ export const repo = {
     continue: 'Continue',
     abort: 'Abort',
   },
+  upstreamGone: {
+    title: 'La branche suivie {upstream} a été supprimée sur le serveur',
+    hint: 'Sa pull request a sans doute été fusionnée : « {branch} » n’est plus rattachée.',
+    switchMain: 'Passer sur {branch} et la mettre à jour',
+    otherMains: 'Autres branches principales',
+    switchTo: 'Passer sur la branche',
+    switch: 'Changer de branche',
+    track: 'Suivre une autre branche…',
+    ignore: 'Ignorer',
+  },
   sidebar: {
+    upstreamGone:
+      'Branche suivie {upstream} supprimée sur le serveur : cette branche n’est plus rattachée',
+    upstreamGoneShort: 'branche suivie supprimée',
     currentChanges: 'Modifications en cours',
     filter: 'Filtrer les branches et tags',
     localBranches: 'Branches locales',
@@ -92,6 +105,8 @@ export const repo = {
     },
   },
   refMenu: {
+    tracking: 'Branche suivie…',
+    untrackGone: 'Ne plus suivre {upstream} (supprimée)',
     tag: 'Tag {name}',
     checkout: 'Checkout',
     checkoutDetached: 'Checkout (HEAD détachée)',

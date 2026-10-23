@@ -19,6 +19,7 @@ import {
   InitDialog,
   RemoteDialog,
   RenameBranchDialog,
+  TrackingDialog,
   StashDialog,
   TagDialog,
 } from './SimpleDialogs';
@@ -93,6 +94,8 @@ function MainDialog() {
       return <BranchDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'rename-branch':
       return <RenameBranchDialog key={key} dialog={shown} open={open} onClose={close} />;
+    case 'tracking':
+      return <TrackingDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'tag':
       return <TagDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'stash':

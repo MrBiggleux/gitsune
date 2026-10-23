@@ -938,6 +938,8 @@ export function buildGitsune(): DemoRepo {
     b.changes(['src/lib/graph.ts']),
     { author: me },
   );
+  // Elle suivait une branche distante supprimée depuis sur le serveur.
+  repo.upstreams.set('experiment/conflict-demo', 'origin/experiment/conflict-demo');
 
   // develop : 1 commit distant à récupérer, 2 commits locaux à pousser.
   const base = b.tip('develop');

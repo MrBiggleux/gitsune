@@ -1,5 +1,6 @@
 import {
   Archive,
+  Check,
   CircleAlert,
   FolderOpen,
   FolderPlus,
@@ -8,8 +9,9 @@ import {
   Globe,
   PenLine,
   Tag,
+  TriangleAlert,
 } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
@@ -18,7 +20,7 @@ import { useRepos } from '../../store/repos';
 import { accountsForHost, remoteTarget, useAccounts } from '../../store/accounts';
 import { AccountPicker, useChosenAccount } from './AccountPicker';
 import { useUi, type Confirmation } from '../../store/ui';
-import { attempt } from '../../store/toasts';
+import { attempt, notify } from '../../store/toasts';
 import { Field, Modal } from '../ui';
 import type { DialogProps } from './Dialogs';
 import { refNameError } from './refName';
@@ -501,6 +503,114 @@ export function ConfirmDialog({
           {dialog.option}
         </label>
       )}
+    </FormModal>
+  );
+}
+
+/**
+ * Branche distante suivie par une branche locale : liste filtrable des branches distantes
+ * (même nom d'abord, puis les plus récentes), ou plus aucune. Astuce React : la liste triée
+ * est dérivée des références du store avec `useMemo`, recalculée seulement quand elles
+ * changent, pas à chaque frappe dans le filtre (qui ne fait que la restreindre).
+ */
+export function TrackingDialog({ dialog, open, onClose }: DialogProps<'tracking'>) {
+  const t = useT();
+  const refs = useRepos((s) => s.repos[dialog.path]?.refs);
+  const gone = useRepos(
+    (s) =>
+      !!s.repos[dialog.path]?.refs.find((r) => r.kind === 'local' && r.shorthand === dialog.branch)
+        ?.upstreamGone,
+  );
+  const [query, setQuery] = useState('');
+  const [choice, setChoice] = useState<string | null>(dialog.upstream);
+  const remotes = useMemo(() => {
+    const leaf = (name: string) => name.slice(name.indexOf('/') + 1);
+    return (refs ?? [])
+      .filter((r) => r.kind === 'remote' && !r.shorthand.endsWith('/HEAD'))
+      .sort(
+        (a, b) =>
+          Number(leaf(b.shorthand) === dialog.branch) -
+            Number(leaf(a.shorthand) === dialog.branch) || (b.time ?? 0) - (a.time ?? 0),
+      );
+  }, [refs, dialog.branch]);
+  const q = query.trim().toLowerCase();
+  const shown = q ? remotes.filter((r) => r.shorthand.toLowerCase().includes(q)) : remotes;
+  return (
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={t('dialogs.tracking.title', { branch: dialog.branch })}
+      icon={<GitBranch size={18} />}
+      submit={t(choice ? 'dialogs.tracking.submit' : 'dialogs.tracking.untrack')}
+      valid={choice !== dialog.upstream}
+      width={480}
+      onSubmit={async () => {
+        onClose();
+        const done = await attempt(t('dialogs.tracking.failed'), async () => {
+          await backend.setUpstream(dialog.path, dialog.branch, choice);
+          return true;
+        });
+        if (done)
+          notify.success(
+            choice
+              ? t('dialogs.tracking.done', { branch: dialog.branch, upstream: choice })
+              : t('dialogs.tracking.undone', { branch: dialog.branch }),
+            undefined,
+            { path: dialog.path },
+          );
+        await useRepos.getState().refresh(dialog.path);
+      }}
+    >
+      {dialog.upstream && gone && (
+        <div className="tracking-gone">
+          <TriangleAlert size={15} />
+          <span>{t('dialogs.tracking.goneHint', { upstream: dialog.upstream })}</span>
+        </div>
+      )}
+      <Field label={t('dialogs.tracking.remoteBranch')}>
+        <input
+          autoFocus
+          className="input mono"
+          placeholder={t('dialogs.tracking.filter')}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          spellCheck={false}
+        />
+      </Field>
+      <div className="tracking-list picker-list" role="listbox">
+        <button
+          type="button"
+          role="option"
+          aria-selected={choice === null}
+          className={`picker-item${choice === null ? ' active' : ''}`}
+          onClick={() => setChoice(null)}
+        >
+          <span className={`picker-check${choice === null ? ' on' : ''}`}>
+            {choice === null && <Check size={11} strokeWidth={3} />}
+          </span>
+          <span className="muted">{t('dialogs.tracking.none')}</span>
+        </button>
+        {shown.map((r) => (
+          <button
+            key={r.name}
+            type="button"
+            role="option"
+            aria-selected={choice === r.shorthand}
+            className={`picker-item${choice === r.shorthand ? ' active' : ''}`}
+            onClick={() => setChoice(r.shorthand)}
+            onDoubleClick={() => setChoice(r.shorthand)}
+          >
+            <span className={`picker-check${choice === r.shorthand ? ' on' : ''}`}>
+              {choice === r.shorthand && <Check size={11} strokeWidth={3} />}
+            </span>
+            <span className="mono ellipsis grow">{r.shorthand}</span>
+            {r.shorthand === dialog.upstream && (
+              <span className="badge">{t('dialogs.tracking.current')}</span>
+            )}
+          </button>
+        ))}
+        {!shown.length && <div className="tracking-empty muted">{t('dialogs.tracking.empty')}</div>}
+      </div>
     </FormModal>
   );
 }

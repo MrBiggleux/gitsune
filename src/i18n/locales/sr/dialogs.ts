@@ -35,6 +35,21 @@ export const dialogs: Messages['dialogs'] = {
     placeholder: 'feature/moja-grana',
     switch: 'Pređi na novu granu',
   },
+  tracking: {
+    title: 'Grana koju prati „{branch}”',
+    submit: 'Prati',
+    untrack: 'Ne prati više',
+    failed: 'Nije moguće promeniti praćenu granu',
+    done: '„{branch}” sada prati {upstream}',
+    undone: '„{branch}” više ne prati udaljenu granu',
+    goneHint:
+      '{upstream} je obrisana na serveru: izaberite drugu udaljenu granu ili prestanite da pratite.',
+    remoteBranch: 'Udaljena grana',
+    filter: 'Filtriraj udaljene grane…',
+    none: 'Nijedna (ne prati više)',
+    current: 'trenutna',
+    empty: 'Nijedna udaljena grana ne odgovara.',
+  },
   rename: {
     title: 'Preimenuj granu',
     submit: 'Preimenuj',

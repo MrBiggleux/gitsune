@@ -34,6 +34,9 @@ pub struct HeadInfo {
     pub detached: bool,
     pub unborn: bool,
     pub upstream: Option<String>,
+    /// La branche suivie est configurée mais n'existe plus (supprimée sur le serveur).
+    #[serde(default)]
+    pub upstream_gone: bool,
     pub ahead: usize,
     pub behind: usize,
 }
@@ -77,6 +80,9 @@ pub struct RefInfo {
     pub target: String,
     pub is_head: bool,
     pub upstream: Option<String>,
+    /// Branche suivie configurée mais absente (supprimée sur le serveur, puis élaguée).
+    #[serde(default)]
+    pub upstream_gone: bool,
     pub ahead: usize,
     pub behind: usize,
     /// Date de la référence : tags annotés, date du tag ; sinon, date du commit visé.

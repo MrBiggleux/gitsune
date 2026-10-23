@@ -4,11 +4,13 @@ import {
   ExternalLink,
   GitBranchPlus,
   GitMerge,
+  Link2,
   ListFilter,
   Pencil,
   RefreshCw,
   Tag,
   Trash2,
+  Unlink,
   Upload,
 } from 'lucide-react';
 import { t } from '../../i18n';
@@ -92,6 +94,26 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
       icon: <Tag size={15} />,
       onClick: () => open({ kind: 'tag', path, target: ref.target }),
     },
+    ref.kind === 'local' && {
+      label: t('repo.refMenu.tracking'),
+      icon: <Link2 size={15} />,
+      onClick: () =>
+        open({ kind: 'tracking', path, branch: ref.shorthand, upstream: ref.upstream }),
+    },
+    ref.kind === 'local' &&
+      ref.upstreamGone &&
+      ref.upstream && {
+        label: t('repo.refMenu.untrackGone', { upstream: ref.upstream }),
+        icon: <Unlink size={15} />,
+        onClick: () =>
+          void attempt(t('dialogs.tracking.failed'), async () => {
+            await backend.setUpstream(path, ref.shorthand, null);
+            notify.success(t('dialogs.tracking.undone', { branch: ref.shorthand }), undefined, {
+              path,
+            });
+            await useRepos.getState().refresh(path);
+          }),
+      },
     ref.kind === 'local' && {
       label: t('repo.refMenu.rename'),
       icon: <Pencil size={15} />,

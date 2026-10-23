@@ -303,6 +303,12 @@ function upstreamOf(repo: DemoRepo, branch: string | null) {
   return upstream && repo.remoteBranches.has(upstream) ? upstream : null;
 }
 
+/** Branche suivie configurée (même supprimée sur le serveur), comme le moteur l'affiche. */
+function trackedOf(repo: DemoRepo, branch: string | null) {
+  const configured = (branch && repo.upstreams.get(branch)) || null;
+  return { configured, gone: !!configured && !repo.remoteBranches.has(configured) };
+}
+
 function remotesInfo(repo: DemoRepo): RemoteInfo[] {
   return repo.remotes.map((r) => ({
     name: r.name,
@@ -329,7 +335,8 @@ function info(repo: DemoRepo): RepoInfo {
       commit,
       detached: !repo.head.branch,
       unborn: !!repo.head.branch && !commit,
-      upstream,
+      upstream: trackedOf(repo, repo.head.branch).configured,
+      upstreamGone: trackedOf(repo, repo.head.branch).gone,
       ahead,
       behind,
     },
@@ -840,13 +847,15 @@ export const demoBackend: Backend = {
     const refs: RefInfo[] = [];
     for (const [name, target] of repo.branches) {
       const upstream = upstreamOf(repo, name);
+      const tracked = trackedOf(repo, name);
       refs.push({
         name: `refs/heads/${name}`,
         shorthand: name,
         kind: 'local',
         target,
         isHead: repo.head.branch === name,
-        upstream,
+        upstream: tracked.configured,
+        upstreamGone: tracked.gone,
         time: repo.commits.get(target)?.committer.time ?? null,
         ...aheadBehind(repo, target, upstream && repo.remoteBranches.get(upstream)!),
       });

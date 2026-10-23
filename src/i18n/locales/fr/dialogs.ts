@@ -34,6 +34,21 @@ export const dialogs = {
     placeholder: 'feature/ma-branche',
     switch: 'Basculer sur la nouvelle branche',
   },
+  tracking: {
+    title: 'Branche suivie par « {branch} »',
+    submit: 'Suivre',
+    untrack: 'Ne plus suivre',
+    failed: 'Impossible de changer la branche suivie',
+    done: '« {branch} » suit maintenant {upstream}',
+    undone: '« {branch} » ne suit plus de branche distante',
+    goneHint:
+      '{upstream} a été supprimée sur le serveur : choisissez une autre branche distante, ou ne suivez plus rien.',
+    remoteBranch: 'Branche distante',
+    filter: 'Filtrer les branches distantes…',
+    none: 'Aucune (ne plus suivre)',
+    current: 'actuelle',
+    empty: 'Aucune branche distante ne correspond.',
+  },
   rename: {
     title: 'Renommer la branche',
     submit: 'Renommer',

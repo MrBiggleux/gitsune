@@ -17,6 +17,7 @@ import {
   Tag,
   Trash2,
   GitCommitVertical,
+  TriangleAlert,
 } from 'lucide-react';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
@@ -531,13 +532,23 @@ function RefItem({
       type="button"
       className={`side-item${ref.isHead ? ' head' : ''}${selected ? ' selected' : ''}`}
       style={{ paddingLeft: 26 + depth * 14 }}
-      title={`${ref.shorthand}${ref.upstream ? ` → ${ref.upstream}` : ''}\n${t('repo.sidebar.doubleClickCheckout')}`}
+      title={`${ref.shorthand}${ref.upstream ? ` → ${ref.upstream}` : ''}${ref.upstreamGone ? ` (${t('repo.sidebar.upstreamGoneShort')})` : ''}\n${t('repo.sidebar.doubleClickCheckout')}`}
       onClick={() => onSelect(ref.target)}
       onDoubleClick={() => void git.checkoutRef(path, ref)}
       onContextMenu={(e) => openMenu(e, refMenu(path, ref))}
     >
       <span className="side-icon">{icon}</span>
       <span className="side-label">{label}</span>
+      {/* Branche suivie supprimée sur le serveur : avertissement bien visible. */}
+      {ref.upstreamGone && (
+        <span
+          className="side-gone"
+          title={t('repo.sidebar.upstreamGone', { upstream: ref.upstream ?? '' })}
+          aria-label={t('repo.sidebar.upstreamGone', { upstream: ref.upstream ?? '' })}
+        >
+          <TriangleAlert size={13} strokeWidth={2.4} />
+        </span>
+      )}
       {ref.ahead > 0 && (
         <span className="side-track" title={t('repo.sidebar.toPush', { count: ref.ahead })}>
           <ArrowUp size={11} />

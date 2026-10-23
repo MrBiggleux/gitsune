@@ -68,7 +68,19 @@ export const repo: Messages['repo'] = {
     continue: 'Continue',
     abort: 'Abort',
   },
+  upstreamGone: {
+    title: 'Praćena grana {upstream} je obrisana na serveru',
+    hint: 'Njen pull request je verovatno spojen: „{branch}” više nije povezana.',
+    switchMain: 'Pređi na {branch} i ažuriraj je',
+    otherMains: 'Ostale glavne grane',
+    switchTo: 'Pređi na granu',
+    switch: 'Promeni granu',
+    track: 'Prati drugu granu…',
+    ignore: 'Zanemari',
+  },
   sidebar: {
+    upstreamGone: 'Praćena grana {upstream} je obrisana na serveru: ova grana više nije povezana',
+    upstreamGoneShort: 'praćena grana obrisana',
     currentChanges: 'Trenutne izmene',
     filter: 'Filtriraj grane i tagove',
     localBranches: 'Lokalne grane',
@@ -102,6 +114,8 @@ export const repo: Messages['repo'] = {
     },
   },
   refMenu: {
+    tracking: 'Praćena grana…',
+    untrackGone: 'Ne prati više {upstream} (obrisana)',
     tag: 'Tag {name}',
     checkout: 'Checkout',
     checkoutDetached: 'Checkout (odvojen HEAD)',

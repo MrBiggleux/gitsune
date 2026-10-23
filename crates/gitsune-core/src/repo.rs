@@ -112,6 +112,7 @@ pub fn head_info(repo: &Repository) -> Result<HeadInfo> {
         detached,
         unborn: false,
         upstream: None,
+        upstream_gone: false,
         ahead: 0,
         behind: 0,
     };
@@ -121,10 +122,11 @@ pub fn head_info(repo: &Repository) -> Result<HeadInfo> {
             if head.is_branch() {
                 info.branch = head.shorthand().ok().map(str::to_string);
                 if let Ok(name) = head.name() {
-                    if let Some((upstream, ahead, behind)) = upstream_of(repo, name) {
-                        info.upstream = Some(upstream);
-                        info.ahead = ahead;
-                        info.behind = behind;
+                    if let Some(state) = Upstreams::new(repo).state(name) {
+                        info.upstream = Some(state.name);
+                        info.upstream_gone = state.gone;
+                        info.ahead = state.ahead;
+                        info.behind = state.behind;
                     }
                 }
             }
@@ -146,6 +148,14 @@ pub fn head_info(repo: &Repository) -> Result<HeadInfo> {
 /// Branche suivie d'une branche locale (`refs/heads/x`) et écart (en avance, en retard).
 pub fn upstream_of(repo: &Repository, refname: &str) -> Option<(String, usize, usize)> {
     Upstreams::new(repo).of(refname)
+}
+
+/// État de la branche suivie d'une branche locale.
+pub struct UpstreamState {
+    pub name: String,
+    pub ahead: usize,
+    pub behind: usize,
+    pub gone: bool,
 }
 
 /// Branches suivies de plusieurs branches locales, lues dans un seul instantané de la
@@ -193,20 +203,35 @@ impl<'r> Upstreams<'r> {
     }
 
     pub fn of(&mut self, refname: &str) -> Option<(String, usize, usize)> {
+        self.state(refname).map(|s| (s.name, s.ahead, s.behind))
+    }
+
+    /// Branche suivie, écart et absence (configurée mais supprimée sur le serveur).
+    pub fn state(&mut self, refname: &str) -> Option<UpstreamState> {
         let upstream = self.name(refname)?;
         let local = self.repo.refname_to_id(refname).ok()?;
-        let short = upstream
+        let name = upstream
             .strip_prefix("refs/remotes/")
             .unwrap_or(&upstream)
             .to_string();
-        match self.repo.refname_to_id(&upstream) {
+        Some(match self.repo.refname_to_id(&upstream) {
             Ok(remote) => {
                 let (ahead, behind) = crate::history::ahead_behind(self.repo, local, remote);
-                Some((short, ahead, behind))
+                UpstreamState {
+                    name,
+                    ahead,
+                    behind,
+                    gone: false,
+                }
             }
             // Branche suivie configurée mais absente (supprimée sur le serveur).
-            Err(_) => Some((short, 0, 0)),
-        }
+            Err(_) => UpstreamState {
+                name,
+                ahead: 0,
+                behind: 0,
+                gone: true,
+            },
+        })
     }
 }
 
@@ -308,6 +333,7 @@ pub fn refs(path: &str) -> Result<Vec<RefInfo>> {
             target: target.to_string(),
             is_head: head_name.as_deref() == Some(name),
             upstream: None,
+            upstream_gone: false,
             ahead: 0,
             behind: 0,
             time: repo
@@ -316,10 +342,11 @@ pub fn refs(path: &str) -> Result<Vec<RefInfo>> {
                 .map(|c| c.committer().when().seconds()),
         };
         if kind == BranchType::Local {
-            if let Some((upstream, ahead, behind)) = upstreams.of(name) {
-                info.upstream = Some(upstream);
-                info.ahead = ahead;
-                info.behind = behind;
+            if let Some(state) = upstreams.state(name) {
+                info.upstream = Some(state.name);
+                info.upstream_gone = state.gone;
+                info.ahead = state.ahead;
+                info.behind = state.behind;
             }
         }
         out.push(info);
@@ -346,6 +373,7 @@ pub fn refs(path: &str) -> Result<Vec<RefInfo>> {
             target: commit.id().to_string(),
             is_head: false,
             upstream: None,
+            upstream_gone: false,
             ahead: 0,
             behind: 0,
             time: Some(tagged.unwrap_or_else(|| commit.committer().when().seconds())),
