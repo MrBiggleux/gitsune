@@ -18,7 +18,7 @@ export const identity: Messages['identity'] = {
   groups: {
     access: 'Identitet i pristup',
     git: 'Git',
-    ai: 'VI',
+    ai: 'AI',
   },
   sections: {
     identity: 'Identitet',
