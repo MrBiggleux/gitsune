@@ -100,6 +100,8 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
   const unstagedHeight = useLayout((s) => s.sizes.wipUnstaged);
   const [unstagedRef, unstagedShown] = useHeight<HTMLDivElement>();
   const [stagedRef, stagedShown] = useHeight<HTMLDivElement>();
+  const messageHeight = useLayout((s) => s.sizes.wipMessage);
+  const [messageRef, messageShown] = useHeight<HTMLDivElement>();
 
   if (!status || !info) return null;
 
@@ -422,6 +424,19 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
         </div>
       </div>
 
+      <Splitter
+        panel="wipMessage"
+        edge="start"
+        orientation="horizontal"
+        current={messageShown || undefined}
+        // La description prend sur « Staged », jusqu'à sa hauteur minimale (comme le séparateur
+        // du dessus) : le glissement suit la souris ; plus de place en remontant celui-ci.
+        max={
+          messageShown && stagedShown
+            ? messageShown + Math.max(0, stagedShown - PANELS.wipUnstaged.min)
+            : undefined
+        }
+      />
       <div
         className="commit-box"
         onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && void commit(false)}
@@ -467,15 +482,18 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
             onChange={setSummary}
           />
         )}
-        <SpellField
-          multiline
-          className="textarea"
-          rows={3}
-          placeholder={template?.hint || t('repo.wip.description')}
-          value={body}
-          onChange={setBody}
-          languages={ownLanguages}
-        />
+        {/* Hauteur réglée par le séparateur au-dessus de la zone, pas par le champ. */}
+        <div className="commit-description" ref={messageRef} style={{ flexBasis: messageHeight }}>
+          <SpellField
+            multiline
+            className="textarea"
+            rows={1}
+            placeholder={template?.hint || t('repo.wip.description')}
+            value={body}
+            onChange={setBody}
+            languages={ownLanguages}
+          />
+        </div>
         <div className="commit-actions">
           <label className="check" title={t('repo.wip.amendTitle')}>
             <input

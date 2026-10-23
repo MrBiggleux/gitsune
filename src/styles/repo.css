@@ -1075,13 +1075,14 @@
   flex: 1;
   border-bottom: 1px solid var(--border);
 }
-/* Unstaged : hauteur choisie (flex-basis), réduite si la place manque ; Staged : le reste. */
+/* Unstaged : hauteur choisie (flex-basis), réduite si la place manque ; Staged : le reste.
+   Facteur de réduction 100 : les listes cèdent la place avant la zone de commit. */
 .wip-section.unstaged {
-  flex: 0 1 auto;
+  flex: 0 100 auto;
   min-height: 80px;
 }
 .wip-section.staged {
-  flex: 1 1 80px;
+  flex: 1 100 80px;
   min-height: 80px;
 }
 .wip-section.conflicts {
@@ -1122,8 +1123,29 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  flex: none;
+  /* Place qui manque : les listes cèdent d'abord (facteur de réduction 100), puis la
+     description seule (seul enfant réductible), jusqu'à sa hauteur minimale. */
+  flex: 0 1 auto;
+  min-height: 0;
   background: var(--bg-elev);
+}
+.commit-box > * {
+  flex: none;
+}
+/* Description : hauteur choisie au séparateur (flex-basis), le champ remplit la zone. */
+.commit-box > .commit-description {
+  display: flex;
+  flex: 0 1 auto;
+  min-height: 40px;
+}
+.commit-description .spell-field {
+  flex: 1;
+  display: flex;
+}
+.commit-description .textarea {
+  flex: 1;
+  height: auto;
+  resize: none;
 }
 .commit-summary-field {
   position: relative;

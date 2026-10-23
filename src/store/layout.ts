@@ -8,6 +8,8 @@ export const PANELS = {
   details: { initial: 380, min: 240, max: 10_000 },
   // Modifications en cours : hauteur de la liste « Unstaged » (le reste pour « Staged »).
   wipUnstaged: { initial: 300, min: 80, max: 10_000 },
+  // Zone de commit : hauteur de la description (séparateur au-dessus de la zone).
+  wipMessage: { initial: 76, min: 40, max: 10_000 },
   conflictFiles: { initial: 230, min: 150, max: 480 },
   resolverResult: { initial: 260, min: 120, max: 900 },
 } as const;
