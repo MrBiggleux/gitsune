@@ -339,7 +339,30 @@ pub fn update_remote(
             bail!(RemoteExists, new_name);
         }
         // Renomme aussi les branches de suivi et la configuration des branches locales.
-        repo.remote_rename(name, new_name)?;
+        // libgit2 recopie la section du remote sans échapper les « \\ » : une URL qui est
+        // un chemin Windows rendrait la configuration illisible. Les URL sont retirées le
+        // temps du renommage, puis réécrites (bien échappées) juste après.
+        let remote = repo.find_remote(name)?;
+        let (old_url, old_push) = (
+            remote.url().ok().map(str::to_string),
+            remote.pushurl().ok().flatten().map(str::to_string),
+        );
+        drop(remote);
+        let mut config = repo.config()?;
+        repo.remote_set_url(name, "gitsune-renommage")?;
+        if old_push.is_some() {
+            config.remove_multivar(&format!("remote.{name}.pushurl"), ".*")?;
+        }
+        if let Err(e) = repo.remote_rename(name, new_name) {
+            // Échec : le remote garde son nom et ses URL.
+            if let Some(url) = &old_url {
+                let _ = repo.remote_set_url(name, url);
+            }
+            if let Some(push) = &old_push {
+                let _ = repo.remote_set_pushurl(name, Some(push));
+            }
+            return Err(e.into());
+        }
     }
     repo.remote_set_url(new_name, url.trim())?;
     let push = push_url.map(str::trim).filter(|u| !u.is_empty());

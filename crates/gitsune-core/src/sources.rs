@@ -1700,6 +1700,7 @@ mod tests {
 
     impl Origin {
         fn new() -> Self {
+            crate::isolate_test_config();
             let dir = tempfile::tempdir().unwrap();
             let repo = Repository::init(dir.path()).unwrap();
             Self { dir, repo }

@@ -14,6 +14,7 @@ struct Repo {
 
 impl Repo {
     fn new() -> Self {
+        crate::isolate_test_config();
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("depot");
         repo::init(path.to_str().unwrap()).unwrap();
@@ -3076,4 +3077,25 @@ fn lfs_indexation_par_pointeur_et_etat() {
     std::fs::write(r.path.join("assets/logo.psd"), blob_of("assets/logo.psd")).unwrap();
     let status = lfs::lfs_status(r.p(), &runtime).unwrap();
     assert_eq!(status.missing_samples, ["assets/logo.psd"]);
+}
+
+/// Renommage d'un remote dont l'URL est un chemin Windows (avec « \\ ») : libgit2 recopie
+/// la section sans échapper les antislashs ; la configuration doit rester lisible.
+#[test]
+fn renommage_d_un_remote_chemin_windows() {
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    let url = r"C:\Users\RUNNER~1\AppData\serveur.git";
+    let push = r"D:\Partage\depot.git";
+    remote::add_remote(a.p(), "origin", url).unwrap();
+    remote::update_remote(a.p(), "origin", "perso", url, Some(push)).unwrap();
+    remote::update_remote(a.p(), "perso", "equipe", url, Some(push)).unwrap();
+    let info = a.info();
+    let remote = info.remotes.iter().find(|r| r.name == "equipe").unwrap();
+    assert_eq!(remote.url, url);
+    assert_eq!(remote.push_url.as_deref(), Some(push));
+    assert!(!info
+        .remotes
+        .iter()
+        .any(|r| r.name == "origin" || r.name == "perso"));
 }
