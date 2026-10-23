@@ -4,6 +4,7 @@ export const common = {
   maximize: 'Agrandir',
   restoreSize: 'Taille normale',
   resizeHint: 'Glisser pour redimensionner · double-clic : taille par défaut',
+  openLink: 'Ouvrir {href}',
   close: 'Fermer',
   confirm: 'Confirmer',
   save: 'Enregistrer',

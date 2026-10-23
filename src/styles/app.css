@@ -1207,12 +1207,20 @@ body.resizing-y * {
   color: var(--text-faint);
 }
 
-/* Liens dans les textes (messages de commit, PR) : adresses et tickets. */
+/* Liens dans les textes (messages de commit, PR) : adresses et tickets. Bien visibles au
+   repos : couleur d'accent, léger fond et soulignement, pour qu'on devine qu'ils s'ouvrent. */
 .text-link {
   color: var(--accent-strong);
-  text-decoration: none;
-  border-radius: 3px;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  text-underline-offset: 3px;
+  padding: 0 2px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
   cursor: pointer;
+  transition:
+    background 0.12s,
+    text-decoration-color 0.12s;
 }
 button.text-link {
   padding: 0;
@@ -1220,9 +1228,11 @@ button.text-link {
   background: none;
   font: inherit;
 }
-.text-link:hover {
-  text-decoration: underline;
+.text-link:hover,
+.text-link:focus-visible {
+  text-decoration-color: currentColor;
   background: var(--accent-soft);
+  outline: none;
 }
 
 /* Fetch d'arrière-plan en cours sur un onglet. */

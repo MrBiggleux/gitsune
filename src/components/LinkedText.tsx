@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useT } from '../i18n';
 import { openLink } from '../lib/openLink';
 import { hostedRules, linkify, trackerRules, type LinkRule } from '../lib/links';
 import { useRepos } from '../store/repos';
@@ -35,6 +36,7 @@ export function LinkedText({
   /** Ouverture d'un lien (par défaut : navigateur). */
   onOpen?: (href: string) => void;
 }) {
+  const t = useT();
   const segments = useMemo(() => linkify(text, rules), [text, rules]);
   return (
     <>
@@ -44,7 +46,7 @@ export function LinkedText({
             key={i}
             className="text-link"
             href={segment.href}
-            title={segment.href}
+            title={t('common.openLink', { href: segment.href })}
             onClick={(e) => {
               e.preventDefault();
               // Dans une ligne du graphe : pas de sélection du commit ni de checkout.

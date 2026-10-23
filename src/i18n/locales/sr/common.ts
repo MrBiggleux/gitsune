@@ -5,6 +5,7 @@ export const common: Messages['common'] = {
   maximize: 'Uvećaj',
   restoreSize: 'Normalna veličina',
   resizeHint: 'Prevucite za promenu veličine · dvoklik: podrazumevana veličina',
+  openLink: 'Otvori {href}',
   close: 'Zatvori',
   confirm: 'Potvrdi',
   save: 'Sačuvaj',

@@ -3324,19 +3324,16 @@ body.dragging-card * {
   font-size: 13px;
 }
 
-/* Références cliquables dans le message d'une ligne du graphe : discrètes au repos
-   (soulignement pointillé), marquées au survol. */
+/* Références cliquables dans le message d'une ligne du graphe : petite pastille d'accent
+   (sans soulignement, la ligne est étroite), soulignée au survol. */
 .commit-summary .text-link {
-  color: inherit;
-  text-decoration: underline dotted color-mix(in srgb, var(--text-faint) 70%, transparent);
-  text-underline-offset: 3px;
+  padding: 0 2px;
+  font-weight: 550;
+  text-decoration: none;
 }
 .commit-summary .text-link:hover,
 .commit-summary .text-link:focus-visible {
-  color: var(--accent-strong);
   text-decoration: underline;
-  background: var(--accent-soft);
-  outline: none;
 }
 /* Référence d'un autre outil (règle personnalisée : Jira, Linear…). */
 .issue-chip.rule-ref {

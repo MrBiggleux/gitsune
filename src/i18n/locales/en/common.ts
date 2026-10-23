@@ -5,6 +5,7 @@ export const common: Messages['common'] = {
   maximize: 'Maximize',
   restoreSize: 'Restore size',
   resizeHint: 'Drag to resize · double-click: default size',
+  openLink: 'Open {href}',
   close: 'Close',
   confirm: 'Confirm',
   save: 'Save',
