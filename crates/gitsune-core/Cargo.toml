@@ -1,6 +1,6 @@
 [package]
 name = "gitsune-core"
-version = "0.2.0"
+version.workspace = true
 description = "Moteur Git de Gitsune (libgit2 embarqué), sans Tauri"
 edition.workspace = true
 license.workspace = true

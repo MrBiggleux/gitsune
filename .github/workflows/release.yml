@@ -1,18 +1,47 @@
-# Installateurs Windows, macOS et Linux : à chaque tag `v*` (release GitHub en brouillon),
-# ou à la demande (artefacts du workflow seulement). Le Git portable (pour Git LFS) est
+# Publication des versions :
+# 1. release-please lit les commits de `main` (Conventional Commits, titres des PR fusionnées
+#    en squash) et tient à jour une PR « chore(main): release x.y.z » (CHANGELOG + numéros de
+#    version de package.json et Cargo) ;
+# 2. quand cette PR est fusionnée, il crée le tag et la release GitHub ;
+# 3. les installateurs Windows, macOS et Linux sont alors construits et attachés à la release.
+# Un tag `v*` poussé à la main (première version, rattrapage) construit et publie de même ;
+# une exécution manuelle ne produit que des artefacts. Le Git portable (pour Git LFS) est
 # téléchargé par `npm run git:bundle` et embarqué dans les ressources.
+# Le CHANGELOG.md est aussi lu par l'application : notes de version de l'aide, affichées
+# après une mise à jour.
 name: Release
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
 permissions:
   contents: write
+  pull-requests: write
+  issues: write
 
 jobs:
+  release-please:
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
   build:
+    needs: release-please
+    # `always()` : le job release-please est sauté pour un tag ou une exécution manuelle.
+    if: >-
+      always() && (needs.release-please.outputs.release_created == 'true' ||
+      github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
     name: Installateur ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -61,14 +90,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITSUNE_GIT_ARCH: ${{ contains(matrix.args, 'x86_64') && 'x64' || '' }}
 
-      - uses: tauri-apps/tauri-action@v0
+      - name: Construire et publier
+        if: github.event_name == 'push'
+        uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          releaseName: ${{ github.ref_type == 'tag' && format('Gitsune {0}', github.ref_name) || '' }}
-          releaseDraft: true
+          tagName: ${{ needs.release-please.outputs.tag_name || github.ref_name }}
+          releaseName: Gitsune ${{ needs.release-please.outputs.tag_name || github.ref_name }}
+          releaseDraft: false
           args: ${{ matrix.args }}
+
+      - name: Construire seulement
+        if: github.event_name == 'workflow_dispatch'
+        run: npx tauri build ${{ matrix.args }}
 
       - name: Artefacts (exécution manuelle)
         if: github.event_name == 'workflow_dispatch'
