@@ -236,7 +236,14 @@ export const dialogs: Messages['dialogs'] = {
   },
   settings: {
     title: 'Settings',
+    groups: {
+      general: 'General',
+      accounts: 'Accounts',
+      git: 'Git',
+      app: 'Application',
+    },
     sections: {
+      ssh: 'SSH keys',
       accounts: 'Accounts',
       sources: 'Shared sources',
       hooks: 'Hooks',
@@ -410,6 +417,7 @@ export const dialogs: Messages['dialogs'] = {
     navigate: 'navigate',
     enter: 'Enter',
     validate: 'select',
+    sshKeys: 'SSH keys',
     refreshAccounts: 'Refresh all accounts’ info',
     sections: {
       actions: 'Actions',

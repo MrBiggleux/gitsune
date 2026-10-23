@@ -21,6 +21,7 @@ import {
   FolderOpen,
   FolderTree,
   UserRound,
+  KeyRound,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
@@ -56,32 +57,58 @@ import { GlobalIdentitySettings } from './IdentityForm';
 
 type Section =
   | 'appearance'
+  | 'spelling'
   | 'accounts'
+  | 'ssh'
   | 'git'
   | 'hooks'
   | 'sources'
   | 'links'
-  | 'spelling'
   | 'stats'
   | 'about';
 
-const SECTIONS: { id: Section; icon: ReactNode }[] = [
-  { id: 'appearance', icon: <Palette size={16} /> },
-  { id: 'accounts', icon: <UserRound size={16} /> },
-  { id: 'git', icon: <GitBranch size={16} /> },
-  { id: 'hooks', icon: <Webhook size={16} /> },
-  { id: 'sources', icon: <FolderTree size={16} /> },
-  { id: 'links', icon: <Link2 size={16} /> },
-  { id: 'spelling', icon: <SpellCheck size={16} /> },
-  { id: 'stats', icon: <BarChart3 size={16} /> },
-  { id: 'about', icon: <Info size={16} /> },
+/** Sections des Réglages, par groupes (séparés dans la navigation). */
+const GROUPS: { id: string; sections: { id: Section; icon: ReactNode }[] }[] = [
+  {
+    id: 'general',
+    sections: [
+      { id: 'appearance', icon: <Palette size={16} /> },
+      { id: 'spelling', icon: <SpellCheck size={16} /> },
+    ],
+  },
+  {
+    id: 'accounts',
+    sections: [
+      { id: 'accounts', icon: <UserRound size={16} /> },
+      { id: 'ssh', icon: <KeyRound size={16} /> },
+    ],
+  },
+  {
+    id: 'git',
+    sections: [
+      { id: 'git', icon: <GitBranch size={16} /> },
+      { id: 'hooks', icon: <Webhook size={16} /> },
+      { id: 'sources', icon: <FolderTree size={16} /> },
+      { id: 'links', icon: <Link2 size={16} /> },
+    ],
+  },
+  {
+    id: 'app',
+    sections: [
+      { id: 'stats', icon: <BarChart3 size={16} /> },
+      { id: 'about', icon: <Info size={16} /> },
+    ],
+  },
 ];
+const SECTIONS = GROUPS.flatMap((g) => g.sections);
 
 export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'>) {
   const t = useT();
-  const [section, setSection] = useState<Section>(() =>
-    SECTIONS.some((s) => s.id === dialog.section) ? (dialog.section as Section) : 'appearance',
-  );
+  const [section, setSection] = useState<Section>(() => {
+    // « Comptes » ouvert sur l'onglet SSH (anciens liens) : la section Clés SSH.
+    const wanted = dialog.section === 'accounts' && dialog.tab === 'ssh' ? 'ssh' : dialog.section;
+    return SECTIONS.some((s) => s.id === wanted) ? (wanted as Section) : 'appearance';
+  });
   return (
     <Modal
       open={open}
@@ -94,20 +121,28 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
     >
       <div className="settings-layout">
         <nav className="settings-nav">
-          {SECTIONS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className={`settings-nav-item${section === s.id ? ' active' : ''}`}
-              onClick={() => setSection(s.id)}
-            >
-              {/* Astuce React : `layoutId` fait glisser le même élément d'un bouton à l'autre. */}
-              {section === s.id && (
-                <motion.span layoutId="settings-nav-pill" className="settings-nav-pill" />
-              )}
-              <span className="settings-nav-icon">{s.icon}</span>
-              <span>{t(`dialogs.settings.sections.${s.id}`)}</span>
-            </button>
+          {GROUPS.map((group, gi) => (
+            <div key={group.id} className="settings-nav-group" role="group">
+              {gi > 0 && <span className="settings-nav-separator" aria-hidden />}
+              <span className="settings-nav-title">
+                {t(`dialogs.settings.groups.${group.id}` as MessageKey)}
+              </span>
+              {group.sections.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`settings-nav-item${section === s.id ? ' active' : ''}`}
+                  onClick={() => setSection(s.id)}
+                >
+                  {/* Astuce React : `layoutId` fait glisser le même élément d'un bouton à l'autre. */}
+                  {section === s.id && (
+                    <motion.span layoutId="settings-nav-pill" className="settings-nav-pill" />
+                  )}
+                  <span className="settings-nav-icon">{s.icon}</span>
+                  <span>{t(`dialogs.settings.sections.${s.id}`)}</span>
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="settings-content">
@@ -121,8 +156,9 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
             >
               {section === 'appearance' && <Appearance />}
               {section === 'accounts' && (
-                <AccountsSettings accountId={dialog.accountId} initialTab={dialog.tab} />
+                <AccountsSettings accountId={dialog.accountId} view="accounts" />
               )}
+              {section === 'ssh' && <AccountsSettings view="ssh" />}
               {section === 'git' && <GitSettings />}
               {section === 'hooks' && <GlobalHooksSettings />}
               {section === 'sources' && <SourcesSettings />}

@@ -238,7 +238,14 @@ export const dialogs = {
   },
   settings: {
     title: 'Réglages',
+    groups: {
+      general: 'Général',
+      accounts: 'Comptes',
+      git: 'Git',
+      app: 'Application',
+    },
     sections: {
+      ssh: 'Clés SSH',
       accounts: 'Comptes',
       sources: 'Sources partagées',
       hooks: 'Hooks',
@@ -415,6 +422,7 @@ export const dialogs = {
     navigate: 'naviguer',
     enter: 'Entrée',
     validate: 'valider',
+    sshKeys: 'Clés SSH',
     refreshAccounts: 'Actualiser les infos de tous les comptes',
     sections: {
       actions: 'Actions',

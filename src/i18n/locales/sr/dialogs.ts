@@ -239,7 +239,14 @@ export const dialogs: Messages['dialogs'] = {
   },
   settings: {
     title: 'Podešavanja',
+    groups: {
+      general: 'Opšte',
+      accounts: 'Nalozi',
+      git: 'Git',
+      app: 'Aplikacija',
+    },
     sections: {
+      ssh: 'SSH ključevi',
       accounts: 'Nalozi',
       sources: 'Deljeni izvori',
       hooks: 'Hookovi',
@@ -413,6 +420,7 @@ export const dialogs: Messages['dialogs'] = {
     navigate: 'kretanje',
     enter: 'Enter',
     validate: 'potvrdi',
+    sshKeys: 'SSH ključevi',
     refreshAccounts: 'Osveži podatke svih naloga',
     sections: {
       actions: 'Akcije',

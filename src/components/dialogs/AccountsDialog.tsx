@@ -31,7 +31,7 @@ import { useIdentity } from '../../store/identity';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { openMenu, openMenuBelow } from '../Menu';
-import { Avatar, Empty, Field, Segmented, Setting, Spinner, Switch } from '../ui';
+import { Avatar, Empty, Field, Setting, Spinner, Switch } from '../ui';
 import { AccountAvatar, ProviderMark } from './common';
 
 export type AccountsTab = 'accounts' | 'ssh';
@@ -43,13 +43,13 @@ type Tab = AccountsTab;
  */
 export function AccountsSettings({
   accountId,
-  initialTab,
+  view: tab,
 }: {
   accountId?: string;
-  initialTab?: Tab;
+  /** Section affichée : comptes, ou clés SSH (deux sections voisines des Réglages). */
+  view: Tab;
 }) {
   const t = useT();
-  const [tab, setTab] = useState<Tab>(initialTab ?? 'accounts');
   const [refreshing, setRefreshing] = useState(false);
   const [keys, setKeys] = useState<SshKey[] | null>(null);
 
@@ -81,14 +81,6 @@ export function AccountsSettings({
   return (
     <div className="accounts-settings">
       <div className="accounts-top">
-        <Segmented<Tab>
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'accounts', label: t('dialogs.accounts.tabAccounts') },
-            { value: 'ssh', label: t('dialogs.accounts.tabSsh') },
-          ]}
-        />
         <span className="secure-note">
           <ShieldCheck size={14} />
           {t('dialogs.accounts.secure')}

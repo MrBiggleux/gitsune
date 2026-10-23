@@ -31,6 +31,7 @@ import {
   PanelLeft,
   PanelRight,
   Bot,
+  KeyRound,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeKind } from '../hooks/useTheme';
@@ -448,6 +449,12 @@ function useCommands(close: () => void): Command[] {
       label: label('dialogs.palette.accounts'),
       icon: <UserRound size={15} />,
       run: act(() => ui.open({ kind: 'accounts' })),
+    });
+    add({
+      id: 'ssh-keys',
+      label: label('dialogs.palette.sshKeys'),
+      icon: <KeyRound size={15} />,
+      run: act(() => ui.open({ kind: 'settings', section: 'ssh' })),
     });
     if (accounts.length)
       add({
