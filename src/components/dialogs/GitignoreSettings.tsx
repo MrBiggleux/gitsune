@@ -52,11 +52,14 @@ export function GitignoreSettings({ path }: { path: string }) {
 
   const save = async () => {
     setSaving(true);
-    const ok = await attempt(t('gitignore.failed', { file: FILE[target] }), () =>
-      backend.writeIgnore(path, target, draft),
-    );
+    // `attempt` renvoie `undefined` en cas d'échec : l'action renvoie donc `true` au succès
+    // (une action sans résultat renverrait aussi `undefined`).
+    const ok = await attempt(t('gitignore.failed', { file: FILE[target] }), async () => {
+      await backend.writeIgnore(path, target, draft);
+      return true;
+    });
     setSaving(false);
-    if (ok === undefined) return;
+    if (!ok) return;
     setFiles((f) => ({ ...f, [target]: { saved: draft, draft } }));
     notify.success(t('gitignore.settings.saved', { file: FILE[target] }));
     await useRepos.getState().refresh(path);
