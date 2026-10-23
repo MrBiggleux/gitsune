@@ -87,6 +87,13 @@ export const errors: Messages['errors'] = {
     'Nema objavljene verzije u „{subject}”: potreban je tag vX.Y.Z (ili izaberite kontinuirani kanal).',
   sourceUnavailable:
     'Folder izvora nije dostupan: {subject}. I dalje se koristi poslednja lokalna kopija.',
+  foreignPath: '„{subject}” već postoji i nije ga napravio Gitsune: ne dira se.',
+  locallyModified:
+    '„{subject}” je izmenjen od postavljanja: prvo izaberite verziju koju zadržavate.',
+  managedBlock:
+    'Neispravne oznake upravljanog bloka u „{subject}” (<!-- gitsune:begin … --> bez kraja…): ispravite ih ručno.',
+  hooksPathInUse:
+    'core.hooksPath već pokazuje na „{subject}”: uklonite to podešavanje (Podešavanja repozitorijuma › Hookovi) ili postavite hookove u deljenom režimu.',
   locked: 'Repozitorijum je zaključao drugi program (.lock fajl).',
   alreadyExists: 'Već postoji.',
   notFound: 'Nije pronađeno.',

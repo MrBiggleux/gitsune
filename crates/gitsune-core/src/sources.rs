@@ -194,8 +194,24 @@ pub struct SourceContent {
     pub pack: Option<PackInfo>,
     pub hooks: Vec<String>,
     pub skills: Vec<SourceSkill>,
-    /// Fichiers de `instructions/` (pris en charge plus tard).
+    /// Fichiers de `instructions/`.
     pub instructions: usize,
+    /// Fragments d'instructions (`instructions/<nom>.md`), à déployer en blocs gérés.
+    #[serde(default)]
+    pub instruction_items: Vec<SourceInstruction>,
+}
+
+/// Fragment d'instructions d'une source (`instructions/<nom>.md`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceInstruction {
+    /// Nom du fichier sans `.md` (mêmes caractères permis qu'une skill).
+    pub name: String,
+    /// `name` (ou `title`) de l'en-tête, sinon le nom du fichier.
+    pub title: String,
+    pub description: Option<String>,
+    /// `applyTo` de l'en-tête (fichier d'instructions Copilot) ; `**` par défaut.
+    pub apply_to: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -376,11 +392,11 @@ impl SourcesStore {
         }
     }
 
-    fn lock_op(&self) -> Result<std::sync::MutexGuard<'_, ()>> {
+    pub(crate) fn lock_op(&self) -> Result<std::sync::MutexGuard<'_, ()>> {
         self.op.lock().map_err(|e| err!(Task).detail(e))
     }
 
-    fn config(&self) -> SourcesConfig {
+    pub(crate) fn config(&self) -> SourcesConfig {
         self.config.lock().map(|c| c.clone()).unwrap_or_default()
     }
 
@@ -412,12 +428,17 @@ impl SourcesStore {
         found.ok_or_else(|| err!(NotFound, id))
     }
 
-    fn source(&self, id: &str) -> Result<Source> {
+    pub(crate) fn source(&self, id: &str) -> Result<Source> {
         self.config()
             .sources
             .into_iter()
             .find(|s| s.id == id)
             .ok_or_else(|| err!(NotFound, id))
+    }
+
+    /// Copier plutôt que lier (tests, systèmes sans liens).
+    pub(crate) fn prefer_copy(&self) -> bool {
+        self.dirs.prefer_copy
     }
 
     /// Copie locale d'une source.
@@ -1319,11 +1340,31 @@ pub fn scan(dir: &Path) -> SourceContent {
         })
         .collect();
     skills.sort_by(|a, b| a.dir.cmp(&b.dir));
+    let mut instruction_items: Vec<SourceInstruction> = list(&dir.join("instructions"))
+        .into_iter()
+        .filter(|(_, path)| path.is_file())
+        .filter_map(|(file, path)| {
+            let name = file.strip_suffix(".md")?.to_string();
+            if !safe_skill_dir(&name) {
+                return None;
+            }
+            let text = fs::read_to_string(&path).ok()?;
+            let front = parse_frontmatter(&text);
+            Some(SourceInstruction {
+                title: front.name.unwrap_or_else(|| name.clone()),
+                description: front.description,
+                apply_to: front.apply_to,
+                name,
+            })
+        })
+        .collect();
+    instruction_items.sort_by(|a, b| a.name.cmp(&b.name));
     SourceContent {
         pack,
         hooks,
         skills,
         instructions: count_files(&dir.join("instructions"), 1000),
+        instruction_items,
     }
 }
 
@@ -1340,7 +1381,7 @@ pub fn safe_skill_dir(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
 
-fn list(dir: &Path) -> Vec<(String, PathBuf)> {
+pub(crate) fn list(dir: &Path) -> Vec<(String, PathBuf)> {
     fs::read_dir(dir)
         .map(|entries| {
             entries
@@ -1460,7 +1501,7 @@ fn copy_tree(from: &Path, to: &Path) -> Result<()> {
 
 /// Supprime un dossier s'il existe ; un lien (symbolique ou jonction) est retiré sans
 /// toucher à sa cible.
-fn remove_dir_all_safe(path: &Path) -> Result<()> {
+pub(crate) fn remove_dir_all_safe(path: &Path) -> Result<()> {
     match path.symlink_metadata() {
         Ok(meta) if meta.file_type().is_symlink() => remove_link(path),
         Ok(_) => Ok(fs::remove_dir_all(path)?),
@@ -1477,7 +1518,7 @@ fn remove_link(path: &Path) -> Result<()> {
 }
 
 /// Déploie une skill : lien symbolique (Unix), jonction (Windows), sinon copie.
-fn deploy(from: &Path, dest: &Path, prefer_copy: bool) -> Result<DeployMode> {
+pub(crate) fn deploy(from: &Path, dest: &Path, prefer_copy: bool) -> Result<DeployMode> {
     if let Some(parent) = dest.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -1558,7 +1599,7 @@ fn view_of(d: &Deployment, status: DeploymentStatus, detail: Option<String>) -> 
 
 /* ── Divers ───────────────────────────────────────────────────────────────── */
 
-fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
+pub(crate) fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }

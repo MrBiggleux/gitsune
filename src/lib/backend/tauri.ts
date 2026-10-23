@@ -141,6 +141,17 @@ export const tauriBackend: Backend = {
     call<never>('resolve_source_skill')({ id, skill, target, keep }),
   setSourcesCheckHours: (hours) => call<never>('set_sources_check_hours')({ hours }),
   globalSkills: () => call<never>('global_skills')({}),
+  repoSources: (path) => call<never>('repo_sources')({ path }),
+  deployToRepo: (path, input) => call<never>('deploy_to_repo')({ path, input }),
+  updateRepoDeployments: (path, keys, force) =>
+    call<never>('update_repo_deployments')({ path, keys, force }),
+  resolveRepoDeployment: (path, key, keep) =>
+    call<never>('resolve_repo_deployment')({ path, key, keep }),
+  ignoreRepoSourceVersion: (path, sourceId) =>
+    call<never>('ignore_repo_source_version')({ path, sourceId }),
+  removeRepoDeployment: (path, key) => call<never>('remove_repo_deployment')({ path, key }),
+  repoDeploymentConflict: (path, key) => call<never>('repo_deployment_conflict')({ path, key }),
+  refreshReposSources: (paths) => call<never>('refresh_repos_sources')({ paths }),
   setHookEnabled: (path, name, enabled) => call<void>('set_hook_enabled')({ path, name, enabled }),
   headMessage: (path) => call<string>('head_message')({ path }),
 

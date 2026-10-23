@@ -129,7 +129,8 @@
 
 `gitsune-core/src/sources.rs` (sans Tauri : l'application lui passe ses dossiers) gère des
 sources : un dépôt Git ou un dossier (chemins Windows et UNC compris) qui fournit `hooks/`,
-`skills/<nom>/SKILL.md`, plus tard `instructions/`, et un `gitsune-pack.json` facultatif.
+`skills/<nom>/SKILL.md`, `instructions/<nom>.md` (en-tête facultatif : `title`, `description`,
+`applyTo`) et un `gitsune-pack.json` facultatif.
 
 - **Copie locale** dans `<données de l'application>/sources/<id>` : un clone extrait sur la
   version visée (HEAD détachée) pour Git — canal « stable » : plus grand tag `vX.Y.Z` (sans
@@ -156,8 +157,49 @@ sources : un dépôt Git ou un dossier (chemins Windows et UNC compris) qui four
   sa cible).
 - **Configuration** : `sources.json` (dossier de configuration, aucun secret) ; le journal note
   ajouts, vérifications, mises à jour et déploiements, URL sans identifiants.
-- À venir (phase B) : copies par dépôt avec manifeste local, bandeau pour les fichiers
-  commités, blocs d'instructions gérés.
+
+### Éléments déployés dans un dépôt
+
+`gitsune-core/src/repo_sources.rs` déploie des éléments d'une source dans un dépôt, depuis la
+page « Assistants IA » de ses paramètres :
+
+- **Destinations** : skill dans `.claude/skills/<nom>` ou `.github/skills/<nom>` ; hooks ;
+  instructions en **bloc géré** dans `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md` ou
+  `.github/copilot-instructions.md`, ou en fichier Copilot entier
+  `.github/instructions/<source>-<nom>.instructions.md` (en-tête `applyTo`, `**` par défaut).
+- **Modes** : « local » (pour soi : lien, jonction ou copie, ajouté à `.git/info/exclude` ;
+  hooks : `core.hooksPath` vers la copie de la source, refusé si un autre réglage existe) ou
+  « partagé » (vrais fichiers, à commiter, jamais de lien ; hooks copiés dans `.githooks`).
+  Les blocs de `AGENTS.md`, `CLAUDE.md` et des instructions Copilot sont toujours partagés,
+  celui de `CLAUDE.local.md` toujours local. Noms vérifiés (`safe_skill_dir`), accès aux
+  fichiers par `safe_path` ; un chemin déjà présent et inconnu du manifeste n'est jamais
+  écrasé (`foreignPath`).
+- **Manifeste** `.git/gitsune/deployed.json` (jamais commité) : source, élément, destination,
+  mode, chemin, version déployée (et son libellé), empreinte FNV-1a de chaque fichier écrit —
+  pour un bloc, une seule entrée : sa clé et l'empreinte de son contenu —, version ignorée.
+- **Blocs gérés** :
+
+  ```text
+  <!-- gitsune:begin equipe/conventions@v1.4.0 -->
+  …contenu de instructions/conventions.md (sans son en-tête)…
+  <!-- gitsune:end equipe/conventions -->
+  ```
+
+  Ajouté en fin de fichier (après une ligne vide) ; une mise à jour ne remplace que le bloc,
+  fins de ligne (CRLF) conservées ; le retrait n'enlève que le bloc. Des balises mal formées
+  (début sans fin, fin inattendue) sont une erreur (`managedBlock`), jamais réparées. La même
+  lecture existe côté interface (`src/lib/managedBlocks.ts`) : badge « bloc géré » et alerte de
+  l'éditeur quand on modifie l'intérieur d'un bloc.
+
+- **Après une mise à jour de source** (`refresh_repos`, appelé par l'interface pour les onglets
+  et dépôts récents, 50 au plus, sous le verrou du magasin) : liens et hooks locaux suivent
+  seuls ; copies locales inchangées rafraîchies ; un élément modifié depuis son déploiement
+  (empreinte différente) n'est jamais écrasé et devient un **conflit** (« Garder le mien » note
+  le contenu actuel comme référence, « Prendre la nouvelle version » réécrit, « Voir le diff »).
+  Les fichiers partagés ne sont **jamais** modifiés sans accord : le bandeau du dépôt propose
+  « Voir », « Appliquer » (au besoin sur une nouvelle branche
+  `chore/gitsune-sources-<version>`), « Plus tard » (pour la session) et « Ignorer cette
+  version » (noté dans le manifeste) ; les fichiers écrits attendent ensuite un commit.
 
 ## Journal de l'application et centre de notifications
 

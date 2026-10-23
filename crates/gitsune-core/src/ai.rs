@@ -259,6 +259,8 @@ pub fn parse_frontmatter(text: &str) -> Frontmatter {
         }
         match key.as_str() {
             "name" => out.name = Some(value),
+            // Fragments d'instructions des sources partagées : `title` à défaut de `name`.
+            "title" if out.name.is_none() => out.name = Some(value),
             "description" => out.description = Some(value),
             "applyTo" | "globs" | "paths" => out.apply_to = Some(value),
             _ => {}

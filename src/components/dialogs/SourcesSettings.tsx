@@ -4,6 +4,7 @@ import {
   CircleAlert,
   CircleCheck,
   Download,
+  FolderGit2,
   FolderOpen,
   FolderTree,
   GitBranch,
@@ -34,6 +35,8 @@ import type {
 } from '../../lib/types';
 import { remoteTarget } from '../../store/accounts';
 import { useHooks } from '../../store/hooks';
+import { repoName } from '../../store/recent';
+import { refreshReposSources, repoSourcesActions, useRepoSources } from '../../store/repoSources';
 import { useSources } from '../../store/sources';
 import { attempt, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
@@ -58,6 +61,8 @@ export function SourcesSettings() {
 
   useEffect(() => {
     void useSources.getState().load();
+    // Dépôts qui utilisent les sources (« Utilisée dans »).
+    void refreshReposSources();
     void backend.globalHooksInfo().then(setGlobal, () => undefined);
   }, []);
 
@@ -445,6 +450,8 @@ function SourceCard({
                 onOptions={set}
               />
 
+              <UsedInPanel sourceId={source.id} />
+
               <div className="source-settings">
                 <h4>{t('sources.settings')}</h4>
                 {source.kind === 'git' && (
@@ -501,6 +508,52 @@ function SourceCard({
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/**
+ * Dépôts (ouverts ou récents) où des éléments de la source sont déployés, d'après le
+ * dernier passage sur les dépôts ; un clic ouvre leur page « Assistants IA ».
+ */
+function UsedInPanel({ sourceId }: { sourceId: string }) {
+  const t = useT();
+  const summaries = useRepoSources((s) => s.summaries);
+  const repos = Object.values(summaries).filter((s) => s.sources.includes(sourceId));
+  return (
+    <div className="source-block source-used">
+      <h4>
+        <FolderGit2 size={14} /> {t('sources.repo.usedIn')}
+      </h4>
+      {repos.length ? (
+        <ul className="source-used-list">
+          {repos.map((r) => (
+            <li key={r.path}>
+              <button
+                type="button"
+                className="link-btn ellipsis"
+                title={`${r.path}\n${t('sources.repo.openRepoAi', { name: repoName(r.path) })}`}
+                onClick={() => repoSourcesActions.show(r.path)}
+              >
+                {repoName(r.path)}
+              </button>
+              <span className="mono faint ellipsis">{r.path}</span>
+              {r.pending > 0 && (
+                <span className="badge source-used-pending">
+                  {t('sources.repo.usedInPending', { count: r.pending })}
+                </span>
+              )}
+              {r.conflicts > 0 && (
+                <span className="badge source-used-conflicts">
+                  {t('sources.repo.usedInConflicts', { count: r.conflicts })}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="faint">{t('sources.repo.usedInNone')}</p>
+      )}
     </div>
   );
 }

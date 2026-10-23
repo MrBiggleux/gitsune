@@ -891,6 +891,15 @@ export interface SourceContent {
   hooks: string[];
   skills: SourceSkill[];
   instructions: number;
+  /** Fragments d'instructions (`instructions/<nom>.md`), à déployer en blocs gérés. */
+  instructionItems: SourceInstruction[];
+}
+
+export interface SourceInstruction {
+  name: string;
+  title: string;
+  description: string | null;
+  applyTo: string | null;
 }
 
 export interface DeploymentView {
@@ -959,6 +968,105 @@ export interface GlobalSkill {
   name: string;
   source: string;
   targets: SkillTarget[];
+}
+
+/* Sources partagées déployées dans un dépôt (voir crates/gitsune-core/src/repo_sources.rs) */
+
+export type RepoItemKind = 'skill' | 'hooks' | 'instruction';
+/**
+ * Destination dans le dépôt : skills Claude / Copilot, hooks, bloc géré dans un fichier
+ * d'instructions, ou fichier d'instructions Copilot entier.
+ */
+export type RepoTarget =
+  | 'claude'
+  | 'copilot'
+  | 'hooks'
+  | 'agents-md'
+  | 'claude-md'
+  | 'claude-local-md'
+  | 'copilot-instructions'
+  | 'copilot-file';
+/** `local` : non commité (exclu de Git) ; `shared` : fichiers commités pour l'équipe. */
+export type RepoMode = 'local' | 'shared';
+
+export interface RepoDeploymentKey {
+  sourceId: string;
+  kind: RepoItemKind;
+  item: string;
+  target: RepoTarget;
+}
+
+export interface RepoDeployment extends RepoDeploymentKey {
+  sourceName: string;
+  mode: RepoMode;
+  /** Chemin dans le dépôt ; hooks locaux : valeur de `core.hooksPath`. */
+  path: string;
+  link: DeployMode | null;
+  version: string | null;
+  versionLabel: string | null;
+  /** Empreinte de chaque fichier écrit (bloc géré : une seule entrée, sa clé). */
+  files: Record<string, string>;
+  ignored: string | null;
+}
+
+export type RepoDeploymentStatus =
+  'up-to-date' | 'update-available' | 'modified' | 'missing' | 'orphan' | 'source-missing';
+
+export interface RepoDeploymentView extends RepoDeployment {
+  status: RepoDeploymentStatus;
+  /** Une version plus récente de la source existe (même si l'élément est modifié). */
+  update: boolean;
+  availableLabel: string | null;
+  /** La version disponible a été ignorée (« Ignorer cette version »). */
+  versionIgnored: boolean;
+  /** Fichiers modifiés dans le dépôt depuis le déploiement. */
+  modified: string[];
+  detail: string | null;
+}
+
+export interface RepoSourceItem {
+  kind: RepoItemKind;
+  item: string;
+  title: string;
+  description: string | null;
+}
+
+export interface RepoSourceOffer {
+  sourceId: string;
+  sourceName: string;
+  versionLabel: string | null;
+  items: RepoSourceItem[];
+}
+
+export interface RepoSourcesInfo {
+  deployments: RepoDeploymentView[];
+  offers: RepoSourceOffer[];
+}
+
+export interface RepoDeployInput extends RepoDeploymentKey {
+  mode: RepoMode;
+}
+
+export interface RepoUpdateReport {
+  applied: RepoDeploymentKey[];
+  conflicts: RepoDeploymentKey[];
+}
+
+/** Fichier en conflit : contenu actuel dans le dépôt et nouvelle version de la source. */
+export interface SourceConflictFile {
+  path: string;
+  local: string;
+  incoming: string;
+}
+
+export interface RepoSourcesSummary {
+  path: string;
+  sources: string[];
+  /** Mises à jour partagées à proposer (non ignorées). */
+  pending: number;
+  conflicts: number;
+  /** Copies locales rafraîchies d'office. */
+  refreshed: number;
 }
 
 export interface RepoIdentity {

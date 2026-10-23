@@ -9,6 +9,7 @@ use gitsune_core::ai;
 use gitsune_core::gitignore;
 use gitsune_core::hooks;
 use gitsune_core::ownership;
+use gitsune_core::repo_sources;
 use gitsune_core::sources::{
     self, NewSource, SkillTarget, SourceOptions, SourcesCheck, SourcesInfo,
 };
@@ -1618,4 +1619,91 @@ pub fn use_source_hooks(
 #[tauri::command]
 pub fn global_skills(state: State<'_, AppState>) -> Vec<sources::GlobalSkill> {
     state.sources.global_skills()
+}
+
+/* ── Sources partagées dans un dépôt (skills, hooks, blocs d'instructions) ── */
+
+/// Éléments de sources déployés dans le dépôt, et ce que les sources proposent.
+#[tauri::command]
+pub async fn repo_sources(
+    state: State<'_, AppState>,
+    path: String,
+) -> CmdResult<repo_sources::RepoSourcesInfo> {
+    let store = state.sources.clone();
+    blocking(move || store.repo_sources(&path)).await
+}
+
+#[tauri::command]
+pub async fn deploy_to_repo(
+    state: State<'_, AppState>,
+    path: String,
+    input: repo_sources::RepoDeployInput,
+) -> CmdResult<repo_sources::RepoSourcesInfo> {
+    let store = state.sources.clone();
+    blocking(move || store.deploy_to_repo(&path, &input)).await
+}
+
+/// Applique les mises à jour (`keys` absent : toutes) ; `force` réécrit même un élément
+/// modifié dans le dépôt (« Prendre la nouvelle version »).
+#[tauri::command]
+pub async fn update_repo_deployments(
+    state: State<'_, AppState>,
+    path: String,
+    keys: Option<Vec<repo_sources::RepoDeploymentKey>>,
+    force: bool,
+) -> CmdResult<repo_sources::RepoUpdateReport> {
+    let store = state.sources.clone();
+    blocking(move || store.update_repo(&path, keys.as_deref(), force)).await
+}
+
+#[tauri::command]
+pub async fn resolve_repo_deployment(
+    state: State<'_, AppState>,
+    path: String,
+    key: repo_sources::RepoDeploymentKey,
+    keep: bool,
+) -> CmdResult<repo_sources::RepoSourcesInfo> {
+    let store = state.sources.clone();
+    blocking(move || store.resolve_repo(&path, &key, keep)).await
+}
+
+#[tauri::command]
+pub async fn ignore_repo_source_version(
+    state: State<'_, AppState>,
+    path: String,
+    source_id: String,
+) -> CmdResult<repo_sources::RepoSourcesInfo> {
+    let store = state.sources.clone();
+    blocking(move || store.ignore_repo_version(&path, &source_id)).await
+}
+
+#[tauri::command]
+pub async fn remove_repo_deployment(
+    state: State<'_, AppState>,
+    path: String,
+    key: repo_sources::RepoDeploymentKey,
+) -> CmdResult<repo_sources::RepoSourcesInfo> {
+    let store = state.sources.clone();
+    blocking(move || store.remove_from_repo(&path, &key)).await
+}
+
+/// Fichiers d'un élément en conflit : contenu actuel et nouvelle version.
+#[tauri::command]
+pub async fn repo_deployment_conflict(
+    state: State<'_, AppState>,
+    path: String,
+    key: repo_sources::RepoDeploymentKey,
+) -> CmdResult<Vec<repo_sources::SourceConflictFile>> {
+    let store = state.sources.clone();
+    blocking(move || store.repo_conflict(&path, &key)).await
+}
+
+/// Après une mise à jour de source : copies locales rafraîchies, mises à jour à proposer.
+#[tauri::command]
+pub async fn refresh_repos_sources(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> CmdResult<Vec<repo_sources::RepoSourcesSummary>> {
+    let store = state.sources.clone();
+    blocking(move || Ok(store.refresh_repos(&paths))).await
 }

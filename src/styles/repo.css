@@ -2244,6 +2244,22 @@
 .op-banner.hooks-banner svg {
   color: var(--info);
 }
+
+/* Mises à jour d'une source partagée (éléments déployés dans le dépôt). */
+.op-banner.sources-banner {
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg-elev));
+  border-bottom-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+}
+.op-banner.sources-banner svg {
+  color: var(--accent);
+}
+.op-banner.sources-banner .btn-split svg {
+  color: inherit;
+}
+.op-banner.sources-banner .muted {
+  min-width: 0;
+  max-width: 340px;
+}
 .commit-actions .check {
   white-space: nowrap;
 }

@@ -189,3 +189,11 @@ export function demoDeleteRepoFile(path: string, rel: string): AiFileState | nul
   store.delete(key);
   return current?.state ?? null;
 }
+
+/** Pose un fichier avec son état Git, sans le compter comme modifié (données de départ). */
+export function demoSeedRepoFile(path: string, rel: string, content: string, state: AiFileState) {
+  storeOf(path).set(safeRel(rel), { content, state });
+}
+
+/** Le fichier existe-t-il (dans les fichiers simulés des assistants) ? */
+export const demoRepoFileExists = (path: string, rel: string) => storeOf(path).has(safeRel(rel));

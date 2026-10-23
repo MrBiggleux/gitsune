@@ -106,6 +106,14 @@ pub enum ErrorCode {
     NoRelease,
     /// Dossier source inaccessible (partage hors ligne, chemin supprimé) ; `subject` : le chemin.
     SourceUnavailable,
+    /// Chemin déjà présent dans le dépôt, que Gitsune n'a pas créé ; `subject` : le chemin.
+    ForeignPath,
+    /// Fichier modifié depuis son déploiement (conflit à résoudre) ; `subject` : le chemin.
+    LocallyModified,
+    /// Balises de bloc géré mal formées (début sans fin…) ; `subject` : le fichier.
+    ManagedBlock,
+    /// `core.hooksPath` du dépôt pointe déjà vers un autre dossier ; `subject` : sa valeur.
+    HooksPathInUse,
     /* Génériques */
     Locked,
     AlreadyExists,
@@ -299,6 +307,12 @@ impl fmt::Display for Error {
             ErrorCode::NotText => format!("« {s} » n'est pas un fichier texte"),
             ErrorCode::NoRelease => format!("aucune version (tag vX.Y.Z) dans « {s} »"),
             ErrorCode::SourceUnavailable => format!("dossier source inaccessible « {s} »"),
+            ErrorCode::ForeignPath => {
+                format!("« {s} » existe déjà et n'a pas été créé par Gitsune")
+            }
+            ErrorCode::LocallyModified => format!("« {s} » a été modifié depuis son déploiement"),
+            ErrorCode::ManagedBlock => format!("balises de bloc géré mal formées dans « {s} »"),
+            ErrorCode::HooksPathInUse => format!("core.hooksPath pointe déjà vers « {s} »"),
             ErrorCode::Locked => "dépôt verrouillé (fichier .lock)".into(),
             ErrorCode::AlreadyExists => "existe déjà".into(),
             ErrorCode::HookFailed => format!("le hook « {s} » a refusé l'opération"),

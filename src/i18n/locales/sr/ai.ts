@@ -94,6 +94,8 @@ export const ai: Messages['ai'] = {
     emptyPreview: 'Nema šta da se prikaže.',
     select: 'Izaberite fajl da ga pročitate ili izmenite, ili dodajte novi.',
     label: 'Sadržaj fajla {path}',
+    focusOn: 'Uvećaj uređivač',
+    focusOff: 'Smanji uređivač',
   },
   fields: {
     name: 'Naziv',

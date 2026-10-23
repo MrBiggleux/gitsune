@@ -69,6 +69,12 @@ import type {
   WorkingStatus,
   WorkspaceScan,
   LogLevel,
+  RepoDeployInput,
+  RepoDeploymentKey,
+  RepoSourcesInfo,
+  RepoSourcesSummary,
+  RepoUpdateReport,
+  SourceConflictFile,
 } from '../types';
 
 /**
@@ -176,6 +182,27 @@ export interface Backend {
   setSourcesCheckHours(hours: number): Promise<SourcesInfo>;
   /** Skills déployées dans les dossiers de l'utilisateur (tous les dépôts). */
   globalSkills(): Promise<GlobalSkill[]>;
+  /* Sources partagées dans un dépôt (skills, hooks, blocs d'instructions) */
+  repoSources(path: string): Promise<RepoSourcesInfo>;
+  deployToRepo(path: string, input: RepoDeployInput): Promise<RepoSourcesInfo>;
+  /** Applique les mises à jour (`keys` : `null` = toutes) ; `force` : même si modifié. */
+  updateRepoDeployments(
+    path: string,
+    keys: RepoDeploymentKey[] | null,
+    force: boolean,
+  ): Promise<RepoUpdateReport>;
+  /** Conflit : garder le contenu du dépôt (`keep`) ou prendre la nouvelle version. */
+  resolveRepoDeployment(
+    path: string,
+    key: RepoDeploymentKey,
+    keep: boolean,
+  ): Promise<RepoSourcesInfo>;
+  /** « Ignorer cette version » d'une source dans ce dépôt. */
+  ignoreRepoSourceVersion(path: string, sourceId: string): Promise<RepoSourcesInfo>;
+  removeRepoDeployment(path: string, key: RepoDeploymentKey): Promise<RepoSourcesInfo>;
+  repoDeploymentConflict(path: string, key: RepoDeploymentKey): Promise<SourceConflictFile[]>;
+  /** Après une mise à jour de source : copies locales rafraîchies, mises à jour à proposer. */
+  refreshReposSources(paths: string[]): Promise<RepoSourcesSummary[]>;
   /** Le dépôt utilise (ou non) les hooks globaux. */
   setUseGlobalHooks(path: string, enabled: boolean): Promise<void>;
   /** Message du dernier commit (pour « Modifier le dernier commit »). */

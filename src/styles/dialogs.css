@@ -2280,16 +2280,22 @@
   grid-column: 1 / -1;
   margin-top: 2px;
 }
+.badge.ai-managed svg {
+  flex: none;
+}
 .badge.ai-managed {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   height: 18px;
   padding: 0 6px;
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 550;
 }
-.ai-editor-head .ai-guards {
-  flex: 0 1 auto;
-  overflow: hidden;
+.ai-editor-guard {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
 }
 
 /* Sources partagées déployées dans le dépôt : liste, détail, déploiement. */
@@ -2363,7 +2369,9 @@
   gap: 2px !important;
 }
 .repo-dep-files .link-btn {
+  display: block;
   max-width: 100%;
+  text-align: left;
   font-size: 12px;
 }
 .repo-dep-files .link-btn:disabled {

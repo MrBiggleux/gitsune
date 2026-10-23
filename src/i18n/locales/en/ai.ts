@@ -95,6 +95,8 @@ export const ai: Messages['ai'] = {
     emptyPreview: 'Nothing to show.',
     select: 'Choose a file to read or edit it, or add one.',
     label: 'Content of {path}',
+    focusOn: 'Enlarge the editor',
+    focusOff: 'Shrink the editor',
   },
   fields: {
     name: 'Name',

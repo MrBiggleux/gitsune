@@ -51,7 +51,24 @@ import {
   moveDemoItem,
   updateDemoIssue,
 } from './demoIssues';
-import { demoAiFiles, demoDeleteRepoFile, demoReadRepoFile, demoWriteRepoFile } from './demoAi';
+import {
+  demoAiFiles,
+  demoDeleteRepoFile,
+  demoReadRepoFile,
+  demoSeedRepoFile,
+  demoWriteRepoFile,
+} from './demoAi';
+import {
+  demoDeployToRepo,
+  demoIgnoreRepoVersion,
+  demoRefreshRepos,
+  demoRemoveFromRepo,
+  demoRepoConflict,
+  demoRepoSources,
+  demoResolveRepo,
+  demoUpdateRepo,
+  type RepoEffects,
+} from './demoRepoSources';
 import {
   demoAddSource,
   demoCheckSources,
@@ -209,6 +226,36 @@ const progressListeners = new Set<(event: ProgressEvent) => void>();
 const changeListeners = new Set<(path: string) => void>();
 
 const normalize = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
+
+/**
+ * Écritures des sources partagées dans un dépôt simulé : les fichiers suivis ou nouveaux
+ * apparaissent dans les modifications ; les fichiers locaux (exclus de Git) non.
+ */
+function repoEffects(path: string): RepoEffects {
+  const repo = repoAt(path);
+  const key = normalize(path);
+  const touch = (file: string, status: FileChange['status'], lines: number) => {
+    repo.work = repo.work.filter((f) => f.path !== file);
+    repo.work.push(workFile(file, file, status, lines, status === 'deleted' ? lines : 1, false));
+  };
+  return {
+    write(rel, content) {
+      const state = demoWriteRepoFile(key, rel, content);
+      if (state !== 'ignored')
+        touch(rel, state === 'untracked' ? 'untracked' : 'modified', content.split('\n').length);
+      changed(repo);
+    },
+    writeLocal(rel, content) {
+      demoSeedRepoFile(key, rel, content, 'ignored');
+    },
+    remove(rel) {
+      const before = demoDeleteRepoFile(key, rel);
+      repo.work = repo.work.filter((f) => f.path !== rel);
+      if (before === 'tracked' || before === 'modified') touch(rel, 'deleted', 4);
+      changed(repo);
+    },
+  };
+}
 
 function repoAt(path: string): DemoRepo {
   return repos.get(normalize(path)) ?? fail('notARepo', path);
@@ -1287,6 +1334,45 @@ export const demoBackend: Backend = {
   async globalSkills() {
     await read();
     return demoGlobalSkills();
+  },
+  async repoSources(path) {
+    await read();
+    repoAt(path);
+    return demoRepoSources(normalize(path));
+  },
+  async deployToRepo(path, input) {
+    await write();
+    return demoDeployToRepo(normalize(path), input, repoEffects(path));
+  },
+  async updateRepoDeployments(path, keys, force) {
+    await write();
+    return demoUpdateRepo(normalize(path), keys, force, repoEffects(path));
+  },
+  async resolveRepoDeployment(path, key, keep) {
+    await write();
+    return demoResolveRepo(normalize(path), key, keep, repoEffects(path));
+  },
+  async ignoreRepoSourceVersion(path, sourceId) {
+    await write();
+    return demoIgnoreRepoVersion(normalize(path), sourceId);
+  },
+  async removeRepoDeployment(path, key) {
+    await write();
+    return demoRemoveFromRepo(normalize(path), key, repoEffects(path));
+  },
+  async repoDeploymentConflict(path, key) {
+    await read();
+    return demoRepoConflict(normalize(path), key);
+  },
+  async refreshReposSources(paths) {
+    await read();
+    return demoRefreshRepos(paths.map(normalize), (path) => {
+      try {
+        return repoEffects(path);
+      } catch {
+        return null;
+      }
+    });
   },
   async setGlobalHookEnabled(name, enabled) {
     await write();

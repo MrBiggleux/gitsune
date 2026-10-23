@@ -52,7 +52,10 @@
   ou un dossier, même sur un partage réseau, qui fournit hooks et skills à l’équipe ; copie
   locale vérifiée au démarrage puis régulièrement, journal des changements, mise à jour
   automatique ou proposée, retour à la version précédente ; ses hooks peuvent servir de hooks
-  globaux, ses skills sont déployées dans `~/.claude/skills` et `~/.copilot/skills`.
+  globaux, ses skills sont déployées dans `~/.claude/skills` et `~/.copilot/skills`. Dans un
+  dépôt (page « Assistants IA ») : skills, hooks et instructions déployés en local (exclus de Git)
+  ou partagés (commités), blocs gérés dans `AGENTS.md` / `CLAUDE.md` ; mises à jour proposées
+  dans un bandeau, jamais appliquées sans accord, conflits avec diff.
 - **Thèmes** : Gitsune, Darcula, One Dark, Nord, Solarized, GitHub, IntelliJ… ; couleur d’accent,
   densité, police du code ; mise en page adaptée aux grands écrans comme aux fenêtres étroites ;
   animations (désactivables).

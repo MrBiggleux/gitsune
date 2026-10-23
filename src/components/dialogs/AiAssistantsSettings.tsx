@@ -10,6 +10,9 @@ import {
   Link2,
   MessageSquareText,
   MousePointer2,
+  PackageOpen,
+  PanelLeftClose,
+  PanelLeftOpen,
   PencilLine,
   Plus,
   RotateCcw,
@@ -17,11 +20,13 @@ import {
   Settings2,
   SquareTerminal,
   Trash2,
+  TriangleAlert,
   Wand2,
   Wind,
   Globe,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { create } from 'zustand';
 import { useT } from '../../i18n';
 import {
   AI_KINDS,
@@ -37,7 +42,18 @@ import {
   type AiTemplate,
 } from '../../lib/aiAssistants';
 import { backend } from '../../lib/backend';
-import type { AiFile, AiFiles, AiKind, AiTool, GlobalSkill } from '../../lib/types';
+import { editedBlocks } from '../../lib/managedBlocks';
+import { blockKeyOf } from '../../lib/repoSources';
+import { formatShortcut } from '../../lib/shortcuts';
+import type {
+  AiFile,
+  AiFiles,
+  AiKind,
+  AiTool,
+  GlobalSkill,
+  RepoDeploymentView,
+} from '../../lib/types';
+import { deploymentId, useRepoSources } from '../../store/repoSources';
 import { useRepos } from '../../store/repos';
 import { attempt, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
@@ -45,6 +61,7 @@ import { useLinkRules } from '../LinkedText';
 import { Markdown } from '../Markdown';
 import { openMenuBelow, type MenuItem } from '../Menu';
 import { Segmented, Spinner } from '../ui';
+import { DeployForm, DeploymentPane, DeploymentRow } from './RepoSourcesPanes';
 
 const TOOL_ICONS: Record<AiTool, ReactNode> = {
   claude: <Asterisk size={14} />,
@@ -62,6 +79,24 @@ const KIND_ICONS: Record<AiKind, ReactNode> = {
   agent: <Bot size={14} />,
   settings: <Settings2 size={14} />,
 };
+
+/**
+ * « Agrandir l'éditeur » : liste et en-têtes masqués, gardé pour la session (d'une ouverture
+ * des paramètres à l'autre). Astuce React : un petit store zustand non exporté suffit pour
+ * un état partagé entre montages, sans contexte ni stockage persistant.
+ */
+const useEditorFocus = create<{ on: boolean }>(() => ({ on: false }));
+const toggleFocus = () => useEditorFocus.setState((s) => ({ on: !s.on }));
+const FOCUS_COMBO = { mod: true, shift: true, key: 'F' };
+
+/** Panneau de droite consacré aux sources partagées (détail d'un élément, déploiement). */
+type SourcesPanel = { kind: 'deployment'; id: string } | { kind: 'deploy' } | null;
+
+/** Ce qui protège un fichier : blocs gérés qu'il contient, source qui l'a déployé. */
+interface Guard {
+  blocks: { key: string; version: string }[];
+  source: string | null;
+}
 
 /** Contenu d'un fichier ouvert : lu sur le disque, et brouillon en cours d'édition. */
 interface Doc {
@@ -117,6 +152,15 @@ export function AiAssistantsSettings({
   const [creating, setCreating] = useState<AiTemplate | null>(null);
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
   const [busy, setBusy] = useState(false);
+  // Astuce React : l'état initial calculé par une fonction n'est évalué qu'au premier rendu.
+  // Ouverte depuis le bandeau (« Voir ») : l'élément concerné est montré d'emblée.
+  const [panel, setPanel] = useState<SourcesPanel>(() => {
+    const id = useRepoSources.getState().reveal[path];
+    return id ? { kind: 'deployment', id } : null;
+  });
+  const sourcesInfo = useRepoSources((s) => s.infos[path]);
+  const writes = useRepoSources((s) => s.writes[path] ?? 0);
+  const focusOn = useEditorFocus((s) => s.on);
 
   const reload = useCallback(async () => {
     try {
@@ -140,6 +184,30 @@ export function AiAssistantsSettings({
       alive = false;
     };
   }, [path, t]);
+
+  useEffect(() => {
+    void useRepoSources.getState().load(path);
+  }, [path]);
+
+  // Fichiers écrits par une source (mise à jour, conflit résolu…) : relus, sauf brouillons.
+  const seenWrites = useRef(writes);
+  useEffect(() => {
+    if (seenWrites.current === writes) return;
+    seenWrites.current = writes;
+    setDocs((d) =>
+      Object.fromEntries(
+        Object.entries(d).filter(([, doc]) => doc.fresh || doc.draft !== doc.saved),
+      ),
+    );
+    void reload();
+  }, [writes, reload]);
+
+  // Plus de fichier choisi (supprimé, abandonné) : on quitte l'éditeur agrandi.
+  const hadSelection = useRef(selected);
+  useEffect(() => {
+    if (hadSelection.current && !selected) useEditorFocus.setState({ on: false });
+    hadSelection.current = selected;
+  }, [selected]);
 
   // Fichiers du disque, plus ceux créés ici et pas encore enregistrés.
   const files = useMemo(() => {
@@ -203,6 +271,7 @@ export function AiAssistantsSettings({
   /** Change de fichier ; un brouillon reste en mémoire (rien n'est perdu en passant). */
   const select = (rel: string | null) => {
     setCreating(null);
+    setPanel(null);
     setSelected(rel);
     if (rel && !isMarkdown(rel)) setMode('edit');
   };
@@ -262,9 +331,46 @@ export function AiAssistantsSettings({
     setDocs((d) => ({ ...d, [rel]: { saved: '', draft: content, fresh: true } }));
     setTool(null);
     setCreating(null);
+    setPanel(null);
     setSelected(rel);
     setMode('edit');
   };
+
+  // Astuce React : `useCallback` garde la même fonction d'un rendu à l'autre, pour que les
+  // lignes en `memo` (DeploymentRow) ne se redessinent pas toutes à chaque frappe.
+  const selectDeployment = useCallback((id: string) => {
+    setSelected(null);
+    setCreating(null);
+    setPanel({ kind: 'deployment', id });
+  }, []);
+  // L'élément montré à l'ouverture est consommé : une prochaine ouverture repart de zéro.
+  useEffect(() => {
+    if (useRepoSources.getState().reveal[path])
+      useRepoSources.setState(({ reveal: { [path]: _shown, ...rest } }) => ({ reveal: rest }));
+  }, [path]);
+  const startDeploy = () => {
+    setSelected(null);
+    setCreating(null);
+    setPanel({ kind: 'deploy' });
+  };
+
+  /* Sources partagées : éléments déployés, et fichiers qu'ils protègent (badges, alertes). */
+  const deployments = sourcesInfo?.deployments ?? EMPTY_DEPLOYMENTS;
+  const offers = sourcesInfo?.offers.filter((o) => o.items.length) ?? [];
+  const guards = useMemo(() => {
+    const map = new Map<string, Guard>();
+    const of = (rel: string) => {
+      let g = map.get(rel);
+      if (!g) map.set(rel, (g = { blocks: [], source: null }));
+      return g;
+    };
+    for (const d of deployments) {
+      const block = blockKeyOf(d);
+      if (block) of(d.path).blocks.push({ key: block, version: d.versionLabel ?? '' });
+      else for (const rel of Object.keys(d.files)) of(rel).source = d.sourceName;
+    }
+    return map;
+  }, [deployments]);
 
   const addMenu = (anchor: HTMLElement) => {
     const item = (template: AiTemplate): MenuItem => ({
@@ -276,7 +382,7 @@ export function AiAssistantsSettings({
       onClick: () =>
         template.needs === 'none'
           ? startTemplate(template)
-          : (setCreating(template), setSelected(null)),
+          : (setCreating(template), setSelected(null), setPanel(null)),
     });
     const of = (kind: AiKind) => AI_TEMPLATES.filter((tpl) => tpl.kind === kind).map(item);
     openMenuBelow(anchor, [
@@ -288,6 +394,14 @@ export function AiAssistantsSettings({
       '-',
       `#${t('ai.kinds.prompt')}`,
       ...of('prompt'),
+      '-',
+      `#${t('sources.repo.group')}`,
+      {
+        label: t('sources.repo.addFromSource'),
+        icon: <PackageOpen size={14} />,
+        disabled: !offers.length,
+        onClick: startDeploy,
+      },
     ]);
   };
 
@@ -350,42 +464,73 @@ export function AiAssistantsSettings({
 
   const shown = tool ? files.filter((f) => f.tools.includes(tool)) : files;
   const current = selected ? files.find((f) => f.path === selected) : undefined;
+  const deployment =
+    panel?.kind === 'deployment'
+      ? deployments.find((d) => deploymentId(d) === panel.id)
+      : undefined;
+  const editorShown = !!current && !!docs[current.path] && !creating && !panel;
+  const focused = focusOn && editorShown;
+  const openable = new Set(files.map((f) => f.path));
 
   return (
-    <div className="ai-settings">
-      <p className="faint ai-desc">{t('ai.desc')}</p>
-      <GlobalSkillsLine />
-      <ToolOverview files={files} tool={tool} onTool={setTool} />
-      <div className="ai-toolbar">
-        <button type="button" className="btn small" onClick={(e) => addMenu(e.currentTarget)}>
-          <Plus size={13} /> {t('ai.add')} <ChevronDown size={13} />
-        </button>
-        {single && (
-          <div className={`ai-single ${single.kind}`} title={t('ai.single.hint')}>
-            <Link2 size={13} />
-            {single.kind === 'ok' ? (
-              <span className="ellipsis">{t('ai.single.ok')}</span>
-            ) : (
-              <button
-                type="button"
-                className="link-btn ellipsis"
-                onClick={() => applySingle(single.kind)}
-              >
-                {t(
-                  single.kind === 'create'
-                    ? 'ai.single.createClaude'
-                    : single.kind === 'import'
-                      ? 'ai.single.importIntoClaude'
-                      : 'ai.single.moveToAgents',
+    <div
+      className={`ai-settings${focused ? ' editor-focus' : ''}`}
+      // Éditeur agrandi : Échap le referme sans fermer la fenêtre (voir Modal).
+      data-own-escape={focused || undefined}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && focused) {
+          e.preventDefault();
+          e.stopPropagation();
+          useEditorFocus.setState({ on: false });
+        } else if (
+          (e.ctrlKey || e.metaKey) &&
+          e.shiftKey &&
+          e.key.toLowerCase() === 'f' &&
+          editorShown
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleFocus();
+        }
+      }}
+    >
+      {!focused && (
+        <>
+          <p className="faint ai-desc">{t('ai.desc')}</p>
+          <GlobalSkillsLine />
+          <ToolOverview files={files} tool={tool} onTool={setTool} />
+          <div className="ai-toolbar">
+            <button type="button" className="btn small" onClick={(e) => addMenu(e.currentTarget)}>
+              <Plus size={13} /> {t('ai.add')} <ChevronDown size={13} />
+            </button>
+            {single && (
+              <div className={`ai-single ${single.kind}`} title={t('ai.single.hint')}>
+                <Link2 size={13} />
+                {single.kind === 'ok' ? (
+                  <span className="ellipsis">{t('ai.single.ok')}</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="link-btn ellipsis"
+                    onClick={() => applySingle(single.kind)}
+                  >
+                    {t(
+                      single.kind === 'create'
+                        ? 'ai.single.createClaude'
+                        : single.kind === 'import'
+                          ? 'ai.single.importIntoClaude'
+                          : 'ai.single.moveToAgents',
+                    )}
+                  </button>
                 )}
-              </button>
+              </div>
             )}
           </div>
-        )}
-      </div>
-      {data.truncated && <p className="faint ai-truncated">{t('ai.truncated')}</p>}
+          {data.truncated && <p className="faint ai-truncated">{t('ai.truncated')}</p>}
+        </>
+      )}
 
-      {files.length === 0 && !creating ? (
+      {files.length === 0 && !creating && !panel && !deployments.length ? (
         <div className="ai-empty">
           <FolderTree size={32} />
           <strong>{t('ai.emptyTitle')}</strong>
@@ -401,19 +546,45 @@ export function AiAssistantsSettings({
                 <Plus size={13} /> {t(`ai.templates.${tpl.id}`)}
               </button>
             ))}
+            {offers.length > 0 && (
+              <button type="button" className="btn small" onClick={startDeploy}>
+                <PackageOpen size={13} /> {t('sources.repo.addFromSource')}
+              </button>
+            )}
           </div>
         </div>
       ) : (
         <div className="ai-panes">
-          <FileList
-            files={shown}
-            selected={selected}
-            docs={docs}
-            onSelect={select}
-            empty={tool ? t('ai.noMatch') : t('ai.emptyTitle')}
-          />
+          {!focused && (
+            <FileList
+              files={shown}
+              selected={selected}
+              docs={docs}
+              guards={guards}
+              onSelect={select}
+              deployments={deployments}
+              activeDeployment={panel?.kind === 'deployment' ? panel.id : null}
+              onSelectDeployment={selectDeployment}
+              empty={tool ? t('ai.noMatch') : t('ai.emptyTitle')}
+            />
+          )}
           <div className="ai-pane">
-            {creating ? (
+            {panel?.kind === 'deploy' && sourcesInfo ? (
+              <DeployForm
+                path={path}
+                info={sourcesInfo}
+                onCancel={() => setPanel(null)}
+                onDone={(id) => setPanel(id ? { kind: 'deployment', id } : null)}
+              />
+            ) : deployment ? (
+              <DeploymentPane
+                key={panel?.kind === 'deployment' ? panel.id : ''}
+                path={path}
+                d={deployment}
+                openable={openable}
+                onOpenFile={select}
+              />
+            ) : creating ? (
               <CreateForm
                 template={creating}
                 onCancel={() => setCreating(null)}
@@ -424,8 +595,11 @@ export function AiAssistantsSettings({
                 path={path}
                 file={current}
                 doc={docs[current.path]}
+                guard={guards.get(current.path) ?? null}
                 mode={mode}
                 busy={busy}
+                focused={focused}
+                onFocus={toggleFocus}
                 onMode={setMode}
                 onChange={(draft) =>
                   setDocs((d) => ({ ...d, [current.path]: { ...d[current.path], draft } }))
@@ -450,6 +624,8 @@ export function AiAssistantsSettings({
     </div>
   );
 }
+
+const EMPTY_DEPLOYMENTS: RepoDeploymentView[] = [];
 
 /** Indications ajoutées à certains modèles dans le menu « Ajouter ». */
 const HINTS: Partial<Record<AiTemplate['id'], 'agents' | 'claude' | 'copilot'>> = {
@@ -500,19 +676,47 @@ function FileList({
   files,
   selected,
   docs,
+  guards,
   onSelect,
+  deployments,
+  activeDeployment,
+  onSelectDeployment,
   empty,
 }: {
   files: AiFile[];
   selected: string | null;
   docs: Record<string, Doc>;
+  guards: Map<string, Guard>;
   onSelect: (rel: string) => void;
+  deployments: RepoDeploymentView[];
+  activeDeployment: string | null;
+  onSelectDeployment: (id: string) => void;
   empty: string;
 }) {
   const t = useT();
-  if (!files.length) return <div className="ai-list ai-list-empty faint">{empty}</div>;
+  if (!files.length && !deployments.length)
+    return <div className="ai-list ai-list-empty faint">{empty}</div>;
   return (
     <div className="ai-list">
+      {deployments.length > 0 && (
+        <section className="ai-group">
+          <h4>
+            <PackageOpen size={14} /> {t('sources.repo.group')}
+            <span className="ai-group-count">{deployments.length}</span>
+          </h4>
+          {deployments.map((d) => {
+            const id = deploymentId(d);
+            return (
+              <DeploymentRow
+                key={id}
+                d={d}
+                active={id === activeDeployment}
+                onSelect={onSelectDeployment}
+              />
+            );
+          })}
+        </section>
+      )}
       {AI_KINDS.map((kind) => {
         const group = files.filter((f) => f.kind === kind);
         if (!group.length) return null;
@@ -528,6 +732,7 @@ function FileList({
                 file={file}
                 active={file.path === selected}
                 doc={docs[file.path]}
+                guard={guards.get(file.path)}
                 onSelect={onSelect}
               />
             ))}
@@ -542,11 +747,13 @@ function FileRow({
   file,
   active,
   doc,
+  guard,
   onSelect,
 }: {
   file: AiFile;
   active: boolean;
   doc: Doc | undefined;
+  guard: Guard | undefined;
   onSelect: (rel: string) => void;
 }) {
   const t = useT();
@@ -581,6 +788,7 @@ function FileRow({
         )}
       </span>
       <span className="ai-row-path mono ellipsis">{file.path}</span>
+      {guard && <GuardBadges guard={guard} />}
       {(file.description || details.length > 0) && (
         <span className="ai-row-desc faint ellipsis">
           {[file.description, ...details].filter(Boolean).join(' · ')}
@@ -667,8 +875,11 @@ function Editor({
   path,
   file,
   doc,
+  guard,
   mode,
   busy,
+  focused,
+  onFocus,
   onMode,
   onChange,
   onSave,
@@ -678,8 +889,12 @@ function Editor({
   path: string;
   file: AiFile;
   doc: Doc;
+  guard: Guard | null;
   mode: 'edit' | 'preview';
   busy: boolean;
+  /** Éditeur agrandi (liste et en-têtes masqués). */
+  focused: boolean;
+  onFocus: () => void;
   onMode: (mode: 'edit' | 'preview') => void;
   onChange: (draft: string) => void;
   onSave: () => void;
@@ -695,6 +910,18 @@ function Editor({
   const parsed = useMemo(() => parseFrontmatter(doc.draft), [doc.draft]);
   const text = useRef<HTMLTextAreaElement>(null);
   const preview = markdown && mode === 'preview';
+  // Blocs gérés modifiés dans le brouillon : relu seulement quand le texte change.
+  const touched = useMemo(() => {
+    if (!guard?.blocks.length || doc.draft === doc.saved) return [];
+    const managed = new Set(guard.blocks.map((b) => b.key));
+    return editedBlocks(doc.saved, doc.draft).filter((key) => managed.has(key));
+  }, [guard, doc.saved, doc.draft]);
+  const warning = touched.length
+    ? t('sources.repo.editBlockWarning', { keys: touched.join(', ') })
+    : guard?.source && dirty
+      ? t('sources.repo.editFileWarning', { name: guard.source })
+      : null;
+  const focusLabel = `${t(focused ? 'ai.editor.focusOff' : 'ai.editor.focusOn')} (${formatShortcut(FOCUS_COMBO, t)})`;
 
   return (
     <div
@@ -744,6 +971,16 @@ function Editor({
         )}
         <button
           type="button"
+          className={`icon-btn small${focused ? ' active' : ''}`}
+          title={focusLabel}
+          aria-label={focusLabel}
+          aria-pressed={focused}
+          onClick={onFocus}
+        >
+          {focused ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+        </button>
+        <button
+          type="button"
           className="btn small primary"
           disabled={!dirty || busy}
           onClick={onSave}
@@ -753,6 +990,17 @@ function Editor({
           {dirty && <span className="dirty-dot" title={t('ai.editor.unsaved')} />}
         </button>
       </div>
+      {guard && !warning && (
+        <div className="ai-editor-guard">
+          <GuardBadges guard={guard} />
+        </div>
+      )}
+      {warning && (
+        <div className="ai-editor-warning" role="status">
+          <TriangleAlert size={14} />
+          <span>{warning}</span>
+        </div>
+      )}
       {fields.length > 0 && !preview && (
         <div className="ai-fields">
           {fields.map(({ field, key }) => (
@@ -794,6 +1042,32 @@ function Editor({
         </span>
       </div>
     </div>
+  );
+}
+
+/** Badges d'un fichier protégé : « bloc géré : equipe/conventions v1.4 », source d'une skill. */
+function GuardBadges({ guard }: { guard: Guard }) {
+  const t = useT();
+  return (
+    <span className="ai-guards">
+      {guard.blocks.map((b) => (
+        <span key={b.key} className="badge ai-managed" title={t('sources.repo.blockTitle')}>
+          <PackageOpen size={11} />
+          <span className="ellipsis">
+            {t('sources.repo.blockBadge', { key: b.key, version: b.version })}
+          </span>
+        </span>
+      ))}
+      {guard.source && (
+        <span
+          className="badge ai-managed"
+          title={t('sources.repo.fileTitle', { name: guard.source })}
+        >
+          <PackageOpen size={11} />
+          <span className="ellipsis">{guard.source}</span>
+        </span>
+      )}
+    </span>
   );
 }
 

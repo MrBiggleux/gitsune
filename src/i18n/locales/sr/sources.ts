@@ -29,7 +29,8 @@ export const sources: Messages['sources'] = {
 ├─ skills/
 │  └─ pregled-koda/
 │     └─ SKILL.md
-└─ instructions/            (uskoro)`,
+└─ instructions/
+   └─ conventions.md        (upravljani blok u AGENTS.md…)`,
   kind: { git: 'Git repozitorijum', folder: 'Folder' },
   form: {
     title: 'Novi izvor',
@@ -97,7 +98,8 @@ export const sources: Messages['sources'] = {
   skillsTitle: 'Skillovi',
   skillsNone: 'Nema skillova',
   skillInclude: 'Postavi skill „{name}”',
-  instructions: '{count} fajl(ova) sa uputstvima (uskoro podržano)',
+  instructions:
+    '{count} fajl(ova) sa uputstvima: postavite ih sa stranice „AI asistenti” repozitorijuma',
   targetsTitle: 'Postavi u',
   targetsDesc:
     'Folderi korisnika: ovi skillovi važe u svim repozitorijumima. Veza (ili spoj na Windowsu), inače kopija.',
@@ -127,6 +129,157 @@ export const sources: Messages['sources'] = {
     applied: '„{name}” ažuriran na {version}',
     upToDate: 'Deljeni izvori su ažurni',
     added: 'Izvor „{name}” je dodat',
+  },
+  /** Elementi postavljeni u repozitorijum (stranica „AI asistenti”, traka repozitorijuma). */
+  repo: {
+    group: 'Deljeni izvori',
+    addFromSource: 'Iz deljenog izvora…',
+    deployTitle: 'Postavi iz deljenog izvora',
+    source: 'Izvor',
+    noOffers: 'Nema deljenog izvora sa sadržajem. Dodajte ga u Podešavanja › Deljeni izvori.',
+    kinds: { skill: 'Skillovi', instruction: 'Uputstva', hooks: 'Hookovi' },
+    alreadyDeployed: 'već postavljeno',
+    skillTargets: 'Skillovi za',
+    instructionTarget: 'Uputstva u',
+    targets: {
+      claude: 'Claude (.claude/skills)',
+      copilot: 'GitHub Copilot (.github/skills)',
+      hooks: 'Hookovi repozitorijuma',
+      'agents-md': 'AGENTS.md (upravljani blok)',
+      'claude-md': 'CLAUDE.md (upravljani blok)',
+      'claude-local-md': 'CLAUDE.local.md (upravljani blok, lični)',
+      'copilot-instructions': '.github/copilot-instructions.md (upravljani blok)',
+      'copilot-file': 'Copilot fajl (.github/instructions)',
+    },
+    targetHints: {
+      claude: 'Folder skillova koji čita Claude Code.',
+      copilot: 'Folder skillova koji čita GitHub Copilot.',
+      hooks: 'Deljeno: kopirani u .githooks; lokalno: core.hooksPath pokazuje na kopiju izvora.',
+      'agents-md': 'Označeni blok se dodaje na kraj fajla; ostatak fajla se nikad ne dira.',
+      'claude-md': 'Označeni blok se dodaje na kraj fajla; ostatak fajla se nikad ne dira.',
+      'claude-local-md': 'Lični fajl za Claude Code, nikad se ne komituje.',
+      'copilot-instructions':
+        'Označeni blok se dodaje na kraj fajla; ostatak fajla se nikad ne dira.',
+      'copilot-file':
+        'Ceo fajl <izvor>-<naziv>.instructions.md, sa obrascem applyTo (podrazumevano **).',
+    },
+    mode: { local: 'Lokalno', shared: 'Deljeno' },
+    modeLong: { local: 'Lokalno, samo za vas', shared: 'Deljeno sa timom (komitovano)' },
+    modeHint: {
+      local:
+        'Samo za vas: link ka kopiji izvora (junction na Windowsu, inače kopija), isključen iz Gita preko .git/info/exclude.',
+      shared:
+        'Pravi fajlovi, za komit celom timu. Ažuriranja izvora se predlažu, nikad se ne primenjuju bez vaše saglasnosti.',
+    },
+    modeForced: '{target}: uvek u režimu {mode}.',
+    toDeploy: {
+      one: '{count} element za postavljanje',
+      few: '{count} elementa za postavljanje',
+      other: '{count} elemenata za postavljanje',
+    },
+    deploy: 'Postavi',
+    deployed: {
+      one: '{count} element postavljen',
+      few: '{count} elementa postavljena',
+      other: '{count} elemenata postavljeno',
+    },
+    deployFailed: 'Postavljanje „{item}” nije uspelo',
+    facts: { source: 'Izvor', target: 'Odredište', mode: 'Režim', files: 'Fajlovi' },
+    status: {
+      'up-to-date': 'ažurno',
+      'update-available': 'ažuriranje',
+      modified: 'izmenjeno',
+      missing: 'nedostaje',
+      orphan: 'uklonjeno iz izvora',
+      'source-missing': 'izvor uklonjen',
+    },
+    statusHint: {
+      missing:
+        'Postavljeni fajlovi su nestali iz repozitorijuma. „Preuzmi novu verziju” ih ponovo upisuje; „Ukloni” zaboravlja element.',
+      orphan:
+        'Ovaj element više ne postoji u izvoru. Fajlovi ostaju kakvi jesu; „Ukloni” ih briše ako nisu menjani.',
+      'source-missing':
+        'Izvor više nije instaliran (Podešavanja › Deljeni izvori). Fajlovi ostaju kakvi jesu.',
+    },
+    versionIgnored: 'verzija ignorisana',
+    blockBadge: 'upravljani blok: {key} {version}',
+    blockTitle:
+      'Blok između oznaka <!-- gitsune:begin … --> i <!-- gitsune:end … -->: Gitsune ga zamenjuje pri svakom ažuriranju izvora.',
+    fileTitle: 'Postavljeno iz deljenog izvora „{name}”',
+    upToDate: 'Ažurno. Nova verzija izvora biće predložena ovde i u traci repozitorijuma.',
+    upToDateLocal: 'Ažurno. Lokalne kopije se automatski osvežavaju pri svakom ažuriranju izvora.',
+    updateAvailable: 'Dostupna je {version} (instalirana: {installed})',
+    sharedHint:
+      'Deljeni fajlovi: ništa se ne menja bez vaše saglasnosti. Posle „Primeni”, izmene čekaju komit.',
+    localHint: 'Lokalna kopija: biće osvežena pri sledećoj proveri.',
+    conflictTitle: 'Izmenjeno u repozitorijumu, a dostupna je {version}',
+    conflictHint:
+      'Lokalne izmene u: {files}. Izaberite verziju koju zadržavate; ništa se ne prepisuje bez vaše saglasnosti.',
+    modifiedTitle: 'Izmenjeno od postavljanja',
+    modifiedHint:
+      'Lokalne izmene u: {files}. Sledeće ažuriranje izvora pitaće vas koju verziju da zadržite.',
+    keepMine: 'Zadrži moje',
+    take: 'Preuzmi novu verziju',
+    restore: 'Vrati verziju iz izvora',
+    takeTitle: 'Zameniti „{item}” verzijom iz izvora?',
+    takeMessage: 'Vaše izmene u {files} biće zamenjene (ostaju u Git istoriji ako su komitovane).',
+    keptMine: '„{item}”: vaša verzija je zadržana',
+    tookIncoming: '„{item}”: primenjena je nova verzija',
+    showDiff: 'Prikaži razlike',
+    hideDiff: 'Sakrij razlike',
+    diffLegend: ' — „−”: repozitorijum, „+”: {version}',
+    diffNone: 'Nema razlika u odnosu na izvor.',
+    diffFailed: 'Poređenje nije uspelo',
+    remove: 'Ukloni',
+    removeTitle: 'Ukloniti „{item}” iz repozitorijuma?',
+    removeShared:
+      'Postavljeni fajlovi se brišu ako nisu menjani (upravljani blok: uklanja se samo blok). Brisanje se vidi u izmenama.',
+    removeLocal: 'Lokalna kopija ili link se briše, zajedno sa isključenjem iz Gita.',
+    removed: '„{item}” je uklonjen iz repozitorijuma',
+    failed: 'Radnja nad izvorima repozitorijuma nije uspela',
+    banner: 'Dostupna ažuriranja iz „{name}” {version}: {items}',
+    items: { one: '{count} element', few: '{count} elementa', other: '{count} elemenata' },
+    bannerConflicts: {
+      one: 'od toga {count} izmenjen u repozitorijumu, za razrešavanje',
+      few: 'od toga {count} izmenjena u repozitorijumu, za razrešavanje',
+      other: 'od toga {count} izmenjenih u repozitorijumu, za razrešavanje',
+    },
+    see: 'Prikaži',
+    apply: 'Primeni',
+    applyOptions: 'Drugi načini primene',
+    applyOnBranch: 'Primeni na novoj grani ({branch})',
+    resolve: 'Razreši…',
+    later: 'Kasnije',
+    ignore: 'Ignoriši ovu verziju',
+    applied: {
+      one: '„{name}” {version}: ažuriran {count} element',
+      few: '„{name}” {version}: ažurirana {count} elementa',
+      other: '„{name}” {version}: ažurirano {count} elemenata',
+    },
+    appliedHint: 'Izmenjeni fajlovi čekaju komit.',
+    conflictsLeft: {
+      one: '{count} element izmenjen u repozitorijumu nije ažuriran',
+      few: '{count} elementa izmenjena u repozitorijumu nisu ažurirana',
+      other: '{count} elemenata izmenjenih u repozitorijumu nije ažurirano',
+    },
+    conflictsHint: 'Izaberite verziju koju zadržavate u Podešavanja repozitorijuma › AI asistenti.',
+    editBlockWarning:
+      'Menjate upravljani blok {keys}: sledeće ažuriranje izvora pitaće vas koju verziju da zadržite.',
+    editFileWarning:
+      'Fajl postavljen iz „{name}”: izmena će izazvati konflikt pri sledećem ažuriranju izvora.',
+    usedIn: 'Koristi se u',
+    usedInNone: 'Nijedan otvoren ili nedavni repozitorijum ne koristi ovaj izvor.',
+    usedInPending: {
+      one: '{count} ažuriranje',
+      few: '{count} ažuriranja',
+      other: '{count} ažuriranja',
+    },
+    usedInConflicts: {
+      one: '{count} konflikt',
+      few: '{count} konflikta',
+      other: '{count} konflikata',
+    },
+    openRepoAi: 'Otvori AI asistente za {name}',
   },
   globalSkills: 'Globalni skillovi (svi repozitorijumi): {names}',
   globalSkillsHint: 'Postavljeni iz deljenih izvora (Podešavanja › Deljeni izvori).',

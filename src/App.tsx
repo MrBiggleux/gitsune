@@ -15,6 +15,7 @@ import { languageInfo } from './i18n';
 import { useAccounts } from './store/accounts';
 import { useRepos } from './store/repos';
 import { useSettings } from './store/settings';
+import { useRepoSourcesSync } from './store/repoSources';
 import { useSourcesSchedule } from './store/sources';
 import { useTabs } from './store/tabs';
 import { useWorkspaces } from './store/workspaces';
@@ -24,6 +25,8 @@ export function App() {
   useShortcuts();
   // Sources partagées : vérifiées peu après le démarrage, puis régulièrement.
   useSourcesSchedule();
+  // … et les dépôts qui en utilisent des éléments, réévalués à chaque mise à jour.
+  useRepoSourcesSync();
   const animations = useAnimations();
   const { tabs, activeId } = useTabs();
   const active = tabs.find((t) => t.id === activeId);

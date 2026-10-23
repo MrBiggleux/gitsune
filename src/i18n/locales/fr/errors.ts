@@ -100,6 +100,13 @@ export const errors = {
     'Aucune version publiée dans « {subject} » : il faut un tag vX.Y.Z (ou choisissez le canal continu).',
   sourceUnavailable:
     'Dossier source inaccessible : {subject}. La dernière copie locale reste utilisée.',
+  foreignPath: '« {subject} » existe déjà et n’a pas été créé par Gitsune : il n’est pas touché.',
+  locallyModified:
+    '« {subject} » a été modifié depuis son déploiement : choisissez d’abord la version à garder.',
+  managedBlock:
+    'Balises de bloc géré mal formées dans « {subject} » (<!-- gitsune:begin … --> sans fin…) : corrigez-les à la main.',
+  hooksPathInUse:
+    'core.hooksPath pointe déjà vers « {subject} » : retirez ce réglage (Paramètres du dépôt › Hooks) ou déployez les hooks en mode partagé.',
   locked: 'Le dépôt est verrouillé par un autre programme (fichier .lock).',
   alreadyExists: 'Existe déjà.',
   notFound: 'Introuvable.',

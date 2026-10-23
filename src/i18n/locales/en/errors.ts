@@ -86,6 +86,13 @@ export const errors: Messages['errors'] = {
   noRelease:
     'No published version in “{subject}”: a vX.Y.Z tag is needed (or choose the continuous channel).',
   sourceUnavailable: 'Source folder unavailable: {subject}. The last local copy is still used.',
+  foreignPath: '“{subject}” already exists and was not created by Gitsune: it is left untouched.',
+  locallyModified:
+    '“{subject}” was modified since it was deployed: choose which version to keep first.',
+  managedBlock:
+    'Malformed managed block tags in “{subject}” (<!-- gitsune:begin … --> without an end…): fix them by hand.',
+  hooksPathInUse:
+    'core.hooksPath already points to “{subject}”: remove that setting (Repository settings › Hooks) or deploy the hooks in shared mode.',
   locked: 'The repository is locked by another program (.lock file).',
   alreadyExists: 'Already exists.',
   notFound: 'Not found.',

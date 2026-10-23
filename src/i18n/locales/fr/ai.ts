@@ -94,6 +94,8 @@ export const ai = {
     emptyPreview: 'Rien à afficher.',
     select: 'Choisissez un fichier pour le lire ou le modifier, ou ajoutez-en un.',
     label: 'Contenu de {path}',
+    focusOn: 'Agrandir l’éditeur',
+    focusOff: 'Réduire l’éditeur',
   },
   fields: {
     name: 'Nom',

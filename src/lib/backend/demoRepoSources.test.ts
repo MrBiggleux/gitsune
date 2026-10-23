@@ -1,0 +1,70 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { pendingUpdate, updateBranchName } from '../../store/repoSources';
+import { findBlocks } from '../managedBlocks';
+import { demoBackend as b, demoTuning } from './demo';
+import { DEMO_ROOT } from './demoData';
+
+const GITSUNE = `${DEMO_ROOT}/gitsune`;
+const NOTYLUS = `${DEMO_ROOT}/notylus-web`;
+
+beforeAll(() => {
+  demoTuning.latency = 0;
+});
+
+describe('sources partagées déployées dans un dépôt (démo)', () => {
+  it('le dépôt gitsune propose une mise à jour, avec un conflit sur AGENTS.md', async () => {
+    const info = await b.repoSources(GITSUNE);
+    const byItem = Object.fromEntries(info.deployments.map((d) => [d.item, d]));
+    expect(byItem['revue-de-code']).toMatchObject({ status: 'update-available', mode: 'shared' });
+    expect(byItem.release).toMatchObject({ status: 'up-to-date', mode: 'local', link: 'copy' });
+    expect(byItem.conventions).toMatchObject({ status: 'modified', update: true });
+    const update = pendingUpdate(info)!;
+    expect(update.items).toHaveLength(2);
+    expect(update.conflicts).toBe(1);
+    expect(updateBranchName(update.label)).toMatch(/^chore\/gitsune-sources-v\d/);
+  });
+
+  it('appliquer met à jour la skill partagée et laisse le bloc modifié en conflit', async () => {
+    const info = await b.repoSources(GITSUNE);
+    const report = await b.updateRepoDeployments(GITSUNE, null, false);
+    expect(report.applied.map((k) => k.item)).toEqual(['revue-de-code']);
+    expect(report.conflicts.map((k) => k.item)).toEqual(['conventions']);
+    const skill = info.deployments.find((d) => d.item === 'revue-de-code')!;
+    expect(await b.readRepoFile(GITSUNE, `${skill.path}/SKILL.md`)).toContain(
+      skill.availableLabel!,
+    );
+    const status = await b.status(GITSUNE);
+    expect(status.unstaged.some((f) => f.path === `${skill.path}/SKILL.md`)).toBe(true);
+
+    // Diff du bloc, puis « Prendre la nouvelle version » : seul le bloc change.
+    const key = info.deployments.find((d) => d.item === 'conventions')!;
+    const [diff] = await b.repoDeploymentConflict(GITSUNE, key);
+    expect(diff.local).toContain('traductions serbes');
+    expect(diff.incoming).not.toContain('traductions serbes');
+    const after = await b.resolveRepoDeployment(GITSUNE, key, false);
+    expect(after.deployments.find((d) => d.item === 'conventions')!.status).toBe('up-to-date');
+    const agents = await b.readRepoFile(GITSUNE, 'AGENTS.md');
+    expect(findBlocks(agents)).toHaveLength(1);
+    expect(pendingUpdate(after)).toBeNull();
+  });
+
+  it('déploie un bloc géré puis le retire sans toucher au reste du fichier', async () => {
+    const before = await b.readRepoFile(NOTYLUS, 'AGENTS.md').catch(() => '');
+    const input = {
+      sourceId: 'equipe-skills-1a2b3c',
+      kind: 'instruction' as const,
+      item: 'securite',
+      target: 'agents-md' as const,
+      mode: 'shared' as const,
+    };
+    const info = await b.deployToRepo(NOTYLUS, input);
+    expect(info.deployments).toHaveLength(1);
+    const text = await b.readRepoFile(NOTYLUS, 'AGENTS.md');
+    expect(text).toContain('<!-- gitsune:begin equipe-skills/securite@');
+    await expect(b.deployToRepo(NOTYLUS, input)).rejects.toMatchObject({ code: 'alreadyExists' });
+    await b.removeRepoDeployment(NOTYLUS, input);
+    const left = await b.readRepoFile(NOTYLUS, 'AGENTS.md');
+    expect(left).not.toContain('gitsune:begin');
+    if (before) expect(left).toBe(before);
+  });
+});

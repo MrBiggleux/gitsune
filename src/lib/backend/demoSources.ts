@@ -96,6 +96,20 @@ function initial(): DemoSource[] {
       skill('revue-de-code', 'Relit un diff avant la pull request'),
     ],
     instructions: 2,
+    instructionItems: [
+      {
+        name: 'conventions',
+        title: 'Conventions de l’équipe',
+        description: 'Nommage, commits, revue',
+        applyTo: null,
+      },
+      {
+        name: 'securite',
+        title: 'Sécurité',
+        description: 'Secrets, dépendances, données personnelles',
+        applyTo: 'src/**',
+      },
+    ],
   };
   return [
     {
@@ -215,6 +229,7 @@ export function demoAddSource(input: NewSource): SourcesInfo {
       hooks: [],
       skills: [skill('documentation', 'Rédige la documentation d’une fonctionnalité')],
       instructions: 0,
+      instructionItems: [],
     },
     next: null,
     states: new Map(),
@@ -339,4 +354,18 @@ export function demoGlobalSkills(): GlobalSkill[] {
     for (const [name, targets] of byName) out.push({ name, source: s.source.name, targets });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Source et contenu de sa version installée (déploiements dans les dépôts de la démo). */
+export function demoSourceSnapshot(id: string): { source: Source; content: SourceContent } | null {
+  const s = sources.find((x) => x.source.id === id);
+  return s ? { source: structuredClone(s.source), content: structuredClone(s.content) } : null;
+}
+
+/** Sources installées (pour proposer leurs éléments dans un dépôt). */
+export function demoSourceSnapshots(): { source: Source; content: SourceContent }[] {
+  return sources.map((s) => ({
+    source: structuredClone(s.source),
+    content: structuredClone(s.content),
+  }));
 }
