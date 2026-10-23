@@ -43,3 +43,20 @@ pub use remote::{CredentialProvider, NoCredentials, Progress};
 
 #[cfg(test)]
 mod tests;
+
+/// Tests : la configuration Git système de la machine est ignorée (Git pour Windows y
+/// active `core.autocrlf`, qui changerait les fins de ligne des fichiers extraits). Appelé
+/// par les assistants qui créent les dépôts de test ; une seule fois par processus.
+#[cfg(test)]
+pub(crate) fn isolate_test_config() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let empty = std::env::temp_dir().join("gitsune-tests-sans-config-systeme");
+        let _ = std::fs::create_dir_all(&empty);
+        // SAFETY: réglage global de libgit2, fait une seule fois, avant toute lecture de
+        // configuration par les tests de ce processus (appelé en tête de chaque assistant).
+        unsafe {
+            let _ = git2::opts::set_search_path(git2::ConfigLevel::System, &empty);
+        }
+    });
+}
