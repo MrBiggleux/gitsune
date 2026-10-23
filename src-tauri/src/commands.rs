@@ -448,6 +448,16 @@ pub async fn set_upstream(path: String, branch: String, upstream: Option<String>
     blocking(move || ops::set_upstream(&path, &branch, upstream.as_deref())).await
 }
 
+/// Branches déjà fusionnées dans `into` : classique, par squash ou par rebase.
+#[tauri::command]
+pub async fn merge_states(
+    path: String,
+    branches: Vec<String>,
+    into: String,
+) -> CmdResult<Vec<gitsune_core::merged::BranchMergeState>> {
+    blocking(move || gitsune_core::merged::merge_states(&path, &branches, &into)).await
+}
+
 #[tauri::command]
 pub async fn merge(
     state: State<'_, AppState>,

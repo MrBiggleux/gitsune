@@ -139,6 +139,7 @@ export const tauriBackend: Backend = {
   deleteBranch: (path, name, force) => call<void>('delete_branch')({ path, name, force }),
   renameBranch: (path, from, to) => call<void>('rename_branch')({ path, from, to }),
   setUpstream: (path, branch, upstream) => call<void>('set_upstream')({ path, branch, upstream }),
+  mergeStates: (path, branches, into) => call<never>('merge_states')({ path, branches, into }),
   merge: (path, ref, options) => call<never>('merge')({ path, reference: ref, options }),
   rebase: (path, onto, noVerify) =>
     call<never>('rebase')({ path, onto, noVerify: noVerify ?? false }),

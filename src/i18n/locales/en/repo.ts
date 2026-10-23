@@ -67,6 +67,16 @@ export const repo: Messages['repo'] = {
     continue: 'Continue',
     abort: 'Abort',
   },
+  merged: {
+    by: {
+      merged: 'by merge',
+      squashed: 'by squash',
+      rebased: 'by rebase',
+    },
+    byPr: 'by pull request',
+    commit: 'commit {id}',
+    pr: 'PR #{number}',
+  },
   upstreamGone: {
     title: 'Tracked branch {upstream} was deleted on the server',
     hint: 'Its pull request was probably merged: “{branch}” is no longer attached.',
@@ -78,6 +88,13 @@ export const repo: Messages['repo'] = {
     ignore: 'Ignore',
   },
   sidebar: {
+    goneMerged:
+      'Merged into {into} ({how}): its remote branch was deleted, this branch can be deleted',
+    goneUnmerged: {
+      one: 'Remote branch {upstream} deleted with no merge detected: {count} commit missing from {into}',
+      other:
+        'Remote branch {upstream} deleted with no merge detected: {count} commits missing from {into}',
+    },
     upstreamGone:
       'Tracked branch {upstream} was deleted on the server: this branch is no longer attached',
     upstreamGoneShort: 'tracked branch deleted',
@@ -106,6 +123,7 @@ export const repo: Messages['repo'] = {
     },
   },
   refMenu: {
+    deleteMerged: 'Delete (merged into {into})',
     tracking: 'Tracked branch…',
     untrackGone: 'Stop tracking {upstream} (deleted)',
     tag: 'Tag {name}',
@@ -448,8 +466,17 @@ export const repo: Messages['repo'] = {
       'The local branch will be deleted. Its commits stay reachable if they were merged or pushed.',
     deleteBranchForce: 'Force (even if it isn’t merged)',
     deleteMergedTitle: 'Delete the old branch “{name}”?',
-    deleteMergedMessage:
-      'Its remote branch was deleted, so its pull request was probably merged into {into}. The local branch is only deleted if all its commits are in {into}.',
+    deleteMergedKnown: '“{name}” is merged into {into} ({how}): its changes are already there.',
+    deleteMergedMissing: {
+      one: 'Note: {count} local commit can’t be found in {into} (pull request edited before merging?).',
+      other:
+        'Note: {count} local commits can’t be found in {into} (pull request edited before merging?).',
+    },
+    deleteUnmergedCount: {
+      one: '{count} commit of “{name}” is missing from {into} and would be lost. No merge (squash, rebase or pull request) was detected.',
+      other:
+        '{count} commits of “{name}” are missing from {into} and would be lost. No merge (squash, rebase or pull request) was detected.',
+    },
     deleteUnmergedTitle: '“{name}” is not fully merged',
     deleteUnmergedMessage:
       'Some of its commits are not in {into}. That’s expected if the pull request was squash- or rebase-merged; otherwise those commits would be lost.',

@@ -19,6 +19,7 @@ import { backend } from '../../lib/backend';
 import { openLink } from '../../lib/openLink';
 import type { RefInfo } from '../../lib/types';
 import { ALL_BRANCHES, branchScope, scopeOf } from '../../store/graphScope';
+import { isMergedState, mainBranchOf, useMergeStates } from '../../store/mergeStates';
 import { useRepos } from '../../store/repos';
 import { attempt, notify } from '../../store/toasts';
 import { confirm, useUi } from '../../store/ui';
@@ -114,6 +115,7 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
             await useRepos.getState().refresh(path);
           }),
       },
+    deleteMergedEntry(path, ref, isCurrent),
     ref.kind === 'local' && {
       label: t('repo.refMenu.rename'),
       icon: <Pencil size={15} />,
@@ -146,6 +148,24 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
       onClick: () => git.deleteBranch(path, ref),
     },
   ];
+}
+
+/**
+ * « Supprimer (fusionnée dans develop) » : branche locale dont la branche suivie a disparu
+ * et dont la fusion est connue (moteur : classique, squash, rebase ; ou PR fusionnée).
+ */
+function deleteMergedEntry(path: string, ref: RefInfo, isCurrent: boolean): MenuItem {
+  if (ref.kind !== 'local' || isCurrent || !ref.upstreamGone) return null;
+  const { states, mergedPrs } = useMergeStates.getState();
+  const cached = states[path]?.[ref.shorthand];
+  if (!isMergedState(cached?.state, mergedPrs[path]?.[ref.shorthand])) return null;
+  const into = cached?.into ?? mainBranchOf(path, ref.shorthand)?.name;
+  if (!into) return null;
+  return {
+    label: t('repo.refMenu.deleteMerged', { into }),
+    icon: <Trash2 size={15} />,
+    onClick: () => void git.offerDeleteMerged(path, ref.shorthand, into),
+  };
 }
 
 /** Le graphe n'affiche-t-il que cette branche (choisie, ou courante en portée « HEAD ») ? */

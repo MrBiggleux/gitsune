@@ -68,6 +68,16 @@ export const repo: Messages['repo'] = {
     continue: 'Continue',
     abort: 'Abort',
   },
+  merged: {
+    by: {
+      merged: 'spajanjem',
+      squashed: 'squash-om',
+      rebased: 'rebase-om',
+    },
+    byPr: 'preko pull requesta',
+    commit: 'commit {id}',
+    pr: 'PR #{number}',
+  },
   upstreamGone: {
     title: 'Praćena grana {upstream} je obrisana na serveru',
     hint: 'Njen pull request je verovatno spojen: „{branch}” više nije povezana.',
@@ -79,6 +89,14 @@ export const repo: Messages['repo'] = {
     ignore: 'Zanemari',
   },
   sidebar: {
+    goneMerged:
+      'Spojena u {into} ({how}): njena udaljena grana je obrisana, ova grana se može obrisati',
+    goneUnmerged: {
+      one: 'Udaljena grana {upstream} obrisana bez otkrivenog spajanja: {count} commit nedostaje u {into}',
+      few: 'Udaljena grana {upstream} obrisana bez otkrivenog spajanja: {count} commita nedostaju u {into}',
+      other:
+        'Udaljena grana {upstream} obrisana bez otkrivenog spajanja: {count} commitova nedostaje u {into}',
+    },
     upstreamGone: 'Praćena grana {upstream} je obrisana na serveru: ova grana više nije povezana',
     upstreamGoneShort: 'praćena grana obrisana',
     currentChanges: 'Trenutne izmene',
@@ -114,6 +132,7 @@ export const repo: Messages['repo'] = {
     },
   },
   refMenu: {
+    deleteMerged: 'Obriši (spojena u {into})',
     tracking: 'Praćena grana…',
     untrackGone: 'Ne prati više {upstream} (obrisana)',
     tag: 'Tag {name}',
@@ -476,8 +495,19 @@ export const repo: Messages['repo'] = {
       'Lokalna grana biće obrisana. Njeni komiti ostaju dostupni ako su merge-ovani ili push-ovani.',
     deleteBranchForce: 'Forsiraj (čak i ako nije merge-ovana)',
     deleteMergedTitle: 'Obrisati staru granu „{name}”?',
-    deleteMergedMessage:
-      'Njena udaljena grana je obrisana, pa je njen pull request verovatno spojen u {into}. Lokalna grana se briše samo ako su svi njeni commitovi u {into}.',
+    deleteMergedKnown: '„{name}” je spojena u {into} ({how}): njene izmene su već tamo.',
+    deleteMergedMissing: {
+      one: 'Pažnja: {count} lokalni commit nije pronađen u {into} (pull request izmenjen pre spajanja?).',
+      few: 'Pažnja: {count} lokalna commita nisu pronađena u {into} (pull request izmenjen pre spajanja?).',
+      other:
+        'Pažnja: {count} lokalnih commitova nije pronađeno u {into} (pull request izmenjen pre spajanja?).',
+    },
+    deleteUnmergedCount: {
+      one: '{count} commit grane „{name}” nedostaje u {into} i bio bi izgubljen. Nije otkriveno nijedno spajanje (squash, rebase ili pull request).',
+      few: '{count} commita grane „{name}” nedostaju u {into} i bila bi izgubljena. Nije otkriveno nijedno spajanje (squash, rebase ili pull request).',
+      other:
+        '{count} commitova grane „{name}” nedostaje u {into} i bili bi izgubljeni. Nije otkriveno nijedno spajanje (squash, rebase ili pull request).',
+    },
     deleteUnmergedTitle: '„{name}” nije potpuno spojena',
     deleteUnmergedMessage:
       'Neki njeni commitovi nisu u {into}. To je očekivano ako je pull request spojen squash-om ili rebase-om; u suprotnom bi ti commitovi bili izgubljeni.',

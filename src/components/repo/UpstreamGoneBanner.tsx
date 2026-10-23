@@ -6,6 +6,7 @@ import { persist } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
+import { branchLabel, mainBranches } from '../../lib/mainBranch';
 import type { RefInfo } from '../../lib/types';
 import { useRepos } from '../../store/repos';
 import { useUi } from '../../store/ui';
@@ -21,9 +22,6 @@ const useDismissed = create<{ keys: Record<string, true>; dismiss: (key: string)
     { name: 'gitsune.upstream-gone', version: 1 },
   ),
 );
-
-/** Branches principales usuelles, par ordre de préférence (après celle de git flow). */
-const MAIN_NAMES = ['develop', 'main', 'master', 'trunk'];
 
 /**
  * Branche courante dont la branche suivie a été supprimée sur le serveur (souvent : sa pull
@@ -47,23 +45,13 @@ export function UpstreamGoneBanner({ path }: { path: string }) {
 
   // Branches principales disponibles (locales, sinon distantes : le checkout crée alors la
   // branche locale qui la suit), sans la branche courante.
-  const mains = useMemo(() => {
-    const names = [...new Set([develop, ...MAIN_NAMES].filter(Boolean) as string[])];
-    const out: RefInfo[] = [];
-    for (const name of names) {
-      if (name === head.branch) continue;
-      const ref =
-        refs?.find((r) => r.kind === 'local' && r.shorthand === name) ??
-        refs?.find((r) => r.kind === 'remote' && r.shorthand === `origin/${name}`) ??
-        refs?.find((r) => r.kind === 'remote' && r.shorthand.endsWith(`/${name}`));
-      if (ref) out.push(ref);
-    }
-    return out;
-  }, [refs, develop, head.branch]);
+  const mains = useMemo(
+    () => mainBranches(refs, develop, head.branch),
+    [refs, develop, head.branch],
+  );
 
   const show = head.gone && !!head.branch && !!head.upstream && !dismissed;
-  const label = (ref: RefInfo) =>
-    ref.kind === 'remote' ? ref.shorthand.slice(ref.shorthand.indexOf('/') + 1) : ref.shorthand;
+  const label = branchLabel;
 
   const switchAndUpdate = async (ref: RefInfo) => {
     const target = label(ref);
@@ -73,7 +61,7 @@ export function UpstreamGoneBanner({ path }: { path: string }) {
     if (useRepos.getState().repos[path]?.info?.head.branch !== target) return;
     await git.pull(path);
     // Puis l'ancienne branche, devenue inutile si sa pull request a été fusionnée.
-    if (previous) git.offerDeleteMerged(path, previous, target);
+    if (previous) void git.offerDeleteMerged(path, previous, target);
   };
 
   const locals = () =>

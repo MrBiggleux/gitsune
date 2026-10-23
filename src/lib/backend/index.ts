@@ -1,4 +1,5 @@
 import type {
+  BranchMergeState,
   GlobalHooksInfo,
   Account,
   IgnorePreview,
@@ -158,6 +159,8 @@ export interface Backend {
   deleteBranch(path: string, name: string, force: boolean): Promise<void>;
   renameBranch(path: string, from: string, to: string): Promise<void>;
   setUpstream(path: string, branch: string, upstream: string | null): Promise<void>;
+  /** Branches déjà fusionnées dans `into` (classique, squash, rebase) ; illisibles ignorées. */
+  mergeStates(path: string, branches: string[], into: string): Promise<BranchMergeState[]>;
   merge(path: string, ref: string, options: MergeOptions): Promise<MergeOutcome>;
   /** `noVerify` : comme `--no-verify`, le hook `pre-rebase` est sauté. */
   rebase(path: string, onto: string, noVerify?: boolean): Promise<RebaseOutcome>;

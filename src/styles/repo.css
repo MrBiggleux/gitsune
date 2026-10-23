@@ -3496,3 +3496,10 @@ body.dragging-card * {
   border-bottom-left-radius: 0;
   border-left: 1px solid color-mix(in srgb, var(--bg) 30%, transparent);
 }
+
+/* Branche suivie supprimée mais branche fusionnée (classique, squash, rebase, PR) : marque
+   calme, la branche est simplement supprimable. */
+.side-gone.merged {
+  color: var(--ok);
+  animation: none;
+}

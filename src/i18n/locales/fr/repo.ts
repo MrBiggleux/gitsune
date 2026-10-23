@@ -66,6 +66,16 @@ export const repo = {
     continue: 'Continue',
     abort: 'Abort',
   },
+  merged: {
+    by: {
+      merged: 'par fusion',
+      squashed: 'par squash',
+      rebased: 'par rebase',
+    },
+    byPr: 'par pull request',
+    commit: 'commit {id}',
+    pr: 'PR #{number}',
+  },
   upstreamGone: {
     title: 'La branche suivie {upstream} a été supprimée sur le serveur',
     hint: 'Sa pull request a sans doute été fusionnée : « {branch} » n’est plus rattachée.',
@@ -77,6 +87,13 @@ export const repo = {
     ignore: 'Ignorer',
   },
   sidebar: {
+    goneMerged:
+      'Fusionnée dans {into} ({how}) : sa branche distante a été supprimée, cette branche est supprimable',
+    goneUnmerged: {
+      one: 'Branche distante {upstream} supprimée sans fusion détectée : {count} commit absent de {into}',
+      other:
+        'Branche distante {upstream} supprimée sans fusion détectée : {count} commits absents de {into}',
+    },
     upstreamGone:
       'Branche suivie {upstream} supprimée sur le serveur : cette branche n’est plus rattachée',
     upstreamGoneShort: 'branche suivie supprimée',
@@ -105,6 +122,7 @@ export const repo = {
     },
   },
   refMenu: {
+    deleteMerged: 'Supprimer (fusionnée dans {into})',
     tracking: 'Branche suivie…',
     untrackGone: 'Ne plus suivre {upstream} (supprimée)',
     tag: 'Tag {name}',
@@ -446,8 +464,18 @@ export const repo = {
       'La branche locale sera supprimée. Ses commits restent accessibles s’ils sont mergés ou pushés.',
     deleteBranchForce: 'Forcer (même si elle n’est pas mergée)',
     deleteMergedTitle: 'Supprimer l’ancienne branche « {name} » ?',
-    deleteMergedMessage:
-      'Sa branche distante a été supprimée, sa pull request a sans doute été fusionnée dans {into}. La branche locale n’est supprimée que si tous ses commits sont dans {into}.',
+    deleteMergedKnown:
+      '« {name} » est fusionnée dans {into} ({how}) : ses modifications y sont déjà.',
+    deleteMergedMissing: {
+      one: 'Attention : {count} commit local reste introuvable dans {into} (pull request retouchée avant la fusion ?).',
+      other:
+        'Attention : {count} commits locaux restent introuvables dans {into} (pull request retouchée avant la fusion ?).',
+    },
+    deleteUnmergedCount: {
+      one: '{count} commit de « {name} » est absent de {into} et serait perdu. Aucune fusion (squash, rebase ou pull request) n’a été détectée.',
+      other:
+        '{count} commits de « {name} » sont absents de {into} et seraient perdus. Aucune fusion (squash, rebase ou pull request) n’a été détectée.',
+    },
     deleteUnmergedTitle: '« {name} » n’est pas entièrement fusionnée',
     deleteUnmergedMessage:
       'Certains de ses commits ne sont pas dans {into}. C’est normal si la pull request a été fusionnée par squash ou rebase ; sinon, ces commits seraient perdus.',

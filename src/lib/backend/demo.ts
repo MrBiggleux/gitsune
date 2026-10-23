@@ -9,6 +9,7 @@
  */
 import type {
   GlobalHooksInfo,
+  MergeState,
   IgnoreTarget,
   HookFolder,
   Account,
@@ -286,6 +287,39 @@ function resolveRef(repo: DemoRepo, ref: string): Resolved {
     }
   }
   return fail('refNotFound', ref);
+}
+
+/**
+ * État de fusion (démo) : comme le moteur, mais l'« empreinte » d'un commit est la liste de
+ * ses fichiers avec leurs lignes ajoutées et supprimées ; un squash a l'empreinte cumulée.
+ */
+function demoMergeState(repo: DemoRepo, tip: string, into: string): MergeState {
+  const inInto = ancestors(repo, [into]);
+  if (inInto.has(tip)) return { status: 'merged', unmergedCommits: 0, matchingCommit: null };
+  const inBranch = ancestors(repo, [tip]);
+  const commitsOf = (ids: Iterable<string>) =>
+    [...ids].map((id) => repo.commits.get(id)!).filter((c) => c && c.parents.length <= 1);
+  const own = commitsOf([...inBranch].filter((id) => !inInto.has(id)));
+  const arrived = commitsOf([...inInto].filter((id) => !inBranch.has(id)));
+  const signature = (files: { path: string; additions: number; deletions: number }[]) => {
+    const total = new Map<string, [number, number]>();
+    for (const f of files) {
+      const [a, d] = total.get(f.path) ?? [0, 0];
+      total.set(f.path, [a + f.additions, d + f.deletions]);
+    }
+    return [...total]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([p, [a, d]]) => `${p}:${a}:${d}`)
+      .join('|');
+  };
+  const squash = signature(own.flatMap((c) => c.files));
+  const found = arrived.find((c) => signature(c.files) === squash);
+  if (found) return { status: 'squashed', unmergedCommits: 0, matchingCommit: found.id };
+  const present = new Set(arrived.map((c) => signature(c.files)));
+  const missing = own.filter((c) => !present.has(signature(c.files))).length;
+  return missing === 0 && own.length
+    ? { status: 'rebased', unmergedCommits: 0, matchingCommit: null }
+    : { status: 'not-merged', unmergedCommits: Math.max(missing, 1), matchingCommit: null };
 }
 
 function aheadBehind(repo: DemoRepo, local: string | null, upstream: string | null) {
@@ -1312,6 +1346,19 @@ export const demoBackend: Backend = {
       repo.upstreams.set(branch, remote);
     }
     changed(repo);
+  },
+  async mergeStates(path, branches, into) {
+    await read();
+    const repo = repoAt(path);
+    const target = resolveRef(repo, into).id;
+    return copy(
+      branches
+        .filter((b) => repo.branches.has(b))
+        .map((branch) => ({
+          branch,
+          state: demoMergeState(repo, repo.branches.get(branch)!, target),
+        })),
+    );
   },
   async merge(path, ref, options) {
     await write();

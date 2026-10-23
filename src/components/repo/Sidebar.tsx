@@ -17,9 +17,8 @@ import {
   Tag,
   Trash2,
   GitCommitVertical,
-  TriangleAlert,
 } from 'lucide-react';
-import { memo, useMemo, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { groupStacks } from '../../lib/prStacks';
@@ -36,6 +35,8 @@ import { useUi } from '../../store/ui';
 import { openMenu, openMenuBelow } from '../Menu';
 import { refMenu, remoteMenu } from './refMenu';
 import { SubmodulesSection } from './SubmodulesSection';
+import { GoneMark } from './GoneMark';
+import { refreshMergeStates } from '../../store/mergeStates';
 
 interface TreeNode {
   name: string;
@@ -130,6 +131,10 @@ export const Sidebar = memo(function Sidebar({
     return (repo?.refs ?? []).filter((r) => !q || r.shorthand.toLowerCase().includes(q));
   }, [repo?.refs, filter]);
   const tagSort = useSettings((s) => s.tagSort);
+  // Branches dont la branche suivie a disparu : fusionnées (squash, rebase…) ou non ?
+  useEffect(() => {
+    void refreshMergeStates(path);
+  }, [path, repo?.refs]);
   if (!repo?.info) return null;
 
   const locals = refs.filter((r) => r.kind === 'local');
@@ -540,15 +545,7 @@ function RefItem({
       <span className="side-icon">{icon}</span>
       <span className="side-label">{label}</span>
       {/* Branche suivie supprimée sur le serveur : avertissement bien visible. */}
-      {ref.upstreamGone && (
-        <span
-          className="side-gone"
-          title={t('repo.sidebar.upstreamGone', { upstream: ref.upstream ?? '' })}
-          aria-label={t('repo.sidebar.upstreamGone', { upstream: ref.upstream ?? '' })}
-        >
-          <TriangleAlert size={13} strokeWidth={2.4} />
-        </span>
-      )}
+      {ref.upstreamGone && <GoneMark path={path} refInfo={ref} />}
       {ref.ahead > 0 && (
         <span className="side-track" title={t('repo.sidebar.toPush', { count: ref.ahead })}>
           <ArrowUp size={11} />

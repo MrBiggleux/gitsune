@@ -84,6 +84,7 @@ pub fn run() {
             commands::delete_branch,
             commands::rename_branch,
             commands::set_upstream,
+            commands::merge_states,
             commands::merge,
             commands::rebase,
             commands::cherry_pick,

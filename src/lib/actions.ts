@@ -10,6 +10,8 @@ import { useRepos } from '../store/repos';
 import { useSettings } from '../store/settings';
 import { attempt, errorText, notify, withProgress } from '../store/toasts';
 import { appLog, errorForLog } from './appLog';
+import { mergeHow } from './mergeHow';
+import { isMergedState, loadMergedPrs, useMergeStates } from '../store/mergeStates';
 import { confirm, useUi } from '../store/ui';
 import { backend } from './backend';
 import type { IgnoreTarget, MergeOutcome, RebaseOutcome, RefInfo, ResetMode } from './types';
@@ -336,42 +338,58 @@ export const git = {
   },
 
   /**
-   * Après le retour sur la branche principale (bandeau « branche suivie supprimée ») :
-   * propose de supprimer l'ancienne branche, dont la pull request a sans doute été
-   * fusionnée. Une fusion par squash ou rebase laisse ses commits « non fusionnés » au sens
-   * de Git : on l'explique avant de proposer de forcer.
+   * Propose de supprimer une branche dont la branche suivie a disparu (après le retour sur
+   * la branche principale, ou depuis son menu). On vérifie d'abord comment elle a été
+   * fusionnée : classique, squash, rebase (moteur) ou pull request fusionnée (hébergeur).
    */
-  offerDeleteMerged(path: string, branch: string, into: string) {
-    const deleted = () =>
-      notify.success(t('repo.actions.branchDeleted', { name: branch }), undefined, { path });
+  async offerDeleteMerged(path: string, branch: string, into: string) {
+    // État à jour (le cache peut dater d'avant le pull) et PR fusionnée, si connue.
+    loadMergedPrs(path);
+    const state = await backend.mergeStates(path, [branch], into).then(
+      (results) => results[0]?.state,
+      () => undefined,
+    );
+    const pr = useMergeStates.getState().mergedPrs[path]?.[branch];
+    const remove = (force: boolean) =>
+      run(path, t('repo.actions.deleteFailed'), async () => {
+        await backend.deleteBranch(path, branch, force);
+        notify.success(t('repo.actions.branchDeleted', { name: branch }), undefined, { path });
+      }).then(() => undefined);
+
+    if (isMergedState(state, pr)) {
+      // Commits introuvables malgré une PR fusionnée (PR retouchée avant la fusion…) :
+      // on le dit, rien ne doit disparaître en silence.
+      const missing = state?.status === 'not-merged' ? state.unmergedCommits : 0;
+      const how = mergeHow(t, state, pr);
+      confirm({
+        title: t('repo.actions.deleteMergedTitle', { name: branch }),
+        message: [
+          t('repo.actions.deleteMergedKnown', { name: branch, into, how }),
+          missing > 0 && t('repo.actions.deleteMergedMissing', { count: missing, into }),
+        ]
+          .filter(Boolean)
+          .join(' '),
+        confirm: t('repo.actions.delete'),
+        danger: missing > 0,
+        // Squash, rebase ou PR : les commits de la branche ne sont pas des ancêtres de la
+        // branche principale, et Git refuse alors la suppression sans la forcer, alors que
+        // leurs modifications y sont déjà. Seule une fusion classique s'en passe.
+        onConfirm: () => remove(state?.status !== 'merged'),
+      });
+      return;
+    }
     confirm({
-      title: t('repo.actions.deleteMergedTitle', { name: branch }),
-      message: t('repo.actions.deleteMergedMessage', { name: branch, into }),
-      confirm: t('repo.actions.delete'),
+      title: t('repo.actions.deleteUnmergedTitle', { name: branch }),
+      message: state
+        ? t('repo.actions.deleteUnmergedCount', {
+            name: branch,
+            into,
+            count: state.unmergedCommits,
+          })
+        : t('repo.actions.deleteUnmergedMessage', { name: branch, into }),
+      confirm: t('repo.actions.deleteAnyway'),
       danger: true,
-      onConfirm: async () => {
-        try {
-          await backend.deleteBranch(path, branch, false);
-          deleted();
-          await refresh(path);
-        } catch (error) {
-          if (!isEngineError(error) || error.code !== 'notMerged') {
-            notify.error(t('repo.actions.deleteFailed'), errorText(error), { path });
-            return;
-          }
-          confirm({
-            title: t('repo.actions.deleteUnmergedTitle', { name: branch }),
-            message: t('repo.actions.deleteUnmergedMessage', { name: branch, into }),
-            confirm: t('repo.actions.deleteAnyway'),
-            danger: true,
-            onConfirm: () =>
-              run(path, t('repo.actions.deleteFailed'), async () => {
-                await backend.deleteBranch(path, branch, true);
-                deleted();
-              }).then(() => undefined),
-          });
-        }
-      },
+      onConfirm: () => remove(true),
     });
   },
 

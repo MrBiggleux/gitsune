@@ -62,6 +62,22 @@ export interface RepoInfo {
 
 export type RefKind = 'local' | 'remote' | 'tag';
 
+/** Façon dont une branche a été fusionnée dans une autre (voir crates/gitsune-core/src/merged.rs). */
+export type MergeStatus = 'merged' | 'squashed' | 'rebased' | 'not-merged';
+
+export interface MergeState {
+  status: MergeStatus;
+  /** Commits de la branche dont les modifications sont introuvables (non fusionnée). */
+  unmergedCommits: number;
+  /** Commit de la branche principale qui apporte le squash, s'il est identifié. */
+  matchingCommit: string | null;
+}
+
+export interface BranchMergeState {
+  branch: string;
+  state: MergeState;
+}
+
 export interface RefInfo {
   /** Nom complet (`refs/heads/main`). */
   name: string;

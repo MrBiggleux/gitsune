@@ -940,6 +940,30 @@ export function buildGitsune(): DemoRepo {
   );
   // Elle suivait une branche distante supprimée depuis sur le serveur.
   repo.upstreams.set('experiment/conflict-demo', 'origin/experiment/conflict-demo');
+  // Branche dont la pull request a été fusionnée par squash dans develop, puis supprimée
+  // sur le serveur : un seul commit sur develop reprend ses deux commits.
+  repo.branches.set('feature/raccourcis-graphe', b.tip('develop'));
+  const squashed = [
+    b.commit(
+      'feature/raccourcis-graphe',
+      'feat(graphe): raccourcis de navigation',
+      b.changes(['src/hooks/useShortcuts.ts']),
+      { author: me },
+    ),
+    b.commit(
+      'feature/raccourcis-graphe',
+      'docs(graphe): raccourcis dans l’aide',
+      b.changes(['docs/RACCOURCIS.md']),
+      { author: me },
+    ),
+  ];
+  b.commit(
+    'develop',
+    'feat(graphe): raccourcis de navigation (#41)',
+    squashed.flatMap((c) => c.files),
+    { author: me },
+  );
+  repo.upstreams.set('feature/raccourcis-graphe', 'origin/feature/raccourcis-graphe');
 
   // develop : 1 commit distant à récupérer, 2 commits locaux à pousser.
   const base = b.tip('develop');
