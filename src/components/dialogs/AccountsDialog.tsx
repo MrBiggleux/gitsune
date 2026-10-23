@@ -146,12 +146,32 @@ const toInput = (a: Account): AccountInput => ({
   sshKeyPath: a.sshKeyPath,
 });
 
-/** Page où créer un jeton, selon l'hébergeur (jeton à granularité fine chez GitHub). */
+/**
+ * Portées pré-cochées du jeton classique GitHub : dépôts, workflows (pousser un fichier de
+ * `.github/workflows`), organisations, et projets des issues en lecture.
+ */
+const GITHUB_SCOPES = 'repo,workflow,read:org,read:project';
+
+/** Hôte GitHub du compte (github.com ou GitHub Enterprise Server). */
+const githubHost = (input: AccountInput) =>
+  input.host.trim() && input.host.trim() !== 'github.com' ? input.host.trim() : 'github.com';
+
+/**
+ * Page où créer un jeton, selon l'hébergeur. GitHub : jeton classique avec les portées
+ * utiles déjà cochées (la page de GitHub les prend dans l'adresse).
+ */
 function tokenUrl(input: AccountInput): string | null {
-  if (input.provider === 'github' && (!input.host || input.host === 'github.com')) {
-    return 'https://github.com/settings/tokens?type=beta';
+  if (input.provider === 'github') {
+    return `https://${githubHost(input)}/settings/tokens/new?scopes=${GITHUB_SCOPES}&description=Gitsune`;
   }
   return tokenSettingsUrl(input.provider, input.host, input.organization);
+}
+
+/** GitHub : création d'un jeton à granularité fine (droits à choisir à la main). */
+function fineTokenUrl(input: AccountInput): string | null {
+  return input.provider === 'github'
+    ? `https://${githubHost(input)}/settings/personal-access-tokens/new`
+    : null;
 }
 
 function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
@@ -343,6 +363,7 @@ function AccountForm({
 
   const set = (patch: Partial<AccountInput>) => setInput((i) => ({ ...i, ...patch }));
   const link = tokenUrl(input);
+  const fineLink = fineTokenUrl(input);
   const selfHosted = input.provider === 'generic';
   const valid =
     !!input.host.trim() &&
@@ -452,9 +473,22 @@ function AccountForm({
           <>
             {tokenHelp(input.provider)}{' '}
             {link && (
-              <button type="button" className="link-btn" onClick={() => void openLink(link)}>
+              <button
+                type="button"
+                className="link-btn"
+                title={fineLink ? t('dialogs.accounts.createTokenScoped') : undefined}
+                onClick={() => void openLink(link)}
+              >
                 {t('dialogs.accounts.createToken')} <ExternalLink size={11} />
               </button>
+            )}
+            {fineLink && (
+              <>
+                {' · '}
+                <button type="button" className="link-btn" onClick={() => void openLink(fineLink)}>
+                  {t('dialogs.accounts.createFineToken')} <ExternalLink size={11} />
+                </button>
+              </>
             )}
           </>
         }

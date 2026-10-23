@@ -52,7 +52,7 @@ export const common = {
   },
   tokenHelp: {
     github:
-      'Jeton d’accès personnel (fine-grained ou classique) avec les droits « repo » et « read:org », et « read:project » pour les projets des issues (« project » pour les modifier).',
+      'Jeton d’accès personnel (fine-grained ou classique) avec les droits « repo » et « read:org », et « read:project » pour les projets des issues (« project » pour les modifier) ; « workflow » pour pousser des fichiers de .github/workflows.',
     azure: 'Personal Access Token avec les droits Code (Read & Write).',
     gitlab: 'Jeton d’accès personnel avec les droits « api » et « write_repository ».',
     bitbucket: 'Mot de passe d’application (App password) avec les droits Repositories.',

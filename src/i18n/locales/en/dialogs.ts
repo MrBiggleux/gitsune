@@ -200,6 +200,8 @@ export const dialogs: Messages['dialogs'] = {
     sshKeyAuto: 'Automatic',
     token: 'Access token',
     createToken: 'Create a token',
+    createTokenScoped: 'Classic token, with the needed scopes already checked',
+    createFineToken: 'or fine-grained',
     tokenSaved: '••••••••  stored in the keychain',
     tokenPlaceholder: 'Paste the token',
     removeToken: 'Remove',

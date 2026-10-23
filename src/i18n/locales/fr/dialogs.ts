@@ -202,6 +202,8 @@ export const dialogs = {
     sshKeyAuto: 'Automatique',
     token: 'Jeton d’accès',
     createToken: 'Créer un jeton',
+    createTokenScoped: 'Jeton classique, avec les portées utiles déjà cochées',
+    createFineToken: 'ou à granularité fine',
     tokenSaved: '••••••••  enregistré dans le trousseau',
     tokenPlaceholder: 'Coller le jeton',
     removeToken: 'Retirer',

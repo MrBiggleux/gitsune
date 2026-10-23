@@ -203,6 +203,8 @@ export const dialogs: Messages['dialogs'] = {
     sshKeyAuto: 'Automatski',
     token: 'Pristupni token',
     createToken: 'Napravi token',
+    createTokenScoped: 'Klasični token, sa već označenim potrebnim dozvolama',
+    createFineToken: 'ili fine-grained',
     tokenSaved: '••••••••  sačuvan u privesku ključeva',
     tokenPlaceholder: 'Nalepi token',
     removeToken: 'Ukloni',
