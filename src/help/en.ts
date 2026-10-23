@@ -161,7 +161,7 @@ export const en: HelpContent = {
           items: [
             'When the **tracked branch was deleted** on the server, a banner offers to switch to the main branch and update it, then to delete the old branch.',
             'Gitsune detects merges **by squash** and **by rebase**: the branch is marked “merged”, and its menu offers “Delete (merged into main)”.',
-            '**Protected branches** (repository settings) show a padlock: Gitsune asks for confirmation before deleting them or force pushing to them.',
+            '**Protected branches** (repository settings, or [common rules](#repoSettings) for all repositories or a workspace) show a padlock: Gitsune asks for confirmation before deleting them or force pushing to them.',
           ],
         },
         {
@@ -282,7 +282,7 @@ export const en: HelpContent = {
       title: 'Repository settings',
       summary: 'Settings specific to one repository, stored in its `.git/config`.',
       keywords:
-        'settings repository identity remotes signing main branch protected fetching graph hidden messages convention length template',
+        'settings repository identity remotes signing main branch protected fetching graph hidden messages convention length template common rules workspace inheritance includeif gitconfig',
       blocks: [
         {
           type: 'p',
@@ -308,9 +308,22 @@ export const en: HelpContent = {
             ['AI assistants', 'See [AI assistants](#ai).'],
           ],
         },
+        { type: 'h', text: 'Common rules and workspaces' },
+        {
+          type: 'p',
+          text: 'Protected and hidden branches, main branch, graph scope, automatic fetch, spell checker languages, message convention and length can also be set for **all repositories** (Settings › Common rules, in `~/.gitconfig`) or for the repositories of a **workspace** (“Rules…” button in Settings › Git › Workspaces, a file Git includes with `includeIf`).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Lists** (protected, hidden branches): they add up. An inherited value is shown with its level (“common”, “workspace: …”) and is changed at that level.',
+            '**Single values** and the **convention** (types, scopes and blocking together): the most specific level wins, repository then workspace then common; “Inherit” takes the one from the level above.',
+            '**Do without inherited rules**: uncheck “Apply common and workspace rules” at the top of the sections (`gitsune.inherit = false`).',
+          ],
+        },
         {
           type: 'tip',
-          text: '“Inherit” lets a setting follow the global configuration of Gitsune or Git.',
+          text: '“Inherit” lets a setting follow the level above, then the global configuration of Gitsune or Git.',
         },
       ],
     },
@@ -408,7 +421,7 @@ export const en: HelpContent = {
       title: 'Application settings',
       summary: 'Themes, language, density, spelling, notifications.',
       keywords:
-        'settings theme dark light accent density font language spelling notifications log gravatar avatars animations',
+        'settings theme dark light accent density font language spelling notifications log gravatar avatars animations common rules workspace',
       blocks: [
         {
           type: 'p',
@@ -419,7 +432,8 @@ export const en: HelpContent = {
           items: [
             '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), accent color, density, code font, file icons, animations.',
             '**Spelling**: languages checked in commit messages, personal dictionary.',
-            '**Git**: identity, pull, automatic fetch, cloning, links, terminal.',
+            '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces.',
+            '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',
             '**Links and issues**: clickable references to Jira, Linear… ([Pull requests and issues](#pullRequests)).',
             '**About**: version, application log, shortcuts, and the “Show what’s new after an update” option.',
           ],

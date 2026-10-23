@@ -41,7 +41,7 @@ export function UpstreamGoneBanner({ path }: { path: string }) {
   );
   const refs = useRepos((s) => s.repos[path]?.refs);
   const develop = useRepos((s) => s.repos[path]?.flow?.develop);
-  const configured = useRepoSettings((s) => s.infos[path]?.settings.mainBranch);
+  const configured = useRepoSettings((s) => s.infos[path]?.effective.mainBranch);
   const key = `${path}|${head.branch}|${head.upstream}`;
   const dismissed = useDismissed((s) => !!s.keys[key]);
 

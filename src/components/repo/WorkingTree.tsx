@@ -70,8 +70,9 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
     (s) =>
       s.infos[path]?.installed.some((h) => h.enabled && COMMIT_HOOKS.includes(h.name)) ?? false,
   );
-  // Paramètres du dépôt › Messages : convention, longueur conseillée, modèle, langues.
-  const repoSettings = useRepoSettings((s) => s.infos[path]?.settings);
+  // Paramètres du dépôt › Messages : convention, longueur conseillée, modèle, langues (ce qui
+  // s'applique : dépôt, espace de travail ou règles communes).
+  const repoSettings = useRepoSettings((s) => s.infos[path]?.effective);
   const templateText = useRepoSettings((s) => s.infos[path]?.templateText ?? null);
   const rules = useMemo(() => conventionRules(repoSettings), [repoSettings]);
   const template = useMemo(() => templateDraft(templateText), [templateText]);
@@ -488,10 +489,12 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
           <SpellLanguagesButton
             own={ownLanguages}
             onOwnChange={(spellLanguages) => {
-              if (repoSettings)
+              // Enregistré au niveau du dépôt (pas dans les règles héritées).
+              const own = useRepoSettings.getState().infos[path]?.settings;
+              if (own)
                 void useRepoSettings
                   .getState()
-                  .save(path, { ...repoSettings, spellLanguages })
+                  .save(path, { ...own, spellLanguages })
                   .catch((error: unknown) =>
                     notify.error(t('repoSettings.saveFailed'), error, { path }),
                   );

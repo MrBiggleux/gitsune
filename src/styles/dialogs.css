@@ -3446,6 +3446,79 @@
   margin: 6px 0 2px;
   color: var(--text-muted);
 }
+/* Règles héritées (commun, espace de travail) : pastilles non retirables avec leur niveau. */
+.spell-word.inherited {
+  padding-right: 4px;
+  gap: 6px;
+  border-style: dashed;
+  background: transparent;
+  color: var(--text-muted);
+}
+.level-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--bg-elev-2);
+  color: var(--text-faint);
+}
+.level-badge.common {
+  background: color-mix(in srgb, var(--info) 16%, transparent);
+  color: var(--info);
+}
+.level-badge.workspace {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+/* Bandeau d'héritage en tête des sections d'un dépôt. */
+.rules-inherit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  font-size: 12.5px;
+}
+.rules-inherit-icon {
+  flex: none;
+  color: var(--info);
+}
+.rules-inherit.off .rules-inherit-icon {
+  color: var(--text-faint);
+}
+.rules-inherit-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0 -8px;
+}
+/* Réglages › Règles communes : un groupe par thème (branches, graphe…). */
+.rules-group + .rules-group {
+  margin-top: 18px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.rules-group-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 14px 0 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.rules-group-title svg {
+  color: var(--accent);
+}
+
 .settings-section .desc {
   font-size: 12px;
   color: var(--text-faint);

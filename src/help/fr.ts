@@ -161,7 +161,7 @@ export const fr: HelpContent = {
           items: [
             'Quand la **branche suivie a été supprimée** sur le serveur, un bandeau propose de passer sur la branche principale et de la mettre à jour, puis de supprimer l’ancienne branche.',
             'Gitsune détecte les fusions **par squash** et **par rebase** : la branche est marquée « fusionnée », et le menu propose « Supprimer (fusionnée dans main) ».',
-            'Les **branches protégées** (paramètres du dépôt) portent un cadenas : Gitsune demande confirmation avant de les supprimer ou d’y pousser en force.',
+            'Les **branches protégées** (paramètres du dépôt, ou [règles communes](#repoSettings) à tous les dépôts ou à un espace de travail) portent un cadenas : Gitsune demande confirmation avant de les supprimer ou d’y pousser en force.',
           ],
         },
         {
@@ -282,7 +282,7 @@ export const fr: HelpContent = {
       title: 'Paramètres du dépôt',
       summary: 'Réglages propres à un dépôt, enregistrés dans son `.git/config`.',
       keywords:
-        'paramètres dépôt identité remotes signature branche principale protégées récupération graphe masquées messages convention longueur modèle',
+        'paramètres dépôt identité remotes signature branche principale protégées récupération graphe masquées messages convention longueur modèle règles communes espace de travail héritage includeif gitconfig',
       blocks: [
         {
           type: 'p',
@@ -311,9 +311,22 @@ export const fr: HelpContent = {
             ['Assistants IA', 'Voir [Assistants IA](#ai).'],
           ],
         },
+        { type: 'h', text: 'Règles communes et espaces de travail' },
+        {
+          type: 'p',
+          text: 'Branches protégées et masquées, branche principale, portée du graphe, récupération automatique, langues du correcteur, convention et longueur des messages se définissent aussi pour **tous les dépôts** (Réglages › Règles communes, dans `~/.gitconfig`) ou pour les dépôts d’un **espace de travail** (bouton « Règles… » de Réglages › Git › Espaces de travail, fichier inclus par Git avec `includeIf`).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Listes** (branches protégées, masquées) : elles s’additionnent. Une valeur héritée s’affiche avec son niveau (« commun », « espace : … ») et se modifie à ce niveau.',
+            '**Valeurs simples** et **convention** (types, portées, blocage ensemble) : le niveau le plus précis l’emporte, dépôt puis espace puis commun ; « Hériter » reprend celle du niveau supérieur.',
+            '**Se passer des règles héritées** : décochez « Appliquer les règles communes et de l’espace de travail » en tête des sections (`gitsune.inherit = false`).',
+          ],
+        },
         {
           type: 'tip',
-          text: '« Hériter » laisse un réglage suivre la configuration globale de Gitsune ou de Git.',
+          text: '« Hériter » laisse un réglage suivre le niveau supérieur, puis la configuration globale de Gitsune ou de Git.',
         },
       ],
     },
@@ -412,7 +425,7 @@ export const fr: HelpContent = {
       title: 'Réglages de l’application',
       summary: 'Thèmes, langue, densité, orthographe, notifications.',
       keywords:
-        'réglages thème sombre clair accent densité police langue orthographe notifications journal gravatar avatars animations',
+        'réglages thème sombre clair accent densité police langue orthographe notifications journal gravatar avatars animations règles communes espace de travail',
       blocks: [
         {
           type: 'p',
@@ -423,7 +436,8 @@ export const fr: HelpContent = {
           items: [
             '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), couleur d’accent, densité, police du code, icônes de fichiers, animations.',
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
-            '**Git** : identité, pull, fetch automatique, clonage, liens, terminal.',
+            '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail.',
+            '**Règles communes** : branches protégées et masquées, convention des messages… pour tous les dépôts ou ceux d’un espace de travail ([Paramètres du dépôt](#repoSettings)).',
             '**Liens et tickets** : références cliquables vers Jira, Linear… ([Pull requests et issues](#pullRequests)).',
             '**À propos** : version, journal de l’application, raccourcis, et l’option « Afficher les nouveautés après une mise à jour ».',
           ],

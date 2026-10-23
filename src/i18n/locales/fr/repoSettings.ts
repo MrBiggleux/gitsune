@@ -42,7 +42,8 @@ export const repoSettings = {
     pruneDesc:
       'Retire les branches distantes supprimées sur le serveur à chaque récupération (fetch.prune).',
     auto: 'Récupération automatique',
-    autoDesc: 'Pour ce dépôt, qu’il soit ouvert ou en arrière-plan. Réglage global : {global}.',
+    autoDesc:
+      'Pour {scope}, que le dépôt soit ouvert ou en arrière-plan. Sans réglage ici : {global}.',
     custom: 'Personnalisée',
     disabled: 'Désactivée',
     interval: 'Toutes les',
@@ -74,7 +75,7 @@ export const repoSettings = {
     spellTitle: 'Correcteur orthographique',
     ownLanguages: 'Langues propres à ce dépôt',
     ownLanguagesDesc:
-      'Remplacent celles des réglages pour les messages de ce dépôt (gitsune.spellLanguages).',
+      'Remplacent celles des réglages et des niveaux supérieurs pour les messages de {scope} (gitsune.spellLanguages).',
     conventionTitle: 'Convention',
     convention: 'Convention des messages',
     conventionDesc:

@@ -451,10 +451,29 @@ export interface Backend {
   repoIdentity(path: string): Promise<RepoIdentity>;
   /** Identité propre au dépôt (`.git/config`) ; `null` : retour à l'identité globale. */
   setRepoIdentity(path: string, identity: Identity | null): Promise<void>;
-  /** Paramètres du dépôt (`.git/config`), valeurs héritées et modèle de message. */
-  repoSettings(path: string): Promise<RepoSettingsInfo>;
+  /**
+   * Paramètres du dépôt (`.git/config`), règles communes et de son espace de travail
+   * (`workspaces` : dossiers des espaces connus), valeurs héritées et modèle de message.
+   */
+  repoSettings(path: string, workspaces: string[]): Promise<RepoSettingsInfo>;
   /** Enregistre les paramètres du dépôt ; valeur vide ou `null` : clé retirée. */
-  setRepoSettings(path: string, settings: RepoSettings): Promise<RepoSettingsInfo>;
+  setRepoSettings(
+    path: string,
+    settings: RepoSettings,
+    workspaces: string[],
+  ): Promise<RepoSettingsInfo>;
+  /** Appliquer (ou non) les règles communes et de l'espace de travail (`gitsune.inherit`). */
+  setRepoInherit(path: string, inherit: boolean, workspaces: string[]): Promise<RepoSettingsInfo>;
+  /** Règles communes à tous les dépôts (`~/.gitconfig`, clés `gitsune.*`). */
+  commonRules(): Promise<RepoSettings>;
+  /** Enregistre les règles communes (seules les clés hiérarchiques sont écrites). */
+  setCommonRules(rules: RepoSettings): Promise<RepoSettings>;
+  /** Règles d'un espace de travail (fichier inclus par Git avec `includeIf`). */
+  workspaceRules(root: string): Promise<RepoSettings>;
+  /** Enregistre les règles d'un espace ; plus aucune règle : fichier et `includeIf` retirés. */
+  setWorkspaceRules(root: string, rules: RepoSettings): Promise<RepoSettings>;
+  /** Retire les règles d'un espace (quand on le supprime de la liste). */
+  removeWorkspaceRules(root: string): Promise<void>;
   /** Clés de signature trouvées (gpg, `~/.ssh`). */
   signingKeys(path: string | null): Promise<SigningKey[]>;
   /** Essaie de signer avec les réglages du dépôt (erreur `signingFailed` sinon). */

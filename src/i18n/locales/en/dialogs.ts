@@ -274,6 +274,7 @@ export const dialogs: Messages['dialogs'] = {
       hooks: 'Hooks',
       appearance: 'Appearance',
       git: 'Git',
+      rules: 'Common rules',
       stats: 'Statistics',
       about: 'About',
       links: 'Links and issues',

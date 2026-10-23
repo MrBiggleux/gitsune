@@ -24,6 +24,8 @@ import {
   FolderTree,
   UserRound,
   KeyRound,
+  Layers,
+  ListChecks,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
@@ -61,6 +63,7 @@ import { LabelSettings } from '../RepoLabels';
 import { SpellSettings } from './SpellSettings';
 import { SpellCheck } from 'lucide-react';
 import { GlobalIdentitySettings } from './IdentityForm';
+import { RulesSettings } from './RulesSettings';
 
 type Section =
   | 'appearance'
@@ -68,6 +71,7 @@ type Section =
   | 'accounts'
   | 'ssh'
   | 'git'
+  | 'rules'
   | 'hooks'
   | 'sources'
   | 'links'
@@ -94,6 +98,7 @@ const GROUPS: { id: string; sections: { id: Section; icon: ReactNode }[] }[] = [
     id: 'git',
     sections: [
       { id: 'git', icon: <GitBranch size={16} /> },
+      { id: 'rules', icon: <Layers size={16} /> },
       { id: 'hooks', icon: <Webhook size={16} /> },
       { id: 'sources', icon: <FolderTree size={16} /> },
       { id: 'links', icon: <Link2 size={16} /> },
@@ -116,6 +121,12 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
     const wanted = dialog.section === 'accounts' && dialog.tab === 'ssh' ? 'ssh' : dialog.section;
     return SECTIONS.some((s) => s.id === wanted) ? (wanted as Section) : 'appearance';
   });
+  // Règles : niveau édité (un espace de travail, sinon le commun).
+  const [rulesWorkspace, setRulesWorkspace] = useState<string | null>(dialog.workspace ?? null);
+  const openRules = (root: string) => {
+    setRulesWorkspace(root);
+    setSection('rules');
+  };
   return (
     <Modal
       open={open}
@@ -166,7 +177,10 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
                 <AccountsSettings accountId={dialog.accountId} view="accounts" />
               )}
               {section === 'ssh' && <AccountsSettings view="ssh" />}
-              {section === 'git' && <GitSettings />}
+              {section === 'git' && <GitSettings onRules={openRules} />}
+              {section === 'rules' && (
+                <RulesSettings workspace={rulesWorkspace} onWorkspace={setRulesWorkspace} />
+              )}
               {section === 'hooks' && <GlobalHooksSettings />}
               {section === 'sources' && <SourcesSettings />}
               {section === 'links' && <LinksSettings />}
@@ -476,7 +490,7 @@ function ThemeCard({
 
 /* ── Git ─────────────────────────────────────────────────────────────────── */
 
-function GitSettings() {
+function GitSettings({ onRules }: { onRules: (root: string) => void }) {
   const t = useT();
   const s = useSettings();
   return (
@@ -583,13 +597,16 @@ function GitSettings() {
         />
       </div>
       <h3>{t('workspaces.title')}</h3>
-      <WorkspaceSettings />
+      <WorkspaceSettings onRules={onRules} />
     </div>
   );
 }
 
-/** Espaces de travail : liste, ajout, retrait (les dépôts s'affichent sur l'accueil). */
-function WorkspaceSettings() {
+/**
+ * Espaces de travail : liste, ajout, retrait (les dépôts s'affichent sur l'accueil), et accès
+ * aux règles de chacun (Réglages › Règles communes, sur cet espace).
+ */
+function WorkspaceSettings({ onRules }: { onRules: (root: string) => void }) {
   const t = useT();
   const workspaces = useWorkspaces((s) => s.workspaces);
   const scans = useWorkspaces((s) => s.scans);
@@ -612,6 +629,14 @@ function WorkspaceSettings() {
                     ? t('workspaces.repos', { count: scan.scan.repos.length })
                     : ''}
               </span>
+              <button
+                type="button"
+                className="btn ghost small"
+                title={t('rules.workspaceRulesTitle')}
+                onClick={() => onRules(w.path)}
+              >
+                <ListChecks size={13} /> {t('rules.workspaceRules')}
+              </button>
               <button
                 type="button"
                 className="icon-btn small"

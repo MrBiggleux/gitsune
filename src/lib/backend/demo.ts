@@ -42,6 +42,14 @@ import type {
   WorkingStatus,
 } from '../types';
 import { issueMentions } from '../issueMentions';
+import {
+  effectiveRules,
+  emptyRules,
+  isEmptyRules,
+  rootName,
+  rulesOnly,
+  workspaceOf,
+} from '../ruleLevels';
 import { DEFAULT_DIFF_OPTIONS } from '../types';
 import { coveredHunks, rehunk } from './demoHunks';
 import {
@@ -512,34 +520,15 @@ function effectiveIdentity(path: string): Identity {
   };
 }
 
-/* Paramètres des dépôts (`.git/config` local) */
+/* Paramètres des dépôts (`.git/config` local) et règles communes / d'espace de travail */
 
-const emptySettings = (): RepoSettings => ({
-  mainBranch: null,
-  protectedBranches: [],
-  pull: null,
-  prune: null,
-  autoFetch: null,
-  signing: { enabled: null, format: null, key: null, program: null },
-  spellLanguages: [],
-  convention: 'none',
-  conventionTypes: [],
-  conventionScopes: [],
-  blockNonConforming: false,
-  maxSummary: null,
-  template: null,
-  hiddenBranches: [],
-  defaultScope: null,
-});
-
-/** Dépôt de démo « gitsune » : branches protégées et masquées, convention, signature SSH. */
+/** Dépôt de démo « gitsune » : une branche protégée en plus, convention, signature SSH. */
 const repoSettings = new Map<string, RepoSettings>([
   [
     `${DEMO_ROOT}/gitsune`,
     {
-      ...emptySettings(),
-      protectedBranches: ['main', 'release/*'],
-      hiddenBranches: ['dependabot/*'],
+      ...emptyRules(),
+      protectedBranches: ['hotfix/*'],
       convention: 'conventional',
       conventionScopes: ['core', 'graphe', 'onglets', 'themes', 'push', 'palette'],
       signing: {
@@ -551,12 +540,30 @@ const repoSettings = new Map<string, RepoSettings>([
     },
   ],
 ]);
-const settingsOf = (path: string) => repoSettings.get(normalize(path)) ?? emptySettings();
+const settingsOf = (path: string) => repoSettings.get(normalize(path)) ?? emptyRules();
+/** Dépôts qui se passent des règles héritées (`gitsune.inherit = false`). */
+const notInheriting = new Set<string>();
+/** Règles communes simulées (`~/.gitconfig`) : processus commun à tous les dépôts. */
+let commonRules: RepoSettings = { ...emptyRules(), protectedBranches: ['main', 'release/*'] };
+/** Règles des espaces de travail simulées (par dossier) : celui de la démo masque Dependabot. */
+const workspaceRules = new Map<string, RepoSettings>([
+  [DEMO_ROOT, { ...emptyRules(), hiddenBranches: ['dependabot/*'] }],
+]);
 /** Modèle de message simulé (`commit.template`). */
 const DEMO_TEMPLATE = '\n\n# Pourquoi ce changement ?\n# Ticket : #\n';
 
-function settingsInfo(path: string): RepoSettingsInfo {
+function settingsInfo(path: string, workspaces: string[] = []): RepoSettingsInfo {
   const settings = settingsOf(path);
+  const root = workspaceOf(normalize(path), workspaces.map(normalize));
+  const workspace = root
+    ? {
+        root: workspaces.find((w) => normalize(w) === root) ?? root,
+        name: rootName(root),
+        settings: copy(workspaceRules.get(root) ?? emptyRules()),
+      }
+    : null;
+  const inherit = !notInheriting.has(normalize(path));
+  const parents = inherit ? [...(workspace ? [workspace.settings] : []), commonRules] : [];
   return {
     settings: copy(settings),
     inherited: {
@@ -568,6 +575,10 @@ function settingsInfo(path: string): RepoSettingsInfo {
       template: null,
     },
     templateText: settings.template ? DEMO_TEMPLATE : null,
+    common: copy(commonRules),
+    workspace,
+    inherit,
+    effective: copy(effectiveRules(settings, parents)),
   };
 }
 
@@ -2744,16 +2755,47 @@ export const demoBackend: Backend = {
     if (clean && (clean.name || clean.email)) localIdentities.set(path, clean);
     else localIdentities.delete(path);
   },
-  async repoSettings(path) {
+  async repoSettings(path, workspaces) {
     await read();
     repoAt(path);
-    return settingsInfo(path);
+    return settingsInfo(path, workspaces);
   },
-  async setRepoSettings(path, settings) {
+  async setRepoSettings(path, settings, workspaces) {
     await write();
     repoAt(path);
     repoSettings.set(normalize(path), copy(settings));
-    return settingsInfo(path);
+    return settingsInfo(path, workspaces);
+  },
+  async setRepoInherit(path, inherit, workspaces) {
+    await write();
+    repoAt(path);
+    if (inherit) notInheriting.delete(normalize(path));
+    else notInheriting.add(normalize(path));
+    return settingsInfo(path, workspaces);
+  },
+  async commonRules() {
+    await read();
+    return copy(commonRules);
+  },
+  async setCommonRules(rules) {
+    await write();
+    commonRules = rulesOnly(rules);
+    return copy(commonRules);
+  },
+  async workspaceRules(root) {
+    await read();
+    return copy(workspaceRules.get(normalize(root)) ?? emptyRules());
+  },
+  async setWorkspaceRules(root, rules) {
+    await write();
+    const clean = rulesOnly(rules);
+    if (isEmptyRules(clean)) workspaceRules.delete(normalize(root));
+    else workspaceRules.set(normalize(root), clean);
+    return copy(clean);
+  },
+  async removeWorkspaceRules(root) {
+    await write();
+    workspaceRules.delete(normalize(root));
   },
   async signingKeys() {
     await sleep(120);

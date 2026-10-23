@@ -277,6 +277,7 @@ export const dialogs: Messages['dialogs'] = {
       hooks: 'Hookovi',
       appearance: 'Izgled',
       git: 'Git',
+      rules: 'Zajednička pravila',
       stats: 'Statistika',
       about: 'O programu',
       links: 'Linkovi i tiketi',

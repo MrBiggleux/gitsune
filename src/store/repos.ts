@@ -359,8 +359,9 @@ export const useRepos = create<ReposState>()((set, get) => {
       else patch(path, { loading: true, error: null });
       // Paramètres du dépôt avant l'historique : branches masquées, portée à l'ouverture.
       const settings = await useRepoSettings.getState().load(path, true);
-      const scope = settings?.settings.defaultScope;
-      if (scope)
+      // Portée qui s'applique (dépôt, espace de travail, commun) ; « dernière » : rien à faire.
+      const scope = settings?.effective.defaultScope;
+      if (scope && scope !== 'last')
         useGraphScope
           .getState()
           .set(path, scope === 'current' ? { kind: 'current' } : ALL_BRANCHES);

@@ -1124,7 +1124,8 @@ export interface RepoIdentity {
 export type PullStrategy = 'merge' | 'rebase' | 'ff-only';
 export type SigningFormat = 'openpgp' | 'ssh' | 'x509';
 export type CommitConvention = 'none' | 'conventional';
-export type DefaultGraphScope = 'all' | 'current';
+/** `last` : la dernière choisie (écrit pour ne pas hériter d'un niveau supérieur). */
+export type DefaultGraphScope = 'all' | 'current' | 'last';
 
 /** Signature des commits écrite dans le dépôt (`null` : configuration globale). */
 export interface SigningSettings {
@@ -1140,7 +1141,9 @@ export interface SigningSettings {
 
 /**
  * Paramètres propres à un dépôt : clés de Git (`pull.rebase`, `fetch.prune`,
- * `commit.gpgsign`, `commit.template`…) et clés `gitsune.*`, au niveau local seulement.
+ * `commit.gpgsign`, `commit.template`…) et clés `gitsune.*`. Le même type décrit les règles
+ * communes et celles d'un espace de travail : seules les clés hiérarchiques y comptent
+ * (voir `lib/ruleLevels.ts`).
  */
 export interface RepoSettings {
   /** Branche principale (sinon devinée : Git Flow, develop, main, master, trunk). */
@@ -1156,7 +1159,8 @@ export interface RepoSettings {
   signing: SigningSettings;
   /** Langues du correcteur (vide : celles des réglages). */
   spellLanguages: string[];
-  convention: CommitConvention;
+  /** `null` : non définie à ce niveau (héritée). */
+  convention: CommitConvention | null;
   /** Types proposés (vide : types par défaut). */
   conventionTypes: string[];
   /** Portées proposées (facultatives). */
@@ -1169,8 +1173,15 @@ export interface RepoSettings {
   template: string | null;
   /** Motifs des branches masquées (barre latérale et graphe). */
   hiddenBranches: string[];
-  /** Portée du graphe à l'ouverture (`null` : la dernière choisie). */
+  /** Portée du graphe à l'ouverture (`null` : héritée, sinon la dernière choisie). */
   defaultScope: DefaultGraphScope | null;
+}
+
+/** Règles d'un espace de travail qui contient le dépôt. */
+export interface WorkspaceLevel {
+  root: string;
+  name: string;
+  settings: RepoSettings;
 }
 
 /** Valeurs de la configuration globale, appliquées sans réglage dans le dépôt. */
@@ -1184,10 +1195,19 @@ export interface InheritedSettings {
 }
 
 export interface RepoSettingsInfo {
+  /** Niveau du dépôt (`.git/config`), celui que l'on modifie. */
   settings: RepoSettings;
   inherited: InheritedSettings;
   /** Contenu du modèle de message qui s'applique (`commit.template`), s'il est lisible. */
   templateText: string | null;
+  /** Règles communes (`~/.gitconfig`). */
+  common: RepoSettings;
+  /** Espace de travail qui contient le dépôt (le plus précis), et ses règles. */
+  workspace: WorkspaceLevel | null;
+  /** `gitsune.inherit` : faux, seules les règles du dépôt s'appliquent. */
+  inherit: boolean;
+  /** Ce qui s'applique (dépôt, puis espace, puis commun) : à lire partout hors édition. */
+  effective: RepoSettings;
 }
 
 /** Clé de signature trouvée sur la machine (gpg, `~/.ssh`). */

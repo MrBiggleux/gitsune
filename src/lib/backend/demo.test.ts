@@ -126,23 +126,47 @@ describe('paramètres du dépôt (démo)', () => {
       log.commits.filter((c) => c.author.name === 'dependabot[bot]' && c.parents.length === 1);
     expect(hidden.commits.length).toBe(all.commits.length - 3);
     expect(deps(hidden).length).toBe(deps(all).length - 3);
-    const settings = await b.repoSettings(GITSUNE);
-    expect(settings.settings.hiddenBranches).toEqual(['dependabot/*']);
-    expect(settings.settings.protectedBranches).toContain('release/*');
+  });
+
+  it('règles communes et d’espace de travail : hiérarchie et retrait', async () => {
+    const alone = await b.repoSettings(GITSUNE, []);
+    // Hors espace : règles communes seulement.
+    expect(alone.workspace).toBeNull();
+    expect(alone.effective.hiddenBranches).toEqual([]);
+    expect(alone.effective.protectedBranches).toEqual(['main', 'release/*', 'hotfix/*']);
+    const info = await b.repoSettings(GITSUNE, [DEMO_ROOT]);
+    expect(info.workspace?.name).toBe('projets');
+    expect(info.settings.hiddenBranches).toEqual([]);
+    expect(info.effective.hiddenBranches).toEqual(['dependabot/*']);
+    // Une règle commune de plus s'applique aussitôt.
+    const common = await b.commonRules();
+    await b.setCommonRules({ ...common, hiddenBranches: ['renovate/*'] });
+    const more = await b.repoSettings(GITSUNE, [DEMO_ROOT]);
+    expect(more.effective.hiddenBranches).toEqual(['renovate/*', 'dependabot/*']);
+    // Le dépôt s'en passe : ses propres règles seulement.
+    const own = await b.setRepoInherit(GITSUNE, false, [DEMO_ROOT]);
+    expect(own.effective.hiddenBranches).toEqual([]);
+    expect(own.effective.protectedBranches).toEqual(['hotfix/*']);
+    await b.setRepoInherit(GITSUNE, true, [DEMO_ROOT]);
+    await b.setCommonRules(common);
+    // Espace sans règle : retiré.
+    await b.setWorkspaceRules('/ailleurs', { ...common, protectedBranches: [] });
+    expect((await b.workspaceRules('/ailleurs')).protectedBranches).toEqual([]);
   });
 
   it('commits signés : badge du détail, et signature des nouveaux commits', async () => {
     const [head] = (await b.log(GITSUNE, { skip: 0, limit: 1 })).commits;
     expect((await b.commitDetail(GITSUNE, head.id)).signed).toBe(true);
     await b.testSigning(GITSUNE);
-    const info = await b.repoSettings(GITSUNE);
+    const info = await b.repoSettings(GITSUNE, []);
     // Clé SSH introuvable : `signingFailed`.
-    await b.setRepoSettings(GITSUNE, {
-      ...info.settings,
-      signing: { ...info.settings.signing, key: '/introuvable' },
-    });
+    await b.setRepoSettings(
+      GITSUNE,
+      { ...info.settings, signing: { ...info.settings.signing, key: '/introuvable' } },
+      [],
+    );
     await expect(b.testSigning(GITSUNE)).rejects.toMatchObject({ code: 'signingFailed' });
-    await b.setRepoSettings(GITSUNE, info.settings);
+    await b.setRepoSettings(GITSUNE, info.settings, []);
   });
 
   it('pull en avance rapide seulement : erreur si les branches ont divergé', async () => {

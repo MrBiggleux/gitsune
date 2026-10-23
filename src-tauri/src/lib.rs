@@ -77,6 +77,7 @@ pub fn run() {
                 runtime: GitRuntime::new(bundled),
                 http: providers::client(),
                 watchers: Watchers::default(),
+                rules_dir: config.join("workspaces"),
             });
             Ok(())
         })
@@ -233,6 +234,12 @@ pub fn run() {
             commands::set_repo_identity,
             commands::repo_settings,
             commands::set_repo_settings,
+            commands::set_repo_inherit,
+            commands::common_rules,
+            commands::set_common_rules,
+            commands::workspace_rules,
+            commands::set_workspace_rules,
+            commands::remove_workspace_rules,
             commands::signing_keys,
             commands::test_signing,
             commands::scan_workspace,

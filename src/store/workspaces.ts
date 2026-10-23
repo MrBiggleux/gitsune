@@ -91,12 +91,17 @@ export const useWorkspaces = create<WorkspacesState>()(
           await scanOne(clean, true);
         },
 
-        remove: (path) =>
+        remove: (path) => {
+          // Ses règles (fichier et `includeIf` de ~/.gitconfig) partent avec lui.
+          void backend
+            .removeWorkspaceRules(path)
+            .catch((error: unknown) => notify.error(t('rules.removeFailed'), error));
           set((s) => {
             const scans = { ...s.scans };
             delete scans[path];
             return { workspaces: s.workspaces.filter((w) => w.path !== path), scans };
-          }),
+          });
+        },
 
         toggle: (path) =>
           set((s) => ({

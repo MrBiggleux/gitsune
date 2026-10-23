@@ -149,23 +149,47 @@
 
 ## Paramètres d'un dépôt
 
-Stockés dans le `.git/config` du dépôt (niveau local seulement ; `repo_settings.rs`, commandes
-`repo_settings` / `set_repo_settings`, store `store/repoSettings.ts`, sections de
-`RepoSettingsSections.tsx`). Clés de Git quand elles existent, `gitsune.*` sinon :
+Stockés dans le `.git/config` du dépôt (`repo_settings.rs`, commandes `repo_settings` /
+`set_repo_settings`, store `store/repoSettings.ts`, sections de `RepoSettingsSections.tsx`).
+Clés de Git quand elles existent, `gitsune.*` sinon ; les clés `gitsune.*` marquées « (h) »
+se définissent aussi aux niveaux supérieurs (voir « Hiérarchie des règles ») :
 
-| Réglage                                 | Clés                                                                                                      | Utilisé par                                                                                                                    |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Branche principale                      | `gitsune.mainBranch`                                                                                      | `lib/mainBranch.ts` (avant Git Flow et develop, main, master, trunk) : bandeau « branche suivie disparue », état « fusionnée » |
-| Branches protégées                      | `gitsune.protected` (plusieurs valeurs)                                                                   | cadenas (barre latérale, zone de commit), confirmation avant suppression ou poussée forcée (`actions.ts`)                      |
-| Stratégie de pull                       | `pull.rebase`, `pull.ff=only`                                                                             | `git.pull` (sinon le réglage global) ; en avance rapide seulement, erreur `notFastForward`                                     |
-| Élagage                                 | `fetch.prune`                                                                                             | fetch manuel et automatique (sinon la configuration globale, sinon activé)                                                     |
-| Récupération automatique                | `gitsune.autoFetch` (minutes, `off`)                                                                      | onglet actif (`RepoView`) et onglets d'arrière-plan (`tabStatus.ts`)                                                           |
-| Signature                               | `commit.gpgsign`, `gpg.format`, `user.signingkey`, `gpg.program` / `gpg.ssh.program` / `gpg.x509.program` | moteur (`signing.rs`)                                                                                                          |
-| Langues du correcteur                   | `gitsune.spellLanguages`                                                                                  | zone de commit (sinon les langues des réglages)                                                                                |
-| Convention                              | `gitsune.convention`, `gitsune.conventionTypes`, `gitsune.conventionScopes`, `gitsune.blockNonConforming` | zone de commit (`lib/commitConvention.ts`, `CommitConvention.tsx`)                                                             |
-| Longueur du résumé, modèle              | `gitsune.maxSummary`, `commit.template`                                                                   | compteur ; message prérempli (lignes `#` en indication)                                                                        |
-| Branches masquées, portée à l'ouverture | `gitsune.hidden` (plusieurs valeurs), `gitsune.defaultScope`                                              | barre latérale, étiquettes et historique du graphe                                                                             |
+| Réglage                            | Clés                                                                                                      | Utilisé par                                                                                                                    |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Branche principale (h)             | `gitsune.mainBranch`                                                                                      | `lib/mainBranch.ts` (avant Git Flow et develop, main, master, trunk) : bandeau « branche suivie disparue », état « fusionnée » |
+| Branches protégées (h)             | `gitsune.protected` (plusieurs valeurs)                                                                   | cadenas (barre latérale, zone de commit), confirmation avant suppression ou poussée forcée (`actions.ts`)                      |
+| Stratégie de pull                  | `pull.rebase`, `pull.ff=only`                                                                             | `git.pull` (sinon le réglage global) ; en avance rapide seulement, erreur `notFastForward`                                     |
+| Élagage                            | `fetch.prune`                                                                                             | fetch manuel et automatique (sinon la configuration globale, sinon activé)                                                     |
+| Récupération automatique (h)       | `gitsune.autoFetch` (minutes, `off`)                                                                      | onglet actif (`RepoView`) et onglets d'arrière-plan (`tabStatus.ts`)                                                           |
+| Signature                          | `commit.gpgsign`, `gpg.format`, `user.signingkey`, `gpg.program` / `gpg.ssh.program` / `gpg.x509.program` | moteur (`signing.rs`)                                                                                                          |
+| Langues du correcteur (h)          | `gitsune.spellLanguages`                                                                                  | zone de commit (sinon les langues des réglages)                                                                                |
+| Convention (h)                     | `gitsune.convention`, `gitsune.conventionTypes`, `gitsune.conventionScopes`, `gitsune.blockNonConforming` | zone de commit (`lib/commitConvention.ts`, `CommitConvention.tsx`)                                                             |
+| Longueur du résumé (h), modèle     | `gitsune.maxSummary`, `commit.template`                                                                   | compteur ; message prérempli (lignes `#` en indication)                                                                        |
+| Masquées, portée à l'ouverture (h) | `gitsune.hidden` (plusieurs valeurs), `gitsune.defaultScope`                                              | barre latérale, étiquettes et historique du graphe                                                                             |
 
+- **Hiérarchie des règles** (`rules.rs`, miroir `lib/ruleLevels.ts` pour la démo et
+  l'affichage) : les clés (h) existent à trois niveaux, tous en configuration Git. **Commun** :
+  `~/.gitconfig` (fichier trouvé par `identity::global_config_file`, seules ces clés y sont
+  écrites). **Espace de travail** : `<config de l'application>/workspaces/<nom>-<empreinte>.gitconfig`,
+  inclus par Git grâce à `[includeIf "gitdir:<dossier>/"] path = …` ajouté à `~/.gitconfig`
+  (`gitdir/i:` sous Windows, `/` comme séparateur ; caractères `*?[` échappés ailleurs) à la
+  première règle, retiré avec le fichier quand il n'y a plus de règle ou que l'espace est
+  supprimé ; seule la valeur qui vise ce fichier est touchée (un autre `path` de l'utilisateur
+  sous la même condition reste). **Dépôt** : `.git/config`. Résolution (`rules::effective`) :
+  listes réunies sans doublon ; valeurs simples (branche principale, portée, récupération,
+  langues, longueur du résumé) et groupe convention (convention, types, portées, blocage)
+  du niveau le plus proche qui les définit (`gitsune.convention = none` et
+  `gitsune.defaultScope = last` s'écrivent pour ne pas hériter) ; `gitsune.inherit = false`
+  dans le dépôt : lui seul compte. Un seul espace : le plus précis parmi ceux que l'interface
+  passe (`workspaces`, simple comparaison de chemins) ; libgit2 n'évalue pas `includeIf` sur
+  un fichier ouvert seul, les règles communes ne contiennent donc jamais celles d'un espace.
+  `RepoSettingsInfo` donne chaque niveau (`settings`, `workspace`, `common`), `inherit` et
+  `effective`, que lisent toutes les vues (cadenas, graphe, zone de commit, fetch
+  automatique…) ; une règle commune ou d'espace modifiée relit les dépôts chargés et rafraîchit
+  le graphe de ceux dont les branches masquées effectives ont changé (les motifs font partie de
+  la clé du cache de `history.rs`). Éditeurs : Réglages › Règles communes (choix du niveau :
+  commun ou un espace, aussi par « Règles… » dans Réglages › Git › Espaces de travail) et
+  les sections du dépôt, qui montrent les valeurs héritées avec leur niveau.
 - **Motifs** (`lib/branchPatterns.ts`, miroir de `repo_settings::glob_match`) : `*` couvre
   n'importe quels caractères, `/` compris, `?` un seul ; un motif vise le nom court d'une
   branche locale ou distante, avec ou sans le remote ; jamais les tags ni `origin/HEAD`.

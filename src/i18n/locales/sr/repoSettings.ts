@@ -43,7 +43,8 @@ export const repoSettings: Messages['repoSettings'] = {
     prune: 'Čisti udaljene grane',
     pruneDesc: 'Uklanja udaljene grane obrisane na serveru pri svakom preuzimanju (fetch.prune).',
     auto: 'Automatsko preuzimanje',
-    autoDesc: 'Za ovaj repozitorijum, otvoren ili u pozadini. Globalno podešavanje: {global}.',
+    autoDesc:
+      'Za {scope}, bilo da je repozitorijum otvoren ili u pozadini. Bez podešavanja ovde: {global}.',
     custom: 'Prilagođeno',
     disabled: 'Isključeno',
     interval: 'Svakih',
@@ -75,7 +76,7 @@ export const repoSettings: Messages['repoSettings'] = {
     spellTitle: 'Provera pravopisa',
     ownLanguages: 'Jezici ovog repozitorijuma',
     ownLanguagesDesc:
-      'Zamenjuju jezike iz podešavanja za poruke ovog repozitorijuma (gitsune.spellLanguages).',
+      'Zamenjuju jezike iz podešavanja i viših nivoa za poruke za {scope} (gitsune.spellLanguages).',
     conventionTitle: 'Konvencija',
     convention: 'Konvencija poruka',
     conventionDesc: 'Conventional Commits: „tip(opseg): opis”, „!” za nekompatibilnu izmenu.',

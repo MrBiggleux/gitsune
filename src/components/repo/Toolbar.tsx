@@ -59,7 +59,7 @@ export function Toolbar({
   const open = useUi((s) => s.open);
   const pullRebase = useSettings((s) => s.pullRebase);
   // Stratégie du dépôt (`pull.rebase`, `pull.ff=only`), sinon le réglage global.
-  const repoPull = useRepoSettings((s) => s.infos[path]?.settings.pull);
+  const repoPull = useRepoSettings((s) => s.infos[path]?.effective.pull);
   const strategy = repoPull ?? (pullRebase ? 'rebase' : 'merge');
   const openIssues = useRepoIssues(path).open;
   // Nom choisi pour l'onglet (renommage), sinon celui du dépôt.

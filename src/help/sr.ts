@@ -162,7 +162,7 @@ export const sr: HelpContent = {
           items: [
             'Kada je **praćena grana obrisana** na serveru, traka nudi prelazak na glavnu granu i njeno ažuriranje, a zatim brisanje stare grane.',
             'Gitsune prepoznaje spajanja **squash-om** i **rebase-om**: grana je označena kao „spojena”, a njen meni nudi „Obriši (spojena u main)”.',
-            '**Zaštićene grane** (podešavanja repozitorijuma) imaju katanac: Gitsune traži potvrdu pre njihovog brisanja ili force push-a.',
+            '**Zaštićene grane** (podešavanja repozitorijuma, ili [zajednička pravila](#repoSettings) za sve repozitorijume ili radni prostor) imaju katanac: Gitsune traži potvrdu pre njihovog brisanja ili force push-a.',
           ],
         },
         {
@@ -283,7 +283,7 @@ export const sr: HelpContent = {
       title: 'Podešavanja repozitorijuma',
       summary: 'Podešavanja jednog repozitorijuma, sačuvana u njegovom `.git/config`.',
       keywords:
-        'podešavanja repozitorijum identitet remote potpisivanje glavna grana zaštićene preuzimanje graf sakrivene poruke konvencija dužina šablon',
+        'podešavanja repozitorijum identitet remote potpisivanje glavna grana zaštićene preuzimanje graf sakrivene poruke konvencija dužina šablon zajednička pravila radni prostor nasleđivanje includeif gitconfig',
       blocks: [
         {
           type: 'p',
@@ -309,9 +309,22 @@ export const sr: HelpContent = {
             ['AI asistenti', 'Vidi [AI asistenti](#ai).'],
           ],
         },
+        { type: 'h', text: 'Zajednička pravila i radni prostori' },
+        {
+          type: 'p',
+          text: 'Zaštićene i skrivene grane, glavna grana, opseg grafa, automatsko preuzimanje, jezici provere pravopisa, konvencija i dužina poruka mogu se definisati i za **sve repozitorijume** (Podešavanja › Zajednička pravila, u `~/.gitconfig`) ili za repozitorijume jednog **radnog prostora** (dugme „Pravila…” u Podešavanja › Git › Radni prostori, fajl koji Git uključuje preko `includeIf`).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Liste** (zaštićene, skrivene grane): sabiraju se. Nasleđena vrednost se prikazuje sa svojim nivoom („zajedničko”, „prostor: …”) i menja se na tom nivou.',
+            '**Pojedinačne vrednosti** i **konvencija** (tipovi, opsezi i blokiranje zajedno): važi najprecizniji nivo, repozitorijum pa radni prostor pa zajednički; „Nasledi” uzima vrednost višeg nivoa.',
+            '**Bez nasleđenih pravila**: isključite „Primeni zajednička pravila i pravila radnog prostora” na vrhu odeljaka (`gitsune.inherit = false`).',
+          ],
+        },
         {
           type: 'tip',
-          text: '„Nasledi” ostavlja da podešavanje prati globalnu konfiguraciju Gitsune-a ili Git-a.',
+          text: '„Nasledi” ostavlja da podešavanje prati viši nivo, pa globalnu konfiguraciju Gitsune-a ili Git-a.',
         },
       ],
     },
@@ -410,7 +423,7 @@ export const sr: HelpContent = {
       title: 'Podešavanja aplikacije',
       summary: 'Teme, jezik, gustina, pravopis, obaveštenja.',
       keywords:
-        'podešavanja tema tamna svetla akcenat gustina font jezik pravopis obaveštenja dnevnik gravatar avatari animacije',
+        'podešavanja tema tamna svetla akcenat gustina font jezik pravopis obaveštenja dnevnik gravatar avatari animacije zajednička pravila radni prostor',
       blocks: [
         {
           type: 'p',
@@ -421,7 +434,8 @@ export const sr: HelpContent = {
           items: [
             '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), boja akcenta, gustina, font koda, ikone fajlova, animacije.',
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
-            '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal.',
+            '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori.',
+            '**Zajednička pravila**: zaštićene i skrivene grane, konvencija poruka… za sve repozitorijume ili za one iz jednog radnog prostora ([Podešavanja repozitorijuma](#repoSettings)).',
             '**Linkovi i tiketi**: klikabilne reference ka Jira, Linear… ([Pull requestovi i issues](#pullRequests)).',
             '**O programu**: verzija, dnevnik aplikacije, prečice i opcija „Prikaži novosti posle ažuriranja”.',
           ],

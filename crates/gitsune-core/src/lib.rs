@@ -28,6 +28,7 @@ pub mod repo;
 pub mod repo_settings;
 pub mod repo_sources;
 pub mod repo_stats;
+pub mod rules;
 pub mod signing;
 pub mod sources;
 pub mod ssh;

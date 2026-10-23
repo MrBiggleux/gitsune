@@ -53,7 +53,7 @@ export function RepoView({ path }: { path: string }) {
   const width = useWidth(ref);
   // Récupération automatique : intervalle du dépôt (ou désactivée), sinon le réglage global.
   const globalAutoFetch = useSettings((s) => s.autoFetchMinutes);
-  const autoFetch = useRepoSettings((s) => s.infos[path]?.settings.autoFetch) ?? globalAutoFetch;
+  const autoFetch = useRepoSettings((s) => s.infos[path]?.effective.autoFetch) ?? globalAutoFetch;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   // Fonction stable : la barre latérale (memo) ne se re-rend pas à chaque sélection.

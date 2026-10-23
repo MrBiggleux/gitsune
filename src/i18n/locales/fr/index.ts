@@ -22,6 +22,7 @@ import { notifications } from './notifications';
 import { ai } from './ai';
 import { sources } from './sources';
 import { repoSettings } from './repoSettings';
+import { rules } from './rules';
 
 /** Référence des traductions : son type définit les clés (voir i18n/index.ts). */
 export const fr = {
@@ -49,4 +50,5 @@ export const fr = {
   ai,
   sources,
   repoSettings,
+  rules,
 };
