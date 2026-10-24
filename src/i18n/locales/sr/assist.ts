@@ -3,7 +3,7 @@ import type { Messages } from '../../index';
 /** AI pomoć: podešavanja (dobavljač, model, ključ) i pisanje poruka commit-a. */
 export const assist: Messages['assist'] = {
   intro:
-    'Gitsune može da piše poruke commit-a uz Claude, Anthropic-ov model. Ništa se ne šalje dok to ne zatražite: za poruku commit-a, Anthropic-ovom API-ju odlaze samo indeksirani diff i sažeci poslednjih commit-ova, sa vašim ključem.',
+    'Gitsune može da piše poruke commit-a i skripte hookova uz Claude, Anthropic-ov model. Ništa se ne šalje dok to ne zatražite: za poruku commit-a, Anthropic-ovom API-ju odlaze samo indeksirani diff i sažeci poslednjih commit-ova, sa vašim ključem; za hook, skripta i vaš zahtev.',
   provider: 'Dobavljač',
   providerDesc: 'Kad je isključena, AI pomoć ništa ne šalje.',
   off: 'Isključeno',
@@ -43,5 +43,21 @@ export const assist: Messages['assist'] = {
       few: 'Diff je predugačak: {count} fajla su poslata samo kao sažetak ({files})',
       other: 'Diff je predugačak: {count} fajlova je poslato samo kao sažetak ({files})',
     },
+  },
+  hook: {
+    open: 'Napiši uz AI',
+    title: 'Šta ovaj hook treba da radi?',
+    placeholder:
+      'Npr. odbij commit ako indeksirani fajl sadrži „console.log“ — ili, za postojeću skriptu: dodaj proveru formata poruke',
+    desc: 'Trenutna skripta i vaš zahtev šalju se Claudeu. Njegov predlog zamenjuje sadržaj editora: pregledajte ga pre čuvanja.',
+    generate: 'Napiši',
+    stop: 'Zaustavi',
+    close: 'Zatvori AI pomoć',
+    writing: 'Pisanje u toku…',
+    proposed: 'Skripta koju predlaže AI: pregledajte je pre čuvanja.',
+    undo: 'Vrati prethodnu skriptu',
+    failed: 'Pisanje skripte nije uspelo',
+    setup: 'AI pomoć još nije podešena (dobavljač i API ključ).',
+    openSettings: 'Otvori Podešavanja › AI',
   },
 };

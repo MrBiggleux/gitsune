@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { promptLanguage, splitCommitMessage } from './assist';
+import { promptLanguage, splitCommitMessage, withoutFence } from './assist';
 
 describe('message de commit reçu', () => {
   it('résumé seul, puis résumé et description', () => {
@@ -26,5 +26,10 @@ describe('message de commit reçu', () => {
   it('langue de la consigne', () => {
     expect(promptLanguage('fr')).toBe('French');
     expect(promptLanguage('sr')).toBe('Serbian (Latin script)');
+  });
+
+  it('script reçu dans un bloc de code', () => {
+    expect(withoutFence('```sh\n#!/bin/sh\nexit 0\n```\n')).toBe('#!/bin/sh\nexit 0');
+    expect(withoutFence('\n#!/bin/sh\n')).toBe('#!/bin/sh\n');
   });
 });

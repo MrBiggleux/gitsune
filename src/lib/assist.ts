@@ -28,15 +28,19 @@ export const CLAUDE_KEYS_URL = 'https://platform.claude.com/settings/keys';
 export const promptLanguage = (language: Language) =>
   ({ fr: 'French', en: 'English', sr: 'Serbian (Latin script)' })[language];
 
+/** Texte reçu sans le bloc de code qui l'entoure parfois (« ```sh … ``` »), ni blancs en tête. */
+export const withoutFence = (text: string) =>
+  text
+    .replace(/^\s*```[^\n]*\n?/, '')
+    .replace(/\n?```\s*$/, '')
+    .replace(/^\s+/, '');
+
 /**
  * Message de commit reçu (éventuellement incomplet, en cours de flux) : résumé (première
  * ligne) et description, sans bloc de code ni guillemets autour s'il y en a.
  */
 export function splitCommitMessage(text: string): { summary: string; body: string } {
-  const cleaned = text
-    .replace(/^\s*```[^\n]*\n?/, '')
-    .replace(/\n?```\s*$/, '')
-    .replace(/^\s+/, '');
+  const cleaned = withoutFence(text);
   const newline = cleaned.indexOf('\n');
   if (newline < 0) return { summary: cleaned.replace(/^["“«]\s*|\s*["”»]$/g, ''), body: '' };
   return {

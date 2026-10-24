@@ -336,7 +336,7 @@ export const fr: HelpContent = {
       title: 'Hooks et sources partagées',
       summary: 'Scripts lancés par Git, partagés entre dépôts ou fournis par l’équipe.',
       keywords:
-        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath globaux sources partagées skills équipe mise à jour éditeur nouveau hook',
+        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath globaux sources partagées skills équipe mise à jour éditeur nouveau hook ia claude rédiger script',
       blocks: [
         {
           type: 'p',
@@ -348,6 +348,7 @@ export const fr: HelpContent = {
             '**Lier** un dossier de hooks (`core.hooksPath`) : ils suivent les mises à jour du dépôt. **Copier** dans `.git/hooks` : copie figée.',
             'Chaque hook s’active ou se désactive un par un.',
             '**Hooks globaux** (Réglages › Hooks) : pour tous les dépôts. Une fois le dossier choisi ou créé, **Nouveau hook** en ajoute un (prérempli, rendu exécutable) et le crayon ouvre l’éditeur : coloration, propositions ({key:editorComplete}) des arguments du hook (`$1`…), variables, commandes `git` et modèles (`if`, `while read`…), enregistrement ({key:editorSave}).',
+            '**Rédiger avec l’IA** (éditeur d’un hook global) : décrivez ce que le hook doit faire, ou la modification voulue ; Claude écrit le script en tenant compte des arguments du hook, et il arrive dans l’éditeur. Rien n’est enregistré : relisez, revenez au script précédent si besoin, puis enregistrez. À configurer dans Réglages › IA.',
             '**Sources partagées** (Réglages › Sources partagées) : un dépôt Git ou un dossier, même sur un partage réseau, qui fournit hooks et skills à l’équipe. Gitsune en garde une copie à jour ; les mises à jour qui apportent du code exécuté sont proposées avant d’être appliquées.',
           ],
         },

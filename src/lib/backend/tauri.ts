@@ -252,6 +252,7 @@ export const tauriBackend: Backend = {
   setAiKey: (key) => call<void>('set_ai_key')({ key }),
   aiCheck: (key) => call<void>('ai_check')({ key }),
   aiCommitMessage: (request, opId) => call<never>('ai_commit_message')({ request, opId }),
+  aiHookScript: (request, opId) => call<never>('ai_hook_script')({ request, opId }),
   aiCancel: (opId) => call<void>('ai_cancel')({ opId }),
   onAiChunk(listener) {
     const unlisten = listen<AiChunk>('gitsune://ai', (e) => listener(e.payload));

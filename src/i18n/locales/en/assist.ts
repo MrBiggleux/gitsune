@@ -3,7 +3,7 @@ import type { Messages } from '../../index';
 /** AI helpers: settings (provider, model, key) and commit message writing. */
 export const assist: Messages['assist'] = {
   intro:
-    'Gitsune can write your commit messages with Claude, Anthropic’s model. Nothing is sent until you ask: for a commit message, only the staged diff and the summaries of the latest commits go to Anthropic’s API, with your key.',
+    'Gitsune can write your commit messages and hook scripts with Claude, Anthropic’s model. Nothing is sent until you ask: for a commit message, only the staged diff and the summaries of the latest commits go to Anthropic’s API, with your key; for a hook, the script and your request.',
   provider: 'Provider',
   providerDesc: 'When disabled, AI helpers send nothing.',
   off: 'Disabled',
@@ -42,5 +42,21 @@ export const assist: Messages['assist'] = {
       one: 'Diff too long: {count} file was only sent as a summary ({files})',
       other: 'Diff too long: {count} files were only sent as a summary ({files})',
     },
+  },
+  hook: {
+    open: 'Write with AI',
+    title: 'What should this hook do?',
+    placeholder:
+      'E.g. reject the commit if a staged file contains “console.log” — or, for an existing script: add a check of the message format',
+    desc: 'The current script and your request are sent to Claude. Its proposal replaces the editor content: review it before saving.',
+    generate: 'Write',
+    stop: 'Stop',
+    close: 'Close AI help',
+    writing: 'Writing…',
+    proposed: 'Script proposed by AI: review it before saving.',
+    undo: 'Back to the previous script',
+    failed: 'Could not write the script',
+    setup: 'AI assistance is not set up yet (provider and API key).',
+    openSettings: 'Open Settings › AI',
   },
 };

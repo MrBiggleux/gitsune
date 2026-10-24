@@ -2,7 +2,9 @@ import type {
   AiChunk,
   AiCommitMessage,
   AiCommitMessageRequest,
+  AiHookScriptRequest,
   AiStatus,
+  AiText,
   BranchMergeState,
   GlobalSkill,
   NewSource,
@@ -440,6 +442,8 @@ export interface Backend {
   aiCheck(key: string | null): Promise<void>;
   /** Message de commit pour le diff indexé ; le texte arrive aussi par `onAiChunk`. */
   aiCommitMessage(request: AiCommitMessageRequest, opId: string): Promise<AiCommitMessage>;
+  /** Script d'un hook (rien n'est enregistré) ; le texte arrive aussi par `onAiChunk`. */
+  aiHookScript(request: AiHookScriptRequest, opId: string): Promise<AiText>;
   /** Interrompt une demande en cours (le texte reçu est gardé). */
   aiCancel(opId: string): Promise<void>;
   onAiChunk(listener: (chunk: AiChunk) => void): () => void;

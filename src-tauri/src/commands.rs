@@ -2029,6 +2029,38 @@ pub async fn ai_check(state: State<'_, AppState>, key: Option<String>) -> CmdRes
     crate::ai::check_key(&state.http, &key).await
 }
 
+/// Envoie une demande au modèle avec la clé du trousseau : le texte part en flux vers
+/// l'interface (`gitsune://ai`), la demande s'annule par `ai_cancel`.
+async fn ai_stream(
+    app: &AppHandle,
+    state: &AppState,
+    model: &str,
+    prompt: &crate::ai::Prompt,
+    op_id: String,
+) -> CmdResult<crate::ai::AiText> {
+    let key = ai_key(state)
+        .await?
+        .filter(|k| !k.is_empty())
+        .ok_or_else(|| err!(AiKeyMissing, "Claude"))?;
+    let job = op_id.clone();
+    let text = state
+        .ai
+        .run(&job, |cancel| async move {
+            crate::ai::complete(&state.http, &key, model, prompt, &cancel, |text| {
+                let _ = app.emit(
+                    AI,
+                    AiChunk {
+                        op_id: op_id.clone(),
+                        text: text.to_string(),
+                    },
+                );
+            })
+            .await
+        })
+        .await?;
+    Ok(text)
+}
+
 /// Message de commit proposé pour le diff indexé, et les fichiers résumés faute de place.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -2047,10 +2079,6 @@ pub async fn ai_commit_message(
     request: crate::ai::CommitMessageRequest,
     op_id: String,
 ) -> CmdResult<AiCommitMessage> {
-    let key = ai_key(&state)
-        .await?
-        .filter(|k| !k.is_empty())
-        .ok_or_else(|| err!(AiKeyMissing, "Claude"))?;
     let path = request.path.clone();
     let (patch, recent) = blocking(move || {
         let patch =
@@ -2063,27 +2091,24 @@ pub async fn ai_commit_message(
         return Err(err!(NothingToCommit));
     }
     let prompt = crate::ai::commit_message_prompt(&request, &recent, &patch);
-    let http = state.http.clone();
-    let job = op_id.clone();
-    let text = state
-        .ai
-        .run(&job, |cancel| async move {
-            crate::ai::complete(&http, &key, &request.model, &prompt, &cancel, |text| {
-                let _ = app.emit(
-                    AI,
-                    AiChunk {
-                        op_id: op_id.clone(),
-                        text: text.to_string(),
-                    },
-                );
-            })
-            .await
-        })
-        .await?;
+    let text = ai_stream(&app, &state, &request.model, &prompt, op_id).await?;
     Ok(AiCommitMessage {
         text,
         truncated: patch.truncated,
     })
+}
+
+/// Script d'un hook global écrit (ou modifié) par l'IA d'après une description ; le texte
+/// arrive aussi par l'événement [`AI`]. Rien n'est enregistré : l'interface le propose.
+#[tauri::command]
+pub async fn ai_hook_script(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::HookScriptRequest,
+    op_id: String,
+) -> CmdResult<crate::ai::AiText> {
+    let prompt = crate::ai::hook_script_prompt(&request);
+    ai_stream(&app, &state, &request.model, &prompt, op_id).await
 }
 
 /// Interrompt une demande IA en cours (le texte déjà reçu est gardé).

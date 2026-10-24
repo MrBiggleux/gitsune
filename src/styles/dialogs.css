@@ -2257,6 +2257,58 @@
   min-width: 0;
 }
 
+/* Aide IA de l'éditeur de hooks */
+.hook-ai {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 5%, var(--bg-elev));
+}
+.hook-ai-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 0 10px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.hook-ai-head .grow {
+  color: var(--text);
+}
+.hook-ai-form,
+.hook-ai-setup,
+.hook-ai-proposed {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 10px;
+}
+.hook-ai-setup,
+.hook-ai-proposed {
+  align-items: center;
+}
+.hook-ai-form .textarea {
+  flex: 1;
+  min-height: 52px;
+  resize: vertical;
+}
+.hook-ai-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 10px 8px;
+  font-size: 12px;
+}
+.hook-ai-proposed {
+  padding-top: 0;
+  font-size: 12.5px;
+  color: var(--accent-strong);
+}
+.hook-ai-open {
+  color: var(--accent);
+}
+
 /* ── Assistants IA (paramètres du dépôt) ──────────────────────────────────── */
 
 /* Hauteur fixe : la liste et l'éditeur défilent chacun de leur côté ; rien ne déborde. */

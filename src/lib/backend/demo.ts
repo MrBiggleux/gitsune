@@ -683,6 +683,44 @@ function demoCommitMessage(
   return files.length > 1 ? `${summary}\n\n${body}` : summary;
 }
 
+/** Démo : script de hook « rédigé » pour une demande (refus avec message, en sh portable). */
+function demoHookScript(hook: string, instruction: string): string {
+  const what = instruction.trim().split('\n')[0];
+  const check =
+    hook === 'commit-msg'
+      ? `if ! grep -qE '#[0-9]+|[A-Z]+-[0-9]+' "$1"; then
+  echo "commit-msg : ${what}" >&2
+  exit 1
+fi`
+      : `files=$(git diff --cached --name-only --diff-filter=ACM)
+[ -z "$files" ] && exit 0
+
+if echo "$files" | grep -qE '\\.(log|tmp)$'; then
+  echo "${hook} : ${what}" >&2
+  exit 1
+fi`;
+  return `#!/bin/sh
+# ${hook} : ${what}
+# (script de démonstration : le vrai est rédigé par Claude)
+
+${check}
+
+exit 0
+`;
+}
+
+/** Démo : le texte arrive par morceaux, comme la réponse en flux du vrai service. */
+async function demoStream(opId: string, full: string, delay = 45) {
+  let text = '';
+  for (const word of full.match(/\S+\s*/g) ?? []) {
+    await sleep(delay);
+    if (aiCancelled.delete(opId)) return { text, cancelled: true };
+    text += word;
+    aiListeners.forEach((l) => l({ opId, text: word }));
+  }
+  return { text, cancelled: false };
+}
+
 function unresolved(repo: DemoRepo) {
   return repo.op ? repo.op.files.filter((f) => !repo.op!.resolved.has(f.path)) : [];
 }
@@ -2266,16 +2304,14 @@ export const demoBackend: Backend = {
     if (!demoAiKey) fail('aiKeyMissing', 'Claude');
     const staged = repo.work.filter((f) => f.hunks.some((h) => h.staged)).map((f) => f.path);
     if (!staged.length) fail('nothingToCommit');
-    const message = demoCommitMessage(staged, request.convention);
-    // Le texte arrive mot par mot, comme la réponse en flux du vrai service.
-    let text = '';
-    for (const word of message.match(/\S+\s*/g) ?? []) {
-      await sleep(45);
-      if (aiCancelled.delete(opId)) return { text, cancelled: true, truncated: [] };
-      text += word;
-      aiListeners.forEach((l) => l({ opId, text: word }));
-    }
-    return { text, cancelled: false, truncated: [] };
+    return {
+      ...(await demoStream(opId, demoCommitMessage(staged, request.convention))),
+      truncated: [],
+    };
+  },
+  async aiHookScript(request, opId) {
+    if (!demoAiKey) fail('aiKeyMissing', 'Claude');
+    return demoStream(opId, demoHookScript(request.hook, request.instruction), 12);
   },
   async aiCancel(opId) {
     aiCancelled.add(opId);

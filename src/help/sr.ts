@@ -334,7 +334,7 @@ export const sr: HelpContent = {
       title: 'Hookovi i deljeni izvori',
       summary: 'Skripte koje Git pokreće, deljene između repozitorijuma ili od tima.',
       keywords:
-        'hookovi hooks pre-commit commit-msg pre-push husky githooks core.hooksPath globalni deljeni izvori skills tim ažuriranje editor novi hook',
+        'hookovi hooks pre-commit commit-msg pre-push husky githooks core.hooksPath globalni deljeni izvori skills tim ažuriranje editor novi hook ai claude',
       blocks: [
         {
           type: 'p',
@@ -346,6 +346,7 @@ export const sr: HelpContent = {
             '**Povežite** folder sa hookovima (`core.hooksPath`): prate ažuriranja repozitorijuma. **Kopirajte** u `.git/hooks`: zamrznuta kopija.',
             'Svaki hook se uključuje ili isključuje pojedinačno.',
             '**Globalni hookovi** (Podešavanja › Hookovi): za sve repozitorijume. Kad je folder izabran ili napravljen, **Novi hook** dodaje jedan (unapred popunjen, izvršni), a olovka otvara editor: bojenje sintakse, predlozi ({key:editorComplete}) za argumente hooka (`$1`…), promenljive, `git` komande i šablone (`if`, `while read`…), čuvanje ({key:editorSave}).',
+            '**Napiši uz AI** (editor globalnog hooka): opišite šta hook treba da radi ili željenu izmenu; Claude piše skriptu vodeći računa o argumentima hooka, i ona stiže u editor. Ništa se ne čuva: pregledajte je, po potrebi vratite prethodnu skriptu, pa sačuvajte. Podešava se u Podešavanja › AI.',
             '**Deljeni izvori** (Podešavanja › Deljeni izvori): Git repozitorijum ili folder, čak i na mrežnom deljenju, koji timu daje hookove i skills. Gitsune čuva ažurnu kopiju; ažuriranja koja donose izvršni kod predlažu se pre primene.',
           ],
         },

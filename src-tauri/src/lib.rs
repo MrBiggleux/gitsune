@@ -247,6 +247,7 @@ pub fn run() {
             commands::set_ai_key,
             commands::ai_check,
             commands::ai_commit_message,
+            commands::ai_hook_script,
             commands::ai_cancel,
             commands::summaries,
             commands::activity,

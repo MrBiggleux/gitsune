@@ -333,7 +333,7 @@ export const en: HelpContent = {
       title: 'Hooks and shared sources',
       summary: 'Scripts run by Git, shared between repositories or provided by the team.',
       keywords:
-        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath global shared sources skills team update editor new hook',
+        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath global shared sources skills team update editor new hook ai claude',
       blocks: [
         {
           type: 'p',
@@ -345,6 +345,7 @@ export const en: HelpContent = {
             '**Link** a hooks folder (`core.hooksPath`): they follow the repository’s updates. **Copy** to `.git/hooks`: a frozen copy.',
             'Each hook can be turned on or off one by one.',
             '**Global hooks** (Settings › Hooks): for every repository. Once the folder is chosen or created, **New hook** adds one (prefilled, made executable) and the pencil opens the editor: syntax highlighting, suggestions ({key:editorComplete}) for the hook’s arguments (`$1`…), variables, `git` commands and templates (`if`, `while read`…), saving ({key:editorSave}).',
+            '**Write with AI** (global hook editor): describe what the hook should do, or the change you want; Claude writes the script, taking the hook’s arguments into account, and it appears in the editor. Nothing is saved: review it, go back to the previous script if needed, then save. Set up in Settings › AI.',
             '**Shared sources** (Settings › Shared sources): a Git repository or a folder, even on a network share, that provides hooks and skills to the team. Gitsune keeps an up-to-date copy; updates that bring executed code are offered before being applied.',
           ],
         },

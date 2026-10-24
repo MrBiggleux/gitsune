@@ -334,17 +334,33 @@ export interface AiChunk {
 export interface AiCommitMessageRequest {
   path: string;
   model: string;
-  /** Langue de l'interface, en toutes lettres (« français »). */
+  /** Langue de l'interface, en toutes lettres et en anglais (« French »). */
   language: string;
   convention: { types: string[]; scopes: string[] } | null;
   maxSummary: number;
 }
 
-/** Message proposé ; `truncated` : fichiers seulement résumés (diff trop long). */
-export interface AiCommitMessage {
+/** Texte reçu, et s'il a été interrompu par l'utilisateur. */
+export interface AiText {
   text: string;
   cancelled: boolean;
+}
+
+/** Message proposé ; `truncated` : fichiers seulement résumés (diff trop long). */
+export interface AiCommitMessage extends AiText {
   truncated: string[];
+}
+
+/** Script de hook à écrire ou modifier : ce qu'il doit faire, d'après le script actuel. */
+export interface AiHookScriptRequest {
+  model: string;
+  /** Langue des commentaires et des messages du script (« French »). */
+  language: string;
+  hook: string;
+  /** Paramètres du hook, tels que l'aide les décrit. */
+  params: string;
+  script: string;
+  instruction: string;
 }
 
 /** Fichier en conflit : les trois versions et le contenu actuel (avec marqueurs). */

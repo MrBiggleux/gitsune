@@ -324,6 +324,67 @@ pub fn commit_message_prompt(
     }
 }
 
+/* ── Script de hook ──────────────────────────────────────────────────────── */
+
+/// Taille maximale du script actuel envoyé avec la demande, en caractères.
+const MAX_SCRIPT: usize = 40_000;
+
+/// Demande de script pour un hook global : ce que le hook doit faire, et le script actuel
+/// (modèle d'un nouveau hook, ou script à modifier).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HookScriptRequest {
+    pub model: String,
+    /// Langue de l'interface, pour les commentaires et les messages du script.
+    pub language: String,
+    /// Nom du hook (`pre-commit`…).
+    pub hook: String,
+    /// Paramètres du hook tels que l'aide de Gitsune les décrit (arguments, entrée).
+    pub params: String,
+    pub script: String,
+    pub instruction: String,
+}
+
+/// Consigne et message pour écrire (ou modifier) le script d'un hook.
+pub fn hook_script_prompt(request: &HookScriptRequest) -> Prompt {
+    let system = format!(
+        "You write Git hook scripts for a developer, inside the hook editor of a Git client.\n\
+         Rules:\n\
+         - Reply with the complete script only, starting with its shebang line. No preamble, \
+         no explanation outside the script, no code fence.\n\
+         - The hook is `{hook}`. Its parameters: {params}\n\
+         - The developer is on {os}; hooks run through Git's shell (Git Bash on Windows). \
+         Prefer portable POSIX sh (`#!/bin/sh`) and tools every Git install has (git, sed, \
+         grep, awk); keep the current script's interpreter if it is not sh.\n\
+         - To refuse the operation, print a clear message to stderr and exit with a non-zero \
+         status; otherwise exit 0.\n\
+         - Quote variables, handle file names with spaces, keep the script short and readable.\n\
+         - Comments and messages in {language}.\n\
+         - If the current script is only a template (comments and `exit 0`), replace it; \
+         otherwise apply the request to it and keep the rest unchanged.\n\
+         - Never put secrets, tokens or network calls in the script unless explicitly asked.",
+        hook = request.hook,
+        params = request.params.trim(),
+        os = match std::env::consts::OS {
+            "macos" => "macOS",
+            "windows" => "Windows",
+            _ => "Linux",
+        },
+        language = request.language,
+    );
+    let script: String = request.script.chars().take(MAX_SCRIPT).collect();
+    let user = format!(
+        "Current script:\n<script>\n{script}\n</script>\n\nRequest:\n<request>\n{}\n</request>",
+        request.instruction.trim()
+    );
+    Prompt {
+        system,
+        user,
+        max_tokens: 8000,
+        effort: "medium",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -418,5 +479,27 @@ mod tests {
         assert!(prompt.system.contains("if there are none, français"));
         assert!(prompt.user.contains("- fix: a"));
         assert!(prompt.user.contains("<diff>\n+ligne\n</diff>"));
+    }
+
+    #[test]
+    fn consigne_du_script_de_hook() {
+        let request = HookScriptRequest {
+            model: "claude-haiku-5-5".into(),
+            language: "French".into(),
+            hook: "commit-msg".into(),
+            params: "$1 : fichier du message".into(),
+            script: "#!/bin/sh\nexit 0\n".into(),
+            instruction: "  refuser les messages sans numéro de ticket ".into(),
+        };
+        let prompt = hook_script_prompt(&request);
+        assert!(prompt.system.contains("The hook is `commit-msg`"));
+        assert!(prompt.system.contains("$1 : fichier du message"));
+        assert!(prompt.system.contains("Comments and messages in French"));
+        assert!(prompt
+            .user
+            .contains("<script>\n#!/bin/sh\nexit 0\n\n</script>"));
+        assert!(prompt
+            .user
+            .contains("<request>\nrefuser les messages sans numéro de ticket\n</request>"));
     }
 }

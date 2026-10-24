@@ -1,7 +1,7 @@
 /** Aides IA : réglages (fournisseur, modèle, clé) et rédaction des messages de commit. */
 export const assist = {
   intro:
-    'Gitsune peut rédiger vos messages de commit avec Claude, le modèle d’Anthropic. Rien n’est envoyé tant que vous ne le demandez pas : pour un message de commit, seuls le diff indexé et les résumés des derniers commits partent vers l’API d’Anthropic, avec votre clé.',
+    'Gitsune peut rédiger vos messages de commit et vos scripts de hooks avec Claude, le modèle d’Anthropic. Rien n’est envoyé tant que vous ne le demandez pas : pour un message de commit, seuls le diff indexé et les résumés des derniers commits partent vers l’API d’Anthropic, avec votre clé ; pour un hook, le script et votre demande.',
   provider: 'Fournisseur',
   providerDesc: 'Désactivées, les aides IA n’envoient rien.',
   off: 'Désactivées',
@@ -40,5 +40,21 @@ export const assist = {
       one: 'Diff trop long : {count} fichier n’a été envoyé qu’en résumé ({files})',
       other: 'Diff trop long : {count} fichiers n’ont été envoyés qu’en résumé ({files})',
     },
+  },
+  hook: {
+    open: 'Rédiger avec l’IA',
+    title: 'Que doit faire ce hook ?',
+    placeholder:
+      'Ex. : refuser le commit si un fichier indexé contient « console.log » — ou, pour un script existant : ajoute une vérification du format du message',
+    desc: 'Le script actuel et votre demande sont envoyés à Claude. Sa proposition remplace le contenu de l’éditeur : relisez-la avant d’enregistrer.',
+    generate: 'Rédiger',
+    stop: 'Arrêter',
+    close: 'Fermer l’aide IA',
+    writing: 'Rédaction en cours…',
+    proposed: 'Script proposé par l’IA : relisez-le avant d’enregistrer.',
+    undo: 'Revenir au script précédent',
+    failed: 'Rédaction du script impossible',
+    setup: 'Les aides IA ne sont pas encore configurées (fournisseur et clé d’API).',
+    openSettings: 'Ouvrir Réglages › IA',
   },
 };
