@@ -1,13 +1,6 @@
-import {
-  Check,
-  CircleOff,
-  ExternalLink,
-  KeyRound,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-} from 'lucide-react';
+import { Check, CircleOff, ExternalLink, KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import claudeLogo from '../../assets/providers/claude.svg';
 import { useT } from '../../i18n';
 import {
   CLAUDE_KEYS_URL,
@@ -22,6 +15,13 @@ import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { Setting, Spinner } from '../ui';
 import { Select } from '../Select';
+
+/** Logo officiel d'un fournisseur d'IA (marque déposée, pour identifier le service). */
+const AiMark = ({ logo }: { logo: string }) => (
+  <span className="provider-mark" style={{ width: 14, height: 14 }}>
+    <img src={logo} alt="" draggable={false} />
+  </span>
+);
 
 /**
  * Réglages › IA : fournisseur, modèle et clé d'API. La clé part dans le trousseau du
@@ -87,7 +87,11 @@ export function AiSettings() {
           options={[
             { value: 'off', label: t('assist.off'), icon: <CircleOff size={14} /> },
             '-',
-            { value: 'anthropic', label: t('assist.anthropic'), icon: <Sparkles size={14} /> },
+            {
+              value: 'anthropic',
+              label: t('assist.anthropic'),
+              icon: <AiMark logo={claudeLogo} />,
+            },
           ]}
         />
       </Setting>
