@@ -434,7 +434,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), boja akcenta, gustina, font koda, ikone fajlova, animacije.',
+            '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), boja akcenta (boja ikone u Gitsune temama, boja teme u ostalima), gustina, font koda, ikone fajlova, animacije.',
             '**Oznake**: pravite, preimenujte i bojite oznake koje razvrstavaju vaše repozitorijume (početna, brzo otvaranje, kartice).',
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
             '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori.',

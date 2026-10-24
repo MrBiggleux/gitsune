@@ -116,7 +116,8 @@
   --text-faint: #646b80;
   --highlight: #facc15;
   --highlight-text: #1a1a1a;
-  --accent: #ff8a4c;
+  /* Accent : fond « braise » de l'icône (public/gitsune.svg, début du dégradé). */
+  --accent: #f0663b;
   --error: #ef4444;
   --warn: #f59e0b;
   --info: #3b82f6;
@@ -292,7 +293,9 @@
   --text-faint: #8990a4;
   --highlight: #fde047;
   --highlight-text: #1a1a1a;
-  --accent: #e8590c;
+  /* Accent : fond « braise » de l'icône, pris plus loin dans le dégradé pour rester lisible
+     sur fond clair (texte blanc des boutons : contraste 4,1). */
+  --accent: #d75230;
   --error: #ef4444;
   --warn: #f59e0b;
   --info: #3b82f6;

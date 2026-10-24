@@ -432,7 +432,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), accent color, density, code font, file icons, animations.',
+            '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), accent color (the icon’s in the Gitsune themes, the theme’s elsewhere), density, code font, file icons, animations.',
             '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs).',
             '**Spelling**: languages checked in commit messages, personal dictionary.',
             '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces.',
