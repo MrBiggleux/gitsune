@@ -24,13 +24,14 @@ export interface Combo {
 /** Touches nommées : symbole macOS et clé de traduction (`layout.keys.*`) ailleurs. */
 const NAMED: Record<
   string,
-  { mac: string; key: 'enter' | 'tab' | 'escape' | 'pageUp' | 'pageDown' }
+  { mac: string; key: 'enter' | 'tab' | 'escape' | 'pageUp' | 'pageDown' | 'space' }
 > = {
   Enter: { mac: '↩', key: 'enter' },
   Tab: { mac: '⇥', key: 'tab' },
   Escape: { mac: '⎋', key: 'escape' },
   PageUp: { mac: '⇞', key: 'pageUp' },
   PageDown: { mac: '⇟', key: 'pageDown' },
+  Space: { mac: '␣', key: 'space' },
 };
 
 /** Touches d'un raccourci, une par une (pour des `<kbd>` séparés). */
@@ -97,6 +98,9 @@ const DEFS = {
     also: { alt: true, shift: true, key: '↑' },
   },
   diffBack: { combo: { key: 'Escape' } },
+  // Éditeur de code (hooks globaux). Propositions : voir `isCompletionKey`.
+  editorComplete: { combo: { mod: true, key: 'Space' }, mac: { alt: true, key: 'I' } },
+  editorSave: { combo: { mod: true, key: 'S' } },
 } satisfies Record<string, ShortcutDef>;
 
 export type ShortcutName = keyof typeof DEFS;
@@ -118,3 +122,18 @@ export function shortcutText(name: ShortcutName, t: Translate, mac = isMac): str
 /** F1 (ou ⌘⇧? sur macOS, la touche d'aide des menus d'Apple) : ouvre l'aide. */
 export const isHelpKey = (e: KeyboardEvent) =>
   e.key === 'F1' || (e.metaKey && e.shiftKey && (e.key === '?' || e.key === '/'));
+
+/** Touches lues dans un évènement clavier (sous-ensemble de `KeyboardEvent`). */
+type KeyInput = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>;
+
+/**
+ * Propositions de l'éditeur de code : Ctrl+Espace partout (aussi ⌃Espace sur macOS, si le
+ * système ne s'en sert pas pour changer de clavier), et ⌥I sur macOS. Reconnu à la touche
+ * physique (`code`) : sur un Mac, ⌥I est une touche morte (« ˆ ») dont le caractère
+ * produit n'est pas « i », et CodeMirror, qui lit ce caractère, ne la reconnaissait pas.
+ */
+export function isCompletionKey(e: KeyInput, mac = isMac): boolean {
+  if (e.shiftKey || e.metaKey) return false;
+  if (e.code === 'Space') return e.ctrlKey && !e.altKey;
+  return mac && e.code === 'KeyI' && e.altKey && !e.ctrlKey;
+}

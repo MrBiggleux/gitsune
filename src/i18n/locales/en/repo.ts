@@ -113,6 +113,8 @@ export const repo: Messages['repo'] = {
     pullRequests: 'Pull requests',
     tags: 'Tags',
     stashes: 'Stashes',
+    hideSection: 'Hide “{name}”',
+    shownSections: 'Shown sections',
     doubleClickCheckout: 'Double-click: checkout',
     doubleClickApply: 'Double-click: apply',
     toPush: { one: '{count} commit to push', other: '{count} commits to push' },
@@ -194,6 +196,8 @@ export const repo: Messages['repo'] = {
     copyMessage: 'Copy message',
   },
   details: {
+    mailTo: 'Email {email}',
+    profile: 'Open the profile of {login} on {host} (“noreply” address, which receives no email)',
     signed: 'Signed',
     signedTitle: 'Signed commit (OpenPGP, SSH or X.509). Gitsune does not verify the signature.',
     noSelection: 'No commit selected',
@@ -442,6 +446,15 @@ export const repo: Messages['repo'] = {
     fetched: 'Remotes fetched',
     pullFailed: 'Pull failed',
     fetchFailed: 'Fetch failed',
+    fetchingTabs: { one: 'Fetching {count} tab', other: 'Fetching {count} tabs' },
+    fetchedTabs: {
+      one: 'Fetch done ({count} repository)',
+      other: 'Fetch done ({count} repositories)',
+    },
+    fetchTabsFailed: {
+      one: 'Fetch failed for {count} repository out of {total}',
+      other: 'Fetch failed for {count} repositories out of {total}',
+    },
     pushFailed: 'Push failed',
     pulling: 'Pulling',
     pullingRebase: 'Pulling (rebase)',

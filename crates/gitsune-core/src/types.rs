@@ -533,12 +533,25 @@ pub struct LastCommit {
     pub author: String,
 }
 
+/// Dépôt illisible : dossier disparu, droits insuffisants (répertoire d'un autre utilisateur
+/// sur un serveur partagé…), ou dossier d'un autre propriétaire refusé par Git
+/// (`safe.directory`, il peut alors être déclaré de confiance).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum RepoProblem {
+    Missing,
+    Denied,
+    NotOwner,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoSummary {
     pub path: String,
     pub name: String,
     pub exists: bool,
+    /// Pourquoi le dépôt n'a pas pu être lu (`exists` faux) ; `None` s'il l'a été.
+    pub problem: Option<RepoProblem>,
     pub branch: Option<String>,
     pub changes: usize,
     pub ahead: usize,
@@ -623,6 +636,8 @@ pub enum CommitConvention {
 pub enum DefaultGraphScope {
     All,
     Current,
+    /// La dernière choisie (écrit explicitement pour ne pas hériter d'un niveau supérieur).
+    Last,
 }
 
 /// Signature des commits, telle qu'écrite dans `.git/config` (`None` : non définie ici,
@@ -642,7 +657,11 @@ pub struct SigningSettings {
 
 /// Paramètres propres à un dépôt, stockés dans son `.git/config` : clés de Git quand elles
 /// existent (`pull.rebase`, `fetch.prune`, `commit.gpgsign`, `commit.template`…), clés
-/// `gitsune.*` pour les préférences de Gitsune. Lus et écrits au niveau local seulement.
+/// `gitsune.*` pour les préférences de Gitsune.
+///
+/// Le même type décrit les **règles** des niveaux supérieurs (commun : `~/.gitconfig`,
+/// espace de travail : fichier inclus par `includeIf`) ; seules les clés hiérarchiques y
+/// sont lues et écrites (voir `rules.rs`).
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RepoSettings {
@@ -660,8 +679,8 @@ pub struct RepoSettings {
     pub signing: SigningSettings,
     /// `gitsune.spellLanguages` : langues du correcteur (vide : celles des réglages).
     pub spell_languages: Vec<String>,
-    /// `gitsune.convention`.
-    pub convention: CommitConvention,
+    /// `gitsune.convention` ; `None` : non définie à ce niveau (héritée).
+    pub convention: Option<CommitConvention>,
     /// `gitsune.conventionTypes` (vide : types par défaut).
     pub convention_types: Vec<String>,
     /// `gitsune.conventionScopes` : portées proposées (facultatives).
@@ -674,8 +693,21 @@ pub struct RepoSettings {
     pub template: Option<String>,
     /// `gitsune.hidden` (plusieurs valeurs) : motifs des branches masquées.
     pub hidden_branches: Vec<String>,
-    /// `gitsune.defaultScope` : portée du graphe à l'ouverture (`None` : la dernière).
+    /// `gitsune.defaultScope` : portée du graphe à l'ouverture (`None` : héritée, sinon la
+    /// dernière).
     pub default_scope: Option<DefaultGraphScope>,
+}
+
+/// Règles d'un espace de travail (fichier de configuration inclus par Git pour les dépôts
+/// de son dossier).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceLevel {
+    /// Dossier de l'espace de travail, tel que l'interface le connaît.
+    pub root: String,
+    /// Nom affiché (dernier élément du chemin).
+    pub name: String,
+    pub settings: RepoSettings,
 }
 
 /// Valeurs héritées de la configuration globale (ou système), affichées comme défauts.
@@ -694,10 +726,20 @@ pub struct InheritedSettings {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoSettingsInfo {
+    /// Niveau du dépôt (`.git/config`), celui que l'on modifie.
     pub settings: RepoSettings,
     pub inherited: InheritedSettings,
     /// Contenu du modèle de message (`commit.template` effectif), s'il est lisible.
     pub template_text: Option<String>,
+    /// Règles communes (`~/.gitconfig`), lues même si le dépôt ne les applique pas.
+    pub common: RepoSettings,
+    /// Espace de travail qui contient le dépôt (le plus précis), et ses règles.
+    pub workspace: Option<WorkspaceLevel>,
+    /// `gitsune.inherit` : faux, seules les règles du dépôt s'appliquent.
+    pub inherit: bool,
+    /// Ce qui s'applique : dépôt, puis espace de travail, puis commun (voir
+    /// `rules::effective`). Les clés de Git (pull, signature…) sont celles du dépôt.
+    pub effective: RepoSettings,
 }
 
 /// Clé de signature trouvée sur la machine (`gpg --list-secret-keys`, `~/.ssh`).

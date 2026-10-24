@@ -25,7 +25,9 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
 import { create } from 'zustand';
+import { git } from '../lib/actions';
 import { openRepoFolder } from '../lib/open';
+import { isWheelNotch, wheelToHorizontal } from '../lib/wheel';
 import { repoName } from '../store/recent';
 import { t, useT } from '../i18n';
 import type { RepoInfo } from '../lib/types';
@@ -34,6 +36,7 @@ import { useRepos } from '../store/repos';
 import { relativeTime } from '../lib/format';
 import { TAB_GROUP_COLORS, dropGroup, type TabGroup, type TabGroupColor } from '../store/tabGroups';
 import { useTabName, useTabs, type RepoTab } from '../store/tabs';
+import { useSettings } from '../store/settings';
 import { useUi } from '../store/ui';
 import { openMenu, type MenuItem } from './Menu';
 import { NotificationCenter } from './NotificationCenter';
@@ -117,6 +120,7 @@ export function TabStrip() {
     return () => cancelAnimationFrame(frame);
   }, [activeId]);
   useScrollFades(scrollRef, tabs.length);
+  useWheelScroll(scrollRef);
   // Onglets inactifs : état et fetch en arrière-plan, pour les badges.
   useTabMonitor(
     tabs.map((tab) => tab.path),
@@ -277,7 +281,17 @@ export function TabStrip() {
               label: t('app.tabs.expandGroups'),
               onClick: () => s.groups.forEach((g) => g.collapsed && s.toggleGroup(g.id)),
             },
+            '-',
+            {
+              label: t('app.tabs.showBranches'),
+              icon: useSettings.getState().tabBranches ? <Check size={15} /> : undefined,
+              onClick: () => {
+                const settings = useSettings.getState();
+                settings.set({ tabBranches: !settings.tabBranches });
+              },
+            },
             s.tabs.length > 0 && '-',
+            s.tabs.length > 0 && fetchAllItem(),
             s.tabs.length > 0 && {
               label: t('app.tabs.closeAll'),
               icon: <X size={15} />,
@@ -410,8 +424,12 @@ function RepoTabButton({
   const fetchedAt = useTabStatus((s) => s.fetchedAt[tab.path]);
   const repoFetchedAt = useRepos((s) => s.repos[tab.path]?.lastFetch);
   const lastFetch = Math.max(fetchedAt ?? 0, repoFetchedAt ?? 0);
+  const branch = info?.head.branch ?? (info?.head.commit ? info.head.commit.slice(0, 7) : null);
+  // Branches masquées (Réglages › Apparence, ou clic droit sur la barre) : dans l'infobulle.
+  const showBranch = useSettings((s) => s.tabBranches);
   const tabTitle = [
     tab.path,
+    branch && !showBranch && t('app.tabs.branchTitle', { name: branch }),
     useTabs.getState().aliases[tab.path] && t('app.tabs.realName', { name: repoName(tab.path) }),
     fetching
       ? t('app.tabs.fetching')
@@ -419,7 +437,6 @@ function RepoTabButton({
   ]
     .filter(Boolean)
     .join('\n');
-  const branch = info?.head.branch ?? (info?.head.commit ? info.head.commit.slice(0, 7) : null);
   const busy = info && info.state !== 'clean';
   const name = useTabName(tab.path);
   const renamed = name !== repoName(tab.path);
@@ -451,10 +468,11 @@ function RepoTabButton({
       ) : (
         <span className={`tab-title${renamed ? ' renamed' : ''}`}>{name}</span>
       )}
-      {branch && (
+      {/* Nom masqué : l'icône reste seulement pendant une opération (fusion, rebase…). */}
+      {branch && (showBranch || busy) && (
         <span className={`tab-branch${busy ? ' busy' : ''}`}>
           <GitBranch size={11} />
-          {branch}
+          {showBranch && branch}
         </span>
       )}
       {fetching && (
@@ -501,6 +519,42 @@ function useScrollFades(ref: React.RefObject<HTMLDivElement | null>, count: numb
       observer.disconnect();
     };
   }, [ref, count]);
+}
+
+/**
+ * Molette de la souris sur la barre d'onglets qui déborde : défilement horizontal (en
+ * douceur, cran par cran ; un trackpad garde son glissement naturel). Écouteur natif non
+ * passif : astuce React, `onWheel` est passif et ne peut pas appeler `preventDefault`.
+ */
+function useWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Destination des crans enchaînés : chaque cran part de la précédente, pas de la
+    // position en cours d'animation (sinon des crans rapides se perdent).
+    let target: number | null = null;
+    let idle = 0;
+    const onWheel = (e: WheelEvent) => {
+      const max = el.scrollWidth - el.clientWidth;
+      const delta = wheelToHorizontal(e, el.clientWidth);
+      if (max <= 0 || !delta) return;
+      e.preventDefault();
+      if (!isWheelNotch(e)) {
+        target = null;
+        el.scrollLeft += delta;
+        return;
+      }
+      target = Math.max(0, Math.min(max, (target ?? el.scrollLeft) + delta));
+      el.scrollTo({ left: target, behavior: 'smooth' });
+      window.clearTimeout(idle);
+      idle = window.setTimeout(() => (target = null), 400);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      window.clearTimeout(idle);
+    };
+  }, [ref]);
 }
 
 /**
@@ -647,6 +701,13 @@ function GroupChip({
   );
 }
 
+/** « Fetch de tous les onglets » (menus de la barre d'onglets). */
+const fetchAllItem = (): MenuItem => ({
+  label: t('app.tabs.fetchAll'),
+  icon: <RefreshCw size={15} />,
+  onClick: () => void git.fetchTabs(useTabs.getState().tabs.map((tab) => tab.path)),
+});
+
 function tabMenu(tab: RepoTab): MenuItem[] {
   const s = useTabs.getState();
   const others = s.groups.filter((g) => g.id !== tab.groupId);
@@ -659,6 +720,8 @@ function tabMenu(tab: RepoTab): MenuItem[] {
     },
     { label: t('app.tabs.closeOthers'), onClick: () => s.closeOthers(tab.id) },
     '-',
+    s.tabs.length > 1 && fetchAllItem(),
+    s.tabs.length > 1 && '-',
     {
       label: t('app.tabs.rename'),
       icon: <Pencil size={15} />,
@@ -818,6 +881,19 @@ function GroupEditor() {
             >
               <ChevronDown size={15} className={group.collapsed ? 'rotate-up' : ''} />
               {group.collapsed ? t('app.groups.expand') : t('app.groups.collapse')}
+            </button>
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() => {
+                closeGroupEditor();
+                void git.fetchTabs(
+                  s.tabs.filter((tab) => tab.groupId === group.id).map((tab) => tab.path),
+                );
+              }}
+            >
+              <RefreshCw size={15} />
+              {t('app.groups.fetch')}
             </button>
             <button
               type="button"

@@ -1905,18 +1905,15 @@
   padding: 0 10px;
   font-size: 12px;
 }
-.ignore-entry > :not(.ignore-entry-path) {
+.ignore-entry > :not(.file-path) {
   flex: none;
 }
 .ignore-entry:hover {
   background: var(--bg-hover);
 }
-.ignore-entry-path {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Chemin (PathLabel) : nom puis dossier parent atténué, comme les listes de fichiers. */
+.ignore-entry .file-dir {
+  font-size: 11px;
 }
 .ignore-untrack {
   margin-top: 10px;
@@ -2200,6 +2197,56 @@
   margin-top: 8px;
 }
 
+/* Hooks globaux : liste et éditeur (Réglages → Hooks). */
+.hooks-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+.hooks-section .hooks-list-head h3 {
+  margin: 0;
+}
+.hooks-list .hook-name {
+  color: var(--text);
+}
+.hook-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hook-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hook-editor-head .select {
+  width: 260px;
+}
+.hook-editor-name {
+  font-weight: 600;
+}
+.hooks-section .hook-editor-params {
+  margin: 0;
+  white-space: pre-line;
+}
+.hook-editor-body {
+  display: flex;
+  /* Hauteur fixe : CodeMirror fait défiler son contenu lui-même. */
+  height: clamp(260px, calc(100vh - 360px), 520px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.hook-editor-body > .details-loading {
+  flex: 1;
+}
+.code-editor {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ── Assistants IA (paramètres du dépôt) ──────────────────────────────────── */
 
 /* Hauteur fixe : la liste et l'éditeur défilent chacun de leur côté ; rien ne déborde. */
@@ -2222,53 +2269,15 @@
   margin: 0;
   font-size: 12.5px;
 }
-.ai-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ai-tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-elev);
-  color: var(--text-faint);
-  font: inherit;
-  font-size: 12.5px;
-  cursor: pointer;
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-.ai-tool:hover {
-  border-color: var(--border-strong);
-}
-.ai-tool.on {
-  color: var(--text);
-}
-.ai-tool.on svg {
-  color: var(--accent);
-}
-.ai-tool.partial svg {
-  color: var(--text-muted);
-}
-.ai-tool.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.ai-tool-count {
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-faint);
+.select.ai-tool-filter,
+.select.ai-kind-filter {
+  flex: none;
+  width: 220px;
 }
 .ai-toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
 }
 .ai-single {
@@ -2293,8 +2302,16 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(190px, 250px) minmax(0, 1fr);
-  gap: 10px;
+  /* Colonnes : liste (largeur choisie, `--ai-list-width`), séparateur, éditeur. */
+  grid-template-columns: var(--ai-list-width, 250px) auto minmax(0, 1fr);
+}
+/* Le séparateur fait aussi l'espace entre la liste et l'éditeur. */
+.ai-panes > .splitter.vertical {
+  width: 10px;
+  margin: 0;
+}
+.ai-panes > .splitter.vertical::after {
+  left: 3.5px;
 }
 .ai-list,
 .ai-pane {
@@ -2885,6 +2902,10 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 200px 380px;
   }
+  /* Liste au-dessus : pas de séparateur vertical. */
+  .ai-panes > .splitter {
+    display: none;
+  }
   .ai-settings.editor-focus .ai-panes {
     grid-template-rows: 520px;
   }
@@ -3449,6 +3470,79 @@
   margin: 6px 0 2px;
   color: var(--text-muted);
 }
+/* Règles héritées (commun, espace de travail) : pastilles non retirables avec leur niveau. */
+.spell-word.inherited {
+  padding-right: 4px;
+  gap: 6px;
+  border-style: dashed;
+  background: transparent;
+  color: var(--text-muted);
+}
+.level-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--bg-elev-2);
+  color: var(--text-faint);
+}
+.level-badge.common {
+  background: color-mix(in srgb, var(--info) 16%, transparent);
+  color: var(--info);
+}
+.level-badge.workspace {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+/* Bandeau d'héritage en tête des sections d'un dépôt. */
+.rules-inherit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  font-size: 12.5px;
+}
+.rules-inherit-icon {
+  flex: none;
+  color: var(--info);
+}
+.rules-inherit.off .rules-inherit-icon {
+  color: var(--text-faint);
+}
+.rules-inherit-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0 -8px;
+}
+/* Réglages › Règles communes : un groupe par thème (branches, graphe…). */
+.rules-group + .rules-group {
+  margin-top: 18px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.rules-group-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 14px 0 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.rules-group-title svg {
+  color: var(--accent);
+}
+
 .settings-section .desc {
   font-size: 12px;
   color: var(--text-faint);

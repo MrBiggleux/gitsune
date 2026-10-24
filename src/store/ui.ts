@@ -28,8 +28,17 @@ export type Dialog =
     }
   | { kind: 'init' }
   | { kind: 'accounts'; accountId?: string; tab?: 'accounts' | 'ssh' }
-  /** `section` : section ouverte d'emblée (« accounts » : compte `accountId`, onglet `tab`). */
-  | { kind: 'settings'; section?: string; accountId?: string; tab?: 'accounts' | 'ssh' }
+  /**
+   * `section` : section ouverte d'emblée (« accounts » : compte `accountId`, onglet `tab` ;
+   * « rules » : règles de l'espace de travail `workspace`, sinon les règles communes).
+   */
+  | {
+      kind: 'settings';
+      section?: string;
+      accountId?: string;
+      tab?: 'accounts' | 'ssh';
+      workspace?: string;
+    }
   /** `name` : nom proposé (branche pour une issue). */
   | { kind: 'branch'; path: string; from: string; fromLabel: string; name?: string }
   | { kind: 'rename-branch'; path: string; branch: string }

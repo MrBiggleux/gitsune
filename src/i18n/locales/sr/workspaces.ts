@@ -23,7 +23,8 @@ export const workspaces: Messages['workspaces'] = {
   refreshAll: 'Osveži sve radne prostore',
   remove: 'Ukloni radni prostor',
   removeTitle: 'Ukloniti „{name}”?',
-  removeMessage: 'Folder se ne briše: samo se više neće prikazivati u Gitsune-u.',
+  removeMessage:
+    'Folder se ne briše: samo se više neće prikazivati u Gitsune-u. Pravila ovog radnog prostora se uklanjaju.',
   filter: 'Filtriraj repozitorijume',
   noMatch: 'Nijedan repozitorijum ne odgovara',
   rootRepo: 'koren',
@@ -35,5 +36,4 @@ export const workspaces: Messages['workspaces'] = {
   openAll: 'Otvori {count} repozitorijuma u grupi kartica',
   expandAll: 'Raširi sve',
   collapseAll: 'Skupi sve',
-  missing: 'Folder nije pronađen',
 };

@@ -990,7 +990,11 @@
 .details-head {
   padding: 14px 16px 12px;
   border-bottom: 1px solid var(--border);
-  flex: none;
+  /* Hauteur maximale réglée au séparateur (style en ligne), défilement au-delà ; réduite si
+     la place manque, la liste des fichiers gardant sa hauteur minimale. */
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 .details-sha {
   display: flex;
@@ -1012,14 +1016,20 @@
   line-height: 1.35;
   user-select: text;
 }
-.details-body {
+/* Corps du message, rendu en Markdown (listes, code, liens…), retours à la ligne gardés. */
+.details-body.markdown {
   margin: 0 0 10px;
-  max-height: 180px;
-  overflow: auto;
-  white-space: pre-wrap;
   font: 12.5px/1.5 var(--font-ui);
   color: var(--text-muted);
   user-select: text;
+}
+.details-body.markdown h3 {
+  font-size: 13.5px;
+}
+.details-body.markdown h4,
+.details-body.markdown h5,
+.details-body.markdown h6 {
+  font-size: 12.5px;
 }
 .details-people {
   display: flex;
@@ -1041,6 +1051,14 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Adresse cliquable : discrète comme le reste de la ligne, soulignée au survol. */
+.person-email.link-btn {
+  display: inline;
+  color: inherit;
+}
+.person-email.link-btn:hover {
+  color: var(--accent);
+}
 .details-files-head {
   display: flex;
   justify-content: space-between;
@@ -1055,7 +1073,7 @@
 }
 .details-files {
   flex: 1;
-  min-height: 0;
+  min-height: 72px;
   overflow-y: auto;
   padding-bottom: 8px;
 }
@@ -1075,13 +1093,14 @@
   flex: 1;
   border-bottom: 1px solid var(--border);
 }
-/* Unstaged : hauteur choisie (flex-basis), réduite si la place manque ; Staged : le reste. */
+/* Unstaged : hauteur choisie (flex-basis), réduite si la place manque ; Staged : le reste.
+   Facteur de réduction 100 : les listes cèdent la place avant la zone de commit. */
 .wip-section.unstaged {
-  flex: 0 1 auto;
+  flex: 0 100 auto;
   min-height: 80px;
 }
 .wip-section.staged {
-  flex: 1 1 80px;
+  flex: 1 100 80px;
   min-height: 80px;
 }
 .wip-section.conflicts {
@@ -1122,8 +1141,29 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  flex: none;
+  /* Place qui manque : les listes cèdent d'abord (facteur de réduction 100), puis la
+     description seule (seul enfant réductible), jusqu'à sa hauteur minimale. */
+  flex: 0 1 auto;
+  min-height: 0;
   background: var(--bg-elev);
+}
+.commit-box > * {
+  flex: none;
+}
+/* Description : hauteur choisie au séparateur (flex-basis), le champ remplit la zone. */
+.commit-box > .commit-description {
+  display: flex;
+  flex: 0 1 auto;
+  min-height: 40px;
+}
+.commit-description .spell-field {
+  flex: 1;
+  display: flex;
+}
+.commit-description .textarea {
+  flex: 1;
+  height: auto;
+  resize: none;
 }
 .commit-summary-field {
   position: relative;
@@ -1823,7 +1863,7 @@
 .file-row .tree-chevron.open {
   transform: rotate(90deg);
 }
-.file-row .tree-folder {
+.tree-folder {
   flex: none;
   color: var(--text-faint);
 }
@@ -1855,7 +1895,7 @@
 .file-icon.purple {
   color: var(--ft-purple);
 }
-.file-row .tree-folder.colored {
+.tree-folder.colored {
   color: var(--ft-yellow);
   opacity: 0.85;
 }

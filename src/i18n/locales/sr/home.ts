@@ -75,7 +75,6 @@ export const home: Messages['home'] = {
       other: '{count} komita za pull',
     },
     openInTab: 'Otvoren u kartici',
-    missing: 'Folder nije pronađen',
     noCommit: 'Nema komita',
   },
 };

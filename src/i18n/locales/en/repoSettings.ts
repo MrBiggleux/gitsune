@@ -42,7 +42,8 @@ export const repoSettings: Messages['repoSettings'] = {
     prune: 'Prune remote branches',
     pruneDesc: 'Removes remote branches deleted on the server on every fetch (fetch.prune).',
     auto: 'Automatic fetch',
-    autoDesc: 'For this repository, open or in the background. Global setting: {global}.',
+    autoDesc:
+      'For {scope}, whether the repository is open or in the background. Without a setting here: {global}.',
     custom: 'Custom',
     disabled: 'Disabled',
     interval: 'Every',
@@ -74,7 +75,7 @@ export const repoSettings: Messages['repoSettings'] = {
     spellTitle: 'Spell checker',
     ownLanguages: 'Languages for this repository',
     ownLanguagesDesc:
-      'Replace the ones from the settings for this repository’s messages (gitsune.spellLanguages).',
+      'Replace the ones from the settings and higher levels for the messages of {scope} (gitsune.spellLanguages).',
     conventionTitle: 'Convention',
     convention: 'Message convention',
     conventionDesc: 'Conventional Commits: “type(scope): description”, “!” for a breaking change.',

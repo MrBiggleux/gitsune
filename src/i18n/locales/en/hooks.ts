@@ -77,7 +77,74 @@ export const hooks: Messages['hooks'] = {
   globalOpen: 'Open the folder',
   globalClear: 'Stop using global hooks',
   globalList: 'Hooks in the folder',
-  globalEmpty: 'No hooks in this folder: add scripts named pre-commit, commit-msg…',
+  globalEmpty:
+    'No hooks in this folder: create one (“New hook”) or add scripts named pre-commit, commit-msg…',
   globalCliNote:
     'These hooks only apply to operations done in Gitsune: command-line git doesn’t know about them.',
+  editor: {
+    add: 'New hook',
+    edit: 'Edit {name}',
+    view: 'View {name}',
+    delete: 'Delete {name}',
+    deleteTitle: 'Delete the global hook “{name}”?',
+    deleteMessage:
+      'The file is deleted from the global hooks folder: it no longer runs in any repository.',
+    deleted: 'Global hook deleted',
+    name: 'Hook',
+    runByGitsune: 'Run by Gitsune',
+    others: 'Others (command-line git)',
+    exists: 'already exists',
+    save: 'Save',
+    saved: 'Global hook saved',
+    back: 'Back to the list',
+    loading: 'Reading the hook…',
+    readOnlyBadge: 'read-only',
+    readOnly:
+      'These hooks come from a shared source: they are read-only here, edit them in the source.',
+    discardTitle: 'Discard your changes?',
+    discardMessage: 'Changes to “{name}” are not saved.',
+    discard: 'Discard',
+    keys: '{complete}: suggestions · {save}: save · Tab: indent',
+    executable: 'Saved as executable (chmod +x).',
+    label: 'Content of the {name} hook',
+    snippets: {
+      if: 'condition',
+      ifElse: 'condition with else',
+      for: 'loop over a list',
+      while: 'loop while',
+      case: 'choice by pattern',
+      function: 'function',
+      stagedFiles: 'staged files (added, copied, modified)',
+      readInput: 'read standard input line by line',
+      fail: 'refuse the operation with a message',
+    },
+    variables: {
+      gitDir: 'the repository’s .git folder',
+      indexFile: 'the repository’s index file',
+      status: 'exit code of the last command',
+      count: 'number of arguments',
+      all: 'all arguments',
+      script: 'path of the hook',
+    },
+  },
+  params: {
+    'pre-commit': 'No arguments.\nA non-zero exit code cancels the commit.',
+    'prepare-commit-msg':
+      '$1: message file, to edit\n$2: message source (message, template, merge, squash or commit)\n$3: original commit (with --amend)',
+    'commit-msg': '$1: file with the commit message\nA non-zero exit code cancels the commit.',
+    'post-commit': 'No arguments. Runs after the commit: it cannot cancel it.',
+    'pre-merge-commit': 'No arguments.\nA non-zero exit code cancels the merge.',
+    'post-merge': '$1: 1 if the merge was a squash, otherwise 0',
+    'pre-rebase':
+      '$1: upstream branch\n$2: rebased branch (empty: the current branch)\nA non-zero exit code cancels the rebase.',
+    'post-rewrite':
+      '$1: originating command (amend or rebase)\nStandard input: “<old sha> <new sha>” per rewritten commit',
+    'post-checkout': '$1: previous HEAD\n$2: new HEAD\n$3: 1 for a branch checkout, 0 for files',
+    'post-index-change': '$1: 1 if the working tree changed\n$2: 1 if only index flags changed',
+    'pre-push':
+      '$1: remote name\n$2: remote URL\nStandard input: “<local ref> <local sha> <remote ref> <remote sha>” per ref\nA non-zero exit code cancels the push.',
+    'reference-transaction':
+      '$1: state (prepared, committed or aborted)\nStandard input: “<old sha> <new sha> <ref>” per ref\nA non-zero code in the prepared state cancels the operation.',
+    other: 'Hook not run by Gitsune: see “git help githooks” for its arguments.',
+  },
 };

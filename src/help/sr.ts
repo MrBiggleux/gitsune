@@ -49,6 +49,7 @@ export const sr: HelpContent = {
           items: [
             '**Nedavni i zakačeni repozitorijumi**: grana, izmenjeni fajlovi, commitovi ispred ili iza, poslednji commit.',
             '**Radni prostori**: dodajte folder u kome čuvate repozitorijume; Gitsune ih pronalazi i prikazuje po strukturi foldera (i u paleti).',
+            'Nečitljiv repozitorijum to i kaže: **Folder nije pronađen**, **Pristup odbijen** (direktorijum drugog korisnika na deljenom serveru) ili **Pripada drugom korisniku** (Git ga odbija; otvorite ga da biste mu verovali).',
             '**Statistika**: commitovi za 7 i 30 dana, niz dana, mapa aktivnosti. Vaše adrese se podešavaju u Podešavanja › Statistika.',
             'Povratak na početnu: {key:home}.',
           ],
@@ -60,7 +61,7 @@ export const sr: HelpContent = {
             '**Brzo otvaranje** poznatog repozitorijuma: {key:quickOpen}; sledeća kartica: {key:next}; n-ta kartica: {key:goto}; zatvaranje: {key:close}.',
             '**Desni klik** na karticu: preimenujte je, stavite u **grupu** (ime, boja, skupljanje), dodelite joj **oznaku** (Lično, Posao…).',
             'Promena redosleda: prevlačenjem, ili {key:moveTab}.',
-            'Značke kartice pokazuju commitove za pull ili push, izmenjene fajlove i konflikte, čak i u pozadini.',
+            'Značke kartice pokazuju commitove za pull ili push, izmenjene fajlove i konflikte, čak i u pozadini. Ime grane može da se sakrije da bi traka bila lakša (desni klik na traku kartica, ili Podešavanja › Izgled): ostaje u opisu.',
           ],
         },
         {
@@ -92,7 +93,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Izaberite** commit: poruka, autor, roditelji, značka „Potpisan” i izmenjeni fajlovi pojavljuju se desno.',
+            '**Izaberite** commit: poruka, autor, roditelji, značka „Potpisan” i izmenjeni fajlovi pojavljuju se desno. Opis se prikazuje kao **Markdown** (liste, `code`, linkovi…); klik na adresu šalje mejl autoru (ili otvara njegov GitHub profil za „noreply” adresu). Prevucite razdelnik ispod poruke da podelite prostor sa listom fajlova.',
             '**Kliknite na fajl** da vidite njegov diff, objedinjen ili uporedo, sa bojenjem sintakse, linijama konteksta i nevidljivim simbolima. {key:diffChange}: sledeća izmena; {key:diffFile}: sledeći fajl; {key:diffBack}: povratak na graf.',
             '**Desni klik** na commit: checkout, nova grana ili tag ovde, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), kopiranje SHA ili poruke.',
           ],
@@ -117,7 +118,7 @@ export const sr: HelpContent = {
           type: 'steps',
           items: [
             '**Stage-ujte** fajl (dugme pri prelasku mišem ili desni klik), sve odjednom („Stage all”), ili samo neke **blokove** iz diff-a fajla („Stage hunk”).',
-            '**Napišite rezime** commita, pa opcioni opis. Zona commita prikazuje ciljnu granu; katanac označava zaštićenu granu.',
+            '**Napišite rezime** commita, pa opcioni opis (Markdown je dozvoljen). Zona commita prikazuje ciljnu granu; katanac označava zaštićenu granu.',
             '**Commit** ({key:commit}), ili „Commit, pa push” odjednom. „Amend” zamenjuje poslednji commit.',
           ],
         },
@@ -145,7 +146,7 @@ export const sr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Bočna traka ({key:sidebar}) prikazuje lokalne grane, remote-ove, pull requestove, tagove i stash-eve. **Dvoklik** na granu za checkout; **desni klik** za sve radnje.',
+          text: 'Bočna traka ({key:sidebar}) prikazuje lokalne grane, remote-ove, pull requestove, issues, podmodule, tagove i stash-eve. **Dvoklik** na granu za checkout; **desni klik** za sve radnje. **Desni klik na naslov sekcije** je sakriva (ili ponovo prikazuje neku); prikazane sekcije su i u [Podešavanja › Izgled](#settings).',
         },
         {
           type: 'list',
@@ -162,7 +163,7 @@ export const sr: HelpContent = {
           items: [
             'Kada je **praćena grana obrisana** na serveru, traka nudi prelazak na glavnu granu i njeno ažuriranje, a zatim brisanje stare grane.',
             'Gitsune prepoznaje spajanja **squash-om** i **rebase-om**: grana je označena kao „spojena”, a njen meni nudi „Obriši (spojena u main)”.',
-            '**Zaštićene grane** (podešavanja repozitorijuma) imaju katanac: Gitsune traži potvrdu pre njihovog brisanja ili force push-a.',
+            '**Zaštićene grane** (podešavanja repozitorijuma, ili [zajednička pravila](#repoSettings) za sve repozitorijume ili radni prostor) imaju katanac: Gitsune traži potvrdu pre njihovog brisanja ili force push-a.',
           ],
         },
         {
@@ -207,7 +208,7 @@ export const sr: HelpContent = {
             '**Fetch** preuzima novosti sa svih remote-ova (uz uklanjanje obrisanih grana); **Pull** ih unosi u trenutnu granu; **Push** šalje vaše commitove.',
             '**Strategija pull-a**: merge, rebase ili samo unapred. Globalno u Podešavanja › Git, ili po repozitorijumu (meni dugmeta Pull, ili [podešavanja repozitorijuma](#repoSettings)).',
             '**Force push**: prvo proverava da se udaljena grana nije pomerila od vašeg poslednjeg fetch-a, da ne biste prepisali tuđi rad.',
-            '**Automatski fetch**: na svakih N minuta, i za kartice u pozadini (njihove značke ostaju ažurne). Podešavanja › Git, ili po repozitorijumu.',
+            '**Automatski fetch**: na svakih N minuta, i za kartice u pozadini (njihove značke ostaju ažurne) i kad je prozor umanjen. Podešavanja › Git, ili po repozitorijumu. **Fetch svih kartica**: desni klik na traku kartica ili paleta komandi ({key:palette}); „Fetch kartica iz grupe” u meniju grupe.',
             '**Remote-ovi**: dodajte ih sa bočne trake; njihov nalog se bira u podešavanjima repozitorijuma, odeljak „Remote-ovi i nalozi”.',
           ],
         },
@@ -283,7 +284,7 @@ export const sr: HelpContent = {
       title: 'Podešavanja repozitorijuma',
       summary: 'Podešavanja jednog repozitorijuma, sačuvana u njegovom `.git/config`.',
       keywords:
-        'podešavanja repozitorijum identitet remote potpisivanje glavna grana zaštićene preuzimanje graf sakrivene poruke konvencija dužina šablon',
+        'podešavanja repozitorijum identitet remote potpisivanje glavna grana zaštićene preuzimanje graf sakrivene poruke konvencija dužina šablon zajednička pravila radni prostor nasleđivanje includeif gitconfig',
       blocks: [
         {
           type: 'p',
@@ -309,9 +310,22 @@ export const sr: HelpContent = {
             ['AI asistenti', 'Vidi [AI asistenti](#ai).'],
           ],
         },
+        { type: 'h', text: 'Zajednička pravila i radni prostori' },
+        {
+          type: 'p',
+          text: 'Zaštićene i skrivene grane, glavna grana, opseg grafa, automatsko preuzimanje, jezici provere pravopisa, konvencija i dužina poruka mogu se definisati i za **sve repozitorijume** (Podešavanja › Zajednička pravila, fajl Gitsune-a koji `~/.gitconfig` uključuje) ili za repozitorijume jednog **radnog prostora** (dugme „Pravila…” u Podešavanja › Git › Radni prostori, fajl koji Git uključuje preko `includeIf`).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Liste** (zaštićene, skrivene grane): sabiraju se. Nasleđena vrednost se prikazuje sa svojim nivoom („zajedničko”, „prostor: …”) i menja se na tom nivou.',
+            '**Pojedinačne vrednosti** i **konvencija** (tipovi, opsezi i blokiranje zajedno): važi najprecizniji nivo, repozitorijum pa radni prostor pa zajednički; „Nasledi” uzima vrednost višeg nivoa.',
+            '**Bez nasleđenih pravila**: isključite „Primeni zajednička pravila i pravila radnog prostora” na vrhu odeljaka (`gitsune.inherit = false`).',
+          ],
+        },
         {
           type: 'tip',
-          text: '„Nasledi” ostavlja da podešavanje prati globalnu konfiguraciju Gitsune-a ili Git-a.',
+          text: '„Nasledi” ostavlja da podešavanje prati viši nivo, pa globalnu konfiguraciju Gitsune-a ili Git-a.',
         },
       ],
     },
@@ -319,7 +333,7 @@ export const sr: HelpContent = {
       title: 'Hookovi i deljeni izvori',
       summary: 'Skripte koje Git pokreće, deljene između repozitorijuma ili od tima.',
       keywords:
-        'hookovi hooks pre-commit commit-msg pre-push husky githooks core.hooksPath globalni deljeni izvori skills tim ažuriranje',
+        'hookovi hooks pre-commit commit-msg pre-push husky githooks core.hooksPath globalni deljeni izvori skills tim ažuriranje editor novi hook',
       blocks: [
         {
           type: 'p',
@@ -330,7 +344,7 @@ export const sr: HelpContent = {
           items: [
             '**Povežite** folder sa hookovima (`core.hooksPath`): prate ažuriranja repozitorijuma. **Kopirajte** u `.git/hooks`: zamrznuta kopija.',
             'Svaki hook se uključuje ili isključuje pojedinačno.',
-            '**Globalni hookovi** (Podešavanja › Hookovi): za sve repozitorijume.',
+            '**Globalni hookovi** (Podešavanja › Hookovi): za sve repozitorijume. Kad je folder izabran ili napravljen, **Novi hook** dodaje jedan (unapred popunjen, izvršni), a olovka otvara editor: bojenje sintakse, predlozi ({key:editorComplete}) za argumente hooka (`$1`…), promenljive, `git` komande i šablone (`if`, `while read`…), čuvanje ({key:editorSave}).',
             '**Deljeni izvori** (Podešavanja › Deljeni izvori): Git repozitorijum ili folder, čak i na mrežnom deljenju, koji timu daje hookove i skills. Gitsune čuva ažurnu kopiju; ažuriranja koja donose izvršni kod predlažu se pre primene.',
           ],
         },
@@ -354,6 +368,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             'Menjajte ih bez napuštanja Gitsune-a, ili ih kreirajte iz šablona.',
+            'Padajuće liste na vrhu prikazuju samo fajlove jednog asistenta (podrazumevano **Prikaži sve**) ili jednog tipa (uputstva, veštine, promptovi…); prevucite razdelnik između liste i editora da promenite njihovu veličinu.',
             '**Jedinstveni izvor**: `CLAUDE.md` može da uveze `AGENTS.md`, pa se uputstva pišu jednom.',
             'Iz [deljenog izvora](#hooks): skills, hookovi i uputstva postavljeni lokalno (izuzeti iz Git-a) ili deljeno (commitovani). Uputstva čine **upravljani blok**, koji se ažurira bez diranja ostatka fajla.',
           ],
@@ -410,7 +425,7 @@ export const sr: HelpContent = {
       title: 'Podešavanja aplikacije',
       summary: 'Teme, jezik, gustina, pravopis, obaveštenja.',
       keywords:
-        'podešavanja tema tamna svetla akcenat gustina font jezik pravopis obaveštenja dnevnik gravatar avatari animacije',
+        'podešavanja tema tamna svetla akcenat gustina font jezik pravopis obaveštenja dnevnik gravatar avatari animacije zajednička pravila radni prostor',
       blocks: [
         {
           type: 'p',
@@ -419,9 +434,11 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), boja akcenta, gustina, font koda, ikone fajlova, animacije.',
+            '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), boja akcenta (boja ikone u Gitsune temama, boja teme u ostalima), gustina, font koda, ikone fajlova, animacije.',
+            '**Oznake**: pravite, preimenujte i bojite oznake koje razvrstavaju vaše repozitorijume (početna, brzo otvaranje, kartice).',
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
-            '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal.',
+            '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori.',
+            '**Zajednička pravila**: zaštićene i skrivene grane, konvencija poruka… za sve repozitorijume ili za one iz jednog radnog prostora ([Podešavanja repozitorijuma](#repoSettings)).',
             '**Linkovi i tiketi**: klikabilne reference ka Jira, Linear… ([Pull requestovi i issues](#pullRequests)).',
             '**O programu**: verzija, dnevnik aplikacije, prečice i opcija „Prikaži novosti posle ažuriranja”.',
           ],

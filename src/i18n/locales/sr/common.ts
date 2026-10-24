@@ -1,6 +1,18 @@
 import type { Messages } from '../../index';
 
 export const common: Messages['common'] = {
+  repoProblem: {
+    missing: 'Folder nije pronađen',
+    denied: 'Pristup odbijen',
+    'not-owner': 'Pripada drugom korisniku',
+  },
+  repoProblemHint: {
+    missing: 'Folder je premešten ili obrisan, ili više nije Git repozitorijum.',
+    denied:
+      'Vaše dozvole ne dopuštaju čitanje ovog foldera (na primer radni direktorijum drugog korisnika).',
+    'not-owner':
+      'Git iz bezbednosnih razloga odbija repozitorijum koji pripada drugom nalogu. Otvorite ga da biste mu verovali (safe.directory).',
+  },
   cancel: 'Otkaži',
   maximize: 'Uvećaj',
   restoreSize: 'Normalna veličina',
@@ -56,7 +68,8 @@ export const common: Messages['common'] = {
     generic: 'Drugo (Git)',
   },
   tokenHelp: {
-    github: 'Lični pristupni token (fine-grained ili klasični) sa dozvolama „repo” i „read:org”.',
+    github:
+      'Lični pristupni token (fine-grained ili klasični) sa dozvolama „repo” i „read:org”, i „read:project” za projekte issue-a („project” za izmenu); „workflow” za slanje fajlova iz .github/workflows.',
     azure: 'Personal Access Token sa dozvolom Code (Read & Write).',
     gitlab: 'Lični pristupni token sa dozvolama „api” i „write_repository”.',
     bitbucket: 'Lozinka aplikacije (App password) sa dozvolama Repositories.',

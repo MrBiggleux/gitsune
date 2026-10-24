@@ -1547,6 +1547,54 @@ fn a_repo_state(path: &str) -> git2::RepositoryState {
 
 #[cfg(unix)]
 #[test]
+fn hooks_globaux_edites_dans_gitsune() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let global = GlobalHooks {
+        dir: Some(dir.path().to_string_lossy().into_owned()),
+        disabled: Vec::new(),
+        source: None,
+    };
+    // Créé exécutable, fins de ligne Windows converties.
+    hooks::write_global_hook(&global, "pre-commit", "#!/bin/sh\r\nexit 0\r\n").unwrap();
+    let file = dir.path().join("pre-commit");
+    assert_eq!(
+        std::fs::metadata(&file).unwrap().permissions().mode() & 0o111,
+        0o111
+    );
+    assert_eq!(
+        hooks::read_global_hook(&global, "pre-commit").unwrap(),
+        "#!/bin/sh\nexit 0\n"
+    );
+    let info = hooks::global_hooks_info(&global);
+    assert_eq!(info.hooks.len(), 1);
+    assert!(info.hooks[0].executable);
+    // Seuls les noms de hooks connus : pas de chemin hors du dossier.
+    for name in ["../evil", "pre-commit/x", "inconnu"] {
+        assert_eq!(
+            hooks::write_global_hook(&global, name, "x")
+                .unwrap_err()
+                .code,
+            ErrorCode::NotFound
+        );
+    }
+    std::fs::write(dir.path().join("commit-msg"), [0xff, 0xfe, 0x00]).unwrap();
+    assert_eq!(
+        hooks::read_global_hook(&global, "commit-msg")
+            .unwrap_err()
+            .code,
+        ErrorCode::NotText
+    );
+    hooks::delete_global_hook(&global, "pre-commit").unwrap();
+    hooks::delete_global_hook(&global, "pre-commit").unwrap();
+    assert!(!file.exists());
+    // Sans dossier global : rien à lire ni à écrire.
+    let none = GlobalHooks::default();
+    assert!(hooks::write_global_hook(&none, "pre-commit", "x").is_err());
+}
+
+#[cfg(unix)]
+#[test]
 fn hooks_globaux_et_reference_transaction() {
     use crate::lfs::GitRuntime;
     use std::os::unix::fs::PermissionsExt;
@@ -2627,6 +2675,17 @@ fn branche_suivie_supprimee_puis_changee() {
 
 /* ── Paramètres du dépôt ─────────────────────────────────────────────────── */
 
+/// Aucun niveau supérieur : ni configuration globale, ni espace de travail.
+fn no_rules() -> rules::RuleFiles {
+    rules::RuleFiles {
+        global: None,
+        common: std::env::temp_dir()
+            .join("gitsune-tests-sans-regles")
+            .join("common.gitconfig"),
+        workspaces_dir: std::env::temp_dir().join("gitsune-tests-sans-espaces"),
+    }
+}
+
 fn log_hiding(path: &str, hidden: &[&str]) -> Vec<CommitSummary> {
     repo::log(
         path,
@@ -2682,10 +2741,150 @@ fn branches_masquees_hors_du_graphe() {
     assert!(hidden.contains(&"fonction x".to_string()));
 }
 
+/// Règles communes et d'espace de travail : les motifs effectifs masquent les branches de
+/// l'historique, et l'ordre en cache suit leurs changements ; un dépôt peut s'en passer.
+#[test]
+fn regles_heritees_appliquees_a_l_historique() {
+    let r = Repo::new();
+    r.commit("a.txt", "1", "base");
+    ops::create_branch(r.p(), "dependabot/npm/vite", "main", true).unwrap();
+    r.commit("b.txt", "1", "maj vite");
+    ops::create_branch(r.p(), "renovate/serde", "main", true).unwrap();
+    r.commit("c.txt", "1", "maj serde");
+    ops::checkout(r.p(), "main").unwrap();
+    r.commit("a.txt", "2", "suite");
+
+    let dir = tempfile::tempdir().unwrap();
+    let files = rules::RuleFiles {
+        global: Some(dir.path().join(".gitconfig")),
+        common: dir.path().join("common.gitconfig"),
+        workspaces_dir: dir.path().join("workspaces"),
+    };
+    // L'espace de travail : le dossier parent du dépôt.
+    let root = r.path.parent().unwrap().to_string_lossy().into_owned();
+    let roots = vec![root.clone()];
+    rules::set_common_rules(
+        &files,
+        &RepoSettings {
+            protected_branches: vec!["main".into()],
+            hidden_branches: vec!["dependabot/*".into()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let summaries = |hidden: &[String]| {
+        let hidden: Vec<&str> = hidden.iter().map(String::as_str).collect();
+        log_hiding(r.p(), &hidden)
+            .into_iter()
+            .map(|c| c.summary)
+            .collect::<Vec<_>>()
+    };
+
+    let info = repo_settings::repo_settings(r.p(), &files, &roots).unwrap();
+    assert!(info.inherit);
+    assert_eq!(info.workspace.as_ref().unwrap().root, root);
+    assert_eq!(info.common.protected_branches, ["main"]);
+    assert!(info.settings.hidden_branches.is_empty());
+    assert_eq!(info.effective.hidden_branches, ["dependabot/*"]);
+    let shown = summaries(&info.effective.hidden_branches);
+    assert!(!shown.contains(&"maj vite".to_string()), "{shown:?}");
+    assert!(shown.contains(&"maj serde".to_string()));
+
+    // Une règle de l'espace s'ajoute : l'historique (en cache) suit les nouveaux motifs.
+    rules::set_workspace_rules(
+        &files,
+        &root,
+        &RepoSettings {
+            hidden_branches: vec!["renovate/*".into()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let info = repo_settings::repo_settings(r.p(), &files, &roots).unwrap();
+    assert_eq!(
+        info.effective.hidden_branches,
+        ["dependabot/*", "renovate/*"]
+    );
+    let shown = summaries(&info.effective.hidden_branches);
+    assert!(!shown.contains(&"maj serde".to_string()), "{shown:?}");
+    assert!(!shown.contains(&"maj vite".to_string()));
+    assert!(shown.contains(&"suite".to_string()));
+
+    // Le dépôt se passe des règles héritées : tout réapparaît.
+    let info = repo_settings::set_repo_inherit(r.p(), false, &files, &roots).unwrap();
+    assert!(!info.inherit);
+    assert!(info.effective.hidden_branches.is_empty());
+    assert!(info.effective.protected_branches.is_empty());
+    assert_eq!(summaries(&info.effective.hidden_branches).len(), 4);
+    let text = std::fs::read_to_string(r.path.join(".git/config")).unwrap();
+    assert!(text.contains("inherit = false"), "{text}");
+    // Retour au défaut : la clé disparaît.
+    let info = repo_settings::set_repo_inherit(r.p(), true, &files, &roots).unwrap();
+    assert!(info.inherit);
+    let text = std::fs::read_to_string(r.path.join(".git/config")).unwrap();
+    assert!(!text.contains("inherit"), "{text}");
+}
+
+/// Restes de la 0.2 dans un dépôt (types et blocage sans `gitsune.convention`, laissés par
+/// le choix « Aucune ») : ils ne masquent pas la convention héritée, et disparaissent au
+/// prochain enregistrement des paramètres du dépôt.
+#[test]
+fn restes_de_convention_sans_effet() {
+    let r = Repo::new();
+    r.commit("a.txt", "1", "base");
+    let dir = tempfile::tempdir().unwrap();
+    let files = rules::RuleFiles {
+        global: Some(dir.path().join(".gitconfig")),
+        common: dir.path().join("common.gitconfig"),
+        workspaces_dir: dir.path().join("workspaces"),
+    };
+    rules::set_common_rules(
+        &files,
+        &RepoSettings {
+            convention: Some(CommitConvention::Conventional),
+            convention_types: vec!["feat".into(), "fix".into()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    {
+        let repo = git2::Repository::open(r.p()).unwrap();
+        let mut config = repo
+            .config()
+            .unwrap()
+            .open_level(git2::ConfigLevel::Local)
+            .unwrap();
+        config.set_str("gitsune.conventionTypes", "chore").unwrap();
+        config.set_bool("gitsune.blockNonConforming", true).unwrap();
+    }
+    let info = repo_settings::repo_settings(r.p(), &files, &[]).unwrap();
+    assert_eq!(info.settings.convention, None);
+    assert_eq!(
+        info.effective.convention,
+        Some(CommitConvention::Conventional)
+    );
+    assert_eq!(info.effective.convention_types, ["feat", "fix"]);
+    assert!(!info.effective.block_non_conforming);
+    // Enregistrer les paramètres tels quels efface les restes.
+    let info = repo_settings::set_repo_settings(r.p(), &info.settings, &files, &[]).unwrap();
+    assert!(info.settings.convention_types.is_empty());
+    assert!(!info.settings.block_non_conforming);
+    let text = std::fs::read_to_string(r.path.join(".git/config")).unwrap();
+    assert!(!text.contains("conventionTypes"), "{text}");
+    // « Aucune » explicite : le groupe hérité est bien remplacé.
+    let none = RepoSettings {
+        convention: Some(CommitConvention::None),
+        ..info.settings.clone()
+    };
+    let info = repo_settings::set_repo_settings(r.p(), &none, &files, &[]).unwrap();
+    assert_eq!(info.effective.convention, Some(CommitConvention::None));
+    assert!(info.effective.convention_types.is_empty());
+}
+
 #[test]
 fn parametres_du_depot_dans_la_configuration() {
     let r = Repo::new();
-    let info = repo_settings::repo_settings(r.p()).unwrap();
+    let info = repo_settings::repo_settings(r.p(), &no_rules(), &[]).unwrap();
     assert_eq!(info.settings.main_branch, None);
     assert!(info.settings.hidden_branches.is_empty());
     r.write(".gitmessage", "feat: \n\n# Pourquoi ?\n");
@@ -2699,8 +2898,9 @@ fn parametres_du_depot_dans_la_configuration() {
         hidden_branches: vec!["dependabot/*".into()],
         ..Default::default()
     };
-    let info = repo_settings::set_repo_settings(r.p(), &settings).unwrap();
+    let info = repo_settings::set_repo_settings(r.p(), &settings, &no_rules(), &[]).unwrap();
     assert_eq!(info.settings, settings);
+    assert_eq!(info.effective, settings);
     assert_eq!(
         info.template_text.as_deref(),
         Some("feat: \n\n# Pourquoi ?\n")
@@ -2798,6 +2998,8 @@ fn commits_signes_avec_une_cle_ssh() {
             },
             ..Default::default()
         },
+        &no_rules(),
+        &[],
     )
     .unwrap();
     signing::test_signing(r.p()).unwrap();
@@ -2948,6 +3150,8 @@ fn commit_signe_avec_gpg() {
             },
             ..Default::default()
         },
+        &no_rules(),
+        &[],
     )
     .unwrap();
     let id = r.commit("a.txt", "1", "signé gpg");

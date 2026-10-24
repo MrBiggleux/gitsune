@@ -327,11 +327,15 @@ function QuickOpenPanel({ at }: { at: { x: number; y: number } }) {
                 onClick={entry.run}
                 title={entry.hint ?? entry.path}
               >
-                {entry.dir && (
+                {entry.dir ? (
                   <ChevronRight
                     size={13}
                     className={`qo-chevron${entry.dir.open ? ' open' : ''}`}
                   />
+                ) : (
+                  // Dépôt d'un espace de travail : place du chevron gardée, pour que son
+                  // icône soit décalée d'un cran sous celle de son dossier.
+                  entry.depth !== undefined && <span className="qo-chevron" aria-hidden />
                 )}
                 <span className="qo-icon">{entry.icon}</span>
                 <span className="qo-label">{entry.label}</span>

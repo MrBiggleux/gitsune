@@ -7,13 +7,14 @@ use chrono::{Duration, Local, NaiveDate, TimeZone};
 use git2::{Repository, Sort};
 
 use crate::repo::{self, dir_name};
-use crate::types::{ActivityStats, DayCount, LastCommit, RepoActivity, RepoSummary};
+use crate::types::{ActivityStats, DayCount, LastCommit, RepoActivity, RepoProblem, RepoSummary};
 
 fn summary(path: &str) -> RepoSummary {
     let mut out = RepoSummary {
         path: path.to_string(),
         name: dir_name(Path::new(path)),
         exists: false,
+        problem: None,
         branch: None,
         changes: 0,
         ahead: 0,
@@ -21,8 +22,12 @@ fn summary(path: &str) -> RepoSummary {
         last_commit: None,
         hosted: None,
     };
-    let Ok(repo) = Repository::open(path) else {
-        return out;
+    let repo = match Repository::open(path) {
+        Ok(repo) => repo,
+        Err(error) => {
+            out.problem = Some(problem(Path::new(path), &error));
+            return out;
+        }
     };
     out.exists = true;
     if let Ok(head) = repo::head_info(&repo) {
@@ -51,6 +56,29 @@ fn summary(path: &str) -> RepoSummary {
             .and_then(|r| r.hosted.clone());
     }
     out
+}
+
+/// Cause d'un échec d'ouverture : propriétaire refusé par Git, droits du système (dossier
+/// ou `.git` illisible), sinon dossier introuvable (disparu, ou plus un dépôt).
+fn problem(path: &Path, error: &git2::Error) -> RepoProblem {
+    use std::io::ErrorKind::PermissionDenied;
+    if error.code() == git2::ErrorCode::Owner {
+        return RepoProblem::NotOwner;
+    }
+    let denied = match std::fs::metadata(path) {
+        Err(e) => e.kind() == PermissionDenied,
+        Ok(_) => {
+            std::fs::read_dir(path).is_err_and(|e| e.kind() == PermissionDenied)
+                || std::fs::read_dir(path.join(".git")).is_err_and(|e| e.kind() == PermissionDenied)
+                || (error.class() == git2::ErrorClass::Os
+                    && error.message().to_lowercase().contains("permission denied"))
+        }
+    };
+    if denied {
+        RepoProblem::Denied
+    } else {
+        RepoProblem::Missing
+    }
 }
 
 /// Résumé de chaque dépôt (`exists` faux s'il a disparu) ; jamais d'erreur globale.
@@ -161,4 +189,67 @@ pub fn default_clone_dir() -> String {
         }
     }
     home.to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn init(dir: &Path) {
+        crate::isolate_test_config();
+        Repository::init(dir).unwrap();
+    }
+
+    #[test]
+    fn dossier_disparu() {
+        let dir = tempfile::tempdir().unwrap();
+        let gone = dir.path().join("parti");
+        let s = summary(gone.to_str().unwrap());
+        assert!(!s.exists);
+        assert_eq!(s.problem, Some(RepoProblem::Missing));
+    }
+
+    #[test]
+    fn depot_lisible() {
+        let dir = tempfile::tempdir().unwrap();
+        init(dir.path());
+        let s = summary(dir.path().to_str().unwrap());
+        assert!(s.exists);
+        assert_eq!(s.problem, None);
+    }
+
+    /// Répertoire d'un autre utilisateur sans droit de lecture (serveur partagé). Sans effet
+    /// pour root, qui lit tout : le test se contente alors de ne pas échouer.
+    #[cfg(unix)]
+    #[test]
+    fn acces_refuse() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path().join("autre");
+        std::fs::create_dir(&repo).unwrap();
+        init(&repo);
+        std::fs::set_permissions(&repo, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let readable = std::fs::read_dir(&repo).is_ok();
+        let s = summary(repo.to_str().unwrap());
+        std::fs::set_permissions(&repo, std::fs::Permissions::from_mode(0o755)).unwrap();
+        if !readable {
+            assert!(!s.exists);
+            assert_eq!(s.problem, Some(RepoProblem::Denied));
+        }
+    }
+
+    /// Dépôt d'un autre propriétaire : Git le refuse (`safe.directory`). Il faut être root
+    /// pour changer le propriétaire : sinon, test sans effet.
+    #[cfg(unix)]
+    #[test]
+    fn autre_proprietaire() {
+        let dir = tempfile::tempdir().unwrap();
+        init(dir.path());
+        if std::os::unix::fs::chown(dir.path(), Some(54321), None).is_err() {
+            return;
+        }
+        let s = summary(dir.path().to_str().unwrap());
+        assert!(!s.exists);
+        assert_eq!(s.problem, Some(RepoProblem::NotOwner));
+    }
 }

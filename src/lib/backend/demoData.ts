@@ -1075,7 +1075,21 @@ export function buildGitsune(): DemoRepo {
     'feat(graphe): survol des voies et mise en évidence (#62)',
     'Voir aussi MrBiggleux/loggy#3 pour le même calcul (repris de #27).\n\nRefs #57, #50',
   );
-  addBody('feat(palette): palette de commandes (Ctrl+K)', 'Closes #59');
+  // Corps en Markdown (rendu dans les détails du commit).
+  addBody(
+    'feat(palette): palette de commandes (Ctrl+K)',
+    [
+      'Une seule entrée pour tout faire au clavier :',
+      '',
+      '- **actions** du dépôt et de l’application ;',
+      '- branches, tags et *fichiers modifiés* ;',
+      '- commandes récentes en tête (`recent.ts`).',
+      '',
+      '> Recherche approximative : « ckout » trouve « Checkout ».',
+      '',
+      'Closes #59',
+    ].join('\n'),
+  );
   // Tickets d'un suivi externe (règle de liens « Jira » du mode démo : GSN-123).
   addBody(
     'fix(push): message clair quand le remote refuse',

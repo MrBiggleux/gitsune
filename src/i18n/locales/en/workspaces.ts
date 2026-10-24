@@ -19,7 +19,8 @@ export const workspaces: Messages['workspaces'] = {
   refreshAll: 'Refresh all workspaces',
   remove: 'Remove workspace',
   removeTitle: 'Remove “{name}”?',
-  removeMessage: 'The folder is not deleted: it simply won’t appear in Gitsune anymore.',
+  removeMessage:
+    'The folder is not deleted: it simply won’t appear in Gitsune anymore. The rules of this workspace are removed.',
   filter: 'Filter repositories',
   noMatch: 'No matching repository',
   rootRepo: 'root',
@@ -31,5 +32,4 @@ export const workspaces: Messages['workspaces'] = {
   openAll: 'Open the {count} repositories in a tab group',
   expandAll: 'Expand all',
   collapseAll: 'Collapse all',
-  missing: 'Folder not found',
 };

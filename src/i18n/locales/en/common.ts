@@ -1,6 +1,18 @@
 import type { Messages } from '../../index';
 
 export const common: Messages['common'] = {
+  repoProblem: {
+    missing: 'Folder not found',
+    denied: 'Access denied',
+    'not-owner': 'Owned by another user',
+  },
+  repoProblemHint: {
+    missing: 'The folder was moved or deleted, or it is no longer a Git repository.',
+    denied:
+      'Your permissions do not allow reading this folder (for example another user’s working directory).',
+    'not-owner':
+      'For safety, Git refuses a repository owned by another account. Open it to trust it (safe.directory).',
+  },
   cancel: 'Cancel',
   maximize: 'Maximize',
   restoreSize: 'Restore size',
@@ -53,7 +65,7 @@ export const common: Messages['common'] = {
   },
   tokenHelp: {
     github:
-      'Personal access token (fine-grained or classic) with the “repo” and “read:org” scopes.',
+      'Personal access token (fine-grained or classic) with the “repo” and “read:org” scopes, plus “read:project” for issue projects (“project” to edit them); “workflow” to push .github/workflows files.',
     azure: 'Personal Access Token with the Code (Read & Write) scope.',
     gitlab: 'Personal access token with the “api” and “write_repository” scopes.',
     bitbucket: 'App password with the Repositories permissions.',

@@ -1,51 +1,208 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, CircleCheck, CircleX, KeyRound, Lock, Plus, RotateCcw, X } from 'lucide-react';
+import {
+  Check,
+  CircleCheck,
+  CircleX,
+  KeyRound,
+  Layers,
+  Lock,
+  Plus,
+  RotateCcw,
+  X,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useT } from '../../i18n';
+import { useT, type MessageKey } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { cleanPatterns, refMatches } from '../../lib/branchPatterns';
 import { DEFAULT_MAX_SUMMARY, DEFAULT_TYPES } from '../../lib/commitConvention';
 import { branchLabel, mainBranches } from '../../lib/mainBranch';
+import {
+  definesConvention,
+  emptyRules,
+  inheritedList,
+  inheritedValue,
+  parentsOf,
+  type RuleParent,
+  type RuleTarget,
+} from '../../lib/ruleLevels';
 import { SPELL_LANGUAGES } from '../../lib/spell/languages';
-import type { RepoSettings, SigningFormat, SigningKey } from '../../lib/types';
-import { useRepoSettings } from '../../store/repoSettings';
+import type { RepoSettings, RepoSettingsInfo, SigningFormat, SigningKey } from '../../lib/types';
+import { rulesOf, useRepoSettings } from '../../store/repoSettings';
 import { useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { errorText, notify } from '../../store/toasts';
+import { useUi } from '../../store/ui';
 import { Combobox } from '../Select';
 import { Segmented, Setting, Spinner, Switch } from '../ui';
 
+/*
+ * Sections partagées par trois niveaux de règles (voir lib/ruleLevels.ts) : un dépôt
+ * (paramètres du dépôt), un espace de travail et le niveau commun (Réglages › Règles
+ * communes). Les clés de Git (pull, élagage, signature, modèle) n'existent qu'au niveau du
+ * dépôt ; les autres affichent ce qui est hérité des niveaux supérieurs, avec son origine.
+ */
+
 /* ── Outils communs ─────────────────────────────────────────────────────── */
 
+/** Niveau édité, ses valeurs, les niveaux dont il hérite et l'enregistrement. */
+interface LevelEditor {
+  /** Valeurs du niveau ; `null` pendant la lecture. */
+  own: RepoSettings | null;
+  /** Dépôt seulement : tout ce que le moteur sait de lui. */
+  info: RepoSettingsInfo | null;
+  /** Dépôt seulement. */
+  path: string | null;
+  /** Niveaux supérieurs, du plus proche au plus général (vide : niveau commun, ou retrait). */
+  parents: RuleParent[];
+  update: (patch: Partial<RepoSettings>) => Promise<void>;
+}
+
 /**
- * Paramètres du dépôt et enregistrement immédiat d'une modification (comme les autres
- * réglages). Astuce React : le hook relit le dépôt à l'ouverture de la section ; le store
- * garde la dernière version pour les autres vues (barre latérale, zone de commit…).
+ * Lecture et enregistrement immédiat d'un niveau (comme les autres réglages). Astuce React :
+ * le hook relit le niveau à l'ouverture de la section (dépendances : des chaînes, pas
+ * l'objet `target` recréé à chaque rendu) ; le store garde la dernière version pour les
+ * autres vues (barre latérale, zone de commit…).
  */
-function useRepoSettingsEditor(path: string) {
+function useLevelEditor(target: RuleTarget): LevelEditor {
   const t = useT();
-  const info = useRepoSettings((s) => s.infos[path]);
+  const path = target.kind === 'repo' ? target.path : null;
+  const root = target.kind === 'workspace' ? target.root : null;
+  const info = useRepoSettings((s) => (path ? s.infos[path] : undefined)) ?? null;
+  const common = useRepoSettings((s) => s.common);
+  const workspace = useRepoSettings((s) => (root ? s.workspaceRules[root] : undefined)) ?? null;
   useEffect(() => {
-    void useRepoSettings.getState().load(path, true);
-  }, [path]);
+    const store = useRepoSettings.getState();
+    if (path) {
+      void store.load(path, true);
+      return;
+    }
+    void store.loadRules({ kind: 'common' }, true).catch(() => undefined);
+    if (root) void store.loadRules({ kind: 'workspace', root }, true).catch(() => undefined);
+  }, [path, root]);
+  const parents = useMemo<RuleParent[]>(() => {
+    if (info) return parentsOf(info);
+    if (root && common) return [{ level: 'common', name: '', root: null, settings: common }];
+    return [];
+  }, [info, root, common]);
+  const own = path ? (info?.settings ?? null) : root ? workspace : common;
   const update = async (patch: Partial<RepoSettings>) => {
-    const current = useRepoSettings.getState().infos[path]?.settings;
-    if (!current) return;
+    const state = useRepoSettings.getState();
     try {
-      await useRepoSettings.getState().save(path, { ...current, ...patch });
-      // Branches masquées : la barre latérale et le graphe sont relus.
-      if ('hiddenBranches' in patch) void useRepos.getState().refresh(path);
+      if (path) {
+        const current = state.infos[path];
+        if (!current) return;
+        const next = await state.save(path, { ...current.settings, ...patch });
+        // Branches masquées : la barre latérale et le graphe sont relus.
+        if (
+          JSON.stringify(current.effective.hiddenBranches) !==
+          JSON.stringify(next.effective.hiddenBranches)
+        )
+          void useRepos.getState().refresh(path);
+        return;
+      }
+      const level = root ? ({ kind: 'workspace', root } as const) : ({ kind: 'common' } as const);
+      const current = rulesOf(state, level) ?? emptyRules();
+      const changed = await state.saveRules(level, { ...current, ...patch });
+      for (const p of changed) void useRepos.getState().refresh(p);
     } catch (error) {
-      notify.error(t('repoSettings.saveFailed'), error, { path });
+      notify.error(t(path ? 'repoSettings.saveFailed' : 'rules.saveFailed'), error, {
+        path: path ?? undefined,
+      });
     }
   };
+  return { own, info, path, parents, update };
+}
+
+/** Éditeur du seul niveau du dépôt (sections propres au dépôt : signature). */
+function useRepoSettingsEditor(path: string) {
+  const { info, update } = useLevelEditor({ kind: 'repo', path });
   return { info, update };
 }
+
+/** Nom court d'un niveau : « commun », « espace : projets ». */
+function useLevelName() {
+  const t = useT();
+  return (parent: RuleParent) =>
+    parent.level === 'common'
+      ? t('rules.levelCommon')
+      : t('rules.levelWorkspace', { name: parent.name });
+}
+
+/** « Hérité : valeur (commun) », ou `null` sans valeur héritée. */
+function useInheritedHint() {
+  const t = useT();
+  const levelName = useLevelName();
+  return <T,>(
+    parents: RuleParent[],
+    pick: (s: RepoSettings) => T | null,
+    format: (value: T) => string = String,
+  ) => {
+    const found = inheritedValue(parents, pick);
+    return found
+      ? t('rules.inheritedValue', { value: format(found.value), level: levelName(found.parent) })
+      : null;
+  };
+}
+
+/** Ouvre les Réglages sur l'éditeur des règles (communes, ou d'un espace). */
+const openRules = (workspace?: string) =>
+  useUi.getState().open({ kind: 'settings', section: 'rules', workspace });
 
 function Loading() {
   return (
     <div className="details-loading">
       <Spinner />
+    </div>
+  );
+}
+
+/**
+ * En tête des sections d'un dépôt : d'où viennent les règles héritées, liens pour les
+ * modifier, et l'interrupteur pour s'en passer (`gitsune.inherit`).
+ */
+function InheritanceBar({ editor }: { editor: LevelEditor }) {
+  const t = useT();
+  const { info, path } = editor;
+  if (!info || !path) return null;
+  const workspace = info.workspace;
+  const toggle = async (inherit: boolean) => {
+    const state = useRepoSettings.getState();
+    const before = state.infos[path]?.effective.hiddenBranches;
+    try {
+      const next = await state.setInherit(path, inherit);
+      if (JSON.stringify(before) !== JSON.stringify(next.effective.hiddenBranches))
+        void useRepos.getState().refresh(path);
+    } catch (error) {
+      notify.error(t('repoSettings.saveFailed'), error, { path });
+    }
+  };
+  return (
+    <div className={`rules-inherit${info.inherit ? '' : ' off'}`}>
+      <Layers size={16} className="rules-inherit-icon" />
+      <div className="grow">
+        <div>
+          {info.inherit
+            ? workspace
+              ? t('rules.repoInheritsWorkspace', { name: workspace.name })
+              : t('rules.repoInherits')
+            : t('rules.repoAlone')}
+        </div>
+        <div className="rules-inherit-links">
+          <button type="button" className="btn ghost small" onClick={() => openRules()}>
+            {t('rules.editCommon')}
+          </button>
+          {workspace && (
+            <button
+              type="button"
+              className="btn ghost small"
+              onClick={() => openRules(workspace.root)}
+            >
+              {t('rules.editWorkspace', { name: workspace.name })}
+            </button>
+          )}
+        </div>
+      </div>
+      <Switch label={t('rules.apply')} on={info.inherit} onChange={(v) => void toggle(v)} />
     </div>
   );
 }
@@ -114,33 +271,49 @@ function CommitInput({
 
 /**
  * Liste de motifs (ou de mots) : pastilles retirables, champ d'ajout (Entrée) et
- * suggestions en pointillés.
+ * suggestions en pointillés. `inherited` : valeurs des niveaux supérieurs, affichées avant
+ * avec leur origine, non retirables ici.
  */
 function ChipList({
   values,
   onChange,
+  inherited = [],
   suggestions = [],
   placeholder,
   mono = true,
 }: {
   values: string[];
   onChange: (values: string[]) => void;
+  inherited?: { value: string; parent: RuleParent }[];
   suggestions?: string[];
   placeholder: string;
   mono?: boolean;
 }) {
   const t = useT();
+  const levelName = useLevelName();
   const [draft, setDraft] = useState('');
   const add = (value: string) => {
     const clean = value.trim();
     if (clean && !values.includes(clean)) onChange([...values, clean]);
     setDraft('');
   };
-  const missing = suggestions.filter((s) => !values.includes(s));
+  const missing = suggestions.filter(
+    (s) => !values.includes(s) && !inherited.some((i) => i.value === s),
+  );
   return (
     <div className="chip-list">
-      {values.length > 0 && (
+      {values.length + inherited.length > 0 && (
         <div className="spell-words">
+          {inherited.map(({ value, parent }) => (
+            <span
+              key={`inherited:${value}`}
+              className={`spell-word inherited${mono ? ' mono' : ''}`}
+              title={t('rules.inheritedChip', { level: levelName(parent) })}
+            >
+              {value}
+              <span className={`level-badge ${parent.level}`}>{levelName(parent)}</span>
+            </span>
+          ))}
           <AnimatePresence initial={false}>
             {values.map((v) => (
               <motion.span
@@ -198,17 +371,17 @@ function ChipList({
   );
 }
 
-/** Branches (locales et distantes) visées par des motifs : aperçu sous la liste. */
-function PatternPreview({ path, patterns }: { path: string; patterns: string[] }) {
+/** Branches (locales et distantes) visées par des motifs : aperçu sous la liste (dépôt). */
+function PatternPreview({ path, patterns }: { path: string | null; patterns: string[] }) {
   const t = useT();
-  const refs = useRepos((s) => s.repos[path]?.refs);
+  const refs = useRepos((s) => (path ? s.repos[path]?.refs : undefined));
   const matched = useMemo(() => {
     if (!cleanPatterns(patterns).length) return [];
     return (refs ?? [])
       .filter((r) => r.kind !== 'tag' && refMatches(r.name, patterns))
       .map((r) => r.shorthand);
   }, [refs, patterns]);
-  if (!cleanPatterns(patterns).length) return null;
+  if (!path || !cleanPatterns(patterns).length) return null;
   return (
     <p className="desc pattern-preview">
       {matched.length
@@ -221,31 +394,47 @@ function PatternPreview({ path, patterns }: { path: string; patterns: string[] }
   );
 }
 
-/** Choix « hérité / valeurs » : `inherit` représente une clé absente du dépôt. */
+/** Choix « hérité / valeurs » : `inherit` représente une clé absente du niveau. */
 const INHERIT = 'inherit';
+
+/** Texte d'un niveau pour les descriptions : « ce dépôt », « cet espace »… */
+const SCOPE_KEYS: Record<RuleTarget['kind'], MessageKey> = {
+  repo: 'rules.scope.repo',
+  workspace: 'rules.scope.workspace',
+  common: 'rules.scope.common',
+};
 
 /* ── Branches ───────────────────────────────────────────────────────────── */
 
-export function RepoBranchesSection({ path }: { path: string }) {
+export function RepoBranchesSection({ target }: { target: RuleTarget }) {
   const t = useT();
-  const { info, update } = useRepoSettingsEditor(path);
-  const refs = useRepos((s) => s.repos[path]?.refs);
-  const develop = useRepos((s) => s.repos[path]?.flow?.develop);
-  if (!info) return <Loading />;
-  const { settings } = info;
+  const editor = useLevelEditor(target);
+  const hint = useInheritedHint();
+  const { own, path, parents, update } = editor;
+  const refs = useRepos((s) => (path ? s.repos[path]?.refs : undefined));
+  const develop = useRepos((s) => (path ? s.repos[path]?.flow?.develop : undefined));
+  if (!own) return <Loading />;
   // Branche principale devinée sans réglage (Git Flow, develop, main, master, trunk).
-  const detected = mainBranches(refs, develop)[0];
+  const detected = path ? mainBranches(refs, develop)[0] : undefined;
   const locals = (refs ?? []).filter((r) => r.kind === 'local').map((r) => r.shorthand);
+  const inheritedMain = hint(parents, (s) => s.mainBranch);
+  const inheritedProtected = inheritedList(
+    parents,
+    (s) => s.protectedBranches,
+    own.protectedBranches,
+  );
   return (
     <div className="settings-section">
+      <InheritanceBar editor={editor} />
       <h3>{t('repoSettings.branches.mainTitle')}</h3>
       <Setting title={t('repoSettings.branches.main')} desc={t('repoSettings.branches.mainDesc')}>
         <CommitInput
-          value={settings.mainBranch ?? ''}
+          value={own.mainBranch ?? ''}
           placeholder={
-            detected
+            inheritedMain ??
+            (detected
               ? t('repoSettings.branches.mainAuto', { branch: branchLabel(detected) })
-              : t('repoSettings.branches.mainNone')
+              : t('repoSettings.branches.mainNone'))
           }
           suggestions={locals}
           width={240}
@@ -258,12 +447,16 @@ export function RepoBranchesSection({ path }: { path: string }) {
       </h3>
       <p className="desc">{t('repoSettings.branches.protectedDesc')}</p>
       <ChipList
-        values={settings.protectedBranches}
+        values={own.protectedBranches}
+        inherited={inheritedProtected}
         onChange={(protectedBranches) => void update({ protectedBranches })}
         suggestions={['main', 'master', 'release/*']}
         placeholder={t('repoSettings.patternPlaceholder')}
       />
-      <PatternPreview path={path} patterns={settings.protectedBranches} />
+      <PatternPreview
+        path={path}
+        patterns={[...inheritedProtected.map((i) => i.value), ...own.protectedBranches]}
+      />
       <p className="desc faint">{t('repoSettings.patternHelp')}</p>
     </div>
   );
@@ -273,64 +466,54 @@ export function RepoBranchesSection({ path }: { path: string }) {
 
 const MINUTES = [5, 10, 15, 30, 60];
 
-export function RepoFetchSection({ path }: { path: string }) {
+export function RepoFetchSection({ target }: { target: RuleTarget }) {
   const t = useT();
-  const { info, update } = useRepoSettingsEditor(path);
+  const editor = useLevelEditor(target);
+  const hint = useInheritedHint();
   const globalRebase = useSettings((s) => s.pullRebase);
   const globalMinutes = useSettings((s) => s.autoFetchMinutes);
-  if (!info) return <Loading />;
-  const { settings, inherited } = info;
-  const globalPull = t(globalRebase ? 'repoSettings.fetch.rebase' : 'repoSettings.fetch.merge');
-  const globalPrune = inherited.prune ?? true;
-  const auto = settings.autoFetch;
+  const { own, info, parents, update } = editor;
+  if (!own) return <Loading />;
+  const minutes = (count: number) =>
+    count ? t('dialogs.settings.minutes', { count }) : t('repoSettings.fetch.disabled');
+  // Sans réglage à ce niveau : le niveau supérieur, sinon le réglage global de Gitsune.
+  const inheritedAuto =
+    hint(parents, (s) => s.autoFetch, minutes) ??
+    (globalMinutes
+      ? t('dialogs.settings.minutes', { count: globalMinutes })
+      : t('dialogs.settings.never'));
+  const auto = own.autoFetch;
   const autoMode = auto === null ? INHERIT : auto === 0 ? 'off' : 'custom';
   return (
     <div className="settings-section">
-      <h3>{t('repoSettings.fetch.pullTitle')}</h3>
-      <Setting title={t('repoSettings.fetch.pull')} desc={t('repoSettings.fetch.pullDesc')}>
-        <Segmented<string>
-          value={settings.pull ?? INHERIT}
-          onChange={(v) =>
-            void update({ pull: v === INHERIT ? null : (v as RepoSettings['pull']) })
-          }
-          options={[
-            {
-              value: INHERIT,
-              label: t('repoSettings.inherit'),
-              title: t('repoSettings.inheritValue', { value: globalPull }),
-            },
-            { value: 'merge', label: t('repoSettings.fetch.merge') },
-            { value: 'rebase', label: t('repoSettings.fetch.rebase') },
-            { value: 'ff-only', label: t('repoSettings.fetch.ffOnly') },
-          ]}
-        />
-      </Setting>
-      {settings.pull === 'ff-only' && <p className="desc">{t('repoSettings.fetch.ffOnlyDesc')}</p>}
+      <InheritanceBar editor={editor} />
+      {info && <RepoPullSettings info={info} globalRebase={globalRebase} update={update} />}
 
       <h3>{t('repoSettings.fetch.fetchTitle')}</h3>
-      <Setting title={t('repoSettings.fetch.prune')} desc={t('repoSettings.fetch.pruneDesc')}>
-        <Segmented<string>
-          value={settings.prune === null ? INHERIT : settings.prune ? 'on' : 'off'}
-          onChange={(v) => void update({ prune: v === INHERIT ? null : v === 'on' })}
-          options={[
-            {
-              value: INHERIT,
-              label: t('repoSettings.inherit'),
-              title: t('repoSettings.inheritValue', {
-                value: t(globalPrune ? 'repoSettings.on' : 'repoSettings.off'),
-              }),
-            },
-            { value: 'on', label: t('repoSettings.on') },
-            { value: 'off', label: t('repoSettings.off') },
-          ]}
-        />
-      </Setting>
+      {info && (
+        <Setting title={t('repoSettings.fetch.prune')} desc={t('repoSettings.fetch.pruneDesc')}>
+          <Segmented<string>
+            value={info.settings.prune === null ? INHERIT : info.settings.prune ? 'on' : 'off'}
+            onChange={(v) => void update({ prune: v === INHERIT ? null : v === 'on' })}
+            options={[
+              {
+                value: INHERIT,
+                label: t('repoSettings.inherit'),
+                title: t('repoSettings.inheritValue', {
+                  value: t((info.inherited.prune ?? true) ? 'repoSettings.on' : 'repoSettings.off'),
+                }),
+              },
+              { value: 'on', label: t('repoSettings.on') },
+              { value: 'off', label: t('repoSettings.off') },
+            ]}
+          />
+        </Setting>
+      )}
       <Setting
         title={t('repoSettings.fetch.auto')}
         desc={t('repoSettings.fetch.autoDesc', {
-          global: globalMinutes
-            ? t('dialogs.settings.minutes', { count: globalMinutes })
-            : t('dialogs.settings.never'),
+          scope: t(SCOPE_KEYS[target.kind]),
+          global: inheritedAuto,
         })}
       >
         <Segmented<string>
@@ -341,7 +524,7 @@ export function RepoFetchSection({ path }: { path: string }) {
             })
           }
           options={[
-            { value: INHERIT, label: t('repoSettings.inherit') },
+            { value: INHERIT, label: t('repoSettings.inherit'), title: inheritedAuto },
             { value: 'custom', label: t('repoSettings.fetch.custom') },
             { value: 'off', label: t('repoSettings.fetch.disabled') },
           ]}
@@ -369,6 +552,45 @@ export function RepoFetchSection({ path }: { path: string }) {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/** Stratégie de pull (clés de Git : dépôt seulement). */
+function RepoPullSettings({
+  info,
+  globalRebase,
+  update,
+}: {
+  info: RepoSettingsInfo;
+  globalRebase: boolean;
+  update: (patch: Partial<RepoSettings>) => Promise<void>;
+}) {
+  const t = useT();
+  const { settings } = info;
+  const globalPull = t(globalRebase ? 'repoSettings.fetch.rebase' : 'repoSettings.fetch.merge');
+  return (
+    <>
+      <h3>{t('repoSettings.fetch.pullTitle')}</h3>
+      <Setting title={t('repoSettings.fetch.pull')} desc={t('repoSettings.fetch.pullDesc')}>
+        <Segmented<string>
+          value={settings.pull ?? INHERIT}
+          onChange={(v) =>
+            void update({ pull: v === INHERIT ? null : (v as RepoSettings['pull']) })
+          }
+          options={[
+            {
+              value: INHERIT,
+              label: t('repoSettings.inherit'),
+              title: t('repoSettings.inheritValue', { value: globalPull }),
+            },
+            { value: 'merge', label: t('repoSettings.fetch.merge') },
+            { value: 'rebase', label: t('repoSettings.fetch.rebase') },
+            { value: 'ff-only', label: t('repoSettings.fetch.ffOnly') },
+          ]}
+        />
+      </Setting>
+      {settings.pull === 'ff-only' && <p className="desc">{t('repoSettings.fetch.ffOnlyDesc')}</p>}
+    </>
   );
 }
 
@@ -548,29 +770,87 @@ export function RepoSigningSection({ path }: { path: string }) {
 
 /* ── Messages de commit ─────────────────────────────────────────────────── */
 
-export function RepoMessagesSection({ path }: { path: string }) {
+export function RepoMessagesSection({ target }: { target: RuleTarget }) {
   const t = useT();
-  const { info, update } = useRepoSettingsEditor(path);
+  const editor = useLevelEditor(target);
+  const hint = useInheritedHint();
+  const levelName = useLevelName();
   const globalLanguages = useSettings((s) => s.spellLanguages);
-  if (!info) return <Loading />;
-  const { settings, inherited, templateText } = info;
+  const { own: settings, info, parents, update } = editor;
+  if (!settings) return <Loading />;
+  const repo = target.kind === 'repo';
+  const common = target.kind === 'common';
+  // Langues : celles du niveau, sinon héritées, sinon celles des réglages.
+  const inheritedLanguages = inheritedValue(parents, (s) =>
+    s.spellLanguages.length ? s.spellLanguages : null,
+  );
   const own = settings.spellLanguages.length > 0;
-  const languages = own ? settings.spellLanguages : globalLanguages;
+  const languages = own ? settings.spellLanguages : (inheritedLanguages?.value ?? globalLanguages);
+  // Convention : groupe du niveau, sinon le groupe hérité (lecture seule ici).
+  const ownConvention = definesConvention(settings);
+  const inheritedConvention = inheritedValue(parents, (s) => (definesConvention(s) ? s : null));
   const conventional = settings.convention === 'conventional';
   const types = settings.conventionTypes.length ? settings.conventionTypes : DEFAULT_TYPES;
+  const conventionValue = ownConvention ? (settings.convention ?? 'none') : INHERIT;
+  const setConvention = (v: string) => {
+    if (v === INHERIT || (common && v === 'none')) {
+      // Plus de convention à ce niveau : tout le groupe est retiré.
+      void update({
+        convention: null,
+        conventionTypes: [],
+        conventionScopes: [],
+        blockNonConforming: false,
+      });
+    } else if (v === 'conventional' && !ownConvention && inheritedConvention) {
+      // Partir du groupe hérité, pour l'ajuster.
+      const from = inheritedConvention.value;
+      void update({
+        convention: 'conventional',
+        conventionTypes: [...from.conventionTypes],
+        conventionScopes: [...from.conventionScopes],
+        blockNonConforming: from.blockNonConforming,
+      });
+    } else void update({ convention: v as 'none' | 'conventional' });
+  };
+  const inheritedConventionText = inheritedConvention
+    ? t('rules.inheritedValue', {
+        value:
+          inheritedConvention.value.convention === 'conventional'
+            ? [
+                'Conventional Commits',
+                (inheritedConvention.value.conventionTypes.length
+                  ? inheritedConvention.value.conventionTypes
+                  : DEFAULT_TYPES
+                ).join(', '),
+                ...(inheritedConvention.value.blockNonConforming ? [t('rules.blocking')] : []),
+              ].join(' · ')
+            : t('repoSettings.messages.none'),
+        level: levelName(inheritedConvention.parent),
+      })
+    : t('rules.noInheritedConvention');
+  const maxHint = hint(parents, (s) => s.maxSummary);
   return (
     <div className="settings-section">
+      <InheritanceBar editor={editor} />
       <h3>{t('repoSettings.messages.spellTitle')}</h3>
       <Setting
-        title={t('repoSettings.messages.ownLanguages')}
-        desc={t('repoSettings.messages.ownLanguagesDesc')}
+        title={t(repo ? 'repoSettings.messages.ownLanguages' : 'rules.ownLanguages')}
+        desc={t('repoSettings.messages.ownLanguagesDesc', { scope: t(SCOPE_KEYS[target.kind]) })}
       >
         <Switch
-          label={t('repoSettings.messages.ownLanguages')}
+          label={t(repo ? 'repoSettings.messages.ownLanguages' : 'rules.ownLanguages')}
           on={own}
-          onChange={(on) => void update({ spellLanguages: on ? [...globalLanguages] : [] })}
+          onChange={(on) => void update({ spellLanguages: on ? [...languages] : [] })}
         />
       </Setting>
+      {!own && inheritedLanguages && (
+        <p className="desc">
+          {t('rules.inheritedValue', {
+            value: inheritedLanguages.value.join(', '),
+            level: levelName(inheritedLanguages.parent),
+          })}
+        </p>
+      )}
       <div className={`spell-languages${own ? '' : ' off'}`}>
         {SPELL_LANGUAGES.map((l) => {
           const on = languages.includes(l.id);
@@ -583,7 +863,7 @@ export function RepoMessagesSection({ path }: { path: string }) {
               disabled={!own}
               onClick={() => {
                 const next = on ? languages.filter((x) => x !== l.id) : [...languages, l.id];
-                // Plus aucune langue cochée : liste vide, retour aux langues des réglages.
+                // Plus aucune langue cochée : liste vide, retour aux langues héritées.
                 void update({ spellLanguages: next });
               }}
             >
@@ -601,14 +881,24 @@ export function RepoMessagesSection({ path }: { path: string }) {
         desc={t('repoSettings.messages.conventionDesc')}
       >
         <Segmented<string>
-          value={settings.convention}
-          onChange={(v) => void update({ convention: v as RepoSettings['convention'] })}
+          value={common ? (settings.convention ?? 'none') : conventionValue}
+          onChange={setConvention}
           options={[
+            ...(common
+              ? []
+              : [
+                  {
+                    value: INHERIT,
+                    label: t('repoSettings.inherit'),
+                    title: inheritedConventionText,
+                  },
+                ]),
             { value: 'none', label: t('repoSettings.messages.none') },
             { value: 'conventional', label: 'Conventional Commits' },
           ]}
         />
       </Setting>
+      {!common && !ownConvention && <p className="desc">{inheritedConventionText}</p>}
       <AnimatePresence initial={false}>
         {conventional && (
           <motion.div
@@ -673,14 +963,31 @@ export function RepoMessagesSection({ path }: { path: string }) {
         <CommitInput
           type="number"
           value={settings.maxSummary ? String(settings.maxSummary) : ''}
-          placeholder={String(DEFAULT_MAX_SUMMARY)}
-          width={90}
+          placeholder={maxHint ?? String(DEFAULT_MAX_SUMMARY)}
+          width={maxHint ? 200 : 90}
           onCommit={(v) => {
             const n = Math.round(Number(v));
             void update({ maxSummary: v && n >= 20 ? n : null });
           }}
         />
       </Setting>
+      {info && <RepoTemplateSettings info={info} update={update} />}
+    </div>
+  );
+}
+
+/** Modèle de message (`commit.template`, clé de Git : dépôt seulement). */
+function RepoTemplateSettings({
+  info,
+  update,
+}: {
+  info: RepoSettingsInfo;
+  update: (patch: Partial<RepoSettings>) => Promise<void>;
+}) {
+  const t = useT();
+  const { settings, inherited, templateText } = info;
+  return (
+    <>
       <Setting
         title={t('repoSettings.messages.template')}
         desc={t('repoSettings.messages.templateDesc')}
@@ -698,38 +1005,66 @@ export function RepoMessagesSection({ path }: { path: string }) {
       {(settings.template || inherited.template) && templateText === null && (
         <p className="desc warn-text">{t('repoSettings.messages.templateUnreadable')}</p>
       )}
-    </div>
+    </>
   );
 }
 
 /* ── Graphe ─────────────────────────────────────────────────────────────── */
 
-export function RepoGraphSection({ path }: { path: string }) {
+const SCOPE_NAMES: Record<string, MessageKey> = {
+  last: 'repoSettings.graph.last',
+  all: 'repoSettings.graph.all',
+  current: 'repoSettings.graph.current',
+};
+
+export function RepoGraphSection({ target }: { target: RuleTarget }) {
   const t = useT();
-  const { info, update } = useRepoSettingsEditor(path);
-  if (!info) return <Loading />;
-  const { settings } = info;
+  const editor = useLevelEditor(target);
+  const hint = useInheritedHint();
+  const { own: settings, path, parents, update } = editor;
+  if (!settings) return <Loading />;
+  const common = target.kind === 'common';
+  const inheritedHidden = inheritedList(parents, (s) => s.hiddenBranches, settings.hiddenBranches);
+  const inheritedScope =
+    hint(
+      parents,
+      (s) => s.defaultScope,
+      (v) => t(SCOPE_NAMES[v]),
+    ) ?? t('repoSettings.graph.last');
   return (
     <div className="settings-section">
+      <InheritanceBar editor={editor} />
       <h3>{t('repoSettings.graph.hiddenTitle')}</h3>
       <p className="desc">{t('repoSettings.graph.hiddenDesc')}</p>
       <ChipList
         values={settings.hiddenBranches}
+        inherited={inheritedHidden}
         onChange={(hiddenBranches) => void update({ hiddenBranches })}
         suggestions={['dependabot/*', 'renovate/*']}
         placeholder={t('repoSettings.patternPlaceholder')}
       />
-      <PatternPreview path={path} patterns={settings.hiddenBranches} />
+      <PatternPreview
+        path={path}
+        patterns={[...inheritedHidden.map((i) => i.value), ...settings.hiddenBranches]}
+      />
       <p className="desc faint">{t('repoSettings.patternHelp')}</p>
 
       <h3>{t('repoSettings.graph.scopeTitle')}</h3>
       <Setting title={t('repoSettings.graph.scope')} desc={t('repoSettings.graph.scopeDesc')}>
         <Segmented<string>
-          value={settings.defaultScope ?? 'last'}
+          value={settings.defaultScope ?? (common ? 'last' : INHERIT)}
           onChange={(v) =>
-            void update({ defaultScope: v === 'last' ? null : (v as 'all' | 'current') })
+            void update({
+              defaultScope:
+                v === INHERIT || (common && v === 'last')
+                  ? null
+                  : (v as 'all' | 'current' | 'last'),
+            })
           }
           options={[
+            ...(common
+              ? []
+              : [{ value: INHERIT, label: t('repoSettings.inherit'), title: inheritedScope }]),
             { value: 'last', label: t('repoSettings.graph.last') },
             { value: 'all', label: t('repoSettings.graph.all') },
             { value: 'current', label: t('repoSettings.graph.current') },

@@ -114,6 +114,8 @@ export const repo: Messages['repo'] = {
     pullRequests: 'Pull requestovi',
     tags: 'Tagovi',
     stashes: 'Stash-ovi',
+    hideSection: 'Sakrij „{name}”',
+    shownSections: 'Prikazane sekcije',
     doubleClickCheckout: 'Dvoklik: checkout',
     doubleClickApply: 'Dvoklik: apply',
     toPush: {
@@ -207,6 +209,8 @@ export const repo: Messages['repo'] = {
     copyMessage: 'Kopiraj poruku',
   },
   details: {
+    mailTo: 'Pošalji mejl na {email}',
+    profile: 'Otvori profil korisnika {login} na {host} („noreply” adresa, ne prima mejlove)',
     signed: 'Potpisan',
     signedTitle: 'Potpisan commit (OpenPGP, SSH ili X.509). Gitsune ne proverava potpis.',
     noSelection: 'Nijedan komit nije izabran',
@@ -470,6 +474,21 @@ export const repo: Messages['repo'] = {
     fetched: 'Fetch je završen',
     pullFailed: 'Pull nije uspeo',
     fetchFailed: 'Fetch nije uspeo',
+    fetchingTabs: {
+      one: 'Fetch {count} kartice',
+      few: 'Fetch {count} kartice',
+      other: 'Fetch {count} kartica',
+    },
+    fetchedTabs: {
+      one: 'Fetch završen ({count} repozitorijum)',
+      few: 'Fetch završen ({count} repozitorijuma)',
+      other: 'Fetch završen ({count} repozitorijuma)',
+    },
+    fetchTabsFailed: {
+      one: 'Fetch nije uspeo za {count} od {total} repozitorijuma',
+      few: 'Fetch nije uspeo za {count} od {total} repozitorijuma',
+      other: 'Fetch nije uspeo za {count} od {total} repozitorijuma',
+    },
     pushFailed: 'Push nije uspeo',
     pulling: 'Pull',
     pullingRebase: 'Pull (rebase)',

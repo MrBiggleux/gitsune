@@ -1,12 +1,25 @@
-import { FolderOpen, FolderPlus, FolderTree, Globe, TriangleAlert, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  Eye,
+  FilePlus,
+  FolderOpen,
+  FolderPlus,
+  FolderTree,
+  Globe,
+  Pencil,
+  Trash2,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
+import { Suspense, useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { RUN_BY_GITSUNE } from '../../lib/hooks';
 import type { GlobalHooksInfo } from '../../lib/types';
 import { useHooks } from '../../store/hooks';
 import { useSources } from '../../store/sources';
-import { attempt } from '../../store/toasts';
+import { attempt, notify } from '../../store/toasts';
+import { confirm } from '../../store/ui';
+import { HookEditor } from '../LazyViews';
 import { Select } from '../Select';
 import { Spinner, Switch } from '../ui';
 
@@ -18,6 +31,8 @@ import { Spinner, Switch } from '../ui';
 export function GlobalHooksSettings() {
   const t = useT();
   const [info, setInfo] = useState<GlobalHooksInfo | null>(null);
+  // Hook ouvert dans l'éditeur (`hook` nul : nouveau hook) ; `null` : la liste.
+  const [editing, setEditing] = useState<{ hook: string | null } | null>(null);
 
   useEffect(() => {
     void backend.globalHooksInfo().then(setInfo, () => setInfo({ dir: null, hooks: [] }));
@@ -26,11 +41,26 @@ export function GlobalHooksSettings() {
   // Après un changement : nouvel état, et relecture des dépôts déjà affichés.
   const apply = async (change: () => Promise<GlobalHooksInfo>) => {
     const next = await attempt(t('hooks.failed'), change);
-    if (!next) return;
+    if (next) await refresh(next);
+    return next;
+  };
+  const refresh = async (next: GlobalHooksInfo) => {
     setInfo(next);
     const { infos, load } = useHooks.getState();
     await Promise.all(Object.keys(infos).map((path) => load(path)));
   };
+
+  const remove = (name: string) =>
+    confirm({
+      title: t('hooks.editor.deleteTitle', { name }),
+      message: t('hooks.editor.deleteMessage'),
+      confirm: t('hooks.editor.delete', { name }),
+      danger: true,
+      onConfirm: async () => {
+        if (await apply(() => backend.deleteGlobalHook(name)))
+          notify.info(t('hooks.editor.deleted'), name);
+      },
+    });
 
   const pick = async () => {
     const dir = await backend.pickFolder(t('hooks.globalPick'));
@@ -41,6 +71,33 @@ export function GlobalHooksSettings() {
     return (
       <div className="details-loading">
         <Spinner />
+      </div>
+    );
+  }
+
+  // Fichiers d'une source partagée : en lecture seule (sa mise à jour les écraserait).
+  const readOnly = !!info.source;
+
+  if (editing && info.dir) {
+    return (
+      <div className="hooks-section">
+        {/* Astuce React : `Suspense` affiche son `fallback` le temps de télécharger le
+            composant chargé à la demande (ici CodeMirror). */}
+        <Suspense
+          fallback={
+            <div className="details-loading">
+              <Spinner />
+            </div>
+          }
+        >
+          <HookEditor
+            hook={editing.hook}
+            existing={info.hooks.map((h) => h.name)}
+            readOnly={readOnly}
+            onSaved={(next) => void refresh(next)}
+            onClose={() => setEditing(null)}
+          />
+        </Suspense>
       </div>
     );
   }
@@ -95,7 +152,18 @@ export function GlobalHooksSettings() {
 
       {info.dir && (
         <>
-          <h3>{t('hooks.globalList')}</h3>
+          <div className="hooks-list-head">
+            <h3>{t('hooks.globalList')}</h3>
+            {!readOnly && (
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => setEditing({ hook: null })}
+              >
+                <FilePlus size={14} /> {t('hooks.editor.add')}
+              </button>
+            )}
+          </div>
           {info.hooks.length === 0 ? (
             <p className="faint">{t('hooks.globalEmpty')}</p>
           ) : (
@@ -113,7 +181,13 @@ export function GlobalHooksSettings() {
                     on={hook.enabled}
                     onChange={(on) => void apply(() => backend.setGlobalHookEnabled(hook.name, on))}
                   />
-                  <span className="mono">{hook.name}</span>
+                  <button
+                    type="button"
+                    className="link-btn mono hook-name"
+                    onClick={() => setEditing({ hook: hook.name })}
+                  >
+                    {hook.name}
+                  </button>
                   {!hook.enabled && <span className="badge">{t('hooks.disabledBadge')}</span>}
                   {!RUN_BY_GITSUNE.has(hook.name) && (
                     <span className="badge" title={t('hooks.unusedHint')}>
@@ -124,6 +198,27 @@ export function GlobalHooksSettings() {
                     <span className="badge warn" title={t('hooks.notExecutableHint')}>
                       <TriangleAlert size={11} /> {t('hooks.notExecutable')}
                     </span>
+                  )}
+                  <span className="grow" />
+                  <button
+                    type="button"
+                    className="icon-btn small"
+                    title={t(readOnly ? 'hooks.editor.view' : 'hooks.editor.edit', {
+                      name: hook.name,
+                    })}
+                    onClick={() => setEditing({ hook: hook.name })}
+                  >
+                    {readOnly ? <Eye size={13} /> : <Pencil size={13} />}
+                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className="icon-btn small"
+                      title={t('hooks.editor.delete', { name: hook.name })}
+                      onClick={() => remove(hook.name)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
                   )}
                 </li>
               ))}

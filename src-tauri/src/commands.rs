@@ -38,6 +38,21 @@ pub struct AppState {
     pub runtime: GitRuntime,
     pub http: reqwest::Client,
     pub watchers: Watchers,
+    /// Fichiers des règles des espaces de travail (`<config>/workspaces`).
+    pub rules_dir: std::path::PathBuf,
+    /// Fichier des règles communes (`<config>/common.gitconfig`).
+    pub common_rules: std::path::PathBuf,
+}
+
+/// Fichiers des niveaux de règles : configuration globale de Git (cherchée à chaque appel :
+/// elle peut être créée entre-temps ; Gitsune n'y ajoute que ses `include` / `includeIf`),
+/// fichier des règles communes et dossier des espaces de travail.
+fn rule_files(state: &AppState) -> gitsune_core::rules::RuleFiles {
+    gitsune_core::rules::RuleFiles {
+        global: gitsune_core::identity::global_config_file(),
+        common: state.common_rules.clone(),
+        workspaces_dir: state.rules_dir.clone(),
+    }
 }
 
 /// Erreurs structurées `{ code, subject?, detail? }`, traduites par l'interface.
@@ -353,6 +368,50 @@ pub fn set_global_hook_enabled(
         }
     })?;
     Ok(hooks::global_hooks_info(&global))
+}
+
+/// Contenu d'un hook du dossier global, pour l'éditeur.
+#[tauri::command]
+pub async fn read_global_hook(state: State<'_, AppState>, name: String) -> CmdResult<String> {
+    let global = state.global_hooks.get();
+    blocking(move || hooks::read_global_hook(&global, &name)).await
+}
+
+/// Hooks globaux modifiables : pas ceux d'une source partagée (sa mise à jour les écraserait).
+fn editable_global_hooks(state: &AppState) -> CmdResult<GlobalHooks> {
+    let global = state.global_hooks.get();
+    match &global.source {
+        Some(source) => Err(err!(SourceHooks, source)),
+        None => Ok(global),
+    }
+}
+
+/// Écrit (ou crée) un hook du dossier global, rendu exécutable.
+#[tauri::command]
+pub async fn write_global_hook(
+    state: State<'_, AppState>,
+    name: String,
+    content: String,
+) -> CmdResult<GlobalHooksInfo> {
+    let global = editable_global_hooks(&state)?;
+    blocking(move || {
+        hooks::write_global_hook(&global, &name, &content)?;
+        Ok(hooks::global_hooks_info(&global))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn delete_global_hook(
+    state: State<'_, AppState>,
+    name: String,
+) -> CmdResult<GlobalHooksInfo> {
+    let global = editable_global_hooks(&state)?;
+    blocking(move || {
+        hooks::delete_global_hook(&global, &name)?;
+        Ok(hooks::global_hooks_info(&global))
+    })
+    .await
 }
 
 #[tauri::command]
@@ -1601,18 +1660,87 @@ pub async fn set_repo_identity(path: String, identity: Option<Identity>) -> CmdR
 
 /* ── Paramètres du dépôt ──────────────────────────────────────────────────── */
 
-/// Paramètres propres au dépôt (`.git/config`), valeurs héritées et modèle de message.
+/// Paramètres propres au dépôt (`.git/config`), règles communes et de son espace de travail
+/// (`workspaces` : dossiers des espaces connus de l'interface), valeurs héritées et modèle.
 #[tauri::command]
-pub async fn repo_settings(path: String) -> CmdResult<RepoSettingsInfo> {
-    blocking(move || gitsune_core::repo_settings::repo_settings(&path)).await
+pub async fn repo_settings(
+    state: State<'_, AppState>,
+    path: String,
+    workspaces: Vec<String>,
+) -> CmdResult<RepoSettingsInfo> {
+    let files = rule_files(&state);
+    blocking(move || gitsune_core::repo_settings::repo_settings(&path, &files, &workspaces)).await
 }
 
 #[tauri::command]
 pub async fn set_repo_settings(
+    state: State<'_, AppState>,
     path: String,
     settings: RepoSettings,
+    workspaces: Vec<String>,
 ) -> CmdResult<RepoSettingsInfo> {
-    blocking(move || gitsune_core::repo_settings::set_repo_settings(&path, &settings)).await
+    let files = rule_files(&state);
+    blocking(move || {
+        gitsune_core::repo_settings::set_repo_settings(&path, &settings, &files, &workspaces)
+    })
+    .await
+}
+
+/// Le dépôt applique-t-il les règles communes et celles de son espace (`gitsune.inherit`) ?
+#[tauri::command]
+pub async fn set_repo_inherit(
+    state: State<'_, AppState>,
+    path: String,
+    inherit: bool,
+    workspaces: Vec<String>,
+) -> CmdResult<RepoSettingsInfo> {
+    let files = rule_files(&state);
+    blocking(move || {
+        gitsune_core::repo_settings::set_repo_inherit(&path, inherit, &files, &workspaces)
+    })
+    .await
+}
+
+/// Règles communes à tous les dépôts (`<config>/common.gitconfig`, inclus par `~/.gitconfig`).
+#[tauri::command]
+pub async fn common_rules(state: State<'_, AppState>) -> CmdResult<RepoSettings> {
+    let files = rule_files(&state);
+    blocking(move || gitsune_core::rules::common_rules(&files)).await
+}
+
+#[tauri::command]
+pub async fn set_common_rules(
+    state: State<'_, AppState>,
+    rules: RepoSettings,
+) -> CmdResult<RepoSettings> {
+    let files = rule_files(&state);
+    log::info!("règles communes modifiées");
+    blocking(move || gitsune_core::rules::set_common_rules(&files, &rules)).await
+}
+
+/// Règles d'un espace de travail (fichier inclus par `includeIf`).
+#[tauri::command]
+pub async fn workspace_rules(state: State<'_, AppState>, root: String) -> CmdResult<RepoSettings> {
+    let files = rule_files(&state);
+    blocking(move || gitsune_core::rules::workspace_rules(&files, &root)).await
+}
+
+#[tauri::command]
+pub async fn set_workspace_rules(
+    state: State<'_, AppState>,
+    root: String,
+    rules: RepoSettings,
+) -> CmdResult<RepoSettings> {
+    let files = rule_files(&state);
+    log::info!("règles de l'espace de travail {root} modifiées");
+    blocking(move || gitsune_core::rules::set_workspace_rules(&files, &root, &rules)).await
+}
+
+/// Retire les règles d'un espace (fichier et entrée `includeIf`), quand on le supprime.
+#[tauri::command]
+pub async fn remove_workspace_rules(state: State<'_, AppState>, root: String) -> CmdResult<()> {
+    let files = rule_files(&state);
+    blocking(move || gitsune_core::rules::remove_workspace_rules(&files, &root)).await
 }
 
 /// Clés de signature trouvées (gpg, `~/.ssh`) ; `path` : pour le `gpg.program` du dépôt.

@@ -41,6 +41,35 @@ export function withoutLabel(assignments: LabelAssignments, id: string): LabelAs
   );
 }
 
+/**
+ * Chemin qu'une recherche d'espace de travail donnait avant la 0.3 : racine choisie +
+ * chemin relatif, séparateur du système (au lieu du chemin réel donné à l'ouverture).
+ */
+export function legacyScanPath(root: string, relative: string): string {
+  if (!relative) return root;
+  const sep = root.includes('\\') ? '\\' : '/';
+  return `${root.replace(/[\\/]+$/, '')}${sep}${relative.split('/').join(sep)}`;
+}
+
+/**
+ * Étiquettes posées sous un ancien chemin rattachées au chemin réel (fusionnées s'il en a
+ * déjà) ; `null` si rien ne change.
+ */
+export function moveAssignments(
+  assignments: LabelAssignments,
+  moves: [from: string, to: string][],
+): LabelAssignments | null {
+  let result: LabelAssignments | null = null;
+  for (const [from, to] of moves) {
+    const ids = (result ?? assignments)[from];
+    if (from === to || !ids?.length) continue;
+    result = { ...(result ?? assignments) };
+    result[to] = [...new Set([...(result[to] ?? []), ...ids])];
+    delete result[from];
+  }
+  return result;
+}
+
 /** Étiquettes d'un dépôt, dans l'ordre des étiquettes. */
 export const labelsOf = (labels: RepoLabel[], assignments: LabelAssignments, path: string) => {
   const ids = assignments[path];
@@ -84,6 +113,8 @@ interface RepoLabelsState {
   update: (id: string, patch: Partial<Omit<RepoLabel, 'id'>>) => void;
   remove: (id: string) => void;
   toggle: (path: string, id: string) => void;
+  /** Rattache au chemin réel les étiquettes posées sous un ancien chemin (`[ancien, réel]`). */
+  move: (moves: [from: string, to: string][]) => void;
   toggleHomeFilter: (id: string) => void;
   clearHomeFilter: () => void;
 }
@@ -116,6 +147,11 @@ export const useRepoLabels = create<RepoLabelsState>()(
         })),
       toggle: (path, id) =>
         set((s) => ({ assignments: toggleAssignment(s.assignments, path, id) })),
+      move: (moves) =>
+        set((s) => {
+          const assignments = moveAssignments(s.assignments, moves);
+          return assignments ? { assignments } : s;
+        }),
       toggleHomeFilter: (id) =>
         set((s) => ({
           homeFilter: s.homeFilter.includes(id)

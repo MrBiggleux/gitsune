@@ -19,20 +19,25 @@ import {
   Sun,
   Trash2,
   X,
+  Tags,
   Webhook,
   FolderOpen,
   FolderTree,
   UserRound,
   KeyRound,
+  Layers,
+  ListChecks,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import { openLogsFolder } from '../../lib/appLog';
 import { backend } from '../../lib/backend';
 import { useWorkspaces } from '../../store/workspaces';
+import { SIDEBAR_SECTION_LABELS, SIDEBAR_SECTIONS } from '../../lib/sidebarSections';
 import { themeName } from '../../lib/themeName';
 import { THEMES, type ThemeInfo } from '../../lib/themes';
 import { useThemeKind } from '../../hooks/useTheme';
+import { showSection } from '../repo/sidebarMenu';
 import {
   CODE_FONTS,
   useSettings,
@@ -61,13 +66,16 @@ import { LabelSettings } from '../RepoLabels';
 import { SpellSettings } from './SpellSettings';
 import { SpellCheck } from 'lucide-react';
 import { GlobalIdentitySettings } from './IdentityForm';
+import { RulesSettings } from './RulesSettings';
 
 type Section =
   | 'appearance'
+  | 'labels'
   | 'spelling'
   | 'accounts'
   | 'ssh'
   | 'git'
+  | 'rules'
   | 'hooks'
   | 'sources'
   | 'links'
@@ -80,6 +88,7 @@ const GROUPS: { id: string; sections: { id: Section; icon: ReactNode }[] }[] = [
     id: 'general',
     sections: [
       { id: 'appearance', icon: <Palette size={16} /> },
+      { id: 'labels', icon: <Tags size={16} /> },
       { id: 'spelling', icon: <SpellCheck size={16} /> },
     ],
   },
@@ -94,6 +103,7 @@ const GROUPS: { id: string; sections: { id: Section; icon: ReactNode }[] }[] = [
     id: 'git',
     sections: [
       { id: 'git', icon: <GitBranch size={16} /> },
+      { id: 'rules', icon: <Layers size={16} /> },
       { id: 'hooks', icon: <Webhook size={16} /> },
       { id: 'sources', icon: <FolderTree size={16} /> },
       { id: 'links', icon: <Link2 size={16} /> },
@@ -116,6 +126,12 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
     const wanted = dialog.section === 'accounts' && dialog.tab === 'ssh' ? 'ssh' : dialog.section;
     return SECTIONS.some((s) => s.id === wanted) ? (wanted as Section) : 'appearance';
   });
+  // Règles : niveau édité (un espace de travail, sinon le commun).
+  const [rulesWorkspace, setRulesWorkspace] = useState<string | null>(dialog.workspace ?? null);
+  const openRules = (root: string) => {
+    setRulesWorkspace(root);
+    setSection('rules');
+  };
   return (
     <Modal
       open={open}
@@ -166,10 +182,18 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
                 <AccountsSettings accountId={dialog.accountId} view="accounts" />
               )}
               {section === 'ssh' && <AccountsSettings view="ssh" />}
-              {section === 'git' && <GitSettings />}
+              {section === 'git' && <GitSettings onRules={openRules} />}
+              {section === 'rules' && (
+                <RulesSettings workspace={rulesWorkspace} onWorkspace={setRulesWorkspace} />
+              )}
               {section === 'hooks' && <GlobalHooksSettings />}
               {section === 'sources' && <SourcesSettings />}
               {section === 'links' && <LinksSettings />}
+              {section === 'labels' && (
+                <div className="settings-section">
+                  <LabelSettings />
+                </div>
+              )}
               {section === 'spelling' && <SpellSettings />}
               {section === 'stats' && <Stats />}
               {section === 'about' && <About />}
@@ -361,6 +385,12 @@ function Appearance() {
           style={{ fontFamily: CODE_FONTS[s.codeFont] }}
         />
       </Setting>
+      <Setting
+        title={t('dialogs.settings.tabBranches')}
+        desc={t('dialogs.settings.tabBranchesDesc')}
+      >
+        <Switch on={s.tabBranches} onChange={(tabBranches) => s.set({ tabBranches })} />
+      </Setting>
       <Setting title={t('dialogs.settings.animations')} desc={t('dialogs.settings.animationsDesc')}>
         <Switch on={s.animations} onChange={(animations) => s.set({ animations })} />
       </Setting>
@@ -382,8 +412,25 @@ function Appearance() {
       <Setting title={t('dialogs.settings.lineCounts')} desc={t('dialogs.settings.lineCountsDesc')}>
         <Switch on={s.lineCounts} onChange={(lineCounts) => s.set({ lineCounts })} />
       </Setting>
-      <h3>{t('labels.title')}</h3>
-      <LabelSettings />
+      <h3>{t('dialogs.settings.sidebar')}</h3>
+      <p className="faint">{t('dialogs.settings.sidebarDesc')}</p>
+      {SIDEBAR_SECTIONS.map((section) => (
+        <Setting
+          key={section}
+          title={t(SIDEBAR_SECTION_LABELS[section])}
+          desc={
+            section === 'prs' || section === 'issues'
+              ? t('dialogs.settings.sidebarCounted')
+              : undefined
+          }
+        >
+          <Switch
+            label={t(SIDEBAR_SECTION_LABELS[section])}
+            on={!s.sidebarHidden.includes(section)}
+            onChange={(on) => showSection(section, on)}
+          />
+        </Setting>
+      ))}
     </div>
   );
 }
@@ -476,7 +523,7 @@ function ThemeCard({
 
 /* ── Git ─────────────────────────────────────────────────────────────────── */
 
-function GitSettings() {
+function GitSettings({ onRules }: { onRules: (root: string) => void }) {
   const t = useT();
   const s = useSettings();
   return (
@@ -583,13 +630,16 @@ function GitSettings() {
         />
       </div>
       <h3>{t('workspaces.title')}</h3>
-      <WorkspaceSettings />
+      <WorkspaceSettings onRules={onRules} />
     </div>
   );
 }
 
-/** Espaces de travail : liste, ajout, retrait (les dépôts s'affichent sur l'accueil). */
-function WorkspaceSettings() {
+/**
+ * Espaces de travail : liste, ajout, retrait (les dépôts s'affichent sur l'accueil), et accès
+ * aux règles de chacun (Réglages › Règles communes, sur cet espace).
+ */
+function WorkspaceSettings({ onRules }: { onRules: (root: string) => void }) {
   const t = useT();
   const workspaces = useWorkspaces((s) => s.workspaces);
   const scans = useWorkspaces((s) => s.scans);
@@ -612,6 +662,14 @@ function WorkspaceSettings() {
                     ? t('workspaces.repos', { count: scan.scan.repos.length })
                     : ''}
               </span>
+              <button
+                type="button"
+                className="btn ghost small"
+                title={t('rules.workspaceRulesTitle')}
+                onClick={() => onRules(w.path)}
+              >
+                <ListChecks size={13} /> {t('rules.workspaceRules')}
+              </button>
               <button
                 type="button"
                 className="icon-btn small"

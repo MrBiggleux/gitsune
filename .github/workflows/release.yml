@@ -50,12 +50,11 @@ jobs:
           - name: Windows
             platform: windows-latest
             args: ''
+          # Apple Silicon seulement : Apple abandonne les Mac Intel (macOS 26 est le dernier à
+          # les prendre en charge), pas d'installateur Intel.
           - name: macOS (Apple Silicon)
             platform: macos-latest
             args: --target aarch64-apple-darwin
-          - name: macOS (Intel)
-            platform: macos-latest
-            args: --target x86_64-apple-darwin
           - name: Linux
             platform: ubuntu-22.04
             args: ''
@@ -76,7 +75,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin' || '' }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -88,7 +87,6 @@ jobs:
         run: node scripts/git-bundle.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITSUNE_GIT_ARCH: ${{ contains(matrix.args, 'x86_64') && 'x64' || '' }}
 
       - name: Construire et publier
         if: github.event_name == 'push'

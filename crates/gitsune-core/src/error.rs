@@ -121,6 +121,9 @@ pub enum ErrorCode {
     ManagedBlock,
     /// `core.hooksPath` du dépôt pointe déjà vers un autre dossier ; `subject` : sa valeur.
     HooksPathInUse,
+    /// Hooks globaux fournis par une source partagée : à modifier dans la source ;
+    /// `subject` : la source.
+    SourceHooks,
     /* Génériques */
     Locked,
     AlreadyExists,
@@ -325,6 +328,7 @@ impl fmt::Display for Error {
             ErrorCode::LocallyModified => format!("« {s} » a été modifié depuis son déploiement"),
             ErrorCode::ManagedBlock => format!("balises de bloc géré mal formées dans « {s} »"),
             ErrorCode::HooksPathInUse => format!("core.hooksPath pointe déjà vers « {s} »"),
+            ErrorCode::SourceHooks => format!("hooks fournis par la source « {s} »"),
             ErrorCode::Locked => "dépôt verrouillé (fichier .lock)".into(),
             ErrorCode::AlreadyExists => "existe déjà".into(),
             ErrorCode::HookFailed => format!("le hook « {s} » a refusé l'opération"),

@@ -48,6 +48,7 @@ export const fr: HelpContent = {
           items: [
             '**Dépôts récents et épinglés** : branche, fichiers modifiés, commits en avance ou en retard, dernier commit.',
             '**Espaces de travail** : ajoutez le dossier où vous rangez vos dépôts ; Gitsune les trouve et les affiche selon leur arborescence (aussi dans la palette).',
+            'Un dépôt illisible l’indique : **Dossier introuvable**, **Accès refusé** (le répertoire d’un autre utilisateur, sur un serveur partagé) ou **Appartient à un autre utilisateur** (Git le refuse ; ouvrez-le pour lui faire confiance).',
             '**Statistiques** : commits sur 7 et 30 jours, série de jours, carte d’activité. Vos adresses se règlent dans Réglages › Statistiques.',
             'Revenir à l’accueil : {key:home}.',
           ],
@@ -59,7 +60,7 @@ export const fr: HelpContent = {
             '**Ouverture rapide** d’un dépôt connu : {key:quickOpen} ; onglet suivant : {key:next} ; n-ième onglet : {key:goto} ; fermer : {key:close}.',
             '**Clic droit** sur un onglet : le renommer, le placer dans un **groupe** (nom, couleur, repli), lui donner une **étiquette** (Perso, Travail…).',
             'Réordonner : glisser-déposer, ou {key:moveTab}.',
-            'Les badges d’un onglet signalent les commits à puller ou à pusher, les fichiers modifiés et les conflits, même en arrière-plan.',
+            'Les badges d’un onglet signalent les commits à puller ou à pusher, les fichiers modifiés et les conflits, même en arrière-plan. Le nom de la branche peut être masqué pour alléger la barre (clic droit sur la barre d’onglets, ou Réglages › Apparence) : il reste dans l’infobulle.',
           ],
         },
         {
@@ -91,7 +92,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Sélectionnez** un commit : message, auteur, parents, badge « Signé » et fichiers modifiés s’affichent à droite.',
+            '**Sélectionnez** un commit : message, auteur, parents, badge « Signé » et fichiers modifiés s’affichent à droite. La description est rendue en **Markdown** (listes, `code`, liens…) ; un clic sur une adresse écrit à l’auteur (ou ouvre son profil GitHub pour une adresse « noreply »). Glissez le séparateur sous le message pour partager la place avec la liste des fichiers.',
             '**Cliquez un fichier** pour voir son diff, unifié ou côte à côte, avec coloration syntaxique, lignes de contexte et symboles invisibles. {key:diffChange} : modification suivante ; {key:diffFile} : fichier suivant ; {key:diffBack} : retour au graphe.',
             '**Clic droit** sur un commit : checkout, nouvelle branche ou tag ici, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copier le SHA ou le message.',
           ],
@@ -116,7 +117,7 @@ export const fr: HelpContent = {
           type: 'steps',
           items: [
             '**Stagez** un fichier (bouton au survol ou clic droit), tout d’un coup (« Stage all »), ou seulement certains **blocs** depuis le diff du fichier (« Stage hunk »).',
-            '**Écrivez le résumé** du commit, puis une description facultative. La zone indique la branche visée ; un cadenas signale une branche protégée.',
+            '**Écrivez le résumé** du commit, puis une description facultative (Markdown accepté). La zone indique la branche visée ; un cadenas signale une branche protégée.',
             '**Commitez** ({key:commit}), ou « Commit puis push » en une fois. « Amend » remplace le dernier commit.',
           ],
         },
@@ -144,7 +145,7 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'La barre latérale ({key:sidebar}) liste branches locales, remotes, pull requests, tags et stashes. **Double-clic** sur une branche pour son checkout ; **clic droit** pour toutes les actions.',
+          text: 'La barre latérale ({key:sidebar}) liste branches locales, remotes, pull requests, issues, sous-modules, tags et stashes. **Double-clic** sur une branche pour son checkout ; **clic droit** pour toutes les actions. Un **clic droit sur le titre d’une section** la masque (ou en remontre une) ; la liste des sections affichées est aussi dans [Réglages › Apparence](#settings).',
         },
         {
           type: 'list',
@@ -161,7 +162,7 @@ export const fr: HelpContent = {
           items: [
             'Quand la **branche suivie a été supprimée** sur le serveur, un bandeau propose de passer sur la branche principale et de la mettre à jour, puis de supprimer l’ancienne branche.',
             'Gitsune détecte les fusions **par squash** et **par rebase** : la branche est marquée « fusionnée », et le menu propose « Supprimer (fusionnée dans main) ».',
-            'Les **branches protégées** (paramètres du dépôt) portent un cadenas : Gitsune demande confirmation avant de les supprimer ou d’y pousser en force.',
+            'Les **branches protégées** (paramètres du dépôt, ou [règles communes](#repoSettings) à tous les dépôts ou à un espace de travail) portent un cadenas : Gitsune demande confirmation avant de les supprimer ou d’y pousser en force.',
           ],
         },
         {
@@ -207,7 +208,7 @@ export const fr: HelpContent = {
             '**Fetch** récupère les nouveautés de tous les remotes (avec élagage des branches supprimées) ; **Pull** les intègre à la branche courante ; **Push** envoie vos commits.',
             '**Stratégie de pull** : merge, rebase ou avance rapide seulement. Globale dans Réglages › Git, ou propre au dépôt (menu du bouton Pull, ou [paramètres du dépôt](#repoSettings)).',
             '**Push forcé** : vérifie d’abord que la branche distante n’a pas bougé depuis votre dernier fetch, pour ne pas écraser le travail d’un autre.',
-            '**Fetch automatique** : toutes les N minutes, aussi pour les onglets en arrière-plan (leurs badges restent à jour). Réglages › Git, ou par dépôt.',
+            '**Fetch automatique** : toutes les N minutes, aussi pour les onglets en arrière-plan (leurs badges restent à jour) et quand la fenêtre est réduite. Réglages › Git, ou par dépôt. **Fetch de tous les onglets** : clic droit sur la barre d’onglets ou palette de commandes ({key:palette}) ; « Fetch des onglets du groupe » dans le menu d’un groupe.',
             '**Remotes** : ajoutez-en depuis la barre latérale ; leur compte se choisit dans les paramètres du dépôt, section « Remotes et comptes ».',
           ],
         },
@@ -282,7 +283,7 @@ export const fr: HelpContent = {
       title: 'Paramètres du dépôt',
       summary: 'Réglages propres à un dépôt, enregistrés dans son `.git/config`.',
       keywords:
-        'paramètres dépôt identité remotes signature branche principale protégées récupération graphe masquées messages convention longueur modèle',
+        'paramètres dépôt identité remotes signature branche principale protégées récupération graphe masquées messages convention longueur modèle règles communes espace de travail héritage includeif gitconfig',
       blocks: [
         {
           type: 'p',
@@ -311,9 +312,22 @@ export const fr: HelpContent = {
             ['Assistants IA', 'Voir [Assistants IA](#ai).'],
           ],
         },
+        { type: 'h', text: 'Règles communes et espaces de travail' },
+        {
+          type: 'p',
+          text: 'Branches protégées et masquées, branche principale, portée du graphe, récupération automatique, langues du correcteur, convention et longueur des messages se définissent aussi pour **tous les dépôts** (Réglages › Règles communes, fichier de Gitsune inclus par `~/.gitconfig`) ou pour les dépôts d’un **espace de travail** (bouton « Règles… » de Réglages › Git › Espaces de travail, fichier inclus par Git avec `includeIf`).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Listes** (branches protégées, masquées) : elles s’additionnent. Une valeur héritée s’affiche avec son niveau (« commun », « espace : … ») et se modifie à ce niveau.',
+            '**Valeurs simples** et **convention** (types, portées, blocage ensemble) : le niveau le plus précis l’emporte, dépôt puis espace puis commun ; « Hériter » reprend celle du niveau supérieur.',
+            '**Se passer des règles héritées** : décochez « Appliquer les règles communes et de l’espace de travail » en tête des sections (`gitsune.inherit = false`).',
+          ],
+        },
         {
           type: 'tip',
-          text: '« Hériter » laisse un réglage suivre la configuration globale de Gitsune ou de Git.',
+          text: '« Hériter » laisse un réglage suivre le niveau supérieur, puis la configuration globale de Gitsune ou de Git.',
         },
       ],
     },
@@ -321,7 +335,7 @@ export const fr: HelpContent = {
       title: 'Hooks et sources partagées',
       summary: 'Scripts lancés par Git, partagés entre dépôts ou fournis par l’équipe.',
       keywords:
-        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath globaux sources partagées skills équipe mise à jour',
+        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath globaux sources partagées skills équipe mise à jour éditeur nouveau hook',
       blocks: [
         {
           type: 'p',
@@ -332,7 +346,7 @@ export const fr: HelpContent = {
           items: [
             '**Lier** un dossier de hooks (`core.hooksPath`) : ils suivent les mises à jour du dépôt. **Copier** dans `.git/hooks` : copie figée.',
             'Chaque hook s’active ou se désactive un par un.',
-            '**Hooks globaux** (Réglages › Hooks) : pour tous les dépôts.',
+            '**Hooks globaux** (Réglages › Hooks) : pour tous les dépôts. Une fois le dossier choisi ou créé, **Nouveau hook** en ajoute un (prérempli, rendu exécutable) et le crayon ouvre l’éditeur : coloration, propositions ({key:editorComplete}) des arguments du hook (`$1`…), variables, commandes `git` et modèles (`if`, `while read`…), enregistrement ({key:editorSave}).',
             '**Sources partagées** (Réglages › Sources partagées) : un dépôt Git ou un dossier, même sur un partage réseau, qui fournit hooks et skills à l’équipe. Gitsune en garde une copie à jour ; les mises à jour qui apportent du code exécuté sont proposées avant d’être appliquées.',
           ],
         },
@@ -356,6 +370,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             'Modifiez-les sans quitter Gitsune, ou créez-les depuis des modèles.',
+            'Les listes en haut ne montrent que les fichiers d’un assistant (**Tout afficher** par défaut) ou d’un type (instructions, skills, prompts…) ; glissez le séparateur entre la liste et l’éditeur pour les redimensionner.',
             '**Source unique** : `CLAUDE.md` peut importer `AGENTS.md`, pour n’écrire les instructions qu’une fois.',
             'Depuis une [source partagée](#hooks) : skills, hooks et instructions déployés en local (exclus de Git) ou partagés (commités). Les instructions forment un **bloc géré**, mis à jour sans toucher au reste du fichier.',
           ],
@@ -412,7 +427,7 @@ export const fr: HelpContent = {
       title: 'Réglages de l’application',
       summary: 'Thèmes, langue, densité, orthographe, notifications.',
       keywords:
-        'réglages thème sombre clair accent densité police langue orthographe notifications journal gravatar avatars animations',
+        'réglages thème sombre clair accent densité police langue orthographe notifications journal gravatar avatars animations règles communes espace de travail',
       blocks: [
         {
           type: 'p',
@@ -421,9 +436,11 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), couleur d’accent, densité, police du code, icônes de fichiers, animations.',
+            '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), couleur d’accent (celle de l’icône dans les thèmes Gitsune, celle du thème ailleurs), densité, police du code, icônes de fichiers, animations.',
+            '**Étiquettes** : créez, renommez et colorez les étiquettes qui classent vos dépôts (accueil, ouverture rapide, onglets).',
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
-            '**Git** : identité, pull, fetch automatique, clonage, liens, terminal.',
+            '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail.',
+            '**Règles communes** : branches protégées et masquées, convention des messages… pour tous les dépôts ou ceux d’un espace de travail ([Paramètres du dépôt](#repoSettings)).',
             '**Liens et tickets** : références cliquables vers Jira, Linear… ([Pull requests et issues](#pullRequests)).',
             '**À propos** : version, journal de l’application, raccourcis, et l’option « Afficher les nouveautés après une mise à jour ».',
           ],

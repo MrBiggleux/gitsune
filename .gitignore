@@ -15,3 +15,6 @@ Thumbs.db
 # Git embarqué pour les installateurs (npm run git:bundle)
 src-tauri/resources/git/*
 !src-tauri/resources/git/README.md
+
+# Journaux locaux (serveur de dev…)
+*.log

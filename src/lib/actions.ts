@@ -8,7 +8,17 @@ import { isEngineError, type EngineError } from '../i18n/errors';
 import { accountFor } from '../store/accounts';
 import { useRepos } from '../store/repos';
 import { protectionOf, pruneOf, pullStrategyOf } from '../store/repoSettings';
-import { attempt, errorText, notify, withProgress } from '../store/toasts';
+import { repoName } from '../store/recent';
+import { fetchTab } from '../store/tabStatus';
+import { useTabs } from '../store/tabs';
+import {
+  attempt,
+  errorText,
+  notify,
+  progressStep,
+  withProgress,
+  type ProgressOptions,
+} from '../store/toasts';
 import { appLog, errorForLog } from './appLog';
 import { mergeHow } from './mergeHow';
 import { isMergedState, loadMergedPrs, useMergeStates } from '../store/mergeStates';
@@ -167,6 +177,55 @@ export const git = {
         );
     if (result) useRepos.getState().patch(path, { lastFetch: Date.now() });
     await refresh(path);
+  },
+
+  /**
+   * Fetch de plusieurs dépôts ouverts en onglets (tous, ou ceux d'un groupe), l'un après
+   * l'autre pour ne pas saturer le réseau. Une seule notification : avancement dépôt par
+   * dépôt, puis bilan (les échecs, détaillés, n'arrêtent pas les suivants).
+   */
+  async fetchTabs(paths: string[]) {
+    const list = [...new Set(paths)];
+    if (!list.length) return;
+    const failures: { path: string; error: unknown }[] = [];
+    // Nom de l'onglet (renommé ou non), comme dans la barre d'onglets.
+    const name = (path: string) => useTabs.getState().aliases[path] ?? repoName(path);
+    const options: ProgressOptions = {
+      describe: () =>
+        failures
+          .map(({ path, error }) => `${name(path)} : ${failureAt('fetch', error)}`)
+          .join('\n'),
+    };
+    await withProgress(
+      t('repo.actions.fetchingTabs', { count: list.length }),
+      (count: number) => t('repo.actions.fetchedTabs', { count }),
+      async (opId) => {
+        let done = 0;
+        for (const [i, path] of list.entries()) {
+          progressStep(opId, `${name(path)} (${i + 1}/${list.length})`, i / list.length);
+          try {
+            if (!(await fetchTab(path, `${opId}-${i}`))) continue;
+            done++;
+            useRepos.getState().patch(path, { lastFetch: Date.now() });
+            // Onglet affiché : graphe et branches relus ; les autres, à leur activation.
+            const active = useTabs.getState();
+            if (active.tabs.find((tab) => tab.id === active.activeId)?.path === path)
+              await refresh(path);
+          } catch (error) {
+            failures.push({ path, error });
+          }
+        }
+        if (failures.length) {
+          options.failedTitle = t('repo.actions.fetchTabsFailed', {
+            count: failures.length,
+            total: list.length,
+          });
+          throw failures[0].error;
+        }
+        return done;
+      },
+      options,
+    );
   },
 
   /** Récupère un seul remote (menu contextuel d'un remote). */

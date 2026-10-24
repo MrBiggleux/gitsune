@@ -31,6 +31,17 @@ const ORDERED = /^\s{0,3}(\d{1,9})[.)]\s+(.*)$/;
 const QUOTE = /^\s{0,3}>\s?(.*)$/;
 const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
 const TASK = /^\[([ xX])\]\s+(.*)$/;
+/** Ligne indentée de 4 espaces ou d'une tabulation (bloc de code, option `indentedCode`). */
+const INDENTED = /^( {4}|\t)/;
+
+export interface MarkdownOptions {
+  /**
+   * Lignes indentées (4 espaces, tabulation) en blocs de code, même au milieu d'un
+   * paragraphe : messages de commit (traces de pile, tableaux alignés), écrits sans
+   * penser au Markdown. Sans cette option, elles continuent le paragraphe.
+   */
+  indentedCode?: boolean;
+}
 
 /**
  * Adresse d'un lien : web ou courriel (pas de `javascript:`, `data:`…). Un lien relatif
@@ -49,7 +60,11 @@ export function resolveHref(href: string, base?: string | null): string | null {
   }
 }
 
-export function parseMarkdown(source: string, base?: string | null): Block[] {
+export function parseMarkdown(
+  source: string,
+  base?: string | null,
+  options: MarkdownOptions = {},
+): Block[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   const blocks: Block[] = [];
   let i = 0;
@@ -59,12 +74,23 @@ export function parseMarkdown(source: string, base?: string | null): Block[] {
     BULLET.test(line) ||
     ORDERED.test(line) ||
     QUOTE.test(line) ||
-    RULE.test(line);
+    RULE.test(line) ||
+    (!!options.indentedCode && INDENTED.test(line));
 
   while (i < lines.length) {
     const line = lines[i];
     if (!line.trim()) {
       i++;
+      continue;
+    }
+    if (options.indentedCode && INDENTED.test(line)) {
+      const body: string[] = [];
+      // Lignes vides gardées entre deux lignes indentées, pas à la fin.
+      while (i < lines.length && (INDENTED.test(lines[i]) || !lines[i].trim())) {
+        body.push(lines[i++].replace(INDENTED, ''));
+      }
+      while (body.length && !body[body.length - 1].trim()) body.pop();
+      blocks.push({ kind: 'code', language: '', text: body.join('\n') });
       continue;
     }
     const fence = FENCE.exec(line);
@@ -94,7 +120,7 @@ export function parseMarkdown(source: string, base?: string | null): Block[] {
     if (QUOTE.test(line)) {
       const inner: string[] = [];
       while (i < lines.length && QUOTE.test(lines[i])) inner.push(QUOTE.exec(lines[i++])![1]);
-      blocks.push({ kind: 'quote', blocks: parseMarkdown(inner.join('\n'), base) });
+      blocks.push({ kind: 'quote', blocks: parseMarkdown(inner.join('\n'), base, options) });
       continue;
     }
     const bullet = BULLET.exec(line);
@@ -165,8 +191,14 @@ export function parseInline(text: string, base?: string | null): Inline[] {
       i += auto[0].length;
       continue;
     }
+    // Gras : `__x__` comme `_x_`, pas collé à un mot ni suivi d'une extension
+    // (`__init__.py`, `my__var__` restent du texte).
     const strong = /^(\*\*|__)(?=\S)([\s\S]+?\S)\1/.exec(rest);
-    if (strong) {
+    const after = strong ? text.slice(i + strong[0].length) : '';
+    if (
+      strong &&
+      (strong[1] === '**' || (!/\w/.test(text[i - 1] ?? '') && !/^\.?\w/.test(after)))
+    ) {
       flush();
       out.push({ kind: 'strong', children: parseInline(strong[2], base) });
       i += strong[0].length;
@@ -179,9 +211,14 @@ export function parseInline(text: string, base?: string | null): Inline[] {
       i += del[0].length;
       continue;
     }
-    // Italique : `_x_` seulement entre deux non-lettres (snake_case reste du texte).
+    // Italique : `_x_` seulement entre deux non-lettres, sans extension derrière
+    // (snake_case et `__init__.py` restent du texte).
     const em = /^(\*|_)(?=\S)([\s\S]+?\S)\1(?!\w)/.exec(rest);
-    if (em && (em[1] === '*' || !/\w/.test(text[i - 1] ?? ''))) {
+    if (
+      em &&
+      (em[1] === '*' ||
+        (!/\w/.test(text[i - 1] ?? '') && !/^\.\w/.test(text.slice(i + em[0].length))))
+    ) {
       flush();
       out.push({ kind: 'em', children: parseInline(em[2], base) });
       i += em[0].length;

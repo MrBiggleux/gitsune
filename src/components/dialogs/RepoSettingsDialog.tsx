@@ -144,10 +144,18 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
               {section === 'identity' && <RepoIdentitySection path={dialog.path} />}
               {section === 'remotes' && <RepoRemotesSection path={dialog.path} />}
               {section === 'signing' && <RepoSigningSection path={dialog.path} />}
-              {section === 'branches' && <RepoBranchesSection path={dialog.path} />}
-              {section === 'fetch' && <RepoFetchSection path={dialog.path} />}
-              {section === 'graph' && <RepoGraphSection path={dialog.path} />}
-              {section === 'messages' && <RepoMessagesSection path={dialog.path} />}
+              {section === 'branches' && (
+                <RepoBranchesSection target={{ kind: 'repo', path: dialog.path }} />
+              )}
+              {section === 'fetch' && (
+                <RepoFetchSection target={{ kind: 'repo', path: dialog.path }} />
+              )}
+              {section === 'graph' && (
+                <RepoGraphSection target={{ kind: 'repo', path: dialog.path }} />
+              )}
+              {section === 'messages' && (
+                <RepoMessagesSection target={{ kind: 'repo', path: dialog.path }} />
+              )}
               {section === 'hooks' && <RepoHooksSection path={dialog.path} />}
               {section === 'gitignore' && <GitignoreSettings path={dialog.path} />}
               {section === 'lfs' && <LfsSettings path={dialog.path} />}

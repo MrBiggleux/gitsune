@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
+import type { SidebarSection } from '../../lib/sidebarSections';
 import { git } from '../../lib/actions';
 import { groupStacks } from '../../lib/prStacks';
 import { sortTags, type TagSort } from '../../lib/refSort';
@@ -38,6 +39,7 @@ import { useUi } from '../../store/ui';
 import { openMenu, openMenuBelow } from '../Menu';
 import { refMenu, remoteMenu } from './refMenu';
 import { SubmodulesSection } from './SubmodulesSection';
+import { sectionMenu } from './sidebarMenu';
 import { GoneMark } from './GoneMark';
 import { refreshMergeStates } from '../../store/mergeStates';
 import {
@@ -115,7 +117,10 @@ function ChangesEntry({
   );
 }
 
-/** Panneau gauche : branches locales, remotes, tags, remises, pull requests. */
+/**
+ * Panneau gauche : branches locales, remotes, pull requests, issues, sous-modules, tags et
+ * remises ; chaque section peut être masquée (clic droit sur son titre).
+ */
 export const Sidebar = memo(function Sidebar({
   path,
   onNavigate,
@@ -133,7 +138,14 @@ export const Sidebar = memo(function Sidebar({
     }),
   );
   const [filter, setFilter] = useState('');
-  const prGroups = useMemo(() => groupStacks(repo?.prs?.items ?? []), [repo?.prs]);
+  // Sections masquées (Réglages › Apparence, ou clic droit sur un titre) : pas dessinées.
+  const hidden = useSettings((s) => s.sidebarHidden);
+  const shows = (section: SidebarSection) => !hidden.includes(section);
+  const showPrs = shows('prs');
+  const prGroups = useMemo(
+    () => (showPrs ? groupStacks(repo?.prs?.items ?? []) : []),
+    [repo?.prs, showPrs],
+  );
   const openIssues = useRepoIssues(path).open;
   // Branches masquées (paramètres du dépôt › Graphe) : retirées, sauf si on les montre.
   const visible = useVisibleRefs(path, repo?.refs);
@@ -164,6 +176,8 @@ export const Sidebar = memo(function Sidebar({
     )
     .slice(0, 12);
   const forced = filter.trim().length > 0;
+  // Le filtre ne porte que sur les branches et les tags : inutile si tout est masqué.
+  const filterable = shows('local') || shows('remote') || shows('tags');
 
   const select = (id: string) => {
     useRepos.getState().select(path, { kind: 'commit', id });
@@ -172,16 +186,18 @@ export const Sidebar = memo(function Sidebar({
 
   return (
     <div className="sidebar">
-      <div className="sidebar-filter">
-        <Search size={14} />
-        <input
-          className="sidebar-filter-input"
-          placeholder={t('repo.sidebar.filter')}
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          onKeyDown={(e) => e.key === 'Escape' && setFilter('')}
-        />
-      </div>
+      {filterable && (
+        <div className="sidebar-filter">
+          <Search size={14} />
+          <input
+            className="sidebar-filter-input"
+            placeholder={t('repo.sidebar.filter')}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setFilter('')}
+          />
+        </div>
+      )}
       <div className="sidebar-scroll">
         <ChangesEntry path={path} changes={repo.info.changes} onNavigate={onNavigate} />
         {hiddenCount > 0 && (
@@ -203,65 +219,69 @@ export const Sidebar = memo(function Sidebar({
             </span>
           </button>
         )}
-        <Section
-          id="local"
-          title={t('repo.sidebar.localBranches')}
-          icon={<Monitor size={14} />}
-          count={locals.length}
-          forced={forced}
-          action={{
-            icon: <Plus size={14} />,
-            title: t('repo.sidebar.newBranch'),
-            onClick: () =>
-              useUi.getState().open({
-                kind: 'branch',
-                path,
-                from: repo.info!.head.commit ?? 'HEAD',
-                fromLabel: repo.info!.head.branch ?? 'HEAD',
-              }),
-          }}
-        >
-          <Tree nodes={buildTree(locals)} path={path} onSelect={select} forced={forced} />
-        </Section>
+        {shows('local') && (
+          <Section
+            id="local"
+            title={t('repo.sidebar.localBranches')}
+            icon={<Monitor size={14} />}
+            count={locals.length}
+            forced={forced}
+            action={{
+              icon: <Plus size={14} />,
+              title: t('repo.sidebar.newBranch'),
+              onClick: () =>
+                useUi.getState().open({
+                  kind: 'branch',
+                  path,
+                  from: repo.info!.head.commit ?? 'HEAD',
+                  fromLabel: repo.info!.head.branch ?? 'HEAD',
+                }),
+            }}
+          >
+            <Tree nodes={buildTree(locals)} path={path} onSelect={select} forced={forced} />
+          </Section>
+        )}
 
-        <Section
-          id="remote"
-          title={t('repo.sidebar.remotes')}
-          icon={<Cloud size={14} />}
-          count={remoteRefs.length}
-          forced={forced}
-          defaultOpen={false}
-          action={{
-            icon: <Plus size={14} />,
-            title: t('repo.sidebar.addRemote'),
-            onClick: () => useUi.getState().open({ kind: 'remote', path }),
-          }}
-        >
-          {remotes.map((remote) => (
-            <Folderish
-              key={remote}
-              name={remote}
-              icon={<Cloud size={13} />}
-              depth={0}
-              forced={forced}
-              defaultOpen={remote === 'origin'}
-              onContextMenu={(e) => openMenu(e, remoteMenu(path, remote))}
-            >
-              <Tree
-                nodes={buildTree(
-                  remoteRefs.filter((r) => r.shorthand.startsWith(`${remote}/`)),
-                  1,
-                )}
-                path={path}
-                onSelect={select}
-                depth={1}
+        {shows('remote') && (
+          <Section
+            id="remote"
+            title={t('repo.sidebar.remotes')}
+            icon={<Cloud size={14} />}
+            count={remoteRefs.length}
+            forced={forced}
+            defaultOpen={false}
+            action={{
+              icon: <Plus size={14} />,
+              title: t('repo.sidebar.addRemote'),
+              onClick: () => useUi.getState().open({ kind: 'remote', path }),
+            }}
+          >
+            {remotes.map((remote) => (
+              <Folderish
+                key={remote}
+                name={remote}
+                icon={<Cloud size={13} />}
+                depth={0}
                 forced={forced}
-              />
-            </Folderish>
-          ))}
-        </Section>
+                defaultOpen={remote === 'origin'}
+                onContextMenu={(e) => openMenu(e, remoteMenu(path, remote))}
+              >
+                <Tree
+                  nodes={buildTree(
+                    remoteRefs.filter((r) => r.shorthand.startsWith(`${remote}/`)),
+                    1,
+                  )}
+                  path={path}
+                  onSelect={select}
+                  depth={1}
+                  forced={forced}
+                />
+              </Folderish>
+            ))}
+          </Section>
+        )}
 
-        {prs.length > 0 && (
+        {showPrs && prs.length > 0 && (
           <Section
             id="prs"
             title={t('repo.sidebar.pullRequests')}
@@ -295,7 +315,7 @@ export const Sidebar = memo(function Sidebar({
           </Section>
         )}
 
-        {openIssues?.supported && openIssues.items.length > 0 && (
+        {shows('issues') && openIssues?.supported && openIssues.items.length > 0 && (
           <Section
             id="issues"
             title={t('issues.sidebar')}
@@ -328,52 +348,56 @@ export const Sidebar = memo(function Sidebar({
           </Section>
         )}
 
-        <SubmodulesSection path={path} />
+        {shows('submodules') && <SubmodulesSection path={path} />}
 
-        <Section
-          id="tags"
-          title={t('repo.sidebar.tags')}
-          icon={<Tag size={14} />}
-          count={tags.length}
-          forced={forced}
-          defaultOpen={false}
-          action={{
-            icon: <ArrowUpDown size={14} />,
-            title: t('repo.sidebar.tagSort.title'),
-            onClick: (e) =>
-              openMenuBelow(e.currentTarget, [
-                `#${t('repo.sidebar.tagSort.title')}`,
-                ...TAG_SORTS.map((mode) => ({
-                  label: t(`repo.sidebar.tagSort.${mode}`),
-                  icon: tagSort === mode ? <Check size={15} /> : undefined,
-                  onClick: () => useSettings.getState().set({ tagSort: mode }),
-                })),
-              ]),
-          }}
-        >
-          {sortTags(tags, tagSort).map((ref) => (
-            <RefItem
-              key={ref.name}
-              refInfo={ref}
-              label={ref.shorthand}
-              path={path}
-              depth={0}
-              onSelect={select}
-            />
-          ))}
-        </Section>
+        {shows('tags') && (
+          <Section
+            id="tags"
+            title={t('repo.sidebar.tags')}
+            icon={<Tag size={14} />}
+            count={tags.length}
+            forced={forced}
+            defaultOpen={false}
+            action={{
+              icon: <ArrowUpDown size={14} />,
+              title: t('repo.sidebar.tagSort.title'),
+              onClick: (e) =>
+                openMenuBelow(e.currentTarget, [
+                  `#${t('repo.sidebar.tagSort.title')}`,
+                  ...TAG_SORTS.map((mode) => ({
+                    label: t(`repo.sidebar.tagSort.${mode}`),
+                    icon: tagSort === mode ? <Check size={15} /> : undefined,
+                    onClick: () => useSettings.getState().set({ tagSort: mode }),
+                  })),
+                ]),
+            }}
+          >
+            {sortTags(tags, tagSort).map((ref) => (
+              <RefItem
+                key={ref.name}
+                refInfo={ref}
+                label={ref.shorthand}
+                path={path}
+                depth={0}
+                onSelect={select}
+              />
+            ))}
+          </Section>
+        )}
 
-        <Section
-          id="stashes"
-          title={t('repo.sidebar.stashes')}
-          icon={<Archive size={14} />}
-          count={repo.stashes.length}
-          forced={false}
-        >
-          {repo.stashes.map((stash) => (
-            <StashItem key={stash.id} stash={stash} path={path} onSelect={select} />
-          ))}
-        </Section>
+        {shows('stashes') && (
+          <Section
+            id="stashes"
+            title={t('repo.sidebar.stashes')}
+            icon={<Archive size={14} />}
+            count={repo.stashes.length}
+            forced={false}
+          >
+            {repo.stashes.map((stash) => (
+              <StashItem key={stash.id} stash={stash} path={path} onSelect={select} />
+            ))}
+          </Section>
+        )}
       </div>
     </div>
   );
@@ -395,7 +419,7 @@ function Section({
   defaultOpen = true,
   action,
 }: {
-  id: string;
+  id: SidebarSection;
   title: string;
   icon: ReactNode;
   count: number;
@@ -404,6 +428,7 @@ function Section({
   defaultOpen?: boolean;
   action?: { icon: ReactNode; title: string; onClick: (e: React.MouseEvent<HTMLElement>) => void };
 }) {
+  const t = useT();
   const [open, setOpen] = useState(() =>
     defaultOpen ? !closedSections.has(id) : closedSections.has(`+${id}`),
   );
@@ -418,7 +443,11 @@ function Section({
   };
   return (
     <div className="side-section">
-      <div className="side-header" onClick={toggle}>
+      <div
+        className="side-header"
+        onClick={toggle}
+        onContextMenu={(e) => openMenu(e, sectionMenu(id, t))}
+      >
         <ChevronRight size={13} className={`chevron${shown ? ' open' : ''}`} />
         {icon}
         <span className="side-title">{title}</span>

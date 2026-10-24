@@ -77,7 +77,76 @@ export const hooks = {
   globalOpen: 'Ouvrir le dossier',
   globalClear: 'Ne plus utiliser de hooks globaux',
   globalList: 'Hooks du dossier',
-  globalEmpty: 'Aucun hook dans ce dossier : ajoutez-y des scripts nommés pre-commit, commit-msg…',
+  globalEmpty:
+    'Aucun hook dans ce dossier : créez-en un (« Nouveau hook ») ou ajoutez-y des scripts nommés pre-commit, commit-msg…',
   globalCliNote:
     'Ces hooks ne s’appliquent qu’aux opérations faites dans Gitsune : git en ligne de commande ne les connaît pas.',
+  editor: {
+    add: 'Nouveau hook',
+    edit: 'Modifier {name}',
+    view: 'Voir {name}',
+    delete: 'Supprimer {name}',
+    deleteTitle: 'Supprimer le hook global « {name} » ?',
+    deleteMessage:
+      'Le fichier est supprimé du dossier des hooks globaux : il ne s’exécute plus dans aucun dépôt.',
+    deleted: 'Hook global supprimé',
+    name: 'Hook',
+    runByGitsune: 'Lancés par Gitsune',
+    others: 'Autres (git en ligne de commande)',
+    exists: 'existe déjà',
+    save: 'Enregistrer',
+    saved: 'Hook global enregistré',
+    back: 'Retour à la liste',
+    loading: 'Lecture du hook…',
+    readOnlyBadge: 'lecture seule',
+    readOnly:
+      'Ces hooks viennent d’une source partagée : ils sont en lecture seule ici, modifiez-les dans la source.',
+    discardTitle: 'Abandonner les modifications ?',
+    discardMessage: 'Les modifications de « {name} » ne sont pas enregistrées.',
+    discard: 'Abandonner',
+    keys: '{complete} : propositions · {save} : enregistrer · Tab : indenter',
+    executable: 'Enregistré exécutable (chmod +x).',
+    label: 'Contenu du hook {name}',
+    snippets: {
+      if: 'condition',
+      ifElse: 'condition avec sinon',
+      for: 'boucle sur une liste',
+      while: 'boucle tant que',
+      case: 'choix selon un motif',
+      function: 'fonction',
+      stagedFiles: 'fichiers indexés (ajoutés, copiés, modifiés)',
+      readInput: 'lire l’entrée standard ligne par ligne',
+      fail: 'refuser l’opération avec un message',
+    },
+    variables: {
+      gitDir: 'dossier .git du dépôt',
+      indexFile: 'fichier d’index du dépôt',
+      status: 'code de sortie de la dernière commande',
+      count: 'nombre d’arguments',
+      all: 'tous les arguments',
+      script: 'chemin du hook',
+    },
+  },
+  params: {
+    'pre-commit': 'Aucun argument.\nUn code de sortie non nul annule le commit.',
+    'prepare-commit-msg':
+      '$1 : fichier du message, à modifier\n$2 : origine du message (message, template, merge, squash ou commit)\n$3 : commit d’origine (avec --amend)',
+    'commit-msg': '$1 : fichier du message du commit\nUn code de sortie non nul annule le commit.',
+    'post-commit': 'Aucun argument. Lancé après le commit : il ne peut pas l’annuler.',
+    'pre-merge-commit': 'Aucun argument.\nUn code de sortie non nul annule le merge.',
+    'post-merge': '$1 : 1 si le merge était un squash, sinon 0',
+    'pre-rebase':
+      '$1 : branche amont\n$2 : branche rebasée (vide : la branche courante)\nUn code de sortie non nul annule le rebase.',
+    'post-rewrite':
+      '$1 : commande à l’origine (amend ou rebase)\nEntrée standard : « <ancien sha> <nouveau sha> » par commit réécrit',
+    'post-checkout':
+      '$1 : HEAD précédent\n$2 : nouveau HEAD\n$3 : 1 pour un changement de branche, 0 pour des fichiers',
+    'post-index-change':
+      '$1 : 1 si la copie de travail a changé\n$2 : 1 si seuls des indicateurs de l’index ont changé',
+    'pre-push':
+      '$1 : nom du remote\n$2 : adresse du remote\nEntrée standard : « <réf locale> <sha local> <réf distante> <sha distant> » par référence\nUn code de sortie non nul annule le push.',
+    'reference-transaction':
+      '$1 : état (prepared, committed ou aborted)\nEntrée standard : « <ancien sha> <nouveau sha> <réf> » par référence\nUn code non nul à l’état prepared annule l’opération.',
+    other: 'Hook non lancé par Gitsune : voir « git help githooks » pour ses arguments.',
+  },
 };

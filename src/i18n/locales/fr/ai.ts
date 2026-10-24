@@ -11,8 +11,11 @@ export const ai = {
   },
   toolFiles: { one: '{count} fichier', other: '{count} fichiers' },
   toolNone: 'Aucune instruction',
-  toolTitle: '{tool} : {files}. Cliquer pour ne montrer que ses fichiers.',
-  toolFilterOff: 'Tous les assistants',
+  toolFilter: 'Assistant dont montrer les fichiers',
+  toolFilterOff: 'Tout afficher',
+  kindFilter: 'Type des fichiers à montrer',
+  kindFilterOff: 'Tous les types',
+  kindNone: 'Aucun fichier',
   kinds: {
     instructions: 'Instructions',
     skill: 'Skills',
@@ -48,7 +51,7 @@ export const ai = {
   emptyTitle: 'Aucun fichier d’assistant IA',
   emptyBody:
     'Ajoutez un AGENTS.md (lu par Copilot, Codex et Cursor) ou un CLAUDE.md pour guider les assistants dans ce dépôt.',
-  noMatch: 'Aucun fichier pour cet assistant.',
+  noMatch: 'Aucun fichier ne correspond aux filtres.',
   loadFailed: 'Lecture des fichiers des assistants impossible',
   add: 'Ajouter',
   templates: {

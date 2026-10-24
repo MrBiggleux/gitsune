@@ -1,5 +1,17 @@
 /** Textes partagés par toute l'interface. */
 export const common = {
+  repoProblem: {
+    missing: 'Dossier introuvable',
+    denied: 'Accès refusé',
+    'not-owner': 'Appartient à un autre utilisateur',
+  },
+  repoProblemHint: {
+    missing: 'Le dossier a été déplacé ou supprimé, ou ce n’est plus un dépôt Git.',
+    denied:
+      'Vos droits ne permettent pas de lire ce dossier (par exemple le répertoire de travail d’un autre utilisateur).',
+    'not-owner':
+      'Git refuse par sécurité un dépôt appartenant à un autre compte. Ouvrez-le pour lui faire confiance (safe.directory).',
+  },
   cancel: 'Annuler',
   maximize: 'Agrandir',
   restoreSize: 'Taille normale',
@@ -52,7 +64,7 @@ export const common = {
   },
   tokenHelp: {
     github:
-      'Jeton d’accès personnel (fine-grained ou classique) avec les droits « repo » et « read:org ».',
+      'Jeton d’accès personnel (fine-grained ou classique) avec les droits « repo » et « read:org », et « read:project » pour les projets des issues (« project » pour les modifier) ; « workflow » pour pousser des fichiers de .github/workflows.',
     azure: 'Personal Access Token avec les droits Code (Read & Write).',
     gitlab: 'Jeton d’accès personnel avec les droits « api » et « write_repository ».',
     bitbucket: 'Mot de passe d’application (App password) avec les droits Repositories.',

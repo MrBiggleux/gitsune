@@ -18,7 +18,8 @@ export const workspaces = {
   refreshAll: 'Actualiser tous les espaces',
   remove: 'Retirer l’espace de travail',
   removeTitle: 'Retirer « {name} » ?',
-  removeMessage: 'Le dossier n’est pas supprimé : il n’apparaîtra simplement plus dans Gitsune.',
+  removeMessage:
+    'Le dossier n’est pas supprimé : il n’apparaîtra simplement plus dans Gitsune. Les règles propres à cet espace de travail sont retirées.',
   filter: 'Filtrer les dépôts',
   noMatch: 'Aucun dépôt ne correspond',
   rootRepo: 'racine',
@@ -30,5 +31,4 @@ export const workspaces = {
   openAll: 'Ouvrir les {count} dépôts dans un groupe d’onglets',
   expandAll: 'Tout déplier',
   collapseAll: 'Tout replier',
-  missing: 'Dossier introuvable',
 };

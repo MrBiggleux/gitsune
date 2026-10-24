@@ -70,8 +70,9 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
     (s) =>
       s.infos[path]?.installed.some((h) => h.enabled && COMMIT_HOOKS.includes(h.name)) ?? false,
   );
-  // Paramètres du dépôt › Messages : convention, longueur conseillée, modèle, langues.
-  const repoSettings = useRepoSettings((s) => s.infos[path]?.settings);
+  // Paramètres du dépôt › Messages : convention, longueur conseillée, modèle, langues (ce qui
+  // s'applique : dépôt, espace de travail ou règles communes).
+  const repoSettings = useRepoSettings((s) => s.infos[path]?.effective);
   const templateText = useRepoSettings((s) => s.infos[path]?.templateText ?? null);
   const rules = useMemo(() => conventionRules(repoSettings), [repoSettings]);
   const template = useMemo(() => templateDraft(templateText), [templateText]);
@@ -99,6 +100,8 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
   const unstagedHeight = useLayout((s) => s.sizes.wipUnstaged);
   const [unstagedRef, unstagedShown] = useHeight<HTMLDivElement>();
   const [stagedRef, stagedShown] = useHeight<HTMLDivElement>();
+  const messageHeight = useLayout((s) => s.sizes.wipMessage);
+  const [messageRef, messageShown] = useHeight<HTMLDivElement>();
 
   if (!status || !info) return null;
 
@@ -421,6 +424,19 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
         </div>
       </div>
 
+      <Splitter
+        panel="wipMessage"
+        edge="start"
+        orientation="horizontal"
+        current={messageShown || undefined}
+        // La description prend sur « Staged », jusqu'à sa hauteur minimale (comme le séparateur
+        // du dessus) : le glissement suit la souris ; plus de place en remontant celui-ci.
+        max={
+          messageShown && stagedShown
+            ? messageShown + Math.max(0, stagedShown - PANELS.wipUnstaged.min)
+            : undefined
+        }
+      />
       <div
         className="commit-box"
         onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && void commit(false)}
@@ -466,15 +482,18 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
             onChange={setSummary}
           />
         )}
-        <SpellField
-          multiline
-          className="textarea"
-          rows={3}
-          placeholder={template?.hint || t('repo.wip.description')}
-          value={body}
-          onChange={setBody}
-          languages={ownLanguages}
-        />
+        {/* Hauteur réglée par le séparateur au-dessus de la zone, pas par le champ. */}
+        <div className="commit-description" ref={messageRef} style={{ flexBasis: messageHeight }}>
+          <SpellField
+            multiline
+            className="textarea"
+            rows={1}
+            placeholder={template?.hint || t('repo.wip.description')}
+            value={body}
+            onChange={setBody}
+            languages={ownLanguages}
+          />
+        </div>
         <div className="commit-actions">
           <label className="check" title={t('repo.wip.amendTitle')}>
             <input
@@ -488,10 +507,12 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
           <SpellLanguagesButton
             own={ownLanguages}
             onOwnChange={(spellLanguages) => {
-              if (repoSettings)
+              // Enregistré au niveau du dépôt (pas dans les règles héritées).
+              const own = useRepoSettings.getState().infos[path]?.settings;
+              if (own)
                 void useRepoSettings
                   .getState()
-                  .save(path, { ...repoSettings, spellLanguages })
+                  .save(path, { ...own, spellLanguages })
                   .catch((error: unknown) =>
                     notify.error(t('repoSettings.saveFailed'), error, { path }),
                   );

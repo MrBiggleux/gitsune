@@ -12,8 +12,11 @@ export const ai: Messages['ai'] = {
   },
   toolFiles: { one: '{count} fajl', other: '{count} fajlova' },
   toolNone: 'Nema uputstava',
-  toolTitle: '{tool}: {files}. Kliknite da prikažete samo njegove fajlove.',
-  toolFilterOff: 'Svi asistenti',
+  toolFilter: 'Asistent čiji se fajlovi prikazuju',
+  toolFilterOff: 'Prikaži sve',
+  kindFilter: 'Tip fajlova za prikaz',
+  kindFilterOff: 'Svi tipovi',
+  kindNone: 'Nema fajlova',
   kinds: {
     instructions: 'Uputstva',
     skill: 'Veštine',
@@ -48,7 +51,7 @@ export const ai: Messages['ai'] = {
   emptyTitle: 'Nema fajlova AI asistenata',
   emptyBody:
     'Dodajte AGENTS.md (čitaju ga Copilot, Codex i Cursor) ili CLAUDE.md da usmerite asistente u ovom repozitorijumu.',
-  noMatch: 'Nema fajlova za ovog asistenta.',
+  noMatch: 'Nijedan fajl ne odgovara filterima.',
   loadFailed: 'Čitanje fajlova asistenata nije uspelo',
   add: 'Dodaj',
   templates: {

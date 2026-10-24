@@ -112,6 +112,8 @@ export const repo = {
     pullRequests: 'Pull requests',
     tags: 'Tags',
     stashes: 'Stashes',
+    hideSection: 'Masquer « {name} »',
+    shownSections: 'Sections affichées',
     doubleClickCheckout: 'Double-clic : checkout',
     doubleClickApply: 'Double-clic : apply',
     toPush: { one: '{count} commit à pusher', other: '{count} commits à pusher' },
@@ -193,6 +195,9 @@ export const repo = {
     copyMessage: 'Copier le message',
   },
   details: {
+    mailTo: 'Écrire à {email}',
+    profile:
+      'Ouvrir le profil de {login} sur {host} (adresse « noreply », qui ne reçoit pas de courriel)',
     signed: 'Signé',
     signedTitle: 'Commit signé (OpenPGP, SSH ou X.509). Gitsune n’en vérifie pas la signature.',
     noSelection: 'Aucun commit sélectionné',
@@ -441,6 +446,12 @@ export const repo = {
     fetched: 'Fetch terminé',
     pullFailed: 'Échec du pull',
     fetchFailed: 'Échec du fetch',
+    fetchingTabs: { one: 'Fetch de {count} onglet', other: 'Fetch de {count} onglets' },
+    fetchedTabs: { one: 'Fetch terminé ({count} dépôt)', other: 'Fetch terminé ({count} dépôts)' },
+    fetchTabsFailed: {
+      one: 'Fetch : échec pour {count} dépôt sur {total}',
+      other: 'Fetch : échec pour {count} dépôts sur {total}',
+    },
     pushFailed: 'Échec du push',
     pulling: 'Pull',
     pullingRebase: 'Pull (rebase)',

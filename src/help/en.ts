@@ -48,6 +48,7 @@ export const en: HelpContent = {
           items: [
             '**Recent and pinned repositories**: branch, changed files, commits ahead or behind, last commit.',
             '**Workspaces**: add the folder where you keep your repositories; Gitsune finds them and shows them as a tree (also in the palette).',
+            'An unreadable repository says why: **Folder not found**, **Access denied** (another user’s directory on a shared server) or **Owned by another user** (Git refuses it; open it to trust it).',
             '**Statistics**: commits over 7 and 30 days, streak, activity map. Your addresses are set in Settings › Statistics.',
             'Back to home: {key:home}.',
           ],
@@ -59,7 +60,7 @@ export const en: HelpContent = {
             '**Quick open** a known repository: {key:quickOpen}; next tab: {key:next}; n-th tab: {key:goto}; close: {key:close}.',
             '**Right-click** a tab: rename it, put it in a **group** (name, color, collapse), give it a **label** (Personal, Work…).',
             'Reorder: drag and drop, or {key:moveTab}.',
-            'Tab badges show commits to pull or push, changed files and conflicts, even in the background.',
+            'Tab badges show commits to pull or push, changed files and conflicts, even in the background. The branch name can be hidden to lighten the bar (right-click the tab bar, or Settings › Appearance): it stays in the tooltip.',
           ],
         },
         {
@@ -91,7 +92,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Select** a commit: message, author, parents, “Signed” badge and changed files appear on the right.',
+            '**Select** a commit: message, author, parents, “Signed” badge and changed files appear on the right. The description is rendered as **Markdown** (lists, `code`, links…); clicking an address emails the author (or opens their GitHub profile for a “noreply” address). Drag the separator below the message to share the space with the file list.',
             '**Click a file** to see its diff, unified or side by side, with syntax highlighting, context lines and whitespace symbols. {key:diffChange}: next change; {key:diffFile}: next file; {key:diffBack}: back to the graph.',
             '**Right-click** a commit: checkout, new branch or tag here, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copy the SHA or the message.',
           ],
@@ -116,7 +117,7 @@ export const en: HelpContent = {
           type: 'steps',
           items: [
             '**Stage** a file (hover button or right-click), everything at once (“Stage all”), or only some **hunks** from the file diff (“Stage hunk”).',
-            '**Write the summary** of the commit, then an optional description. The commit area shows the target branch; a padlock marks a protected branch.',
+            '**Write the summary** of the commit, then an optional description (Markdown allowed). The commit area shows the target branch; a padlock marks a protected branch.',
             '**Commit** ({key:commit}), or “Commit and push” in one go. “Amend” replaces the last commit.',
           ],
         },
@@ -144,7 +145,7 @@ export const en: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'The sidebar ({key:sidebar}) lists local branches, remotes, pull requests, tags and stashes. **Double-click** a branch to check it out; **right-click** for every action.',
+          text: 'The sidebar ({key:sidebar}) lists local branches, remotes, pull requests, issues, submodules, tags and stashes. **Double-click** a branch to check it out; **right-click** for every action. **Right-click a section title** to hide it (or show one again); the shown sections are also listed in [Settings › Appearance](#settings).',
         },
         {
           type: 'list',
@@ -161,7 +162,7 @@ export const en: HelpContent = {
           items: [
             'When the **tracked branch was deleted** on the server, a banner offers to switch to the main branch and update it, then to delete the old branch.',
             'Gitsune detects merges **by squash** and **by rebase**: the branch is marked “merged”, and its menu offers “Delete (merged into main)”.',
-            '**Protected branches** (repository settings) show a padlock: Gitsune asks for confirmation before deleting them or force pushing to them.',
+            '**Protected branches** (repository settings, or [common rules](#repoSettings) for all repositories or a workspace) show a padlock: Gitsune asks for confirmation before deleting them or force pushing to them.',
           ],
         },
         {
@@ -206,7 +207,7 @@ export const en: HelpContent = {
             '**Fetch** gets the news from every remote (pruning deleted branches); **Pull** brings them into the current branch; **Push** sends your commits.',
             '**Pull strategy**: merge, rebase or fast-forward only. Global in Settings › Git, or per repository (Pull button menu, or [repository settings](#repoSettings)).',
             '**Force push**: first checks that the remote branch has not moved since your last fetch, so you do not overwrite someone else’s work.',
-            '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date). Settings › Git, or per repository.',
+            '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date) and while the window is minimized. Settings › Git, or per repository. **Fetch all tabs**: right-click the tab bar or use the command palette ({key:palette}); “Fetch the group’s tabs” in a group’s menu.',
             '**Remotes**: add them from the sidebar; their account is chosen in the repository settings, “Remotes and accounts” section.',
           ],
         },
@@ -282,7 +283,7 @@ export const en: HelpContent = {
       title: 'Repository settings',
       summary: 'Settings specific to one repository, stored in its `.git/config`.',
       keywords:
-        'settings repository identity remotes signing main branch protected fetching graph hidden messages convention length template',
+        'settings repository identity remotes signing main branch protected fetching graph hidden messages convention length template common rules workspace inheritance includeif gitconfig',
       blocks: [
         {
           type: 'p',
@@ -308,9 +309,22 @@ export const en: HelpContent = {
             ['AI assistants', 'See [AI assistants](#ai).'],
           ],
         },
+        { type: 'h', text: 'Common rules and workspaces' },
+        {
+          type: 'p',
+          text: 'Protected and hidden branches, main branch, graph scope, automatic fetch, spell checker languages, message convention and length can also be set for **all repositories** (Settings › Common rules, a Gitsune file included by `~/.gitconfig`) or for the repositories of a **workspace** (“Rules…” button in Settings › Git › Workspaces, a file Git includes with `includeIf`).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Lists** (protected, hidden branches): they add up. An inherited value is shown with its level (“common”, “workspace: …”) and is changed at that level.',
+            '**Single values** and the **convention** (types, scopes and blocking together): the most specific level wins, repository then workspace then common; “Inherit” takes the one from the level above.',
+            '**Do without inherited rules**: uncheck “Apply common and workspace rules” at the top of the sections (`gitsune.inherit = false`).',
+          ],
+        },
         {
           type: 'tip',
-          text: '“Inherit” lets a setting follow the global configuration of Gitsune or Git.',
+          text: '“Inherit” lets a setting follow the level above, then the global configuration of Gitsune or Git.',
         },
       ],
     },
@@ -318,7 +332,7 @@ export const en: HelpContent = {
       title: 'Hooks and shared sources',
       summary: 'Scripts run by Git, shared between repositories or provided by the team.',
       keywords:
-        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath global shared sources skills team update',
+        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath global shared sources skills team update editor new hook',
       blocks: [
         {
           type: 'p',
@@ -329,7 +343,7 @@ export const en: HelpContent = {
           items: [
             '**Link** a hooks folder (`core.hooksPath`): they follow the repository’s updates. **Copy** to `.git/hooks`: a frozen copy.',
             'Each hook can be turned on or off one by one.',
-            '**Global hooks** (Settings › Hooks): for every repository.',
+            '**Global hooks** (Settings › Hooks): for every repository. Once the folder is chosen or created, **New hook** adds one (prefilled, made executable) and the pencil opens the editor: syntax highlighting, suggestions ({key:editorComplete}) for the hook’s arguments (`$1`…), variables, `git` commands and templates (`if`, `while read`…), saving ({key:editorSave}).',
             '**Shared sources** (Settings › Shared sources): a Git repository or a folder, even on a network share, that provides hooks and skills to the team. Gitsune keeps an up-to-date copy; updates that bring executed code are offered before being applied.',
           ],
         },
@@ -353,6 +367,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             'Edit them without leaving Gitsune, or create them from templates.',
+            'The dropdowns at the top show only one assistant’s files (**Show all** by default) or one type of file (instructions, skills, prompts…); drag the separator between the list and the editor to resize them.',
             '**Single source**: `CLAUDE.md` can import `AGENTS.md`, so the instructions are written once.',
             'From a [shared source](#hooks): skills, hooks and instructions deployed locally (excluded from Git) or shared (committed). Instructions form a **managed block**, updated without touching the rest of the file.',
           ],
@@ -408,7 +423,7 @@ export const en: HelpContent = {
       title: 'Application settings',
       summary: 'Themes, language, density, spelling, notifications.',
       keywords:
-        'settings theme dark light accent density font language spelling notifications log gravatar avatars animations',
+        'settings theme dark light accent density font language spelling notifications log gravatar avatars animations common rules workspace',
       blocks: [
         {
           type: 'p',
@@ -417,9 +432,11 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), accent color, density, code font, file icons, animations.',
+            '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), accent color (the icon’s in the Gitsune themes, the theme’s elsewhere), density, code font, file icons, animations.',
+            '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs).',
             '**Spelling**: languages checked in commit messages, personal dictionary.',
-            '**Git**: identity, pull, automatic fetch, cloning, links, terminal.',
+            '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces.',
+            '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',
             '**Links and issues**: clickable references to Jira, Linear… ([Pull requests and issues](#pullRequests)).',
             '**About**: version, application log, shortcuts, and the “Show what’s new after an update” option.',
           ],

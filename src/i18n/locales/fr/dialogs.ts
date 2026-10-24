@@ -202,6 +202,8 @@ export const dialogs = {
     sshKeyAuto: 'Automatique',
     token: 'Jeton d’accès',
     createToken: 'Créer un jeton',
+    createTokenScoped: 'Jeton classique, avec les portées utiles déjà cochées',
+    createFineToken: 'ou à granularité fine',
     tokenSaved: '••••••••  enregistré dans le trousseau',
     tokenPlaceholder: 'Coller le jeton',
     removeToken: 'Retirer',
@@ -275,7 +277,9 @@ export const dialogs = {
       sources: 'Sources partagées',
       hooks: 'Hooks',
       appearance: 'Apparence',
+      labels: 'Étiquettes',
       git: 'Git',
+      rules: 'Règles communes',
       stats: 'Statistiques',
       about: 'À propos',
       links: 'Liens et tickets',
@@ -308,6 +312,9 @@ export const dialogs = {
     codeFontSystem: 'Système (monospace)',
     codeSize: 'Taille du code',
     codeSizeValue: '{size} px',
+    tabBranches: 'Branche dans les onglets',
+    tabBranchesDesc:
+      'Nom de la branche courante à côté de celui du dépôt. Masqué, il reste dans l’infobulle de l’onglet : une barre plus légère sur un petit écran.',
     animations: 'Animations',
     animationsDesc:
       'Transitions de l’interface (désactivées aussi si le système réduit les animations).',
@@ -319,6 +326,10 @@ export const dialogs = {
     graphIssues: 'Colonne « Issues » du graphe',
     graphIssuesDesc:
       'Les issues citées dans les messages de commit (#12, Fixes #34, AB#56…), avec leur titre et leur état.',
+    sidebar: 'Barre latérale',
+    sidebarDesc:
+      'Sections affichées dans la barre latérale d’un dépôt. Une section masquée n’est plus dessinée, ce qui allège les gros dépôts ; un clic droit sur le titre d’une section permet aussi de la masquer.',
+    sidebarCounted: 'Leur nombre reste affiché dans la barre d’outils.',
     fileIcons: 'Icônes des fichiers',
     fileIconsDesc:
       'Une icône colorée selon le type de fichier dans les listes et l’arborescence des changements.',
@@ -392,6 +403,8 @@ export const dialogs = {
       diffChange: 'Diff : modification suivante / précédente',
       diffFile: 'Diff : fichier suivant / précédent',
       diffBack: 'Diff : retour au graphe',
+      editorComplete: 'Éditeur : propositions d’auto-complétion',
+      editorSave: 'Éditeur : enregistrer',
     },
     gravatar: 'Avatars Gravatar',
     gravatarDesc:
@@ -469,6 +482,7 @@ export const dialogs = {
       workspaces: 'Espaces de travail',
       accounts: 'Comptes',
     },
+    fetchTabs: 'Fetch de tous les onglets',
     fetch: 'Fetch',
     pull: 'Pull',
     push: 'Push',

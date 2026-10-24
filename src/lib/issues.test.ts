@@ -137,6 +137,34 @@ describe('parseMarkdown', () => {
     });
     expect(parseInline('snake_case_name')).toEqual([{ kind: 'text', text: 'snake_case_name' }]);
   });
+
+  it('laisse les noms de fichiers à doubles tirets bas en texte', () => {
+    expect(parseInline('Fix __init__.py and __main__.py')).toEqual([
+      { kind: 'text', text: 'Fix __init__.py and __main__.py' },
+    ]);
+    expect(parseInline('a my__var__ b')).toEqual([{ kind: 'text', text: 'a my__var__ b' }]);
+    expect(parseInline('__gras__ et **gras**x')).toEqual([
+      { kind: 'strong', children: [{ kind: 'text', text: 'gras' }] },
+      { kind: 'text', text: ' et ' },
+      { kind: 'strong', children: [{ kind: 'text', text: 'gras' }] },
+      { kind: 'text', text: 'x' },
+    ]);
+  });
+
+  it('option indentedCode : lignes indentées en bloc de code (messages de commit)', () => {
+    const body = 'Trace :\n    at foo (a.js:1)\n\n    at bar (b.js:2)\nSuite.';
+    expect(parseMarkdown(body, null, { indentedCode: true })).toEqual([
+      { kind: 'paragraph', content: [{ kind: 'text', text: 'Trace :' }] },
+      { kind: 'code', language: '', text: 'at foo (a.js:1)\n\nat bar (b.js:2)' },
+      { kind: 'paragraph', content: [{ kind: 'text', text: 'Suite.' }] },
+    ]);
+    // Sans l'option (issues) : continuation du paragraphe, comme CommonMark.
+    expect(parseMarkdown(body)[0]).toMatchObject({ kind: 'paragraph' });
+    // Une liste garde ses lignes de continuation.
+    expect(parseMarkdown('- un\n    suite', null, { indentedCode: true })[0]).toMatchObject({
+      kind: 'list',
+    });
+  });
 });
 
 describe('hébergeurs', () => {

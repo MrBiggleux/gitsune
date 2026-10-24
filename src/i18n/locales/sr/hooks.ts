@@ -82,7 +82,75 @@ export const hooks: Messages['hooks'] = {
   globalOpen: 'Otvori folder',
   globalClear: 'Prestani da koristiš globalne hookove',
   globalList: 'Hookovi u folderu',
-  globalEmpty: 'U ovom folderu nema hookova: dodajte skripte nazvane pre-commit, commit-msg…',
+  globalEmpty:
+    'U ovom folderu nema hookova: napravite jedan („Novi hook”) ili dodajte skripte nazvane pre-commit, commit-msg…',
   globalCliNote:
     'Ovi hookovi važe samo za operacije u Gitsune-u: git iz komandne linije ne zna za njih.',
+  editor: {
+    add: 'Novi hook',
+    edit: 'Izmeni {name}',
+    view: 'Prikaži {name}',
+    delete: 'Obriši {name}',
+    deleteTitle: 'Obrisati globalni hook „{name}”?',
+    deleteMessage:
+      'Fajl se briše iz foldera globalnih hookova: više se ne pokreće ni u jednom repozitorijumu.',
+    deleted: 'Globalni hook obrisan',
+    name: 'Hook',
+    runByGitsune: 'Pokreće ih Gitsune',
+    others: 'Ostali (git iz komandne linije)',
+    exists: 'već postoji',
+    save: 'Sačuvaj',
+    saved: 'Globalni hook sačuvan',
+    back: 'Nazad na listu',
+    loading: 'Čitanje hooka…',
+    readOnlyBadge: 'samo za čitanje',
+    readOnly:
+      'Ovi hookovi dolaze iz deljenog izvora: ovde su samo za čitanje, izmenite ih u izvoru.',
+    discardTitle: 'Odbaciti izmene?',
+    discardMessage: 'Izmene fajla „{name}” nisu sačuvane.',
+    discard: 'Odbaci',
+    keys: '{complete}: predlozi · {save}: sačuvaj · Tab: uvlačenje',
+    executable: 'Sačuvan kao izvršni (chmod +x).',
+    label: 'Sadržaj hooka {name}',
+    snippets: {
+      if: 'uslov',
+      ifElse: 'uslov sa inače',
+      for: 'petlja kroz listu',
+      while: 'petlja dok važi',
+      case: 'izbor po šablonu',
+      function: 'funkcija',
+      stagedFiles: 'indeksirani fajlovi (dodati, kopirani, izmenjeni)',
+      readInput: 'čitanje standardnog ulaza red po red',
+      fail: 'odbijanje operacije sa porukom',
+    },
+    variables: {
+      gitDir: '.git folder repozitorijuma',
+      indexFile: 'indeks fajl repozitorijuma',
+      status: 'izlazni kod poslednje komande',
+      count: 'broj argumenata',
+      all: 'svi argumenti',
+      script: 'putanja hooka',
+    },
+  },
+  params: {
+    'pre-commit': 'Bez argumenata.\nIzlazni kod različit od nule otkazuje commit.',
+    'prepare-commit-msg':
+      '$1: fajl poruke, za izmenu\n$2: poreklo poruke (message, template, merge, squash ili commit)\n$3: izvorni commit (uz --amend)',
+    'commit-msg': '$1: fajl sa porukom commita\nIzlazni kod različit od nule otkazuje commit.',
+    'post-commit': 'Bez argumenata. Pokreće se posle commita: ne može da ga otkaže.',
+    'pre-merge-commit': 'Bez argumenata.\nIzlazni kod različit od nule otkazuje merge.',
+    'post-merge': '$1: 1 ako je merge bio squash, inače 0',
+    'pre-rebase':
+      '$1: uzvodna grana\n$2: grana koja se rebase-uje (prazno: trenutna grana)\nIzlazni kod različit od nule otkazuje rebase.',
+    'post-rewrite':
+      '$1: komanda koja je pokrenula (amend ili rebase)\nStandardni ulaz: „<stari sha> <novi sha>” po prepisanom commitu',
+    'post-checkout': '$1: prethodni HEAD\n$2: novi HEAD\n$3: 1 za promenu grane, 0 za fajlove',
+    'post-index-change':
+      '$1: 1 ako se radna kopija promenila\n$2: 1 ako su se promenili samo indikatori indeksa',
+    'pre-push':
+      '$1: ime remote-a\n$2: adresa remote-a\nStandardni ulaz: „<lokalna ref> <lokalni sha> <udaljena ref> <udaljeni sha>” po referenci\nIzlazni kod različit od nule otkazuje push.',
+    'reference-transaction':
+      '$1: stanje (prepared, committed ili aborted)\nStandardni ulaz: „<stari sha> <novi sha> <ref>” po referenci\nKod različit od nule u stanju prepared otkazuje operaciju.',
+    other: 'Hook koji Gitsune ne pokreće: argumente pogledajte u „git help githooks”.',
+  },
 };

@@ -1,7 +1,10 @@
-//! Paramètres propres à un dépôt, dans son `.git/config` (niveau local seulement) : clés
-//! de Git quand elles existent (`pull.rebase`, `pull.ff`, `fetch.prune`, `commit.gpgsign`,
-//! `gpg.format`, `user.signingkey`, `commit.template`…), clés `gitsune.*` pour le reste
-//! (branche principale, branches protégées ou masquées, convention des messages…).
+//! Paramètres propres à un dépôt, dans son `.git/config` : clés de Git quand elles
+//! existent (`pull.rebase`, `pull.ff`, `fetch.prune`, `commit.gpgsign`, `gpg.format`,
+//! `user.signingkey`, `commit.template`…), clés `gitsune.*` pour le reste (branche
+//! principale, branches protégées ou masquées, convention des messages…).
+//!
+//! Les clés `gitsune.*` hiérarchiques peuvent aussi venir des règles communes et de
+//! l'espace de travail : voir `rules.rs`.
 //!
 //! Les motifs de branches (`gitsune.protected`, `gitsune.hidden`) suivent une syntaxe
 //! simple : `*` remplace n'importe quels caractères (`/` compris), `?` un seul.
@@ -12,6 +15,7 @@ use git2::{Config, ConfigLevel};
 
 use crate::error::Result;
 use crate::repo::open;
+use crate::rules::{self, RuleFiles};
 use crate::types::{
     CommitConvention, DefaultGraphScope, InheritedSettings, PullStrategy, RepoSettings,
     RepoSettingsInfo, SigningFormat, SigningSettings,
@@ -28,6 +32,8 @@ const CONVENTION_SCOPES: &str = "gitsune.conventionScopes";
 const BLOCK: &str = "gitsune.blockNonConforming";
 const MAX_SUMMARY: &str = "gitsune.maxSummary";
 const DEFAULT_SCOPE: &str = "gitsune.defaultScope";
+/// `false` : le dépôt n'applique pas les règles communes ni celles de l'espace de travail.
+pub(crate) const INHERIT: &str = "gitsune.inherit";
 const PULL_REBASE: &str = "pull.rebase";
 const PULL_FF: &str = "pull.ff";
 const PRUNE: &str = "fetch.prune";
@@ -93,7 +99,7 @@ pub fn ref_matches(refname: &str, patterns: &[String]) -> bool {
 
 /* ── Lecture et écriture ─────────────────────────────────────────────────── */
 
-fn get(config: &Config, key: &str) -> Option<String> {
+pub(crate) fn get(config: &Config, key: &str) -> Option<String> {
     config
         .get_string(key)
         .ok()
@@ -105,6 +111,10 @@ fn multi(config: &Config, key: &str) -> Vec<String> {
     let mut out = Vec::new();
     if let Ok(mut entries) = config.multivar(key, None) {
         while let Some(Ok(entry)) = entries.next() {
+            // Clé sans valeur (`protected` seul) : `value()` paniquerait.
+            if !entry.has_value() {
+                continue;
+            }
             if let Some(value) = entry.value().ok().map(str::trim).filter(|v| !v.is_empty()) {
                 if !out.iter().any(|o| o == value) {
                     out.push(value.to_string());
@@ -129,7 +139,7 @@ fn list(config: &Config, key: &str) -> Vec<String> {
 }
 
 /// Booléen au sens de Git (`true`, `yes`, `on`, `1`…) ; `None` si absent ou illisible.
-fn boolean(config: &Config, key: &str) -> Option<bool> {
+pub(crate) fn boolean(config: &Config, key: &str) -> Option<bool> {
     config.get_bool(key).ok()
 }
 
@@ -195,8 +205,9 @@ pub fn read(config: &Config) -> RepoSettings {
         },
         spell_languages: list(config, SPELL_LANGUAGES),
         convention: match get(config, CONVENTION).as_deref() {
-            Some("conventional") => CommitConvention::Conventional,
-            _ => CommitConvention::None,
+            Some("conventional") => Some(CommitConvention::Conventional),
+            Some(_) => Some(CommitConvention::None),
+            None => None,
         },
         convention_types: list(config, CONVENTION_TYPES),
         convention_scopes: list(config, CONVENTION_SCOPES),
@@ -209,13 +220,14 @@ pub fn read(config: &Config) -> RepoSettings {
         default_scope: match get(config, DEFAULT_SCOPE).as_deref() {
             Some("all") => Some(DefaultGraphScope::All),
             Some("current") => Some(DefaultGraphScope::Current),
+            Some("last") => Some(DefaultGraphScope::Last),
             _ => None,
         },
     }
 }
 
 /// Retire une clé (toutes ses valeurs), sans erreur si elle n'existe pas.
-fn remove(config: &mut Config, key: &str) -> Result<()> {
+pub(crate) fn remove(config: &mut Config, key: &str) -> Result<()> {
     match config.remove_multivar(key, ".*") {
         Err(e) if e.code() != git2::ErrorCode::NotFound => Err(e.into()),
         _ => Ok(()),
@@ -244,7 +256,7 @@ fn set_multi(config: &mut Config, key: &str, values: &[String]) -> Result<()> {
     Ok(())
 }
 
-fn regex_escape(text: &str) -> String {
+pub(crate) fn regex_escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len() * 2);
     for c in text.chars() {
         if "\\.+*?()|[]{}^$".contains(c) {
@@ -255,27 +267,161 @@ fn regex_escape(text: &str) -> String {
     out
 }
 
-fn set_list(config: &mut Config, key: &str, values: &[String]) -> Result<()> {
-    let joined = values
-        .iter()
-        .map(|v| v.trim())
-        .filter(|v| !v.is_empty())
-        .collect::<Vec<_>>()
-        .join(",");
-    set_opt(config, key, Some(&joined))
-}
-
-fn set_bool(config: &mut Config, key: &str, value: Option<bool>) -> Result<()> {
+pub(crate) fn set_bool(config: &mut Config, key: &str, value: Option<bool>) -> Result<()> {
     match value {
         Some(v) => Ok(config.set_bool(key, v)?),
         None => remove(config, key),
     }
 }
 
+/// Clés hiérarchiques (`gitsune.*` que les règles communes et d'espace de travail
+/// partagent), dans l'ordre d'écriture.
+pub(crate) const RULE_KEYS: [&str; 11] = [
+    MAIN_BRANCH,
+    PROTECTED,
+    AUTO_FETCH,
+    SPELL_LANGUAGES,
+    CONVENTION,
+    CONVENTION_TYPES,
+    CONVENTION_SCOPES,
+    BLOCK,
+    MAX_SUMMARY,
+    HIDDEN,
+    DEFAULT_SCOPE,
+];
+
+/// Clés à plusieurs valeurs (une ligne par motif).
+fn is_multi(key: &str) -> bool {
+    key == PROTECTED || key == HIDDEN
+}
+
+/// Valeurs écrites pour chaque clé hiérarchique (liste vide : clé absente), dans l'ordre de
+/// `RULE_KEYS`. Une seule description pour les deux écritures : clé par clé dans le
+/// `.git/config` d'un dépôt (`write_rules`), texte entier pour les fichiers de Gitsune
+/// (`rules_text`). Sans convention, types, portées et blocage ne sont pas écrits : ils ne
+/// valent rien seuls (restes d'une version précédente, effacés au prochain enregistrement).
+pub(crate) fn rule_values(settings: &RepoSettings) -> Vec<(&'static str, Vec<String>)> {
+    let one = |value: Option<String>| -> Vec<String> {
+        value
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .into_iter()
+            .collect()
+    };
+    let cleaned = |values: &[String]| -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for value in values.iter().map(|v| v.trim()).filter(|v| !v.is_empty()) {
+            if !out.iter().any(|o| o == value) {
+                out.push(value.to_string());
+            }
+        }
+        out
+    };
+    let joined = |values: &[String]| one(Some(cleaned(values).join(",")));
+    let convention = settings.convention.is_some();
+    vec![
+        (MAIN_BRANCH, one(settings.main_branch.clone())),
+        (PROTECTED, cleaned(&settings.protected_branches)),
+        (
+            AUTO_FETCH,
+            one(settings.auto_fetch.map(|n| match n {
+                0 => "off".to_string(),
+                n => n.to_string(),
+            })),
+        ),
+        (SPELL_LANGUAGES, joined(&settings.spell_languages)),
+        (
+            CONVENTION,
+            one(settings.convention.map(|c| {
+                match c {
+                    CommitConvention::Conventional => "conventional",
+                    CommitConvention::None => "none",
+                }
+                .to_string()
+            })),
+        ),
+        (
+            CONVENTION_TYPES,
+            if convention {
+                joined(&settings.convention_types)
+            } else {
+                Vec::new()
+            },
+        ),
+        (
+            CONVENTION_SCOPES,
+            if convention {
+                joined(&settings.convention_scopes)
+            } else {
+                Vec::new()
+            },
+        ),
+        (
+            BLOCK,
+            one((convention && settings.block_non_conforming).then(|| "true".to_string())),
+        ),
+        (
+            MAX_SUMMARY,
+            one(settings.max_summary.map(|n| n.to_string())),
+        ),
+        (HIDDEN, cleaned(&settings.hidden_branches)),
+        (
+            DEFAULT_SCOPE,
+            one(settings.default_scope.map(|s| {
+                match s {
+                    DefaultGraphScope::All => "all",
+                    DefaultGraphScope::Current => "current",
+                    DefaultGraphScope::Last => "last",
+                }
+                .to_string()
+            })),
+        ),
+    ]
+}
+
+/// Écrit les clés hiérarchiques ; une valeur absente ou vide retire la clé. Rien d'autre
+/// n'est touché.
+pub fn write_rules(config: &mut Config, settings: &RepoSettings) -> Result<()> {
+    for (key, values) in rule_values(settings) {
+        if is_multi(key) {
+            set_multi(config, key, &values)?;
+        } else {
+            set_opt(config, key, values.first().map(String::as_str))?;
+        }
+    }
+    Ok(())
+}
+
+/// Texte entier d'un fichier de règles de Gitsune : `header` (lignes de commentaire), puis
+/// la section `[gitsune]` avec les clés hiérarchiques (rien si aucune règle). Toujours le
+/// même texte pour les mêmes règles.
+pub(crate) fn rules_text(settings: &RepoSettings, header: &str) -> String {
+    let mut out = String::new();
+    for line in header.lines() {
+        out.push_str("# ");
+        out.push_str(line);
+        out.push('\n');
+    }
+    let mut section = String::new();
+    for (key, values) in rule_values(settings) {
+        let name = key.trim_start_matches("gitsune.");
+        for value in values {
+            section.push_str(&format!(
+                "\t{name} = {}\n",
+                crate::config_text::quote_value(&value)
+            ));
+        }
+    }
+    if !section.is_empty() {
+        out.push_str("[gitsune]\n");
+        out.push_str(&section);
+    }
+    out
+}
+
 /// Écrit les paramètres dans une configuration ; une valeur absente ou vide retire la clé.
 pub fn write(config: &mut Config, settings: &RepoSettings) -> Result<()> {
-    set_opt(config, MAIN_BRANCH, settings.main_branch.as_deref())?;
-    set_multi(config, PROTECTED, &settings.protected_branches)?;
+    write_rules(config, settings)?;
     match settings.pull {
         Some(PullStrategy::Merge) => {
             config.set_bool(PULL_REBASE, false)?;
@@ -295,11 +441,6 @@ pub fn write(config: &mut Config, settings: &RepoSettings) -> Result<()> {
         }
     }
     set_bool(config, PRUNE, settings.prune)?;
-    match settings.auto_fetch {
-        Some(0) => config.set_str(AUTO_FETCH, "off")?,
-        Some(n) => config.set_str(AUTO_FETCH, &n.to_string())?,
-        None => remove(config, AUTO_FETCH)?,
-    }
     let signing = &settings.signing;
     set_bool(config, GPG_SIGN, signing.enabled)?;
     set_opt(config, GPG_FORMAT, signing.format.map(format_name))?;
@@ -321,33 +462,7 @@ pub fn write(config: &mut Config, settings: &RepoSettings) -> Result<()> {
             },
         )?;
     }
-    set_list(config, SPELL_LANGUAGES, &settings.spell_languages)?;
-    set_opt(
-        config,
-        CONVENTION,
-        match settings.convention {
-            CommitConvention::Conventional => Some("conventional"),
-            CommitConvention::None => None,
-        },
-    )?;
-    set_list(config, CONVENTION_TYPES, &settings.convention_types)?;
-    set_list(config, CONVENTION_SCOPES, &settings.convention_scopes)?;
-    set_bool(config, BLOCK, settings.block_non_conforming.then_some(true))?;
-    set_opt(
-        config,
-        MAX_SUMMARY,
-        settings.max_summary.map(|n| n.to_string()).as_deref(),
-    )?;
     set_opt(config, TEMPLATE, settings.template.as_deref())?;
-    set_multi(config, HIDDEN, &settings.hidden_branches)?;
-    set_opt(
-        config,
-        DEFAULT_SCOPE,
-        settings.default_scope.map(|s| match s {
-            DefaultGraphScope::All => "all",
-            DefaultGraphScope::Current => "current",
-        }),
-    )?;
     Ok(())
 }
 
@@ -375,14 +490,16 @@ fn template_text(path: &std::path::Path) -> Option<String> {
     std::fs::read_to_string(path).ok()
 }
 
-/// Paramètres du dépôt, valeurs héritées de la configuration globale et modèle de message.
-pub fn repo_settings(path: &str) -> Result<RepoSettingsInfo> {
+/// Paramètres du dépôt, règles communes et de son espace de travail (`roots` : dossiers
+/// des espaces connus de l'interface), valeurs héritées de la configuration globale de Git
+/// et modèle de message.
+pub fn repo_settings(path: &str, files: &RuleFiles, roots: &[String]) -> Result<RepoSettingsInfo> {
     let repo = open(path)?;
     let mut config = repo.config()?;
-    let settings = config
+    let (settings, inherit) = config
         .open_level(ConfigLevel::Local)
-        .map(|c| read(&c))
-        .unwrap_or_default();
+        .map(|c| (read(&c), boolean(&c, INHERIT).unwrap_or(true)))
+        .unwrap_or_else(|_| (RepoSettings::default(), true));
     // Tous les niveaux sauf le dépôt : ce qui s'appliquerait sans réglage local.
     let snapshot = config.snapshot()?;
     let global = Config::open_default().and_then(|mut c| c.snapshot()).ok();
@@ -404,19 +521,59 @@ pub fn repo_settings(path: &str) -> Result<RepoSettingsInfo> {
     let template_text = get(&snapshot, TEMPLATE)
         .map(|raw| expand(&raw, workdir.as_deref()))
         .and_then(|p| template_text(&p));
+    // Règles des niveaux supérieurs : chaque fichier lu une fois. Un fichier illisible (mal
+    // formé) ne rend pas les paramètres du dépôt inaccessibles : ses règles sont ignorées.
+    let common = rules::common_rules(files).unwrap_or_else(|e| {
+        log::warn!("règles communes illisibles : {e}");
+        RepoSettings::default()
+    });
+    let location = workdir.as_deref().unwrap_or_else(|| repo.path());
+    let workspace = rules::workspace_level(files, roots, location).unwrap_or_else(|e| {
+        log::warn!("règles de l'espace de travail illisibles : {e}");
+        None
+    });
+    let effective = rules::effective(
+        &settings,
+        inherit,
+        workspace.as_ref().map(|w| &w.settings),
+        &common,
+    );
     Ok(RepoSettingsInfo {
         settings,
         inherited,
         template_text,
+        common,
+        workspace,
+        inherit,
+        effective,
     })
 }
 
 /// Enregistre les paramètres du dépôt (`.git/config`).
-pub fn set_repo_settings(path: &str, settings: &RepoSettings) -> Result<RepoSettingsInfo> {
+pub fn set_repo_settings(
+    path: &str,
+    settings: &RepoSettings,
+    files: &RuleFiles,
+    roots: &[String],
+) -> Result<RepoSettingsInfo> {
     let repo = open(path)?;
     let mut local = repo.config()?.open_level(ConfigLevel::Local)?;
     write(&mut local, settings)?;
-    repo_settings(path)
+    repo_settings(path, files, roots)
+}
+
+/// Le dépôt applique-t-il les règles communes et celles de son espace de travail ?
+/// (`gitsune.inherit = false` pour s'en passer ; la clé est retirée pour revenir au défaut.)
+pub fn set_repo_inherit(
+    path: &str,
+    inherit: bool,
+    files: &RuleFiles,
+    roots: &[String],
+) -> Result<RepoSettingsInfo> {
+    let repo = open(path)?;
+    let mut local = repo.config()?.open_level(ConfigLevel::Local)?;
+    set_bool(&mut local, INHERIT, (!inherit).then_some(false))?;
+    repo_settings(path, files, roots)
 }
 
 #[cfg(test)]
@@ -474,7 +631,7 @@ mod tests {
                 program: Some("/usr/bin/ssh-keygen".into()),
             },
             spell_languages: vec!["fr".into(), "en".into()],
-            convention: CommitConvention::Conventional,
+            convention: Some(CommitConvention::Conventional),
             convention_types: vec!["feat".into(), "fix".into()],
             convention_scopes: vec!["ui".into()],
             block_non_conforming: true,

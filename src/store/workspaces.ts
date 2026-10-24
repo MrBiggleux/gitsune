@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { backend } from '../lib/backend';
 import type { RepoSummary, WorkspaceScan } from '../lib/types';
 import { repoName } from './recent';
+import { legacyScanPath, useRepoLabels } from './repoLabels';
 import { errorText, notify } from './toasts';
 
 /** Espace de travail : un dossier parcouru pour lister les dépôts qu'il contient. */
@@ -61,6 +62,10 @@ export const useWorkspaces = create<WorkspacesState>()(
         patchScan(path, { loading: true, error: null });
         try {
           const scan = await backend.scanWorkspace(path);
+          // Étiquettes posées avant la 0.3, sous le chemin trouvé (et non le chemin réel).
+          useRepoLabels
+            .getState()
+            .move(scan.repos.map((r) => [legacyScanPath(scan.root, r.relative), r.path]));
           patchScan(path, { scan, loading: false });
           if (announce) {
             notify.success(
@@ -91,12 +96,17 @@ export const useWorkspaces = create<WorkspacesState>()(
           await scanOne(clean, true);
         },
 
-        remove: (path) =>
+        remove: (path) => {
+          // Ses règles (fichier et `includeIf` de ~/.gitconfig) partent avec lui.
+          void backend
+            .removeWorkspaceRules(path)
+            .catch((error: unknown) => notify.error(t('rules.removeFailed'), error));
           set((s) => {
             const scans = { ...s.scans };
             delete scans[path];
             return { workspaces: s.workspaces.filter((w) => w.path !== path), scans };
-          }),
+          });
+        },
 
         toggle: (path) =>
           set((s) => ({

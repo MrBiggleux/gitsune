@@ -35,6 +35,9 @@ pub fn run() {
             links::show_main(app);
         }))
         .plugin(tauri_plugin_deep_link::init())
+        // Fenêtre telle qu'on l'a laissée : taille, position, agrandie ou plein écran
+        // (enregistrées à la fermeture, rétablies à la création de la fenêtre).
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(applog::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -77,6 +80,8 @@ pub fn run() {
                 runtime: GitRuntime::new(bundled),
                 http: providers::client(),
                 watchers: Watchers::default(),
+                rules_dir: config.join("workspaces"),
+                common_rules: config.join("common.gitconfig"),
             });
             Ok(())
         })
@@ -117,6 +122,9 @@ pub fn run() {
             commands::set_global_hooks_dir,
             commands::default_global_hooks_dir,
             commands::set_global_hook_enabled,
+            commands::read_global_hook,
+            commands::write_global_hook,
+            commands::delete_global_hook,
             commands::set_use_global_hooks,
             commands::sources_info,
             commands::add_source,
@@ -233,6 +241,12 @@ pub fn run() {
             commands::set_repo_identity,
             commands::repo_settings,
             commands::set_repo_settings,
+            commands::set_repo_inherit,
+            commands::common_rules,
+            commands::set_common_rules,
+            commands::workspace_rules,
+            commands::set_workspace_rules,
+            commands::remove_workspace_rules,
             commands::signing_keys,
             commands::test_signing,
             commands::scan_workspace,
