@@ -9,6 +9,8 @@
 # téléchargé par `npm run git:bundle` et embarqué dans les ressources.
 # Le CHANGELOG.md est aussi lu par l'application : notes de version de l'aide, affichées
 # après une mise à jour.
+# macOS : signé (Developer ID) et notarisé si les secrets Apple sont définis
+# (scripts/macos-signing.sh, docs/SIGNATURE.md) ; sinon construit sans signature.
 name: Release
 
 on:
@@ -88,6 +90,20 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # Après le Git embarqué, qu'il faut signer aussi. Sans APPLE_CERTIFICATE : rien.
+      - name: Signature macOS (certificat, Git embarqué, notarisation)
+        if: matrix.platform == 'macos-latest'
+        run: bash scripts/macos-signing.sh setup
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
       - name: Construire et publier
         if: github.event_name == 'push'
         uses: tauri-apps/tauri-action@v0
@@ -110,3 +126,7 @@ jobs:
           name: gitsune-${{ matrix.platform }}-${{ strategy.job-index }}
           path: target/**/release/bundle/**
           if-no-files-found: ignore
+
+      - name: Nettoyage de la signature macOS
+        if: always() && matrix.platform == 'macos-latest'
+        run: bash scripts/macos-signing.sh cleanup

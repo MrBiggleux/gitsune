@@ -85,7 +85,9 @@
   et la forme `utilisateur@hôte:chemin`.
 - **Fenêtre** : taille, position et état (agrandie, plein écran) enregistrés à la fermeture et
   rétablis au lancement par `tauri-plugin-window-state` (`.window-state.json` dans le dossier
-  de configuration ; position ignorée si son écran n'est plus branché).
+  de configuration ; position ignorée si son écran n'est plus branché). La fenêtre est créée
+  cachée (`visible: false`) et montrée au début de `setup`, une fois replacée, pour ne pas
+  apparaître d'abord à sa taille par défaut ; la visibilité elle-même n'est pas mémorisée.
 - **Caches en mémoire** (`history.rs`, `repo_stats.rs`) : l'ordre topologique de l'historique
   (gardé tant que les références ne bougent pas : une page ne lit plus que ses commits), les
   écarts en avance / en retard par paire de commits, et les lignes comptées par commit pour les

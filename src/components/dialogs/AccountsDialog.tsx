@@ -11,6 +11,7 @@ import {
   Star,
   Trash2,
   RefreshCw,
+  TriangleAlert,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { t as translate, useT } from '../../i18n';
@@ -19,6 +20,7 @@ import { backend } from '../../lib/backend';
 import { openLink } from '../../lib/openLink';
 import type { Account, AccountCheck, AccountInput, ProviderKind, SshKey } from '../../lib/types';
 import {
+  accountInput,
   PROVIDERS,
   providerName,
   tokenHelp,
@@ -69,13 +71,22 @@ export function AccountsSettings({
     setRefreshing(true);
     const { accounts, refreshInfo } = useAccounts.getState();
     let failed = 0;
+    // Jetons valides mais sans certaines portées : signalés une fois, compte par compte.
+    const incomplete: string[] = [];
     for (const a of accounts) {
       const check = await refreshInfo(a.id).catch(() => null);
       if (!check?.ok) failed++;
+      else if (check.missingScopes.length)
+        incomplete.push(`${a.label || a.username} : ${check.missingScopes.join(', ')}`);
     }
     setRefreshing(false);
     if (failed) notify.error(t('dialogs.accounts.refreshSomeFailed', { count: failed }));
     else notify.success(t('dialogs.accounts.refreshedAll'));
+    if (incomplete.length)
+      notify.info(
+        t('dialogs.accounts.missingScopes', { scopes: incomplete.join(' · ') }),
+        t('dialogs.accounts.missingScopesHint'),
+      );
   };
 
   return (
@@ -107,6 +118,15 @@ export function AccountsSettings({
   );
 }
 
+/** Jeton valide mais incomplet : portées manquantes signalées (sans bloquer). */
+function warnMissingScopes(check: AccountCheck) {
+  if (!check.ok || !check.missingScopes.length) return;
+  notify.info(
+    translate('dialogs.accounts.missingScopes', { scopes: check.missingScopes.join(', ') }),
+    translate('dialogs.accounts.missingScopesHint'),
+  );
+}
+
 /** Relit le profil d'un compte et dit ce qui a changé. */
 async function refreshAccount(a: Account) {
   const check = await attempt(translate('dialogs.accounts.checkFailed'), () =>
@@ -121,6 +141,7 @@ async function refreshAccount(a: Account) {
     translate('dialogs.accounts.refreshed', { name: a.label || a.username }),
     check.name ?? check.username ?? undefined,
   );
+  warnMissingScopes(check);
 }
 
 /* ── Comptes ─────────────────────────────────────────────────────────────── */
@@ -135,22 +156,13 @@ const blankInput = (provider: ProviderKind = 'github'): AccountInput => ({
   sshKeyPath: null,
 });
 
-const toInput = (a: Account): AccountInput => ({
-  id: a.id,
-  provider: a.provider,
-  label: a.label,
-  host: a.host,
-  username: a.username,
-  email: a.email,
-  organization: a.organization,
-  sshKeyPath: a.sshKeyPath,
-});
-
 /**
  * Portées pré-cochées du jeton classique GitHub : dépôts, workflows (pousser un fichier de
- * `.github/workflows`), organisations, et projets des issues en lecture.
+ * `.github/workflows`), organisations, projets des issues en lecture, et clés SSH (ajout
+ * depuis Réglages › Clés SSH). Les mêmes que `SCOPES` du moteur (providers/github.rs), qui
+ * signale celles qui manquent à la vérification du jeton.
  */
-const GITHUB_SCOPES = 'repo,workflow,read:org,read:project';
+const GITHUB_SCOPES = 'repo,workflow,read:org,read:project,write:public_key';
 
 /** Hôte GitHub du compte (github.com ou GitHub Enterprise Server). */
 const githubHost = (input: AccountInput) =>
@@ -221,6 +233,7 @@ function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
           if (check.ok)
             notify.success(t('dialogs.accounts.verify'), check.name ?? check.username ?? '');
           else notify.error(t('dialogs.accounts.checkFailed'), check.error ?? undefined);
+          warnMissingScopes(check);
         },
       },
       {
@@ -344,7 +357,7 @@ function AccountForm({
 }) {
   const t = useT();
   const globalIdentity = useIdentity((s) => s.global);
-  const [input, setInput] = useState<AccountInput>(account ? toInput(account) : blankInput());
+  const [input, setInput] = useState<AccountInput>(account ? accountInput(account) : blankInput());
   const [token, setToken] = useState('');
   const [saving, setSaving] = useState(false);
   const [check, setCheck] = useState<AccountCheck | 'checking' | null>(null);
@@ -364,6 +377,8 @@ function AccountForm({
   const set = (patch: Partial<AccountInput>) => setInput((i) => ({ ...i, ...patch }));
   const link = tokenUrl(input);
   const fineLink = fineTokenUrl(input);
+  // Page des jetons existants : ajouter une portée manquante au jeton déjà créé.
+  const editTokenLink = tokenSettingsUrl(input.provider, input.host, input.organization);
   const selfHosted = input.provider === 'generic';
   const valid =
     !!input.host.trim() &&
@@ -418,6 +433,7 @@ function AccountForm({
         avatarUrl: null,
         email: null,
         error: isEngineError(e) ? e : { code: 'unknown', detail: errorText(e) },
+        missingScopes: [],
       });
     }
   };
@@ -551,6 +567,7 @@ function AccountForm({
       <AnimatePresence>
         {check && check !== 'checking' && (
           <motion.div
+            key="result"
             className={`check-result${!check.ok ? ' error' : ''}`}
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
@@ -580,6 +597,33 @@ function AccountForm({
                 </span>
               </>
             )}
+          </motion.div>
+        )}
+        {/* Jeton valide mais incomplet (jeton classique GitHub) : portées à ajouter. */}
+        {check && check !== 'checking' && check.ok && check.missingScopes.length > 0 && (
+          <motion.div
+            key="scopes"
+            className="check-result warn"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+          >
+            <TriangleAlert size={16} />
+            <span>
+              <strong>
+                {t('dialogs.accounts.missingScopes', { scopes: check.missingScopes.join(', ') })}
+              </strong>{' '}
+              {t('dialogs.accounts.missingScopesHint')}{' '}
+              {editTokenLink && (
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => void openLink(editTokenLink)}
+                >
+                  {t('dialogs.accounts.editToken')} <ExternalLink size={11} />
+                </button>
+              )}
+            </span>
           </motion.div>
         )}
       </AnimatePresence>

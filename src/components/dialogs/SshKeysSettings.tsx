@@ -4,8 +4,11 @@ import { useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import type { Account, SshKey } from '../../lib/types';
-import { useAccounts } from '../../store/accounts';
-import { attempt, notify } from '../../store/toasts';
+import { appLog, errorForLog } from '../../lib/appLog';
+import { openLink } from '../../lib/openLink';
+import { accountInput, useAccounts } from '../../store/accounts';
+import { attempt, errorText, notify } from '../../store/toasts';
+import { confirm } from '../../store/ui';
 import { openMenuBelow } from '../Menu';
 import { Empty, Field, Segmented, Spinner } from '../ui';
 import { ProviderMark } from './common';
@@ -132,12 +135,45 @@ function KeyRow({
   const t = useT();
   const githubAccounts = useAccounts((s) => s.accounts).filter((a) => a.provider === 'github');
 
-  const upload = (account: Account) =>
-    attempt(t('dialogs.ssh.uploadFailed'), async () => {
-      const title = `Gitsune — ${key.comment || keyName(key)}`;
+  // Ajout refusé (portée `write:public_key` absente du jeton, organisation…) : on propose
+  // de le faire à la main sur GitHub, la clé publique déjà dans le presse-papier.
+  const upload = async (account: Account) => {
+    const title = `Gitsune — ${key.comment || keyName(key)}`;
+    try {
       await backend.uploadSshKey(account.id, key.path, title);
-      notify.success(t('dialogs.ssh.uploaded'), `${account.label} (${account.username})`);
-    });
+    } catch (error) {
+      appLog.warn(`ajout de la clé SSH à GitHub : ${errorForLog(error)}`);
+      const host = account.host && account.host !== 'github.com' ? account.host : 'github.com';
+      confirm({
+        title: t('dialogs.ssh.uploadFailed'),
+        message: t('dialogs.ssh.openGithubMessage', { error: errorText(error) }),
+        confirm: t('dialogs.ssh.openGithub'),
+        onConfirm: async () => {
+          if (await copyKey(key, t('dialogs.ssh.copyFailed'))) onCopied(key.path);
+          await openLink(`https://${host}/settings/ssh/new`);
+        },
+      });
+      return;
+    }
+    // Compte sans clé : celle-ci lui est associée, sinon Gitsune ne l'essaierait pas
+    // forcément pour ses dépôts SSH (seules les clés usuelles de ~/.ssh le sont toujours).
+    let linked = false;
+    if (!account.sshKeyPath) {
+      linked = !!(await attempt(t('dialogs.ssh.linkFailed'), () =>
+        useAccounts.getState().save({ ...accountInput(account), sshKeyPath: key.path }),
+      ));
+    }
+    notify.success(
+      t('dialogs.ssh.uploaded'),
+      [
+        `${account.label} (${account.username})`,
+        linked && t('dialogs.ssh.linked'),
+        t('dialogs.ssh.ssoHint'),
+      ]
+        .filter(Boolean)
+        .join('. '),
+    );
+  };
 
   return (
     <div className={`ssh-key${fresh ? ' fresh' : ''}`}>

@@ -60,6 +60,10 @@ pub struct AccountCheck {
     /// Adresse publique du compte (préremplit l'adresse des commits).
     pub email: Option<String>,
     pub error: Option<Error>,
+    /// Portées utiles à Gitsune que le jeton n'a pas (jeton classique GitHub : lues dans
+    /// `X-OAuth-Scopes` ; vide si on ne peut pas le savoir, jeton à granularité fine compris).
+    #[serde(default)]
+    pub missing_scopes: Vec<String>,
 }
 
 pub fn default_host(provider: ProviderKind) -> &'static str {

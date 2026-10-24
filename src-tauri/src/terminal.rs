@@ -1,11 +1,15 @@
 //! Terminal ouvert dans le dossier d'un dépôt : Windows Terminal ou PowerShell (élevé à la
 //! demande, par l'invite UAC), Terminal.app sur macOS, le terminal trouvé sous Linux, ou la
 //! commande choisie dans les réglages (`{path}` y est remplacé par le dossier).
+//!
+//! Élévation sous Windows : `ShellExecuteExW` avec le verbe `runas`, directement. Pas de
+//! PowerShell caché avec un script encodé (`-WindowStyle Hidden -EncodedCommand`) : c'est la
+//! signature d'un logiciel malveillant, que les antivirus bloquent (Kaspersky :
+//! « PDM:Trojan.Win32.Generic »).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use base64::Engine;
 use gitsune_core::{err, Error};
 
 /// Programme à lancer et ses arguments (dans le dossier du dépôt).
@@ -13,8 +17,8 @@ use gitsune_core::{err, Error};
 pub struct Launch {
     pub program: String,
     pub args: Vec<String>,
-    /// Lanceur invisible (élévation par PowerShell) plutôt qu'une nouvelle console.
-    pub hidden: bool,
+    /// Windows : lancé en administrateur (invite UAC), par `ShellExecuteExW`.
+    pub elevated: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,7 +40,7 @@ fn launch(program: &str, args: &[&str]) -> Launch {
     Launch {
         program: program.into(),
         args: args.iter().map(|a| a.to_string()).collect(),
-        hidden: false,
+        elevated: false,
     }
 }
 
@@ -71,7 +75,7 @@ fn custom(template: &str, path: &str) -> Option<Launch> {
     Some(Launch {
         program,
         args: words.collect(),
-        hidden: false,
+        elevated: false,
     })
 }
 
@@ -80,31 +84,38 @@ fn ps_quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "''"))
 }
 
-/// Script PowerShell encodé pour `-EncodedCommand` (UTF-16 LE en base64) : aucun souci de
-/// guillemets, quel que soit le chemin.
-fn encoded(script: &str) -> String {
-    let bytes: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    base64::engine::general_purpose::STANDARD.encode(bytes)
+/// Argument d'une ligne de commande Windows, selon les règles de `CommandLineToArgvW` :
+/// entre guillemets s'il est vide ou contient une espace ou un guillemet ; les barres
+/// obliques inverses qui précèdent un guillemet (fermant compris) sont doublées.
+#[cfg_attr(not(windows), allow(dead_code))] // utilisé sous Windows et par les tests
+fn quote_arg(arg: &str) -> String {
+    if !arg.is_empty() && !arg.contains([' ', '\t', '"']) {
+        return arg.into();
+    }
+    let mut out = String::from('"');
+    let mut slashes = 0;
+    for c in arg.chars() {
+        if c == '\\' {
+            slashes += 1;
+            continue;
+        }
+        let repeat = if c == '"' { slashes * 2 + 1 } else { slashes };
+        out.push_str(&"\\".repeat(repeat));
+        out.push(c);
+        slashes = 0;
+    }
+    out.push_str(&"\\".repeat(slashes * 2));
+    out.push('"');
+    out
 }
 
-/// Élévation sous Windows : PowerShell invisible qui relance `program` avec l'invite UAC.
-fn elevated(program: &str, args: &str) -> Launch {
-    let script = format!(
-        "Start-Process -FilePath {} -ArgumentList {} -Verb RunAs",
-        ps_quote(program),
-        ps_quote(args)
-    );
-    Launch {
-        program: "powershell.exe".into(),
-        args: vec![
-            "-NoProfile".into(),
-            "-WindowStyle".into(),
-            "Hidden".into(),
-            "-EncodedCommand".into(),
-            encoded(&script),
-        ],
-        hidden: true,
-    }
+/// Ligne d'arguments Windows (`lpParameters` de `ShellExecuteExW`).
+#[cfg_attr(not(windows), allow(dead_code))] // utilisé sous Windows et par les tests
+pub fn command_line(args: &[String]) -> String {
+    args.iter()
+        .map(|a| quote_arg(a))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Terminaux Linux connus et leur option de dossier (vide : le dossier courant suffit).
@@ -145,32 +156,22 @@ pub fn plan(
                     } else {
                         "powershell.exe"
                     };
-                    let script = format!("Set-Location -LiteralPath {}", ps_quote(path));
-                    let args = vec!["-NoExit".into(), "-EncodedCommand".into(), encoded(&script)];
+                    // Le dossier courant du processus suffit ; un processus élevé, lui, ne
+                    // le reçoit pas : il change de dossier lui-même (commande en clair).
+                    let mut args = vec!["-NoExit".to_string()];
+                    if admin {
+                        args.push("-Command".into());
+                        args.push(format!("Set-Location -LiteralPath {}", ps_quote(path)));
+                    }
                     (shell.into(), args)
                 }
             };
-            Some(if admin {
-                // Un processus élevé ne reçoit pas le dossier courant : il est dans les
-                // arguments (wt -d, Set-Location, ou {path} de la commande des réglages).
-                let line = args
-                    .iter()
-                    .map(|a| {
-                        if a.contains(' ') {
-                            format!("\"{a}\"")
-                        } else {
-                            a.clone()
-                        }
-                    })
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                elevated(&program, &line)
-            } else {
-                Launch {
-                    program,
-                    args,
-                    hidden: false,
-                }
+            // Élevé : le dossier est dans les arguments (wt -d, Set-Location, ou {path} de
+            // la commande des réglages).
+            Some(Launch {
+                program,
+                args,
+                elevated: admin,
             })
         }
         Os::Mac => configured.or_else(|| Some(launch("open", &["-a", "Terminal", path]))),
@@ -190,7 +191,7 @@ pub fn plan(
                         Launch {
                             program: name.to_string(),
                             args,
-                            hidden: false,
+                            elevated: false,
                         }
                     })
             }),
@@ -223,27 +224,24 @@ pub fn open(path: &str, admin: bool, command: &str) -> Result<(), Error> {
         &in_path,
     )
     .ok_or_else(|| err!(TerminalNotFound))?;
+    #[cfg(windows)]
+    if launch.elevated {
+        run_elevated(&launch, path)?;
+        log::info!("terminal ouvert ({}, administrateur)", launch.program);
+        return Ok(());
+    }
     let mut cmd = Command::new(&launch.program);
     cmd.args(&launch.args).current_dir(path);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // Nouvelle console pour un shell (Gitsune n'en a pas) ; rien de visible pour le
-        // lanceur de l'élévation.
-        cmd.creation_flags(if launch.hidden {
-            0x0800_0000 // CREATE_NO_WINDOW
-        } else {
-            0x0000_0010 // CREATE_NEW_CONSOLE
-        });
+        // Nouvelle console pour un shell (Gitsune n'en a pas).
+        cmd.creation_flags(0x0000_0010); // CREATE_NEW_CONSOLE
     }
     let mut child = cmd
         .spawn()
         .map_err(|e| err!(CommandFailed, launch.program.clone()).detail(e.to_string()))?;
-    log::info!(
-        "terminal ouvert ({}{})",
-        launch.program,
-        if admin { ", administrateur" } else { "" }
-    );
+    log::info!("terminal ouvert ({})", launch.program);
     // Le terminal vit sa vie : on attend sa fin ailleurs (pas de processus zombie).
     std::thread::spawn(move || {
         let _ = child.wait();
@@ -251,20 +249,60 @@ pub fn open(path: &str, admin: bool, command: &str) -> Result<(), Error> {
     Ok(())
 }
 
+/// Lance `launch` en administrateur : `ShellExecuteExW` avec le verbe `runas` (invite UAC),
+/// comme « Exécuter en tant qu'administrateur » dans l'Explorateur. Refuser l'invite n'est
+/// pas une erreur.
+#[cfg(windows)]
+fn run_elevated(launch: &Launch, path: &str) -> Result<(), Error> {
+    use windows_sys::Win32::Foundation::{GetLastError, ERROR_CANCELLED};
+    use windows_sys::Win32::System::Com::{
+        CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+    };
+    use windows_sys::Win32::UI::Shell::{
+        ShellExecuteExW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let (verb, file) = (wide("runas"), wide(&launch.program));
+    let (params, dir) = (wide(&command_line(&launch.args)), wide(path));
+    // Fil à part, initialisé pour COM comme le demande ShellExecuteEx (celui de la commande
+    // peut l'être autrement).
+    let error = std::thread::spawn(move || unsafe {
+        let com = CoInitializeEx(
+            std::ptr::null(),
+            (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+        );
+        let mut info: SHELLEXECUTEINFOW = std::mem::zeroed();
+        info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+        info.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
+        info.lpVerb = verb.as_ptr();
+        info.lpFile = file.as_ptr();
+        info.lpParameters = params.as_ptr();
+        info.lpDirectory = dir.as_ptr();
+        info.nShow = SW_SHOWNORMAL;
+        let error = if ShellExecuteExW(&mut info) != 0 {
+            0
+        } else {
+            GetLastError()
+        };
+        if com >= 0 {
+            CoUninitialize();
+        }
+        error
+    })
+    .join()
+    .map_err(|_| err!(Task))?;
+    match error {
+        0 | ERROR_CANCELLED => Ok(()),
+        code => Err(err!(CommandFailed, launch.program.clone())
+            .detail(std::io::Error::from_raw_os_error(code as i32))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn decode(b64: &str) -> String {
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(b64)
-            .unwrap();
-        let units: Vec<u16> = bytes
-            .chunks(2)
-            .map(|c| u16::from_le_bytes([c[0], c[1]]))
-            .collect();
-        String::from_utf16(&units).unwrap()
-    }
 
     #[test]
     fn windows() {
@@ -274,19 +312,21 @@ mod tests {
             plan(Os::Windows, path, false, "", None, &wt),
             Some(launch("wt.exe", &["-d", path]))
         );
-        // Sans Windows Terminal : PowerShell placé dans le dossier.
-        let ps = plan(Os::Windows, path, false, "", None, &|_| false).unwrap();
-        assert_eq!(ps.program, "powershell.exe");
+        // Sans Windows Terminal : PowerShell, lancé dans le dossier (aucun script encodé).
         assert_eq!(
-            decode(&ps.args[2]),
-            r"Set-Location -LiteralPath 'C:\Dépôts\l''outil'"
+            plan(Os::Windows, path, false, "", None, &|_| false),
+            Some(launch("powershell.exe", &["-NoExit"]))
         );
-        // Administrateur : relancé par Start-Process -Verb RunAs, dossier dans les arguments.
+        // Administrateur : élevé directement (ShellExecuteExW), dossier dans les arguments.
         let admin = plan(Os::Windows, r"C:\Mes dépôts\a", true, "", None, &wt).unwrap();
-        assert!(admin.hidden);
+        assert!(admin.elevated);
+        assert_eq!(admin.program, "wt.exe");
+        assert_eq!(command_line(&admin.args), r#"-d "C:\Mes dépôts\a""#);
+        let ps = plan(Os::Windows, path, true, "", None, &|n| n == "pwsh.exe").unwrap();
+        assert_eq!((ps.program.as_str(), ps.elevated), ("pwsh.exe", true));
         assert_eq!(
-            decode(admin.args.last().unwrap()),
-            r#"Start-Process -FilePath 'wt.exe' -ArgumentList '-d "C:\Mes dépôts\a"' -Verb RunAs"#
+            command_line(&ps.args),
+            r#"-NoExit -Command "Set-Location -LiteralPath 'C:\Dépôts\l''outil'""#
         );
         // Commande des réglages (Git Bash).
         let bash = plan(
@@ -304,6 +344,18 @@ mod tests {
                 &[r"--cd=C:\a b"]
             ))
         );
+    }
+
+    #[test]
+    fn ligne_de_commande() {
+        let line =
+            |args: &[&str]| command_line(&args.iter().map(|a| a.to_string()).collect::<Vec<_>>());
+        assert_eq!(line(&["-d", r"C:\a"]), r"-d C:\a");
+        assert_eq!(line(&["", "a b"]), r#""" "a b""#);
+        // Barres obliques inverses avant le guillemet fermant (racine d'un lecteur) doublées.
+        assert_eq!(line(&[r"C:\Mes dépôts\"]), r#""C:\Mes dépôts\\""#);
+        assert_eq!(line(&[r#"dit "oui""#]), r#""dit \"oui\"""#);
+        assert_eq!(line(&[r#"a\"b c"#]), r#""a\\\"b c""#);
     }
 
     #[test]

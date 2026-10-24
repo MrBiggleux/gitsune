@@ -451,6 +451,11 @@ export interface AccountCheck {
   /** Adresse publique du compte (préremplit l'adresse des commits). */
   email: string | null;
   error: AppError | null;
+  /**
+   * Portées utiles à Gitsune absentes du jeton (jeton classique GitHub ; vide si on ne peut
+   * pas le savoir, jeton à granularité fine compris).
+   */
+  missingScopes: string[];
 }
 
 export interface RemoteRepo {

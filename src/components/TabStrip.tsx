@@ -1,9 +1,12 @@
 import { AnimatePresence, motion, type MotionStyle } from 'motion/react';
 import {
   ArrowDown,
+  ArrowDownToLine,
   ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
   ArrowUp,
+  ArrowUpFromLine,
   Check,
   ChevronDown,
   CircleHelp,
@@ -17,6 +20,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  SquareTerminal,
   Ungroup,
   UserRound,
   X,
@@ -26,7 +30,8 @@ import {
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
 import { create } from 'zustand';
 import { git } from '../lib/actions';
-import { openRepoFolder } from '../lib/open';
+import { backend } from '../lib/backend';
+import { openRepoFolder, openTerminal } from '../lib/open';
 import { isWheelNotch, wheelToHorizontal } from '../lib/wheel';
 import { repoName } from '../store/recent';
 import { t, useT } from '../i18n';
@@ -36,11 +41,13 @@ import { useRepos } from '../store/repos';
 import { relativeTime } from '../lib/format';
 import { TAB_GROUP_COLORS, dropGroup, type TabGroup, type TabGroupColor } from '../store/tabGroups';
 import { useTabName, useTabs, type RepoTab } from '../store/tabs';
+import { useRepoSettings } from '../store/repoSettings';
 import { useSettings } from '../store/settings';
 import { useUi } from '../store/ui';
 import { openMenu, type MenuItem } from './Menu';
 import { NotificationCenter } from './NotificationCenter';
 import { labelMenuItems } from './RepoLabels';
+import { openOnHostItems } from './repo/openOnHost';
 import { formatShortcut, shortcutText } from '../lib/shortcuts';
 import { useHelp } from '../store/help';
 
@@ -708,49 +715,31 @@ const fetchAllItem = (): MenuItem => ({
   onClick: () => void git.fetchTabs(useTabs.getState().tabs.map((tab) => tab.path)),
 });
 
+/**
+ * Action Git lancée depuis le menu d'un onglet : paramètres du dépôt lus d'abord (stratégie
+ * de pull, branches protégées), même pour un onglet jamais affiché.
+ */
+const withSettings = (path: string, action: () => Promise<void>) =>
+  void useRepoSettings
+    .getState()
+    .load(path)
+    .catch(() => null)
+    .then(action);
+
+/**
+ * Menu d'un onglet, du plus propre au dépôt au plus général : actions Git (fetch, pull,
+ * push), ouvrir ailleurs, l'onglet lui-même (nom, place, groupe), étiquettes, puis ce qui
+ * touche plusieurs onglets et la fermeture, en bas comme dans un navigateur.
+ */
 function tabMenu(tab: RepoTab): MenuItem[] {
   const s = useTabs.getState();
+  const path = tab.path;
+  // Infos de l'onglet : celles du dépôt chargé, sinon celles suivies en arrière-plan.
+  const info = useRepos.getState().repos[path]?.info ?? useTabStatus.getState().infos[path];
+  const head = info?.head;
+  const hasRemote = !!info?.remotes.length;
   const others = s.groups.filter((g) => g.id !== tab.groupId);
-  return [
-    {
-      label: t('app.tabs.close'),
-      icon: <X size={15} />,
-      shortcut: keys('W'),
-      onClick: () => s.close(tab.id),
-    },
-    { label: t('app.tabs.closeOthers'), onClick: () => s.closeOthers(tab.id) },
-    '-',
-    s.tabs.length > 1 && fetchAllItem(),
-    s.tabs.length > 1 && '-',
-    {
-      label: t('app.tabs.rename'),
-      icon: <Pencil size={15} />,
-      onClick: () => {
-        s.activate(tab.id);
-        s.startRename(tab.id);
-      },
-    },
-    !!s.aliases[tab.path] && {
-      label: t('app.tabs.resetName', { name: repoName(tab.path) }),
-      icon: <RotateCcw size={15} />,
-      onClick: () => s.setAlias(tab.path, null),
-    },
-    '-',
-    {
-      label: t('app.tabs.moveLeft'),
-      icon: <ArrowLeft size={15} />,
-      shortcut: formatShortcut({ mod: true, shift: true, key: 'PageUp' }, t),
-      disabled: s.tabs[0]?.id === tab.id && !tab.groupId,
-      onClick: () => s.shift(tab.id, -1),
-    },
-    {
-      label: t('app.tabs.moveRight'),
-      icon: <ArrowRight size={15} />,
-      shortcut: formatShortcut({ mod: true, shift: true, key: 'PageDown' }, t),
-      disabled: s.tabs.at(-1)?.id === tab.id && !tab.groupId,
-      onClick: () => s.shift(tab.id, 1),
-    },
-    '-',
+  const groupItems: MenuItem[] = [
     !tab.groupId && {
       label: t('app.tabs.newGroup'),
       icon: <Group size={15} />,
@@ -765,13 +754,95 @@ function tabMenu(tab: RepoTab): MenuItem[] {
         s.move(tab.id, after?.id ?? null, g.id);
       },
     })),
-    tab.groupId && {
+    !!tab.groupId && {
       label: t('app.tabs.removeFromGroup'),
       icon: <Ungroup size={15} />,
       onClick: () => s.move(tab.id, null, null),
     },
+  ].filter(Boolean);
+  return [
+    `#${s.aliases[path] ?? repoName(path)}${head?.branch ? ` · ${head.branch}` : ''}`,
+    {
+      label: t('repo.toolbar.fetch'),
+      icon: <RefreshCw size={15} />,
+      disabled: !hasRemote,
+      onClick: () => void git.fetch(path),
+    },
+    {
+      label: t('repo.toolbar.pull'),
+      icon: <ArrowDownToLine size={15} />,
+      shortcut: head?.behind ? `↓${head.behind}` : undefined,
+      disabled: !head?.upstream,
+      onClick: () => withSettings(path, () => git.pull(path)),
+    },
+    {
+      label: t('repo.toolbar.push'),
+      icon: <ArrowUpFromLine size={15} />,
+      shortcut: head?.ahead ? `↑${head.ahead}` : undefined,
+      disabled: !hasRemote || !head?.branch,
+      onClick: () => withSettings(path, () => git.push(path)),
+    },
     '-',
-    ...labelMenuItems(tab.path),
+    ...openOnHostItems(info, t),
+    {
+      label: t('repo.toolbar.openFolder'),
+      icon: <FolderOpen size={15} />,
+      onClick: () => void backend.openPath(path),
+    },
+    {
+      label: t('repo.toolbar.terminal'),
+      icon: <SquareTerminal size={15} />,
+      onClick: () => void openTerminal(path),
+    },
+    '-',
+    {
+      label: t('app.tabs.rename'),
+      icon: <Pencil size={15} />,
+      onClick: () => {
+        s.activate(tab.id);
+        s.startRename(tab.id);
+      },
+    },
+    !!s.aliases[path] && {
+      label: t('app.tabs.resetName', { name: repoName(path) }),
+      icon: <RotateCcw size={15} />,
+      onClick: () => s.setAlias(path, null),
+    },
+    s.tabs.length > 1 && {
+      label: t('app.tabs.move'),
+      icon: <ArrowLeftRight size={15} />,
+      children: [
+        {
+          label: t('app.tabs.moveLeft'),
+          icon: <ArrowLeft size={15} />,
+          shortcut: formatShortcut({ mod: true, shift: true, key: 'PageUp' }, t),
+          disabled: s.tabs[0]?.id === tab.id && !tab.groupId,
+          onClick: () => s.shift(tab.id, -1),
+        },
+        {
+          label: t('app.tabs.moveRight'),
+          icon: <ArrowRight size={15} />,
+          shortcut: formatShortcut({ mod: true, shift: true, key: 'PageDown' }, t),
+          disabled: s.tabs.at(-1)?.id === tab.id && !tab.groupId,
+          onClick: () => s.shift(tab.id, 1),
+        },
+      ],
+    },
+    // Un seul choix (nouveau groupe) : à plat ; sinon, sous-menu « Groupe ».
+    ...(groupItems.length > 1
+      ? [{ label: t('app.tabs.group'), icon: <Group size={15} />, children: groupItems }]
+      : groupItems),
+    '-',
+    ...labelMenuItems(path),
+    '-',
+    s.tabs.length > 1 && fetchAllItem(),
+    s.tabs.length > 1 && { label: t('app.tabs.closeOthers'), onClick: () => s.closeOthers(tab.id) },
+    {
+      label: t('app.tabs.close'),
+      icon: <X size={15} />,
+      shortcut: keys('W'),
+      onClick: () => s.close(tab.id),
+    },
   ];
 }
 

@@ -65,7 +65,7 @@ export const common: Messages['common'] = {
   },
   tokenHelp: {
     github:
-      'Personal access token (fine-grained or classic) with the “repo” and “read:org” scopes, plus “read:project” for issue projects (“project” to edit them); “workflow” to push .github/workflows files.',
+      'Personal access token (fine-grained or classic) with the “repo” and “read:org” scopes, plus “read:project” for issue projects (“project” to edit them); “workflow” to push .github/workflows files; “write:public_key” to add an SSH key. Organization with SSO (SAML): authorize the token for the organization (“Configure SSO”).',
     azure: 'Personal Access Token with the Code (Read & Write) scope.',
     gitlab: 'Personal access token with the “api” and “write_repository” scopes.',
     bitbucket: 'App password with the Repositories permissions.',

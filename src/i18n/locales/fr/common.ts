@@ -64,7 +64,7 @@ export const common = {
   },
   tokenHelp: {
     github:
-      'Jeton d’accès personnel (fine-grained ou classique) avec les droits « repo » et « read:org », et « read:project » pour les projets des issues (« project » pour les modifier) ; « workflow » pour pousser des fichiers de .github/workflows.',
+      'Jeton d’accès personnel (fine-grained ou classique) avec les droits « repo » et « read:org », et « read:project » pour les projets des issues (« project » pour les modifier) ; « workflow » pour pousser des fichiers de .github/workflows ; « write:public_key » pour ajouter une clé SSH. Organisation avec SSO (SAML) : autorisez le jeton pour l’organisation (« Configure SSO »).',
     azure: 'Personal Access Token avec les droits Code (Read & Write).',
     gitlab: 'Jeton d’accès personnel avec les droits « api » et « write_repository ».',
     bitbucket: 'Mot de passe d’application (App password) avec les droits Repositories.',

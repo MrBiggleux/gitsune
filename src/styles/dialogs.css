@@ -530,6 +530,16 @@
   border-color: color-mix(in srgb, var(--error) 35%, transparent);
   color: var(--error);
 }
+.check-result.warn {
+  align-items: flex-start;
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+}
+.check-result.warn > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warn);
+}
 .check-result > span:not(.avatar) {
   flex: 1;
 }

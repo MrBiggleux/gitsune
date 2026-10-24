@@ -133,6 +133,9 @@ import { KNOWN_HOOKS } from '../hooks';
 /** Réglages de la simulation (les tests mettent les latences à zéro). */
 export const demoTuning = { latency: 1 };
 
+/** Compte de démo dont le jeton n'a pas `write:public_key` (ajout de clé SSH refusé). */
+const DEMO_NO_KEY_SCOPE = 'acc-travail';
+
 const sleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms * demoTuning.latency));
 const runtimeRng = makeRng(hashString('gitsune-demo-runtime'));
@@ -2441,6 +2444,7 @@ export const demoBackend: Backend = {
       avatarUrl: null,
       email: null,
       error,
+      missingScopes: [],
     });
     if (!token && !existing?.hasToken) {
       return failed({ code: 'missingToken', subject: input.label || input.username });
@@ -2458,6 +2462,8 @@ export const demoBackend: Backend = {
       avatarUrl: null,
       email: existing?.email ?? ME.email,
       error: null,
+      // Démo : le compte « Travail » a un jeton sans la portée des clés SSH.
+      missingScopes: existing?.id === DEMO_NO_KEY_SCOPE ? ['write:public_key'] : [],
     };
   },
   async remoteRepos(accountId) {
@@ -2675,6 +2681,7 @@ export const demoBackend: Backend = {
     const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
     if (account.provider !== 'github') fail('unsupportedProvider', account.provider);
     if (!sshKeys.some((k) => k.path === keyPath)) fail('notFound', keyPath);
+    if (account.id === DEMO_NO_KEY_SCOPE) fail('missingScope', 'write:public_key');
   },
 
   async avatars(path, requests) {

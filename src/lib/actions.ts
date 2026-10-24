@@ -9,7 +9,7 @@ import { accountFor } from '../store/accounts';
 import { useRepos } from '../store/repos';
 import { protectionOf, pruneOf, pullStrategyOf } from '../store/repoSettings';
 import { repoName } from '../store/recent';
-import { fetchTab } from '../store/tabStatus';
+import { fetchTab, refreshTab, useTabStatus } from '../store/tabStatus';
 import { useTabs } from '../store/tabs';
 import {
   attempt,
@@ -33,12 +33,19 @@ import type {
   ResetMode,
 } from './types';
 
-const refresh = (path: string) => useRepos.getState().refresh(path);
 const repo = (path: string) => useRepos.getState().repos[path];
+/**
+ * Infos du dépôt : celles du dépôt chargé, sinon celles suivies pour son onglet (action
+ * lancée depuis le menu d'un onglet en arrière-plan, jamais affiché).
+ */
+const infoOf = (path: string) => repo(path)?.info ?? useTabStatus.getState().infos[path];
+/** Relecture après une opération : le dépôt chargé, sinon l'état (badges) de son onglet. */
+const refresh = (path: string) =>
+  repo(path) ? useRepos.getState().refresh(path) : refreshTab(path);
 
 /** Compte du dépôt pour un remote (par défaut `origin`, ou le premier). */
 export function repoAccount(path: string, remoteName?: string) {
-  const remotes = repo(path)?.info?.remotes ?? [];
+  const remotes = infoOf(path)?.remotes ?? [];
   const remote =
     remotes.find((r) => r.name === (remoteName ?? 'origin')) ??
     (remoteName ? undefined : remotes[0]);
@@ -259,7 +266,7 @@ export const git = {
     let refused: EngineError | null = null;
     // Compte du remote réellement suivi par la branche (« upstream/x » : upstream), pas
     // forcément origin.
-    const tracked = repo(path)?.info?.head.upstream?.split('/')[0];
+    const tracked = infoOf(path)?.head.upstream?.split('/')[0];
     const result = await withProgress<MergeOutcome>(
       rebase
         ? t('repo.actions.pullingRebase')
@@ -293,7 +300,7 @@ export const git = {
     const hookError = refused as EngineError | null;
     if (hookError) {
       offerSkipHooks(hookError, async () => {
-        if (repo(path)?.info?.state === 'merge') {
+        if (infoOf(path)?.state === 'merge') {
           await git.continueOperation(path, null);
         } else await git.pull(path, strategy, true);
       });
@@ -301,7 +308,7 @@ export const git = {
   },
 
   async push(path: string, force = false) {
-    const head = repo(path)?.info?.head;
+    const head = infoOf(path)?.head;
     if (!head?.branch) {
       notify.error(t('repo.actions.pushDetached'), undefined, { path });
       return;

@@ -61,7 +61,7 @@ export const sr: HelpContent = {
             '**Brzo otvaranje** poznatog repozitorijuma: {key:quickOpen}; sledeća kartica: {key:next}; n-ta kartica: {key:goto}; zatvaranje: {key:close}.',
             '**Desni klik** na karticu: preimenujte je, stavite u **grupu** (ime, boja, skupljanje), dodelite joj **oznaku** (Lično, Posao…).',
             'Promena redosleda: prevlačenjem, ili {key:moveTab}.',
-            'Značke kartice pokazuju commitove za pull ili push, izmenjene fajlove i konflikte, čak i u pozadini. Ime grane može da se sakrije da bi traka bila lakša (desni klik na traku kartica, ili Podešavanja › Izgled): ostaje u opisu.',
+            'Značke kartice pokazuju commitove za pull ili push, izmenjene fajlove i konflikte, čak i u pozadini. **Desni klik na karticu**: fetch, pull i push njenog repozitorijuma (i kad nije prikazan), otvaranje na GitHub-u, folder ili terminal. Ime grane može da se sakrije da bi traka bila lakša (desni klik na traku kartica, ili Podešavanja › Izgled): ostaje u opisu.',
           ],
         },
         {
@@ -209,7 +209,7 @@ export const sr: HelpContent = {
             '**Strategija pull-a**: merge, rebase ili samo unapred. Globalno u Podešavanja › Git, ili po repozitorijumu (meni dugmeta Pull, ili [podešavanja repozitorijuma](#repoSettings)).',
             '**Force push**: prvo proverava da se udaljena grana nije pomerila od vašeg poslednjeg fetch-a, da ne biste prepisali tuđi rad.',
             '**Automatski fetch**: na svakih N minuta, i za kartice u pozadini (njihove značke ostaju ažurne) i kad je prozor umanjen. Podešavanja › Git, ili po repozitorijumu. **Fetch svih kartica**: desni klik na traku kartica ili paleta komandi ({key:palette}); „Fetch kartica iz grupe” u meniju grupe.',
-            '**Remote-ovi**: dodajte ih sa bočne trake; njihov nalog se bira u podešavanjima repozitorijuma, odeljak „Remote-ovi i nalozi”.',
+            '**Remote-ovi**: dodajte ih sa bočne trake; njihov nalog se bira u podešavanjima repozitorijuma, odeljak „Remote-ovi i nalozi”. **Otvori na GitHub-u** (Azure DevOps, GitLab…): dugme desno na traci sa alatkama (desni klik za ostale remote-ove), meni kartice ili paleta komandi.',
           ],
         },
         {
@@ -233,9 +233,9 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Više naloga** po hostu: nalog repozitorijuma se bira u njegovim podešavanjima; inače se koristi prvi nalog tog hosta.',
-            '**SSH ključevi** (Podešavanja › SSH ključevi): SSH agent, ključ po nalogu, pravljenje ed25519 ključa (lozinka u privesku ključeva) ili dodavanje postojećeg ključa (`.pub`, ostaje na svom mestu), kopiranje javnog ključa u privremenu memoriju, slanje na GitHub.',
+            '**SSH ključevi** (Podešavanja › SSH ključevi): SSH agent, ključ po nalogu, pravljenje ed25519 ključa (lozinka u privesku ključeva) ili dodavanje postojećeg ključa (`.pub`, ostaje na svom mestu), kopiranje javnog ključa u privremenu memoriju, slanje na GitHub (dozvola tokena „write:public_key”; ako ne uspe, Gitsune nudi da otvori stranicu GitHub-a sa kopiranim ključem). Organizacija sa SSO (SAML): odobrite ključ i token za organizaciju („Configure SSO”).',
             '**Git identitet** (ime i adresa commitova): globalno u Podešavanja › Git, ili po repozitorijumu.',
-            'Nedostajući **opseg** tokena (issues, projekti…) prijavljuje se po imenu, da ga dodate kod hosta.',
+            'Nedostajući **opseg** tokena (issues, projekti…) prijavljuje se po imenu, da ga dodate kod hosta; za klasični GitHub token, „Proveri” navodi i one koji nedostaju.',
           ],
         },
       ],

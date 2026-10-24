@@ -161,26 +161,81 @@ fn key_is_encrypted(path: &Path) -> bool {
     }
 }
 
-/// Clés à essayer, dans l'ordre : celle du compte, puis les clés usuelles de ~/.ssh
-/// utilisables (sans phrase de passe, ou dont la phrase est connue).
+/// Clés de ~/.ssh essayées en plus de celle du compte : un serveur SSH coupe la connexion
+/// après quelques échecs (« Too many authentication failures »), d'où une limite.
+const MAX_SSH_KEYS: usize = 5;
+
+/// Clés privées de `dir` qui ont leur `.pub` à côté : les noms usuels d'abord
+/// (`id_ed25519`, `id_ecdsa`, `id_rsa`), puis les autres, la plus récente en tête (celle
+/// qu'on vient de créer, `id_ed25519_gitsune` par exemple).
+pub(crate) fn ssh_dir_keys(dir: &Path) -> Vec<PathBuf> {
+    const USUAL: [&str; 3] = ["id_ed25519", "id_ecdsa", "id_rsa"];
+    let mut others: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let public = entry.path();
+            if public.extension().is_none_or(|e| e != "pub") {
+                return None;
+            }
+            let private = public.with_extension("");
+            let name = private.file_name()?.to_str()?;
+            if USUAL.contains(&name) || !private.is_file() {
+                return None;
+            }
+            let modified = private.metadata().and_then(|m| m.modified()).ok()?;
+            Some((modified, private))
+        })
+        .collect();
+    others.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    USUAL
+        .iter()
+        .map(|name| dir.join(name))
+        .filter(|path| path.is_file())
+        .chain(others.into_iter().map(|(_, path)| path))
+        .collect()
+}
+
+/// Clés à essayer, dans l'ordre : celle du compte, puis celles de ~/.ssh utilisables (sans
+/// phrase de passe, ou dont la phrase est connue), au plus [`MAX_SSH_KEYS`].
 fn ssh_candidates(creds: &dyn CredentialProvider, url: &str) -> Vec<(PathBuf, Option<String>)> {
     let mut out = Vec::new();
     if let Some((key, passphrase)) = creds.ssh_key(url) {
         out.push((key, passphrase));
     }
-    if let Some(home) = home_dir() {
-        for name in ["id_ed25519", "id_ecdsa", "id_rsa"] {
-            let path = home.join(".ssh").join(name);
-            if !path.is_file() || out.iter().any(|(p, _)| *p == path) {
-                continue;
-            }
-            let passphrase = creds.ssh_passphrase(&path);
-            if passphrase.is_some() || !key_is_encrypted(&path) {
-                out.push((path, passphrase));
-            }
+    let Some(home) = home_dir() else {
+        return out;
+    };
+    let mut added = 0;
+    for path in ssh_dir_keys(&home.join(".ssh")) {
+        if added == MAX_SSH_KEYS {
+            break;
+        }
+        if out.iter().any(|(p, _)| *p == path) {
+            continue;
+        }
+        let passphrase = creds.ssh_passphrase(&path);
+        if passphrase.is_some() || !key_is_encrypted(&path) {
+            out.push((path, passphrase));
+            added += 1;
         }
     }
     out
+}
+
+/// Clés essayées, pour le détail de l'erreur : noms de fichiers (et `ssh-agent`), sans
+/// texte à traduire ; vide si aucune.
+fn tried_keys(keys: &[(PathBuf, Option<String>)], agent: bool) -> String {
+    let names = keys
+        .iter()
+        .filter_map(|(path, _)| path.file_name().map(|n| n.to_string_lossy().into_owned()));
+    agent
+        .then(|| "ssh-agent".to_string())
+        .into_iter()
+        .chain(names)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Rappels libgit2 : authentification (avec un nombre d'essais borné) et progression.
@@ -213,7 +268,7 @@ pub(crate) fn callbacks<'a>(
                 let public = public.is_file().then_some(public);
                 return Cred::ssh_key(user, public.as_deref(), key, passphrase.as_deref());
             }
-            return Err(throttle.fail(err!(SshKey, host)));
+            return Err(throttle.fail(err!(SshKey, host).detail(tried_keys(keys, use_agent))));
         }
         if allowed.contains(CredentialType::USER_PASS_PLAINTEXT) {
             let step = https_step;
@@ -810,5 +865,77 @@ pub fn clone(
             }
             Err(throttle.error(e))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Clé factice : fichier privé et son `.pub` (le contenu n'est pas lu ici).
+    fn key(dir: &Path, name: &str) {
+        std::fs::write(dir.join(name), "privée").unwrap();
+        std::fs::write(dir.join(format!("{name}.pub")), "publique").unwrap();
+    }
+
+    #[test]
+    fn cles_de_ssh_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        key(d, "id_travail");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        key(d, "id_ed25519_gitsune");
+        key(d, "id_rsa");
+        // Sans `.pub` (ou fichiers étrangers) : ignorés.
+        std::fs::write(d.join("id_orpheline"), "privée").unwrap();
+        std::fs::write(d.join("known_hosts"), "").unwrap();
+        std::fs::write(d.join("config"), "").unwrap();
+        let names: Vec<String> = ssh_dir_keys(d)
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        // Noms usuels d'abord, puis la plus récente.
+        assert_eq!(names, ["id_rsa", "id_ed25519_gitsune", "id_travail"]);
+        assert!(ssh_dir_keys(&d.join("absent")).is_empty());
+    }
+
+    /// libssh2 sait utiliser les clés ed25519 (celles que crée Gitsune) : sous Windows, il
+    /// faut OpenSSL, WinCNG ne les connaît pas (Cargo.toml).
+    #[test]
+    fn libssh2_ed25519() {
+        use std::ffi::{c_char, CStr};
+        libssh2_sys::init();
+        let names: Vec<String> = unsafe {
+            let session =
+                libssh2_sys::libssh2_session_init_ex(None, None, None, std::ptr::null_mut());
+            assert!(!session.is_null());
+            let mut algs: *mut *const c_char = std::ptr::null_mut();
+            let count = libssh2_sys::libssh2_session_supported_algs(
+                session,
+                libssh2_sys::LIBSSH2_METHOD_HOSTKEY,
+                &mut algs,
+            );
+            assert!(count > 0, "libssh2_session_supported_algs : {count}");
+            let names = (0..count as usize)
+                .map(|i| CStr::from_ptr(*algs.add(i)).to_string_lossy().into_owned())
+                .collect();
+            libssh2_sys::libssh2_free(session, algs.cast());
+            libssh2_sys::libssh2_session_free(session);
+            names
+        };
+        assert!(names.iter().any(|n| n == "ssh-ed25519"), "{names:?}");
+    }
+
+    #[test]
+    fn detail_des_cles_essayees() {
+        let keys = vec![
+            (PathBuf::from("/h/.ssh/id_ed25519_gitsune"), None),
+            (PathBuf::from("/h/.ssh/id_rsa"), Some("phrase".into())),
+        ];
+        assert_eq!(
+            tried_keys(&keys, true),
+            "ssh-agent, id_ed25519_gitsune, id_rsa"
+        );
+        assert_eq!(tried_keys(&[], false), "");
     }
 }

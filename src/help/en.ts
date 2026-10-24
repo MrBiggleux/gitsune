@@ -60,7 +60,7 @@ export const en: HelpContent = {
             '**Quick open** a known repository: {key:quickOpen}; next tab: {key:next}; n-th tab: {key:goto}; close: {key:close}.',
             '**Right-click** a tab: rename it, put it in a **group** (name, color, collapse), give it a **label** (Personal, Work…).',
             'Reorder: drag and drop, or {key:moveTab}.',
-            'Tab badges show commits to pull or push, changed files and conflicts, even in the background. The branch name can be hidden to lighten the bar (right-click the tab bar, or Settings › Appearance): it stays in the tooltip.',
+            'Tab badges show commits to pull or push, changed files and conflicts, even in the background. **Right-click a tab**: fetch, pull and push its repository (even when it is not shown), open it on GitHub, its folder or a terminal. The branch name can be hidden to lighten the bar (right-click the tab bar, or Settings › Appearance): it stays in the tooltip.',
           ],
         },
         {
@@ -208,7 +208,7 @@ export const en: HelpContent = {
             '**Pull strategy**: merge, rebase or fast-forward only. Global in Settings › Git, or per repository (Pull button menu, or [repository settings](#repoSettings)).',
             '**Force push**: first checks that the remote branch has not moved since your last fetch, so you do not overwrite someone else’s work.',
             '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date) and while the window is minimized. Settings › Git, or per repository. **Fetch all tabs**: right-click the tab bar or use the command palette ({key:palette}); “Fetch the group’s tabs” in a group’s menu.',
-            '**Remotes**: add them from the sidebar; their account is chosen in the repository settings, “Remotes and accounts” section.',
+            '**Remotes**: add them from the sidebar; their account is chosen in the repository settings, “Remotes and accounts” section. **Open on GitHub** (Azure DevOps, GitLab…): button on the right of the toolbar (right-click for the other remotes), a tab’s menu or the command palette.',
           ],
         },
         {
@@ -232,9 +232,9 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Several accounts** per host: a repository’s account is chosen in its settings; otherwise the first account of the host is used.',
-            '**SSH keys** (Settings › SSH keys): SSH agent, key per account, ed25519 key creation (passphrase in the keychain) or adding an existing key (`.pub`, left where it is), copying the public key to the clipboard, sending it to GitHub.',
+            '**SSH keys** (Settings › SSH keys): SSH agent, key per account, ed25519 key creation (passphrase in the keychain) or adding an existing key (`.pub`, left where it is), copying the public key to the clipboard, sending it to GitHub (token scope “write:public_key”; if it fails, Gitsune offers to open GitHub’s page with the key copied). Organization with SSO (SAML): authorize the key and the token for the organization (“Configure SSO”).',
             '**Git identity** (name and email of commits): global in Settings › Git, or per repository.',
-            'A missing token **scope** (issues, projects…) is reported by name, to add at the host.',
+            'A missing token **scope** (issues, projects…) is reported by name, to add at the host; for a classic GitHub token, “Verify” also lists the missing ones.',
           ],
         },
       ],

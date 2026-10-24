@@ -43,12 +43,66 @@ pub(super) async fn get(client: &reqwest::Client, url: &str, token: &str) -> Res
         .map_err(net_error)
 }
 
+/// Portées du jeton classique utilisées par Gitsune : dépôts, workflows (pousser un fichier
+/// de `.github/workflows`), organisations et projets des issues en lecture, clés SSH (ajout
+/// depuis Réglages › Clés SSH). Les mêmes que celles pré-cochées par l'interface
+/// (`GITHUB_SCOPES`, AccountsDialog.tsx).
+pub(crate) const SCOPES: [&str; 5] = [
+    "repo",
+    "workflow",
+    "read:org",
+    "read:project",
+    "write:public_key",
+];
+
+/// Portées de `wanted` absentes de `granted` (en-tête `X-OAuth-Scopes`), en tenant compte des
+/// portées qui en incluent d'autres : `admin:org` ou `write:org` donnent `read:org`,
+/// `project` donne `read:project`, `admin:public_key` donne `write:public_key`…
+pub(crate) fn missing_scopes(granted: &str, wanted: &[&str]) -> Vec<String> {
+    let granted: Vec<&str> = granted.split(',').map(str::trim).collect();
+    let covered = |scope: &str| {
+        granted.contains(&scope)
+            || match scope.split_once(':') {
+                Some(("read", base)) => {
+                    ["write", "admin"]
+                        .iter()
+                        .any(|level| granted.contains(&format!("{level}:{base}").as_str()))
+                        || granted.contains(&base)
+                }
+                Some(("write", base)) => granted.contains(&format!("admin:{base}").as_str()),
+                _ => false,
+            }
+    };
+    wanted
+        .iter()
+        .filter(|scope| !covered(scope))
+        .map(|scope| scope.to_string())
+        .collect()
+}
+
 pub async fn check(
     client: &reqwest::Client,
     account: &Account,
     token: &str,
 ) -> Result<AccountCheck, Error> {
-    let user = get(client, &format!("{}/user", api(account)), token).await?;
+    let response = client
+        .get(format!("{}/user", api(account)))
+        .bearer_auth(token)
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .send()
+        .await
+        .map_err(net_error)?;
+    let response = check_status(response).await?;
+    // Jeton classique (ou OAuth) seulement : un jeton à granularité fine n'envoie pas
+    // l'en-tête, ses droits ne se lisent pas ici.
+    let missing = response
+        .headers()
+        .get("x-oauth-scopes")
+        .and_then(|v| v.to_str().ok())
+        .map(|granted| missing_scopes(granted, &SCOPES))
+        .unwrap_or_default();
+    let user: Value = response.json().await.map_err(net_error)?;
     Ok(AccountCheck {
         ok: true,
         username: text(&user["login"]),
@@ -56,6 +110,7 @@ pub async fn check(
         avatar_url: text(&user["avatar_url"]),
         email: text(&user["email"]),
         error: None,
+        missing_scopes: missing,
     })
 }
 
@@ -354,6 +409,10 @@ pub async fn upload_key(
         .send()
         .await
         .map_err(net_error)?;
+    // GitHub répond 404 (et non 403) quand le jeton n'a pas la portée `write:public_key`.
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Err(err!(MissingScope, "write:public_key"));
+    }
     check_status(response).await?;
     Ok(())
 }
@@ -361,6 +420,27 @@ pub async fn upload_key(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scopes() {
+        let all = "repo, workflow, read:org, read:project, write:public_key";
+        assert!(missing_scopes(all, &SCOPES).is_empty());
+        // Portées qui en incluent d'autres.
+        assert!(missing_scopes(
+            "repo, workflow, admin:org, project, admin:public_key",
+            &SCOPES
+        )
+        .is_empty());
+        assert_eq!(
+            missing_scopes("repo, workflow, read:org, read:project", &SCOPES),
+            ["write:public_key"]
+        );
+        assert_eq!(
+            missing_scopes("read:public_key, repo", &["write:public_key", "read:org"]),
+            ["write:public_key", "read:org"]
+        );
+        assert_eq!(missing_scopes("", &["repo"]), ["repo"]);
+    }
 
     #[test]
     fn pull_request_graphql() {

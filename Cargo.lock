@@ -1813,7 +1813,6 @@ name = "gitsune"
 version = "0.2.0"
 dependencies = [
  "arboard",
- "base64 0.22.1",
  "chrono",
  "futures",
  "git2",
@@ -1835,6 +1834,7 @@ dependencies = [
  "tauri-plugin-window-state",
  "tempfile",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1846,6 +1846,7 @@ dependencies = [
  "git2",
  "globset",
  "ignore",
+ "libssh2-sys",
  "log",
  "rand_core 0.6.4",
  "serde",
