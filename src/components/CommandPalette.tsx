@@ -444,6 +444,13 @@ function useCommands(close: () => void): Command[] {
       });
     }
 
+    if (tabs.length > 1)
+      add({
+        id: 'fetch-tabs',
+        label: label('dialogs.palette.fetchTabs'),
+        icon: <RefreshCw size={15} />,
+        run: act(() => void git.fetchTabs(tabs.map((tab) => tab.path))),
+      });
     add({
       id: 'open',
       label: label('dialogs.palette.open'),

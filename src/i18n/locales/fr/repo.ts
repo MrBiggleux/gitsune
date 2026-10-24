@@ -446,6 +446,12 @@ export const repo = {
     fetched: 'Fetch terminé',
     pullFailed: 'Échec du pull',
     fetchFailed: 'Échec du fetch',
+    fetchingTabs: { one: 'Fetch de {count} onglet', other: 'Fetch de {count} onglets' },
+    fetchedTabs: { one: 'Fetch terminé ({count} dépôt)', other: 'Fetch terminé ({count} dépôts)' },
+    fetchTabsFailed: {
+      one: 'Fetch : échec pour {count} dépôt sur {total}',
+      other: 'Fetch : échec pour {count} dépôts sur {total}',
+    },
     pushFailed: 'Échec du push',
     pulling: 'Pull',
     pullingRebase: 'Pull (rebase)',

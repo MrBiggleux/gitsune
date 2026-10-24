@@ -446,6 +446,15 @@ export const repo: Messages['repo'] = {
     fetched: 'Remotes fetched',
     pullFailed: 'Pull failed',
     fetchFailed: 'Fetch failed',
+    fetchingTabs: { one: 'Fetching {count} tab', other: 'Fetching {count} tabs' },
+    fetchedTabs: {
+      one: 'Fetch done ({count} repository)',
+      other: 'Fetch done ({count} repositories)',
+    },
+    fetchTabsFailed: {
+      one: 'Fetch failed for {count} repository out of {total}',
+      other: 'Fetch failed for {count} repositories out of {total}',
+    },
     pushFailed: 'Push failed',
     pulling: 'Pulling',
     pullingRebase: 'Pulling (rebase)',

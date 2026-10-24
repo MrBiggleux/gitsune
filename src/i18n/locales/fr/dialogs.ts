@@ -479,6 +479,7 @@ export const dialogs = {
       workspaces: 'Espaces de travail',
       accounts: 'Comptes',
     },
+    fetchTabs: 'Fetch de tous les onglets',
     fetch: 'Fetch',
     pull: 'Pull',
     push: 'Push',

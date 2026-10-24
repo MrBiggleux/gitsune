@@ -83,6 +83,9 @@
   jusqu'à ce que l'interface les prenne, `src/lib/cloneLinks.ts` les analyse (et le texte du
   presse-papier à l'ouverture du dialogue de clone) en n'acceptant que https, http, ssh, git
   et la forme `utilisateur@hôte:chemin`.
+- **Fenêtre** : taille, position et état (agrandie, plein écran) enregistrés à la fermeture et
+  rétablis au lancement par `tauri-plugin-window-state` (`.window-state.json` dans le dossier
+  de configuration ; position ignorée si son écran n'est plus branché).
 - **Caches en mémoire** (`history.rs`, `repo_stats.rs`) : l'ordre topologique de l'historique
   (gardé tant que les références ne bougent pas : une page ne lit plus que ses commits), les
   écarts en avance / en retard par paire de commits, et les lignes comptées par commit pour les
@@ -167,6 +170,15 @@ se définissent aussi aux niveaux supérieurs (voir « Hiérarchie des règles �
 | Longueur du résumé (h), modèle     | `gitsune.maxSummary`, `commit.template`                                                                   | compteur ; message prérempli (lignes `#` en indication)                                                                        |
 | Masquées, portée à l'ouverture (h) | `gitsune.hidden` (plusieurs valeurs), `gitsune.defaultScope`                                              | barre latérale, étiquettes et historique du graphe                                                                             |
 
+- **Récupération automatique, fenêtre réduite ou masquée** : elle est cadencée par des minuteries
+  JavaScript, que les webviews ralentissent puis suspendent quand la fenêtre est cachée.
+  `tauri.conf.json` les en empêche : `backgroundThrottling: disabled` (WKWebView, macOS 14+) et,
+  pour WebView2 (Windows), `additionalBrowserArgs` (qui remplace les options par défaut de wry,
+  reprises : `msWebOOUI,msPdfOOUI,msSmartScreenProtection`) avec
+  `--disable-background-timer-throttling`, `--disable-renderer-backgrounding` et la fonction
+  `IntensiveWakeUpThrottling` désactivée. Filet de sécurité partout (Linux compris) : au retour
+  sur la fenêtre (`focus`, `visibilitychange`), un fetch en retard part aussitôt
+  (`RepoView`, `useTabMonitor`).
 - **Hiérarchie des règles** (`rules.rs`, miroir `lib/ruleLevels.ts` pour la démo et
   l'affichage) : les clés (h) existent à trois niveaux, tous en configuration Git. **Commun** :
   `<config de l'application>/common.gitconfig` (`RuleFiles::common`), inclus par

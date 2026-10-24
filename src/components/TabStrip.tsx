@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
 import { create } from 'zustand';
+import { git } from '../lib/actions';
 import { openRepoFolder } from '../lib/open';
 import { repoName } from '../store/recent';
 import { t, useT } from '../i18n';
@@ -278,6 +279,7 @@ export function TabStrip() {
               onClick: () => s.groups.forEach((g) => g.collapsed && s.toggleGroup(g.id)),
             },
             s.tabs.length > 0 && '-',
+            s.tabs.length > 0 && fetchAllItem(),
             s.tabs.length > 0 && {
               label: t('app.tabs.closeAll'),
               icon: <X size={15} />,
@@ -647,6 +649,13 @@ function GroupChip({
   );
 }
 
+/** « Fetch de tous les onglets » (menus de la barre d'onglets). */
+const fetchAllItem = (): MenuItem => ({
+  label: t('app.tabs.fetchAll'),
+  icon: <RefreshCw size={15} />,
+  onClick: () => void git.fetchTabs(useTabs.getState().tabs.map((tab) => tab.path)),
+});
+
 function tabMenu(tab: RepoTab): MenuItem[] {
   const s = useTabs.getState();
   const others = s.groups.filter((g) => g.id !== tab.groupId);
@@ -659,6 +668,8 @@ function tabMenu(tab: RepoTab): MenuItem[] {
     },
     { label: t('app.tabs.closeOthers'), onClick: () => s.closeOthers(tab.id) },
     '-',
+    s.tabs.length > 1 && fetchAllItem(),
+    s.tabs.length > 1 && '-',
     {
       label: t('app.tabs.rename'),
       icon: <Pencil size={15} />,
@@ -818,6 +829,19 @@ function GroupEditor() {
             >
               <ChevronDown size={15} className={group.collapsed ? 'rotate-up' : ''} />
               {group.collapsed ? t('app.groups.expand') : t('app.groups.collapse')}
+            </button>
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() => {
+                closeGroupEditor();
+                void git.fetchTabs(
+                  s.tabs.filter((tab) => tab.groupId === group.id).map((tab) => tab.path),
+                );
+              }}
+            >
+              <RefreshCw size={15} />
+              {t('app.groups.fetch')}
             </button>
             <button
               type="button"

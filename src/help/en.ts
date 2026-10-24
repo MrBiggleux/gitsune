@@ -207,7 +207,7 @@ export const en: HelpContent = {
             '**Fetch** gets the news from every remote (pruning deleted branches); **Pull** brings them into the current branch; **Push** sends your commits.',
             '**Pull strategy**: merge, rebase or fast-forward only. Global in Settings › Git, or per repository (Pull button menu, or [repository settings](#repoSettings)).',
             '**Force push**: first checks that the remote branch has not moved since your last fetch, so you do not overwrite someone else’s work.',
-            '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date). Settings › Git, or per repository.',
+            '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date) and while the window is minimized. Settings › Git, or per repository. **Fetch all tabs**: right-click the tab bar or use the command palette ({key:palette}); “Fetch the group’s tabs” in a group’s menu.',
             '**Remotes**: add them from the sidebar; their account is chosen in the repository settings, “Remotes and accounts” section.',
           ],
         },

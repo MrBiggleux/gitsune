@@ -477,6 +477,7 @@ export const dialogs: Messages['dialogs'] = {
       workspaces: 'Radni prostori',
       accounts: 'Nalozi',
     },
+    fetchTabs: 'Fetch svih kartica',
     fetch: 'Fetch',
     pull: 'Pull',
     push: 'Push',

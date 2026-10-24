@@ -474,6 +474,7 @@ export const dialogs: Messages['dialogs'] = {
       workspaces: 'Workspaces',
       accounts: 'Accounts',
     },
+    fetchTabs: 'Fetch all tabs',
     fetch: 'Fetch',
     pull: 'Pull',
     push: 'Push',

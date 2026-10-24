@@ -29,6 +29,7 @@ export const app: Messages['app'] = {
     newGroup: 'New group with this tab',
     addToGroup: 'Add to group “{name}”',
     removeFromGroup: 'Remove from group',
+    fetchAll: 'Fetch all tabs',
     closeAll: 'Close all tabs',
     collapseGroups: 'Collapse all groups',
     expandGroups: 'Expand all groups',
@@ -42,6 +43,7 @@ export const app: Messages['app'] = {
     collapseGroup: 'Collapse group',
     namePlaceholder: 'Group name',
     color: 'Colour',
+    fetch: 'Fetch the group’s tabs',
     ungroup: 'Ungroup tabs',
     close: 'Close group',
     colors: {

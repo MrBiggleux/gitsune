@@ -45,6 +45,7 @@ export const app: Messages['app'] = {
     newGroup: 'Nova grupa sa ovom karticom',
     addToGroup: 'Dodaj u grupu „{name}”',
     removeFromGroup: 'Ukloni iz grupe',
+    fetchAll: 'Fetch svih kartica',
     closeAll: 'Zatvori sve kartice',
     collapseGroups: 'Skupi sve grupe',
     expandGroups: 'Raširi sve grupe',
@@ -62,6 +63,7 @@ export const app: Messages['app'] = {
     collapseGroup: 'Skupi grupu',
     namePlaceholder: 'Naziv grupe',
     color: 'Boja',
+    fetch: 'Fetch kartica iz grupe',
     ungroup: 'Razgrupiši kartice',
     close: 'Zatvori grupu',
     colors: {

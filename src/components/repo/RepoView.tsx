@@ -41,6 +41,21 @@ import { Toolbar } from './Toolbar';
 /** Largeur minimale de la zone centrale : en dessous, les panneaux passent en superposition. */
 const CENTER_MIN = 260;
 
+// Fetchs automatiques en cours : la fenêtre qui revient (`focus` puis `visibilitychange`)
+// ou le fetch d'ouverture ne doivent pas en lancer un second sur le même dépôt.
+const autoFetching = new Set<string>();
+
+/** Fetch automatique (silencieux) du dépôt de l'onglet actif, un seul à la fois. */
+async function autoFetch(path: string) {
+  if (autoFetching.has(path)) return;
+  autoFetching.add(path);
+  try {
+    await git.fetch(path, true);
+  } finally {
+    autoFetching.delete(path);
+  }
+}
+
 /**
  * Vue d'un dépôt : barre d'outils, branches à gauche, graphe (ou diff, conflits, PR) au
  * centre, détails du commit ou indexation à droite. Sur écran étroit, les panneaux
@@ -53,7 +68,8 @@ export function RepoView({ path }: { path: string }) {
   const width = useWidth(ref);
   // Récupération automatique : intervalle du dépôt (ou désactivée), sinon le réglage global.
   const globalAutoFetch = useSettings((s) => s.autoFetchMinutes);
-  const autoFetch = useRepoSettings((s) => s.infos[path]?.effective.autoFetch) ?? globalAutoFetch;
+  const autoFetchMinutes =
+    useRepoSettings((s) => s.infos[path]?.effective.autoFetch) ?? globalAutoFetch;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   // Fonction stable : la barre latérale (memo) ne se re-rend pas à chaque sélection.
@@ -121,9 +137,7 @@ export function RepoView({ path }: { path: string }) {
       void repos.load(path).then(() => {
         const r = useRepos.getState().repos[path];
         if (r?.info) useRecent.getState().touch(path, r.info.name);
-        if (r?.info?.remotes.length && autoFetchMinutesOf(path) > 0) {
-          void git.fetch(path, true);
-        }
+        if (r?.info?.remotes.length && autoFetchMinutesOf(path) > 0) void autoFetch(path);
         // Pull requests en arrière-plan, pour la barre latérale et la barre d'outils.
         if (
           r?.info?.remotes.some((remote) => remote.hosted && remote.hosted.provider !== 'generic')
@@ -143,17 +157,25 @@ export function RepoView({ path }: { path: string }) {
     return () => void backend.unwatch(path).catch(() => undefined);
   }, [path]);
 
-  // Récupération périodique (silencieuse).
+  // Récupération périodique (silencieuse), rattrapée au retour sur la fenêtre : réduite ou
+  // masquée, la webview a pu ralentir les minuteries et laisser passer l'échéance.
   useEffect(() => {
-    if (!autoFetch) return;
-    const timer = setInterval(() => {
+    if (!autoFetchMinutes) return;
+    const check = () => {
       const r = useRepos.getState().repos[path];
-      if (r?.info?.remotes.length && Date.now() - r.lastFetch > autoFetch * 60_000 - 5000) {
-        void git.fetch(path, true);
-      }
-    }, 60_000);
-    return () => clearInterval(timer);
-  }, [path, autoFetch]);
+      if (r?.info?.remotes.length && Date.now() - r.lastFetch > autoFetchMinutes * 60_000 - 5000)
+        void autoFetch(path);
+    };
+    const onVisible = () => document.visibilityState === 'visible' && check();
+    const timer = setInterval(check, 60_000);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [path, autoFetchMinutes]);
 
   // Sur écran étroit, les détails s'ouvrent quand l'utilisateur choisit un autre commit
   // (pas au chargement). Astuce React : une ref garde une valeur entre deux rendus sans en
