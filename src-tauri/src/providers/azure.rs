@@ -79,6 +79,7 @@ pub async fn check(
         avatar_url: None,
         email,
         error: None,
+        missing_scopes: Vec::new(),
     })
 }
 

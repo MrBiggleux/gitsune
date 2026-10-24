@@ -202,6 +202,10 @@ export const dialogs: Messages['dialogs'] = {
     sshKeyHelp: 'Inače: SSH agent, pa uobičajeni ključevi iz ~/.ssh',
     sshKeyAuto: 'Automatski',
     token: 'Pristupni token',
+    missingScopes: 'Nedostaju dozvole: {scopes}.',
+    missingScopesHint:
+      'Dodajte ih tokenu na GitHub-u: bez njih neke funkcije ne rade (dodavanje SSH ključa, projekti issue-a, organizacije…).',
+    editToken: 'Izmeni token',
     createToken: 'Napravi token',
     createTokenScoped: 'Klasični token, sa već označenim potrebnim dozvolama',
     createFineToken: 'ili fine-grained',
@@ -241,6 +245,11 @@ export const dialogs: Messages['dialogs'] = {
     importFailed: 'Dodavanje ključa nije uspelo',
     imported: 'SSH ključ dodat',
     copyFailed: 'Kopiranje nije uspelo',
+    openGithub: 'Otvori GitHub',
+    openGithubMessage:
+      '{error}\n\nOtvoriti stranicu „New SSH key” na GitHub-u u pregledaču da ga dodate sami? Javni ključ biće kopiran u privremenu memoriju: dovoljno je da ga nalepite.\n\nOrganizacija sa SSO (SAML): kad dodate ključ, odobrite ga za organizaciju („Configure SSO” na stranici ključeva).',
+    ssoHint:
+      'Organizacija sa SSO (SAML): odobrite ključ i za organizaciju („Configure SSO” na stranici ključeva na GitHub-u).',
     uploadFailed: 'Dodavanje ključa nije uspelo',
     uploaded: 'Ključ dodat na GitHub',
     reading: 'Čitanje ~/.ssh…',

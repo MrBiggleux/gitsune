@@ -199,6 +199,10 @@ export const dialogs: Messages['dialogs'] = {
     sshKeyHelp: 'Otherwise: SSH agent, then the usual keys in ~/.ssh',
     sshKeyAuto: 'Automatic',
     token: 'Access token',
+    missingScopes: 'Missing scopes: {scopes}.',
+    missingScopesHint:
+      'Add them to the token on GitHub: without them, some features fail (adding an SSH key, issue projects, organizations…).',
+    editToken: 'Edit the token',
     createToken: 'Create a token',
     createTokenScoped: 'Classic token, with the needed scopes already checked',
     createFineToken: 'or fine-grained',
@@ -238,6 +242,11 @@ export const dialogs: Messages['dialogs'] = {
     importFailed: 'Could not add the key',
     imported: 'SSH key added',
     copyFailed: 'Couldn’t copy',
+    openGithub: 'Open GitHub',
+    openGithubMessage:
+      '{error}\n\nOpen GitHub’s “New SSH key” page in your browser to add it yourself? The public key will be copied to the clipboard: just paste it.\n\nOrganization with SSO (SAML): once the key is added, authorize it for the organization (“Configure SSO” on the keys page).',
+    ssoHint:
+      'Organization with SSO (SAML): also authorize the key for the organization (“Configure SSO” on GitHub’s keys page).',
     uploadFailed: 'Couldn’t add the key',
     uploaded: 'Key added to GitHub',
     reading: 'Reading ~/.ssh…',

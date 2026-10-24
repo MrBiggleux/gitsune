@@ -232,9 +232,9 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Several accounts** per host: a repository’s account is chosen in its settings; otherwise the first account of the host is used.',
-            '**SSH keys** (Settings › SSH keys): SSH agent, key per account, ed25519 key creation (passphrase in the keychain) or adding an existing key (`.pub`, left where it is), copying the public key to the clipboard, sending it to GitHub.',
+            '**SSH keys** (Settings › SSH keys): SSH agent, key per account, ed25519 key creation (passphrase in the keychain) or adding an existing key (`.pub`, left where it is), copying the public key to the clipboard, sending it to GitHub (token scope “write:public_key”; if it fails, Gitsune offers to open GitHub’s page with the key copied). Organization with SSO (SAML): authorize the key and the token for the organization (“Configure SSO”).',
             '**Git identity** (name and email of commits): global in Settings › Git, or per repository.',
-            'A missing token **scope** (issues, projects…) is reported by name, to add at the host.',
+            'A missing token **scope** (issues, projects…) is reported by name, to add at the host; for a classic GitHub token, “Verify” also lists the missing ones.',
           ],
         },
       ],

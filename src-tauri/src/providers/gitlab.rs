@@ -42,6 +42,7 @@ pub async fn check(
         avatar_url: text(&user["avatar_url"]),
         email: text(&user["public_email"]).or_else(|| text(&user["email"])),
         error: None,
+        missing_scopes: Vec::new(),
     })
 }
 
