@@ -1,4 +1,8 @@
 import type {
+  AiChunk,
+  AiCommitMessage,
+  AiCommitMessageRequest,
+  AiStatus,
   BranchMergeState,
   GlobalSkill,
   NewSource,
@@ -427,6 +431,18 @@ export interface Backend {
   generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;
   /** GitHub : ajoute la clé publique au compte. */
   uploadSshKey(accountId: string, keyPath: string, title: string): Promise<void>;
+
+  /* Aides IA (Claude) : la clé d'API reste dans le trousseau. */
+  aiStatus(): Promise<AiStatus>;
+  /** Enregistre la clé d'API (`null` ou vide : la supprime). */
+  setAiKey(key: string | null): Promise<void>;
+  /** Vérifie la clé saisie, ou à défaut celle enregistrée. */
+  aiCheck(key: string | null): Promise<void>;
+  /** Message de commit pour le diff indexé ; le texte arrive aussi par `onAiChunk`. */
+  aiCommitMessage(request: AiCommitMessageRequest, opId: string): Promise<AiCommitMessage>;
+  /** Interrompt une demande en cours (le texte reçu est gardé). */
+  aiCancel(opId: string): Promise<void>;
+  onAiChunk(listener: (chunk: AiChunk) => void): () => void;
   /** Ajoute une clé existante (son `.pub`) d'un autre dossier : l'emplacement est retenu. */
   importSshKey(path: string): Promise<SshKey>;
   /** Retire une clé ajoutée de la liste (ses fichiers restent en place). */

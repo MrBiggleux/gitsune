@@ -108,7 +108,7 @@ export const sr: HelpContent = {
       title: 'Izmene i commitovi',
       summary: 'Stage-ujte fajlove ili blokove, napišite poruku, commit i push.',
       keywords:
-        'stage unstage hunk blok odbaci commit amend poruka rezime konvencija conventional commits pravopis šablon potpis push',
+        'stage unstage hunk blok odbaci commit amend poruka rezime konvencija conventional commits ai claude veštačka inteligencija pravopis šablon potpis push',
       blocks: [
         {
           type: 'p',
@@ -127,6 +127,7 @@ export const sr: HelpContent = {
           items: [
             '**Odbacivanje** izmene (fajla ili bloka) traži potvrdu: ona se gubi.',
             '**Conventional Commits**: ako repozitorijum prati konvenciju (vidi [podešavanja repozitorijuma](#repoSettings)), rezime se proverava, a Tab dovršava predloženi tip.',
+            '**Poruka koju piše AI**: dugme ✦ u rezimeu traži od Claudea da napiše poruku na osnovu indeksiranog diffa i stila poslednjih commitova (uključujući konvenciju repozitorijuma). Tekst stiže postepeno; drugi klik ga zaustavlja. Podešava se u Podešavanja › AI (model, API ključ).',
             '**Provera pravopisa**: podvučene reči, desni klik za predloge ili dodavanje u rečnik. Jezici u Podešavanja › Pravopis (ili po repozitorijumu).',
             '**Potpisivanje** commitova (OpenPGP, SSH, X.509): uključuje se u podešavanjima repozitorijuma, odeljak Potpisivanje.',
             '**Stash**: sklonite izmene (dugme Stash na traci alata) i vratite ih kasnije (Pop, ili dvoklik na bočnoj traci).',
@@ -425,7 +426,7 @@ export const sr: HelpContent = {
       title: 'Podešavanja aplikacije',
       summary: 'Teme, jezik, gustina, pravopis, obaveštenja.',
       keywords:
-        'podešavanja tema tamna svetla akcenat gustina font jezik pravopis obaveštenja dnevnik gravatar avatari animacije zajednička pravila radni prostor',
+        'podešavanja tema tamna svetla akcenat gustina font jezik pravopis ai claude api ključ obaveštenja dnevnik gravatar avatari animacije zajednička pravila radni prostor',
       blocks: [
         {
           type: 'p',
@@ -437,6 +438,7 @@ export const sr: HelpContent = {
             '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), boja akcenta (boja ikone u Gitsune temama, boja teme u ostalima), gustina, font koda, ikone fajlova, animacije.',
             '**Oznake**: pravite, preimenujte i bojite oznake koje razvrstavaju vaše repozitorijume (početna, brzo otvaranje, kartice).',
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
+            '**AI**: pomoć Claudea (Anthropic): model (podrazumevano Haiku, Sonnet, Opus) i API ključ, čuva se u sistemskom privesku ključeva. Podrazumevano isključeno; ništa se ne šalje bez vašeg zahteva.',
             '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori.',
             '**Zajednička pravila**: zaštićene i skrivene grane, konvencija poruka… za sve repozitorijume ili za one iz jednog radnog prostora ([Podešavanja repozitorijuma](#repoSettings)).',
             '**Linkovi i tiketi**: klikabilne reference ka Jira, Linear… ([Pull requestovi i issues](#pullRequests)).',

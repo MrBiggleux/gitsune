@@ -107,7 +107,7 @@ export const en: HelpContent = {
       title: 'Changes and commits',
       summary: 'Stage files or hunks, write the message, commit and push.',
       keywords:
-        'stage unstage hunk discard commit amend message summary convention conventional commits spell checker template signing push',
+        'stage unstage hunk discard commit amend message summary convention conventional commits ai claude artificial intelligence spell checker template signing push',
       blocks: [
         {
           type: 'p',
@@ -126,6 +126,7 @@ export const en: HelpContent = {
           items: [
             '**Discarding** a change (file or hunk) asks for confirmation: it is lost.',
             '**Conventional Commits**: if the repository follows the convention (see [repository settings](#repoSettings)), the summary is checked and Tab completes the suggested type.',
+            '**AI-written message**: the ✦ button of the summary has Claude write the message from the staged diff and the style of recent commits (including the repository convention). The text streams in; click again to stop. Set up in Settings › AI (model, API key).',
             '**Spell checker**: underlined words, right-click for suggestions or to add to the dictionary. Languages in Settings › Spelling (or per repository).',
             '**Signing** commits (OpenPGP, SSH, X.509): turn it on in the repository settings, Signing section.',
             '**Stash**: put changes aside (Stash button of the toolbar) and get them back later (Pop, or double-click in the sidebar).',
@@ -423,7 +424,7 @@ export const en: HelpContent = {
       title: 'Application settings',
       summary: 'Themes, language, density, spelling, notifications.',
       keywords:
-        'settings theme dark light accent density font language spelling notifications log gravatar avatars animations common rules workspace',
+        'settings theme dark light accent density font language spelling ai claude api key notifications log gravatar avatars animations common rules workspace',
       blocks: [
         {
           type: 'p',
@@ -435,6 +436,7 @@ export const en: HelpContent = {
             '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), accent color (the icon’s in the Gitsune themes, the theme’s elsewhere), density, code font, file icons, animations.',
             '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs).',
             '**Spelling**: languages checked in commit messages, personal dictionary.',
+            '**AI**: Claude (Anthropic) assistance: model (Haiku by default, Sonnet, Opus) and API key, stored in the system keychain. Off by default; nothing is sent unless you ask.',
             '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces.',
             '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',
             '**Links and issues**: clickable references to Jira, Linear… ([Pull requests and issues](#pullRequests)).',

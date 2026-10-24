@@ -7,6 +7,7 @@
 #[macro_use]
 pub mod error;
 pub mod ai;
+pub mod assist;
 pub mod attributes;
 mod config_text;
 pub mod conflicts;

@@ -285,6 +285,7 @@ export const dialogs: Messages['dialogs'] = {
     },
     sections: {
       ssh: 'SSH ključevi',
+      assist: 'AI',
       accounts: 'Nalozi',
       sources: 'Deljeni izvori',
       hooks: 'Hookovi',

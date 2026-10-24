@@ -99,6 +99,10 @@ export const errors: Messages['errors'] = {
   hooksPathInUse:
     'core.hooksPath already points to “{subject}”: remove that setting (Repository settings › Hooks) or deploy the hooks in shared mode.',
   sourceHooks: 'These hooks come from the shared source “{subject}”: edit them in the source.',
+  aiKeyMissing: 'No API key for {subject}: add it in Settings › AI.',
+  aiKeyRejected: '{subject} rejected the API key: check it in Settings › AI.',
+  aiBusy: '{subject} is overloaded or the rate limit is reached: try again in a moment.',
+  aiRefused: 'The model declined to answer ({subject}).',
   locked: 'The repository is locked by another program (.lock file).',
   alreadyExists: 'Already exists.',
   notFound: 'Not found.',

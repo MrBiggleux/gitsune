@@ -27,6 +27,7 @@ import {
   KeyRound,
   Layers,
   ListChecks,
+  Sparkles,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
@@ -67,11 +68,13 @@ import { SpellSettings } from './SpellSettings';
 import { SpellCheck } from 'lucide-react';
 import { GlobalIdentitySettings } from './IdentityForm';
 import { RulesSettings } from './RulesSettings';
+import { AiSettings } from './AiSettings';
 
 type Section =
   | 'appearance'
   | 'labels'
   | 'spelling'
+  | 'assist'
   | 'accounts'
   | 'ssh'
   | 'git'
@@ -90,6 +93,7 @@ const GROUPS: { id: string; sections: { id: Section; icon: ReactNode }[] }[] = [
       { id: 'appearance', icon: <Palette size={16} /> },
       { id: 'labels', icon: <Tags size={16} /> },
       { id: 'spelling', icon: <SpellCheck size={16} /> },
+      { id: 'assist', icon: <Sparkles size={16} /> },
     ],
   },
   {
@@ -195,6 +199,7 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
                 </div>
               )}
               {section === 'spelling' && <SpellSettings />}
+              {section === 'assist' && <AiSettings />}
               {section === 'stats' && <Stats />}
               {section === 'about' && <About />}
             </motion.div>

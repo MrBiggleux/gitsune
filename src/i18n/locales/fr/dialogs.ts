@@ -284,6 +284,7 @@ export const dialogs = {
     },
     sections: {
       ssh: 'Clés SSH',
+      assist: 'IA',
       accounts: 'Comptes',
       sources: 'Sources partagées',
       hooks: 'Hooks',

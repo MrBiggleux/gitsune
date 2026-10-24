@@ -124,6 +124,16 @@ pub enum ErrorCode {
     /// Hooks globaux fournis par une source partagée : à modifier dans la source ;
     /// `subject` : la source.
     SourceHooks,
+    /* Aides IA */
+    /// Aucune clé d'API pour ce fournisseur ; `subject` : le fournisseur (« Claude »).
+    AiKeyMissing,
+    /// Clé d'API refusée (absente, révoquée) ; `subject` : le fournisseur.
+    AiKeyRejected,
+    /// Service saturé ou limite de requêtes atteinte : réessayer plus tard ; `subject` : le
+    /// fournisseur.
+    AiBusy,
+    /// Le modèle a refusé de répondre ; `subject` : la catégorie donnée par le service.
+    AiRefused,
     /* Génériques */
     Locked,
     AlreadyExists,
@@ -329,6 +339,10 @@ impl fmt::Display for Error {
             ErrorCode::ManagedBlock => format!("balises de bloc géré mal formées dans « {s} »"),
             ErrorCode::HooksPathInUse => format!("core.hooksPath pointe déjà vers « {s} »"),
             ErrorCode::SourceHooks => format!("hooks fournis par la source « {s} »"),
+            ErrorCode::AiKeyMissing => format!("aucune clé d'API pour {s}"),
+            ErrorCode::AiKeyRejected => format!("clé d'API refusée par {s}"),
+            ErrorCode::AiBusy => format!("{s} saturé ou limite de requêtes atteinte"),
+            ErrorCode::AiRefused => format!("le modèle a refusé de répondre ({s})"),
             ErrorCode::Locked => "dépôt verrouillé (fichier .lock)".into(),
             ErrorCode::AlreadyExists => "existe déjà".into(),
             ErrorCode::HookFailed => format!("le hook « {s} » a refusé l'opération"),

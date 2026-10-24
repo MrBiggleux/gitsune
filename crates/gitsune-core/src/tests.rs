@@ -3303,3 +3303,52 @@ fn renommage_d_un_remote_chemin_windows() {
         .iter()
         .any(|r| r.name == "origin" || r.name == "perso"));
 }
+
+#[test]
+fn contexte_ia_diff_indexe() {
+    let r = Repo::new();
+    // Dépôt vide : rien d'indexé, pas d'historique.
+    assert_eq!(
+        assist::staged_patch(r.p(), assist::DEFAULT_BUDGET)
+            .unwrap()
+            .files,
+        0
+    );
+    assert!(assist::recent_subjects(r.p(), 5).unwrap().is_empty());
+
+    r.commit("a.txt", "un\n", "feat: premier");
+    r.commit("a.txt", "un\ndeux\n", "fix: deuxième");
+    r.write("a.txt", "un\ndeux\ntrois\n");
+    r.write("Cargo.lock", "version = 3\n");
+    r.write("b.bin", "\0\u{1}binaire");
+    r.write("non-indexe.txt", "pas dans le commit\n");
+    index::stage(
+        r.p(),
+        &["a.txt".into(), "Cargo.lock".into(), "b.bin".into()],
+    )
+    .unwrap();
+
+    let patch = assist::staged_patch(r.p(), assist::DEFAULT_BUDGET).unwrap();
+    assert_eq!(patch.files, 3);
+    assert!(patch.text.contains("+trois"), "{}", patch.text);
+    // Verrou : statistiques seulement ; binaire signalé ; non indexé absent.
+    assert!(
+        patch.text.contains("--- Cargo.lock : +1 -0"),
+        "{}",
+        patch.text
+    );
+    assert!(!patch.text.contains("version = 3"));
+    assert!(patch.text.contains("--- b.bin : fichier binaire"));
+    assert!(!patch.text.contains("pas dans le commit"));
+    assert!(patch.truncated.is_empty());
+
+    // Budget dépassé : le fichier n'est plus que résumé, et signalé.
+    let small = assist::staged_patch(r.p(), 10).unwrap();
+    assert_eq!(small.truncated, ["a.txt"]);
+    assert!(small.text.contains("--- a.txt : +1 -0"));
+
+    assert_eq!(
+        assist::recent_subjects(r.p(), 5).unwrap(),
+        ["fix: deuxième", "feat: premier"]
+    );
+}

@@ -29,6 +29,7 @@ import type {
   ProjectSummary,
   MergeOutcome,
   ProgressEvent,
+  AiChunk,
   RebaseOutcome,
   RefInfo,
   RemoteInfo,
@@ -242,6 +243,10 @@ for (const repo of [
 let accounts: Account[] = initialAccounts();
 let sshKeys: SshKey[] = initialSshKeys();
 const progressListeners = new Set<(event: ProgressEvent) => void>();
+const aiListeners = new Set<(chunk: AiChunk) => void>();
+/** Démo : clé d'API « enregistrée » (rien n'est envoyé nulle part) et demandes annulées. */
+let demoAiKey = false;
+const aiCancelled = new Set<string>();
 const changeListeners = new Set<(path: string) => void>();
 
 const normalize = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
@@ -660,6 +665,23 @@ const summaryOf = (c: DemoCommit): CommitSummary => ({
 });
 
 /* ── Copie de travail ──────────────────────────────────────────────────────── */
+
+/** Démo : message de commit plausible d'après les fichiers indexés (sans modèle). */
+function demoCommitMessage(
+  files: string[],
+  convention: { types: string[]; scopes: string[] } | null,
+): string {
+  const docs = files.every((f) => /\.(md|txt)$/i.test(f));
+  const type = convention?.types.includes(docs ? 'docs' : 'feat') ? (docs ? 'docs' : 'feat') : null;
+  // Portée : le dossier du premier fichier, s'il fait partie des portées du dépôt.
+  const dir = files[0].split('/').slice(-2, -1)[0] ?? '';
+  const scopes = convention?.scopes ?? [];
+  const scope = type && dir && (!scopes.length || scopes.includes(dir)) ? `(${dir})` : '';
+  const what = files.length === 1 ? files[0].split('/').pop()! : `${files.length} fichiers`;
+  const summary = `${type ? `${type}${scope}: ` : ''}mettre à jour ${what}`;
+  const body = files.map((f) => `- ${f} : ajustements`).join('\n');
+  return files.length > 1 ? `${summary}\n\n${body}` : summary;
+}
 
 function unresolved(repo: DemoRepo) {
   return repo.op ? repo.op.files.filter((f) => !repo.op!.resolved.has(f.path)) : [];
@@ -2223,6 +2245,44 @@ export const demoBackend: Backend = {
   onProgress(listener) {
     progressListeners.add(listener);
     return () => void progressListeners.delete(listener);
+  },
+  async aiStatus() {
+    await sleep(80);
+    return { anthropicKey: demoAiKey };
+  },
+  async setAiKey(key) {
+    await write();
+    demoAiKey = !!key?.trim();
+  },
+  async aiCheck(key) {
+    await sleep(500);
+    const typed = key?.trim();
+    if (!typed && !demoAiKey) fail('aiKeyMissing', 'Claude');
+    // Démo : une clé saisie trop courte est refusée, comme le ferait le service.
+    if (typed && typed.length < 8) fail('aiKeyRejected', 'Claude');
+  },
+  async aiCommitMessage(request, opId) {
+    const repo = repoAt(request.path);
+    if (!demoAiKey) fail('aiKeyMissing', 'Claude');
+    const staged = repo.work.filter((f) => f.hunks.some((h) => h.staged)).map((f) => f.path);
+    if (!staged.length) fail('nothingToCommit');
+    const message = demoCommitMessage(staged, request.convention);
+    // Le texte arrive mot par mot, comme la réponse en flux du vrai service.
+    let text = '';
+    for (const word of message.match(/\S+\s*/g) ?? []) {
+      await sleep(45);
+      if (aiCancelled.delete(opId)) return { text, cancelled: true, truncated: [] };
+      text += word;
+      aiListeners.forEach((l) => l({ opId, text: word }));
+    }
+    return { text, cancelled: false, truncated: [] };
+  },
+  async aiCancel(opId) {
+    aiCancelled.add(opId);
+  },
+  onAiChunk(listener) {
+    aiListeners.add(listener);
+    return () => void aiListeners.delete(listener);
   },
   onRepoChanged(listener) {
     changeListeners.add(listener);

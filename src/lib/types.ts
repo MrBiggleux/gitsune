@@ -319,6 +319,34 @@ export interface ProgressEvent {
   bytes: number;
 }
 
+/** Aides IA : fournisseurs configurés (la clé elle-même ne quitte jamais le moteur). */
+export interface AiStatus {
+  anthropicKey: boolean;
+}
+
+/** Morceau de texte reçu pour une demande IA en cours (flux). */
+export interface AiChunk {
+  opId: string;
+  text: string;
+}
+
+/** Message de commit à rédiger : dépôt, modèle, langue à défaut d'historique, convention. */
+export interface AiCommitMessageRequest {
+  path: string;
+  model: string;
+  /** Langue de l'interface, en toutes lettres (« français »). */
+  language: string;
+  convention: { types: string[]; scopes: string[] } | null;
+  maxSummary: number;
+}
+
+/** Message proposé ; `truncated` : fichiers seulement résumés (diff trop long). */
+export interface AiCommitMessage {
+  text: string;
+  cancelled: boolean;
+  truncated: string[];
+}
+
 /** Fichier en conflit : les trois versions et le contenu actuel (avec marqueurs). */
 export interface ConflictFile {
   path: string;

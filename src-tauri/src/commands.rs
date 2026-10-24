@@ -42,6 +42,8 @@ pub struct AppState {
     pub rules_dir: std::path::PathBuf,
     /// Fichier des règles communes (`<config>/common.gitconfig`).
     pub common_rules: std::path::PathBuf,
+    /// Demandes IA en cours (annulables).
+    pub ai: crate::ai::AiJobs,
 }
 
 /// Fichiers des niveaux de règles : configuration globale de Git (cherchée à chaque appel :
@@ -1969,4 +1971,123 @@ pub async fn open_terminal(path: String, admin: bool, command: String) -> CmdRes
     tauri::async_runtime::spawn_blocking(move || crate::terminal::open(&path, admin, &command))
         .await
         .map_err(|e| err!(CommandFailed, "terminal").detail(e.to_string()))?
+}
+
+/* ── Aides IA ─────────────────────────────────────────────────────────────── */
+
+/// Événement des aides IA : morceau de texte reçu pour la demande `op_id`.
+pub const AI: &str = "gitsune://ai";
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AiChunk {
+    op_id: String,
+    text: String,
+}
+
+/// Fournisseurs configurés (sans jamais renvoyer la clé elle-même).
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiStatus {
+    pub anthropic_key: bool,
+}
+
+/// Clé d'API du trousseau (`None` : absente).
+async fn ai_key(state: &AppState) -> CmdResult<Option<String>> {
+    let secrets = state.accounts.secrets.clone();
+    blocking(move || secrets.get(crate::ai::ANTHROPIC_KEY)).await
+}
+
+#[tauri::command]
+pub async fn ai_status(state: State<'_, AppState>) -> CmdResult<AiStatus> {
+    Ok(AiStatus {
+        anthropic_key: ai_key(&state).await?.is_some_and(|k| !k.is_empty()),
+    })
+}
+
+/// Enregistre la clé d'API d'Anthropic dans le trousseau (vide ou `None` : la supprime).
+#[tauri::command]
+pub async fn set_ai_key(state: State<'_, AppState>, key: Option<String>) -> CmdResult<()> {
+    let secrets = state.accounts.secrets.clone();
+    let key = key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty());
+    blocking(move || match key {
+        Some(key) => secrets.set(crate::ai::ANTHROPIC_KEY, &key),
+        None => secrets.delete(crate::ai::ANTHROPIC_KEY),
+    })
+    .await
+}
+
+/// Vérifie la clé saisie (`key`) ou, à défaut, celle du trousseau.
+#[tauri::command]
+pub async fn ai_check(state: State<'_, AppState>, key: Option<String>) -> CmdResult<()> {
+    let key = match key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
+        Some(key) => key,
+        None => ai_key(&state)
+            .await?
+            .ok_or_else(|| err!(AiKeyMissing, "Claude"))?,
+    };
+    crate::ai::check_key(&state.http, &key).await
+}
+
+/// Message de commit proposé pour le diff indexé, et les fichiers résumés faute de place.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiCommitMessage {
+    #[serde(flatten)]
+    pub text: crate::ai::AiText,
+    pub truncated: Vec<String>,
+}
+
+/// Rédige un message de commit pour les changements indexés ; le texte arrive en flux
+/// (`gitsune://ai`), la demande s'annule par `ai_cancel`.
+#[tauri::command]
+pub async fn ai_commit_message(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::CommitMessageRequest,
+    op_id: String,
+) -> CmdResult<AiCommitMessage> {
+    let key = ai_key(&state)
+        .await?
+        .filter(|k| !k.is_empty())
+        .ok_or_else(|| err!(AiKeyMissing, "Claude"))?;
+    let path = request.path.clone();
+    let (patch, recent) = blocking(move || {
+        let patch =
+            gitsune_core::assist::staged_patch(&path, gitsune_core::assist::DEFAULT_BUDGET)?;
+        let recent = gitsune_core::assist::recent_subjects(&path, 10)?;
+        Ok((patch, recent))
+    })
+    .await?;
+    if patch.files == 0 {
+        return Err(err!(NothingToCommit));
+    }
+    let prompt = crate::ai::commit_message_prompt(&request, &recent, &patch);
+    let http = state.http.clone();
+    let job = op_id.clone();
+    let text = state
+        .ai
+        .run(&job, |cancel| async move {
+            crate::ai::complete(&http, &key, &request.model, &prompt, &cancel, |text| {
+                let _ = app.emit(
+                    AI,
+                    AiChunk {
+                        op_id: op_id.clone(),
+                        text: text.to_string(),
+                    },
+                );
+            })
+            .await
+        })
+        .await?;
+    Ok(AiCommitMessage {
+        text,
+        truncated: patch.truncated,
+    })
+}
+
+/// Interrompt une demande IA en cours (le texte déjà reçu est gardé).
+#[tauri::command]
+pub fn ai_cancel(state: State<'_, AppState>, op_id: String) {
+    state.ai.cancel(&op_id);
 }

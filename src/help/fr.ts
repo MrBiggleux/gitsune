@@ -107,7 +107,7 @@ export const fr: HelpContent = {
       title: 'Modifications et commits',
       summary: 'Stager des fichiers ou des blocs, écrire le message, commiter et pusher.',
       keywords:
-        'stage unstage hunk bloc abandonner discard commit amend message résumé convention conventional commits correcteur orthographe modèle signature push',
+        'stage unstage hunk bloc abandonner discard commit amend message résumé convention conventional commits ia claude intelligence artificielle correcteur orthographe modèle signature push',
       blocks: [
         {
           type: 'p',
@@ -126,6 +126,7 @@ export const fr: HelpContent = {
           items: [
             '**Abandonner** une modification (fichier ou bloc) demande confirmation : elle est perdue.',
             '**Conventional Commits** : si le dépôt suit la convention (voir [paramètres du dépôt](#repoSettings)), le résumé est vérifié et Tab complète le type proposé.',
+            '**Message rédigé par l’IA** : le bouton ✦ du résumé fait rédiger le message par Claude d’après le diff indexé et le style des derniers commits (convention du dépôt comprise). Le texte arrive au fil de l’eau ; un second clic l’arrête. À configurer dans Réglages › IA (modèle, clé d’API).',
             '**Correcteur orthographique** : mots soulignés, clic droit pour les suggestions ou l’ajout au dictionnaire. Langues dans Réglages › Orthographe (ou par dépôt).',
             '**Signature** des commits (OpenPGP, SSH, X.509) : à activer dans les paramètres du dépôt, section Signature.',
             '**Stash** : mettez de côté les modifications (bouton Stash de la barre d’outils) et reprenez-les plus tard (Pop, ou double-clic dans la barre latérale).',
@@ -427,7 +428,7 @@ export const fr: HelpContent = {
       title: 'Réglages de l’application',
       summary: 'Thèmes, langue, densité, orthographe, notifications.',
       keywords:
-        'réglages thème sombre clair accent densité police langue orthographe notifications journal gravatar avatars animations règles communes espace de travail',
+        'réglages thème sombre clair accent densité police langue orthographe ia claude clé api notifications journal gravatar avatars animations règles communes espace de travail',
       blocks: [
         {
           type: 'p',
@@ -439,6 +440,7 @@ export const fr: HelpContent = {
             '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), couleur d’accent (celle de l’icône dans les thèmes Gitsune, celle du thème ailleurs), densité, police du code, icônes de fichiers, animations.',
             '**Étiquettes** : créez, renommez et colorez les étiquettes qui classent vos dépôts (accueil, ouverture rapide, onglets).',
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
+            '**IA** : aides de Claude (Anthropic) : modèle (Haiku par défaut, Sonnet, Opus) et clé d’API, rangée dans le trousseau du système. Désactivées par défaut ; rien n’est envoyé sans votre demande.',
             '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail.',
             '**Règles communes** : branches protégées et masquées, convention des messages… pour tous les dépôts ou ceux d’un espace de travail ([Paramètres du dépôt](#repoSettings)).',
             '**Liens et tickets** : références cliquables vers Jira, Linear… ([Pull requests et issues](#pullRequests)).',

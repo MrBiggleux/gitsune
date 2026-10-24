@@ -4,7 +4,7 @@ import { homeDir, join } from '@tauri-apps/api/path';
 import { open } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl } from '@tauri-apps/plugin-opener';
 import type { EngineError } from '../../i18n/errors';
-import { DEFAULT_DIFF_OPTIONS, type LogLevel, type ProgressEvent } from '../types';
+import { DEFAULT_DIFF_OPTIONS, type AiChunk, type LogLevel, type ProgressEvent } from '../types';
 import type { Backend } from './index';
 
 /**
@@ -246,6 +246,15 @@ export const tauriBackend: Backend = {
   submoduleSync: (path) => call<void>('submodule_sync')({ path }),
   onProgress(listener) {
     const unlisten = listen<ProgressEvent>('gitsune://progress', (e) => listener(e.payload));
+    return () => void unlisten.then((f) => f());
+  },
+  aiStatus: () => call<never>('ai_status')(),
+  setAiKey: (key) => call<void>('set_ai_key')({ key }),
+  aiCheck: (key) => call<void>('ai_check')({ key }),
+  aiCommitMessage: (request, opId) => call<never>('ai_commit_message')({ request, opId }),
+  aiCancel: (opId) => call<void>('ai_cancel')({ opId }),
+  onAiChunk(listener) {
+    const unlisten = listen<AiChunk>('gitsune://ai', (e) => listener(e.payload));
     return () => void unlisten.then((f) => f());
   },
   onRepoChanged(listener) {

@@ -3649,3 +3649,19 @@
   font: 11.5px var(--font-code);
   white-space: pre-wrap;
 }
+
+/* Réglages › IA */
+.ai-select {
+  flex: none;
+  width: 240px;
+}
+.ai-settings .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ai-key-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}

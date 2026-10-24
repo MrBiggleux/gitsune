@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { systemLanguage, type Language } from '../i18n/languages';
+import { DEFAULT_CLAUDE_MODEL, type AiProvider } from '../lib/assist';
 import type { IssueTracker } from '../lib/links';
 import type { TagSort } from '../lib/refSort';
 import type { SidebarSection } from '../lib/sidebarSections';
@@ -86,6 +87,9 @@ export interface SettingsState {
    * Désactivé par défaut : les compter oblige à lire les deux versions de chaque fichier.
    */
   lineCounts: boolean;
+  /** Aides IA (message de commit…) : fournisseur, désactivées par défaut, et modèle. */
+  aiProvider: AiProvider;
+  aiModel: string;
   /** Vérification orthographique des messages de commit (dictionnaires embarqués). */
   spellCheck: boolean;
   /** Langues vérifiées : un mot est correct s'il l'est dans l'une d'elles. */
@@ -128,6 +132,8 @@ export const useSettings = create<SettingsState>()(
       fileIcons: true,
       graphIssues: true,
       lineCounts: false,
+      aiProvider: 'off',
+      aiModel: DEFAULT_CLAUDE_MODEL,
       spellCheck: true,
       spellLanguages: defaultSpellLanguages(systemLanguage()),
       spellWords: [],

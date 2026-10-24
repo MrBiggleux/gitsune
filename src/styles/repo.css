@@ -1169,12 +1169,12 @@
   position: relative;
 }
 .commit-summary-field .input {
-  padding-right: 40px;
+  padding-right: 66px;
   font-weight: 550;
 }
 .commit-count {
   position: absolute;
-  right: 10px;
+  right: 36px;
   top: 50%;
   transform: translateY(-50%);
   font-size: 11px;
@@ -1182,6 +1182,27 @@
 }
 .commit-count.over {
   color: var(--warn);
+}
+/* Rédaction par l'IA : dans le champ, à droite ; pulsation pendant la rédaction. */
+.commit-ai {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--accent);
+}
+.commit-ai.running {
+  animation: commit-ai-pulse 1.2s ease-in-out infinite;
+}
+@keyframes commit-ai-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .commit-ai.running {
+    animation: none;
+  }
 }
 .commit-actions {
   display: flex;

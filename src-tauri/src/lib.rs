@@ -3,6 +3,7 @@
 //! trousseau, les hébergeurs (API) et la surveillance des dépôts.
 
 mod accounts;
+mod ai;
 mod applog;
 mod commands;
 mod credentials;
@@ -92,6 +93,7 @@ pub fn run() {
                 watchers: Watchers::default(),
                 rules_dir: config.join("workspaces"),
                 common_rules: config.join("common.gitconfig"),
+                ai: ai::AiJobs::default(),
             });
             Ok(())
         })
@@ -241,6 +243,11 @@ pub fn run() {
             commands::ssh_keys,
             commands::generate_ssh_key,
             commands::upload_ssh_key,
+            commands::ai_status,
+            commands::set_ai_key,
+            commands::ai_check,
+            commands::ai_commit_message,
+            commands::ai_cancel,
             commands::summaries,
             commands::activity,
             commands::repo_stats,

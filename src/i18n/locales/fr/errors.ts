@@ -115,6 +115,10 @@ export const errors = {
     'core.hooksPath pointe déjà vers « {subject} » : retirez ce réglage (Paramètres du dépôt › Hooks) ou déployez les hooks en mode partagé.',
   sourceHooks:
     'Ces hooks viennent de la source partagée « {subject} » : modifiez-les dans la source.',
+  aiKeyMissing: 'Aucune clé d’API pour {subject} : ajoutez-la dans Réglages › IA.',
+  aiKeyRejected: 'Clé d’API refusée par {subject} : vérifiez-la dans Réglages › IA.',
+  aiBusy: '{subject} est saturé ou la limite de requêtes est atteinte : réessayez dans un instant.',
+  aiRefused: 'Le modèle a refusé de répondre ({subject}).',
   locked: 'Le dépôt est verrouillé par un autre programme (fichier .lock).',
   alreadyExists: 'Existe déjà.',
   notFound: 'Introuvable.',

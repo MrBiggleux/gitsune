@@ -101,6 +101,11 @@ export const errors: Messages['errors'] = {
   hooksPathInUse:
     'core.hooksPath već pokazuje na „{subject}”: uklonite to podešavanje (Podešavanja repozitorijuma › Hookovi) ili postavite hookove u deljenom režimu.',
   sourceHooks: 'Ovi hookovi dolaze iz deljenog izvora „{subject}”: izmenite ih u izvoru.',
+  aiKeyMissing: 'Nema API ključa za {subject}: dodajte ga u Podešavanja › AI.',
+  aiKeyRejected: '{subject} je odbio API ključ: proverite ga u Podešavanja › AI.',
+  aiBusy:
+    '{subject} je preopterećen ili je dostignuto ograničenje zahteva: pokušajte ponovo za trenutak.',
+  aiRefused: 'Model je odbio da odgovori ({subject}).',
   locked: 'Repozitorijum je zaključao drugi program (.lock fajl).',
   alreadyExists: 'Već postoji.',
   notFound: 'Nije pronađeno.',

@@ -42,6 +42,7 @@ import {
 import type { SpellLanguage } from '../../lib/spell/languages';
 import { useRepoSettings } from '../../store/repoSettings';
 import { ConventionBar } from './CommitConvention';
+import { CommitAiButton } from './CommitAiButton';
 
 /** Brouillons de message de commit, par dépôt (gardés en changeant d'onglet). */
 const drafts = new Map<string, { summary: string; body: string }>();
@@ -472,6 +473,17 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
           >
             {summary.length}
           </span>
+          <CommitAiButton
+            path={path}
+            staged={status.staged.length}
+            hasText={!!(summary.trim() || body.trim()) && !untouched}
+            rules={rules}
+            maxSummary={maxSummary}
+            onMessage={(nextSummary, nextBody) => {
+              setSummary(nextSummary);
+              setBody(nextBody);
+            }}
+          />
         </div>
         {rules && (
           <ConventionBar
