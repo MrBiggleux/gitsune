@@ -10,7 +10,7 @@ import {
   KanbanSquare,
   Plus,
   Download,
-  FolderCog,
+  SlidersHorizontal,
   FolderGit2,
   FolderOpen,
   FolderPlus,
@@ -41,6 +41,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeKind } from '../hooks/useTheme';
 import { LANGUAGES, languageInfo, useT, type MessageKey } from '../i18n';
 import { git } from '../lib/actions';
+import { ProviderMark } from './dialogs/common';
+import { hostedRemotes, openOnHost, openOnHostLabel } from './repo/openOnHost';
 import { issueFeatures, supportsIssues } from '../lib/issues';
 import { openRepo, openRepoFolder, openTerminal } from '../lib/open';
 import { isWindows } from '../lib/platform';
@@ -291,6 +293,14 @@ function useCommands(close: () => void): Command[] {
         icon: <RefreshCw size={15} />,
         run: act(() => void git.fetch(p)),
       });
+      hostedRemotes(repo.info).forEach((remote, _, all) =>
+        add({
+          id: `open-on-host-${remote.name}`,
+          label: openOnHostLabel(remote, all.length > 1, t),
+          icon: <ProviderMark provider={remote.hosted.provider} size={15} title={null} />,
+          run: act(() => openOnHost(remote)),
+        }),
+      );
       add({
         id: 'pull',
         label: label('dialogs.palette.pull'),
@@ -341,7 +351,7 @@ function useCommands(close: () => void): Command[] {
       add({
         id: 'repo-settings',
         label: label('identity.repoSettingsEllipsis'),
-        icon: <FolderCog size={15} />,
+        icon: <SlidersHorizontal size={15} />,
         run: act(() => ui.open({ kind: 'repo-settings', path: p })),
       });
       add({

@@ -4,7 +4,7 @@ import {
   Bot,
   EyeOff,
   FileSliders,
-  FolderCog,
+  SlidersHorizontal,
   GitBranch,
   GitGraph,
   HardDriveDownload,
@@ -102,7 +102,7 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
       open={open}
       onClose={() => leave(onClose)}
       title={`${t('identity.repoSettings')} · ${repoName(dialog.path)}`}
-      icon={<FolderCog size={18} />}
+      icon={<SlidersHorizontal size={18} />}
       width={900}
       className="settings-dialog"
       resizable="repo-settings"

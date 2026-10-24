@@ -209,7 +209,7 @@ export const fr: HelpContent = {
             '**Stratégie de pull** : merge, rebase ou avance rapide seulement. Globale dans Réglages › Git, ou propre au dépôt (menu du bouton Pull, ou [paramètres du dépôt](#repoSettings)).',
             '**Push forcé** : vérifie d’abord que la branche distante n’a pas bougé depuis votre dernier fetch, pour ne pas écraser le travail d’un autre.',
             '**Fetch automatique** : toutes les N minutes, aussi pour les onglets en arrière-plan (leurs badges restent à jour) et quand la fenêtre est réduite. Réglages › Git, ou par dépôt. **Fetch de tous les onglets** : clic droit sur la barre d’onglets ou palette de commandes ({key:palette}) ; « Fetch des onglets du groupe » dans le menu d’un groupe.',
-            '**Remotes** : ajoutez-en depuis la barre latérale ; leur compte se choisit dans les paramètres du dépôt, section « Remotes et comptes ».',
+            '**Remotes** : ajoutez-en depuis la barre latérale ; leur compte se choisit dans les paramètres du dépôt, section « Remotes et comptes ». **Ouvrir sur GitHub** (Azure DevOps, GitLab…) : bouton à droite de la barre d’outils (clic droit pour les autres remotes), menu d’un onglet ou palette de commandes.',
           ],
         },
         {

@@ -41,6 +41,7 @@ import { useUi } from '../store/ui';
 import { openMenu, type MenuItem } from './Menu';
 import { NotificationCenter } from './NotificationCenter';
 import { labelMenuItems } from './RepoLabels';
+import { openOnHostItems } from './repo/openOnHost';
 import { formatShortcut, shortcutText } from '../lib/shortcuts';
 import { useHelp } from '../store/help';
 
@@ -711,6 +712,11 @@ const fetchAllItem = (): MenuItem => ({
 function tabMenu(tab: RepoTab): MenuItem[] {
   const s = useTabs.getState();
   const others = s.groups.filter((g) => g.id !== tab.groupId);
+  // Page du dépôt chez son hébergeur (infos de l'onglet, suivies même en arrière-plan).
+  const hosted = openOnHostItems(
+    useRepos.getState().repos[tab.path]?.info ?? useTabStatus.getState().infos[tab.path],
+    t,
+  );
   return [
     {
       label: t('app.tabs.close'),
@@ -720,8 +726,9 @@ function tabMenu(tab: RepoTab): MenuItem[] {
     },
     { label: t('app.tabs.closeOthers'), onClick: () => s.closeOthers(tab.id) },
     '-',
+    ...hosted,
     s.tabs.length > 1 && fetchAllItem(),
-    s.tabs.length > 1 && '-',
+    (hosted.length > 0 || s.tabs.length > 1) && '-',
     {
       label: t('app.tabs.rename'),
       icon: <Pencil size={15} />,

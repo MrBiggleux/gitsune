@@ -6,9 +6,9 @@ import {
   ChartColumnBig,
   ChevronDown,
   CircleDot,
-  FolderCog,
   FolderOpen,
   ShieldAlert,
+  SlidersHorizontal,
   SquareTerminal,
   GitBranchPlus,
   GitPullRequest,
@@ -33,6 +33,8 @@ import { isWindows } from '../../lib/platform';
 import { supportsIssues } from '../../lib/issues';
 import { formatShortcut } from '../../lib/shortcuts';
 import type { PullStrategy } from '../../lib/types';
+import { ProviderMark } from '../dialogs/common';
+import { hostedRemotes, openOnHost, openOnHostItems, openOnHostLabel } from './openOnHost';
 
 /** Infobulle du bouton Pull selon la stratégie qui s'applique. */
 const PULL_LABELS = {
@@ -72,6 +74,8 @@ export function Toolbar({
   const issuesSupported = info.remotes.some((r) => supportsIssues(r.hosted?.provider));
   const stashCount = repo.stashes.length;
   const view = repo.view.kind;
+  // Page du dépôt chez son hébergeur : origin d'abord ; les autres au clic droit.
+  const hosted = hostedRemotes(info);
 
   return (
     <div className="toolbar">
@@ -313,14 +317,19 @@ export function Toolbar({
       </div>
 
       <div className="toolbar-end">
-        <button
-          type="button"
-          className="icon-btn"
-          title={t('identity.repoSettings')}
-          onClick={() => open({ kind: 'repo-settings', path })}
-        >
-          <FolderCog size={17} />
-        </button>
+        {hosted.length > 0 && (
+          <button
+            type="button"
+            className="icon-btn"
+            title={`${openOnHostLabel(hosted[0], false, t)}${hosted.length > 1 ? `\n${t('repo.toolbar.openOnHostOthers')}` : ''}`}
+            onClick={() => openOnHost(hosted[0])}
+            onContextMenu={
+              hosted.length > 1 ? (e) => openMenu(e, openOnHostItems(info, t)) : undefined
+            }
+          >
+            <ProviderMark provider={hosted[0].hosted.provider} size={17} title={null} />
+          </button>
+        )}
         <button
           type="button"
           className="icon-btn"
@@ -353,6 +362,14 @@ export function Toolbar({
           }
         >
           <SquareTerminal size={17} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          title={t('identity.repoSettings')}
+          onClick={() => open({ kind: 'repo-settings', path })}
+        >
+          <SlidersHorizontal size={17} />
         </button>
         {trailing}
       </div>
