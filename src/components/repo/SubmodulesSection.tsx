@@ -21,6 +21,7 @@ import { useSubmodules } from '../../store/submodules';
 import { attempt, notify, withProgress } from '../../store/toasts';
 import { confirm, useUi } from '../../store/ui';
 import { openMenu } from '../Menu';
+import { sectionMenu } from './sidebarMenu';
 
 /** Infobulle de chaque état (clés `submodules.status.*`). */
 const STATUS_KEY: Record<SubmoduleStatus, MessageKey> = {
@@ -71,7 +72,11 @@ export function SubmodulesSection({ path }: { path: string }) {
 
   return (
     <div className="side-section">
-      <div className="side-header" onClick={toggle}>
+      <div
+        className="side-header"
+        onClick={toggle}
+        onContextMenu={(e) => openMenu(e, sectionMenu('submodules', t))}
+      >
         <ChevronRight size={13} className={`chevron${open ? ' open' : ''}`} />
         <Boxes size={14} />
         <span className="side-title">{t('submodules.title')}</span>

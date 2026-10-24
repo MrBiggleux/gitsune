@@ -323,6 +323,10 @@ export const dialogs = {
     graphIssues: 'Colonne « Issues » du graphe',
     graphIssuesDesc:
       'Les issues citées dans les messages de commit (#12, Fixes #34, AB#56…), avec leur titre et leur état.',
+    sidebar: 'Barre latérale',
+    sidebarDesc:
+      'Sections affichées dans la barre latérale d’un dépôt. Une section masquée n’est plus dessinée, ce qui allège les gros dépôts ; un clic droit sur le titre d’une section permet aussi de la masquer.',
+    sidebarCounted: 'Leur nombre reste affiché dans la barre d’outils.',
     fileIcons: 'Icônes des fichiers',
     fileIconsDesc:
       'Une icône colorée selon le type de fichier dans les listes et l’arborescence des changements.',

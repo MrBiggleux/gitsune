@@ -10,6 +10,7 @@ import {
   closeBrackets,
   closeBracketsKeymap,
   completeAnyWord,
+  startCompletion,
   type CompletionSource,
 } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
@@ -29,7 +30,7 @@ import { python } from '@codemirror/legacy-modes/mode/python';
 import { ruby } from '@codemirror/legacy-modes/mode/ruby';
 import { shell } from '@codemirror/legacy-modes/mode/shell';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
-import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, Prec, type Extension } from '@codemirror/state';
 import {
   EditorView,
   highlightActiveLine,
@@ -43,6 +44,7 @@ import {
 import { tags } from '@lezer/highlight';
 import { useEffect, useRef } from 'react';
 import type { ScriptLanguage } from '../lib/hooks';
+import { isCompletionKey } from '../lib/shortcuts';
 
 const PARSERS: Record<ScriptLanguage, StreamParser<unknown>> = {
   shell: shell as StreamParser<unknown>,
@@ -208,6 +210,18 @@ export function CodeEditor({
             autocompletion({ override: [completions ?? completeAnyWord], icons: true }),
           ),
           c.readOnly.of(EditorState.readOnly.of(readOnly)),
+          // Propositions (Ctrl+Espace, ⌥I sur macOS) reconnues à la touche physique, avant
+          // les raccourcis de CodeMirror : ⌥I est une touche morte sur un clavier Mac.
+          Prec.highest(
+            EditorView.domEventHandlers({
+              keydown: (event, editor) => {
+                if (!isCompletionKey(event)) return false;
+                event.preventDefault();
+                startCompletion(editor);
+                return true;
+              },
+            }),
+          ),
           EditorView.contentAttributes.of({ 'aria-label': ariaLabel ?? '', spellcheck: 'false' }),
           keymap.of([
             {

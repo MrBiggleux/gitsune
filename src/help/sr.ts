@@ -146,7 +146,7 @@ export const sr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Bočna traka ({key:sidebar}) prikazuje lokalne grane, remote-ove, pull requestove, tagove i stash-eve. **Dvoklik** na granu za checkout; **desni klik** za sve radnje.',
+          text: 'Bočna traka ({key:sidebar}) prikazuje lokalne grane, remote-ove, pull requestove, issues, podmodule, tagove i stash-eve. **Dvoklik** na granu za checkout; **desni klik** za sve radnje. **Desni klik na naslov sekcije** je sakriva (ili ponovo prikazuje neku); prikazane sekcije su i u [Podešavanja › Izgled](#settings).',
         },
         {
           type: 'list',

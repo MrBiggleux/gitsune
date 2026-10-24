@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { systemLanguage, type Language } from '../i18n/languages';
 import type { IssueTracker } from '../lib/links';
 import type { TagSort } from '../lib/refSort';
+import type { SidebarSection } from '../lib/sidebarSections';
 import { defaultSpellLanguages, type SpellLanguage } from '../lib/spell/languages';
 import { DEFAULT_THEMES } from '../lib/themes';
 
@@ -70,6 +71,8 @@ export interface SettingsState {
   issueTrackers: IssueTracker[];
   /** Tri des tags dans la barre latérale. */
   tagSort: TagSort;
+  /** Sections masquées de la barre latérale (ni dessinées, ni lues). */
+  sidebarHidden: SidebarSection[];
   /** Fichiers modifiés : liste à plat ou arborescence. */
   fileView: 'list' | 'tree';
   /** Icônes colorées selon le type de fichier dans les listes de fichiers. */
@@ -126,6 +129,7 @@ export const useSettings = create<SettingsState>()(
       spellLanguages: defaultSpellLanguages(systemLanguage()),
       spellWords: [],
       tagSort: 'version',
+      sidebarHidden: [],
       autoIssueLinks: true,
       issueTrackers: [],
       gravatar: false,

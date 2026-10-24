@@ -113,6 +113,8 @@ export const repo: Messages['repo'] = {
     pullRequests: 'Pull requests',
     tags: 'Tags',
     stashes: 'Stashes',
+    hideSection: 'Hide “{name}”',
+    shownSections: 'Shown sections',
     doubleClickCheckout: 'Double-click: checkout',
     doubleClickApply: 'Double-click: apply',
     toPush: { one: '{count} commit to push', other: '{count} commits to push' },

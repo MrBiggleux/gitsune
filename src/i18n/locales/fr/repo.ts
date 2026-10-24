@@ -112,6 +112,8 @@ export const repo = {
     pullRequests: 'Pull requests',
     tags: 'Tags',
     stashes: 'Stashes',
+    hideSection: 'Masquer « {name} »',
+    shownSections: 'Sections affichées',
     doubleClickCheckout: 'Double-clic : checkout',
     doubleClickApply: 'Double-clic : apply',
     toPush: { one: '{count} commit à pusher', other: '{count} commits à pusher' },

@@ -323,6 +323,10 @@ export const dialogs: Messages['dialogs'] = {
     graphIssues: 'Kolona „Issues” u grafu',
     graphIssuesDesc:
       'Issues pomenuti u porukama commit-ova (#12, Fixes #34, AB#56…), sa naslovom i stanjem.',
+    sidebar: 'Bočna traka',
+    sidebarDesc:
+      'Sekcije prikazane u bočnoj traci repozitorijuma. Sakrivena sekcija se uopšte ne iscrtava, što rasterećuje velike repozitorijume; desni klik na naslov sekcije je takođe sakriva.',
+    sidebarCounted: 'Njihov broj ostaje prikazan na traci sa alatkama.',
     fileIcons: 'Ikone fajlova',
     fileIconsDesc: 'Obojena ikona prema tipu fajla u listama i stablu izmena.',
     sync: 'Sinhronizacija',

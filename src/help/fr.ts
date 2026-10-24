@@ -145,7 +145,7 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'La barre latérale ({key:sidebar}) liste branches locales, remotes, pull requests, tags et stashes. **Double-clic** sur une branche pour son checkout ; **clic droit** pour toutes les actions.',
+          text: 'La barre latérale ({key:sidebar}) liste branches locales, remotes, pull requests, issues, sous-modules, tags et stashes. **Double-clic** sur une branche pour son checkout ; **clic droit** pour toutes les actions. Un **clic droit sur le titre d’une section** la masque (ou en remontre une) ; la liste des sections affichées est aussi dans [Réglages › Apparence](#settings).',
         },
         {
           type: 'list',

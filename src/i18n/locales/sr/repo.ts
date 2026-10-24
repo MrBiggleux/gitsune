@@ -114,6 +114,8 @@ export const repo: Messages['repo'] = {
     pullRequests: 'Pull requestovi',
     tags: 'Tagovi',
     stashes: 'Stash-ovi',
+    hideSection: 'Sakrij „{name}”',
+    shownSections: 'Prikazane sekcije',
     doubleClickCheckout: 'Dvoklik: checkout',
     doubleClickApply: 'Dvoklik: apply',
     toPush: {
