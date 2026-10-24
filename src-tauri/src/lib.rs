@@ -19,6 +19,7 @@ use std::sync::Arc;
 use gitsune_core::sources::{SourcesDirs, SourcesStore};
 use gitsune_core::GitRuntime;
 use tauri::Manager;
+use tauri_plugin_window_state::StateFlags;
 
 use accounts::AccountStore;
 use commands::AppState;
@@ -36,13 +37,22 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_deep_link::init())
         // Fenêtre telle qu'on l'a laissée : taille, position, agrandie ou plein écran
-        // (enregistrées à la fermeture, rétablies à la création de la fenêtre).
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // (enregistrées à la fermeture, rétablies à la création de la fenêtre). Elle est
+        // créée cachée (tauri.conf.json) et montrée dans `setup`, une fois replacée : sinon
+        // elle apparaît d'abord à sa taille par défaut puis saute. La visibilité n'est pas
+        // mémorisée : un état « cachée » enregistré ne doit jamais la laisser invisible.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
+                .build(),
+        )
         .plugin(applog::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             log::info!("Gitsune {} démarré", app.package_info().version);
+            // Fenêtres créées (et replacées par window-state) avant `setup` : on la montre.
+            links::show_main(app.handle());
             // Liens de clonage : celui du lancement, puis ceux reçus ensuite.
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
