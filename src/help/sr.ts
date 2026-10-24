@@ -61,7 +61,7 @@ export const sr: HelpContent = {
             '**Brzo otvaranje** poznatog repozitorijuma: {key:quickOpen}; sledeća kartica: {key:next}; n-ta kartica: {key:goto}; zatvaranje: {key:close}.',
             '**Desni klik** na karticu: preimenujte je, stavite u **grupu** (ime, boja, skupljanje), dodelite joj **oznaku** (Lično, Posao…).',
             'Promena redosleda: prevlačenjem, ili {key:moveTab}.',
-            'Značke kartice pokazuju commitove za pull ili push, izmenjene fajlove i konflikte, čak i u pozadini. Ime grane može da se sakrije da bi traka bila lakša (desni klik na traku kartica, ili Podešavanja › Izgled): ostaje u opisu.',
+            'Značke kartice pokazuju commitove za pull ili push, izmenjene fajlove i konflikte, čak i u pozadini. **Desni klik na karticu**: fetch, pull i push njenog repozitorijuma (i kad nije prikazan), otvaranje na GitHub-u, folder ili terminal. Ime grane može da se sakrije da bi traka bila lakša (desni klik na traku kartica, ili Podešavanja › Izgled): ostaje u opisu.',
           ],
         },
         {

@@ -87,6 +87,9 @@ async function refresh(path: string, force = false) {
   lastRead.set(path, { at: Date.now(), took: Date.now() - start });
 }
 
+/** Relit tout de suite l'état d'un onglet (après une opération : pull, push…). */
+export const refreshTab = (path: string) => refresh(path, true);
+
 /**
  * Fetch silencieux d'un dépôt d'arrière-plan, au rythme du fetch automatique : celui du
  * dépôt (paramètres : intervalle propre ou désactivé), sinon le réglage global.
