@@ -28,6 +28,9 @@ export const app = {
     newGroup: 'Nouveau groupe avec cet onglet',
     addToGroup: 'Ajouter au groupe « {name} »',
     removeFromGroup: 'Retirer du groupe',
+    fetchAll: 'Fetch de tous les onglets',
+    branchTitle: 'Branche : {name}',
+    showBranches: 'Afficher les branches dans les onglets',
     closeAll: 'Fermer tous les onglets',
     collapseGroups: 'Replier tous les groupes',
     expandGroups: 'Déplier tous les groupes',
@@ -41,6 +44,7 @@ export const app = {
     collapseGroup: 'Replier le groupe',
     namePlaceholder: 'Nom du groupe',
     color: 'Couleur',
+    fetch: 'Fetch des onglets du groupe',
     ungroup: 'Dissocier les onglets',
     close: 'Fermer le groupe',
     colors: {

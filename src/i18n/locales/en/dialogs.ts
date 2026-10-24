@@ -310,6 +310,9 @@ export const dialogs: Messages['dialogs'] = {
     codeFontSystem: 'System (monospace)',
     codeSize: 'Code size',
     codeSizeValue: '{size} px',
+    tabBranches: 'Branch in tabs',
+    tabBranchesDesc:
+      'Current branch name next to the repository name. When hidden, it stays in the tab tooltip: a lighter bar on small screens.',
     animations: 'Animations',
     animationsDesc: 'Interface transitions (also off when the system reduces motion).',
     relativeDates: 'Relative dates',
@@ -320,6 +323,10 @@ export const dialogs: Messages['dialogs'] = {
     graphIssues: 'Graph “Issues” column',
     graphIssuesDesc:
       'Issues mentioned in commit messages (#12, Fixes #34, AB#56…), with their title and state.',
+    sidebar: 'Sidebar',
+    sidebarDesc:
+      'Sections shown in a repository’s sidebar. A hidden section is not drawn at all, which lightens large repositories; right-clicking a section title also hides it.',
+    sidebarCounted: 'Their count stays visible in the toolbar.',
     fileIcons: 'File icons',
     fileIconsDesc: 'A colored icon matching the file type in change lists and trees.',
     sync: 'Sync',
@@ -470,6 +477,7 @@ export const dialogs: Messages['dialogs'] = {
       workspaces: 'Workspaces',
       accounts: 'Accounts',
     },
+    fetchTabs: 'Fetch all tabs',
     fetch: 'Fetch',
     pull: 'Pull',
     push: 'Push',

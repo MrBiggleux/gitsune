@@ -60,7 +60,7 @@ export const en: HelpContent = {
             '**Quick open** a known repository: {key:quickOpen}; next tab: {key:next}; n-th tab: {key:goto}; close: {key:close}.',
             '**Right-click** a tab: rename it, put it in a **group** (name, color, collapse), give it a **label** (Personal, Work…).',
             'Reorder: drag and drop, or {key:moveTab}.',
-            'Tab badges show commits to pull or push, changed files and conflicts, even in the background.',
+            'Tab badges show commits to pull or push, changed files and conflicts, even in the background. The branch name can be hidden to lighten the bar (right-click the tab bar, or Settings › Appearance): it stays in the tooltip.',
           ],
         },
         {
@@ -145,7 +145,7 @@ export const en: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'The sidebar ({key:sidebar}) lists local branches, remotes, pull requests, tags and stashes. **Double-click** a branch to check it out; **right-click** for every action.',
+          text: 'The sidebar ({key:sidebar}) lists local branches, remotes, pull requests, issues, submodules, tags and stashes. **Double-click** a branch to check it out; **right-click** for every action. **Right-click a section title** to hide it (or show one again); the shown sections are also listed in [Settings › Appearance](#settings).',
         },
         {
           type: 'list',
@@ -207,7 +207,7 @@ export const en: HelpContent = {
             '**Fetch** gets the news from every remote (pruning deleted branches); **Pull** brings them into the current branch; **Push** sends your commits.',
             '**Pull strategy**: merge, rebase or fast-forward only. Global in Settings › Git, or per repository (Pull button menu, or [repository settings](#repoSettings)).',
             '**Force push**: first checks that the remote branch has not moved since your last fetch, so you do not overwrite someone else’s work.',
-            '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date). Settings › Git, or per repository.',
+            '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date) and while the window is minimized. Settings › Git, or per repository. **Fetch all tabs**: right-click the tab bar or use the command palette ({key:palette}); “Fetch the group’s tabs” in a group’s menu.',
             '**Remotes**: add them from the sidebar; their account is chosen in the repository settings, “Remotes and accounts” section.',
           ],
         },

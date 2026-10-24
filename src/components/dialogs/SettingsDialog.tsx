@@ -33,9 +33,11 @@ import { useT, type MessageKey } from '../../i18n';
 import { openLogsFolder } from '../../lib/appLog';
 import { backend } from '../../lib/backend';
 import { useWorkspaces } from '../../store/workspaces';
+import { SIDEBAR_SECTION_LABELS, SIDEBAR_SECTIONS } from '../../lib/sidebarSections';
 import { themeName } from '../../lib/themeName';
 import { THEMES, type ThemeInfo } from '../../lib/themes';
 import { useThemeKind } from '../../hooks/useTheme';
+import { showSection } from '../repo/sidebarMenu';
 import {
   CODE_FONTS,
   useSettings,
@@ -383,6 +385,12 @@ function Appearance() {
           style={{ fontFamily: CODE_FONTS[s.codeFont] }}
         />
       </Setting>
+      <Setting
+        title={t('dialogs.settings.tabBranches')}
+        desc={t('dialogs.settings.tabBranchesDesc')}
+      >
+        <Switch on={s.tabBranches} onChange={(tabBranches) => s.set({ tabBranches })} />
+      </Setting>
       <Setting title={t('dialogs.settings.animations')} desc={t('dialogs.settings.animationsDesc')}>
         <Switch on={s.animations} onChange={(animations) => s.set({ animations })} />
       </Setting>
@@ -404,6 +412,25 @@ function Appearance() {
       <Setting title={t('dialogs.settings.lineCounts')} desc={t('dialogs.settings.lineCountsDesc')}>
         <Switch on={s.lineCounts} onChange={(lineCounts) => s.set({ lineCounts })} />
       </Setting>
+      <h3>{t('dialogs.settings.sidebar')}</h3>
+      <p className="faint">{t('dialogs.settings.sidebarDesc')}</p>
+      {SIDEBAR_SECTIONS.map((section) => (
+        <Setting
+          key={section}
+          title={t(SIDEBAR_SECTION_LABELS[section])}
+          desc={
+            section === 'prs' || section === 'issues'
+              ? t('dialogs.settings.sidebarCounted')
+              : undefined
+          }
+        >
+          <Switch
+            label={t(SIDEBAR_SECTION_LABELS[section])}
+            on={!s.sidebarHidden.includes(section)}
+            onChange={(on) => showSection(section, on)}
+          />
+        </Setting>
+      ))}
     </div>
   );
 }

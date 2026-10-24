@@ -35,6 +35,9 @@ pub fn run() {
             links::show_main(app);
         }))
         .plugin(tauri_plugin_deep_link::init())
+        // Fenêtre telle qu'on l'a laissée : taille, position, agrandie ou plein écran
+        // (enregistrées à la fermeture, rétablies à la création de la fenêtre).
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(applog::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())

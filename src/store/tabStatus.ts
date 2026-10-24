@@ -52,10 +52,23 @@ export function useTabInfo(path: string, active: boolean): RepoInfo | undefined 
   return active ? (loaded ?? background) : (background ?? loaded);
 }
 
-/** Relecture rapide de l'état (sans réseau) : toutes les minutes et au retour sur la fenêtre. */
+/**
+ * Relecture rapide de l'état (sans réseau) : toutes les minutes et au retour sur la fenêtre
+ * (avec alors le fetch s'il est en retard).
+ */
 const REFRESH = 60_000;
 // Dernier fetch en arrière-plan par dépôt (hors état : pas de rendu).
 const lastFetch = new Map<string, number>();
+// Fetchs en cours (automatique ou « Fetch de tous les onglets ») : jamais deux à la fois
+// sur un même dépôt (retour sur la fenêtre pendant le tour régulier, par exemple).
+const inFlight = new Set<string>();
+
+/** Pastille « Fetch en cours » d'un onglet ; `done` : fetch réussi, à l'instant. */
+const mark = (path: string, fetching: boolean, done = false) =>
+  useTabStatus.setState((s) => ({
+    fetching: { ...s.fetching, [path]: fetching },
+    fetchedAt: done ? { ...s.fetchedAt, [path]: Date.now() } : s.fetchedAt,
+  }));
 
 // Dernière relecture et sa durée, par dépôt : compter les fichiers modifiés parcourt toute
 // la copie de travail ; sur un très gros dépôt (des secondes), on espace les relectures
@@ -80,33 +93,70 @@ async function refresh(path: string, force = false) {
  */
 async function fetchQuietly(path: string) {
   const info = useTabStatus.getState().infos[path];
-  if (!useSettings.getState().backgroundFetch || !info?.remotes.length) return;
+  if (!useSettings.getState().backgroundFetch || !info?.remotes.length || inFlight.has(path))
+    return;
   await useRepoSettings.getState().load(path);
   const minutes = autoFetchMinutesOf(path);
-  if (!minutes) return;
+  if (!minutes || inFlight.has(path)) return;
   const loadedAt = useRepos.getState().repos[path]?.lastFetch ?? 0;
   if (Date.now() - Math.max(lastFetch.get(path) ?? 0, loadedAt) < minutes * 60_000 - 5000) return;
   lastFetch.set(path, Date.now());
   const origin = info.remotes.find((r) => r.name === 'origin') ?? info.remotes[0];
-  const mark = (fetching: boolean, done = false) =>
-    useTabStatus.setState((s) => ({
-      fetching: { ...s.fetching, [path]: fetching },
-      fetchedAt: done ? { ...s.fetchedAt, [path]: Date.now() } : s.fetchedAt,
-    }));
-  mark(true);
+  inFlight.add(path);
+  mark(path, true);
   try {
     await backend.fetch(
       path,
       { prune: pruneOf(path), accountId: accountFor(path, origin) },
       `auto-bg-${Date.now()}`,
     );
-    mark(false, true);
+    mark(path, false, true);
     // Après un fetch, toujours relire (écarts avec le remote).
     await refresh(path, true);
   } catch (error) {
     // Hors ligne, jeton refusé… : on réessaiera au prochain tour (trace au journal).
     appLog.warn(`récupération en arrière-plan [${path}] : ${errorForLog(error)}`);
-    mark(false);
+    mark(path, false);
+  } finally {
+    inFlight.delete(path);
+  }
+}
+
+/**
+ * Fetch d'un onglet, actif ou non (« Fetch de tous les onglets ») : pastille de l'onglet,
+ * puis relecture de son état. L'erreur du moteur remonte (l'appelant fait le bilan).
+ * Renvoie `false` sans rien faire si le dépôt n'a pas de remote ou si un fetch y est déjà
+ * en cours.
+ */
+export async function fetchTab(path: string, opId: string): Promise<boolean> {
+  if (inFlight.has(path)) return false;
+  inFlight.add(path);
+  try {
+    const info =
+      useRepos.getState().repos[path]?.info ??
+      useTabStatus.getState().infos[path] ??
+      (await backend.openRepo(path));
+    if (!info.remotes.length) return false;
+    // `fetch.prune` du dépôt : ses paramètres ne sont pas forcément lus (onglet jamais ouvert).
+    await useRepoSettings.getState().load(path);
+    const origin = info.remotes.find((r) => r.name === 'origin') ?? info.remotes[0];
+    mark(path, true);
+    try {
+      await backend.fetch(
+        path,
+        { prune: pruneOf(path), accountId: accountFor(path, origin) },
+        opId,
+      );
+    } catch (error) {
+      mark(path, false);
+      throw error;
+    }
+    lastFetch.set(path, Date.now());
+    mark(path, false, true);
+    await refresh(path, true);
+    return true;
+  } finally {
+    inFlight.delete(path);
   }
 }
 
@@ -130,12 +180,17 @@ export function useTabMonitor(paths: string[], activePath: string | null) {
     };
     void tick(true);
     const timer = setInterval(() => void tick(true), REFRESH);
-    const onFocus = () => void tick(false);
+    // Retour sur la fenêtre (réduite, masquée) : un fetch en retard part aussitôt, au cas
+    // où la webview aurait ralenti les minuteries entre-temps.
+    const onFocus = () => void tick(true);
+    const onVisible = () => document.visibilityState === 'visible' && onFocus();
     window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
       clearInterval(timer);
       window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [key, activePath, global]);
 }

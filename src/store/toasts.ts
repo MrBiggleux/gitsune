@@ -127,6 +127,12 @@ backend.onProgress((event) => {
     .update(toastId, { progress: ratio, detail: `${t(`common.progress.${event.phase}`)}${size}` });
 });
 
+/** Étape d'une opération en cours (`withProgress`) : texte et avancement (0 à 1). */
+export function progressStep(opId: string, detail: string, progress: number | null) {
+  const toastId = progressToasts.get(opId);
+  if (toastId) useToasts.getState().update(toastId, { detail, progress });
+}
+
 /** Options d'une opération avec progression. */
 export interface ProgressOptions extends NotifyContext {
   /** Message d'échec à la place de `errorText` (étape en cause : récupération, fusion…). */

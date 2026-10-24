@@ -312,6 +312,9 @@ export const dialogs = {
     codeFontSystem: 'Système (monospace)',
     codeSize: 'Taille du code',
     codeSizeValue: '{size} px',
+    tabBranches: 'Branche dans les onglets',
+    tabBranchesDesc:
+      'Nom de la branche courante à côté de celui du dépôt. Masqué, il reste dans l’infobulle de l’onglet : une barre plus légère sur un petit écran.',
     animations: 'Animations',
     animationsDesc:
       'Transitions de l’interface (désactivées aussi si le système réduit les animations).',
@@ -323,6 +326,10 @@ export const dialogs = {
     graphIssues: 'Colonne « Issues » du graphe',
     graphIssuesDesc:
       'Les issues citées dans les messages de commit (#12, Fixes #34, AB#56…), avec leur titre et leur état.',
+    sidebar: 'Barre latérale',
+    sidebarDesc:
+      'Sections affichées dans la barre latérale d’un dépôt. Une section masquée n’est plus dessinée, ce qui allège les gros dépôts ; un clic droit sur le titre d’une section permet aussi de la masquer.',
+    sidebarCounted: 'Leur nombre reste affiché dans la barre d’outils.',
     fileIcons: 'Icônes des fichiers',
     fileIconsDesc:
       'Une icône colorée selon le type de fichier dans les listes et l’arborescence des changements.',
@@ -475,6 +482,7 @@ export const dialogs = {
       workspaces: 'Espaces de travail',
       accounts: 'Comptes',
     },
+    fetchTabs: 'Fetch de tous les onglets',
     fetch: 'Fetch',
     pull: 'Pull',
     push: 'Push',
