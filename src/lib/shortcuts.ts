@@ -24,13 +24,14 @@ export interface Combo {
 /** Touches nommées : symbole macOS et clé de traduction (`layout.keys.*`) ailleurs. */
 const NAMED: Record<
   string,
-  { mac: string; key: 'enter' | 'tab' | 'escape' | 'pageUp' | 'pageDown' }
+  { mac: string; key: 'enter' | 'tab' | 'escape' | 'pageUp' | 'pageDown' | 'space' }
 > = {
   Enter: { mac: '↩', key: 'enter' },
   Tab: { mac: '⇥', key: 'tab' },
   Escape: { mac: '⎋', key: 'escape' },
   PageUp: { mac: '⇞', key: 'pageUp' },
   PageDown: { mac: '⇟', key: 'pageDown' },
+  Space: { mac: '␣', key: 'space' },
 };
 
 /** Touches d'un raccourci, une par une (pour des `<kbd>` séparés). */
@@ -97,6 +98,9 @@ const DEFS = {
     also: { alt: true, shift: true, key: '↑' },
   },
   diffBack: { combo: { key: 'Escape' } },
+  // Éditeur de code (hooks globaux) : touches de CodeMirror.
+  editorComplete: { combo: { mod: true, key: 'Space' }, mac: { alt: true, key: 'I' } },
+  editorSave: { combo: { mod: true, key: 'S' } },
 } satisfies Record<string, ShortcutDef>;
 
 export type ShortcutName = keyof typeof DEFS;

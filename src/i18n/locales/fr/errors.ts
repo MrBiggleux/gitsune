@@ -113,6 +113,8 @@ export const errors = {
     'Balises de bloc géré mal formées dans « {subject} » (<!-- gitsune:begin … --> sans fin…) : corrigez-les à la main.',
   hooksPathInUse:
     'core.hooksPath pointe déjà vers « {subject} » : retirez ce réglage (Paramètres du dépôt › Hooks) ou déployez les hooks en mode partagé.',
+  sourceHooks:
+    'Ces hooks viennent de la source partagée « {subject} » : modifiez-les dans la source.',
   locked: 'Le dépôt est verrouillé par un autre programme (fichier .lock).',
   alreadyExists: 'Existe déjà.',
   notFound: 'Introuvable.',

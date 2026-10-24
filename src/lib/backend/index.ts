@@ -181,6 +181,12 @@ export interface Backend {
   /** Crée le dossier proposé par défaut et en fait le dossier global. */
   defaultGlobalHooksDir(): Promise<GlobalHooksInfo>;
   setGlobalHookEnabled(name: string, enabled: boolean): Promise<GlobalHooksInfo>;
+  /** Contenu d'un hook du dossier global (éditeur des réglages). */
+  readGlobalHook(name: string): Promise<string>;
+  /** Écrit (ou crée) un hook du dossier global, rendu exécutable. */
+  writeGlobalHook(name: string, content: string): Promise<GlobalHooksInfo>;
+  /** Supprime un hook du dossier global. */
+  deleteGlobalHook(name: string): Promise<GlobalHooksInfo>;
   /** Hooks globaux fournis par une source partagée (`null` : plus de source). */
   useSourceHooks(id: string | null): Promise<GlobalHooksInfo>;
   /* Sources partagées (hooks et skills d'équipe) */

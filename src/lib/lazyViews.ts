@@ -19,6 +19,7 @@ export const loaders = {
   newIssue: () => import('../components/dialogs/NewIssueDialog'),
   label: () => import('../components/dialogs/LabelDialog'),
   help: () => import('../components/help/HelpDialog'),
+  hookEditor: () => import('../components/dialogs/HookEditor'),
 };
 
 /** Précharge tout, un module à la fois, quand le navigateur n'a rien d'autre à faire. */

@@ -370,6 +370,50 @@ pub fn set_global_hook_enabled(
     Ok(hooks::global_hooks_info(&global))
 }
 
+/// Contenu d'un hook du dossier global, pour l'éditeur.
+#[tauri::command]
+pub async fn read_global_hook(state: State<'_, AppState>, name: String) -> CmdResult<String> {
+    let global = state.global_hooks.get();
+    blocking(move || hooks::read_global_hook(&global, &name)).await
+}
+
+/// Hooks globaux modifiables : pas ceux d'une source partagée (sa mise à jour les écraserait).
+fn editable_global_hooks(state: &AppState) -> CmdResult<GlobalHooks> {
+    let global = state.global_hooks.get();
+    match &global.source {
+        Some(source) => Err(err!(SourceHooks, source)),
+        None => Ok(global),
+    }
+}
+
+/// Écrit (ou crée) un hook du dossier global, rendu exécutable.
+#[tauri::command]
+pub async fn write_global_hook(
+    state: State<'_, AppState>,
+    name: String,
+    content: String,
+) -> CmdResult<GlobalHooksInfo> {
+    let global = editable_global_hooks(&state)?;
+    blocking(move || {
+        hooks::write_global_hook(&global, &name, &content)?;
+        Ok(hooks::global_hooks_info(&global))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn delete_global_hook(
+    state: State<'_, AppState>,
+    name: String,
+) -> CmdResult<GlobalHooksInfo> {
+    let global = editable_global_hooks(&state)?;
+    blocking(move || {
+        hooks::delete_global_hook(&global, &name)?;
+        Ok(hooks::global_hooks_info(&global))
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn set_use_global_hooks(path: String, enabled: bool) -> CmdResult<()> {
     blocking(move || hooks::set_use_global_hooks(&path, enabled)).await

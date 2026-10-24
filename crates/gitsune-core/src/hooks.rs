@@ -266,6 +266,57 @@ pub fn global_hooks_info(global: &GlobalHooks) -> GlobalHooksInfo {
     }
 }
 
+/// Taille maximale d'un hook ouvert dans l'éditeur (un script, pas un binaire).
+const MAX_HOOK_SIZE: u64 = 1024 * 1024;
+
+/// Fichier `name` du dossier global ; seuls les noms de hooks connus sont acceptés (ni
+/// chemin ni `..` : on reste dans le dossier).
+fn global_hook_path(global: &GlobalHooks, name: &str) -> Result<PathBuf> {
+    if !KNOWN_HOOKS.contains(&name) {
+        bail!(NotFound, name);
+    }
+    let Some(dir) = global.dir.as_deref() else {
+        bail!(NotFound, name);
+    };
+    Ok(Path::new(dir).join(name))
+}
+
+/// Contenu d'un hook du dossier global, pour l'éditer.
+pub fn read_global_hook(global: &GlobalHooks, name: &str) -> Result<String> {
+    let file = global_hook_path(global, name)?;
+    let meta = fs::metadata(&file)?;
+    if !meta.is_file() {
+        bail!(NotFound, name);
+    }
+    if meta.len() > MAX_HOOK_SIZE {
+        bail!(FileTooLarge, name);
+    }
+    String::from_utf8(fs::read(&file)?).map_err(|_| err!(NotText, name))
+}
+
+/// Écrit (ou crée) un hook du dossier global et le rend exécutable. Les fins de ligne
+/// Windows sont converties : `sh` refuse un `#!/bin/sh\r`.
+pub fn write_global_hook(global: &GlobalHooks, name: &str, content: &str) -> Result<()> {
+    let file = global_hook_path(global, name)?;
+    if file.is_dir() {
+        bail!(AlreadyExists, name);
+    }
+    if let Some(dir) = file.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    fs::write(&file, content.replace("\r\n", "\n"))?;
+    make_executable(&file)
+}
+
+/// Supprime un hook du dossier global (déjà absent : rien à faire).
+pub fn delete_global_hook(global: &GlobalHooks, name: &str) -> Result<()> {
+    let file = global_hook_path(global, name)?;
+    match fs::remove_file(&file) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+        _ => Ok(()),
+    }
+}
+
 /// Clé locale : le dépôt utilise-t-il les hooks globaux de Gitsune (vrai par défaut) ?
 const USE_GLOBAL_KEY: &str = "gitsune.globalHooks";
 

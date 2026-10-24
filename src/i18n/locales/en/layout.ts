@@ -11,5 +11,6 @@ export const layout: Messages['layout'] = {
     pageUp: 'PgUp',
     pageDown: 'PgDn',
     escape: 'Esc',
+    space: 'Space',
   },
 };

@@ -39,8 +39,12 @@ export default defineConfig({
               test: /[\\/]src[\\/]lib[\\/](branchPatterns|ruleLevels)\.ts/,
               priority: 3,
             },
-            // Prism reste à part : la coloration est chargée à la demande.
-            { name: 'vendor', test: /node_modules[\\/](?!prismjs)/, priority: 2 },
+            // Prism et CodeMirror (éditeur des hooks) restent à part : chargés à la demande.
+            {
+              name: 'vendor',
+              test: /node_modules[\\/](?!prismjs|@codemirror|@lezer|@marijn|style-mod|w3c-keyname|crelt)/,
+              priority: 2,
+            },
             // Modules de l'application partagés par plusieurs morceaux : un seul fichier. Sauf
             // la coloration (hors du démarrage) et ce dont les moteurs (`demo.ts`, `tauri.ts`)
             // dépendent : `lib/backend/index.ts` les charge par un `await import` ; si le moteur
@@ -50,7 +54,7 @@ export default defineConfig({
               name: 'app',
               test: (id: string) =>
                 /[\\/]src[\\/]/.test(id) &&
-                !/[\\/]src[\\/]lib[\\/](highlight[\\/]|backend[\\/](?!index\.ts)|types\.ts|issueMentions\.ts|branchPatterns\.ts|ruleLevels\.ts|gitignore\.ts|gitattributes\.ts|aiAssistants\.ts|managedBlocks\.ts)/.test(
+                !/[\\/]src[\\/]lib[\\/](highlight[\\/]|backend[\\/](?!index\.ts)|types\.ts|issueMentions\.ts|branchPatterns\.ts|ruleLevels\.ts|gitignore\.ts|gitattributes\.ts|hooks\.ts|aiAssistants\.ts|managedBlocks\.ts)/.test(
                   id,
                 ),
               minShareCount: 2,

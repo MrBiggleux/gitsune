@@ -396,6 +396,8 @@ export const dialogs = {
       diffChange: 'Diff : modification suivante / précédente',
       diffFile: 'Diff : fichier suivant / précédent',
       diffBack: 'Diff : retour au graphe',
+      editorComplete: 'Éditeur : propositions d’auto-complétion',
+      editorSave: 'Éditeur : enregistrer',
     },
     gravatar: 'Avatars Gravatar',
     gravatarDesc:

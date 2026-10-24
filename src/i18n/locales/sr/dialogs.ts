@@ -395,6 +395,8 @@ export const dialogs: Messages['dialogs'] = {
       diffChange: 'Diff: sledeća / prethodna izmena',
       diffFile: 'Diff: sledeći / prethodni fajl',
       diffBack: 'Diff: povratak na graf',
+      editorComplete: 'Editor: predlozi za dovršavanje',
+      editorSave: 'Editor: sačuvaj',
     },
     gravatar: 'Gravatar avatari',
     gravatarDesc:

@@ -150,6 +150,9 @@ export const tauriBackend: Backend = {
   defaultGlobalHooksDir: () => call<never>('default_global_hooks_dir')({}),
   setGlobalHookEnabled: (name, enabled) =>
     call<never>('set_global_hook_enabled')({ name, enabled }),
+  readGlobalHook: (name) => call<never>('read_global_hook')({ name }),
+  writeGlobalHook: (name, content) => call<never>('write_global_hook')({ name, content }),
+  deleteGlobalHook: (name) => call<never>('delete_global_hook')({ name }),
   setUseGlobalHooks: (path, enabled) => call<void>('set_use_global_hooks')({ path, enabled }),
   useSourceHooks: (id) => call<never>('use_source_hooks')({ id }),
   sourcesInfo: () => call<never>('sources_info')({}),

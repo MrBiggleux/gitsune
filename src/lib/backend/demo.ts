@@ -128,6 +128,7 @@ import { demoBranchStats, demoStats } from './demoStats';
 import { globRegex, ignoreMatcher, previewIgnore } from '../gitignore';
 import { previewAttributes } from '../gitattributes';
 import { refMatches } from '../branchPatterns';
+import { KNOWN_HOOKS } from '../hooks';
 
 /** Réglages de la simulation (les tests mettent les latences à zéro). */
 export const demoTuning = { latency: 1 };
@@ -989,9 +990,33 @@ const demoHooks = new Map<
 
 /** Hooks globaux de la démo : dossier inventé, deux hooks. */
 const DEMO_GLOBAL_HOOKS = ['commit-msg', 'post-checkout'];
+const DEMO_HOOK_SCRIPTS: Record<string, string> = {
+  'commit-msg': `#!/bin/sh
+# Refuse un message de commit vide ou trop court.
+# $1 : fichier contenant le message.
+message=$(grep -v '^#' "$1" | tr -d '[:space:]')
+if [ \${#message} -lt 8 ]; then
+  echo "Message de commit trop court." >&2
+  exit 1
+fi
+`,
+  'post-checkout': `#!/bin/sh
+# $1 : HEAD précédent, $2 : nouveau HEAD, $3 : 1 pour un changement de branche.
+if [ "$3" = "1" ]; then
+  echo "Branche : $(git branch --show-current)"
+fi
+`,
+};
+/** Contenu des hooks globaux de la démo (éditeur des réglages). */
+const demoHookScripts = new Map<string, string>();
+const resetDemoGlobalHooks = () => {
+  demoHookScripts.clear();
+  for (const [name, text] of Object.entries(DEMO_HOOK_SCRIPTS)) demoHookScripts.set(name, text);
+  return [...DEMO_GLOBAL_HOOKS];
+};
 const demoGlobal = {
   dir: null as string | null,
-  hooks: DEMO_GLOBAL_HOOKS,
+  hooks: resetDemoGlobalHooks(),
   disabled: [] as string[],
   /** Source partagée qui fournit le dossier global. */
   source: null as string | null,
@@ -1000,7 +1025,7 @@ const globalInfo = (): GlobalHooksInfo => ({
   dir: demoGlobal.dir,
   source: demoGlobal.source,
   hooks: demoGlobal.dir
-    ? demoGlobal.hooks.map((name) => ({
+    ? [...demoGlobal.hooks].sort().map((name) => ({
         name,
         path: `${demoGlobal.dir}/${name}`,
         executable: true,
@@ -1433,14 +1458,14 @@ export const demoBackend: Backend = {
     await write();
     demoGlobal.dir = dir;
     demoGlobal.source = null;
-    demoGlobal.hooks = DEMO_GLOBAL_HOOKS;
+    demoGlobal.hooks = resetDemoGlobalHooks();
     return globalInfo();
   },
   async defaultGlobalHooksDir() {
     await write();
     demoGlobal.dir = '/home/demo/.config/gitsune/hooks';
     demoGlobal.source = null;
-    demoGlobal.hooks = DEMO_GLOBAL_HOOKS;
+    demoGlobal.hooks = resetDemoGlobalHooks();
     return globalInfo();
   },
   async useSourceHooks(id) {
@@ -1449,7 +1474,7 @@ export const demoBackend: Backend = {
       const { dir, hooks } = demoSourceHooks(id);
       Object.assign(demoGlobal, { dir, hooks, source: id });
     } else if (demoGlobal.source) {
-      Object.assign(demoGlobal, { dir: null, hooks: DEMO_GLOBAL_HOOKS, source: null });
+      Object.assign(demoGlobal, { dir: null, hooks: resetDemoGlobalHooks(), source: null });
     }
     return globalInfo();
   },
@@ -1469,7 +1494,7 @@ export const demoBackend: Backend = {
   async removeSource(id) {
     await write();
     if (demoGlobal.source === id)
-      Object.assign(demoGlobal, { dir: null, hooks: DEMO_GLOBAL_HOOKS, source: null });
+      Object.assign(demoGlobal, { dir: null, hooks: resetDemoGlobalHooks(), source: null });
     return demoRemoveSource(id);
   },
   async checkSources(id) {
@@ -1539,6 +1564,27 @@ export const demoBackend: Backend = {
     await write();
     demoGlobal.disabled = demoGlobal.disabled.filter((h) => h !== name);
     if (!enabled) demoGlobal.disabled.push(name);
+    return globalInfo();
+  },
+  async readGlobalHook(name) {
+    await read();
+    if (!demoGlobal.dir || !demoGlobal.hooks.includes(name)) fail('notFound', name);
+    return demoHookScripts.get(name) ?? `#!/bin/sh\n# Hook ${name} de la source.\nexit 0\n`;
+  },
+  async writeGlobalHook(name, content) {
+    await write();
+    if (demoGlobal.source) fail('sourceHooks', demoGlobal.source);
+    if (!demoGlobal.dir || !KNOWN_HOOKS.includes(name)) fail('notFound', name);
+    demoHookScripts.set(name, content.replace(/\r\n/g, '\n'));
+    if (!demoGlobal.hooks.includes(name)) demoGlobal.hooks.push(name);
+    return globalInfo();
+  },
+  async deleteGlobalHook(name) {
+    await write();
+    if (demoGlobal.source) fail('sourceHooks', demoGlobal.source);
+    demoHookScripts.delete(name);
+    demoGlobal.hooks = demoGlobal.hooks.filter((h) => h !== name);
+    demoGlobal.disabled = demoGlobal.disabled.filter((h) => h !== name);
     return globalInfo();
   },
   async setUseGlobalHooks(path, enabled) {

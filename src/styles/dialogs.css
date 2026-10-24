@@ -2197,6 +2197,56 @@
   margin-top: 8px;
 }
 
+/* Hooks globaux : liste et éditeur (Réglages → Hooks). */
+.hooks-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+.hooks-section .hooks-list-head h3 {
+  margin: 0;
+}
+.hooks-list .hook-name {
+  color: var(--text);
+}
+.hook-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hook-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hook-editor-head .select {
+  width: 260px;
+}
+.hook-editor-name {
+  font-weight: 600;
+}
+.hooks-section .hook-editor-params {
+  margin: 0;
+  white-space: pre-line;
+}
+.hook-editor-body {
+  display: flex;
+  /* Hauteur fixe : CodeMirror fait défiler son contenu lui-même. */
+  height: clamp(260px, calc(100vh - 360px), 520px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.hook-editor-body > .details-loading {
+  flex: 1;
+}
+.code-editor {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ── Assistants IA (paramètres du dépôt) ──────────────────────────────────── */
 
 /* Hauteur fixe : la liste et l'éditeur défilent chacun de leur côté ; rien ne déborde. */

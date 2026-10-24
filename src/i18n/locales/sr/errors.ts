@@ -100,6 +100,7 @@ export const errors: Messages['errors'] = {
     'Neispravne oznake upravljanog bloka u „{subject}” (<!-- gitsune:begin … --> bez kraja…): ispravite ih ručno.',
   hooksPathInUse:
     'core.hooksPath već pokazuje na „{subject}”: uklonite to podešavanje (Podešavanja repozitorijuma › Hookovi) ili postavite hookove u deljenom režimu.',
+  sourceHooks: 'Ovi hookovi dolaze iz deljenog izvora „{subject}”: izmenite ih u izvoru.',
   locked: 'Repozitorijum je zaključao drugi program (.lock fajl).',
   alreadyExists: 'Već postoji.',
   notFound: 'Nije pronađeno.',

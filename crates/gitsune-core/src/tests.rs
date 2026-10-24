@@ -1547,6 +1547,54 @@ fn a_repo_state(path: &str) -> git2::RepositoryState {
 
 #[cfg(unix)]
 #[test]
+fn hooks_globaux_edites_dans_gitsune() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let global = GlobalHooks {
+        dir: Some(dir.path().to_string_lossy().into_owned()),
+        disabled: Vec::new(),
+        source: None,
+    };
+    // Créé exécutable, fins de ligne Windows converties.
+    hooks::write_global_hook(&global, "pre-commit", "#!/bin/sh\r\nexit 0\r\n").unwrap();
+    let file = dir.path().join("pre-commit");
+    assert_eq!(
+        std::fs::metadata(&file).unwrap().permissions().mode() & 0o111,
+        0o111
+    );
+    assert_eq!(
+        hooks::read_global_hook(&global, "pre-commit").unwrap(),
+        "#!/bin/sh\nexit 0\n"
+    );
+    let info = hooks::global_hooks_info(&global);
+    assert_eq!(info.hooks.len(), 1);
+    assert!(info.hooks[0].executable);
+    // Seuls les noms de hooks connus : pas de chemin hors du dossier.
+    for name in ["../evil", "pre-commit/x", "inconnu"] {
+        assert_eq!(
+            hooks::write_global_hook(&global, name, "x")
+                .unwrap_err()
+                .code,
+            ErrorCode::NotFound
+        );
+    }
+    std::fs::write(dir.path().join("commit-msg"), [0xff, 0xfe, 0x00]).unwrap();
+    assert_eq!(
+        hooks::read_global_hook(&global, "commit-msg")
+            .unwrap_err()
+            .code,
+        ErrorCode::NotText
+    );
+    hooks::delete_global_hook(&global, "pre-commit").unwrap();
+    hooks::delete_global_hook(&global, "pre-commit").unwrap();
+    assert!(!file.exists());
+    // Sans dossier global : rien à lire ni à écrire.
+    let none = GlobalHooks::default();
+    assert!(hooks::write_global_hook(&none, "pre-commit", "x").is_err());
+}
+
+#[cfg(unix)]
+#[test]
 fn hooks_globaux_et_reference_transaction() {
     use crate::lfs::GitRuntime;
     use std::os::unix::fs::PermissionsExt;

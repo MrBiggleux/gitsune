@@ -392,6 +392,8 @@ export const dialogs: Messages['dialogs'] = {
       diffChange: 'Diff: next / previous change',
       diffFile: 'Diff: next / previous file',
       diffBack: 'Diff: back to the graph',
+      editorComplete: 'Editor: autocomplete suggestions',
+      editorSave: 'Editor: save',
     },
     gravatar: 'Gravatar avatars',
     gravatarDesc:

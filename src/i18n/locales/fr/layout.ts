@@ -10,5 +10,6 @@ export const layout = {
     pageUp: 'Pg préc',
     pageDown: 'Pg suiv',
     escape: 'Échap',
+    space: 'Espace',
   },
 };
