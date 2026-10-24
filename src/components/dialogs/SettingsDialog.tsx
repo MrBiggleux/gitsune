@@ -385,6 +385,12 @@ function Appearance() {
           style={{ fontFamily: CODE_FONTS[s.codeFont] }}
         />
       </Setting>
+      <Setting
+        title={t('dialogs.settings.tabBranches')}
+        desc={t('dialogs.settings.tabBranchesDesc')}
+      >
+        <Switch on={s.tabBranches} onChange={(tabBranches) => s.set({ tabBranches })} />
+      </Setting>
       <Setting title={t('dialogs.settings.animations')} desc={t('dialogs.settings.animationsDesc')}>
         <Switch on={s.animations} onChange={(animations) => s.set({ animations })} />
       </Setting>

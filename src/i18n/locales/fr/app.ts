@@ -29,6 +29,8 @@ export const app = {
     addToGroup: 'Ajouter au groupe « {name} »',
     removeFromGroup: 'Retirer du groupe',
     fetchAll: 'Fetch de tous les onglets',
+    branchTitle: 'Branche : {name}',
+    showBranches: 'Afficher les branches dans les onglets',
     closeAll: 'Fermer tous les onglets',
     collapseGroups: 'Replier tous les groupes',
     expandGroups: 'Déplier tous les groupes',

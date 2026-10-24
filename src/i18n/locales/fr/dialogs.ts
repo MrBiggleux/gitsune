@@ -312,6 +312,9 @@ export const dialogs = {
     codeFontSystem: 'Système (monospace)',
     codeSize: 'Taille du code',
     codeSizeValue: '{size} px',
+    tabBranches: 'Branche dans les onglets',
+    tabBranchesDesc:
+      'Nom de la branche courante à côté de celui du dépôt. Masqué, il reste dans l’infobulle de l’onglet : une barre plus légère sur un petit écran.',
     animations: 'Animations',
     animationsDesc:
       'Transitions de l’interface (désactivées aussi si le système réduit les animations).',

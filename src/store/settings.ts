@@ -32,6 +32,8 @@ export interface SettingsState {
   density: Density;
   codeFont: CodeFont;
   codeSize: number;
+  /** Branche courante affichée dans chaque onglet (sinon dans son infobulle seulement). */
+  tabBranches: boolean;
   /** Animations de l'interface (désactivées aussi si le système le demande). */
   animations: boolean;
   /** Tirer en rebasant plutôt qu'en fusionnant. */
@@ -104,6 +106,7 @@ export const useSettings = create<SettingsState>()(
       density: 'normal',
       codeFont: 'system',
       codeSize: 12.5,
+      tabBranches: true,
       animations: true,
       pullRebase: false,
       autoFetchMinutes: 10,

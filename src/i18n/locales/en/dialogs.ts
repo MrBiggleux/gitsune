@@ -310,6 +310,9 @@ export const dialogs: Messages['dialogs'] = {
     codeFontSystem: 'System (monospace)',
     codeSize: 'Code size',
     codeSizeValue: '{size} px',
+    tabBranches: 'Branch in tabs',
+    tabBranchesDesc:
+      'Current branch name next to the repository name. When hidden, it stays in the tab tooltip: a lighter bar on small screens.',
     animations: 'Animations',
     animationsDesc: 'Interface transitions (also off when the system reduces motion).',
     relativeDates: 'Relative dates',

@@ -313,6 +313,9 @@ export const dialogs: Messages['dialogs'] = {
     codeFontSystem: 'Sistemski (monospace)',
     codeSize: 'Veličina koda',
     codeSizeValue: '{size} px',
+    tabBranches: 'Grana u karticama',
+    tabBranchesDesc:
+      'Ime trenutne grane pored imena repozitorijuma. Kad je sakriveno, ostaje u opisu kartice: lakša traka na malom ekranu.',
     animations: 'Animacije',
     animationsDesc: 'Prelazi u interfejsu (isključeni i kada sistem smanjuje animacije).',
     relativeDates: 'Relativni datumi',

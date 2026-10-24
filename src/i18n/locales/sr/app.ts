@@ -46,6 +46,8 @@ export const app: Messages['app'] = {
     addToGroup: 'Dodaj u grupu „{name}”',
     removeFromGroup: 'Ukloni iz grupe',
     fetchAll: 'Fetch svih kartica',
+    branchTitle: 'Grana: {name}',
+    showBranches: 'Prikaži grane u karticama',
     closeAll: 'Zatvori sve kartice',
     collapseGroups: 'Skupi sve grupe',
     expandGroups: 'Raširi sve grupe',

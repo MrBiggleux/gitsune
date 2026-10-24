@@ -30,6 +30,8 @@ export const app: Messages['app'] = {
     addToGroup: 'Add to group “{name}”',
     removeFromGroup: 'Remove from group',
     fetchAll: 'Fetch all tabs',
+    branchTitle: 'Branch: {name}',
+    showBranches: 'Show branches in tabs',
     closeAll: 'Close all tabs',
     collapseGroups: 'Collapse all groups',
     expandGroups: 'Expand all groups',

@@ -60,7 +60,7 @@ export const fr: HelpContent = {
             '**Ouverture rapide** d’un dépôt connu : {key:quickOpen} ; onglet suivant : {key:next} ; n-ième onglet : {key:goto} ; fermer : {key:close}.',
             '**Clic droit** sur un onglet : le renommer, le placer dans un **groupe** (nom, couleur, repli), lui donner une **étiquette** (Perso, Travail…).',
             'Réordonner : glisser-déposer, ou {key:moveTab}.',
-            'Les badges d’un onglet signalent les commits à puller ou à pusher, les fichiers modifiés et les conflits, même en arrière-plan.',
+            'Les badges d’un onglet signalent les commits à puller ou à pusher, les fichiers modifiés et les conflits, même en arrière-plan. Le nom de la branche peut être masqué pour alléger la barre (clic droit sur la barre d’onglets, ou Réglages › Apparence) : il reste dans l’infobulle.',
           ],
         },
         {

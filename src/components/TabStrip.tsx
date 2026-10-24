@@ -36,6 +36,7 @@ import { useRepos } from '../store/repos';
 import { relativeTime } from '../lib/format';
 import { TAB_GROUP_COLORS, dropGroup, type TabGroup, type TabGroupColor } from '../store/tabGroups';
 import { useTabName, useTabs, type RepoTab } from '../store/tabs';
+import { useSettings } from '../store/settings';
 import { useUi } from '../store/ui';
 import { openMenu, type MenuItem } from './Menu';
 import { NotificationCenter } from './NotificationCenter';
@@ -280,6 +281,15 @@ export function TabStrip() {
               label: t('app.tabs.expandGroups'),
               onClick: () => s.groups.forEach((g) => g.collapsed && s.toggleGroup(g.id)),
             },
+            '-',
+            {
+              label: t('app.tabs.showBranches'),
+              icon: useSettings.getState().tabBranches ? <Check size={15} /> : undefined,
+              onClick: () => {
+                const settings = useSettings.getState();
+                settings.set({ tabBranches: !settings.tabBranches });
+              },
+            },
             s.tabs.length > 0 && '-',
             s.tabs.length > 0 && fetchAllItem(),
             s.tabs.length > 0 && {
@@ -414,8 +424,12 @@ function RepoTabButton({
   const fetchedAt = useTabStatus((s) => s.fetchedAt[tab.path]);
   const repoFetchedAt = useRepos((s) => s.repos[tab.path]?.lastFetch);
   const lastFetch = Math.max(fetchedAt ?? 0, repoFetchedAt ?? 0);
+  const branch = info?.head.branch ?? (info?.head.commit ? info.head.commit.slice(0, 7) : null);
+  // Branches masquées (Réglages › Apparence, ou clic droit sur la barre) : dans l'infobulle.
+  const showBranch = useSettings((s) => s.tabBranches);
   const tabTitle = [
     tab.path,
+    branch && !showBranch && t('app.tabs.branchTitle', { name: branch }),
     useTabs.getState().aliases[tab.path] && t('app.tabs.realName', { name: repoName(tab.path) }),
     fetching
       ? t('app.tabs.fetching')
@@ -423,7 +437,6 @@ function RepoTabButton({
   ]
     .filter(Boolean)
     .join('\n');
-  const branch = info?.head.branch ?? (info?.head.commit ? info.head.commit.slice(0, 7) : null);
   const busy = info && info.state !== 'clean';
   const name = useTabName(tab.path);
   const renamed = name !== repoName(tab.path);
@@ -455,10 +468,11 @@ function RepoTabButton({
       ) : (
         <span className={`tab-title${renamed ? ' renamed' : ''}`}>{name}</span>
       )}
-      {branch && (
+      {/* Nom masqué : l'icône reste seulement pendant une opération (fusion, rebase…). */}
+      {branch && (showBranch || busy) && (
         <span className={`tab-branch${busy ? ' busy' : ''}`}>
           <GitBranch size={11} />
-          {branch}
+          {showBranch && branch}
         </span>
       )}
       {fetching && (
