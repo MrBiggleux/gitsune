@@ -6,6 +6,7 @@ mod accounts;
 mod ai;
 mod applog;
 mod commands;
+mod copilot;
 mod credentials;
 mod global_hooks;
 mod links;
@@ -248,6 +249,11 @@ pub fn run() {
             commands::ai_check,
             commands::ai_commit_message,
             commands::ai_hook_script,
+            commands::ai_explain_commit,
+            commands::ai_review,
+            commands::ai_resolve_conflicts,
+            commands::copilot_status,
+            commands::copilot_login,
             commands::ai_cancel,
             commands::summaries,
             commands::activity,

@@ -1,23 +1,32 @@
 /** Aides IA : réglages (fournisseur, modèle, clé) et rédaction des messages de commit. */
 export const assist = {
   intro:
-    'Gitsune peut rédiger vos messages de commit et vos scripts de hooks avec Claude, le modèle d’Anthropic. Rien n’est envoyé tant que vous ne le demandez pas : pour un message de commit, seuls le diff indexé et les résumés des derniers commits partent vers l’API d’Anthropic, avec votre clé ; pour un hook, le script et votre demande.',
+    'Gitsune peut rédiger vos messages de commit, expliquer un commit, relire vos modifications avant le commit, proposer la résolution de conflits et écrire vos hooks, avec le modèle de votre choix. Rien n’est envoyé tant que vous ne le demandez pas, et seulement ce qui sert à la demande (diff indexé, commit, conflits ou script).',
   provider: 'Fournisseur',
   providerDesc: 'Désactivées, les aides IA n’envoient rien.',
   off: 'Désactivées',
-  anthropic: 'Claude (Anthropic)',
+  providers: {
+    anthropic: 'Claude (Anthropic)',
+    openai: 'ChatGPT (OpenAI)',
+    gemini: 'Gemini (Google)',
+    copilot: 'GitHub Copilot',
+  },
   model: 'Modèle',
   modelDesc:
-    'Prix par million de jetons (entrée / sortie), facturés par Anthropic sur votre compte. Un message de commit en utilise quelques milliers.',
+    'Prix par million de jetons (entrée / sortie), facturés par le fournisseur sur votre compte. Un message de commit en utilise quelques milliers.',
   modelHints: {
-    'claude-haiku-5-5': 'Le plus rapide et le moins cher',
-    'claude-sonnet-5-5': 'Rapide et plus fin',
-    'claude-opus-5-5': 'Le plus capable',
+    fast: 'Le plus rapide et le moins cher',
+    balanced: 'Rapide et plus fin',
+    capable: 'Le plus capable',
   },
   key: 'Clé d’API',
   keyDesc: 'Rangée dans le trousseau du système, jamais dans un fichier.',
+  keyNotes: {
+    openai: 'Clé de l’API d’OpenAI, facturée à l’usage : un abonnement ChatGPT ne la fournit pas.',
+    gemini:
+      'Clé de l’API Gemini, créée dans Google AI Studio. Prix de lancement : Google les relève fin 2026 (Flash et Argon).',
+  },
   keySaved: 'Clé enregistrée dans le trousseau',
-  keyPlaceholder: 'sk-ant-…',
   createKey: 'Créer une clé',
   save: 'Enregistrer',
   verify: 'Vérifier',
@@ -39,6 +48,68 @@ export const assist = {
     truncated: {
       one: 'Diff trop long : {count} fichier n’a été envoyé qu’en résumé ({files})',
       other: 'Diff trop long : {count} fichiers n’ont été envoyés qu’en résumé ({files})',
+    },
+  },
+  copilot: {
+    cli: 'GitHub Copilot CLI',
+    detecting: 'Recherche de la CLI…',
+    installed: 'Version {version} installée : Gitsune la lance pour chaque demande.',
+    missing: 'Introuvable : installez-la, puis cliquez sur « Rechercher ».',
+    install: 'Installer',
+    detect: 'Rechercher',
+    login: 'Connexion',
+    loginDesc:
+      'Avec votre compte GitHub et son abonnement Copilot (personnel ou d’entreprise) : Gitsune ne voit aucun jeton. Une session de GitHub CLI (gh) convient aussi.',
+    loginButton: 'Se connecter',
+    loggingIn: 'Autorisez l’accès dans le navigateur…',
+    loggedIn: 'GitHub Copilot CLI connectée',
+    loginFailed: 'Connexion impossible : lancez « copilot login » dans un terminal',
+    modelDesc:
+      '« auto » laisse Copilot choisir ; sinon, un modèle de votre abonnement (la commande /model de la CLI les liste).',
+    note: 'Chaque demande compte dans l’usage de votre abonnement Copilot. Le modèle n’a accès à aucun outil : il ne lit ni ne modifie rien sur votre machine.',
+  },
+  explain: {
+    action: 'Expliquer avec l’IA',
+    title: 'Explication de l’IA',
+    stop: 'Arrêter',
+    again: 'Expliquer à nouveau',
+    close: 'Fermer l’explication',
+    writing: 'Lecture du commit…',
+    failed: 'Explication du commit impossible',
+    truncated: {
+      one: '{count} fichier n’a été lu qu’en résumé (commit trop long).',
+      other: '{count} fichiers n’ont été lus qu’en résumé (commit trop long).',
+    },
+  },
+  review: {
+    action: 'Relire avec l’IA',
+    title: 'Revue de l’IA',
+    subtitle: '{count} fichiers indexés',
+    stop: 'Arrêter',
+    again: 'Relire à nouveau',
+    writing: 'Relecture des modifications indexées…',
+    nothingStaged: 'Indexez d’abord des modifications',
+    failed: 'Revue impossible',
+    note: 'Seul le diff indexé est envoyé à Claude. Ses remarques sont des pistes : vérifiez-les avant de corriger.',
+    truncated: {
+      one: '{count} fichier n’a été relu qu’en résumé (diff trop long) : {files}',
+      other: '{count} fichiers n’ont été relus qu’en résumé (diff trop long) : {files}',
+    },
+  },
+  conflicts: {
+    action: 'Proposer avec l’IA',
+    actionTitle: 'Claude propose une résolution pour chaque conflit du fichier',
+    stop: 'Arrêter',
+    choice: 'IA',
+    choiceTitle: 'Garder la proposition de l’IA',
+    acceptAll: 'Garder les propositions de l’IA',
+    proposal: 'Proposition de l’IA',
+    writing: 'Analyse des conflits…',
+    failed: 'Proposition de résolution impossible',
+    none: 'Aucune proposition exploitable reçue',
+    omitted: {
+      one: '{count} conflit trop long n’a pas été envoyé : à résoudre à la main.',
+      other: '{count} conflits trop longs n’ont pas été envoyés : à résoudre à la main.',
     },
   },
   hook: {

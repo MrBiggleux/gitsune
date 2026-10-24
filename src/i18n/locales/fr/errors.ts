@@ -119,6 +119,10 @@ export const errors = {
   aiKeyRejected: 'Clé d’API refusée par {subject} : vérifiez-la dans Réglages › IA.',
   aiBusy: '{subject} est saturé ou la limite de requêtes est atteinte : réessayez dans un instant.',
   aiRefused: 'Le modèle a refusé de répondre ({subject}).',
+  copilotMissing:
+    'GitHub Copilot CLI est introuvable : installez-la (voir Réglages › IA), puis relancez Gitsune.',
+  copilotLogin:
+    'GitHub Copilot CLI n’est pas connectée à votre compte : utilisez « Se connecter » dans Réglages › IA, ou lancez `copilot login` dans un terminal.',
   locked: 'Le dépôt est verrouillé par un autre programme (fichier .lock).',
   alreadyExists: 'Existe déjà.',
   notFound: 'Introuvable.',

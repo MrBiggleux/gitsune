@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { promptLanguage, splitCommitMessage, withoutFence } from './assist';
+import {
+  conflictParts,
+  parseAiResolutions,
+  promptLanguage,
+  splitCommitMessage,
+  withoutFence,
+} from './assist';
+import { parseConflicts } from './conflict';
 
 describe('message de commit reçu', () => {
   it('résumé seul, puis résumé et description', () => {
@@ -31,5 +38,38 @@ describe('message de commit reçu', () => {
   it('script reçu dans un bloc de code', () => {
     expect(withoutFence('```sh\n#!/bin/sh\nexit 0\n```\n')).toBe('#!/bin/sh\nexit 0');
     expect(withoutFence('\n#!/bin/sh\n')).toBe('#!/bin/sh\n');
+  });
+
+  it('conflits envoyés : côtés et contexte', () => {
+    const parsed = parseConflicts(
+      'a\nb\n<<<<<<< HEAD\nnous\n=======\neux\n>>>>>>> feature\nc\n<<<<<<< HEAD\n=======\nx\n>>>>>>> feature\n',
+    );
+    const parts = conflictParts(parsed);
+    expect(parts).toHaveLength(2);
+    expect(parts[0]).toMatchObject({
+      index: 0,
+      before: 'a\nb',
+      ours: 'nous',
+      theirs: 'eux',
+      after: 'c',
+    });
+    expect(parts[1]).toMatchObject({ index: 1, before: 'c', ours: '', theirs: 'x', base: null });
+  });
+
+  it('propositions reçues, complètes seulement', () => {
+    const text =
+      '<conflict n="1">\n<why>Les deux.</why>\n<result>\nnous\neux\n</result>\n</conflict>\n' +
+      '<conflict n="2">\n<why>Rien à garder.</why>\n<result>\n</result>\n</conflict>\n' +
+      '<conflict n="3">\n<why>En cours';
+    const found = parseAiResolutions(text);
+    expect(found.get(0)).toEqual({ why: 'Les deux.', lines: ['nous', 'eux'] });
+    expect(found.get(1)).toEqual({ why: 'Rien à garder.', lines: [] });
+    expect(found.has(2)).toBe(false);
+    // Proposition qui garde des marqueurs : ignorée.
+    expect(
+      parseAiResolutions(
+        '<conflict n="1"><why>?</why><result>\n<<<<<<< HEAD\na\n</result></conflict>',
+      ).size,
+    ).toBe(0);
   });
 });

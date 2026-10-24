@@ -83,6 +83,14 @@
   jusqu'à ce que l'interface les prenne, `src/lib/cloneLinks.ts` les analyse (et le texte du
   presse-papier à l'ouverture du dialogue de clone) en n'acceptant que https, http, ssh, git
   et la forme `utilisateur@hôte:chemin`.
+- **Aides IA** (`src-tauri/src/ai.rs`, `copilot.rs`) : désactivées par défaut. Claude (API
+  Messages), OpenAI (API Responses) et Gemini (`streamGenerateContent`) en HTTP direct, réponse en
+  flux (SSE) relayée à l'interface par l'événement `gitsune://ai`, demandes annulables ; clés
+  d'API dans le trousseau (`ai:<fournisseur>`). GitHub Copilot passe par la CLI de l'utilisateur
+  (`copilot`, connectée par `copilot login` ou `gh`) en mode non interactif, sans aucun outil
+  (`--available-tools none`), demande sur l'entrée standard, dans un dossier de travail vide.
+  Le contexte (diff indexé ou d'un commit, borné ; résumés récents) vient de
+  `gitsune-core::assist` ; les consignes sont dans `ai.rs`.
 - **Fenêtre** : taille, position et état (agrandie, plein écran) enregistrés à la fermeture et
   rétablis au lancement par `tauri-plugin-window-state` (`.window-state.json` dans le dossier
   de configuration ; position ignorée si son écran n'est plus branché). La fenêtre est créée

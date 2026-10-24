@@ -3,23 +3,32 @@ import type { Messages } from '../../index';
 /** AI helpers: settings (provider, model, key) and commit message writing. */
 export const assist: Messages['assist'] = {
   intro:
-    'Gitsune can write your commit messages and hook scripts with Claude, Anthropic’s model. Nothing is sent until you ask: for a commit message, only the staged diff and the summaries of the latest commits go to Anthropic’s API, with your key; for a hook, the script and your request.',
+    'Gitsune can write your commit messages, explain a commit, review your changes before committing, suggest conflict resolutions and write your hooks, with the model of your choice. Nothing is sent until you ask, and only what the request needs (staged diff, commit, conflicts or script).',
   provider: 'Provider',
   providerDesc: 'When disabled, AI helpers send nothing.',
   off: 'Disabled',
-  anthropic: 'Claude (Anthropic)',
+  providers: {
+    anthropic: 'Claude (Anthropic)',
+    openai: 'ChatGPT (OpenAI)',
+    gemini: 'Gemini (Google)',
+    copilot: 'GitHub Copilot',
+  },
   model: 'Model',
   modelDesc:
-    'Price per million tokens (input / output), billed by Anthropic to your account. A commit message uses a few thousand.',
+    'Price per million tokens (input / output), billed by the provider to your account. A commit message uses a few thousand.',
   modelHints: {
-    'claude-haiku-5-5': 'Fastest and cheapest',
-    'claude-sonnet-5-5': 'Fast and sharper',
-    'claude-opus-5-5': 'Most capable',
+    fast: 'Fastest and cheapest',
+    balanced: 'Fast and sharper',
+    capable: 'Most capable',
   },
   key: 'API key',
   keyDesc: 'Stored in the system keychain, never in a file.',
+  keyNotes: {
+    openai: 'An OpenAI API key, billed per use: a ChatGPT subscription does not include one.',
+    gemini:
+      'A Gemini API key, created in Google AI Studio. Launch prices: Google raises them late 2026 (Flash and Argon).',
+  },
   keySaved: 'Key stored in the keychain',
-  keyPlaceholder: 'sk-ant-…',
   createKey: 'Create a key',
   save: 'Save',
   verify: 'Verify',
@@ -41,6 +50,68 @@ export const assist: Messages['assist'] = {
     truncated: {
       one: 'Diff too long: {count} file was only sent as a summary ({files})',
       other: 'Diff too long: {count} files were only sent as a summary ({files})',
+    },
+  },
+  copilot: {
+    cli: 'GitHub Copilot CLI',
+    detecting: 'Looking for the CLI…',
+    installed: 'Version {version} installed: Gitsune runs it for each request.',
+    missing: 'Not found: install it, then click “Look again”.',
+    install: 'Install',
+    detect: 'Look again',
+    login: 'Sign-in',
+    loginDesc:
+      'With your GitHub account and its Copilot subscription (personal or business): Gitsune never sees a token. A GitHub CLI (gh) session works too.',
+    loginButton: 'Sign in',
+    loggingIn: 'Allow access in the browser…',
+    loggedIn: 'GitHub Copilot CLI signed in',
+    loginFailed: 'Could not sign in: run “copilot login” in a terminal',
+    modelDesc:
+      '“auto” lets Copilot choose; otherwise a model of your subscription (the CLI’s /model command lists them).',
+    note: 'Each request counts toward your Copilot subscription usage. The model has no tools: it reads and changes nothing on your machine.',
+  },
+  explain: {
+    action: 'Explain with AI',
+    title: 'AI explanation',
+    stop: 'Stop',
+    again: 'Explain again',
+    close: 'Close the explanation',
+    writing: 'Reading the commit…',
+    failed: 'Could not explain the commit',
+    truncated: {
+      one: '{count} file was only read as a summary (commit too long).',
+      other: '{count} files were only read as a summary (commit too long).',
+    },
+  },
+  review: {
+    action: 'Review with AI',
+    title: 'AI review',
+    subtitle: '{count} staged files',
+    stop: 'Stop',
+    again: 'Review again',
+    writing: 'Reviewing the staged changes…',
+    nothingStaged: 'Stage some changes first',
+    failed: 'Could not review',
+    note: 'Only the staged diff is sent to Claude. Its remarks are leads: check them before fixing.',
+    truncated: {
+      one: '{count} file was only reviewed as a summary (diff too long): {files}',
+      other: '{count} files were only reviewed as a summary (diff too long): {files}',
+    },
+  },
+  conflicts: {
+    action: 'Suggest with AI',
+    actionTitle: 'Claude suggests a resolution for each conflict of the file',
+    stop: 'Stop',
+    choice: 'AI',
+    choiceTitle: 'Keep the AI suggestion',
+    acceptAll: 'Keep the AI suggestions',
+    proposal: 'AI suggestion',
+    writing: 'Analysing the conflicts…',
+    failed: 'Could not suggest a resolution',
+    none: 'No usable suggestion received',
+    omitted: {
+      one: '{count} conflict was too long to send: resolve it by hand.',
+      other: '{count} conflicts were too long to send: resolve them by hand.',
     },
   },
   hook: {

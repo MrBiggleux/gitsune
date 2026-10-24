@@ -61,6 +61,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   repoSettings: SlidersHorizontal,
   hooks: Webhook,
   ai: Bot,
+  assist: Sparkles,
   files: FileSliders,
   tools: SquareTerminal,
   settings: Settings,

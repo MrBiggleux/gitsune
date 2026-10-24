@@ -30,6 +30,7 @@ import type {
   MergeOutcome,
   ProgressEvent,
   AiChunk,
+  AiService,
   RebaseOutcome,
   RefInfo,
   RemoteInfo,
@@ -244,8 +245,22 @@ let accounts: Account[] = initialAccounts();
 let sshKeys: SshKey[] = initialSshKeys();
 const progressListeners = new Set<(event: ProgressEvent) => void>();
 const aiListeners = new Set<(chunk: AiChunk) => void>();
-/** Démo : clé d'API « enregistrée » (rien n'est envoyé nulle part) et demandes annulées. */
-let demoAiKey = false;
+/** Démo : clés d'API « enregistrées » (rien n'est envoyé nulle part) et demandes annulées. */
+const demoAiKeys = new Set<string>();
+/** Démo : GitHub Copilot CLI présente, connectée après « Se connecter ». */
+let demoCopilotLogged = false;
+const AI_LABELS: Record<AiService, string> = {
+  anthropic: 'Claude',
+  openai: 'OpenAI',
+  gemini: 'Gemini',
+  copilot: 'GitHub Copilot',
+};
+/** Démo : fournisseur prêt (clé enregistrée, ou Copilot connecté), sinon l'erreur du moteur. */
+function requireAi(provider: AiService) {
+  if (provider === 'copilot') {
+    if (!demoCopilotLogged) fail('copilotLogin');
+  } else if (!demoAiKeys.has(provider)) fail('aiKeyMissing', AI_LABELS[provider]);
+}
 const aiCancelled = new Set<string>();
 const changeListeners = new Set<(path: string) => void>();
 
@@ -2286,22 +2301,35 @@ export const demoBackend: Backend = {
   },
   async aiStatus() {
     await sleep(80);
-    return { anthropicKey: demoAiKey };
+    return {
+      anthropicKey: demoAiKeys.has('anthropic'),
+      openaiKey: demoAiKeys.has('openai'),
+      geminiKey: demoAiKeys.has('gemini'),
+    };
   },
-  async setAiKey(key) {
+  async setAiKey(provider, key) {
     await write();
-    demoAiKey = !!key?.trim();
+    if (key?.trim()) demoAiKeys.add(provider);
+    else demoAiKeys.delete(provider);
   },
-  async aiCheck(key) {
+  async aiCheck(provider, key) {
     await sleep(500);
     const typed = key?.trim();
-    if (!typed && !demoAiKey) fail('aiKeyMissing', 'Claude');
+    if (!typed && !demoAiKeys.has(provider)) fail('aiKeyMissing', AI_LABELS[provider]);
     // Démo : une clé saisie trop courte est refusée, comme le ferait le service.
-    if (typed && typed.length < 8) fail('aiKeyRejected', 'Claude');
+    if (typed && typed.length < 8) fail('aiKeyRejected', AI_LABELS[provider]);
+  },
+  async copilotStatus() {
+    await sleep(150);
+    return { installed: true, version: '1.0.103' };
+  },
+  async copilotLogin() {
+    await sleep(1200);
+    demoCopilotLogged = true;
   },
   async aiCommitMessage(request, opId) {
     const repo = repoAt(request.path);
-    if (!demoAiKey) fail('aiKeyMissing', 'Claude');
+    requireAi(request.provider);
     const staged = repo.work.filter((f) => f.hunks.some((h) => h.staged)).map((f) => f.path);
     if (!staged.length) fail('nothingToCommit');
     return {
@@ -2309,8 +2337,47 @@ export const demoBackend: Backend = {
       truncated: [],
     };
   },
+  async aiExplainCommit(request, opId) {
+    requireAi(request.provider);
+    const repo = repoAt(request.path);
+    const c = repo.commits.get(resolveRef(repo, request.commit ?? 'HEAD').id)!;
+    const [subject] = c.message.split('\n');
+    const files = c.files.map(
+      (f) =>
+        `- \`${f.path}\` : ${f.status === 'added' ? 'ajouté' : f.status === 'deleted' ? 'supprimé' : `+${f.additions} −${f.deletions}`}`,
+    );
+    const text = `Ce commit apporte « ${subject.replace(/^\w+(\([^)]*\))?!?:\s*/, '')} » (explication de démonstration : la vraie est rédigée par Claude d'après le diff).\n\n${files.join('\n')}\n\n**À vérifier** : rien de particulier dans ce commit de démonstration.`;
+    return { ...(await demoStream(opId, text, 25)), truncated: [] };
+  },
+  async aiReview(request, opId) {
+    requireAi(request.provider);
+    const repo = repoAt(request.path);
+    const staged = repo.work.filter((f) => f.hunks.some((h) => h.staged)).map((f) => f.path);
+    if (!staged.length) fail('nothingToCommit');
+    const text = [
+      `- **À vérifier** — \`${staged[0]}:12\` : la valeur de retour n'est pas contrôlée ; une erreur passerait inaperçue.`,
+      staged[1] &&
+        `- **Suggestion** — \`${staged[1]}\` : vérifiez que ce fichier doit bien faire partie de ce commit.`,
+      '',
+      "_Revue de démonstration : la vraie est rédigée par Claude d'après le diff indexé._",
+    ]
+      .filter((l): l is string => typeof l === 'string')
+      .join('\n');
+    return { ...(await demoStream(opId, text, 25)), truncated: [] };
+  },
+  async aiResolveConflicts(request, opId) {
+    requireAi(request.provider);
+    // Démo : les deux côtés gardés (le nôtre d'abord), sans doublon de lignes.
+    const text = request.conflicts
+      .map((c) => {
+        const lines = [...new Set([...c.ours.split('\n'), ...c.theirs.split('\n')])].join('\n');
+        return `<conflict n="${c.index + 1}">\n<why>Les deux côtés ajoutent des lignes compatibles : elles sont toutes gardées (proposition de démonstration).</why>\n<result>\n${lines}\n</result>\n</conflict>`;
+      })
+      .join('\n');
+    return { ...(await demoStream(opId, text, 15)), omitted: 0 };
+  },
   async aiHookScript(request, opId) {
-    if (!demoAiKey) fail('aiKeyMissing', 'Claude');
+    requireAi(request.provider);
     return demoStream(opId, demoHookScript(request.hook, request.instruction), 12);
   },
   async aiCancel(opId) {

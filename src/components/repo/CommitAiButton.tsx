@@ -1,12 +1,12 @@
-import { Sparkles, Square } from 'lucide-react';
+import { ScanSearch, Sparkles, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
-import { promptLanguage, splitCommitMessage } from '../../lib/assist';
+import { splitCommitMessage } from '../../lib/assist';
 import { backend } from '../../lib/backend';
 import type { ConventionRules } from '../../lib/commitConvention';
-import { useAiReady } from '../../store/assist';
-import { useSettings } from '../../store/settings';
+import { aiOptions, openAiSettings, streamAi, useAiReady } from '../../store/assist';
 import { notify } from '../../store/toasts';
+import { useSettings } from '../../store/settings';
 import { confirm, useUi } from '../../store/ui';
 
 /**
@@ -33,8 +33,6 @@ export function CommitAiButton({
 }) {
   const t = useT();
   const ready = useAiReady();
-  const model = useSettings((s) => s.aiModel);
-  const language = useSettings((s) => s.language);
   const [running, setRunning] = useState<string | null>(null);
   // Astuce React : une ref (et non l'état) pour que le nettoyage au démontage voie la
   // rédaction en cours sans relancer l'effet à chaque changement.
@@ -49,21 +47,21 @@ export function CommitAiButton({
     const opId = crypto.randomUUID();
     current.current = opId;
     setRunning(opId);
-    let text = '';
-    const stop = backend.onAiChunk((chunk) => {
-      if (chunk.opId !== opId) return;
-      text += chunk.text;
-      const message = splitCommitMessage(text);
-      onMessage(message.summary, message.body);
-    });
     try {
-      const result = await backend.aiCommitMessage(
-        {
-          path,
-          model,
-          language: promptLanguage(language),
-          convention: rules && { types: rules.types, scopes: rules.scopes },
-          maxSummary,
+      const result = await streamAi(
+        (op) =>
+          backend.aiCommitMessage(
+            {
+              path,
+              ...aiOptions(),
+              convention: rules && { types: rules.types, scopes: rules.scopes },
+              maxSummary,
+            },
+            op,
+          ),
+        (text) => {
+          const message = splitCommitMessage(text);
+          onMessage(message.summary, message.body);
         },
         opId,
       );
@@ -79,7 +77,6 @@ export function CommitAiButton({
     } catch (error) {
       notify.error(t('assist.commit.failed'), error, { path });
     } finally {
-      stop();
       current.current = null;
       setRunning(null);
     }
@@ -91,7 +88,7 @@ export function CommitAiButton({
       return;
     }
     if (!ready) {
-      useUi.getState().open({ kind: 'settings', section: 'assist' });
+      openAiSettings();
       return;
     }
     if (!hasText) {
@@ -124,6 +121,32 @@ export function CommitAiButton({
       onClick={click}
     >
       {running ? <Square size={11} /> : <Sparkles size={14} />}
+    </button>
+  );
+}
+
+/**
+ * Bouton « Relire avec l'IA » de la zone de commit (affiché une fois un fournisseur choisi) :
+ * ouvre la revue du diff indexé.
+ */
+export function ReviewButton({ path, staged }: { path: string; staged: number }) {
+  const t = useT();
+  const provider = useSettings((s) => s.aiProvider);
+  const ready = useAiReady();
+  if (provider === 'off') return null;
+  const title = staged ? t('assist.review.action') : t('assist.review.nothingStaged');
+  return (
+    <button
+      type="button"
+      className="btn small ghost commit-review"
+      title={title}
+      aria-label={title}
+      disabled={!staged}
+      onClick={() =>
+        ready ? useUi.getState().open({ kind: 'ai-review', path }) : openAiSettings()
+      }
+    >
+      <ScanSearch size={14} />
     </button>
   );
 }

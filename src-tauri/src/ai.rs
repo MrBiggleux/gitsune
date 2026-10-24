@@ -1,10 +1,13 @@
-//! Aides IA : messages de commit (et, ensuite, explications et relectures) rédigés par
-//! Claude, via l'API Messages d'Anthropic (HTTP direct : pas de SDK officiel en Rust).
+//! Aides IA : messages de commit, explications, revues, conflits et hooks, rédigés par le
+//! modèle choisi dans Réglages › IA.
 //!
-//! - La clé d'API est dans le trousseau (`ai:anthropic`), jamais envoyée à l'interface.
+//! - Claude (API Messages d'Anthropic), OpenAI (API Responses) et Gemini (API Gemini) : HTTP
+//!   direct ; la clé d'API de chacun est dans le trousseau (`ai:<fournisseur>`), jamais
+//!   envoyée à l'interface.
+//! - GitHub Copilot : par la CLI de l'utilisateur (voir `copilot.rs`).
 //! - Réponse en flux (SSE) : le texte arrive à l'interface au fur et à mesure (événement
 //!   `gitsune://ai`) ; une demande peut être annulée.
-//! - Seul ce que l'utilisateur demande est envoyé (diff indexé, derniers résumés de commit).
+//! - Seul ce que l'utilisateur demande est envoyé (diff indexé, derniers résumés de commit…).
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,15 +17,13 @@ use gitsune_core::{err, Error};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-/// Clé du trousseau de la clé d'API d'Anthropic.
-pub const ANTHROPIC_KEY: &str = "ai:anthropic";
-/// Nom affiché du fournisseur (sujet des erreurs).
-const ANTHROPIC: &str = "Claude";
-const API: &str = "https://api.anthropic.com/v1";
-const VERSION: &str = "2026-10-21";
-/// Modèles qui acceptent le repli côté serveur en cas de refus (`fallbacks: "default"`).
+const ANTHROPIC_API: &str = "https://api.anthropic.com/v1";
+const ANTHROPIC_VERSION: &str = "2026-10-21";
+/// Modèles Claude qui acceptent le repli côté serveur en cas de refus (`fallbacks`).
 const FALLBACK_MODELS: [&str; 2] = ["claude-opus-5-5", "claude-sonnet-5-5"];
 const FALLBACK_BETA: &str = "server-side-fallback-2026-07-01";
+const OPENAI_API: &str = "https://api.openai.com/v1";
+const GEMINI_API: &str = "https://generativelanguage.googleapis.com/v1beta";
 
 /// Demandes en cours, annulables par leur identifiant d'opération.
 #[derive(Default)]
@@ -64,6 +65,7 @@ impl AiJobs {
 }
 
 /// Demande au modèle : consigne (system), message, longueur et effort.
+#[derive(Debug, Clone)]
 pub struct Prompt {
     pub system: String,
     pub user: String,
@@ -80,55 +82,157 @@ pub struct AiText {
     pub cancelled: bool,
 }
 
-fn request_body(model: &str, prompt: &Prompt) -> Value {
-    let mut body = json!({
-        "model": model,
-        "max_tokens": prompt.max_tokens,
-        "stream": true,
-        "system": prompt.system,
-        "messages": [{ "role": "user", "content": prompt.user }],
-        "output_config": { "effort": prompt.effort },
-    });
-    if FALLBACK_MODELS.contains(&model) {
-        body["fallbacks"] = json!("default");
-    }
-    body
+/// Fournisseur d'une demande.
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Provider {
+    #[default]
+    Anthropic,
+    Openai,
+    Gemini,
+    /// GitHub Copilot, par sa CLI (pas de clé : voir `copilot.rs`).
+    Copilot,
 }
 
-/// Erreur structurée d'une réponse HTTP en échec (corps JSON `{error: {type, message}}`).
-fn http_error(status: u16, body: &str) -> Error {
+impl Provider {
+    /// Clé du trousseau de sa clé d'API (`None` : pas de clé, Copilot).
+    pub fn key_name(self) -> Option<&'static str> {
+        match self {
+            Provider::Anthropic => Some("ai:anthropic"),
+            Provider::Openai => Some("ai:openai"),
+            Provider::Gemini => Some("ai:gemini"),
+            Provider::Copilot => None,
+        }
+    }
+
+    /// Nom affiché (sujet des erreurs).
+    pub fn label(self) -> &'static str {
+        match self {
+            Provider::Anthropic => "Claude",
+            Provider::Openai => "OpenAI",
+            Provider::Gemini => "Gemini",
+            Provider::Copilot => "GitHub Copilot",
+        }
+    }
+
+    fn host(self) -> &'static str {
+        match self {
+            Provider::Anthropic => "api.anthropic.com",
+            Provider::Openai => "api.openai.com",
+            Provider::Gemini => "generativelanguage.googleapis.com",
+            Provider::Copilot => "GitHub Copilot",
+        }
+    }
+}
+
+/// Requête de génération en flux, selon le fournisseur.
+fn request(
+    client: &reqwest::Client,
+    provider: Provider,
+    key: &str,
+    model: &str,
+    prompt: &Prompt,
+) -> reqwest::RequestBuilder {
+    let builder = match provider {
+        Provider::Openai => client
+            .post(format!("{OPENAI_API}/responses"))
+            .bearer_auth(key)
+            .json(&json!({
+                "model": model,
+                "instructions": prompt.system,
+                "input": prompt.user,
+                "max_output_tokens": prompt.max_tokens,
+                "reasoning": { "effort": prompt.effort },
+                "stream": true,
+                // Rien n'est gardé côté OpenAI après la réponse.
+                "store": false,
+            })),
+        Provider::Gemini => client
+            .post(format!(
+                "{GEMINI_API}/models/{model}:streamGenerateContent?alt=sse"
+            ))
+            .header("x-goog-api-key", key)
+            .json(&json!({
+                "systemInstruction": { "parts": [{ "text": prompt.system }] },
+                "contents": [{ "role": "user", "parts": [{ "text": prompt.user }] }],
+                // La réflexion du modèle compte dans cette limite : marge large.
+                "generationConfig": { "maxOutputTokens": (prompt.max_tokens * 4).min(65_536) },
+            })),
+        Provider::Anthropic | Provider::Copilot => {
+            let mut body = json!({
+                "model": model,
+                "max_tokens": prompt.max_tokens,
+                "stream": true,
+                "system": prompt.system,
+                "messages": [{ "role": "user", "content": prompt.user }],
+                "output_config": { "effort": prompt.effort },
+            });
+            let mut builder = client
+                .post(format!("{ANTHROPIC_API}/messages"))
+                .header("x-api-key", key)
+                .header("anthropic-version", ANTHROPIC_VERSION);
+            if FALLBACK_MODELS.contains(&model) {
+                body["fallbacks"] = json!("default");
+                builder = builder.header("anthropic-beta", FALLBACK_BETA);
+            }
+            builder.json(&body)
+        }
+    };
+    // Réponse en flux : pas de délai global (celui du client coupe à 30 s).
+    builder.timeout(std::time::Duration::from_secs(300))
+}
+
+/// Erreur structurée d'une réponse HTTP en échec (corps JSON `{error: {message…}}`, commun
+/// aux trois services).
+fn http_error(provider: Provider, status: u16, body: &str) -> Error {
     let message = serde_json::from_str::<Value>(body)
         .ok()
         .and_then(|v| v["error"]["message"].as_str().map(str::to_string))
         .unwrap_or_default();
+    // Gemini : clé invalide en 400 (« API key not valid », raison API_KEY_INVALID).
+    let bad_key = provider == Provider::Gemini && body.contains("API_KEY_INVALID");
     match status {
-        401 | 403 => err!(AiKeyRejected, ANTHROPIC).detail(message),
-        429 | 529 => err!(AiBusy, ANTHROPIC).detail(message),
-        _ => err!(ProviderApi, "api.anthropic.com").detail(format!("{status} {message}")),
+        401 | 403 => err!(AiKeyRejected, provider.label()).detail(message),
+        400 if bad_key => err!(AiKeyRejected, provider.label()).detail(message),
+        429 | 503 | 529 => err!(AiBusy, provider.label()).detail(message),
+        _ => err!(ProviderApi, provider.host()).detail(format!("{status} {message}")),
     }
 }
 
-/// Événement du flux : texte à ajouter, ou fin avec la raison d'arrêt.
-#[derive(Debug, PartialEq, Eq)]
+/// Événement du flux : texte à ajouter, échec, ou rien d'utile.
+#[derive(Debug)]
 enum Event {
     Text(String),
-    Stop(String),
-    Refusal(String),
-    Error(String, String),
+    Fail(Error),
     Other,
 }
 
-/// Lit un événement SSE (lignes `event:` / `data:`).
-fn parse_event(block: &str) -> Event {
+/// Données JSON d'un événement SSE (lignes `data:`).
+fn event_data(block: &str) -> Option<Value> {
     let data: String = block
         .lines()
         .filter_map(|line| line.strip_prefix("data:"))
         .map(str::trim_start)
         .collect::<Vec<_>>()
         .join("\n");
-    let Ok(value) = serde_json::from_str::<Value>(&data) else {
+    serde_json::from_str(&data).ok()
+}
+
+/// Message d'erreur d'un événement, s'il y en a un.
+fn message_of(value: &Value) -> String {
+    value["message"]
+        .as_str()
+        .or(value["error"]["message"].as_str())
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// API Messages (Anthropic).
+fn parse_anthropic(block: &str) -> Event {
+    let Some(value) = event_data(block) else {
         return Event::Other;
     };
+    let provider = Provider::Anthropic;
     match value["type"].as_str() {
         Some("content_block_delta") if value["delta"]["type"] == "text_delta" => Event::Text(
             value["delta"]["text"]
@@ -136,84 +240,150 @@ fn parse_event(block: &str) -> Event {
                 .unwrap_or_default()
                 .to_string(),
         ),
-        Some("message_delta") => match value["delta"]["stop_reason"].as_str() {
-            Some("refusal") => Event::Refusal(
-                value["delta"]["stop_details"]["category"]
-                    .as_str()
-                    .unwrap_or("refusal")
-                    .to_string(),
-            ),
-            Some(reason) => Event::Stop(reason.to_string()),
-            None => Event::Other,
-        },
-        Some("error") => Event::Error(
-            value["error"]["type"]
+        Some("message_delta") if value["delta"]["stop_reason"] == "refusal" => Event::Fail(err!(
+            AiRefused,
+            value["delta"]["stop_details"]["category"]
                 .as_str()
-                .unwrap_or_default()
-                .to_string(),
-            value["error"]["message"]
-                .as_str()
-                .unwrap_or_default()
-                .to_string(),
-        ),
+                .unwrap_or("refusal")
+        )),
+        Some("error") => Event::Fail(match value["error"]["type"].as_str() {
+            Some("overloaded_error" | "rate_limit_error") => {
+                err!(AiBusy, provider.label()).detail(message_of(&value))
+            }
+            Some("authentication_error" | "permission_error") => {
+                err!(AiKeyRejected, provider.label()).detail(message_of(&value))
+            }
+            _ => err!(ProviderApi, provider.host()).detail(message_of(&value)),
+        }),
         _ => Event::Other,
     }
 }
 
-/// Envoie `prompt` à `model` en flux ; `on_text` reçoit chaque morceau de texte.
+/// API Responses (OpenAI).
+fn parse_openai(block: &str) -> Event {
+    let Some(value) = event_data(block) else {
+        return Event::Other;
+    };
+    let provider = Provider::Openai;
+    match value["type"].as_str() {
+        Some("response.output_text.delta") => {
+            Event::Text(value["delta"].as_str().unwrap_or_default().to_string())
+        }
+        Some("response.refusal.done") => Event::Fail(
+            err!(AiRefused, "refusal").detail(value["refusal"].as_str().unwrap_or_default()),
+        ),
+        Some("response.failed") => {
+            let error = &value["response"]["error"];
+            Event::Fail(match error["code"].as_str() {
+                Some("rate_limit_exceeded" | "server_error") => {
+                    err!(AiBusy, provider.label()).detail(message_of(error))
+                }
+                _ => err!(ProviderApi, provider.host()).detail(message_of(error)),
+            })
+        }
+        Some("error") => Event::Fail(match value["code"].as_str() {
+            Some("rate_limit_exceeded") => {
+                err!(AiBusy, provider.label()).detail(message_of(&value))
+            }
+            _ => err!(ProviderApi, provider.host()).detail(message_of(&value)),
+        }),
+        _ => Event::Other,
+    }
+}
+
+/// API Gemini (`streamGenerateContent`) : texte des parties hors réflexion du modèle.
+fn parse_gemini(block: &str) -> Event {
+    let Some(value) = event_data(block) else {
+        return Event::Other;
+    };
+    if let Some(reason) = value["promptFeedback"]["blockReason"].as_str() {
+        return Event::Fail(err!(AiRefused, reason));
+    }
+    if value["error"].is_object() {
+        return Event::Fail(err!(ProviderApi, Provider::Gemini.host()).detail(message_of(&value)));
+    }
+    let candidate = &value["candidates"][0];
+    if let Some(reason @ ("SAFETY" | "PROHIBITED_CONTENT" | "BLOCKLIST" | "SPII" | "RECITATION")) =
+        candidate["finishReason"].as_str()
+    {
+        return Event::Fail(err!(AiRefused, reason));
+    }
+    let text: String = candidate["content"]["parts"]
+        .as_array()
+        .map(|parts| {
+            parts
+                .iter()
+                .filter(|p| p["thought"] != true)
+                .filter_map(|p| p["text"].as_str())
+                .collect()
+        })
+        .unwrap_or_default();
+    if text.is_empty() {
+        Event::Other
+    } else {
+        Event::Text(text)
+    }
+}
+
+/// Fin du premier événement SSE complet de `buffer` : position et longueur du séparateur
+/// (ligne vide, `\n\n` ou `\r\n\r\n`).
+fn event_end(buffer: &[u8]) -> Option<(usize, usize)> {
+    let lf = buffer.windows(2).position(|w| w == b"\n\n").map(|i| (i, 2));
+    let crlf = buffer
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .map(|i| (i, 4));
+    match (lf, crlf) {
+        (Some(a), Some(b)) => Some(if a.0 <= b.0 { a } else { b }),
+        (a, b) => a.or(b),
+    }
+}
+
+/// Envoie `prompt` à `model` du fournisseur `provider` (à clé d'API) en flux ; `on_text`
+/// reçoit chaque morceau de texte.
 pub async fn complete(
     client: &reqwest::Client,
+    provider: Provider,
     key: &str,
     model: &str,
     prompt: &Prompt,
     cancel: &AtomicBool,
     mut on_text: impl FnMut(&str),
 ) -> Result<AiText, Error> {
-    let mut request = client
-        .post(format!("{API}/messages"))
-        .header("x-api-key", key)
-        .header("anthropic-version", VERSION)
-        .header("content-type", "application/json")
-        // Réponse en flux : pas de délai global (celui du client coupe à 30 s).
-        .timeout(std::time::Duration::from_secs(300))
-        .json(&request_body(model, prompt));
-    if FALLBACK_MODELS.contains(&model) {
-        request = request.header("anthropic-beta", FALLBACK_BETA);
-    }
-    let mut response = request.send().await.map_err(net_error)?;
+    let mut response = request(client, provider, key, model, prompt)
+        .send()
+        .await
+        .map_err(|e| net_error(provider, e))?;
     let status = response.status().as_u16();
     if status != 200 {
         let body = response.text().await.unwrap_or_default();
-        return Err(http_error(status, &body));
+        return Err(http_error(provider, status, &body));
     }
+    let parse = match provider {
+        Provider::Openai => parse_openai,
+        Provider::Gemini => parse_gemini,
+        Provider::Anthropic | Provider::Copilot => parse_anthropic,
+    };
     let mut out = AiText::default();
-    let mut buffer = String::new();
-    while let Some(chunk) = response.chunk().await.map_err(net_error)? {
+    // Octets reçus : un caractère accentué peut être coupé entre deux morceaux, on ne
+    // décode que des événements complets.
+    let mut buffer: Vec<u8> = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|e| net_error(provider, e))? {
         if cancel.load(Ordering::Relaxed) {
             out.cancelled = true;
             return Ok(out);
         }
-        buffer.push_str(&String::from_utf8_lossy(&chunk).replace("\r\n", "\n"));
-        while let Some(end) = buffer.find("\n\n") {
-            let block: String = buffer.drain(..end + 2).collect();
-            match parse_event(&block) {
+        buffer.extend_from_slice(&chunk);
+        while let Some((end, sep)) = event_end(&buffer) {
+            let bytes: Vec<u8> = buffer.drain(..end + sep).collect();
+            let block = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
+            match parse(&block) {
                 Event::Text(text) => {
                     out.text.push_str(&text);
                     on_text(&text);
                 }
-                Event::Refusal(category) => return Err(err!(AiRefused, category)),
-                Event::Error(kind, message) => {
-                    return Err(match kind.as_str() {
-                        "overloaded_error" | "rate_limit_error" => {
-                            err!(AiBusy, ANTHROPIC).detail(message)
-                        }
-                        "authentication_error" | "permission_error" => {
-                            err!(AiKeyRejected, ANTHROPIC).detail(message)
-                        }
-                        _ => err!(ProviderApi, "api.anthropic.com").detail(message),
-                    })
-                }
-                Event::Stop(_) | Event::Other => {}
+                Event::Fail(error) => return Err(error),
+                Event::Other => {}
             }
         }
     }
@@ -221,27 +391,35 @@ pub async fn complete(
 }
 
 /// Vérifie une clé (liste des modèles : gratuit, sans rien envoyer d'autre).
-pub async fn check_key(client: &reqwest::Client, key: &str) -> Result<(), Error> {
-    let response = client
-        .get(format!("{API}/models?limit=1"))
-        .header("x-api-key", key)
-        .header("anthropic-version", VERSION)
-        .send()
-        .await
-        .map_err(net_error)?;
+pub async fn check_key(
+    client: &reqwest::Client,
+    provider: Provider,
+    key: &str,
+) -> Result<(), Error> {
+    let request = match provider {
+        Provider::Openai => client.get(format!("{OPENAI_API}/models")).bearer_auth(key),
+        Provider::Gemini => client
+            .get(format!("{GEMINI_API}/models?pageSize=1"))
+            .header("x-goog-api-key", key),
+        Provider::Anthropic | Provider::Copilot => client
+            .get(format!("{ANTHROPIC_API}/models?limit=1"))
+            .header("x-api-key", key)
+            .header("anthropic-version", ANTHROPIC_VERSION),
+    };
+    let response = request.send().await.map_err(|e| net_error(provider, e))?;
     let status = response.status().as_u16();
     if status == 200 {
         return Ok(());
     }
     let body = response.text().await.unwrap_or_default();
-    Err(http_error(status, &body))
+    Err(http_error(provider, status, &body))
 }
 
-fn net_error(e: reqwest::Error) -> Error {
+fn net_error(provider: Provider, e: reqwest::Error) -> Error {
     if e.is_timeout() {
-        err!(Timeout, "api.anthropic.com")
+        err!(Timeout, provider.host())
     } else {
-        err!(Network, "api.anthropic.com").detail(e)
+        err!(Network, provider.host()).detail(e)
     }
 }
 
@@ -261,6 +439,8 @@ pub struct Convention {
 #[serde(rename_all = "camelCase")]
 pub struct CommitMessageRequest {
     pub path: String,
+    #[serde(default)]
+    pub provider: Provider,
     pub model: String,
     /// Langue de l'interface (« français »…), à défaut de commits existants.
     pub language: String,
@@ -324,6 +504,182 @@ pub fn commit_message_prompt(
     }
 }
 
+/* ── Explication d'un commit ─────────────────────────────────────────────── */
+
+/// Demande commune aux aides qui ne portent que sur un dépôt (et un commit) : modèle et
+/// langue de la réponse.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoRequest {
+    pub path: String,
+    #[serde(default)]
+    pub provider: Provider,
+    pub model: String,
+    /// Langue de la réponse, en toutes lettres et en anglais (« French »).
+    pub language: String,
+    /// Commit concerné (explication) ; ignoré pour la revue du diff indexé.
+    #[serde(default)]
+    pub commit: Option<String>,
+}
+
+/// Consigne et message pour expliquer un commit.
+pub fn explain_commit_prompt(
+    request: &RepoRequest,
+    commit: &gitsune_core::assist::CommitPatch,
+) -> Prompt {
+    let system = format!(
+        "You explain a Git commit to a developer who is reading the history.\n\
+         Rules:\n\
+         - Answer in {language}, in Markdown, without preamble or title.\n\
+         - Start with one or two sentences: what the commit does and why, as far as the \
+         message and the diff show it.\n\
+         - Then a short `-` list of the notable changes, grouped by area, with file names in \
+         backticks. Skip trivial details.\n\
+         - End with a line about risks or things to check only if there is something \
+         concrete (behaviour change, migration, removed API…).\n\
+         - Stay factual: no invented motivation, issue or file. Lines `--- path : +N -M` only \
+         give a file's line counts (content left out).",
+        language = request.language,
+    );
+    let kind = if commit.merge {
+        "Merge commit (diff against its first parent: what the merge brought in)"
+    } else {
+        "Commit"
+    };
+    let user = format!(
+        "{kind} message:\n<message>\n{}\n</message>\n\nChanges ({} files):\n<diff>\n{}</diff>",
+        commit.message, commit.patch.files, commit.patch.text
+    );
+    Prompt {
+        system,
+        user,
+        max_tokens: 4000,
+        effort: "low",
+    }
+}
+
+/* ── Revue avant commit ──────────────────────────────────────────────────── */
+
+/// Consigne et message pour relire le diff indexé avant de le commiter.
+pub fn review_prompt(request: &RepoRequest, patch: &gitsune_core::assist::PatchText) -> Prompt {
+    let system = format!(
+        "You review the changes a developer is about to commit, like a careful senior \
+         colleague.\n\
+         Rules:\n\
+         - Answer in {language}, in Markdown, without preamble or title.\n\
+         - Report only real problems, most serious first: bugs and logic errors, security \
+         issues (secrets, tokens, injections), leftovers (debug output, commented-out code, \
+         temporary files), missing error handling, inconsistencies with the surrounding code.\n\
+         - One `-` item per finding: a bold severity word (blocking, to check, suggestion — \
+         translated), the location as `path:line` when the diff gives it, then the problem and \
+         the fix in one or two sentences.\n\
+         - No praise, no summary of the changes, no style nitpicks a formatter would fix.\n\
+         - If nothing deserves attention, say so in one sentence.\n\
+         - Lines `--- path : +N -M` only give a file's line counts (content left out): do not \
+         guess their content.",
+        language = request.language,
+    );
+    let user = format!(
+        "Staged changes ({} files):\n<diff>\n{}</diff>",
+        patch.files, patch.text
+    );
+    Prompt {
+        system,
+        user,
+        max_tokens: 8000,
+        effort: "medium",
+    }
+}
+
+/* ── Conflits ────────────────────────────────────────────────────────────── */
+
+/// Taille maximale des conflits envoyés (caractères) : au-delà, les suivants sont omis.
+const CONFLICTS_BUDGET: usize = 60_000;
+
+/// Un conflit du fichier, avec quelques lignes de contexte de chaque côté.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictPart {
+    /// Rang du conflit dans le fichier (0, 1…).
+    pub index: usize,
+    pub before: String,
+    pub ours: String,
+    pub theirs: String,
+    /// Version d'origine (style diff3), si connue.
+    pub base: Option<String>,
+    pub after: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictsRequest {
+    #[serde(default)]
+    pub provider: Provider,
+    pub model: String,
+    pub language: String,
+    /// Fichier en conflit, relatif au dépôt.
+    pub file: String,
+    pub ours_label: String,
+    pub theirs_label: String,
+    pub conflicts: Vec<ConflictPart>,
+}
+
+/// Consigne et message pour proposer une résolution de chaque conflit d'un fichier ; le
+/// second élément : nombre de conflits omis faute de place.
+pub fn conflicts_prompt(request: &ConflictsRequest) -> (Prompt, usize) {
+    let system = format!(
+        "You help a developer resolve Git conflicts in the file `{file}`.\n\
+         For each conflict, propose the resolved code: combine both sides when their intents \
+         are compatible; when they contradict, keep the most plausible one and say so.\n\
+         Output format, for each conflict in order, and nothing else:\n\
+         <conflict n=\"N\">\n<why>One short sentence in {language} explaining the \
+         resolution.</why>\n<result>\nthe resolved lines\n</result>\n</conflict>\n\
+         Rules for <result>: exact code with the original indentation, no conflict markers, \
+         only the lines replacing the conflict (not the context); empty if the right \
+         resolution removes everything.",
+        file = request.file,
+        language = request.language,
+    );
+    let mut user = String::new();
+    let mut skipped = 0;
+    for part in &request.conflicts {
+        let mut block = format!(
+            "Conflict {n}\nContext before:\n<before>\n{before}\n</before>\n\
+             Ours ({ours_label}):\n<ours>\n{ours}\n</ours>\n",
+            n = part.index + 1,
+            before = part.before,
+            ours_label = request.ours_label,
+            ours = part.ours,
+        );
+        if let Some(base) = &part.base {
+            block.push_str(&format!(
+                "Base (common ancestor):\n<base>\n{base}\n</base>\n"
+            ));
+        }
+        block.push_str(&format!(
+            "Theirs ({theirs_label}):\n<theirs>\n{theirs}\n</theirs>\n\
+             Context after:\n<after>\n{after}\n</after>\n\n",
+            theirs_label = request.theirs_label,
+            theirs = part.theirs,
+            after = part.after,
+        ));
+        if user.len() + block.len() > CONFLICTS_BUDGET && !user.is_empty() {
+            skipped += 1;
+        } else {
+            user.push_str(&block);
+        }
+    }
+    (
+        Prompt {
+            system,
+            user,
+            max_tokens: 16000,
+            effort: "medium",
+        },
+        skipped,
+    )
+}
+
 /* ── Script de hook ──────────────────────────────────────────────────────── */
 
 /// Taille maximale du script actuel envoyé avec la demande, en caractères.
@@ -334,6 +690,8 @@ const MAX_SCRIPT: usize = 40_000;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HookScriptRequest {
+    #[serde(default)]
+    pub provider: Provider,
     pub model: String,
     /// Langue de l'interface, pour les commentaires et les messages du script.
     pub language: String,
@@ -389,77 +747,179 @@ pub fn hook_script_prompt(request: &HookScriptRequest) -> Prompt {
 mod tests {
     use super::*;
 
+    fn text(event: Event) -> Option<String> {
+        match event {
+            Event::Text(text) => Some(text),
+            _ => None,
+        }
+    }
+
+    fn code(event: Event) -> Option<gitsune_core::ErrorCode> {
+        match event {
+            Event::Fail(error) => Some(error.code),
+            _ => None,
+        }
+    }
+
     #[test]
-    fn evenements_du_flux() {
+    fn flux_anthropic() {
         assert_eq!(
-            parse_event(
+            text(parse_anthropic(
                 "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"feat: \"}}\n\n"
+            )),
+            Some("feat: ".into())
+        );
+        assert!(matches!(
+            parse_anthropic(
+                "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}"
             ),
-            Event::Text("feat: ".into())
-        );
-        assert_eq!(
-            parse_event("event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}"),
-            Event::Stop("end_turn".into())
-        );
-        assert_eq!(
-            parse_event("data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"refusal\",\"stop_details\":{\"category\":\"cyber\"}}}"),
-            Event::Refusal("cyber".into())
-        );
-        assert_eq!(
-            parse_event("event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}"),
-            Event::Error("overloaded_error".into(), "Overloaded".into())
-        );
-        // Pensée (bloc vide) et événements sans texte : ignorés.
-        assert_eq!(
-            parse_event("data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"\"}}"),
             Event::Other
+        ));
+        assert_eq!(
+            code(parse_anthropic("data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"refusal\",\"stop_details\":{\"category\":\"cyber\"}}}")),
+            Some(gitsune_core::ErrorCode::AiRefused)
         );
         assert_eq!(
-            parse_event("event: ping\ndata: {\"type\":\"ping\"}"),
-            Event::Other
+            code(parse_anthropic("event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}")),
+            Some(gitsune_core::ErrorCode::AiBusy)
         );
+        // Pensée et événements sans texte : ignorés.
+        assert!(matches!(
+            parse_anthropic("data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"\"}}"),
+            Event::Other
+        ));
+        assert!(matches!(
+            parse_anthropic("event: ping\ndata: {\"type\":\"ping\"}"),
+            Event::Other
+        ));
+    }
+
+    #[test]
+    fn flux_openai() {
+        assert_eq!(
+            text(parse_openai("event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"item_id\":\"msg\",\"output_index\":0,\"content_index\":0,\"delta\":\"Hi\",\"sequence_number\":4}")),
+            Some("Hi".into())
+        );
+        assert_eq!(
+            code(parse_openai(
+                "data: {\"type\":\"response.refusal.done\",\"refusal\":\"non\"}"
+            )),
+            Some(gitsune_core::ErrorCode::AiRefused)
+        );
+        assert_eq!(
+            code(parse_openai("data: {\"type\":\"response.failed\",\"response\":{\"error\":{\"code\":\"server_error\",\"message\":\"oups\"}}}")),
+            Some(gitsune_core::ErrorCode::AiBusy)
+        );
+        assert_eq!(
+            code(parse_openai("data: {\"type\":\"error\",\"code\":\"ERR\",\"message\":\"Something went wrong\",\"param\":null}")),
+            Some(gitsune_core::ErrorCode::ProviderApi)
+        );
+        assert!(matches!(
+            parse_openai("data: {\"type\":\"response.created\"}"),
+            Event::Other
+        ));
+    }
+
+    #[test]
+    fn flux_gemini() {
+        assert_eq!(
+            text(parse_gemini("data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"réflexion\",\"thought\":true},{\"text\":\"feat: a\"}]}}]}")),
+            Some("feat: a".into())
+        );
+        assert_eq!(
+            code(parse_gemini(
+                "data: {\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}"
+            )),
+            Some(gitsune_core::ErrorCode::AiRefused)
+        );
+        assert_eq!(
+            code(parse_gemini(
+                "data: {\"candidates\":[{\"finishReason\":\"PROHIBITED_CONTENT\"}]}"
+            )),
+            Some(gitsune_core::ErrorCode::AiRefused)
+        );
+        assert!(matches!(
+            parse_gemini(
+                "data: {\"candidates\":[{\"content\":{\"parts\":[]},\"finishReason\":\"STOP\"}]}"
+            ),
+            Event::Other
+        ));
     }
 
     #[test]
     fn erreurs_http() {
         assert_eq!(
             http_error(
+                Provider::Anthropic,
                 401,
                 r#"{"error":{"type":"authentication_error","message":"invalid x-api-key"}}"#
             )
             .code,
             gitsune_core::ErrorCode::AiKeyRejected
         );
-        assert_eq!(http_error(529, "").code, gitsune_core::ErrorCode::AiBusy);
         assert_eq!(
-            http_error(500, "").code,
+            http_error(Provider::Anthropic, 529, "").code,
+            gitsune_core::ErrorCode::AiBusy
+        );
+        assert_eq!(
+            http_error(
+                Provider::Gemini,
+                400,
+                r#"{"error":{"code":400,"message":"API key not valid.","status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}"#
+            )
+            .code,
+            gitsune_core::ErrorCode::AiKeyRejected
+        );
+        assert_eq!(
+            http_error(Provider::Openai, 500, "").code,
             gitsune_core::ErrorCode::ProviderApi
         );
     }
 
     #[test]
     fn corps_de_requete() {
+        let client = reqwest::Client::new();
         let prompt = Prompt {
             system: "s".into(),
             user: "u".into(),
             max_tokens: 100,
             effort: "low",
         };
-        let haiku = request_body("claude-haiku-5-5", &prompt);
+        let body = |provider, model| -> Value {
+            let req = request(&client, provider, "k", model, &prompt)
+                .build()
+                .unwrap();
+            serde_json::from_slice(req.body().unwrap().as_bytes().unwrap()).unwrap()
+        };
+        let haiku = body(Provider::Anthropic, "claude-haiku-5-5");
         assert_eq!(haiku["output_config"]["effort"], "low");
         assert!(haiku.get("fallbacks").is_none());
         // Aucun paramètre d'échantillonnage (refusés par la version 2026-10-21).
         assert!(haiku.get("temperature").is_none());
         assert_eq!(
-            request_body("claude-opus-5-5", &prompt)["fallbacks"],
+            body(Provider::Anthropic, "claude-opus-5-5")["fallbacks"],
             "default"
         );
+        let openai = body(Provider::Openai, "gpt-6-luna");
+        assert_eq!(openai["instructions"], "s");
+        assert_eq!(openai["store"], false);
+        assert_eq!(openai["reasoning"]["effort"], "low");
+        let gemini = body(Provider::Gemini, "gemini-3.8-flash");
+        assert_eq!(gemini["systemInstruction"]["parts"][0]["text"], "s");
+        assert_eq!(gemini["contents"][0]["parts"][0]["text"], "u");
+        let url = request(&client, Provider::Gemini, "k", "gemini-3.8-flash", &prompt)
+            .build()
+            .unwrap()
+            .url()
+            .to_string();
+        assert!(url.ends_with("/models/gemini-3.8-flash:streamGenerateContent?alt=sse"));
     }
 
     #[test]
     fn consigne_du_message_de_commit() {
         let request = CommitMessageRequest {
             path: "/d".into(),
+            provider: Provider::Anthropic,
             model: "claude-haiku-5-5".into(),
             language: "français".into(),
             convention: Some(Convention {
@@ -484,6 +944,7 @@ mod tests {
     #[test]
     fn consigne_du_script_de_hook() {
         let request = HookScriptRequest {
+            provider: Provider::Anthropic,
             model: "claude-haiku-5-5".into(),
             language: "French".into(),
             hook: "commit-msg".into(),
@@ -501,5 +962,65 @@ mod tests {
         assert!(prompt
             .user
             .contains("<request>\nrefuser les messages sans numéro de ticket\n</request>"));
+    }
+
+    #[test]
+    fn consignes_explication_revue_conflits() {
+        let request = RepoRequest {
+            path: "/d".into(),
+            provider: Provider::Anthropic,
+            model: "claude-haiku-5-5".into(),
+            language: "French".into(),
+            commit: Some("HEAD".into()),
+        };
+        let commit = gitsune_core::assist::CommitPatch {
+            message: "feat: a".into(),
+            merge: true,
+            patch: gitsune_core::assist::PatchText {
+                text: "+x\n".into(),
+                files: 1,
+                truncated: vec![],
+            },
+        };
+        let explain = explain_commit_prompt(&request, &commit);
+        assert!(explain.system.contains("Answer in French"));
+        assert!(explain.user.starts_with("Merge commit"));
+        assert!(explain.user.contains("<message>\nfeat: a\n</message>"));
+        let review = review_prompt(&request, &commit.patch);
+        assert!(review.user.contains("<diff>\n+x\n</diff>"));
+        assert_eq!(review.effort, "medium");
+
+        let part = |index, ours: &str| ConflictPart {
+            index,
+            before: "avant".into(),
+            ours: ours.into(),
+            theirs: "eux".into(),
+            base: None,
+            after: "après".into(),
+        };
+        let conflicts = ConflictsRequest {
+            provider: Provider::Copilot,
+            model: "claude-haiku-5-5".into(),
+            language: "French".into(),
+            file: "src/a.rs".into(),
+            ours_label: "HEAD".into(),
+            theirs_label: "feature/x".into(),
+            conflicts: vec![part(0, "nous"), part(1, &"x".repeat(CONFLICTS_BUDGET))],
+        };
+        let (prompt, skipped) = conflicts_prompt(&conflicts);
+        assert!(prompt.system.contains("`src/a.rs`"));
+        assert!(prompt.user.contains("Conflict 1\n"));
+        assert!(prompt.user.contains("Ours (HEAD):\n<ours>\nnous\n</ours>"));
+        assert!(!prompt.user.contains("<base>"));
+        // Second conflit trop long : omis et compté.
+        assert_eq!(skipped, 1);
+        assert!(!prompt.user.contains("Conflict 2"));
+    }
+
+    #[test]
+    fn fin_des_evenements() {
+        assert_eq!(event_end(b"data: a\n\ndata: b"), Some((7, 2)));
+        assert_eq!(event_end(b"data: a\r\n\r\nx"), Some((7, 4)));
+        assert_eq!(event_end(b"data: \xc3"), None);
     }
 }

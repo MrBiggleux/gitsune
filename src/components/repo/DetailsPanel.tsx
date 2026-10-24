@@ -32,6 +32,7 @@ import { useHosted } from './issueTools';
 import { supportsIssues } from '../../lib/issues';
 import { commitRefs } from '../../lib/commitRefs';
 import { WorkingTree } from './WorkingTree';
+import { CommitExplanation, ExplainButton } from './CommitExplanation';
 
 /** Panneau de droite : indexation et commit (modifications en cours) ou détails d'un commit. */
 export function DetailsPanel({ path }: { path: string }) {
@@ -127,6 +128,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
           >
             <Copy size={13} />
           </button>
+          <ExplainButton path={path} id={detail.id} />
           {/* Signature présente (non vérifiée : Gitsune n'a pas les clés publiques). */}
           {detail.signed && (
             <span className="badge signed-badge" title={t('repo.details.signedTitle')}>
@@ -162,6 +164,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
             indentedCode
           />
         )}
+        <CommitExplanation path={path} id={detail.id} />
         <div className="details-people">
           <Person
             label={t('repo.details.author')}

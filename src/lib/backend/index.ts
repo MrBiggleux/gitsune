@@ -1,9 +1,14 @@
 import type {
   AiChunk,
-  AiCommitMessage,
+  AiAnswer,
   AiCommitMessageRequest,
+  AiConflicts,
+  AiConflictsRequest,
   AiHookScriptRequest,
+  AiKeyedService,
+  AiRepoRequest,
   AiStatus,
+  CopilotStatus,
   AiText,
   BranchMergeState,
   GlobalSkill,
@@ -436,12 +441,22 @@ export interface Backend {
 
   /* Aides IA (Claude) : la clé d'API reste dans le trousseau. */
   aiStatus(): Promise<AiStatus>;
-  /** Enregistre la clé d'API (`null` ou vide : la supprime). */
-  setAiKey(key: string | null): Promise<void>;
+  /** Enregistre la clé d'API d'un fournisseur (`null` ou vide : la supprime). */
+  setAiKey(provider: AiKeyedService, key: string | null): Promise<void>;
   /** Vérifie la clé saisie, ou à défaut celle enregistrée. */
-  aiCheck(key: string | null): Promise<void>;
+  aiCheck(provider: AiKeyedService, key: string | null): Promise<void>;
+  /** GitHub Copilot CLI : présente ou non, et sa version (sans requête facturée). */
+  copilotStatus(): Promise<CopilotStatus>;
+  /** Connecte GitHub Copilot CLI au compte GitHub (`copilot login`, dans le navigateur). */
+  copilotLogin(): Promise<void>;
   /** Message de commit pour le diff indexé ; le texte arrive aussi par `onAiChunk`. */
-  aiCommitMessage(request: AiCommitMessageRequest, opId: string): Promise<AiCommitMessage>;
+  aiCommitMessage(request: AiCommitMessageRequest, opId: string): Promise<AiAnswer>;
+  /** Explication d'un commit (`request.commit`), en Markdown. */
+  aiExplainCommit(request: AiRepoRequest, opId: string): Promise<AiAnswer>;
+  /** Revue du diff indexé avant le commit, en Markdown. */
+  aiReview(request: AiRepoRequest, opId: string): Promise<AiAnswer>;
+  /** Propositions de résolution des conflits d'un fichier (voir `parseAiResolutions`). */
+  aiResolveConflicts(request: AiConflictsRequest, opId: string): Promise<AiConflicts>;
   /** Script d'un hook (rien n'est enregistré) ; le texte arrive aussi par `onAiChunk`. */
   aiHookScript(request: AiHookScriptRequest, opId: string): Promise<AiText>;
   /** Interrompt une demande en cours (le texte reçu est gardé). */

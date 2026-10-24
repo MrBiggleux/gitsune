@@ -31,6 +31,9 @@ export const GitignoreDialog = lazy(() =>
 export const SubmoduleDialog = lazy(() =>
   loaders.submodule().then((m) => ({ default: m.SubmoduleDialog })),
 );
+export const AiReviewDialog = lazy(() =>
+  loaders.aiReview().then((m) => ({ default: m.AiReviewDialog })),
+);
 export const NewIssueDialog = lazy(() =>
   loaders.newIssue().then((m) => ({ default: m.NewIssueDialog })),
 );

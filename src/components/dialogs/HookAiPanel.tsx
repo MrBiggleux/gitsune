@@ -2,10 +2,9 @@ import { motion } from 'motion/react';
 import { Settings, Sparkles, Square, Undo2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
-import { promptLanguage, withoutFence } from '../../lib/assist';
+import { withoutFence } from '../../lib/assist';
 import { backend } from '../../lib/backend';
-import { useAiReady } from '../../store/assist';
-import { useSettings } from '../../store/settings';
+import { aiOptions, streamAi, useAiReady } from '../../store/assist';
 import { notify } from '../../store/toasts';
 import { Spinner } from '../ui';
 
@@ -36,8 +35,6 @@ export function HookAiPanel({
 }) {
   const t = useT();
   const ready = useAiReady();
-  const model = useSettings((s) => s.aiModel);
-  const language = useSettings((s) => s.language);
   const [instruction, setInstruction] = useState('');
   const [running, setRunning] = useState<string | null>(null);
   // Script d'avant la proposition, pour « Revenir au script précédent ».
@@ -56,22 +53,11 @@ export function HookAiPanel({
     current.current = opId;
     setRunning(opId);
     onRunning(true);
-    let text = '';
-    const stop = backend.onAiChunk((chunk) => {
-      if (chunk.opId !== opId) return;
-      text += chunk.text;
-      onScript(withoutFence(text));
-    });
     try {
-      const result = await backend.aiHookScript(
-        {
-          model,
-          language: promptLanguage(language),
-          hook,
-          params,
-          script: previous,
-          instruction,
-        },
+      const result = await streamAi(
+        (op) =>
+          backend.aiHookScript({ ...aiOptions(), hook, params, script: previous, instruction }, op),
+        (text) => onScript(withoutFence(text)),
         opId,
       );
       const proposed = withoutFence(result.text);
@@ -85,7 +71,6 @@ export function HookAiPanel({
       onScript(previous);
       notify.error(t('assist.hook.failed'), error);
     } finally {
-      stop();
       current.current = null;
       setRunning(null);
       onRunning(false);

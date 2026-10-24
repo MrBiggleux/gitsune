@@ -3717,3 +3717,24 @@
   justify-content: space-between;
   gap: 8px;
 }
+
+/* Revue IA avant commit */
+.ai-review-subtitle {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+.ai-review-body.markdown {
+  user-select: text;
+}
+.ai-review-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-review-truncated {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+.ai-review-dialog .ai-review-note {
+  font-size: 12px;
+}

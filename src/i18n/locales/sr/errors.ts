@@ -106,6 +106,10 @@ export const errors: Messages['errors'] = {
   aiBusy:
     '{subject} je preopterećen ili je dostignuto ograničenje zahteva: pokušajte ponovo za trenutak.',
   aiRefused: 'Model je odbio da odgovori ({subject}).',
+  copilotMissing:
+    'GitHub Copilot CLI nije pronađen: instalirajte ga (vidi Podešavanja › AI), pa ponovo pokrenite Gitsune.',
+  copilotLogin:
+    'GitHub Copilot CLI nije prijavljen: koristite „Prijavi se“ u Podešavanja › AI ili pokrenite `copilot login` u terminalu.',
   locked: 'Repozitorijum je zaključao drugi program (.lock fajl).',
   alreadyExists: 'Već postoji.',
   notFound: 'Nije pronađeno.',

@@ -5,7 +5,7 @@
 use git2::{Diff, Patch, Repository, Sort};
 use serde::Serialize;
 
-use crate::repo::{head_commit, open};
+use crate::repo::{head_commit, open, resolve_commit};
 use crate::Result;
 
 /// Taille maximale du diff envoyé, en caractères (de l'ordre de 15 000 jetons) : au-delà, les
@@ -56,6 +56,38 @@ pub fn staged_patch(path: &str, budget: usize) -> Result<PatchText> {
     let mut diff = repo.diff_tree_to_index(tree.as_ref(), None, Some(&mut opts))?;
     diff.find_similar(None)?;
     patch_text(&diff, budget)
+}
+
+/// Ce qu'un commit apporte, pour l'expliquer : son message complet et son diff (par
+/// rapport au premier parent ; tout le contenu pour un premier commit).
+#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitPatch {
+    pub message: String,
+    /// Fusion : le diff montre ce qu'elle apporte à la branche (premier parent).
+    pub merge: bool,
+    pub patch: PatchText,
+}
+
+pub fn commit_patch(path: &str, id: &str, budget: usize) -> Result<CommitPatch> {
+    let repo = open(path)?;
+    let commit = resolve_commit(&repo, id)?;
+    let parent = match commit.parent(0) {
+        Ok(parent) => Some(parent.tree()?),
+        Err(_) => None,
+    };
+    let mut opts = git2::DiffOptions::new();
+    opts.context_lines(3);
+    let mut diff =
+        repo.diff_tree_to_tree(parent.as_ref(), Some(&commit.tree()?), Some(&mut opts))?;
+    diff.find_similar(None)?;
+    Ok(CommitPatch {
+        message: String::from_utf8_lossy(commit.message_bytes())
+            .trim()
+            .to_string(),
+        merge: commit.parent_count() > 1,
+        patch: patch_text(&diff, budget)?,
+    })
 }
 
 /// Texte unifié d'un diff, fichier par fichier, dans la limite de `budget` caractères.

@@ -127,7 +127,7 @@ export const sr: HelpContent = {
           items: [
             '**Odbacivanje** izmene (fajla ili bloka) traži potvrdu: ona se gubi.',
             '**Conventional Commits**: ako repozitorijum prati konvenciju (vidi [podešavanja repozitorijuma](#repoSettings)), rezime se proverava, a Tab dovršava predloženi tip.',
-            '**Poruka koju piše AI**: dugme ✦ u rezimeu traži od Claudea da napiše poruku na osnovu indeksiranog diffa i stila poslednjih commitova (uključujući konvenciju repozitorijuma). Tekst stiže postepeno; drugi klik ga zaustavlja. Podešava se u Podešavanja › AI (model, API ključ).',
+            '**Poruka koju piše AI**: dugme ✦ u rezimeu piše poruku na osnovu indeksiranog diffa i stila poslednjih commit-ova (uključujući konvenciju repozitorijuma); drugi klik je zaustavlja. Dugme lupe, pored Amend, **pregleda** indeksirane izmene pre commit-a. Vidi [AI pomoć](#assist).',
             '**Provera pravopisa**: podvučene reči, desni klik za predloge ili dodavanje u rečnik. Jezici u Podešavanja › Pravopis (ili po repozitorijumu).',
             '**Potpisivanje** commitova (OpenPGP, SSH, X.509): uključuje se u podešavanjima repozitorijuma, odeljak Potpisivanje.',
             '**Stash**: sklonite izmene (dugme Stash na traci alata) i vratite ih kasnije (Pop, ili dvoklik na bočnoj traci).',
@@ -188,6 +188,7 @@ export const sr: HelpContent = {
           items: [
             '**Razreši** otvara pomoćnika, fajl po fajl i konflikt po konflikt.',
             'Za svaki konflikt izaberite **našu** (trenutna grana), **njihovu** (spajana grana), **obe** (bilo kojim redom) ili **osnovu**; rezultat ostaje ručno izmenljiv.',
+            '**Predloži uz AI**: po jedan predlog za svaki konflikt, sa objašnjenjem, dodaje se izborima (dugme **AI**); „Zadrži predloge AI-ja“ ih uzima sve, za pregled u rezultatu ([AI pomoć](#assist)).',
             'Razrešen fajl je staged. Kada je sve razrešeno, **Continue** završava operaciju (merge commit, sledeći korak rebase-a…).',
           ],
         },
@@ -346,7 +347,7 @@ export const sr: HelpContent = {
             '**Povežite** folder sa hookovima (`core.hooksPath`): prate ažuriranja repozitorijuma. **Kopirajte** u `.git/hooks`: zamrznuta kopija.',
             'Svaki hook se uključuje ili isključuje pojedinačno.',
             '**Globalni hookovi** (Podešavanja › Hookovi): za sve repozitorijume. Kad je folder izabran ili napravljen, **Novi hook** dodaje jedan (unapred popunjen, izvršni), a olovka otvara editor: bojenje sintakse, predlozi ({key:editorComplete}) za argumente hooka (`$1`…), promenljive, `git` komande i šablone (`if`, `while read`…), čuvanje ({key:editorSave}).',
-            '**Napiši uz AI** (editor globalnog hooka): opišite šta hook treba da radi ili željenu izmenu; Claude piše skriptu vodeći računa o argumentima hooka, i ona stiže u editor. Ništa se ne čuva: pregledajte je, po potrebi vratite prethodnu skriptu, pa sačuvajte. Podešava se u Podešavanja › AI.',
+            '**Napiši uz AI** (editor globalnog hooka): opišite šta hook treba da radi ili željenu izmenu; AI piše skriptu vodeći računa o argumentima hooka, i ona stiže u editor. Ništa se ne čuva: pregledajte je, po potrebi vratite prethodnu skriptu, pa sačuvajte ([AI pomoć](#assist)).',
             '**Deljeni izvori** (Podešavanja › Deljeni izvori): Git repozitorijum ili folder, čak i na mrežnom deljenju, koji timu daje hookove i skills. Gitsune čuva ažurnu kopiju; ažuriranja koja donose izvršni kod predlažu se pre primene.',
           ],
         },
@@ -374,6 +375,42 @@ export const sr: HelpContent = {
             '**Jedinstveni izvor**: `CLAUDE.md` može da uveze `AGENTS.md`, pa se uputstva pišu jednom.',
             'Iz [deljenog izvora](#hooks): skills, hookovi i uputstva postavljeni lokalno (izuzeti iz Git-a) ili deljeno (commitovani). Uputstva čine **upravljani blok**, koji se ažurira bez diranja ostatka fajla.',
           ],
+        },
+      ],
+    },
+    assist: {
+      title: 'AI pomoć',
+      summary:
+        'Poruke commit-a, pregled, objašnjenja, konflikti i hookovi uz Claude, ChatGPT, Gemini ili Copilot.',
+      keywords:
+        'ai claude anthropic openai chatgpt gpt gemini google copilot api ključ model poruka commit pregled objasni konflikt hook',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Gitsune može da se osloni na model po vašem izboru za pisanje i pregled. Pomoć je **podrazumevano isključena**: ništa se ne šalje bez vašeg zahteva, i samo ono što je potrebno za zahtev. Ništa se nikada ne commit-uje niti čuva umesto vas: uvek pregledajte predlog.',
+        },
+        { type: 'h', text: 'Dobavljači (Podešavanja › AI)' },
+        {
+          type: 'list',
+          items: [
+            '**Claude** (Anthropic), **ChatGPT** (OpenAI) i **Gemini** (Google): uz API ključ, koji dobavljač naplaćuje po upotrebi, a čuva se u sistemskom privesku ključeva. Po tri modela, od najbržeg do najsposobnijeg, sa cenom.',
+            '**GitHub Copilot**: preko GitHub Copilot CLI-ja, koji treba instalirati, pa **Prijavi se** (pregledač) ili `copilot login` u terminalu; sesija GitHub CLI-ja (`gh`) takođe radi. Zahtevi se računaju u Copilot pretplatu, ličnu ili poslovnu. Model nema nijedan alat: ništa ne čita i ne menja na računaru.',
+          ],
+        },
+        { type: 'h', text: 'Šta AI može' },
+        {
+          type: 'list',
+          items: [
+            '**Poruka commit-a**: dugme ✦ u rezimeu, na osnovu indeksiranog diffa i stila poslednjih commit-ova ([Izmene i commit-ovi](#changes)).',
+            '**Pregled pre commit-a**: dugme lupe u zoni commit-a; napomene (greške, tajne, ostaci otklanjanja grešaka…) prikazuju se u prozoru, bez ikakvih izmena.',
+            '**Objasni commit**: dugme ✦ u detaljima commit-a, ili desni klik u grafu; objašnjenje ostaje tokom sesije.',
+            '**Konflikti**: „Predloži uz AI“ u [pomoćniku za konflikte](#conflicts) dodaje izbor **AI** svakom konfliktu, sa objašnjenjem.',
+            '**Hookovi**: „Napiši uz AI“ u editoru [globalnog hooka](#hooks).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Predugačak diff šalje se samo delimično: sažeti fajlovi (lock fajlovi, minifikovani fajlovi, preko granice) se prijavljuju.',
         },
       ],
     },
@@ -439,7 +476,7 @@ export const sr: HelpContent = {
             '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), boja akcenta (boja ikone u Gitsune temama, boja teme u ostalima), gustina, font koda, ikone fajlova, animacije.',
             '**Oznake**: pravite, preimenujte i bojite oznake koje razvrstavaju vaše repozitorijume (početna, brzo otvaranje, kartice).',
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
-            '**AI**: pomoć Claudea (Anthropic): model (podrazumevano Haiku, Sonnet, Opus) i API ključ, čuva se u sistemskom privesku ključeva. Podrazumevano isključeno; ništa se ne šalje bez vašeg zahteva.',
+            '**AI**: dobavljač AI pomoći (Claude, ChatGPT, Gemini ili GitHub Copilot), model i API ključ, čuva se u sistemskom privesku ključeva. Podrazumevano isključeno; ništa se ne šalje bez vašeg zahteva ([AI pomoć](#assist)).',
             '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori.',
             '**Zajednička pravila**: zaštićene i skrivene grane, konvencija poruka… za sve repozitorijume ili za one iz jednog radnog prostora ([Podešavanja repozitorijuma](#repoSettings)).',
             '**Linkovi i tiketi**: klikabilne reference ka Jira, Linear… ([Pull requestovi i issues](#pullRequests)).',

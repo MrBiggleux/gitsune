@@ -20,6 +20,7 @@ export const loaders = {
   label: () => import('../components/dialogs/LabelDialog'),
   help: () => import('../components/help/HelpDialog'),
   hookEditor: () => import('../components/dialogs/HookEditor'),
+  aiReview: () => import('../components/dialogs/AiReviewDialog'),
 };
 
 /** Précharge tout, un module à la fois, quand le navigateur n'a rien d'autre à faire. */

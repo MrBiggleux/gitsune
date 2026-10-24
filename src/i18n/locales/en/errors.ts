@@ -103,6 +103,10 @@ export const errors: Messages['errors'] = {
   aiKeyRejected: '{subject} rejected the API key: check it in Settings › AI.',
   aiBusy: '{subject} is overloaded or the rate limit is reached: try again in a moment.',
   aiRefused: 'The model declined to answer ({subject}).',
+  copilotMissing:
+    'GitHub Copilot CLI was not found: install it (see Settings › AI), then restart Gitsune.',
+  copilotLogin:
+    'GitHub Copilot CLI is not signed in: use “Sign in” in Settings › AI, or run `copilot login` in a terminal.',
   locked: 'The repository is locked by another program (.lock file).',
   alreadyExists: 'Already exists.',
   notFound: 'Not found.',

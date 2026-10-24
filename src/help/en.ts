@@ -126,7 +126,7 @@ export const en: HelpContent = {
           items: [
             '**Discarding** a change (file or hunk) asks for confirmation: it is lost.',
             '**Conventional Commits**: if the repository follows the convention (see [repository settings](#repoSettings)), the summary is checked and Tab completes the suggested type.',
-            '**AI-written message**: the ✦ button of the summary has Claude write the message from the staged diff and the style of recent commits (including the repository convention). The text streams in; click again to stop. Set up in Settings › AI (model, API key).',
+            '**AI-written message**: the ✦ button of the summary writes the message from the staged diff and the style of recent commits (including the repository convention); click again to stop. The magnifier button, next to Amend, **reviews** the staged changes before committing. See [AI helpers](#assist).',
             '**Spell checker**: underlined words, right-click for suggestions or to add to the dictionary. Languages in Settings › Spelling (or per repository).',
             '**Signing** commits (OpenPGP, SSH, X.509): turn it on in the repository settings, Signing section.',
             '**Stash**: put changes aside (Stash button of the toolbar) and get them back later (Pop, or double-click in the sidebar).',
@@ -187,6 +187,7 @@ export const en: HelpContent = {
           items: [
             '**Resolve** opens the assistant, file by file and conflict by conflict.',
             'For each conflict, pick **ours** (current branch), **theirs** (merged branch), **both** (in either order) or the **base**; the result stays editable by hand.',
+            '**Suggest with AI**: one suggestion per conflict, with its explanation, joins the choices (**AI** button); “Keep the AI suggestions” takes them all, to review in the result ([AI helpers](#assist)).',
             'A resolved file is staged. When everything is resolved, **Continue** finishes the operation (the merge commit, the next rebase step…).',
           ],
         },
@@ -345,7 +346,7 @@ export const en: HelpContent = {
             '**Link** a hooks folder (`core.hooksPath`): they follow the repository’s updates. **Copy** to `.git/hooks`: a frozen copy.',
             'Each hook can be turned on or off one by one.',
             '**Global hooks** (Settings › Hooks): for every repository. Once the folder is chosen or created, **New hook** adds one (prefilled, made executable) and the pencil opens the editor: syntax highlighting, suggestions ({key:editorComplete}) for the hook’s arguments (`$1`…), variables, `git` commands and templates (`if`, `while read`…), saving ({key:editorSave}).',
-            '**Write with AI** (global hook editor): describe what the hook should do, or the change you want; Claude writes the script, taking the hook’s arguments into account, and it appears in the editor. Nothing is saved: review it, go back to the previous script if needed, then save. Set up in Settings › AI.',
+            '**Write with AI** (global hook editor): describe what the hook should do, or the change you want; AI writes the script, taking the hook’s arguments into account, and it appears in the editor. Nothing is saved: review it, go back to the previous script if needed, then save ([AI helpers](#assist)).',
             '**Shared sources** (Settings › Shared sources): a Git repository or a folder, even on a network share, that provides hooks and skills to the team. Gitsune keeps an up-to-date copy; updates that bring executed code are offered before being applied.',
           ],
         },
@@ -373,6 +374,42 @@ export const en: HelpContent = {
             '**Single source**: `CLAUDE.md` can import `AGENTS.md`, so the instructions are written once.',
             'From a [shared source](#hooks): skills, hooks and instructions deployed locally (excluded from Git) or shared (committed). Instructions form a **managed block**, updated without touching the rest of the file.',
           ],
+        },
+      ],
+    },
+    assist: {
+      title: 'AI helpers',
+      summary:
+        'Commit messages, review, explanations, conflicts and hooks written by Claude, ChatGPT, Gemini or Copilot.',
+      keywords:
+        'ai claude anthropic openai chatgpt gpt gemini google copilot api key model commit message review explain conflict hook',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Gitsune can rely on the model of your choice to write and review. The helpers are **off by default**: nothing is sent unless you ask, and only what the request needs. Nothing is ever committed or saved for you: always review the proposal.',
+        },
+        { type: 'h', text: 'Providers (Settings › AI)' },
+        {
+          type: 'list',
+          items: [
+            '**Claude** (Anthropic), **ChatGPT** (OpenAI) and **Gemini** (Google): with an API key, billed per use by the provider and stored in the system keychain. Three models each, from fastest to most capable, with their price.',
+            '**GitHub Copilot**: through GitHub Copilot CLI, to install, then **Sign in** (browser) or `copilot login` in a terminal; a GitHub CLI (`gh`) session works too. Requests count toward the Copilot subscription, personal or business. The model has no tools: it reads and changes nothing on the machine.',
+          ],
+        },
+        { type: 'h', text: 'What AI can do' },
+        {
+          type: 'list',
+          items: [
+            '**Commit message**: the ✦ button of the summary, from the staged diff and the style of recent commits ([Changes and commits](#changes)).',
+            '**Review before committing**: the magnifier button of the commit area; remarks (bugs, secrets, debug leftovers…) show in a window, without changing anything.',
+            '**Explain a commit**: the ✦ button of a commit’s details, or right-click in the graph; the explanation stays for the session.',
+            '**Conflicts**: “Suggest with AI” in the [conflict assistant](#conflicts) adds an **AI** choice to each conflict, with its explanation.',
+            '**Hooks**: “Write with AI” in the editor of a [global hook](#hooks).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'A diff that is too long is only partly sent: summarised files (lock files, minified files, beyond the limit) are reported.',
         },
       ],
     },
@@ -437,7 +474,7 @@ export const en: HelpContent = {
             '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), accent color (the icon’s in the Gitsune themes, the theme’s elsewhere), density, code font, file icons, animations.',
             '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs).',
             '**Spelling**: languages checked in commit messages, personal dictionary.',
-            '**AI**: Claude (Anthropic) assistance: model (Haiku by default, Sonnet, Opus) and API key, stored in the system keychain. Off by default; nothing is sent unless you ask.',
+            '**AI**: provider of the AI helpers (Claude, ChatGPT, Gemini or GitHub Copilot), model and API key, stored in the system keychain. Off by default; nothing is sent unless you ask ([AI helpers](#assist)).',
             '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces.',
             '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',
             '**Links and issues**: clickable references to Jira, Linear… ([Pull requests and issues](#pullRequests)).',

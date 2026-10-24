@@ -134,6 +134,10 @@ pub enum ErrorCode {
     AiBusy,
     /// Le modèle a refusé de répondre ; `subject` : la catégorie donnée par le service.
     AiRefused,
+    /// GitHub Copilot CLI introuvable (non installée, ou hors du PATH).
+    CopilotMissing,
+    /// GitHub Copilot CLI sans connexion valide (`copilot login`).
+    CopilotLogin,
     /* Génériques */
     Locked,
     AlreadyExists,
@@ -343,6 +347,8 @@ impl fmt::Display for Error {
             ErrorCode::AiKeyRejected => format!("clé d'API refusée par {s}"),
             ErrorCode::AiBusy => format!("{s} saturé ou limite de requêtes atteinte"),
             ErrorCode::AiRefused => format!("le modèle a refusé de répondre ({s})"),
+            ErrorCode::CopilotMissing => "GitHub Copilot CLI introuvable".to_string(),
+            ErrorCode::CopilotLogin => "GitHub Copilot CLI n'est pas connecté".to_string(),
             ErrorCode::Locked => "dépôt verrouillé (fichier .lock)".into(),
             ErrorCode::AlreadyExists => "existe déjà".into(),
             ErrorCode::HookFailed => format!("le hook « {s} » a refusé l'opération"),

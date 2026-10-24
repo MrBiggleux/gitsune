@@ -1,36 +1,77 @@
-import { Check, CircleOff, ExternalLink, KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
+import {
+  Check,
+  CircleOff,
+  Download,
+  ExternalLink,
+  KeyRound,
+  LogIn,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
-import claudeLogo from '../../assets/providers/claude.svg';
 import { useT } from '../../i18n';
 import {
-  CLAUDE_KEYS_URL,
-  CLAUDE_MODELS,
+  COPILOT_AUTO,
+  COPILOT_INSTALL_URL,
+  DEFAULT_MODELS,
+  KEYED_SERVICES,
+  type AiKeyedService,
   type AiProvider,
-  type ClaudeModel,
 } from '../../lib/assist';
 import { backend } from '../../lib/backend';
 import { openLink } from '../../lib/openLink';
-import { useAssist } from '../../store/assist';
+import { hasKey, useAssist } from '../../store/assist';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
+import { AiProviderMark } from '../AiProviderMark';
+import { Combobox, Select } from '../Select';
 import { Setting, Spinner } from '../ui';
-import { Select } from '../Select';
-
-/** Logo officiel d'un fournisseur d'IA (marque déposée, pour identifier le service). */
-const AiMark = ({ logo }: { logo: string }) => (
-  <span className="provider-mark" style={{ width: 14, height: 14 }}>
-    <img src={logo} alt="" draggable={false} />
-  </span>
-);
 
 /**
- * Réglages › IA : fournisseur, modèle et clé d'API. La clé part dans le trousseau du
- * système ; l'interface ne sait que si elle existe, jamais sa valeur.
+ * Réglages › IA : fournisseur, modèle, et sa clé d'API (dans le trousseau du système :
+ * l'interface ne sait que si elle existe) ou, pour Copilot, sa CLI et sa connexion.
  */
 export function AiSettings() {
   const t = useT();
   const provider = useSettings((s) => s.aiProvider);
-  const model = useSettings((s) => s.aiModel);
+  const set = useSettings((s) => s.set);
+
+  return (
+    <div className="settings-section ai-settings">
+      <p className="section-desc">{t('assist.intro')}</p>
+      <Setting title={t('assist.provider')} desc={t('assist.providerDesc')}>
+        {/* Liste déroulante : la place ne manque pas pour d'autres fournisseurs. */}
+        <Select<AiProvider>
+          className="settings-select ai-select"
+          value={provider}
+          onChange={(aiProvider) => set({ aiProvider })}
+          aria-label={t('assist.provider')}
+          options={[
+            { value: 'off', label: t('assist.off'), icon: <CircleOff size={14} /> },
+            '-',
+            ...(['anthropic', 'openai', 'gemini', 'copilot'] as const).map((p) => ({
+              value: p,
+              label: t(`assist.providers.${p}`),
+              icon: <AiProviderMark provider={p} />,
+            })),
+          ]}
+        />
+      </Setting>
+      {provider === 'copilot' ? (
+        <CopilotSettings />
+      ) : (
+        provider !== 'off' && <KeyedSettings key={provider} provider={provider} />
+      )}
+    </div>
+  );
+}
+
+/** Fournisseur à clé d'API : modèle et clé. */
+function KeyedSettings({ provider }: { provider: AiKeyedService }) {
+  const t = useT();
+  const service = KEYED_SERVICES[provider];
+  const model = useSettings((s) => s.aiModels[provider] ?? DEFAULT_MODELS[provider]);
   const set = useSettings((s) => s.set);
   const status = useAssist((s) => s.status);
   const load = useAssist((s) => s.load);
@@ -41,8 +82,9 @@ export function AiSettings() {
     void load();
   }, [load]);
 
-  const hasKey = !!status?.anthropicKey;
+  const saved = hasKey(status, provider);
   const typed = key.trim();
+  const tier = service.models.find((m) => m.id === model)?.tier;
 
   /** Astuce React : une seule fonction pour les trois boutons, `busy` dit lequel tourne. */
   const run = async (kind: 'save' | 'verify' | 'remove', action: () => Promise<string>) => {
@@ -59,127 +101,200 @@ export function AiSettings() {
 
   const save = () =>
     run('save', async () => {
-      await backend.setAiKey(typed);
+      await backend.setAiKey(provider, typed);
       setKey('');
       return t('assist.saved');
     });
   const verify = () =>
     run('verify', async () => {
-      await backend.aiCheck(typed || null);
+      await backend.aiCheck(provider, typed || null);
       return t('assist.verified');
     });
   const remove = () =>
     run('remove', async () => {
-      await backend.setAiKey(null);
+      await backend.setAiKey(provider, null);
       return t('assist.removed');
     });
 
   return (
-    <div className="settings-section ai-settings">
-      <p className="section-desc">{t('assist.intro')}</p>
-      <Setting title={t('assist.provider')} desc={t('assist.providerDesc')}>
-        {/* Liste déroulante : d'autres fournisseurs viendront s'y ajouter (Copilot…). */}
-        <Select<AiProvider>
+    <>
+      <Setting
+        title={t('assist.model')}
+        desc={`${tier ? `${t(`assist.modelHints.${tier}`)}. ` : ''}${t('assist.modelDesc')}`}
+      >
+        <Select
           className="settings-select ai-select"
-          value={provider}
-          onChange={(aiProvider) => set({ aiProvider })}
-          aria-label={t('assist.provider')}
-          options={[
-            { value: 'off', label: t('assist.off'), icon: <CircleOff size={14} /> },
-            '-',
-            {
-              value: 'anthropic',
-              label: t('assist.anthropic'),
-              icon: <AiMark logo={claudeLogo} />,
-            },
-          ]}
+          value={model}
+          onChange={(id) =>
+            set({ aiModels: { ...useSettings.getState().aiModels, [provider]: id } })
+          }
+          aria-label={t('assist.model')}
+          options={service.models.map((m) => ({ value: m.id, label: m.name, hint: m.price }))}
         />
       </Setting>
-      {provider === 'anthropic' && (
-        <>
-          <Setting
-            title={t('assist.model')}
-            desc={`${t(`assist.modelHints.${model as ClaudeModel}`)}. ${t('assist.modelDesc')}`}
-          >
-            <Select
-              className="settings-select ai-select"
-              aria-label={t('assist.model')}
-              value={model}
-              onChange={(aiModel) => set({ aiModel })}
-              options={CLAUDE_MODELS.map((m) => ({
-                value: m.id,
-                label: m.name,
-                hint: m.price,
-              }))}
-            />
-          </Setting>
-          <div className="setting column">
-            <div>
-              <div>{t('assist.key')}</div>
-              <div className="desc">
-                {hasKey ? (
-                  <span className="badge ok">
-                    <Check size={11} /> {t('assist.keySaved')}
-                  </span>
-                ) : (
-                  t('assist.keyDesc')
-                )}
-              </div>
-            </div>
-            <form
-              className="input-row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (typed) void save();
-              }}
-            >
-              <div className="input-icon grow">
-                <KeyRound size={14} />
-                <input
-                  className="input mono"
-                  type="password"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={key}
-                  placeholder={t('assist.keyPlaceholder')}
-                  aria-label={t('assist.key')}
-                  onChange={(e) => setKey(e.target.value)}
-                />
-              </div>
-              <button type="submit" className="btn primary" disabled={!typed || !!busy}>
-                {busy === 'save' ? <Spinner /> : <Check size={14} />} {t('assist.save')}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={(!typed && !hasKey) || !!busy}
-                onClick={() => void verify()}
-              >
-                {busy === 'verify' ? <Spinner /> : <ShieldCheck size={14} />} {t('assist.verify')}
-              </button>
-            </form>
-            <div className="ai-key-actions">
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() => void openLink(CLAUDE_KEYS_URL)}
-              >
-                <ExternalLink size={14} /> {t('assist.createKey')}
-              </button>
-              {hasKey && (
-                <button
-                  type="button"
-                  className="btn ghost danger-text"
-                  disabled={!!busy}
-                  onClick={() => void remove()}
-                >
-                  {busy === 'remove' ? <Spinner /> : <Trash2 size={14} />} {t('assist.remove')}
-                </button>
-              )}
-            </div>
+      <div className="setting column">
+        <div>
+          <div>{t('assist.key')}</div>
+          <div className="desc">
+            {saved ? (
+              <span className="badge ok">
+                <Check size={11} /> {t('assist.keySaved')}
+              </span>
+            ) : (
+              t('assist.keyDesc')
+            )}
           </div>
-        </>
-      )}
-    </div>
+          {provider !== 'anthropic' && (
+            <div className="desc faint">{t(`assist.keyNotes.${provider}`)}</div>
+          )}
+        </div>
+        <form
+          className="input-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (typed) void save();
+          }}
+        >
+          <div className="input-icon grow">
+            <KeyRound size={14} />
+            <input
+              className="input mono"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={key}
+              placeholder={service.keyPlaceholder}
+              aria-label={t('assist.key')}
+              onChange={(e) => setKey(e.target.value)}
+            />
+          </div>
+          <button type="submit" className="btn primary" disabled={!typed || !!busy}>
+            {busy === 'save' ? <Spinner /> : <Check size={14} />} {t('assist.save')}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={(!typed && !saved) || !!busy}
+            onClick={() => void verify()}
+          >
+            {busy === 'verify' ? <Spinner /> : <ShieldCheck size={14} />} {t('assist.verify')}
+          </button>
+        </form>
+        <div className="ai-key-actions">
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => void openLink(service.keysUrl)}
+          >
+            <ExternalLink size={14} /> {t('assist.createKey')}
+          </button>
+          {saved && (
+            <button
+              type="button"
+              className="btn ghost danger-text"
+              disabled={!!busy}
+              onClick={() => void remove()}
+            >
+              {busy === 'remove' ? <Spinner /> : <Trash2 size={14} />} {t('assist.remove')}
+            </button>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** GitHub Copilot : la CLI (installée ?), sa connexion au compte GitHub et le modèle. */
+function CopilotSettings() {
+  const t = useT();
+  const copilot = useAssist((s) => s.copilot);
+  const loadCopilot = useAssist((s) => s.loadCopilot);
+  const model = useSettings((s) => s.aiModels.copilot ?? DEFAULT_MODELS.copilot);
+  const set = useSettings((s) => s.set);
+  const [detecting, setDetecting] = useState(false);
+  const [logging, setLogging] = useState(false);
+
+  const detect = async () => {
+    setDetecting(true);
+    await loadCopilot();
+    setDetecting(false);
+  };
+  // Recherche de la CLI à l'ouverture de la section (installée entre-temps ?).
+  useEffect(() => {
+    void loadCopilot();
+  }, [loadCopilot]);
+
+  const login = async () => {
+    setLogging(true);
+    try {
+      await backend.copilotLogin();
+      notify.success(t('assist.copilot.loggedIn'));
+    } catch (error) {
+      notify.error(t('assist.copilot.loginFailed'), error);
+    } finally {
+      setLogging(false);
+    }
+  };
+
+  const installed = !!copilot?.installed;
+  return (
+    <>
+      <Setting
+        title={t('assist.copilot.cli')}
+        desc={
+          !copilot
+            ? t('assist.copilot.detecting')
+            : installed
+              ? t('assist.copilot.installed', { version: copilot.version ?? '' })
+              : t('assist.copilot.missing')
+        }
+      >
+        <div className="row-gap">
+          {copilot && !installed && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void openLink(COPILOT_INSTALL_URL)}
+            >
+              <Download size={14} /> {t('assist.copilot.install')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={detecting}
+            onClick={() => void detect()}
+          >
+            {detecting ? <Spinner /> : <RefreshCw size={14} />} {t('assist.copilot.detect')}
+          </button>
+        </div>
+      </Setting>
+      <Setting title={t('assist.copilot.login')} desc={t('assist.copilot.loginDesc')}>
+        <button
+          type="button"
+          className="btn"
+          disabled={!installed || logging}
+          onClick={() => void login()}
+        >
+          {logging ? <Spinner /> : <LogIn size={14} />}{' '}
+          {logging ? t('assist.copilot.loggingIn') : t('assist.copilot.loginButton')}
+        </button>
+      </Setting>
+      <Setting title={t('assist.model')} desc={t('assist.copilot.modelDesc')}>
+        <Combobox
+          className="input mono"
+          style={{ width: 240 }}
+          value={model}
+          suggestions={[COPILOT_AUTO]}
+          placeholder={COPILOT_AUTO}
+          spellCheck={false}
+          aria-label={t('assist.model')}
+          onChange={(value) =>
+            set({ aiModels: { ...useSettings.getState().aiModels, copilot: value.trim() } })
+          }
+        />
+      </Setting>
+      <p className="desc faint ai-copilot-note">{t('assist.copilot.note')}</p>
+    </>
   );
 }

@@ -3,23 +3,86 @@
  * (src-tauri/src/ai.rs) envoie la demande ; ce module ne dépend que de types.
  */
 import type { Language } from '../i18n/languages';
+import type { ParsedConflicts } from './conflict';
+import type { AiConflictPart, AiKeyedService, AiService } from './types';
 
 /** Fournisseur des aides IA ; `off` : désactivées (par défaut, rien n'est envoyé). */
-export type AiProvider = 'off' | 'anthropic';
+export type AiProvider = 'off' | AiService;
+export type { AiKeyedService, AiService };
 
-/** Modèles Claude proposés, du plus rapide au plus capable (prix par million de jetons). */
-export const CLAUDE_MODELS = [
-  { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', price: '0,10 $ / 0,50 $' },
-  { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', price: '2 $ / 10 $' },
-  { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', price: '4 $ / 20 $' },
-] as const;
+/** Gamme d'un modèle (texte d'aide : `assist.modelHints.<gamme>`). */
+export type ModelTier = 'fast' | 'balanced' | 'capable';
 
-export type ClaudeModel = (typeof CLAUDE_MODELS)[number]['id'];
+/** Modèle proposé : identifiant, nom, prix par million de jetons (entrée / sortie), gamme. */
+export interface AiModel {
+  id: string;
+  name: string;
+  price: string;
+  tier: ModelTier;
+}
 
-export const DEFAULT_CLAUDE_MODEL = 'claude-haiku-5-5';
+/**
+ * Fournisseurs à clé d'API : modèles proposés (du plus rapide au plus capable ; le premier
+ * par défaut), page où créer une clé et début des clés (exemple du champ).
+ */
+export const KEYED_SERVICES = {
+  anthropic: {
+    models: [
+      { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', price: '0,10 $ / 0,50 $', tier: 'fast' },
+      { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', price: '2 $ / 10 $', tier: 'balanced' },
+      { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', price: '4 $ / 20 $', tier: 'capable' },
+    ],
+    keysUrl: 'https://platform.claude.com/settings/keys',
+    keyPlaceholder: 'sk-ant-…',
+  },
+  openai: {
+    models: [
+      { id: 'gpt-6-luna', name: 'GPT-6 Luna', price: '0,10 $ / 0,50 $', tier: 'fast' },
+      { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol', price: '2 $ / 10 $', tier: 'balanced' },
+      { id: 'gpt-6-astra', name: 'GPT-6 Astra', price: '10 $ / 50 $', tier: 'capable' },
+    ],
+    keysUrl: 'https://platform.openai.com/api-keys',
+    keyPlaceholder: 'sk-…',
+  },
+  gemini: {
+    // Prix de lancement (Google les relève fin 2026 pour Flash et Argon).
+    models: [
+      {
+        id: 'gemini-3.5-flash-lite',
+        name: 'Gemini 3.5 Flash-Lite',
+        price: '0,30 $ / 2,50 $',
+        tier: 'fast',
+      },
+      {
+        id: 'gemini-3.8-flash',
+        name: 'Gemini 3.8 Flash',
+        price: '0,75 $ / 3,75 $',
+        tier: 'balanced',
+      },
+      { id: 'gemini-4-argon', name: 'Gemini 4 Argon', price: '2 $ / 10 $', tier: 'capable' },
+    ],
+    keysUrl: 'https://aistudio.google.com/apikey',
+    keyPlaceholder: 'AIza…',
+  },
+} as const satisfies Record<
+  AiKeyedService,
+  { models: readonly AiModel[]; keysUrl: string; keyPlaceholder: string }
+>;
 
-/** Page de la console d'Anthropic où créer une clé d'API. */
-export const CLAUDE_KEYS_URL = 'https://platform.claude.com/settings/keys';
+/** Copilot : `auto` laisse Copilot choisir le modèle (selon l'abonnement). */
+export const COPILOT_AUTO = 'auto';
+
+/** Modèle choisi par fournisseur, à défaut du réglage. */
+export const DEFAULT_MODELS: Record<AiService, string> = {
+  anthropic: KEYED_SERVICES.anthropic.models[0].id,
+  openai: KEYED_SERVICES.openai.models[0].id,
+  gemini: KEYED_SERVICES.gemini.models[0].id,
+  copilot: COPILOT_AUTO,
+};
+
+/** Installation de GitHub Copilot CLI (documentation de GitHub). */
+export const COPILOT_INSTALL_URL =
+  'https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli';
 
 /**
  * Langue de l'interface en toutes lettres, pour la consigne (le modèle rédige dans la langue
@@ -50,4 +113,55 @@ export function splitCommitMessage(text: string): { summary: string; body: strin
       .replace(/^\s*\n/, '')
       .trimEnd(),
   };
+}
+
+/* ── Conflits ────────────────────────────────────────────────────────────── */
+
+/** Lignes de contexte envoyées autour de chaque conflit. */
+const CONFLICT_CONTEXT = 20;
+
+/** Conflits d'un fichier, prêts à envoyer : chaque côté et quelques lignes autour. */
+export function conflictParts(parsed: ParsedConflicts): AiConflictPart[] {
+  const { chunks } = parsed;
+  return chunks.flatMap((chunk, i) => {
+    if (chunk.kind !== 'conflict') return [];
+    const previous = chunks[i - 1];
+    const next = chunks[i + 1];
+    return [
+      {
+        index: chunk.index,
+        before:
+          previous?.kind === 'common' ? previous.lines.slice(-CONFLICT_CONTEXT).join('\n') : '',
+        ours: chunk.ours.join('\n'),
+        theirs: chunk.theirs.join('\n'),
+        base: chunk.base?.join('\n') ?? null,
+        after: next?.kind === 'common' ? next.lines.slice(0, CONFLICT_CONTEXT).join('\n') : '',
+      },
+    ];
+  });
+}
+
+/** Proposition de l'IA pour un conflit : explication et lignes qui le remplacent. */
+export interface AiResolution {
+  why: string;
+  lines: string[];
+}
+
+/**
+ * Propositions lues dans la réponse (`<conflict n="1"><why>…</why><result>…</result>
+ * </conflict>`), par rang de conflit (0, 1…). Seuls les blocs complets comptent : appelée
+ * à chaque morceau du flux, elle fait apparaître les propositions une à une.
+ */
+export function parseAiResolutions(text: string): Map<number, AiResolution> {
+  const found = new Map<number, AiResolution>();
+  const block =
+    /<conflict n="(\d+)">\s*<why>([\s\S]*?)<\/why>\s*<result>\r?\n?([\s\S]*?)<\/result>\s*<\/conflict>/g;
+  for (const [, n, why, result] of text.matchAll(block)) {
+    const body = result.replace(/\r?\n$/, '');
+    const lines = body === '' ? [] : body.split(/\r?\n/);
+    // Marqueurs de conflit laissés dans la proposition : inutilisable.
+    if (lines.some((l) => /^(<{7}|={7}|>{7})( |$)/.test(l))) continue;
+    found.set(Number(n) - 1, { why: why.trim(), lines });
+  }
+  return found;
 }

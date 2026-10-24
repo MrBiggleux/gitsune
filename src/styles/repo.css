@@ -3706,3 +3706,74 @@ body.dragging-card * {
 .convention-hint.blocking {
   color: var(--error);
 }
+
+/* Explication d'un commit par l'IA */
+.explain-btn {
+  color: var(--accent);
+}
+.commit-explanation {
+  overflow: hidden;
+  margin: 0 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 5%, var(--bg-elev));
+}
+.commit-explanation-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.commit-explanation-head .grow {
+  color: var(--text);
+}
+.commit-explanation-body.markdown {
+  padding: 4px 10px 8px;
+  font: 12.5px/1.5 var(--font-ui);
+  user-select: text;
+}
+.commit-explanation-wait,
+.commit-explanation-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 10px 8px;
+  font-size: 12px;
+}
+.commit-review {
+  color: var(--accent);
+}
+
+/* Propositions de l'IA dans l'assistant de conflits */
+.conflicts-ai-btn,
+.conflict-ai-choice:not(.primary) {
+  color: var(--accent);
+}
+.conflict-ai {
+  overflow: hidden;
+  border-top: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.conflict-ai-why {
+  display: flex;
+  font-family: var(--font-ui);
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 10px 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.conflict-ai-why > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.conflict-side.ai {
+  --side: var(--accent);
+}
+.conflict-ai.picked .conflict-side.ai {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}

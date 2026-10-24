@@ -126,7 +126,7 @@ export const fr: HelpContent = {
           items: [
             '**Abandonner** une modification (fichier ou bloc) demande confirmation : elle est perdue.',
             '**Conventional Commits** : si le dépôt suit la convention (voir [paramètres du dépôt](#repoSettings)), le résumé est vérifié et Tab complète le type proposé.',
-            '**Message rédigé par l’IA** : le bouton ✦ du résumé fait rédiger le message par Claude d’après le diff indexé et le style des derniers commits (convention du dépôt comprise). Le texte arrive au fil de l’eau ; un second clic l’arrête. À configurer dans Réglages › IA (modèle, clé d’API).',
+            '**Message rédigé par l’IA** : le bouton ✦ du résumé fait rédiger le message d’après le diff indexé et le style des derniers commits (convention du dépôt comprise) ; un second clic l’arrête. Le bouton loupe, à côté d’Amend, fait **relire** les modifications indexées avant le commit. Voir [Aides IA](#assist).',
             '**Correcteur orthographique** : mots soulignés, clic droit pour les suggestions ou l’ajout au dictionnaire. Langues dans Réglages › Orthographe (ou par dépôt).',
             '**Signature** des commits (OpenPGP, SSH, X.509) : à activer dans les paramètres du dépôt, section Signature.',
             '**Stash** : mettez de côté les modifications (bouton Stash de la barre d’outils) et reprenez-les plus tard (Pop, ou double-clic dans la barre latérale).',
@@ -176,7 +176,7 @@ export const fr: HelpContent = {
       title: 'Résoudre les conflits',
       summary: 'Terminer un merge, un rebase ou un cherry-pick interrompu par des conflits.',
       keywords:
-        'conflit merge rebase cherry-pick revert continuer skip abort la nôtre la leur les deux origine diff3 résolution',
+        'conflit ia merge rebase cherry-pick revert continuer skip abort la nôtre la leur les deux origine diff3 résolution',
       blocks: [
         {
           type: 'p',
@@ -187,6 +187,7 @@ export const fr: HelpContent = {
           items: [
             '**Résoudre** ouvre l’assistant, fichier par fichier et conflit par conflit.',
             'Pour chaque conflit, choisissez **la nôtre** (branche courante), **la leur** (branche fusionnée), **les deux** (dans un ordre ou l’autre) ou l’**origine** ; le résultat reste modifiable à la main.',
+            '**Proposer avec l’IA** : une proposition par conflit, avec son explication, s’ajoute aux choix (bouton **IA**) ; « Garder les propositions de l’IA » les retient toutes, à relire dans le résultat ([Aides IA](#assist)).',
             'Un fichier résolu est stagé. Quand tout est résolu, **Continue** termine l’opération (le commit de merge, l’étape suivante du rebase…).',
           ],
         },
@@ -348,7 +349,7 @@ export const fr: HelpContent = {
             '**Lier** un dossier de hooks (`core.hooksPath`) : ils suivent les mises à jour du dépôt. **Copier** dans `.git/hooks` : copie figée.',
             'Chaque hook s’active ou se désactive un par un.',
             '**Hooks globaux** (Réglages › Hooks) : pour tous les dépôts. Une fois le dossier choisi ou créé, **Nouveau hook** en ajoute un (prérempli, rendu exécutable) et le crayon ouvre l’éditeur : coloration, propositions ({key:editorComplete}) des arguments du hook (`$1`…), variables, commandes `git` et modèles (`if`, `while read`…), enregistrement ({key:editorSave}).',
-            '**Rédiger avec l’IA** (éditeur d’un hook global) : décrivez ce que le hook doit faire, ou la modification voulue ; Claude écrit le script en tenant compte des arguments du hook, et il arrive dans l’éditeur. Rien n’est enregistré : relisez, revenez au script précédent si besoin, puis enregistrez. À configurer dans Réglages › IA.',
+            '**Rédiger avec l’IA** (éditeur d’un hook global) : décrivez ce que le hook doit faire, ou la modification voulue ; l’IA écrit le script en tenant compte des arguments du hook, et il arrive dans l’éditeur. Rien n’est enregistré : relisez, revenez au script précédent si besoin, puis enregistrez ([Aides IA](#assist)).',
             '**Sources partagées** (Réglages › Sources partagées) : un dépôt Git ou un dossier, même sur un partage réseau, qui fournit hooks et skills à l’équipe. Gitsune en garde une copie à jour ; les mises à jour qui apportent du code exécuté sont proposées avant d’être appliquées.',
           ],
         },
@@ -376,6 +377,42 @@ export const fr: HelpContent = {
             '**Source unique** : `CLAUDE.md` peut importer `AGENTS.md`, pour n’écrire les instructions qu’une fois.',
             'Depuis une [source partagée](#hooks) : skills, hooks et instructions déployés en local (exclus de Git) ou partagés (commités). Les instructions forment un **bloc géré**, mis à jour sans toucher au reste du fichier.',
           ],
+        },
+      ],
+    },
+    assist: {
+      title: 'Aides IA',
+      summary:
+        'Messages de commit, revue, explications, conflits et hooks rédigés par Claude, ChatGPT, Gemini ou Copilot.',
+      keywords:
+        'ia ai claude anthropic openai chatgpt gpt gemini google copilot clé api modèle message commit revue relire expliquer conflit hook',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Gitsune peut s’appuyer sur le modèle de votre choix pour rédiger et relire. Les aides sont **désactivées par défaut** : rien n’est envoyé sans votre demande, et seulement ce qui sert à la demande. Rien n’est jamais commité ni enregistré à votre place : relisez toujours la proposition.',
+        },
+        { type: 'h', text: 'Fournisseurs (Réglages › IA)' },
+        {
+          type: 'list',
+          items: [
+            '**Claude** (Anthropic), **ChatGPT** (OpenAI) et **Gemini** (Google) : avec une clé d’API, facturée à l’usage par le fournisseur et rangée dans le trousseau du système. Trois modèles chacun, du plus rapide au plus capable, avec leur prix.',
+            '**GitHub Copilot** : par GitHub Copilot CLI, à installer, puis **Se connecter** (navigateur) ou `copilot login` dans un terminal ; une session de GitHub CLI (`gh`) convient aussi. Les demandes comptent dans l’abonnement Copilot, personnel ou d’entreprise. Le modèle n’a accès à aucun outil : il ne lit ni ne modifie rien sur la machine.',
+          ],
+        },
+        { type: 'h', text: 'Ce que l’IA peut faire' },
+        {
+          type: 'list',
+          items: [
+            '**Message de commit** : bouton ✦ du résumé, d’après le diff indexé et le style des derniers commits ([Modifications et commits](#changes)).',
+            '**Revue avant commit** : bouton loupe de la zone de commit ; les remarques (bugs, secrets, restes de débogage…) s’affichent dans une fenêtre, sans rien modifier.',
+            '**Expliquer un commit** : bouton ✦ des détails d’un commit, ou clic droit dans le graphe ; l’explication reste affichée pendant la session.',
+            '**Conflits** : « Proposer avec l’IA » dans l’[assistant de conflits](#conflicts) ajoute un choix **IA** à chaque conflit, avec son explication.',
+            '**Hooks** : « Rédiger avec l’IA » dans l’éditeur d’un [hook global](#hooks).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Un diff trop long n’est envoyé qu’en partie : les fichiers résumés (verrous, fichiers minifiés, au-delà de la limite) sont signalés.',
         },
       ],
     },
@@ -441,7 +478,7 @@ export const fr: HelpContent = {
             '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), couleur d’accent (celle de l’icône dans les thèmes Gitsune, celle du thème ailleurs), densité, police du code, icônes de fichiers, animations.',
             '**Étiquettes** : créez, renommez et colorez les étiquettes qui classent vos dépôts (accueil, ouverture rapide, onglets).',
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
-            '**IA** : aides de Claude (Anthropic) : modèle (Haiku par défaut, Sonnet, Opus) et clé d’API, rangée dans le trousseau du système. Désactivées par défaut ; rien n’est envoyé sans votre demande.',
+            '**IA** : fournisseur des aides IA (Claude, ChatGPT, Gemini ou GitHub Copilot), modèle et clé d’API, rangée dans le trousseau du système. Désactivées par défaut ; rien n’est envoyé sans votre demande ([Aides IA](#assist)).',
             '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail.',
             '**Règles communes** : branches protégées et masquées, convention des messages… pour tous les dépôts ou ceux d’un espace de travail ([Paramètres du dépôt](#repoSettings)).',
             '**Liens et tickets** : références cliquables vers Jira, Linear… ([Pull requests et issues](#pullRequests)).',

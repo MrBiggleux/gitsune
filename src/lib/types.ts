@@ -319,9 +319,23 @@ export interface ProgressEvent {
   bytes: number;
 }
 
-/** Aides IA : fournisseurs configurés (la clé elle-même ne quitte jamais le moteur). */
+/** Fournisseur d'IA : Claude, OpenAI, Gemini (clé d'API) ou GitHub Copilot (sa CLI). */
+export type AiService = 'anthropic' | 'openai' | 'gemini' | 'copilot';
+
+/** Fournisseurs à clé d'API, rangée dans le trousseau. */
+export type AiKeyedService = Exclude<AiService, 'copilot'>;
+
+/** Aides IA : clés enregistrées (les clés elles-mêmes ne quittent jamais le moteur). */
 export interface AiStatus {
   anthropicKey: boolean;
+  openaiKey: boolean;
+  geminiKey: boolean;
+}
+
+/** GitHub Copilot CLI : installée (trouvée) ou non, et sa version. */
+export interface CopilotStatus {
+  installed: boolean;
+  version: string | null;
 }
 
 /** Morceau de texte reçu pour une demande IA en cours (flux). */
@@ -332,6 +346,7 @@ export interface AiChunk {
 
 /** Message de commit à rédiger : dépôt, modèle, langue à défaut d'historique, convention. */
 export interface AiCommitMessageRequest {
+  provider: AiService;
   path: string;
   model: string;
   /** Langue de l'interface, en toutes lettres et en anglais (« French »). */
@@ -346,13 +361,51 @@ export interface AiText {
   cancelled: boolean;
 }
 
-/** Message proposé ; `truncated` : fichiers seulement résumés (diff trop long). */
-export interface AiCommitMessage extends AiText {
+/** Réponse portant sur un diff ; `truncated` : fichiers seulement résumés (diff trop long). */
+export interface AiAnswer extends AiText {
   truncated: string[];
+}
+
+/** Aide portant sur un dépôt : explication d'un commit (`commit`), revue du diff indexé. */
+export interface AiRepoRequest {
+  provider: AiService;
+  path: string;
+  model: string;
+  /** Langue de la réponse (« French »). */
+  language: string;
+  commit?: string;
+}
+
+/** Un conflit d'un fichier, avec quelques lignes de contexte de chaque côté. */
+export interface AiConflictPart {
+  /** Rang du conflit dans le fichier (0, 1…). */
+  index: number;
+  before: string;
+  ours: string;
+  theirs: string;
+  base: string | null;
+  after: string;
+}
+
+/** Résolution des conflits d'un fichier à proposer. */
+export interface AiConflictsRequest {
+  provider: AiService;
+  model: string;
+  language: string;
+  file: string;
+  oursLabel: string;
+  theirsLabel: string;
+  conflicts: AiConflictPart[];
+}
+
+/** Propositions reçues ; `omitted` : conflits non envoyés faute de place. */
+export interface AiConflicts extends AiText {
+  omitted: number;
 }
 
 /** Script de hook à écrire ou modifier : ce qu'il doit faire, d'après le script actuel. */
 export interface AiHookScriptRequest {
+  provider: AiService;
   model: string;
   /** Langue des commentaires et des messages du script (« French »). */
   language: string;

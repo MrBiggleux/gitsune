@@ -11,6 +11,7 @@ import {
   PencilLine,
   Pilcrow,
   Space,
+  Sparkles,
   Swords,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -40,6 +41,9 @@ import { openMenu, type MenuItem } from '../Menu';
 import { Splitter } from '../Splitter';
 import { Empty, Spinner } from '../ui';
 import { Code, Toggle } from './CodeParts';
+import { useAiResolutions } from './conflictAi';
+import type { AiResolution } from '../../lib/assist';
+import { openAiSettings, useAiReady } from '../../store/assist';
 import { FileList, FileViewToggle, type TreeControls } from './FileList';
 
 /**
@@ -244,7 +248,7 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
             </div>
           </div>
           <Splitter panel="conflictFiles" edge="end" />
-          {file && <Resolver key={file.path} file={file} onResolved={resolved} />}
+          {file && <Resolver key={file.path} path={path} file={file} onResolved={resolved} />}
         </div>
       )}
     </div>
@@ -338,9 +342,11 @@ function CodeLines({
 }
 
 function Resolver({
+  path,
   file,
   onResolved,
 }: {
+  path: string;
   file: ConflictFile;
   onResolved: (content: string | 'ours' | 'theirs') => Promise<void>;
 }) {
@@ -355,8 +361,47 @@ function Resolver({
   const [choices, setChoices] = useState<ConflictChoice[]>([]);
   const [edited, setEdited] = useState<string | null>(null);
   const [showBase, setShowBase] = useState(false);
-  const result = edited ?? buildResolution(parsed, choices);
-  const left = edited === null ? unresolvedCount(parsed, choices) : 0;
+  // Aide IA : propositions par conflit, et conflits où l'utilisateur garde la proposition.
+  const ai = useAiResolutions(path, file, parsed);
+  const aiReady = useAiReady();
+  const [aiPicked, setAiPicked] = useState<ReadonlySet<number>>(new Set());
+  const custom = useMemo(() => {
+    const texts: (string | undefined)[] = [];
+    for (const index of aiPicked) {
+      const proposal = ai.proposals.get(index);
+      if (proposal) texts[index] = proposal.lines.join('\n');
+    }
+    return texts;
+  }, [aiPicked, ai.proposals]);
+  const result = edited ?? buildResolution(parsed, choices, custom);
+  const left = edited === null ? unresolvedCount(parsed, choices, custom) : 0;
+  const choose = (index: number, choice: ConflictChoice) => {
+    setChoices((c) => {
+      const next = c.slice();
+      next[index] = next[index] === choice ? 'none' : choice;
+      return next;
+    });
+    setAiPicked((picked) => {
+      const next = new Set(picked);
+      next.delete(index);
+      return next;
+    });
+  };
+  const pickAi = (indexes: number[], toggle: boolean) => {
+    setAiPicked((picked) => {
+      const next = new Set(picked);
+      for (const index of indexes) {
+        if (toggle && picked.has(index)) next.delete(index);
+        else next.add(index);
+      }
+      return next;
+    });
+    setChoices((c) => {
+      const next = c.slice();
+      for (const index of indexes) next[index] = 'none';
+      return next;
+    });
+  };
   const hasBase = parsed.chunks.some((c) => c.kind === 'conflict' && c.base);
 
   const language = syntaxHighlight ? languageOf(file.path) : null;
@@ -415,6 +460,31 @@ function Resolver({
             onClick={() => setShowBase(!showBase)}
           >
             <ChevronsDownUp size={13} /> {t('repo.conflicts.showBase')}
+          </button>
+        )}
+        {ai.running ? (
+          <button type="button" className="btn small" onClick={ai.stop}>
+            <Spinner size={12} /> {t('assist.conflicts.stop')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn small ghost conflicts-ai-btn"
+            title={t('assist.conflicts.actionTitle')}
+            disabled={edited !== null || parsed.count === 0}
+            onClick={() => (aiReady ? void ai.start() : openAiSettings())}
+          >
+            <Sparkles size={13} /> {t('assist.conflicts.action')}
+          </button>
+        )}
+        {ai.proposals.size > 0 && !ai.running && (
+          <button
+            type="button"
+            className="btn small"
+            disabled={edited !== null}
+            onClick={() => pickAi([...ai.proposals.keys()], false)}
+          >
+            <Check size={13} /> {t('assist.conflicts.acceptAll')}
           </button>
         )}
         <button
@@ -502,13 +572,11 @@ function Resolver({
               showBase={showBase}
               choice={choices[chunk.index] ?? 'none'}
               disabled={edited !== null}
-              onChoose={(choice) =>
-                setChoices((c) => {
-                  const next = c.slice();
-                  next[chunk.index] = next[chunk.index] === choice ? 'none' : choice;
-                  return next;
-                })
-              }
+              onChoose={(choice) => choose(chunk.index, choice)}
+              language={language}
+              proposal={ai.proposals.get(chunk.index)}
+              aiPicked={aiPicked.has(chunk.index)}
+              onPickAi={() => pickAi([chunk.index], true)}
             />
           ),
         )}
@@ -611,6 +679,10 @@ function ConflictCard({
   showBase,
   disabled,
   onChoose,
+  language,
+  proposal,
+  aiPicked,
+  onPickAi,
 }: {
   chunk: ConflictChunk;
   tokens: ChunkTokens;
@@ -620,8 +692,20 @@ function ConflictCard({
   showBase: boolean;
   disabled: boolean;
   onChoose: (choice: ConflictChoice) => void;
+  language: string | null;
+  /** Proposition de l'IA pour ce conflit, et si l'utilisateur la garde. */
+  proposal?: AiResolution;
+  aiPicked: boolean;
+  onPickAi: () => void;
 }) {
   const t = useT();
+  const proposalTokens = useMemo(
+    () =>
+      proposal && language && proposal.lines.length <= MAX_HIGHLIGHT_LINES
+        ? highlightLines(proposal.lines, language)
+        : undefined,
+    [proposal, language],
+  );
   // Espaces ignorés : un conflit d'espaces seulement est replié (rien d'utile à comparer).
   const wsOnly = useMemo(() => whitespaceOnly(chunk), [chunk]);
   const folded = ignoreWhitespace && wsOnly;
@@ -632,11 +716,12 @@ function ConflictCard({
   );
   const picked = (side: 'ours' | 'theirs') =>
     choice === side || choice === 'ours-theirs' || choice === 'theirs-ours';
+  const decided = choice !== 'none' || aiPicked;
   const sideClass = (side: 'ours' | 'theirs') =>
-    `conflict-side ${side}${picked(side) ? ' picked' : ''}${choice !== 'none' && !picked(side) ? ' dropped' : ''}`;
+    `conflict-side ${side}${picked(side) ? ' picked' : ''}${decided && !picked(side) ? ' dropped' : ''}`;
   return (
     <motion.div
-      className={`conflict-card${choice !== 'none' ? ' done' : ''}${folded ? ' ws-only' : ''}`}
+      className={`conflict-card${decided ? ' done' : ''}${folded ? ' ws-only' : ''}`}
       layout
     >
       <div className="conflict-card-head">
@@ -675,6 +760,17 @@ function ConflictCard({
             onClick={() => onChoose('base')}
           >
             {t('repo.conflicts.choices.base')}
+          </button>
+        )}
+        {proposal && (
+          <button
+            type="button"
+            className={`btn small conflict-ai-choice${aiPicked ? ' primary' : ' ghost'}`}
+            title={t('assist.conflicts.choiceTitle')}
+            disabled={disabled}
+            onClick={onPickAi}
+          >
+            <Sparkles size={12} /> {t('assist.conflicts.choice')}
           </button>
         )}
       </div>
@@ -731,6 +827,30 @@ function ConflictCard({
               ' '
             )}
           </motion.pre>
+        )}
+      </AnimatePresence>
+      <AnimatePresence initial={false}>
+        {proposal && (
+          <motion.div
+            className={`conflict-ai${aiPicked ? ' picked' : ''}`}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+          >
+            <div className="conflict-ai-why">
+              <Sparkles size={12} />
+              <span>
+                <strong>{t('assist.conflicts.proposal')}</strong> — {proposal.why}
+              </span>
+            </div>
+            <pre className="conflict-side ai">
+              {proposal.lines.length ? (
+                <CodeLines lines={proposal.lines} tokens={proposalTokens} whitespace={whitespace} />
+              ) : (
+                ' '
+              )}
+            </pre>
+          </motion.div>
         )}
       </AnimatePresence>
     </motion.div>

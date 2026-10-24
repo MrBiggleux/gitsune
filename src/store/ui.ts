@@ -60,7 +60,9 @@ export type Dialog =
   /** Règles à ajouter au .gitignore (motif personnalisé), avec aperçu. */
   | { kind: 'gitignore'; path: string; initial?: string }
   /** Nouvelle issue chez l'hébergeur du dépôt (GitHub). */
-  | { kind: 'new-issue'; path: string };
+  | { kind: 'new-issue'; path: string }
+  /** Revue du diff indexé par l'IA, avant le commit. */
+  | { kind: 'ai-review'; path: string };
 
 /** Demande de confirmation, affichée par-dessus le dialogue éventuellement ouvert. */
 export interface Confirmation {

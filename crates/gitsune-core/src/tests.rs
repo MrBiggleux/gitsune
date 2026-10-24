@@ -3351,4 +3351,13 @@ fn contexte_ia_diff_indexe() {
         assist::recent_subjects(r.p(), 5).unwrap(),
         ["fix: deuxième", "feat: premier"]
     );
+
+    // Diff d'un commit : par rapport à son parent ; premier commit : tout son contenu.
+    let second = assist::commit_patch(r.p(), "HEAD", assist::DEFAULT_BUDGET).unwrap();
+    assert_eq!(second.message, "fix: deuxième");
+    assert!(!second.merge);
+    assert!(second.patch.text.contains("+deux"), "{}", second.patch.text);
+    assert!(!second.patch.text.contains("+un"));
+    let first = assist::commit_patch(r.p(), "HEAD~1", assist::DEFAULT_BUDGET).unwrap();
+    assert!(first.patch.text.contains("+un"));
 }

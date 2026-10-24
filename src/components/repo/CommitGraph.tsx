@@ -12,6 +12,7 @@ import {
   Monitor,
   RotateCcw,
   Search,
+  Sparkles,
   Tag,
   Undo2,
   X,
@@ -30,6 +31,7 @@ import { useRepo, useRepos } from '../../store/repos';
 import { ALL_BRANCHES, scopeIncludesHead, useGraphScope } from '../../store/graphScope';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
+import { explainCommit } from '../../store/assist';
 import { openMenu, type MenuItem } from '../Menu';
 import { Empty } from '../ui';
 import { GraphCell, graphWidth, type NodeKind } from './GraphCell';
@@ -620,6 +622,15 @@ function commitMenu(path: string, commit: CommitSummary, info: RepoInfo): MenuIt
         danger: true,
         onClick: () => git.reset(path, commit.id, 'hard'),
       },
+    useSettings.getState().aiProvider !== 'off' && '-',
+    useSettings.getState().aiProvider !== 'off' && {
+      label: t('assist.explain.action'),
+      icon: <Sparkles size={15} />,
+      onClick: () => {
+        useRepos.getState().select(path, { kind: 'commit', id: commit.id });
+        void explainCommit(path, commit.id);
+      },
+    },
     '-',
     {
       label: t('repo.commitMenu.copySha'),

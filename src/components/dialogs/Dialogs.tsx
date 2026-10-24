@@ -2,6 +2,7 @@ import { Suspense, useState } from 'react';
 import { useUi, type Confirmation, type Dialog } from '../../store/ui';
 // Dialogues lourds ou rares : chargés à la demande.
 import {
+  AiReviewDialog,
   CloneDialog,
   GitignoreDialog,
   LabelDialog,
@@ -122,5 +123,7 @@ function MainDialog() {
       return <GitignoreDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'new-issue':
       return <NewIssueDialog key={key} dialog={shown} open={open} onClose={close} />;
+    case 'ai-review':
+      return <AiReviewDialog key={key} dialog={shown} open={open} onClose={close} />;
   }
 }

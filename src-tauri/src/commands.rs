@@ -1985,48 +1985,69 @@ struct AiChunk {
     text: String,
 }
 
-/// Fournisseurs configurés (sans jamais renvoyer la clé elle-même).
+/// Fournisseurs configurés : clés présentes (sans jamais renvoyer les clés elles-mêmes).
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AiStatus {
     pub anthropic_key: bool,
+    pub openai_key: bool,
+    pub gemini_key: bool,
 }
 
-/// Clé d'API du trousseau (`None` : absente).
-async fn ai_key(state: &AppState) -> CmdResult<Option<String>> {
+/// Clé d'API d'un fournisseur, dans le trousseau (`None` : absente, ou Copilot).
+async fn ai_key(state: &AppState, provider: crate::ai::Provider) -> CmdResult<Option<String>> {
+    let Some(name) = provider.key_name() else {
+        return Ok(None);
+    };
     let secrets = state.accounts.secrets.clone();
-    blocking(move || secrets.get(crate::ai::ANTHROPIC_KEY)).await
+    let key = blocking(move || secrets.get(name)).await?;
+    Ok(key.filter(|k| !k.is_empty()))
 }
 
 #[tauri::command]
 pub async fn ai_status(state: State<'_, AppState>) -> CmdResult<AiStatus> {
+    use crate::ai::Provider;
     Ok(AiStatus {
-        anthropic_key: ai_key(&state).await?.is_some_and(|k| !k.is_empty()),
+        anthropic_key: ai_key(&state, Provider::Anthropic).await?.is_some(),
+        openai_key: ai_key(&state, Provider::Openai).await?.is_some(),
+        gemini_key: ai_key(&state, Provider::Gemini).await?.is_some(),
     })
 }
 
-/// Enregistre la clé d'API d'Anthropic dans le trousseau (vide ou `None` : la supprime).
+/// Enregistre la clé d'API d'un fournisseur dans le trousseau (vide ou `None` : la
+/// supprime).
 #[tauri::command]
-pub async fn set_ai_key(state: State<'_, AppState>, key: Option<String>) -> CmdResult<()> {
+pub async fn set_ai_key(
+    state: State<'_, AppState>,
+    provider: crate::ai::Provider,
+    key: Option<String>,
+) -> CmdResult<()> {
+    let name = provider
+        .key_name()
+        .ok_or_else(|| err!(ProviderApi, provider.label()))?;
     let secrets = state.accounts.secrets.clone();
     let key = key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty());
     blocking(move || match key {
-        Some(key) => secrets.set(crate::ai::ANTHROPIC_KEY, &key),
-        None => secrets.delete(crate::ai::ANTHROPIC_KEY),
+        Some(key) => secrets.set(name, &key),
+        None => secrets.delete(name),
     })
     .await
 }
 
 /// Vérifie la clé saisie (`key`) ou, à défaut, celle du trousseau.
 #[tauri::command]
-pub async fn ai_check(state: State<'_, AppState>, key: Option<String>) -> CmdResult<()> {
+pub async fn ai_check(
+    state: State<'_, AppState>,
+    provider: crate::ai::Provider,
+    key: Option<String>,
+) -> CmdResult<()> {
     let key = match key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
         Some(key) => key,
-        None => ai_key(&state)
+        None => ai_key(&state, provider)
             .await?
-            .ok_or_else(|| err!(AiKeyMissing, "Claude"))?,
+            .ok_or_else(|| err!(AiKeyMissing, provider.label()))?,
     };
-    crate::ai::check_key(&state.http, &key).await
+    crate::ai::check_key(&state.http, provider, &key).await
 }
 
 /// Envoie une demande au modèle avec la clé du trousseau : le texte part en flux vers
@@ -2034,37 +2055,54 @@ pub async fn ai_check(state: State<'_, AppState>, key: Option<String>) -> CmdRes
 async fn ai_stream(
     app: &AppHandle,
     state: &AppState,
+    provider: crate::ai::Provider,
     model: &str,
     prompt: &crate::ai::Prompt,
     op_id: String,
 ) -> CmdResult<crate::ai::AiText> {
-    let key = ai_key(state)
-        .await?
-        .filter(|k| !k.is_empty())
-        .ok_or_else(|| err!(AiKeyMissing, "Claude"))?;
     let job = op_id.clone();
+    let emit = {
+        let app = app.clone();
+        move |text: &str| {
+            let _ = app.emit(
+                AI,
+                AiChunk {
+                    op_id: op_id.clone(),
+                    text: text.to_string(),
+                },
+            );
+        }
+    };
+    if provider == crate::ai::Provider::Copilot {
+        let model = model.to_string();
+        let prompt = prompt.clone();
+        return state
+            .ai
+            .run(&job, |cancel| async move {
+                tauri::async_runtime::spawn_blocking(move || {
+                    crate::copilot::complete(&model, &prompt, cancel, emit)
+                })
+                .await
+                .map_err(|e| err!(Task).detail(e.to_string()))?
+            })
+            .await;
+    }
+    let key = ai_key(state, provider)
+        .await?
+        .ok_or_else(|| err!(AiKeyMissing, provider.label()))?;
     let text = state
         .ai
         .run(&job, |cancel| async move {
-            crate::ai::complete(&state.http, &key, model, prompt, &cancel, |text| {
-                let _ = app.emit(
-                    AI,
-                    AiChunk {
-                        op_id: op_id.clone(),
-                        text: text.to_string(),
-                    },
-                );
-            })
-            .await
+            crate::ai::complete(&state.http, provider, &key, model, prompt, &cancel, emit).await
         })
         .await?;
     Ok(text)
 }
 
-/// Message de commit proposé pour le diff indexé, et les fichiers résumés faute de place.
+/// Réponse portant sur un diff, et les fichiers de ce diff résumés faute de place.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AiCommitMessage {
+pub struct AiAnswer {
     #[serde(flatten)]
     pub text: crate::ai::AiText,
     pub truncated: Vec<String>,
@@ -2078,7 +2116,7 @@ pub async fn ai_commit_message(
     state: State<'_, AppState>,
     request: crate::ai::CommitMessageRequest,
     op_id: String,
-) -> CmdResult<AiCommitMessage> {
+) -> CmdResult<AiAnswer> {
     let path = request.path.clone();
     let (patch, recent) = blocking(move || {
         let patch =
@@ -2091,11 +2129,113 @@ pub async fn ai_commit_message(
         return Err(err!(NothingToCommit));
     }
     let prompt = crate::ai::commit_message_prompt(&request, &recent, &patch);
-    let text = ai_stream(&app, &state, &request.model, &prompt, op_id).await?;
-    Ok(AiCommitMessage {
+    let text = ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        &prompt,
+        op_id,
+    )
+    .await?;
+    Ok(AiAnswer {
         text,
         truncated: patch.truncated,
     })
+}
+
+/// Explique un commit (message et diff) ; le texte arrive en flux (`gitsune://ai`).
+#[tauri::command]
+pub async fn ai_explain_commit(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::RepoRequest,
+    op_id: String,
+) -> CmdResult<AiAnswer> {
+    let path = request.path.clone();
+    let id = request.commit.clone().unwrap_or_else(|| "HEAD".into());
+    let commit = blocking(move || {
+        gitsune_core::assist::commit_patch(&path, &id, gitsune_core::assist::DEFAULT_BUDGET)
+    })
+    .await?;
+    let prompt = crate::ai::explain_commit_prompt(&request, &commit);
+    let text = ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        &prompt,
+        op_id,
+    )
+    .await?;
+    Ok(AiAnswer {
+        text,
+        truncated: commit.patch.truncated,
+    })
+}
+
+/// Relit le diff indexé avant le commit ; le texte arrive en flux (`gitsune://ai`).
+#[tauri::command]
+pub async fn ai_review(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::RepoRequest,
+    op_id: String,
+) -> CmdResult<AiAnswer> {
+    let path = request.path.clone();
+    let patch = blocking(move || {
+        gitsune_core::assist::staged_patch(&path, gitsune_core::assist::DEFAULT_BUDGET)
+    })
+    .await?;
+    if patch.files == 0 {
+        return Err(err!(NothingToCommit));
+    }
+    let prompt = crate::ai::review_prompt(&request, &patch);
+    let text = ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        &prompt,
+        op_id,
+    )
+    .await?;
+    Ok(AiAnswer {
+        text,
+        truncated: patch.truncated,
+    })
+}
+
+/// Propositions de résolution des conflits d'un fichier, et nombre de conflits omis faute
+/// de place.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiConflicts {
+    #[serde(flatten)]
+    pub text: crate::ai::AiText,
+    pub omitted: usize,
+}
+
+/// Propose une résolution pour chaque conflit d'un fichier (rien n'est écrit : l'interface
+/// les présente comme un choix de plus) ; le texte arrive en flux (`gitsune://ai`).
+#[tauri::command]
+pub async fn ai_resolve_conflicts(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::ConflictsRequest,
+    op_id: String,
+) -> CmdResult<AiConflicts> {
+    let (prompt, omitted) = crate::ai::conflicts_prompt(&request);
+    let text = ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        &prompt,
+        op_id,
+    )
+    .await?;
+    Ok(AiConflicts { text, omitted })
 }
 
 /// Script d'un hook global écrit (ou modifié) par l'IA d'après une description ; le texte
@@ -2108,7 +2248,31 @@ pub async fn ai_hook_script(
     op_id: String,
 ) -> CmdResult<crate::ai::AiText> {
     let prompt = crate::ai::hook_script_prompt(&request);
-    ai_stream(&app, &state, &request.model, &prompt, op_id).await
+    ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        &prompt,
+        op_id,
+    )
+    .await
+}
+
+/// GitHub Copilot CLI : installée ou non, et sa version.
+#[tauri::command]
+pub async fn copilot_status() -> CmdResult<crate::copilot::CopilotStatus> {
+    tauri::async_runtime::spawn_blocking(crate::copilot::status)
+        .await
+        .map_err(|e| err!(Task).detail(e.to_string()))
+}
+
+/// Connecte GitHub Copilot CLI au compte GitHub (autorisation dans le navigateur).
+#[tauri::command]
+pub async fn copilot_login() -> CmdResult<()> {
+    tauri::async_runtime::spawn_blocking(crate::copilot::login)
+        .await
+        .map_err(|e| err!(Task).detail(e.to_string()))?
 }
 
 /// Interrompt une demande IA en cours (le texte déjà reçu est gardé).
