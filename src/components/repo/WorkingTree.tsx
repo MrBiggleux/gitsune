@@ -43,6 +43,7 @@ import type { SpellLanguage } from '../../lib/spell/languages';
 import { useRepoSettings } from '../../store/repoSettings';
 import { ConventionBar } from './CommitConvention';
 import { CommitAiButton, ReviewButton } from './CommitAiButton';
+import { useAiEnabled } from '../../store/assist';
 
 /** Brouillons de message de commit, par dépôt (gardés en changeant d'onglet). */
 const drafts = new Map<string, { summary: string; body: string }>();
@@ -81,6 +82,7 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
     ? (repoSettings.spellLanguages as SpellLanguage[])
     : undefined;
   const maxSummary = repoSettings?.maxSummary ?? DEFAULT_MAX_SUMMARY;
+  const aiEnabled = useAiEnabled();
   // Modèle de message (`commit.template`) : prérempli quand la zone est vide. Astuce React :
   // on compare au modèle déjà vu pendant le rendu plutôt que dans un effet (pas de rendu
   // intermédiaire avec une zone vide).
@@ -444,7 +446,7 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
       >
         <CommitAuthor path={path} />
         <CommitTarget head={info.head} path={path} />
-        <div className="commit-summary-field">
+        <div className={`commit-summary-field${aiEnabled ? ' with-ai' : ''}`}>
           <SpellField
             className="input"
             placeholder={t(

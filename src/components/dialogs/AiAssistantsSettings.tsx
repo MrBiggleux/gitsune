@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Save,
   Settings2,
+  Sparkles,
   SquareTerminal,
   Trash2,
   TriangleAlert,
@@ -75,6 +76,10 @@ import { Select, type SelectItem } from '../Select';
 import { Splitter } from '../Splitter';
 import { Segmented, Spinner } from '../ui';
 import { DeployForm, DeploymentPane, DeploymentRow } from './RepoSourcesPanes';
+import { AnimatePresence } from 'motion/react';
+import { AiWritePanel } from '../AiWritePanel';
+import { SpellField } from '../SpellField';
+import { aiOptions, openAiSettings, useAiEnabled } from '../../store/assist';
 
 const TOOL_ICONS: Record<AiTool, ReactNode> = {
   claude: <Asterisk size={14} />,
@@ -1002,8 +1007,16 @@ function Editor({
   const fields = frontmatterFields(file.path);
   // Astuce React : l'en-tête n'est relu que quand le texte change, pas à chaque rendu.
   const parsed = useMemo(() => parseFrontmatter(doc.draft), [doc.draft]);
-  const text = useRef<HTMLTextAreaElement>(null);
   const preview = markdown && mode === 'preview';
+  // Aide IA : ouverte pour ce fichier (un autre fichier la referme, et interrompt la
+  // rédaction en cours avec le démontage du panneau).
+  const aiEnabled = useAiEnabled();
+  const [aiFor, setAiFor] = useState<string | null>(null);
+  const [aiRunning, setAiRunning] = useState(false);
+  const aiKind = file.kind === 'settings' ? null : file.kind;
+  const aiOpen = aiEnabled && !!aiKind && aiFor === file.path;
+  // Correcteur : textes Markdown de taille raisonnable (le calque suit tout le texte).
+  const spell = markdown && doc.draft.length < 100_000;
   // Blocs gérés modifiés dans le brouillon : relu seulement quand le texte change.
   const touched = useMemo(() => {
     if (!guard?.blocks.length || doc.draft === doc.saved) return [];
@@ -1043,6 +1056,18 @@ function Editor({
             ]}
           />
         )}
+        {aiEnabled && aiKind && !aiOpen && (
+          <button
+            type="button"
+            className="btn small ghost hook-ai-open"
+            onClick={() => {
+              onMode('edit');
+              setAiFor(file.path);
+            }}
+          >
+            <Sparkles size={14} /> {t('assist.doc.open')}
+          </button>
+        )}
         <button
           type="button"
           className="icon-btn small"
@@ -1076,7 +1101,7 @@ function Editor({
         <button
           type="button"
           className="btn small primary"
-          disabled={!dirty || busy}
+          disabled={!dirty || busy || aiRunning}
           onClick={onSave}
         >
           {busy ? <Spinner size={12} /> : <Save size={13} />}
@@ -1095,17 +1120,63 @@ function Editor({
           <span>{warning}</span>
         </div>
       )}
+      <AnimatePresence initial={false}>
+        {aiOpen && aiKind && (
+          <div className="ai-editor-assist" key={file.path}>
+            <AiWritePanel
+              texts={{
+                title: t(aiKind === 'skill' ? 'assist.doc.skillTitle' : 'assist.doc.fileTitle'),
+                placeholder: t(
+                  aiKind === 'skill' ? 'assist.doc.skillPlaceholder' : 'assist.doc.filePlaceholder',
+                ),
+                desc: t('assist.doc.desc'),
+                proposed: t('assist.doc.proposed'),
+                undo: t('assist.doc.undo'),
+                failed: t('assist.doc.failed'),
+              }}
+              current={doc.draft}
+              write={(opId, instruction, content) =>
+                backend.aiAssistantFile(
+                  {
+                    ...aiOptions(),
+                    kind: aiKind,
+                    path: file.path,
+                    tools: file.tools.map((x) => t(`ai.tools.${x}`)),
+                    content,
+                    instruction,
+                  },
+                  opId,
+                )
+              }
+              onText={onChange}
+              onRunning={setAiRunning}
+              onOpenSettings={openAiSettings}
+              onClose={() => setAiFor(null)}
+            />
+          </div>
+        )}
+      </AnimatePresence>
       {fields.length > 0 && !preview && (
         <div className="ai-fields">
           {fields.map(({ field, key }) => (
             <label key={key} className={`field ai-field ${field}`}>
               <span className="field-label">{t(`ai.fields.${field}`)}</span>
-              <input
-                className={`input small${field === 'applyTo' ? ' mono' : ''}`}
-                value={parsed.fields[field] ?? ''}
-                placeholder={t(`ai.fields.${field}Hint`)}
-                onChange={(e) => onChange(setFrontmatterField(doc.draft, key, e.target.value))}
-              />
+              {field === 'description' && !aiRunning ? (
+                <SpellField
+                  className="input small"
+                  value={parsed.fields[field] ?? ''}
+                  placeholder={t(`ai.fields.${field}Hint`)}
+                  onChange={(value) => onChange(setFrontmatterField(doc.draft, key, value))}
+                />
+              ) : (
+                <input
+                  className={`input small${field === 'applyTo' ? ' mono' : ''}`}
+                  value={parsed.fields[field] ?? ''}
+                  placeholder={t(`ai.fields.${field}Hint`)}
+                  readOnly={aiRunning}
+                  onChange={(e) => onChange(setFrontmatterField(doc.draft, key, e.target.value))}
+                />
+              )}
             </label>
           ))}
         </div>
@@ -1118,12 +1189,21 @@ function Editor({
             <span className="faint">{t('ai.editor.emptyPreview')}</span>
           )}
         </div>
+      ) : spell && !aiRunning ? (
+        <SpellField
+          multiline
+          className="ai-text mono"
+          value={doc.draft}
+          // En-tête YAML (`name:`, `applyTo:`…) : pas vérifié, ses champs le sont à part.
+          ignoreBefore={doc.draft.length - parsed.body.length}
+          onChange={onChange}
+        />
       ) : (
         <textarea
-          ref={text}
           className="ai-text mono"
           value={doc.draft}
           spellCheck={false}
+          readOnly={aiRunning}
           aria-label={t('ai.editor.label', { path: file.path })}
           onChange={(e) => onChange(e.target.value)}
         />

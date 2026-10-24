@@ -375,6 +375,7 @@ export const fr: HelpContent = {
             'Modifiez-les sans quitter Gitsune, ou créez-les depuis des modèles.',
             'Les listes en haut ne montrent que les fichiers d’un assistant (**Tout afficher** par défaut) ou d’un type (instructions, skills, prompts…) ; glissez le séparateur entre la liste et l’éditeur pour les redimensionner.',
             '**Source unique** : `CLAUDE.md` peut importer `AGENTS.md`, pour n’écrire les instructions qu’une fois.',
+            '**Correcteur et IA** : les fichiers Markdown sont vérifiés par le correcteur orthographique ; « Rédiger avec l’IA » écrit ou retouche une skill, des instructions, un prompt ou un agent ([Aides IA](#assist)).',
             'Depuis une [source partagée](#hooks) : skills, hooks et instructions déployés en local (exclus de Git) ou partagés (commités). Les instructions forment un **bloc géré**, mis à jour sans toucher au reste du fichier.',
           ],
         },
@@ -385,11 +386,11 @@ export const fr: HelpContent = {
       summary:
         'Messages de commit, revue, explications, conflits et hooks rédigés par Claude, ChatGPT, Gemini ou Copilot.',
       keywords:
-        'ia ai claude anthropic openai chatgpt gpt gemini google copilot clé api modèle message commit revue relire expliquer conflit hook',
+        'ia ai claude anthropic openai chatgpt gpt gemini google copilot clé api modèle message commit revue relire expliquer conflit hook skill correcteur interrupteur',
       blocks: [
         {
           type: 'p',
-          text: 'Gitsune peut s’appuyer sur le modèle de votre choix pour rédiger et relire. Les aides sont **désactivées par défaut** : rien n’est envoyé sans votre demande, et seulement ce qui sert à la demande. Rien n’est jamais commité ni enregistré à votre place : relisez toujours la proposition.',
+          text: 'Gitsune peut s’appuyer sur le modèle de votre choix pour rédiger et relire. Rien n’est envoyé tant que le fournisseur n’est pas configuré, ni sans votre demande, et seulement ce qui sert à la demande. Rien n’est jamais commité ni enregistré à votre place : relisez toujours la proposition. L’interrupteur **Fonctions IA** (Réglages › IA) masque tout ce qui touche à l’IA, pour qui préfère s’en passer.',
         },
         { type: 'h', text: 'Fournisseurs (Réglages › IA)' },
         {
@@ -408,6 +409,7 @@ export const fr: HelpContent = {
             '**Expliquer un commit** : bouton ✦ des détails d’un commit, ou clic droit dans le graphe ; l’explication reste affichée pendant la session.',
             '**Conflits** : « Proposer avec l’IA » dans l’[assistant de conflits](#conflicts) ajoute un choix **IA** à chaque conflit, avec son explication.',
             '**Hooks** : « Rédiger avec l’IA » dans l’éditeur d’un [hook global](#hooks).',
+            '**Skills** : Réglages › Skills pour vos skills personnelles (`~/.claude/skills`, `~/.copilot/skills`, valables dans tous les dépôts), paramètres du dépôt › [Assistants IA](#ai) pour celles d’un dépôt. Correcteur orthographique, aperçu Markdown et « Rédiger avec l’IA ».',
           ],
         },
         {
@@ -478,7 +480,8 @@ export const fr: HelpContent = {
             '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), couleur d’accent (celle de l’icône dans les thèmes Gitsune, celle du thème ailleurs), densité, police du code, icônes de fichiers, animations.',
             '**Étiquettes** : créez, renommez et colorez les étiquettes qui classent vos dépôts (accueil, ouverture rapide, onglets).',
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
-            '**IA** : fournisseur des aides IA (Claude, ChatGPT, Gemini ou GitHub Copilot), modèle et clé d’API, rangée dans le trousseau du système. Désactivées par défaut ; rien n’est envoyé sans votre demande ([Aides IA](#assist)).',
+            '**IA** : interrupteur **Fonctions IA** (tout masquer), fournisseur (Claude, ChatGPT, Gemini ou GitHub Copilot), modèle et clé d’API, rangée dans le trousseau du système ([Aides IA](#assist)).',
+            '**Skills** : vos skills personnelles, lues par Claude Code et GitHub Copilot dans tous les dépôts ; celles d’une source partagée sont en lecture seule.',
             '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail.',
             '**Règles communes** : branches protégées et masquées, convention des messages… pour tous les dépôts ou ceux d’un espace de travail ([Paramètres du dépôt](#repoSettings)).',
             '**Liens et tickets** : références cliquables vers Jira, Linear… ([Pull requests et issues](#pullRequests)).',

@@ -282,6 +282,7 @@ export const dialogs: Messages['dialogs'] = {
     },
     sections: {
       ssh: 'SSH keys',
+      skills: 'Skills',
       assist: 'AI',
       accounts: 'Accounts',
       sources: 'Shared sources',

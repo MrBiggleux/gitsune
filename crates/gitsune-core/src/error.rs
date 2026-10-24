@@ -124,6 +124,11 @@ pub enum ErrorCode {
     /// Hooks globaux fournis par une source partagée : à modifier dans la source ;
     /// `subject` : la source.
     SourceHooks,
+    /// Nom de skill refusé (lettres, chiffres, `.`, `_`, `-`) ; `subject` : le nom.
+    InvalidSkillName,
+    /// Skill déployée par une source partagée : à modifier dans la source ; `subject` : la
+    /// source.
+    SourceSkill,
     /* Aides IA */
     /// Aucune clé d'API pour ce fournisseur ; `subject` : le fournisseur (« Claude »).
     AiKeyMissing,
@@ -343,6 +348,8 @@ impl fmt::Display for Error {
             ErrorCode::ManagedBlock => format!("balises de bloc géré mal formées dans « {s} »"),
             ErrorCode::HooksPathInUse => format!("core.hooksPath pointe déjà vers « {s} »"),
             ErrorCode::SourceHooks => format!("hooks fournis par la source « {s} »"),
+            ErrorCode::InvalidSkillName => format!("nom de skill refusé : « {s} »"),
+            ErrorCode::SourceSkill => format!("skill fournie par la source « {s} »"),
             ErrorCode::AiKeyMissing => format!("aucune clé d'API pour {s}"),
             ErrorCode::AiKeyRejected => format!("clé d'API refusée par {s}"),
             ErrorCode::AiBusy => format!("{s} saturé ou limite de requêtes atteinte"),

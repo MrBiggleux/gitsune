@@ -1,6 +1,5 @@
 import {
   Check,
-  CircleOff,
   Download,
   ExternalLink,
   KeyRound,
@@ -26,7 +25,7 @@ import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { AiProviderMark } from '../AiProviderMark';
 import { Combobox, Select } from '../Select';
-import { Setting, Spinner } from '../ui';
+import { Setting, Spinner, Switch } from '../ui';
 
 /**
  * Réglages › IA : fournisseur, modèle, et sa clé d'API (dans le trousseau du système :
@@ -34,34 +33,42 @@ import { Setting, Spinner } from '../ui';
  */
 export function AiSettings() {
   const t = useT();
+  const enabled = useSettings((s) => s.aiEnabled);
   const provider = useSettings((s) => s.aiProvider);
   const set = useSettings((s) => s.set);
 
   return (
     <div className="settings-section ai-settings">
       <p className="section-desc">{t('assist.intro')}</p>
-      <Setting title={t('assist.provider')} desc={t('assist.providerDesc')}>
-        {/* Liste déroulante : la place ne manque pas pour d'autres fournisseurs. */}
-        <Select<AiProvider>
-          className="settings-select ai-select"
-          value={provider}
-          onChange={(aiProvider) => set({ aiProvider })}
-          aria-label={t('assist.provider')}
-          options={[
-            { value: 'off', label: t('assist.off'), icon: <CircleOff size={14} /> },
-            '-',
-            ...(['anthropic', 'openai', 'gemini', 'copilot'] as const).map((p) => ({
-              value: p,
-              label: t(`assist.providers.${p}`),
-              icon: <AiProviderMark provider={p} />,
-            })),
-          ]}
+      <Setting title={t('assist.enabled')} desc={t('assist.enabledDesc')}>
+        <Switch
+          label={t('assist.enabled')}
+          on={enabled}
+          onChange={(aiEnabled) => set({ aiEnabled })}
         />
       </Setting>
-      {provider === 'copilot' ? (
-        <CopilotSettings />
-      ) : (
-        provider !== 'off' && <KeyedSettings key={provider} provider={provider} />
+      {enabled && (
+        <>
+          <Setting title={t('assist.provider')} desc={t('assist.providerDesc')}>
+            {/* Liste déroulante : la place ne manque pas pour d'autres fournisseurs. */}
+            <Select<AiProvider>
+              className="settings-select ai-select"
+              value={provider}
+              onChange={(aiProvider) => set({ aiProvider })}
+              aria-label={t('assist.provider')}
+              options={(['anthropic', 'openai', 'gemini', 'copilot'] as const).map((p) => ({
+                value: p,
+                label: t(`assist.providers.${p}`),
+                icon: <AiProviderMark provider={p} />,
+              }))}
+            />
+          </Setting>
+          {provider === 'copilot' ? (
+            <CopilotSettings />
+          ) : (
+            <KeyedSettings key={provider} provider={provider} />
+          )}
+        </>
       )}
     </div>
   );

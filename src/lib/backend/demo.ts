@@ -31,6 +31,8 @@ import type {
   ProgressEvent,
   AiChunk,
   AiService,
+  PersonalSkill,
+  SkillTarget,
   RebaseOutcome,
   RefInfo,
   RemoteInfo,
@@ -721,6 +723,66 @@ fi`;
 ${check}
 
 exit 0
+`;
+}
+
+/** Démo : skills personnelles de l'utilisateur (`~/.claude/skills`, `~/.copilot/skills`). */
+const demoSkills = new Map<string, string>([
+  [
+    'claude/revue-pr',
+    `---
+name: revue-pr
+description: Relit une pull request selon les conventions de l'équipe. À utiliser quand on demande une revue de code ou de PR.
+---
+
+# Revue de pull request
+
+1. Lire la description de la PR et les tickets liés.
+2. Vérifier les tests ajoutés ou modifiés.
+3. Signaler les problèmes par ordre de gravité, avec le fichier et la ligne.
+`,
+  ],
+  [
+    'copilot/notes-de-version',
+    `---
+name: notes-de-version
+description: Rédige les notes de version à partir des commits depuis le dernier tag.
+---
+
+Regrouper les commits par type (fonctionnalités, corrections), en phrases courtes.
+`,
+  ],
+]);
+const skillKey = (target: SkillTarget, name: string) => `${target}/${name}`;
+const HOME_DIRS: Record<SkillTarget, string> = {
+  claude: '/home/demo/.claude/skills',
+  copilot: '/home/demo/.copilot/skills',
+};
+
+/** Démo : fichier d'assistant « rédigé » d'après la demande (skill ou instructions). */
+function demoAssistantFile(kind: string, path: string, instruction: string): string {
+  const what = instruction.trim().split('\n')[0];
+  if (kind === 'skill') {
+    const name = path.split('/').slice(-2, -1)[0] || 'ma-skill';
+    return `---
+name: ${name}
+description: ${what.charAt(0).toUpperCase()}${what.slice(1)}. À utiliser quand la demande porte sur ce sujet.
+---
+
+# ${name}
+
+1. Comprendre la demande et le contexte du dépôt.
+2. ${what.charAt(0).toUpperCase()}${what.slice(1)}.
+3. Résumer ce qui a été fait et ce qui reste à vérifier.
+
+(Skill de démonstration : la vraie est rédigée par le modèle choisi.)
+`;
+  }
+  return `# Instructions
+
+- ${what.charAt(0).toUpperCase()}${what.slice(1)}.
+
+(Texte de démonstration : le vrai est rédigé par le modèle choisi.)
 `;
 }
 
@@ -2375,6 +2437,58 @@ export const demoBackend: Backend = {
       })
       .join('\n');
     return { ...(await demoStream(opId, text, 15)), omitted: 0 };
+  },
+  async aiAssistantFile(request, opId) {
+    requireAi(request.provider);
+    return demoStream(opId, demoAssistantFile(request.kind, request.path, request.instruction), 12);
+  },
+  async personalSkills() {
+    await read();
+    const own: PersonalSkill[] = [...demoSkills].map(([key, text]) => {
+      const [target, name] = key.split('/') as [SkillTarget, string];
+      return {
+        name,
+        target,
+        path: `${HOME_DIRS[target]}/${name}/SKILL.md`,
+        description: /^description:\s*(.*)$/m.exec(text)?.[1] ?? null,
+        source: null,
+        extraFiles: 0,
+      };
+    });
+    const shared: PersonalSkill[] = demoGlobalSkills().flatMap((g) =>
+      g.targets.map((target) => ({
+        name: g.name,
+        target,
+        path: `${HOME_DIRS[target]}/${g.name}/SKILL.md`,
+        description: null,
+        source: g.source,
+        extraFiles: 0,
+      })),
+    );
+    return [...own, ...shared].sort(
+      (a, b) => a.name.localeCompare(b.name) || a.target.localeCompare(b.target),
+    );
+  },
+  async readPersonalSkill(target, name) {
+    await read();
+    const text = demoSkills.get(skillKey(target, name));
+    if (text !== undefined) return text;
+    if (demoGlobalSkills().some((g) => g.name === name && g.targets.includes(target)))
+      return `---\nname: ${name}\ndescription: Skill partagée par l'équipe.\n---\n\nContenu fourni par la source.\n`;
+    return fail('notFound', name);
+  },
+  async writePersonalSkill(target, name, content) {
+    await write();
+    if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$/.test(name)) fail('invalidSkillName', name);
+    const shared = demoGlobalSkills().find((g) => g.name === name && g.targets.includes(target));
+    if (shared) fail('sourceSkill', shared.source);
+    demoSkills.set(skillKey(target, name), content);
+  },
+  async deletePersonalSkill(target, name) {
+    await write();
+    const shared = demoGlobalSkills().find((g) => g.name === name && g.targets.includes(target));
+    if (shared) fail('sourceSkill', shared.source);
+    if (!demoSkills.delete(skillKey(target, name))) fail('notFound', name);
   },
   async aiHookScript(request, opId) {
     requireAi(request.provider);

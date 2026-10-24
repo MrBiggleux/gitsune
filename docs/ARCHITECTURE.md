@@ -91,6 +91,11 @@
   (`--available-tools none`), demande sur l'entrée standard, dans un dossier de travail vide.
   Le contexte (diff indexé ou d'un commit, borné ; résumés récents) vient de
   `gitsune-core::assist` ; les consignes sont dans `ai.rs`.
+  L'interrupteur « Fonctions IA » (`aiEnabled`) masque toute l'interface liée à l'IA
+  (`useAiEnabled`).
+- **Skills personnelles** (`gitsune-core::personal_skills`) : `~/.claude/skills` et
+  `~/.copilot/skills`, éditées dans Réglages › Skills ; celles qu'une source partagée a
+  déployées (manifeste des sources) restent en lecture seule.
 - **Fenêtre** : taille, position et état (agrandie, plein écran) enregistrés à la fermeture et
   rétablis au lancement par `tauri-plugin-window-state` (`.window-state.json` dans le dossier
   de configuration ; position ignorée si son écran n'est plus branché). La fenêtre est créée

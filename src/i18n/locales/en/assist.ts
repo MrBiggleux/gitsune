@@ -3,10 +3,12 @@ import type { Messages } from '../../index';
 /** AI helpers: settings (provider, model, key) and commit message writing. */
 export const assist: Messages['assist'] = {
   intro:
-    'Gitsune can write your commit messages, explain a commit, review your changes before committing, suggest conflict resolutions and write your hooks, with the model of your choice. Nothing is sent until you ask, and only what the request needs (staged diff, commit, conflicts or script).',
+    'Gitsune can write your commit messages, explain a commit, review your changes before committing, suggest conflict resolutions and write your hooks and skills, with the model of your choice. Nothing is sent until you ask, and only what the request needs (staged diff, commit, conflicts or script).',
   provider: 'Provider',
-  providerDesc: 'When disabled, AI helpers send nothing.',
-  off: 'Disabled',
+  enabled: 'AI features',
+  enabledDesc:
+    'AI helpers, skills and assistant files editors. When off, nothing AI-related appears in Gitsune and nothing is sent.',
+  providerDesc: 'The provider only receives what you ask it to process.',
   providers: {
     anthropic: 'Claude (Anthropic)',
     openai: 'ChatGPT (OpenAI)',
@@ -114,20 +116,35 @@ export const assist: Messages['assist'] = {
       other: '{count} conflicts were too long to send: resolve them by hand.',
     },
   },
+  write: {
+    generate: 'Write',
+    stop: 'Stop',
+    close: 'Close AI help',
+    writing: 'Writing…',
+    setup: 'AI assistance is not set up yet (provider and API key).',
+    openSettings: 'Open Settings › AI',
+  },
   hook: {
     open: 'Write with AI',
     title: 'What should this hook do?',
     placeholder:
       'E.g. reject the commit if a staged file contains “console.log” — or, for an existing script: add a check of the message format',
-    desc: 'The current script and your request are sent to Claude. Its proposal replaces the editor content: review it before saving.',
-    generate: 'Write',
-    stop: 'Stop',
-    close: 'Close AI help',
-    writing: 'Writing…',
+    desc: 'The current script and your request are sent to the chosen model. Its proposal replaces the editor content: review it before saving.',
     proposed: 'Script proposed by AI: review it before saving.',
     undo: 'Back to the previous script',
     failed: 'Could not write the script',
-    setup: 'AI assistance is not set up yet (provider and API key).',
-    openSettings: 'Open Settings › AI',
+  },
+  doc: {
+    open: 'Write with AI',
+    skillTitle: 'What should this skill do?',
+    skillPlaceholder:
+      'E.g. review a pull request against our conventions (tests, naming, security) — or, for an existing skill: add an example',
+    fileTitle: 'What should this file say?',
+    filePlaceholder:
+      'E.g. describe the build and test commands and our naming conventions — or: shorten this section',
+    desc: 'The current content and your request are sent to the chosen model. Its proposal replaces the editor text: review it before saving.',
+    proposed: 'Text proposed by AI: review it before saving.',
+    undo: 'Back to the previous text',
+    failed: 'Could not write it',
   },
 };

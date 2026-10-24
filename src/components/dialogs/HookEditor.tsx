@@ -12,7 +12,8 @@ import { confirm, useUi } from '../../store/ui';
 import { CodeEditor } from '../CodeEditor';
 import { Select, type SelectItem } from '../Select';
 import { Spinner } from '../ui';
-import { HookAiPanel } from './HookAiPanel';
+import { AiWritePanel } from '../AiWritePanel';
+import { aiOptions, useAiEnabled } from '../../store/assist';
 
 /** Texte d'aide sur les paramètres d'un hook (`hooks.params.*`). */
 const paramsOf = (name: string, t: Translate) =>
@@ -82,6 +83,7 @@ export function HookEditor({
   // Aide IA : panneau ouvert, et rédaction en cours (l'éditeur attend en lecture seule).
   const [aiOpen, setAiOpen] = useState(false);
   const [aiRunning, setAiRunning] = useState(false);
+  const aiEnabled = useAiEnabled();
 
   useEffect(() => {
     if (!hook) return;
@@ -182,7 +184,7 @@ export function HookEditor({
           />
         )}
         <span className="grow" />
-        {!readOnly && !aiOpen && (
+        {aiEnabled && !readOnly && !aiOpen && (
           <button
             type="button"
             className="btn small ghost hook-ai-open"
@@ -211,13 +213,25 @@ export function HookEditor({
       <p className="faint hook-editor-params">{paramsOf(name, t)}</p>
       {readOnly && <p className="faint">{t('hooks.editor.readOnly')}</p>}
       <AnimatePresence initial={false}>
-        {aiOpen && !readOnly && (
-          <HookAiPanel
+        {aiEnabled && aiOpen && !readOnly && (
+          <AiWritePanel
             key="ai"
-            hook={name}
-            params={paramsOf(name, t)}
-            script={text}
-            onScript={setText}
+            texts={{
+              title: t('assist.hook.title'),
+              placeholder: t('assist.hook.placeholder'),
+              desc: t('assist.hook.desc'),
+              proposed: t('assist.hook.proposed'),
+              undo: t('assist.hook.undo'),
+              failed: t('assist.hook.failed'),
+            }}
+            current={text}
+            write={(opId, instruction, script) =>
+              backend.aiHookScript(
+                { ...aiOptions(), hook: name, params: paramsOf(name, t), script, instruction },
+                opId,
+              )
+            }
+            onText={setText}
             onRunning={setAiRunning}
             onOpenSettings={() =>
               leave(() => useUi.getState().open({ kind: 'settings', section: 'assist' }))

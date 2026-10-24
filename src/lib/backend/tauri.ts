@@ -255,6 +255,12 @@ export const tauriBackend: Backend = {
   copilotLogin: () => call<void>('copilot_login')(),
   aiCommitMessage: (request, opId) => call<never>('ai_commit_message')({ request, opId }),
   aiHookScript: (request, opId) => call<never>('ai_hook_script')({ request, opId }),
+  aiAssistantFile: (request, opId) => call<never>('ai_assistant_file')({ request, opId }),
+  personalSkills: () => call<never>('personal_skills')(),
+  readPersonalSkill: (target, name) => call<never>('read_personal_skill')({ target, name }),
+  writePersonalSkill: (target, name, content) =>
+    call<void>('write_personal_skill')({ target, name, content }),
+  deletePersonalSkill: (target, name) => call<void>('delete_personal_skill')({ target, name }),
   aiExplainCommit: (request, opId) => call<never>('ai_explain_commit')({ request, opId }),
   aiReview: (request, opId) => call<never>('ai_review')({ request, opId }),
   aiResolveConflicts: (request, opId) => call<never>('ai_resolve_conflicts')({ request, opId }),

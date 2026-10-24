@@ -1875,6 +1875,48 @@ pub fn global_skills(state: State<'_, AppState>) -> Vec<sources::GlobalSkill> {
     state.sources.global_skills()
 }
 
+/* ── Skills personnelles (~/.claude/skills, ~/.copilot/skills) ───────────── */
+
+#[tauri::command]
+pub async fn personal_skills(
+    state: State<'_, AppState>,
+) -> CmdResult<Vec<gitsune_core::personal_skills::PersonalSkill>> {
+    let store = state.sources.clone();
+    blocking(move || Ok(gitsune_core::personal_skills::list_skills(&store))).await
+}
+
+#[tauri::command]
+pub async fn read_personal_skill(
+    state: State<'_, AppState>,
+    target: sources::SkillTarget,
+    name: String,
+) -> CmdResult<String> {
+    let store = state.sources.clone();
+    blocking(move || gitsune_core::personal_skills::read_skill(&store, target, &name)).await
+}
+
+#[tauri::command]
+pub async fn write_personal_skill(
+    state: State<'_, AppState>,
+    target: sources::SkillTarget,
+    name: String,
+    content: String,
+) -> CmdResult<()> {
+    let store = state.sources.clone();
+    blocking(move || gitsune_core::personal_skills::write_skill(&store, target, &name, &content))
+        .await
+}
+
+#[tauri::command]
+pub async fn delete_personal_skill(
+    state: State<'_, AppState>,
+    target: sources::SkillTarget,
+    name: String,
+) -> CmdResult<()> {
+    let store = state.sources.clone();
+    blocking(move || gitsune_core::personal_skills::delete_skill(&store, target, &name)).await
+}
+
 /* ── Sources partagées dans un dépôt (skills, hooks, blocs d'instructions) ── */
 
 /// Éléments de sources déployés dans le dépôt, et ce que les sources proposent.
@@ -2248,6 +2290,27 @@ pub async fn ai_hook_script(
     op_id: String,
 ) -> CmdResult<crate::ai::AiText> {
     let prompt = crate::ai::hook_script_prompt(&request);
+    ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        &prompt,
+        op_id,
+    )
+    .await
+}
+
+/// Rédige (ou modifie) un fichier d'assistant (skill, instructions…) ; le texte arrive en
+/// flux (`gitsune://ai`). Rien n'est enregistré : l'interface le propose dans l'éditeur.
+#[tauri::command]
+pub async fn ai_assistant_file(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::AssistantFileRequest,
+    op_id: String,
+) -> CmdResult<crate::ai::AiText> {
+    let prompt = crate::ai::assistant_file_prompt(&request);
     ai_stream(
         &app,
         &state,

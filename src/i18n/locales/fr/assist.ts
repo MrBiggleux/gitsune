@@ -1,10 +1,12 @@
 /** Aides IA : réglages (fournisseur, modèle, clé) et rédaction des messages de commit. */
 export const assist = {
   intro:
-    'Gitsune peut rédiger vos messages de commit, expliquer un commit, relire vos modifications avant le commit, proposer la résolution de conflits et écrire vos hooks, avec le modèle de votre choix. Rien n’est envoyé tant que vous ne le demandez pas, et seulement ce qui sert à la demande (diff indexé, commit, conflits ou script).',
+    'Gitsune peut rédiger vos messages de commit, expliquer un commit, relire vos modifications avant le commit, proposer la résolution de conflits et écrire vos hooks et vos skills, avec le modèle de votre choix. Rien n’est envoyé tant que vous ne le demandez pas, et seulement ce qui sert à la demande (diff indexé, commit, conflits ou script).',
   provider: 'Fournisseur',
-  providerDesc: 'Désactivées, les aides IA n’envoient rien.',
-  off: 'Désactivées',
+  enabled: 'Fonctions IA',
+  enabledDesc:
+    'Aides IA, éditeurs de skills et des fichiers d’assistants. Désactivées, rien de ce qui touche à l’IA n’apparaît dans Gitsune et rien n’est envoyé.',
+  providerDesc: 'Le fournisseur reçoit seulement ce que vous lui demandez de traiter.',
   providers: {
     anthropic: 'Claude (Anthropic)',
     openai: 'ChatGPT (OpenAI)',
@@ -112,20 +114,35 @@ export const assist = {
       other: '{count} conflits trop longs n’ont pas été envoyés : à résoudre à la main.',
     },
   },
+  write: {
+    generate: 'Rédiger',
+    stop: 'Arrêter',
+    close: 'Fermer l’aide IA',
+    writing: 'Rédaction en cours…',
+    setup: 'Les aides IA ne sont pas encore configurées (fournisseur et clé d’API).',
+    openSettings: 'Ouvrir Réglages › IA',
+  },
   hook: {
     open: 'Rédiger avec l’IA',
     title: 'Que doit faire ce hook ?',
     placeholder:
       'Ex. : refuser le commit si un fichier indexé contient « console.log » — ou, pour un script existant : ajoute une vérification du format du message',
-    desc: 'Le script actuel et votre demande sont envoyés à Claude. Sa proposition remplace le contenu de l’éditeur : relisez-la avant d’enregistrer.',
-    generate: 'Rédiger',
-    stop: 'Arrêter',
-    close: 'Fermer l’aide IA',
-    writing: 'Rédaction en cours…',
+    desc: 'Le script actuel et votre demande sont envoyés au modèle choisi. Sa proposition remplace le contenu de l’éditeur : relisez-la avant d’enregistrer.',
     proposed: 'Script proposé par l’IA : relisez-le avant d’enregistrer.',
     undo: 'Revenir au script précédent',
     failed: 'Rédaction du script impossible',
-    setup: 'Les aides IA ne sont pas encore configurées (fournisseur et clé d’API).',
-    openSettings: 'Ouvrir Réglages › IA',
+  },
+  doc: {
+    open: 'Rédiger avec l’IA',
+    skillTitle: 'Que doit faire cette skill ?',
+    skillPlaceholder:
+      'Ex. : relire une pull request selon nos conventions (tests, nommage, sécurité) — ou, pour une skill existante : ajoute un exemple',
+    fileTitle: 'Que doit dire ce fichier ?',
+    filePlaceholder:
+      'Ex. : décrire les commandes de build et de test, et nos conventions de nommage — ou : raccourcis cette section',
+    desc: 'Le contenu actuel et votre demande sont envoyés au modèle choisi. Sa proposition remplace le texte de l’éditeur : relisez-la avant d’enregistrer.',
+    proposed: 'Texte proposé par l’IA : relisez-le avant d’enregistrer.',
+    undo: 'Revenir au texte précédent',
+    failed: 'Rédaction impossible',
   },
 };

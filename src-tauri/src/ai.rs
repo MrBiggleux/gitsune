@@ -680,6 +680,85 @@ pub fn conflicts_prompt(request: &ConflictsRequest) -> (Prompt, usize) {
     )
 }
 
+/* ── Fichiers des assistants (skills, instructions…) ─────────────────────── */
+
+/// Demande de rédaction d'un fichier lu par les assistants de code : ce qu'il doit dire,
+/// d'après son contenu actuel.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantFileRequest {
+    #[serde(default)]
+    pub provider: Provider,
+    pub model: String,
+    pub language: String,
+    /// `skill`, `instructions`, `prompt` ou `agent`.
+    pub kind: String,
+    /// Chemin (ou nom) du fichier, pour le contexte.
+    pub path: String,
+    /// Assistants qui le lisent (« Claude Code », « GitHub Copilot »…).
+    pub tools: Vec<String>,
+    pub content: String,
+    pub instruction: String,
+}
+
+/// Consigne et message pour écrire (ou modifier) un fichier d'assistant.
+pub fn assistant_file_prompt(request: &AssistantFileRequest) -> Prompt {
+    let format = match request.kind.as_str() {
+        "skill" => {
+            "A skill: a `SKILL.md` file. Start with a YAML front matter between `---` lines \
+             containing `name` (lowercase letters, digits and hyphens, matching the skill \
+             folder) and `description` (one or two sentences saying what the skill does AND \
+             when the assistant should use it, in the third person, under 1024 characters). \
+             Then the Markdown body: the instructions the assistant follows when the skill is \
+             used — purpose, numbered steps, rules, short examples; concise, imperative, no \
+             filler."
+        }
+        "prompt" => {
+            "A reusable prompt (slash command): Markdown instructions the assistant runs on \
+             demand; keep any existing front matter fields."
+        }
+        "agent" => {
+            "A custom agent definition: front matter (`name`, `description`, and existing \
+             fields such as tools or model) then the agent's system instructions in Markdown."
+        }
+        _ => {
+            "Project instructions read at the start of every session: concise Markdown \
+             sections (overview, commands, conventions, rules), facts the assistant cannot \
+             guess, no generic advice; keep any existing front matter (`applyTo`, `globs`)."
+        }
+    };
+    let system = format!(
+        "You write files that AI coding assistants ({tools}) read, inside a Git client.\n\
+         File: `{path}`. Kind: {format}\n\
+         Rules:\n\
+         - Reply with the complete file only. No preamble, no explanation, no code fence \
+         around it.\n\
+         - Write the content in {language}, except identifiers, commands and the `name` field.\n\
+         - If the current file is empty or only a template, write it from the request; \
+         otherwise apply the request and keep the rest unchanged.\n\
+         - Never invent project facts (commands, paths, names) that the request or the \
+         current file do not give: leave a clearly marked placeholder instead.",
+        tools = if request.tools.is_empty() {
+            "Claude Code, GitHub Copilot".to_string()
+        } else {
+            request.tools.join(", ")
+        },
+        path = request.path,
+        language = request.language,
+    );
+    let content: String = request.content.chars().take(MAX_SCRIPT).collect();
+    let user = format!(
+        "Current file:\n<file>\n{content}\n</file>\n\nRequest:\n<request>\n{}\n</request>",
+        request.instruction.trim()
+    );
+    Prompt {
+        system,
+        user,
+        max_tokens: 8000,
+        effort: "medium",
+    }
+}
+
 /* ── Script de hook ──────────────────────────────────────────────────────── */
 
 /// Taille maximale du script actuel envoyé avec la demande, en caractères.
@@ -1022,5 +1101,24 @@ mod tests {
         assert_eq!(event_end(b"data: a\n\ndata: b"), Some((7, 2)));
         assert_eq!(event_end(b"data: a\r\n\r\nx"), Some((7, 4)));
         assert_eq!(event_end(b"data: \xc3"), None);
+    }
+
+    #[test]
+    fn consigne_des_fichiers_d_assistant() {
+        let request = AssistantFileRequest {
+            provider: Provider::Anthropic,
+            model: "claude-haiku-5-5".into(),
+            language: "French".into(),
+            kind: "skill".into(),
+            path: "~/.claude/skills/revue/SKILL.md".into(),
+            tools: vec!["Claude Code".into()],
+            content: "---\nname: revue\n---\n".into(),
+            instruction: " relire une PR ".into(),
+        };
+        let prompt = assistant_file_prompt(&request);
+        assert!(prompt.system.contains("`SKILL.md`"));
+        assert!(prompt.system.contains("(Claude Code)"));
+        assert!(prompt.system.contains("in French"));
+        assert!(prompt.user.contains("<request>\nrelire une PR\n</request>"));
     }
 }

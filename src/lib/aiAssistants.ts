@@ -187,6 +187,12 @@ export function parseFrontmatter(text: string): {
   return { fields, body: text.slice(header[0].length), hasHeader: true };
 }
 
+/** Remplace le corps (ce qui suit l'en-tête YAML) en gardant l'en-tête tel quel. */
+export function withBody(text: string, body: string): string {
+  const current = parseFrontmatter(text).body;
+  return text.slice(0, text.length - current.length) + body;
+}
+
 /** Champs d'en-tête utiles pour un fichier, avec la clé YAML de chacun. */
 export function frontmatterFields(rel: string): { field: FrontmatterField; key: string }[] {
   const lower = rel.toLowerCase();
@@ -340,7 +346,7 @@ export const AI_TEMPLATES: AiTemplate[] = [
     tools: ['claude'],
     needs: 'name',
     path: (slug) => `.claude/skills/${slug}/SKILL.md`,
-    content: (name) => skill(name),
+    content: (name) => skillTemplate(name),
   },
   {
     id: 'copilotSkill',
@@ -348,7 +354,7 @@ export const AI_TEMPLATES: AiTemplate[] = [
     tools: ['copilot'],
     needs: 'name',
     path: (slug) => `.github/skills/${slug}/SKILL.md`,
-    content: (name) => skill(name),
+    content: (name) => skillTemplate(name),
   },
   {
     id: 'prompt',
@@ -370,7 +376,8 @@ export const AI_TEMPLATES: AiTemplate[] = [
   },
 ];
 
-function skill(name: string): string {
+/** Modèle d'une nouvelle skill (`SKILL.md`). */
+export function skillTemplate(name: string): string {
   return `---\nname: ${slugify(name) || 'ma-skill'}\ndescription: ${yamlValue(
     `${name} : quand l’utiliser et ce qu’elle fait.`,
   )}\n---\n# ${name}\n\n## Quand l’utiliser\n\n- <!-- Situations où l’assistant doit s’en servir. -->\n\n## Étapes\n\n1. <!-- … -->\n`;

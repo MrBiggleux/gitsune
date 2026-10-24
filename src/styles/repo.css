@@ -1169,12 +1169,12 @@
   position: relative;
 }
 .commit-summary-field .input {
-  padding-right: 66px;
+  padding-right: 40px;
   font-weight: 550;
 }
 .commit-count {
   position: absolute;
-  right: 36px;
+  right: 10px;
   top: 50%;
   transform: translateY(-50%);
   font-size: 11px;
@@ -1184,6 +1184,12 @@
   color: var(--warn);
 }
 /* Rédaction par l'IA : dans le champ, à droite ; pulsation pendant la rédaction. */
+.commit-summary-field.with-ai .input {
+  padding-right: 66px;
+}
+.commit-summary-field.with-ai .commit-count {
+  right: 36px;
+}
 .commit-ai {
   position: absolute;
   right: 5px;

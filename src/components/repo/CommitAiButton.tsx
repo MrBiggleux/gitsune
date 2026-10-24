@@ -4,9 +4,8 @@ import { useT } from '../../i18n';
 import { splitCommitMessage } from '../../lib/assist';
 import { backend } from '../../lib/backend';
 import type { ConventionRules } from '../../lib/commitConvention';
-import { aiOptions, openAiSettings, streamAi, useAiReady } from '../../store/assist';
+import { aiOptions, openAiSettings, streamAi, useAiEnabled, useAiReady } from '../../store/assist';
 import { notify } from '../../store/toasts';
-import { useSettings } from '../../store/settings';
 import { confirm, useUi } from '../../store/ui';
 
 /**
@@ -32,6 +31,7 @@ export function CommitAiButton({
   onMessage: (summary: string, body: string) => void;
 }) {
   const t = useT();
+  const enabled = useAiEnabled();
   const ready = useAiReady();
   const [running, setRunning] = useState<string | null>(null);
   // Astuce React : une ref (et non l'état) pour que le nettoyage au démontage voie la
@@ -103,6 +103,7 @@ export function CommitAiButton({
     });
   };
 
+  if (!enabled) return null;
   const title = running
     ? t('assist.commit.stop')
     : !ready
@@ -131,9 +132,9 @@ export function CommitAiButton({
  */
 export function ReviewButton({ path, staged }: { path: string; staged: number }) {
   const t = useT();
-  const provider = useSettings((s) => s.aiProvider);
+  const enabled = useAiEnabled();
   const ready = useAiReady();
-  if (provider === 'off') return null;
+  if (!enabled) return null;
   const title = staged ? t('assist.review.action') : t('assist.review.nothingStaged');
   return (
     <button

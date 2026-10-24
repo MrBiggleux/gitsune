@@ -622,8 +622,8 @@ function commitMenu(path: string, commit: CommitSummary, info: RepoInfo): MenuIt
         danger: true,
         onClick: () => git.reset(path, commit.id, 'hard'),
       },
-    useSettings.getState().aiProvider !== 'off' && '-',
-    useSettings.getState().aiProvider !== 'off' && {
+    useSettings.getState().aiEnabled && '-',
+    useSettings.getState().aiEnabled && {
       label: t('assist.explain.action'),
       icon: <Sparkles size={15} />,
       onClick: () => {

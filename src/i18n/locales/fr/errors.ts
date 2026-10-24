@@ -113,6 +113,10 @@ export const errors = {
     'Balises de bloc géré mal formées dans « {subject} » (<!-- gitsune:begin … --> sans fin…) : corrigez-les à la main.',
   hooksPathInUse:
     'core.hooksPath pointe déjà vers « {subject} » : retirez ce réglage (Paramètres du dépôt › Hooks) ou déployez les hooks en mode partagé.',
+  invalidSkillName:
+    'Nom de skill refusé : « {subject} » (lettres minuscules, chiffres et tirets, 64 caractères au plus).',
+  sourceSkill:
+    'Cette skill vient de la source partagée « {subject} » : modifiez-la dans la source.',
   sourceHooks:
     'Ces hooks viennent de la source partagée « {subject} » : modifiez-les dans la source.',
   aiKeyMissing: 'Aucune clé d’API pour {subject} : ajoutez-la dans Réglages › IA.',

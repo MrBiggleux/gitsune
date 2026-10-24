@@ -87,7 +87,12 @@ export interface SettingsState {
    * Désactivé par défaut : les compter oblige à lire les deux versions de chaque fichier.
    */
   lineCounts: boolean;
-  /** Aides IA (message de commit…) : fournisseur, désactivées par défaut. */
+  /**
+   * Fonctions IA affichées (aides, éditeurs des fichiers d'assistants) ; désactivées, rien
+   * de ce qui touche à l'IA n'apparaît dans Gitsune.
+   */
+  aiEnabled: boolean;
+  /** Fournisseur des aides IA. */
   aiProvider: AiProvider;
   /** Modèle choisi pour chaque fournisseur (garde le choix en passant de l'un à l'autre). */
   aiModels: Partial<Record<AiService, string>>;
@@ -133,7 +138,8 @@ export const useSettings = create<SettingsState>()(
       fileIcons: true,
       graphIssues: true,
       lineCounts: false,
-      aiProvider: 'off',
+      aiEnabled: true,
+      aiProvider: 'anthropic',
       aiModels: { ...DEFAULT_MODELS },
       spellCheck: true,
       spellLanguages: defaultSpellLanguages(systemLanguage()),
@@ -145,6 +151,16 @@ export const useSettings = create<SettingsState>()(
       gravatar: false,
       set: (patch) => set(patch),
     }),
-    { name: 'gitsune.settings', version: 1 },
+    {
+      name: 'gitsune.settings',
+      version: 2,
+      // v1 (versions de développement de la 0.4.0) : fournisseur « off » au lieu de
+      // l'interrupteur des fonctions IA.
+      migrate: (state, version) => {
+        const old = state as Record<string, unknown>;
+        if (version < 2 && old.aiProvider === 'off') old.aiProvider = 'anthropic';
+        return old as unknown as SettingsState;
+      },
+    },
   ),
 );

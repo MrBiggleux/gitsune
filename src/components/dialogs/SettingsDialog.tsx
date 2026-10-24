@@ -28,6 +28,7 @@ import {
   Layers,
   ListChecks,
   Sparkles,
+  Wand2,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
@@ -69,12 +70,15 @@ import { SpellCheck } from 'lucide-react';
 import { GlobalIdentitySettings } from './IdentityForm';
 import { RulesSettings } from './RulesSettings';
 import { AiSettings } from './AiSettings';
+import { SkillsSettings } from './SkillsSettings';
+import { useAiEnabled } from '../../store/assist';
 
 type Section =
   | 'appearance'
   | 'labels'
   | 'spelling'
   | 'assist'
+  | 'skills'
   | 'accounts'
   | 'ssh'
   | 'git'
@@ -94,6 +98,7 @@ const GROUPS: { id: string; sections: { id: Section; icon: ReactNode }[] }[] = [
       { id: 'labels', icon: <Tags size={16} /> },
       { id: 'spelling', icon: <SpellCheck size={16} /> },
       { id: 'assist', icon: <Sparkles size={16} /> },
+      { id: 'skills', icon: <Wand2 size={16} /> },
     ],
   },
   {
@@ -125,6 +130,11 @@ const SECTIONS = GROUPS.flatMap((g) => g.sections);
 
 export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'>) {
   const t = useT();
+  // Fonctions IA désactivées : pas de section Skills (Réglages › IA reste, pour les rétablir).
+  const aiEnabled = useAiEnabled();
+  const groups = aiEnabled
+    ? GROUPS
+    : GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => s.id !== 'skills') }));
   const [section, setSection] = useState<Section>(() => {
     // « Comptes » ouvert sur l'onglet SSH (anciens liens) : la section Clés SSH.
     const wanted = dialog.section === 'accounts' && dialog.tab === 'ssh' ? 'ssh' : dialog.section;
@@ -148,7 +158,7 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
     >
       <div className="settings-layout">
         <nav className="settings-nav">
-          {GROUPS.map((group, gi) => (
+          {groups.map((group, gi) => (
             <div key={group.id} className="settings-nav-group" role="group">
               {gi > 0 && <span className="settings-nav-separator" aria-hidden />}
               <span className="settings-nav-title">
@@ -200,6 +210,7 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
               )}
               {section === 'spelling' && <SpellSettings />}
               {section === 'assist' && <AiSettings />}
+              {section === 'skills' && aiEnabled && <SkillsSettings />}
               {section === 'stats' && <Stats />}
               {section === 'about' && <About />}
             </motion.div>

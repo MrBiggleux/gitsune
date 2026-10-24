@@ -373,6 +373,7 @@ export const sr: HelpContent = {
             'Menjajte ih bez napuštanja Gitsune-a, ili ih kreirajte iz šablona.',
             'Padajuće liste na vrhu prikazuju samo fajlove jednog asistenta (podrazumevano **Prikaži sve**) ili jednog tipa (uputstva, veštine, promptovi…); prevucite razdelnik između liste i editora da promenite njihovu veličinu.',
             '**Jedinstveni izvor**: `CLAUDE.md` može da uveze `AGENTS.md`, pa se uputstva pišu jednom.',
+            '**Pravopis i AI**: Markdown fajlove proverava pravopis; „Napiši uz AI“ piše ili menja skill, uputstva, prompt ili agenta ([AI pomoć](#assist)).',
             'Iz [deljenog izvora](#hooks): skills, hookovi i uputstva postavljeni lokalno (izuzeti iz Git-a) ili deljeno (commitovani). Uputstva čine **upravljani blok**, koji se ažurira bez diranja ostatka fajla.',
           ],
         },
@@ -383,11 +384,11 @@ export const sr: HelpContent = {
       summary:
         'Poruke commit-a, pregled, objašnjenja, konflikti i hookovi uz Claude, ChatGPT, Gemini ili Copilot.',
       keywords:
-        'ai claude anthropic openai chatgpt gpt gemini google copilot api ključ model poruka commit pregled objasni konflikt hook',
+        'ai claude anthropic openai chatgpt gpt gemini google copilot api ključ model poruka commit pregled objasni konflikt hook skill pravopis prekidač',
       blocks: [
         {
           type: 'p',
-          text: 'Gitsune može da se osloni na model po vašem izboru za pisanje i pregled. Pomoć je **podrazumevano isključena**: ništa se ne šalje bez vašeg zahteva, i samo ono što je potrebno za zahtev. Ništa se nikada ne commit-uje niti čuva umesto vas: uvek pregledajte predlog.',
+          text: 'Gitsune može da se osloni na model po vašem izboru za pisanje i pregled. Ništa se ne šalje dok dobavljač nije podešen, niti bez vašeg zahteva, i samo ono što je potrebno za zahtev. Ništa se nikada ne commit-uje niti čuva umesto vas: uvek pregledajte predlog. Prekidač **AI funkcije** (Podešavanja › AI) sakriva sve što je u vezi sa AI-jem, za one koji žele bez toga.',
         },
         { type: 'h', text: 'Dobavljači (Podešavanja › AI)' },
         {
@@ -406,6 +407,7 @@ export const sr: HelpContent = {
             '**Objasni commit**: dugme ✦ u detaljima commit-a, ili desni klik u grafu; objašnjenje ostaje tokom sesije.',
             '**Konflikti**: „Predloži uz AI“ u [pomoćniku za konflikte](#conflicts) dodaje izbor **AI** svakom konfliktu, sa objašnjenjem.',
             '**Hookovi**: „Napiši uz AI“ u editoru [globalnog hooka](#hooks).',
+            '**Skillovi**: Podešavanja › Skillovi za vaše lične skillove (`~/.claude/skills`, `~/.copilot/skills`, važe u svim repozitorijumima), podešavanja repozitorijuma › [AI asistenti](#ai) za skillove repozitorijuma. Pravopis, Markdown pregled i „Napiši uz AI“.',
           ],
         },
         {
@@ -476,7 +478,8 @@ export const sr: HelpContent = {
             '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), boja akcenta (boja ikone u Gitsune temama, boja teme u ostalima), gustina, font koda, ikone fajlova, animacije.',
             '**Oznake**: pravite, preimenujte i bojite oznake koje razvrstavaju vaše repozitorijume (početna, brzo otvaranje, kartice).',
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
-            '**AI**: dobavljač AI pomoći (Claude, ChatGPT, Gemini ili GitHub Copilot), model i API ključ, čuva se u sistemskom privesku ključeva. Podrazumevano isključeno; ništa se ne šalje bez vašeg zahteva ([AI pomoć](#assist)).',
+            '**AI**: prekidač **AI funkcije** (sakrij sve), dobavljač (Claude, ChatGPT, Gemini ili GitHub Copilot), model i API ključ, čuva se u sistemskom privesku ključeva ([AI pomoć](#assist)).',
+            '**Skillovi**: vaši lični skillovi, koje Claude Code i GitHub Copilot čitaju u svim repozitorijumima; oni iz deljenog izvora su samo za čitanje.',
             '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori.',
             '**Zajednička pravila**: zaštićene i skrivene grane, konvencija poruka… za sve repozitorijume ili za one iz jednog radnog prostora ([Podešavanja repozitorijuma](#repoSettings)).',
             '**Linkovi i tiketi**: klikabilne reference ka Jira, Linear… ([Pull requestovi i issues](#pullRequests)).',

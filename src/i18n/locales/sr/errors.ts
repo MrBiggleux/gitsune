@@ -100,6 +100,9 @@ export const errors: Messages['errors'] = {
     'Neispravne oznake upravljanog bloka u „{subject}” (<!-- gitsune:begin … --> bez kraja…): ispravite ih ručno.',
   hooksPathInUse:
     'core.hooksPath već pokazuje na „{subject}”: uklonite to podešavanje (Podešavanja repozitorijuma › Hookovi) ili postavite hookove u deljenom režimu.',
+  invalidSkillName:
+    'Ime skill-a nije prihvaćeno: „{subject}” (mala slova, cifre i crtice, najviše 64 znaka).',
+  sourceSkill: 'Ovaj skill dolazi iz deljenog izvora „{subject}”: izmenite ga u izvoru.',
   sourceHooks: 'Ovi hookovi dolaze iz deljenog izvora „{subject}”: izmenite ih u izvoru.',
   aiKeyMissing: 'Nema API ključa za {subject}: dodajte ga u Podešavanja › AI.',
   aiKeyRejected: '{subject} je odbio API ključ: proverite ga u Podešavanja › AI.',

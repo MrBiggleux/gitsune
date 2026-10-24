@@ -416,6 +416,32 @@ export interface AiHookScriptRequest {
   instruction: string;
 }
 
+/** Fichier lu par les assistants (skill, instructions…) à écrire ou modifier par l'IA. */
+export interface AiAssistantFileRequest {
+  provider: AiService;
+  model: string;
+  language: string;
+  kind: 'skill' | 'instructions' | 'prompt' | 'agent';
+  /** Chemin ou nom du fichier, pour le contexte. */
+  path: string;
+  /** Assistants qui le lisent (« Claude Code »…). */
+  tools: string[];
+  content: string;
+  instruction: string;
+}
+
+/** Skill personnelle (`~/.claude/skills/<nom>`, `~/.copilot/skills/<nom>`). */
+export interface PersonalSkill {
+  name: string;
+  target: SkillTarget;
+  /** Chemin de `SKILL.md`. */
+  path: string;
+  description: string | null;
+  /** Source partagée qui l'a déployée : lecture seule ici. */
+  source: string | null;
+  extraFiles: number;
+}
+
 /** Fichier en conflit : les trois versions et le contenu actuel (avec marqueurs). */
 export interface ConflictFile {
   path: string;

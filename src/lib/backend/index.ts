@@ -1,6 +1,7 @@
 import type {
   AiChunk,
   AiAnswer,
+  AiAssistantFileRequest,
   AiCommitMessageRequest,
   AiConflicts,
   AiConflictsRequest,
@@ -13,6 +14,7 @@ import type {
   BranchMergeState,
   GlobalSkill,
   NewSource,
+  PersonalSkill,
   SkillTarget,
   SourceOptions,
   SourcesCheck,
@@ -436,6 +438,13 @@ export interface Backend {
   sshKeys(): Promise<SshKey[]>;
   /** Crée une clé ed25519 dans ~/.ssh ; la phrase de passe est gardée dans le trousseau. */
   generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;
+  /* Skills personnelles (dossiers de l'utilisateur, tous les dépôts). */
+  personalSkills(): Promise<PersonalSkill[]>;
+  readPersonalSkill(target: SkillTarget, name: string): Promise<string>;
+  /** Écrit `SKILL.md` (crée le dossier d'une nouvelle skill). */
+  writePersonalSkill(target: SkillTarget, name: string, content: string): Promise<void>;
+  /** Supprime le dossier de la skill. */
+  deletePersonalSkill(target: SkillTarget, name: string): Promise<void>;
   /** GitHub : ajoute la clé publique au compte. */
   uploadSshKey(accountId: string, keyPath: string, title: string): Promise<void>;
 
@@ -457,6 +466,8 @@ export interface Backend {
   aiReview(request: AiRepoRequest, opId: string): Promise<AiAnswer>;
   /** Propositions de résolution des conflits d'un fichier (voir `parseAiResolutions`). */
   aiResolveConflicts(request: AiConflictsRequest, opId: string): Promise<AiConflicts>;
+  /** Fichier d'assistant (skill, instructions…) écrit par l'IA, rien n'est enregistré. */
+  aiAssistantFile(request: AiAssistantFileRequest, opId: string): Promise<AiText>;
   /** Script d'un hook (rien n'est enregistré) ; le texte arrive aussi par `onAiChunk`. */
   aiHookScript(request: AiHookScriptRequest, opId: string): Promise<AiText>;
   /** Interrompt une demande en cours (le texte reçu est gardé). */

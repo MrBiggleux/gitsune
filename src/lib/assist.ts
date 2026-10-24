@@ -6,8 +6,8 @@ import type { Language } from '../i18n/languages';
 import type { ParsedConflicts } from './conflict';
 import type { AiConflictPart, AiKeyedService, AiService } from './types';
 
-/** Fournisseur des aides IA ; `off` : désactivées (par défaut, rien n'est envoyé). */
-export type AiProvider = 'off' | AiService;
+/** Fournisseur des aides IA (rien n'est envoyé tant que sa clé ou sa connexion manque). */
+export type AiProvider = AiService;
 export type { AiKeyedService, AiService };
 
 /** Gamme d'un modèle (texte d'aide : `assist.modelHints.<gamme>`). */

@@ -98,6 +98,9 @@ export const errors: Messages['errors'] = {
     'Malformed managed block tags in “{subject}” (<!-- gitsune:begin … --> without an end…): fix them by hand.',
   hooksPathInUse:
     'core.hooksPath already points to “{subject}”: remove that setting (Repository settings › Hooks) or deploy the hooks in shared mode.',
+  invalidSkillName:
+    'Skill name refused: “{subject}” (lowercase letters, digits and hyphens, 64 characters at most).',
+  sourceSkill: 'This skill comes from the shared source “{subject}”: edit it in the source.',
   sourceHooks: 'These hooks come from the shared source “{subject}”: edit them in the source.',
   aiKeyMissing: 'No API key for {subject}: add it in Settings › AI.',
   aiKeyRejected: '{subject} rejected the API key: check it in Settings › AI.',

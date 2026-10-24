@@ -372,6 +372,7 @@ export const en: HelpContent = {
             'Edit them without leaving Gitsune, or create them from templates.',
             'The dropdowns at the top show only one assistant’s files (**Show all** by default) or one type of file (instructions, skills, prompts…); drag the separator between the list and the editor to resize them.',
             '**Single source**: `CLAUDE.md` can import `AGENTS.md`, so the instructions are written once.',
+            '**Spell checker and AI**: Markdown files are checked by the spell checker; “Write with AI” writes or edits a skill, instructions, a prompt or an agent ([AI helpers](#assist)).',
             'From a [shared source](#hooks): skills, hooks and instructions deployed locally (excluded from Git) or shared (committed). Instructions form a **managed block**, updated without touching the rest of the file.',
           ],
         },
@@ -382,11 +383,11 @@ export const en: HelpContent = {
       summary:
         'Commit messages, review, explanations, conflicts and hooks written by Claude, ChatGPT, Gemini or Copilot.',
       keywords:
-        'ai claude anthropic openai chatgpt gpt gemini google copilot api key model commit message review explain conflict hook',
+        'ai claude anthropic openai chatgpt gpt gemini google copilot api key model commit message review explain conflict hook skill spell switch',
       blocks: [
         {
           type: 'p',
-          text: 'Gitsune can rely on the model of your choice to write and review. The helpers are **off by default**: nothing is sent unless you ask, and only what the request needs. Nothing is ever committed or saved for you: always review the proposal.',
+          text: 'Gitsune can rely on the model of your choice to write and review. Nothing is sent until the provider is set up, nor unless you ask, and only what the request needs. Nothing is ever committed or saved for you: always review the proposal. The **AI features** switch (Settings › AI) hides everything AI-related, for those who would rather do without.',
         },
         { type: 'h', text: 'Providers (Settings › AI)' },
         {
@@ -405,6 +406,7 @@ export const en: HelpContent = {
             '**Explain a commit**: the ✦ button of a commit’s details, or right-click in the graph; the explanation stays for the session.',
             '**Conflicts**: “Suggest with AI” in the [conflict assistant](#conflicts) adds an **AI** choice to each conflict, with its explanation.',
             '**Hooks**: “Write with AI” in the editor of a [global hook](#hooks).',
+            '**Skills**: Settings › Skills for your personal skills (`~/.claude/skills`, `~/.copilot/skills`, valid in all repositories), repository settings › [AI assistants](#ai) for a repository’s own. Spell checker, Markdown preview and “Write with AI”.',
           ],
         },
         {
@@ -474,7 +476,8 @@ export const en: HelpContent = {
             '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), accent color (the icon’s in the Gitsune themes, the theme’s elsewhere), density, code font, file icons, animations.',
             '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs).',
             '**Spelling**: languages checked in commit messages, personal dictionary.',
-            '**AI**: provider of the AI helpers (Claude, ChatGPT, Gemini or GitHub Copilot), model and API key, stored in the system keychain. Off by default; nothing is sent unless you ask ([AI helpers](#assist)).',
+            '**AI**: **AI features** switch (hide everything), provider (Claude, ChatGPT, Gemini or GitHub Copilot), model and API key, stored in the system keychain ([AI helpers](#assist)).',
+            '**Skills**: your personal skills, read by Claude Code and GitHub Copilot in every repository; those from a shared source are read-only.',
             '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces.',
             '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',
             '**Links and issues**: clickable references to Jira, Linear… ([Pull requests and issues](#pullRequests)).',

@@ -25,6 +25,7 @@ pub mod mentions;
 pub mod merged;
 pub mod ops;
 pub mod ownership;
+pub mod personal_skills;
 pub mod remote;
 pub mod repo;
 pub mod repo_settings;

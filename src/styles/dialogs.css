@@ -3738,3 +3738,63 @@
 .ai-review-dialog .ai-review-note {
   font-size: 12px;
 }
+
+/* Réglages › Skills */
+.skills-list li {
+  align-items: flex-start;
+}
+.skills-icon {
+  flex: none;
+  margin-top: 4px;
+  color: var(--accent);
+}
+.skills-main {
+  flex: 1;
+  min-width: 0;
+}
+.skills-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.skills-desc {
+  font-size: 12px;
+}
+.skill-editor .skill-name {
+  width: 220px;
+}
+.skill-editor .skill-body .textarea {
+  min-height: 240px;
+  resize: vertical;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.skill-editor .skill-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--error);
+}
+.skill-preview {
+  max-height: 420px;
+  overflow: auto;
+}
+
+/* Assistants IA (dépôt) : correcteur et aide IA dans l'éditeur */
+.ai-editor > .spell-field {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.ai-editor > .spell-field > .ai-text {
+  flex: 1;
+}
+.ai-editor .ai-field .spell-field {
+  display: flex;
+}
+.ai-editor .ai-field .spell-field > .input {
+  flex: 1;
+}
+.ai-editor-assist {
+  padding: 6px 10px 0;
+}

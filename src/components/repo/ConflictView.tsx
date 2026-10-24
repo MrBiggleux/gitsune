@@ -43,7 +43,7 @@ import { Empty, Spinner } from '../ui';
 import { Code, Toggle } from './CodeParts';
 import { useAiResolutions } from './conflictAi';
 import type { AiResolution } from '../../lib/assist';
-import { openAiSettings, useAiReady } from '../../store/assist';
+import { openAiSettings, useAiEnabled, useAiReady } from '../../store/assist';
 import { FileList, FileViewToggle, type TreeControls } from './FileList';
 
 /**
@@ -364,6 +364,7 @@ function Resolver({
   // Aide IA : propositions par conflit, et conflits où l'utilisateur garde la proposition.
   const ai = useAiResolutions(path, file, parsed);
   const aiReady = useAiReady();
+  const aiEnabled = useAiEnabled();
   const [aiPicked, setAiPicked] = useState<ReadonlySet<number>>(new Set());
   const custom = useMemo(() => {
     const texts: (string | undefined)[] = [];
@@ -462,7 +463,7 @@ function Resolver({
             <ChevronsDownUp size={13} /> {t('repo.conflicts.showBase')}
           </button>
         )}
-        {ai.running ? (
+        {!aiEnabled ? null : ai.running ? (
           <button type="button" className="btn small" onClick={ai.stop}>
             <Spinner size={12} /> {t('assist.conflicts.stop')}
           </button>
@@ -477,7 +478,7 @@ function Resolver({
             <Sparkles size={13} /> {t('assist.conflicts.action')}
           </button>
         )}
-        {ai.proposals.size > 0 && !ai.running && (
+        {aiEnabled && ai.proposals.size > 0 && !ai.running && (
           <button
             type="button"
             className="btn small"
@@ -574,7 +575,7 @@ function Resolver({
               disabled={edited !== null}
               onChoose={(choice) => choose(chunk.index, choice)}
               language={language}
-              proposal={ai.proposals.get(chunk.index)}
+              proposal={aiEnabled ? ai.proposals.get(chunk.index) : undefined}
               aiPicked={aiPicked.has(chunk.index)}
               onPickAi={() => pickAi([chunk.index], true)}
             />

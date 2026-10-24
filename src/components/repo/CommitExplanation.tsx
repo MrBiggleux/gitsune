@@ -6,6 +6,7 @@ import {
   explainCommit,
   explanationKey,
   stopExplanation,
+  useAiEnabled,
   useExplanations,
 } from '../../store/assist';
 import { useLinkRules } from '../LinkedText';
@@ -18,7 +19,8 @@ export function ExplainButton({ path, id }: { path: string; id: string }) {
   // Astuce React : le sélecteur ne renvoie qu'un booléen, le bouton ne se redessine pas à
   // chaque morceau de texte reçu.
   const shown = useExplanations((s) => !!s.items[explanationKey(path, id)]);
-  if (shown) return null;
+  const enabled = useAiEnabled();
+  if (shown || !enabled) return null;
   return (
     <button
       type="button"
@@ -35,7 +37,8 @@ export function ExplainButton({ path, id }: { path: string; id: string }) {
 /** Explication d'un commit par l'IA (Markdown, au fil de l'eau), sous son message. */
 export function CommitExplanation({ path, id }: { path: string; id: string }) {
   const t = useT();
-  const item = useExplanations((s) => s.items[explanationKey(path, id)]);
+  const enabled = useAiEnabled();
+  const item = useExplanations((s) => (enabled ? s.items[explanationKey(path, id)] : undefined));
   const rules = useLinkRules(path);
   return (
     <AnimatePresence initial={false}>

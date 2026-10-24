@@ -3,10 +3,12 @@ import type { Messages } from '../../index';
 /** AI pomoć: podešavanja (dobavljač, model, ključ) i pisanje poruka commit-a. */
 export const assist: Messages['assist'] = {
   intro:
-    'Gitsune može da piše poruke commit-a, objasni commit, pregleda izmene pre commit-a, predloži razrešenje konflikata i napiše hookove, uz model po vašem izboru. Ništa se ne šalje dok to ne zatražite, i samo ono što je potrebno za zahtev (indeksirani diff, commit, konflikti ili skripta).',
+    'Gitsune može da piše poruke commit-a, objasni commit, pregleda izmene pre commit-a, predloži razrešenje konflikata i napiše hookove i skillove, uz model po vašem izboru. Ništa se ne šalje dok to ne zatražite, i samo ono što je potrebno za zahtev (indeksirani diff, commit, konflikti ili skripta).',
   provider: 'Dobavljač',
-  providerDesc: 'Kad je isključena, AI pomoć ništa ne šalje.',
-  off: 'Isključeno',
+  enabled: 'AI funkcije',
+  enabledDesc:
+    'AI pomoć, editori skillova i fajlova asistenata. Kad su isključene, ništa u vezi sa AI-jem se ne prikazuje u Gitsune-u i ništa se ne šalje.',
+  providerDesc: 'Dobavljač dobija samo ono što zatražite da obradi.',
   providers: {
     anthropic: 'Claude (Anthropic)',
     openai: 'ChatGPT (OpenAI)',
@@ -118,20 +120,35 @@ export const assist: Messages['assist'] = {
       other: '{count} konflikata je predugačko i nije poslato: razrešite ih ručno.',
     },
   },
+  write: {
+    generate: 'Napiši',
+    stop: 'Zaustavi',
+    close: 'Zatvori AI pomoć',
+    writing: 'Pisanje u toku…',
+    setup: 'AI pomoć još nije podešena (dobavljač i API ključ).',
+    openSettings: 'Otvori Podešavanja › AI',
+  },
   hook: {
     open: 'Napiši uz AI',
     title: 'Šta ovaj hook treba da radi?',
     placeholder:
       'Npr. odbij commit ako indeksirani fajl sadrži „console.log“ — ili, za postojeću skriptu: dodaj proveru formata poruke',
-    desc: 'Trenutna skripta i vaš zahtev šalju se Claudeu. Njegov predlog zamenjuje sadržaj editora: pregledajte ga pre čuvanja.',
-    generate: 'Napiši',
-    stop: 'Zaustavi',
-    close: 'Zatvori AI pomoć',
-    writing: 'Pisanje u toku…',
+    desc: 'Trenutna skripta i vaš zahtev šalju se izabranom modelu. Njegov predlog zamenjuje sadržaj editora: pregledajte ga pre čuvanja.',
     proposed: 'Skripta koju predlaže AI: pregledajte je pre čuvanja.',
     undo: 'Vrati prethodnu skriptu',
     failed: 'Pisanje skripte nije uspelo',
-    setup: 'AI pomoć još nije podešena (dobavljač i API ključ).',
-    openSettings: 'Otvori Podešavanja › AI',
+  },
+  doc: {
+    open: 'Napiši uz AI',
+    skillTitle: 'Šta ovaj skill treba da radi?',
+    skillPlaceholder:
+      'Npr. pregledaj pull request prema našim konvencijama (testovi, imenovanje, bezbednost) — ili, za postojeći skill: dodaj primer',
+    fileTitle: 'Šta ovaj fajl treba da kaže?',
+    filePlaceholder:
+      'Npr. opiši komande za build i testove i naše konvencije imenovanja — ili: skrati ovaj odeljak',
+    desc: 'Trenutni sadržaj i vaš zahtev šalju se izabranom modelu. Njegov predlog zamenjuje tekst editora: pregledajte ga pre čuvanja.',
+    proposed: 'Tekst koji predlaže AI: pregledajte ga pre čuvanja.',
+    undo: 'Vrati prethodni tekst',
+    failed: 'Pisanje nije uspelo',
   },
 };

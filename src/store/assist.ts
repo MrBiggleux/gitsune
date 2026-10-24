@@ -45,28 +45,35 @@ export const hasKey = (status: AiStatus | null, provider: AiKeyedService) =>
 
 /** Fournisseur prêt : sa clé enregistrée, ou Copilot CLI installée (la connexion se vérifie à l'usage). */
 function ready(provider: AiProvider, state: Pick<AssistState, 'status' | 'copilot'>) {
-  if (provider === 'off') return false;
   if (provider === 'copilot') return !!state.copilot?.installed;
   return hasKey(state.status, provider);
 }
 
-/** Aides IA utilisables : un fournisseur choisi et prêt. */
+/**
+ * Fonctions IA affichées (interrupteur de Réglages › IA) : désactivées, aucun bouton, menu ni
+ * éditeur lié à l'IA n'apparaît.
+ */
+export const useAiEnabled = () => useSettings((s) => s.aiEnabled);
+
+/** Aides IA utilisables : fonctions IA affichées et fournisseur prêt. */
 export function useAiReady(): boolean {
+  const enabled = useAiEnabled();
   const provider = useSettings((s) => s.aiProvider);
-  const isReady = useAssist((s) => ready(provider, s));
+  const isReady = useAssist((s) => enabled && ready(provider, s));
   const loaded = useAssist((s) => (provider === 'copilot' ? s.copilot : s.status) !== null);
   // État lu au premier besoin (un seul appel : il reste ensuite renseigné).
   useEffect(() => {
-    if (provider === 'off' || loaded) return;
+    if (!enabled || loaded) return;
     const state = useAssist.getState();
     void (provider === 'copilot' ? state.loadCopilot() : state.load());
-  }, [provider, loaded]);
+  }, [enabled, provider, loaded]);
   return isReady;
 }
 
 /** Même test hors d'un composant (actions lancées d'un menu, de la palette…). */
 async function aiReady() {
-  const provider = useSettings.getState().aiProvider;
+  const { aiEnabled, aiProvider: provider } = useSettings.getState();
+  if (!aiEnabled) return false;
   const state = useAssist.getState();
   if (provider === 'copilot' && !state.copilot) await state.loadCopilot();
   else if (provider !== 'copilot' && !state.status) await state.load();
@@ -79,8 +86,7 @@ export const openAiSettings = () => useUi.getState().open({ kind: 'settings', se
 /** Fournisseur, modèle et langue de la réponse, d'après les réglages. */
 export function aiOptions() {
   const { aiProvider, aiModels, language } = useSettings.getState();
-  // Appelé une fois les aides prêtes : `off` n'arrive pas ici (Claude par défaut).
-  const provider: AiService = aiProvider === 'off' ? 'anthropic' : aiProvider;
+  const provider: AiService = aiProvider;
   return {
     provider,
     model: aiModels[provider] ?? DEFAULT_MODELS[provider],
