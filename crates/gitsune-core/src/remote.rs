@@ -899,6 +899,33 @@ mod tests {
         assert!(ssh_dir_keys(&d.join("absent")).is_empty());
     }
 
+    /// libssh2 sait utiliser les clés ed25519 (celles que crée Gitsune) : sous Windows, il
+    /// faut OpenSSL, WinCNG ne les connaît pas (Cargo.toml).
+    #[test]
+    fn libssh2_ed25519() {
+        use std::ffi::{c_char, CStr};
+        libssh2_sys::init();
+        let names: Vec<String> = unsafe {
+            let session =
+                libssh2_sys::libssh2_session_init_ex(None, None, None, std::ptr::null_mut());
+            assert!(!session.is_null());
+            let mut algs: *mut *const c_char = std::ptr::null_mut();
+            let count = libssh2_sys::libssh2_session_supported_algs(
+                session,
+                libssh2_sys::LIBSSH2_METHOD_HOSTKEY,
+                &mut algs,
+            );
+            assert!(count > 0, "libssh2_session_supported_algs : {count}");
+            let names = (0..count as usize)
+                .map(|i| CStr::from_ptr(*algs.add(i)).to_string_lossy().into_owned())
+                .collect();
+            libssh2_sys::libssh2_free(session, algs.cast());
+            libssh2_sys::libssh2_session_free(session);
+            names
+        };
+        assert!(names.iter().any(|n| n == "ssh-ed25519"), "{names:?}");
+    }
+
     #[test]
     fn detail_des_cles_essayees() {
         let keys = vec![

@@ -27,5 +27,13 @@ log = "0.4"
 [target.'cfg(unix)'.dependencies]
 git2 = { version = "0.21", features = ["vendored-libgit2", "vendored-openssl", "https", "ssh"] }
 
+# Windows : libssh2 avec OpenSSL (compilé avec l'application) plutôt que WinCNG, qui ne lit
+# aucune clé au format OpenSSH (ed25519, clés récentes de ssh-keygen, celles de Gitsune).
+# Compiler OpenSSL demande Perl (Strawberry Perl) et nmake (outils de compilation de
+# Visual Studio). Le test `remote::tests::libssh2_ed25519` le vérifie.
+[target.'cfg(windows)'.dependencies]
+libssh2-sys = { version = "0.3", features = ["openssl-on-win32", "vendored-openssl"] }
+
 [dev-dependencies]
 tempfile.workspace = true
+libssh2-sys = "0.3"

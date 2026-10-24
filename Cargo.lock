@@ -1846,6 +1846,7 @@ dependencies = [
  "git2",
  "globset",
  "ignore",
+ "libssh2-sys",
  "log",
  "rand_core 0.6.4",
  "serde",

@@ -74,7 +74,10 @@
 ## Développer
 
 Prérequis : Node.js 22, Rust stable ; sous Linux, les dépendances de Tauri
-(`libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev`).
+(`libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev`) ; sous Windows, les outils de
+compilation C++ de Visual Studio et [Strawberry Perl](https://strawberryperl.com/) (OpenSSL,
+compilé avec l'application pour les clés SSH ed25519 : le Perl de Git pour Windows ne
+convient pas, `OPENSSL_SRC_PERL` peut désigner le bon).
 
 ```sh
 npm install
