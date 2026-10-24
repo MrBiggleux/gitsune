@@ -249,6 +249,8 @@ export const dialogs = {
       '{error}\n\nOuvrir la page « New SSH key » de GitHub dans le navigateur pour l’ajouter vous-même ? La clé publique sera copiée dans le presse-papier : il suffira de la coller.\n\nOrganisation avec SSO (SAML) : une fois la clé ajoutée, autorisez-la pour l’organisation (« Configure SSO » sur la page des clés).',
     ssoHint:
       'Organisation avec SSO (SAML) : autorisez aussi la clé pour l’organisation (« Configure SSO » sur la page des clés de GitHub).',
+    linked: 'Clé associée au compte (utilisée pour ses dépôts SSH)',
+    linkFailed: 'Association de la clé au compte impossible',
     uploadFailed: 'Ajout de la clé impossible',
     uploaded: 'Clé ajoutée à GitHub',
     reading: 'Lecture de ~/.ssh…',

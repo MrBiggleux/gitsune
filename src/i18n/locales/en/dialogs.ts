@@ -247,6 +247,8 @@ export const dialogs: Messages['dialogs'] = {
       '{error}\n\nOpen GitHub’s “New SSH key” page in your browser to add it yourself? The public key will be copied to the clipboard: just paste it.\n\nOrganization with SSO (SAML): once the key is added, authorize it for the organization (“Configure SSO” on the keys page).',
     ssoHint:
       'Organization with SSO (SAML): also authorize the key for the organization (“Configure SSO” on GitHub’s keys page).',
+    linked: 'Key linked to the account (used for its SSH repositories)',
+    linkFailed: 'Could not link the key to the account',
     uploadFailed: 'Couldn’t add the key',
     uploaded: 'Key added to GitHub',
     reading: 'Reading ~/.ssh…',

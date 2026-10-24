@@ -250,6 +250,8 @@ export const dialogs: Messages['dialogs'] = {
       '{error}\n\nOtvoriti stranicu „New SSH key” na GitHub-u u pregledaču da ga dodate sami? Javni ključ biće kopiran u privremenu memoriju: dovoljno je da ga nalepite.\n\nOrganizacija sa SSO (SAML): kad dodate ključ, odobrite ga za organizaciju („Configure SSO” na stranici ključeva).',
     ssoHint:
       'Organizacija sa SSO (SAML): odobrite ključ i za organizaciju („Configure SSO” na stranici ključeva na GitHub-u).',
+    linked: 'Ključ povezan sa nalogom (koristi se za njegove SSH repozitorijume)',
+    linkFailed: 'Povezivanje ključa sa nalogom nije uspelo',
     uploadFailed: 'Dodavanje ključa nije uspelo',
     uploaded: 'Ključ dodat na GitHub',
     reading: 'Čitanje ~/.ssh…',

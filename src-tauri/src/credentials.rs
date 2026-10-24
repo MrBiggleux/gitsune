@@ -48,6 +48,8 @@ impl CredentialProvider for AppCredentials {
         } else {
             None
         };
+        // Sinon, celle enregistrée pour la clé elle-même (clé créée par Gitsune).
+        let passphrase = passphrase.or_else(|| self.ssh_passphrase(&key));
         Some((key, passphrase))
     }
 

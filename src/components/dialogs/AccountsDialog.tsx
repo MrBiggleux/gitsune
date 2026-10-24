@@ -20,6 +20,7 @@ import { backend } from '../../lib/backend';
 import { openLink } from '../../lib/openLink';
 import type { Account, AccountCheck, AccountInput, ProviderKind, SshKey } from '../../lib/types';
 import {
+  accountInput,
   PROVIDERS,
   providerName,
   tokenHelp,
@@ -153,17 +154,6 @@ const blankInput = (provider: ProviderKind = 'github'): AccountInput => ({
   email: null,
   organization: null,
   sshKeyPath: null,
-});
-
-const toInput = (a: Account): AccountInput => ({
-  id: a.id,
-  provider: a.provider,
-  label: a.label,
-  host: a.host,
-  username: a.username,
-  email: a.email,
-  organization: a.organization,
-  sshKeyPath: a.sshKeyPath,
 });
 
 /**
@@ -367,7 +357,7 @@ function AccountForm({
 }) {
   const t = useT();
   const globalIdentity = useIdentity((s) => s.global);
-  const [input, setInput] = useState<AccountInput>(account ? toInput(account) : blankInput());
+  const [input, setInput] = useState<AccountInput>(account ? accountInput(account) : blankInput());
   const [token, setToken] = useState('');
   const [saving, setSaving] = useState(false);
   const [check, setCheck] = useState<AccountCheck | 'checking' | null>(null);

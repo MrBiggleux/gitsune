@@ -235,6 +235,18 @@ export const PROVIDERS: Record<ProviderKind, { host: string }> = {
 };
 
 export const providerName = (provider: ProviderKind) => t(`common.providers.${provider}`);
+
+/** Formulaire d'un compte existant (jeton et phrase de passe inchangés). */
+export const accountInput = (a: Account): AccountInput => ({
+  id: a.id,
+  provider: a.provider,
+  label: a.label,
+  host: a.host,
+  username: a.username,
+  email: a.email,
+  organization: a.organization,
+  sshKeyPath: a.sshKeyPath,
+});
 export const tokenHelp = (provider: ProviderKind) => t(`common.tokenHelp.${provider}`);
 
 /** Page où créer ou modifier un jeton, selon l'hébergeur (`null` : inconnue). */

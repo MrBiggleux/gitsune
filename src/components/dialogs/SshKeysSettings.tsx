@@ -6,7 +6,7 @@ import { backend } from '../../lib/backend';
 import type { Account, SshKey } from '../../lib/types';
 import { appLog, errorForLog } from '../../lib/appLog';
 import { openLink } from '../../lib/openLink';
-import { useAccounts } from '../../store/accounts';
+import { accountInput, useAccounts } from '../../store/accounts';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { openMenuBelow } from '../Menu';
@@ -141,10 +141,6 @@ function KeyRow({
     const title = `Gitsune — ${key.comment || keyName(key)}`;
     try {
       await backend.uploadSshKey(account.id, key.path, title);
-      notify.success(
-        t('dialogs.ssh.uploaded'),
-        `${account.label} (${account.username}). ${t('dialogs.ssh.ssoHint')}`,
-      );
     } catch (error) {
       appLog.warn(`ajout de la clé SSH à GitHub : ${errorForLog(error)}`);
       const host = account.host && account.host !== 'github.com' ? account.host : 'github.com';
@@ -157,7 +153,26 @@ function KeyRow({
           await openLink(`https://${host}/settings/ssh/new`);
         },
       });
+      return;
     }
+    // Compte sans clé : celle-ci lui est associée, sinon Gitsune ne l'essaierait pas
+    // forcément pour ses dépôts SSH (seules les clés usuelles de ~/.ssh le sont toujours).
+    let linked = false;
+    if (!account.sshKeyPath) {
+      linked = !!(await attempt(t('dialogs.ssh.linkFailed'), () =>
+        useAccounts.getState().save({ ...accountInput(account), sshKeyPath: key.path }),
+      ));
+    }
+    notify.success(
+      t('dialogs.ssh.uploaded'),
+      [
+        `${account.label} (${account.username})`,
+        linked && t('dialogs.ssh.linked'),
+        t('dialogs.ssh.ssoHint'),
+      ]
+        .filter(Boolean)
+        .join('. '),
+    );
   };
 
   return (
