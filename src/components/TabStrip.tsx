@@ -27,6 +27,7 @@ import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
 import { create } from 'zustand';
 import { git } from '../lib/actions';
 import { openRepoFolder } from '../lib/open';
+import { isWheelNotch, wheelToHorizontal } from '../lib/wheel';
 import { repoName } from '../store/recent';
 import { t, useT } from '../i18n';
 import type { RepoInfo } from '../lib/types';
@@ -118,6 +119,7 @@ export function TabStrip() {
     return () => cancelAnimationFrame(frame);
   }, [activeId]);
   useScrollFades(scrollRef, tabs.length);
+  useWheelScroll(scrollRef);
   // Onglets inactifs : état et fetch en arrière-plan, pour les badges.
   useTabMonitor(
     tabs.map((tab) => tab.path),
@@ -503,6 +505,42 @@ function useScrollFades(ref: React.RefObject<HTMLDivElement | null>, count: numb
       observer.disconnect();
     };
   }, [ref, count]);
+}
+
+/**
+ * Molette de la souris sur la barre d'onglets qui déborde : défilement horizontal (en
+ * douceur, cran par cran ; un trackpad garde son glissement naturel). Écouteur natif non
+ * passif : astuce React, `onWheel` est passif et ne peut pas appeler `preventDefault`.
+ */
+function useWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Destination des crans enchaînés : chaque cran part de la précédente, pas de la
+    // position en cours d'animation (sinon des crans rapides se perdent).
+    let target: number | null = null;
+    let idle = 0;
+    const onWheel = (e: WheelEvent) => {
+      const max = el.scrollWidth - el.clientWidth;
+      const delta = wheelToHorizontal(e, el.clientWidth);
+      if (max <= 0 || !delta) return;
+      e.preventDefault();
+      if (!isWheelNotch(e)) {
+        target = null;
+        el.scrollLeft += delta;
+        return;
+      }
+      target = Math.max(0, Math.min(max, (target ?? el.scrollLeft) + delta));
+      el.scrollTo({ left: target, behavior: 'smooth' });
+      window.clearTimeout(idle);
+      idle = window.setTimeout(() => (target = null), 400);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      window.clearTimeout(idle);
+    };
+  }, [ref]);
 }
 
 /**
