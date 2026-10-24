@@ -42,13 +42,19 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-window-state = "2"
 # Presse-papier (texte seul) : URL de clonage proposée à l'ouverture du dialogue.
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
-# Terminal sous Windows : script PowerShell passé encodé (-EncodedCommand), sans guillemets.
-base64 = "0.22"
 
 # Trousseau du système : Gestionnaire d'identification (Windows), Trousseau (macOS),
 # Secret Service (Linux : GNOME Keyring, KWallet…), avec cache noyau.
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
+# Terminal administrateur : ShellExecuteExW (verbe « runas »), sans PowerShell intermédiaire.
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_Registry",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", features = ["apple-native"] }
