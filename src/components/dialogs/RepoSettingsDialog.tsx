@@ -19,7 +19,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import type { Identity } from '../../lib/types';
-import { repoName } from '../../store/recent';
+import { useTabName } from '../../store/tabs';
 import { hasOverride, isComplete, useIdentity } from '../../store/identity';
 import { confirm, useUi, type RepoSettingsSection } from '../../store/ui';
 import { Avatar, Modal, Setting, Spinner, Switch } from '../ui';
@@ -78,6 +78,7 @@ const GROUPS: { id: string; sections: { id: RepoSettingsSection; icon: ReactNode
 /** Paramètres propres à un dépôt (stockés dans son `.git/config`). */
 export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-settings'>) {
   const t = useT();
+  const name = useTabName(dialog.path);
   // Fonctions IA désactivées : pas de section « Assistants IA ».
   const aiEnabled = useAiEnabled();
   const groups = aiEnabled ? GROUPS : GROUPS.filter((g) => g.id !== 'ai');
@@ -107,7 +108,7 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
     <Modal
       open={open}
       onClose={() => leave(onClose)}
-      title={`${t('identity.repoSettings')} · ${repoName(dialog.path)}`}
+      title={`${t('identity.repoSettings')} · ${name}`}
       icon={<SlidersHorizontal size={18} />}
       width={900}
       className="settings-dialog"

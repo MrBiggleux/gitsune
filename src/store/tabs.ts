@@ -224,7 +224,14 @@ export const useTabs = create<TabsState>()(
   ),
 );
 
-/** Nom affiché pour un dépôt : celui choisi pour son onglet, sinon le nom du dossier. */
-export function useTabName(path: string): string {
-  return useTabs((s) => s.aliases[path]) ?? repoName(path);
+/**
+ * Nom affiché pour un dépôt : celui choisi en renommant son onglet (partout : accueil,
+ * espaces de travail, palette, notifications…), sinon `fallback` ou le nom du dossier.
+ */
+export function useTabName(path: string, fallback?: string): string {
+  return useTabs((s) => s.aliases[path]) ?? (fallback || repoName(path));
 }
+
+/** Même nom hors d'un composant (textes ponctuels : infobulles, notifications…). */
+export const displayName = (path: string, fallback?: string) =>
+  useTabs.getState().aliases[path] ?? (fallback || repoName(path));

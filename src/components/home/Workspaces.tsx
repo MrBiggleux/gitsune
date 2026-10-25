@@ -126,13 +126,15 @@ function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: s
   // Filtre par étiquettes de l'accueil (en plus du texte).
   const labelFilter = useRepoLabels((s) => s.homeFilter);
   const assignments = useRepoLabels((s) => s.assignments);
+  // Le filtre trouve aussi un dépôt par le nom donné à son onglet.
+  const aliases = useTabs((s) => s.aliases);
   const filtering = !!filter.trim() || labelFilter.length > 0;
   const filtered = useMemo(
     () =>
-      filterWorkspaceRepos(repos, filter).filter((r) =>
+      filterWorkspaceRepos(repos, filter, aliases).filter((r) =>
         matchesLabels(assignments, r.path, labelFilter),
       ),
-    [repos, filter, assignments, labelFilter],
+    [repos, filter, aliases, assignments, labelFilter],
   );
   const tree = useMemo(() => buildWorkspaceTree(filtered), [filtered]);
   // Avec un filtre, tout est déplié pour montrer les résultats.
@@ -336,6 +338,8 @@ function RepoRow({
 }) {
   const t = useT();
   const opened = useTabs((s) => s.tabs.some((tab) => tab.path === repo.path));
+  // Nom donné en renommant l'onglet du dépôt, à la place de celui du dossier.
+  const alias = useTabs((s) => s.aliases[repo.path]);
   const problem = summary?.problem ?? (summary?.exists === false ? 'missing' : null);
   return (
     <div
@@ -357,10 +361,16 @@ function RepoRow({
           }),
         );
       }}
-      title={repo.path}
+      title={
+        alias
+          ? `${repo.path}\n${t('app.tabs.realName', { name: name || repo.relative })}`
+          : repo.path
+      }
     >
       <FolderGit2 size={15} className="ws-repo-icon" />
-      <span className="ws-name">{name || t('workspaces.rootRepo')}</span>
+      <span className={`ws-name${alias ? ' renamed' : ''}`}>
+        {alias ?? (name || t('workspaces.rootRepo'))}
+      </span>
       {opened && <span className="ws-open-dot" />}
       <LabelChips path={repo.path} />
       <span className="grow" />

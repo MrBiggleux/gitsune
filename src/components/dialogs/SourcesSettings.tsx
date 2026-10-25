@@ -37,6 +37,7 @@ import type {
 import { remoteTarget, useAccounts } from '../../store/accounts';
 import { useHooks } from '../../store/hooks';
 import { repoName } from '../../store/recent';
+import { useTabs } from '../../store/tabs';
 import { refreshReposSources, repoSourcesActions, useRepoSources } from '../../store/repoSources';
 import { useSources } from '../../store/sources';
 import { attempt, notify, errorText } from '../../store/toasts';
@@ -650,6 +651,7 @@ function SourceCard({
 function UsedInPanel({ sourceId }: { sourceId: string }) {
   const t = useT();
   const summaries = useRepoSources((s) => s.summaries);
+  const aliases = useTabs((s) => s.aliases);
   const repos = Object.values(summaries).filter((s) => s.sources.includes(sourceId));
   return (
     <div className="source-block source-used">
@@ -663,10 +665,10 @@ function UsedInPanel({ sourceId }: { sourceId: string }) {
               <button
                 type="button"
                 className="link-btn ellipsis"
-                title={`${r.path}\n${t('sources.repo.openRepoAi', { name: repoName(r.path) })}`}
+                title={`${r.path}\n${t('sources.repo.openRepoAi', { name: aliases[r.path] ?? repoName(r.path) })}`}
                 onClick={() => repoSourcesActions.show(r.path)}
               >
-                {repoName(r.path)}
+                {aliases[r.path] ?? repoName(r.path)}
               </button>
               <span className="mono faint ellipsis">{r.path}</span>
               {r.pending > 0 && (

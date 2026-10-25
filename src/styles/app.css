@@ -1633,7 +1633,8 @@ body.dragging-tab * {
 .toolbar-repo-name.renamed,
 .repo-row-name.renamed,
 .repo-card-name.renamed,
-.top-repo-name.renamed {
+.top-repo-name.renamed,
+.ws-name.renamed {
   font-style: italic;
 }
 .tab-title-input {

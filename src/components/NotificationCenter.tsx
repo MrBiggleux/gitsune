@@ -26,8 +26,7 @@ import {
   type NotificationKind,
 } from '../lib/notifications';
 import { useNotifications } from '../store/notifications';
-import { repoName } from '../store/recent';
-import { useTabs } from '../store/tabs';
+import { displayName, useTabs } from '../store/tabs';
 import { notify } from '../store/toasts';
 import { Segmented } from './ui';
 
@@ -247,14 +246,14 @@ function NotificationRow({
             <button
               type="button"
               className="notification-repo"
-              title={t('notifications.openRepo', { name: repoName(n.repo) })}
+              title={t('notifications.openRepo', { name: displayName(n.repo) })}
               onClick={() => {
                 useTabs.getState().open(n.repo!);
                 onNavigate();
               }}
             >
               <FolderGit2 size={11} />
-              {useTabs.getState().aliases[n.repo] ?? repoName(n.repo)}
+              {displayName(n.repo)}
             </button>
           )}
           {n.repo && <span>·</span>}

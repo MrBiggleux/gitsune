@@ -61,9 +61,17 @@ function compact(dir: WsDir): WsDir {
 }
 
 /** Garde les dépôts dont le chemin relatif contient `query` (et leurs dossiers). */
-export function filterWorkspaceRepos(repos: WorkspaceRepo[], query: string) {
+/** Dépôts dont le chemin relatif, ou le nom donné à leur onglet (`aliases`), contient `query`. */
+export function filterWorkspaceRepos(
+  repos: WorkspaceRepo[],
+  query: string,
+  aliases: Record<string, string> = {},
+) {
   const q = query.trim().toLowerCase();
-  return q ? repos.filter((r) => r.relative.toLowerCase().includes(q)) : repos;
+  if (!q) return repos;
+  return repos.filter(
+    (r) => r.relative.toLowerCase().includes(q) || !!aliases[r.path]?.toLowerCase().includes(q),
+  );
 }
 
 export interface WsRow {
