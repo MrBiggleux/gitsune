@@ -234,6 +234,15 @@ export const dialogs = {
     importedBadge: 'ajoutée',
     forget: 'Retirer de la liste (le fichier reste en place)',
     forgetFailed: 'Retrait de la clé impossible',
+    delete: 'Supprimer la clé…',
+    deleteTitle: 'Supprimer la clé « {name} » ?',
+    deleteMessage:
+      'La clé privée et la clé publique sont supprimées du disque ({path}) : c’est définitif. Pensez à la retirer aussi des hébergeurs où elle est enregistrée (GitHub, GitLab…).',
+    deleteUsedBy: 'Utilisée par : {accounts}. Ces comptes n’auront plus de clé associée.',
+    deleteConfirm: 'Supprimer définitivement',
+    deleted: 'Clé SSH supprimée',
+    deletedUnlinked: 'Retirée des comptes : {accounts}',
+    deleteFailed: 'Suppression de la clé impossible',
     importFile: 'Clé publique (.pub)',
     importHelp:
       'La clé reste à sa place : Gitsune retient son emplacement. La clé privée (même nom, sans .pub) sert aux opérations SSH si elle est à côté.',

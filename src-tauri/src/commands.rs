@@ -1528,6 +1528,25 @@ pub async fn forget_ssh_key(
         .map_err(|e| err!(CommandFailed, "ssh-keys.json").detail(e.to_string()))
 }
 
+/// Supprime une clé SSH (clé privée et `.pub`) : retirée de la liste des clés ajoutées, des
+/// comptes qui l'utilisaient et du trousseau (phrase de passe). Rend les noms des comptes
+/// qui l'utilisaient.
+#[tauri::command]
+pub async fn delete_ssh_key(
+    state: State<'_, AppState>,
+    imported: State<'_, crate::ssh_keys::ImportedKeys>,
+    path: String,
+) -> CmdResult<Vec<String>> {
+    let file = std::path::PathBuf::from(&path);
+    blocking(move || ssh::delete_key(&file)).await?;
+    imported
+        .remove(Path::new(&path))
+        .map_err(|e| err!(CommandFailed, "ssh-keys.json").detail(e.to_string()))?;
+    let accounts = state.accounts.forget_ssh_key(&path)?;
+    log::info!("clé SSH supprimée : {path}");
+    Ok(accounts.into_iter().map(|a| a.label).collect())
+}
+
 #[tauri::command]
 pub async fn generate_ssh_key(
     state: State<'_, AppState>,

@@ -106,6 +106,7 @@ pub fn run() {
             links::write_clipboard,
             commands::import_ssh_key,
             commands::forget_ssh_key,
+            commands::delete_ssh_key,
             commands::open_terminal,
             commands::log_frontend,
             commands::log_dir,

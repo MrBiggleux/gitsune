@@ -232,6 +232,15 @@ export const dialogs: Messages['dialogs'] = {
     importedBadge: 'added',
     forget: 'Remove from the list (the file stays in place)',
     forgetFailed: 'Could not remove the key',
+    delete: 'Delete the key…',
+    deleteTitle: 'Delete the key “{name}”?',
+    deleteMessage:
+      'The private and public keys are deleted from disk ({path}): this cannot be undone. Remember to remove it from the hosts where it is registered too (GitHub, GitLab…).',
+    deleteUsedBy: 'Used by: {accounts}. These accounts will no longer have an associated key.',
+    deleteConfirm: 'Delete permanently',
+    deleted: 'SSH key deleted',
+    deletedUnlinked: 'Removed from accounts: {accounts}',
+    deleteFailed: 'Could not delete the key',
     importFile: 'Public key (.pub)',
     importHelp:
       'The key stays where it is: Gitsune remembers its location. The private key (same name, without .pub) is used for SSH operations if it sits next to it.',

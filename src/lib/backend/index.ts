@@ -477,6 +477,11 @@ export interface Backend {
   importSshKey(path: string): Promise<SshKey>;
   /** Retire une clé ajoutée de la liste (ses fichiers restent en place). */
   forgetSshKey(path: string): Promise<void>;
+  /**
+   * Supprime une clé (clé privée et `.pub`), sa phrase de passe et son association aux
+   * comptes ; rend les noms des comptes qui l'utilisaient.
+   */
+  deleteSshKey(path: string): Promise<string[]>;
   /** Choisit un fichier de clé publique (`.pub`), en partant de ~/.ssh. */
   pickPublicKey(title?: string): Promise<string | null>;
 

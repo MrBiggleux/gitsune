@@ -235,6 +235,15 @@ export const dialogs: Messages['dialogs'] = {
     importedBadge: 'dodat',
     forget: 'Ukloni sa liste (fajl ostaje na mestu)',
     forgetFailed: 'Uklanjanje ključa nije uspelo',
+    delete: 'Obriši ključ…',
+    deleteTitle: 'Obrisati ključ „{name}”?',
+    deleteMessage:
+      'Privatni i javni ključ se brišu sa diska ({path}): to je trajno. Ne zaboravite da ga uklonite i sa servisa na kojima je registrovan (GitHub, GitLab…).',
+    deleteUsedBy: 'Koriste ga: {accounts}. Ovi nalozi više neće imati pridružen ključ.',
+    deleteConfirm: 'Obriši trajno',
+    deleted: 'SSH ključ je obrisan',
+    deletedUnlinked: 'Uklonjen sa naloga: {accounts}',
+    deleteFailed: 'Brisanje ključa nije uspelo',
     importFile: 'Javni ključ (.pub)',
     importHelp:
       'Ključ ostaje na svom mestu: Gitsune pamti njegovu lokaciju. Privatni ključ (isto ime, bez .pub) koristi se za SSH operacije ako je pored njega.',

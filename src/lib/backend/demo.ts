@@ -2950,6 +2950,14 @@ export const demoBackend: Backend = {
     await sleep(100);
     sshKeys = sshKeys.filter((k) => !(k.imported && k.path === path));
   },
+  async deleteSshKey(path) {
+    await write();
+    if (!sshKeys.some((k) => k.path === path)) fail('pathNotFound', `${path}.pub`);
+    sshKeys = sshKeys.filter((k) => k.path !== path);
+    const used = accounts.filter((a) => a.sshKeyPath === path);
+    accounts = accounts.map((a) => (a.sshKeyPath === path ? { ...a, sshKeyPath: null } : a));
+    return used.map((a) => a.label);
+  },
   async pickPublicKey(title) {
     return window.prompt(title ?? 'Clé publique (démo)', '/home/demo/cles/id_ed25519_travail.pub');
   },

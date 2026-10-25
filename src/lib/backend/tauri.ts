@@ -323,6 +323,7 @@ export const tauriBackend: Backend = {
     call<void>('upload_ssh_key')({ accountId, keyPath, title }),
   importSshKey: (path) => call<never>('import_ssh_key')({ path }),
   forgetSshKey: (path) => call<void>('forget_ssh_key')({ path }),
+  deleteSshKey: (path) => call<never>('delete_ssh_key')({ path }),
 
   avatars: (path, requests, accountId) => call<never>('avatars')({ path, requests, accountId }),
   scanWorkspace: (path) => call<never>('scan_workspace')({ path }),

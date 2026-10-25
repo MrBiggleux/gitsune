@@ -2511,7 +2511,8 @@
   display: inline-flex;
   align-items: center;
 }
-.ai-editor-head .icon-btn.danger:hover:not(:disabled) {
+.ai-editor-head .icon-btn.danger:hover:not(:disabled),
+.ssh-key .icon-btn.danger:hover:not(:disabled) {
   color: var(--error);
 }
 .ai-fields {
