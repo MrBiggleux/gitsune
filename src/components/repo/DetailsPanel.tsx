@@ -16,7 +16,7 @@ import { backend } from '../../lib/backend';
 import type { CommitDetail, FileChange } from '../../lib/types';
 import { useHeight } from '../../hooks/useHeight';
 import { useAvatars } from '../../store/avatars';
-import { useLayout } from '../../store/layout';
+import { PANELS, useLayout } from '../../store/layout';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
@@ -55,14 +55,14 @@ export function DetailsPanel({ path }: { path: string }) {
   return <CommitDetails path={path} detail={repo.detail} />;
 }
 
-/** Hauteur gardée pour la liste des fichiers (en-tête et quelques lignes). */
-const FILES_MIN = 120;
+/** Hauteur gardée pour la liste des fichiers (son en-tête et une ligne). */
+const FILES_MIN = 64;
 
 function CommitDetails({ path, detail }: { path: string; detail: CommitDetail }) {
   const t = useT();
-  // Haut des détails : hauteur maximale choisie au séparateur (défilement au-delà) ; un
-  // message court ne réserve pas de place vide.
-  const headMax = useLayout((s) => s.sizes.detailsHead);
+  // Haut des détails : hauteur choisie au séparateur, la même pour tous les commits
+  // (défilement au-delà) : le séparateur ne bouge plus selon la longueur du message.
+  const headHeight = useLayout((s) => s.sizes.detailsHead);
   const [panelRef, panelShown] = useHeight<HTMLDivElement>();
   const [headRef, headShown] = useHeight<HTMLDivElement>();
   const relative = useSettings((s) => s.relativeDates);
@@ -117,7 +117,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.16 }}
     >
-      <div className="details-head" ref={headRef} style={{ maxHeight: headMax }}>
+      <div className="details-head" ref={headRef} style={{ height: headHeight }}>
         <div className="details-sha">
           <span className="mono">{shortId(detail.id)}</span>
           <button
@@ -190,7 +190,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
         edge="end"
         orientation="horizontal"
         current={headShown || undefined}
-        max={panelShown ? Math.max(panelShown - FILES_MIN, 80) : undefined}
+        max={panelShown ? Math.max(panelShown - FILES_MIN, PANELS.detailsHead.min) : undefined}
       />
       <div className="details-files-head">
         <span>{t('common.changedFiles', { count: detail.files.length })}</span>

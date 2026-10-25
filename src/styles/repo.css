@@ -990,8 +990,8 @@
 .details-head {
   padding: 14px 16px 12px;
   border-bottom: 1px solid var(--border);
-  /* Hauteur maximale réglée au séparateur (style en ligne), défilement au-delà ; réduite si
-     la place manque, la liste des fichiers gardant sa hauteur minimale. */
+  /* Hauteur réglée au séparateur (style en ligne), fixe quel que soit le commit, défilement
+     au-delà ; réduite si la place manque, la liste des fichiers gardant sa hauteur minimale. */
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
