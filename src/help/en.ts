@@ -152,9 +152,9 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Create** a branch: **Branch** button of the toolbar, or “New branch here…” on a commit.',
-            '**Tracked branch** (upstream): change it with “Tracked branch…”; its commits to pull or push are shown next to the name.',
+            '**Tracked branch** (upstream): change it with “Tracked branch…”; its commits to pull or push are shown next to the name. When deleting the local branch, a checkbox (unchecked) also deletes its tracked branch on the server.',
             '**Merge** (also `--no-ff`) and **rebase** from a branch menu; a conflict opens the [resolution assistant](#conflicts).',
-            '**Tags**: “New tag here…” on a commit, then “Push tags”.',
+            '**Tags**: “New tag here…” on a commit, then “Push tags”. When deleting a tag, a checkbox (unchecked) also deletes it on the server.',
           ],
         },
         { type: 'h', text: 'After a pull request is merged' },

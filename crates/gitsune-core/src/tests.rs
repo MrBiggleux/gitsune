@@ -763,6 +763,32 @@ fn clonage_poussee_recuperation_tirage() {
 }
 
 #[test]
+fn suppression_d_un_tag_sur_le_serveur() {
+    let (_server, url) = bare_server();
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", &url).unwrap();
+    ops::create_tag(a.p(), "v1", "HEAD", None).unwrap();
+    let progress = no_progress();
+    let options = PushOptions {
+        tags: true,
+        ..PushOptions::default()
+    };
+    remote::push(a.p(), &options, &NoCredentials, &progress).unwrap();
+    let server = git2::Repository::open_bare(&url).unwrap();
+    assert!(server.find_reference("refs/tags/v1").is_ok());
+    assert!(remote::delete_remote_tag(a.p(), "origin", "v1", &NoCredentials, &progress).unwrap());
+    assert!(server.find_reference("refs/tags/v1").is_err());
+    // Absent du serveur (déjà supprimé, jamais poussé) : rien à faire, pas d'erreur.
+    assert!(!remote::delete_remote_tag(a.p(), "origin", "v1", &NoCredentials, &progress).unwrap());
+    // Le tag local n'est pas touché.
+    assert!(repo::refs(a.p())
+        .unwrap()
+        .iter()
+        .any(|r| r.shorthand == "v1"));
+}
+
+#[test]
 fn accueil_resumes_et_activite() {
     let r = Repo::new();
     r.commit("a.txt", "a\n", "un");

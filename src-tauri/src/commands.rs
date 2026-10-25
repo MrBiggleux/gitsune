@@ -915,6 +915,20 @@ pub async fn delete_remote_branch(
     .await
 }
 
+/// Supprime un tag sur le serveur ; `false` s'il n'y était pas.
+#[tauri::command]
+pub async fn delete_remote_tag(
+    state: State<'_, AppState>,
+    path: String,
+    remote: String,
+    tag: String,
+    account_id: Option<String>,
+) -> CmdResult<bool> {
+    let creds = credentials(&state, account_id);
+    blocking(move || remote::delete_remote_tag(&path, &remote, &tag, &creds, &|_: Progress| {}))
+        .await
+}
+
 #[tauri::command]
 pub async fn clone(
     app: AppHandle,

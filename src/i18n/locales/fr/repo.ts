@@ -499,6 +499,12 @@ export const repo = {
     deleteBranchMessage:
       'La branche locale sera supprimée. Ses commits restent accessibles s’ils sont mergés ou pushés.',
     deleteBranchForce: 'Forcer (même si elle n’est pas mergée)',
+    deleteUpstream: 'Supprimer aussi {name} sur le serveur (pour tout le monde)',
+    deleteUpstreamProtected:
+      'Supprimer aussi {name} sur le serveur (pour tout le monde) — branche protégée',
+    deleteUpstreamFailed: 'Suppression de la branche distante impossible',
+    deletingUpstream: 'Suppression de {name} sur le serveur…',
+    branchesDeleted: 'Branches {name} et {remote} supprimées',
     deleteMergedTitle: 'Supprimer l’ancienne branche « {name} » ?',
     deleteMergedKnown:
       '« {name} » est fusionnée dans {into} ({how}) : ses modifications y sont déjà.',
@@ -549,7 +555,12 @@ export const repo = {
     stashDropTitle: 'Drop du stash ?',
     stashDropMessage: '« {message} » sera définitivement supprimé.',
     deleteTagTitle: 'Supprimer le tag {name} ?',
-    deleteTagMessage: 'Le tag local sera supprimé (pas sur les remotes).',
+    deleteTagMessage: 'Le tag local sera supprimé.',
+    deleteRemoteTag: 'Supprimer aussi le tag sur {remote} (pour tout le monde)',
+    deletingRemoteTag: 'Suppression du tag {name} sur {remote}…',
+    remoteTagDeleted: 'Tag {name} supprimé, ici et sur {remote}',
+    remoteTagAbsent: 'Tag {name} supprimé (il n’était pas sur {remote})',
+    deleteRemoteTagFailed: 'Suppression du tag sur le serveur impossible',
     stageFailed: 'Stage impossible',
     unstageFailed: 'Unstage impossible',
     discardOne: 'Abandonner {file} ?',

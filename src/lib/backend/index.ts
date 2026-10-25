@@ -336,6 +336,8 @@ export interface Backend {
   fetch(path: string, options: FetchOptions, opId: string): Promise<void>;
   pull(path: string, options: PullOptions, opId: string): Promise<MergeOutcome>;
   push(path: string, options: PushOptions, opId: string): Promise<void>;
+  /** Supprime un tag sur le serveur ; `false` s'il n'y était pas (jamais poussé). */
+  deleteRemoteTag(path: string, remote: string, tag: string, accountId?: string): Promise<boolean>;
   deleteRemoteBranch(
     path: string,
     remote: string,

@@ -285,6 +285,20 @@ function requireAi({
   } else if (!demoAiKeys.has(provider)) fail('aiKeyMissing', AI_LABELS[provider]);
 }
 const aiCancelled = new Set<string>();
+/**
+ * Démo : tags présents sur le serveur, par dépôt (au départ, ceux du dépôt simulé ; un tag
+ * créé ensuite n'y est qu'après « Push des tags »).
+ */
+const demoServerTags = new Map<string, Set<string>>();
+function serverTags(path: string) {
+  const key = normalize(path);
+  let tags = demoServerTags.get(key);
+  if (!tags) {
+    tags = new Set(repoAt(path).tags.keys());
+    demoServerTags.set(key, tags);
+  }
+  return tags;
+}
 const changeListeners = new Set<(path: string) => void>();
 
 const normalize = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
@@ -1970,12 +1984,14 @@ export const demoBackend: Backend = {
     const repo = repoAt(path);
     if (!name || /\s/.test(name)) fail('invalidRefName', name);
     if (repo.tags.has(name)) fail('alreadyExists', name);
+    serverTags(path);
     repo.tags.set(name, { target: resolveRef(repo, target).id, message: message || null });
     changed(repo);
   },
   async deleteTag(path, name) {
     await write();
     const repo = repoAt(path);
+    serverTags(path);
     if (!repo.tags.delete(name.replace(/^refs\/tags\//, ''))) fail('refNotFound', name);
     changed(repo);
   },
@@ -2349,10 +2365,18 @@ export const demoBackend: Backend = {
     if (current && !ancestors(repo, [tip]).has(current) && !options.force) {
       fail('rejectedNonFastForward');
     }
+    serverTags(path);
     await transfer(opId, 'push', networkDelay());
     repo.remoteBranches.set(ref, tip);
+    if (options.tags) for (const tag of repo.tags.keys()) serverTags(path).add(tag);
     if (!repo.upstreams.has(branch)) repo.upstreams.set(branch, ref);
     changed(repo);
+  },
+  async deleteRemoteTag(path, remote, tag) {
+    remoteNamed(repoAt(path), remote);
+    const tags = serverTags(path);
+    await sleep(networkDelay());
+    return tags.delete(tag);
   },
   async deleteRemoteBranch(path, remote, branch) {
     const repo = repoAt(path);

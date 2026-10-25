@@ -15,6 +15,10 @@
   color: var(--text-muted);
   white-space: pre-line;
 }
+/* Deux cases dans une confirmation (Forcer, Supprimer aussi sur le serveur). */
+.confirm-message ~ .check + .check {
+  margin-top: 8px;
+}
 .danger-icon {
   color: var(--error);
 }

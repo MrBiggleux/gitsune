@@ -153,9 +153,9 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Kreiranje** grane: dugme **Grana** na traci alata, ili „Nova grana ovde…” na commitu.',
-            '**Praćena grana** (upstream): menja se preko „Praćena grana…”; njeni commitovi za pull ili push prikazani su pored imena.',
+            '**Praćena grana** (upstream): menja se preko „Praćena grana…”; njeni commitovi za pull ili push prikazani su pored imena. Pri brisanju lokalne grane, polje za potvrdu (neoznačeno) briše i njenu praćenu granu na serveru.',
             '**Merge** (i `--no-ff`) i **rebase** iz menija grane; konflikt otvara [pomoćnika za razrešavanje](#conflicts).',
-            '**Tagovi**: „Novi tag ovde…” na commitu, pa „Push tagova”.',
+            '**Tagovi**: „Novi tag ovde…” na commitu, pa „Push tagova”. Pri brisanju taga, polje za potvrdu (neoznačeno) ga briše i na serveru.',
           ],
         },
         { type: 'h', text: 'Posle spajanja pull requesta' },

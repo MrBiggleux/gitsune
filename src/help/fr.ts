@@ -152,9 +152,9 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             '**Créer** une branche : bouton **Branche** de la barre d’outils, ou « Nouvelle branche ici… » sur un commit.',
-            '**Branche suivie** (upstream) : modifiable par « Branche suivie… » ; ses commits à puller ou à pusher s’affichent à côté du nom.',
+            '**Branche suivie** (upstream) : modifiable par « Branche suivie… » ; ses commits à puller ou à pusher s’affichent à côté du nom. En supprimant la branche locale, une case (décochée) supprime aussi sa branche suivie sur le serveur.',
             '**Merge** (aussi `--no-ff`) et **rebase** depuis le menu d’une branche ; un conflit ouvre l’[assistant de résolution](#conflicts).',
-            '**Tags** : « Nouveau tag ici… » sur un commit, puis « Push des tags ».',
+            '**Tags** : « Nouveau tag ici… » sur un commit, puis « Push des tags ». En supprimant un tag, une case (décochée) le supprime aussi sur le serveur.',
           ],
         },
         { type: 'h', text: 'Après la fusion d’une pull request' },

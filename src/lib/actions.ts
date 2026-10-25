@@ -433,6 +433,13 @@ export const git = {
       });
       return;
     }
+    // Branche distante suivie (encore présente) : proposée à la suppression, case décochée.
+    const upstream =
+      ref.upstream && !ref.upstreamGone
+        ? repo(path)?.refs.find((r) => r.kind === 'remote' && r.shorthand === ref.upstream)
+        : undefined;
+    const [remote, ...rest] = upstream?.shorthand.split('/') ?? [];
+    const remoteBranch = rest.join('/');
     confirm({
       title: guard
         ? t('repoSettings.protection.deleteTitle', { name: ref.shorthand })
@@ -443,13 +450,36 @@ export const git = {
       confirm: guard ? t('repoSettings.protection.deleteAnyway') : t('repo.actions.delete'),
       danger: true,
       option: t('repo.actions.deleteBranchForce'),
-      onConfirm: (force) =>
-        run(path, t('repo.actions.deleteFailed'), async () => {
+      secondOption:
+        upstream &&
+        t(
+          protectionOf(path, upstream.name)
+            ? 'repo.actions.deleteUpstreamProtected'
+            : 'repo.actions.deleteUpstream',
+          { name: upstream.shorthand },
+        ),
+      onConfirm: async (force, withUpstream) => {
+        const deleted = await run(path, t('repo.actions.deleteFailed'), async () => {
           await backend.deleteBranch(path, ref.shorthand, force);
+          return true;
+        });
+        // Branche distante seulement une fois la locale supprimée (refus si non mergée…).
+        if (!deleted) return;
+        if (!upstream || !withUpstream) {
           notify.success(t('repo.actions.branchDeleted', { name: ref.shorthand }), undefined, {
             path,
           });
-        }).then(() => undefined),
+          return;
+        }
+        // Opération réseau : notification de progression, remplacée par le succès ou l'erreur.
+        await withProgress(
+          t('repo.actions.deletingUpstream', { name: upstream.shorthand }),
+          t('repo.actions.branchesDeleted', { name: ref.shorthand, remote: upstream.shorthand }),
+          () => backend.deleteRemoteBranch(path, remote, remoteBranch, repoAccount(path, remote)),
+          { path, failedTitle: t('repo.actions.deleteUpstreamFailed') },
+        );
+        await refresh(path);
+      },
     });
   },
 
@@ -597,15 +627,37 @@ export const git = {
   },
 
   deleteTag(path: string, name: string) {
+    // Remote où « Push des tags » les envoie : celui de la branche suivie, sinon origin,
+    // sinon le seul remote. Plusieurs sans origin : pas de case (lequel choisir ?).
+    const remotes = (infoOf(path)?.remotes ?? []).map((r) => r.name);
+    const tracked = infoOf(path)?.head.upstream?.split('/')[0];
+    const remote =
+      remotes.find((r) => r === tracked) ??
+      remotes.find((r) => r === 'origin') ??
+      (remotes.length === 1 ? remotes[0] : undefined);
     confirm({
       title: t('repo.actions.deleteTagTitle', { name }),
       message: t('repo.actions.deleteTagMessage'),
       confirm: t('repo.actions.delete'),
       danger: true,
-      onConfirm: () =>
-        run(path, t('repo.actions.deleteFailed'), () => backend.deleteTag(path, name)).then(
-          () => undefined,
-        ),
+      // Case décochée : le tag reste sur le serveur sauf demande explicite.
+      option: remote && t('repo.actions.deleteRemoteTag', { remote }),
+      onConfirm: async (onServer) => {
+        const deleted = await run(path, t('repo.actions.deleteFailed'), async () => {
+          await backend.deleteTag(path, name);
+          return true;
+        });
+        if (!deleted || !remote || !onServer) return;
+        await withProgress(
+          t('repo.actions.deletingRemoteTag', { name, remote }),
+          (found) =>
+            found
+              ? t('repo.actions.remoteTagDeleted', { name, remote })
+              : t('repo.actions.remoteTagAbsent', { name, remote }),
+          () => backend.deleteRemoteTag(path, remote, name, repoAccount(path, remote)),
+          { path, failedTitle: t('repo.actions.deleteRemoteTagFailed') },
+        );
+      },
     });
   },
 

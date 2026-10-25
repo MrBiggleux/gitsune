@@ -236,6 +236,8 @@ export const tauriBackend: Backend = {
   fetch: (path, options, opId) => call<void>('fetch')({ path, options, opId }),
   pull: (path, options, opId) => call<never>('pull')({ path, options, opId }),
   push: (path, options, opId) => call<void>('push')({ path, options, opId }),
+  deleteRemoteTag: (path, remote, tag, accountId) =>
+    call<boolean>('delete_remote_tag')({ path, remote, tag, accountId }),
   deleteRemoteBranch: (path, remote, branch, accountId) =>
     call<void>('delete_remote_branch')({ path, remote, branch, accountId }),
   clone: (options, opId) => call<string>('clone')({ options, opId }),

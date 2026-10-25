@@ -74,7 +74,9 @@ export interface Confirmation {
   danger?: boolean;
   /** Case à cocher facultative (« Forcer », « Supprimer aussi sur le remote »…). */
   option?: string;
-  onConfirm: (option: boolean) => void | Promise<void>;
+  /** Seconde case facultative, décochée elle aussi. */
+  secondOption?: string;
+  onConfirm: (option: boolean, secondOption: boolean) => void | Promise<void>;
 }
 
 interface UiState {

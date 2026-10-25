@@ -207,6 +207,7 @@ pub fn run() {
             commands::pull,
             commands::push,
             commands::delete_remote_branch,
+            commands::delete_remote_tag,
             commands::clone,
             commands::submodules,
             commands::submodule_update,
