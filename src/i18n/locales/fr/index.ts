@@ -24,6 +24,7 @@ import { sources } from './sources';
 import { repoSettings } from './repoSettings';
 import { rules } from './rules';
 import { assist } from './assist';
+import { agents } from './agents';
 
 /** Référence des traductions : son type définit les clés (voir i18n/index.ts). */
 export const fr = {
@@ -53,4 +54,5 @@ export const fr = {
   repoSettings,
   rules,
   assist,
+  agents,
 };

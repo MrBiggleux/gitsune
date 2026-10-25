@@ -34,7 +34,9 @@ export type CenterView =
   | { kind: 'conflicts'; file: string | null }
   | { kind: 'prs' }
   | { kind: 'issues' }
-  | { kind: 'stats' };
+  | { kind: 'stats' }
+  /** Agents cloud : tâches Copilot, sessions Claude Code. */
+  | { kind: 'agents' };
 
 export interface RepoData {
   path: string;

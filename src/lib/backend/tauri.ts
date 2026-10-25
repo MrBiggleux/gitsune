@@ -264,6 +264,14 @@ export const tauriBackend: Backend = {
   registryLoad: () => call<never>('registry_load')(),
   registrySave: (registry) => call<void>('registry_save')({ registry }),
   registryRelink: (paths) => call<never>('registry_relink')({ paths }),
+  agentTasks: (path, accountId) => call<never>('agent_tasks')({ path, accountId }),
+  agentTask: (path, accountId, id) => call<never>('agent_task')({ path, accountId, id }),
+  startAgentTask: (path, accountId, task) =>
+    call<never>('start_agent_task')({ path, accountId, task }),
+  claudeStatus: () => call<never>('claude_status')(),
+  claudeSessions: (path) => call<never>('claude_sessions')({ path }),
+  startClaudeSession: (path, prompt, done) =>
+    call<void>('start_claude_session')({ path, prompt, done }),
   mcpInfo: () => call<never>('mcp_info')(),
   setMcpEnabled: (enabled) => call<void>('set_mcp_enabled')({ enabled }),
   personalSkills: () => call<never>('personal_skills')(),

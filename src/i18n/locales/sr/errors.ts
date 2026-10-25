@@ -115,6 +115,10 @@ export const errors: Messages['errors'] = {
     'Model „{subject}” nije pronađen na lokalnom serveru: preuzmite ga ili učitajte, ili izaberite drugi u Podešavanja › AI.',
   aiContextExceeded:
     'Zahtev premašuje kontekst modela {subject}: povećajte ga u lokalnom serveru (LM Studio: Context Length; Ollama: num_ctx) ili pošaljite manje izmena.',
+  agentTasksDenied:
+    'GitHub odbija pristup zadacima Copilot agenta ({subject}): potreban je token sa preciznim dozvolama (ili GitHub App) sa dozvolom „Agent tasks”, Copilot pretplata koja uključuje cloud agenta i agent uključen za ovaj repozitorijum.',
+  claudeMissing:
+    'Claude Code nije pronađen: instalirajte CLI `claude` (claude.ai/code), prijavite se sa `claude auth login`, pa pokušajte ponovo.',
   copilotMissing:
     'GitHub Copilot CLI nije pronađen: instalirajte ga (vidi Podešavanja › AI), pa ponovo pokrenite Gitsune.',
   copilotLogin:

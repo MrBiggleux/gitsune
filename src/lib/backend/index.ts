@@ -1,6 +1,11 @@
 import type {
+  AgentSessionTrace,
+  AgentTask,
+  AgentTaskDetail,
+  AgentTaskList,
   AiChunk,
   McpInfo,
+  NewAgentTask,
   Registry,
   RegistryRelink,
   AiAnswer,
@@ -457,6 +462,22 @@ export interface Backend {
   registrySave(registry: Registry): Promise<void>;
   /** Dépôts de `paths` déplacés ou à rétablir, reconnus à leur identifiant. */
   registryRelink(paths: string[]): Promise<RegistryRelink[]>;
+  /* Agents cloud : Copilot (API « agent tasks » de GitHub), Claude Code (CLI). */
+  /** Tâches de l'agent cloud de Copilot sur le dépôt. */
+  agentTasks(path: string, accountId: string | null): Promise<AgentTaskList>;
+  /** Une tâche et ses sessions. */
+  agentTask(path: string, accountId: string | null, id: string): Promise<AgentTaskDetail>;
+  /** Confie une tâche à l'agent cloud de Copilot. */
+  startAgentTask(path: string, accountId: string | null, task: NewAgentTask): Promise<AgentTask>;
+  /** Claude Code (CLI `claude`) : installée ou non, et sa version. */
+  claudeStatus(): Promise<CopilotStatus>;
+  /** Sessions Claude Code retrouvées dans les commits récents. */
+  claudeSessions(path: string): Promise<AgentSessionTrace[]>;
+  /**
+   * Démarre une session cloud de Claude Code sur le dépôt, dans un terminal
+   * (`claude --cloud`) ; `done` : texte affiché une fois la commande terminée.
+   */
+  startClaudeSession(path: string, prompt: string, done: string): Promise<void>;
   /** Serveur MCP : état, commande qui le lance et outils. */
   mcpInfo(): Promise<McpInfo>;
   /** Active ou désactive le serveur MCP (`<config>/mcp.json`, lu à son lancement). */

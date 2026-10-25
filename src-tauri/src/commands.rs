@@ -1292,6 +1292,147 @@ pub async fn pull_requests(
     Ok(out)
 }
 
+/* ── Agents cloud (Copilot, Claude Code) ─────────────────────────────────── */
+
+/// Tâches de l'agent cloud de Copilot ; `supported` faux sans remote GitHub ni compte.
+#[derive(serde::Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentTaskList {
+    pub supported: bool,
+    pub hosted: Option<HostedRepo>,
+    pub account_id: Option<String>,
+    pub items: Vec<providers::AgentTask>,
+    pub error: Option<Error>,
+}
+
+/// Remote GitHub du dépôt (`origin`, sinon le premier) et son compte.
+async fn agent_target(
+    state: &AppState,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<(Option<HostedRepo>, Option<Account>)> {
+    let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
+    let github = |r: &&RemoteInfo| {
+        r.hosted
+            .as_ref()
+            .is_some_and(|h| h.provider == ProviderKind::Github)
+    };
+    let Some(remote) = remotes
+        .iter()
+        .filter(github)
+        .find(|r| r.name == "origin")
+        .or_else(|| remotes.iter().find(github))
+    else {
+        return Ok((None, None));
+    };
+    let account = credentials(state, account_id).account(&remote.url);
+    Ok((remote.hosted.clone(), account))
+}
+
+async fn agent_session(
+    state: &AppState,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<(HostedRepo, Account, String)> {
+    let (hosted, account) = agent_target(state, path, account_id).await?;
+    let hosted = hosted.ok_or_else(|| err!(NoRemote))?;
+    let account = account.ok_or_else(|| err!(AccountNotFound, hosted.host.clone()))?;
+    let (account, token) = account_and_token(state, &account.id).await?;
+    Ok((hosted, account, token))
+}
+
+#[tauri::command]
+pub async fn agent_tasks(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<AgentTaskList> {
+    let (hosted, account) = agent_target(&state, path, account_id).await?;
+    let mut out = AgentTaskList {
+        hosted: hosted.clone(),
+        ..Default::default()
+    };
+    let (Some(hosted), Some(account)) = (hosted, account) else {
+        return Ok(out);
+    };
+    out.supported = true;
+    out.account_id = Some(account.id.clone());
+    let result = match account_and_token(&state, &account.id).await {
+        Ok((account, token)) => {
+            providers::agent_tasks(&state.http, &account, &token, &hosted).await
+        }
+        Err(e) => Err(e),
+    };
+    match result {
+        Ok(items) => out.items = items,
+        Err(e) => out.error = Some(e),
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn agent_task(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    id: String,
+) -> CmdResult<providers::AgentTaskDetail> {
+    let (hosted, account, token) = agent_session(&state, path, account_id).await?;
+    providers::agent_task(&state.http, &account, &token, &hosted, &id).await
+}
+
+#[tauri::command]
+pub async fn start_agent_task(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    task: providers::NewAgentTask,
+) -> CmdResult<providers::AgentTask> {
+    if task.prompt.trim().is_empty() {
+        return Err(err!(EmptyMessage));
+    }
+    let (hosted, account, token) = agent_session(&state, path, account_id).await?;
+    providers::start_agent_task(&state.http, &account, &token, &hosted, &task).await
+}
+
+/// Claude Code (CLI) : installée ou non, et sa version.
+#[tauri::command]
+pub async fn claude_status() -> CmdResult<crate::copilot::CopilotStatus> {
+    Ok(
+        tauri::async_runtime::spawn_blocking(crate::claude_cli::status)
+            .await
+            .unwrap_or_default(),
+    )
+}
+
+/// Sessions Claude Code retrouvées dans les commits récents (pied `Claude-Session:`).
+#[tauri::command]
+pub async fn claude_sessions(
+    path: String,
+) -> CmdResult<Vec<gitsune_core::agent_sessions::AgentSessionTrace>> {
+    blocking(move || {
+        gitsune_core::agent_sessions::claude_sessions(
+            &path,
+            gitsune_core::agent_sessions::MAX_COMMITS,
+        )
+    })
+    .await
+}
+
+/// Démarre une session cloud de Claude Code sur le dépôt, dans un terminal ; `done` : texte
+/// affiché une fois la commande terminée.
+#[tauri::command]
+pub async fn start_claude_session(path: String, prompt: String, done: String) -> CmdResult<()> {
+    if prompt.trim().is_empty() {
+        return Err(err!(EmptyMessage));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::claude_cli::start_cloud(&path, &prompt, &done)
+    })
+    .await
+    .map_err(|e| err!(Task).detail(e.to_string()))?
+}
+
 /* ── Issues et projets ────────────────────────────────────────────────────── */
 
 /// Hébergeur du remote principal (`origin`, sinon le premier hébergé) et compte retenu

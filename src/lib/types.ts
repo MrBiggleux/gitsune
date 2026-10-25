@@ -471,6 +471,81 @@ export interface RegistryRepo {
   recent?: { lastOpened: number; opens: number; pinned: boolean };
 }
 
+/* ── Agents cloud ──────────────────────────────────────────────────────────── */
+
+/** État d'une tâche ou session de l'agent cloud de Copilot. */
+export type AgentState =
+  | 'queued'
+  | 'in_progress'
+  | 'completed'
+  | 'failed'
+  | 'idle'
+  | 'waiting_for_user'
+  | 'timed_out'
+  | 'cancelled';
+
+/** Tâche confiée à l'agent cloud de Copilot (API « agent tasks » de GitHub). */
+export interface AgentTask {
+  id: string;
+  name: string;
+  state: AgentState | string;
+  htmlUrl: string | null;
+  createdAt: UnixTime;
+  updatedAt: UnixTime;
+  sessionCount: number;
+  /** Branche produite et sa base. */
+  branch: string | null;
+  base: string | null;
+  hasPull: boolean;
+}
+
+export interface AgentSession {
+  id: string;
+  name: string | null;
+  state: AgentState | string;
+  prompt: string | null;
+  model: string | null;
+  headRef: string | null;
+  baseRef: string | null;
+  createdAt: UnixTime;
+  completedAt: UnixTime | null;
+  error: string | null;
+  /** Consommation : quantité et unité (`premium_requests`, `ai_credits`). */
+  usage: [number, string] | null;
+}
+
+export interface AgentTaskDetail extends AgentTask {
+  sessions: AgentSession[];
+}
+
+/** Tâches du dépôt ; `supported` faux sans remote GitHub ni compte. */
+export interface AgentTaskList {
+  supported: boolean;
+  hosted: HostedRepo | null;
+  accountId: string | null;
+  items: AgentTask[];
+  error: AppError | null;
+}
+
+export interface NewAgentTask {
+  prompt: string;
+  baseRef?: string | null;
+  model?: string | null;
+  customAgent?: string | null;
+  createPullRequest: boolean;
+}
+
+/** Session Claude Code retrouvée dans les commits (pied `Claude-Session:`). */
+export interface AgentSessionTrace {
+  url: string;
+  title: string;
+  commit: string;
+  time: UnixTime;
+  author: string;
+  commits: number;
+  branches: string[];
+}
+
 /** Serveur MCP de Gitsune : activé ou non, commande qui le lance, outils proposés. */
 export interface McpInfo {
   enabled: boolean;

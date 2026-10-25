@@ -384,7 +384,7 @@ export const en: HelpContent = {
       summary:
         'Commit messages, review, explanations, conflicts and hooks written by Claude, ChatGPT, Gemini, Copilot or a local model.',
       keywords:
-        'ai mcp server claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp offline api key model commit message review explain conflict hook skill spell switch',
+        'ai mcp server agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp offline api key model commit message review explain conflict hook skill spell switch',
       blocks: [
         {
           type: 'p',
@@ -403,6 +403,14 @@ export const en: HelpContent = {
         {
           type: 'p',
           text: 'Settings › AI › **Gitsune MCP server** (off by default): Claude Code, GitHub Copilot, VS Code or Cursor can then look up the repositories known to Gitsune — recent ones and workspaces, under the names and labels you gave them — with their status, branches and latest commits. Read-only, and only those repositories. The command or file to copy for each assistant is shown under the switch; turning AI features off also stops the server.',
+        },
+        { type: 'h', text: 'Cloud agents (Agents button of the toolbar)' },
+        {
+          type: 'list',
+          items: [
+            '**GitHub Copilot**: tasks handed to the cloud agent on this repository (state, branch, pull request, sessions with their prompt, model and usage), refreshed every 30 s while a task is running. **New task** hands it one: prompt, base branch, model, custom agent (`.github/agents`), pull request at the end. GitHub API in preview: a fine-grained token with the “Agent tasks” permission may be needed.',
+            '**Claude Code**: cloud sessions found in recent commits (`Claude-Session:` line), with their branch, PR and a link to claude.ai — no API lists them, follow their status on claude.ai. **New task** › Claude Code opens a terminal on the repository and runs `claude --cloud`: the session starts from the current branch as it is on GitHub (push it first).',
+          ],
         },
         { type: 'h', text: 'What AI can do' },
         {

@@ -387,7 +387,7 @@ export const fr: HelpContent = {
       summary:
         'Messages de commit, revue, explications, conflits et hooks rédigés par Claude, ChatGPT, Gemini, Copilot ou un modèle local.',
       keywords:
-        'ia ai mcp serveur claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp hors ligne clé api modèle message commit revue relire expliquer conflit hook skill correcteur interrupteur',
+        'ia ai mcp serveur agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp hors ligne clé api modèle message commit revue relire expliquer conflit hook skill correcteur interrupteur',
       blocks: [
         {
           type: 'p',
@@ -406,6 +406,14 @@ export const fr: HelpContent = {
         {
           type: 'p',
           text: 'Réglages › IA › **Serveur MCP de Gitsune** (désactivé par défaut) : Claude Code, GitHub Copilot, VS Code ou Cursor peuvent alors consulter les dépôts connus de Gitsune — récents et espaces de travail, sous les noms et étiquettes que vous leur avez donnés — ainsi que leur état, leurs branches et leurs derniers commits. En lecture seule, et seulement ces dépôts. La commande ou le fichier à copier pour chaque assistant est donné sous l’interrupteur ; désactiver les fonctions IA coupe aussi le serveur.',
+        },
+        { type: 'h', text: 'Agents cloud (bouton Agents de la barre d’outils)' },
+        {
+          type: 'list',
+          items: [
+            '**GitHub Copilot** : les tâches confiées à l’agent cloud sur ce dépôt (état, branche, pull request, sessions avec leur prompt, leur modèle et leur consommation), relues toutes les 30 s tant qu’une tâche avance. **Nouvelle tâche** la lui confie : prompt, branche de base, modèle, agent personnalisé (`.github/agents`), pull request à la fin. API GitHub en préversion : un jeton à granularité fine avec la permission « Agent tasks » peut être nécessaire.',
+            '**Claude Code** : les sessions cloud retrouvées dans les commits récents (ligne `Claude-Session:`), avec leur branche, leur PR et un lien vers claude.ai — aucune API ne les liste, leur état se suit sur claude.ai. **Nouvelle tâche** › Claude Code ouvre un terminal sur le dépôt et lance `claude --cloud` : la session part de la branche courante telle qu’elle est sur GitHub (poussez-la d’abord).',
+          ],
         },
         { type: 'h', text: 'Ce que l’IA peut faire' },
         {

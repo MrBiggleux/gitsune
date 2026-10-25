@@ -8,6 +8,7 @@
  * erreur.
  */
 import type {
+  AgentTaskDetail,
   GlobalHooksInfo,
   Registry,
   MergeState,
@@ -286,6 +287,101 @@ function requireAi({
   } else if (!demoAiKeys.has(provider)) fail('aiKeyMissing', AI_LABELS[provider]);
 }
 const aiCancelled = new Set<string>();
+/** Démo : tâches de l'agent cloud de Copilot, par dépôt (celui de Gitsune en a déjà). */
+const demoAgents = new Map<string, AgentTaskDetail[]>();
+function demoAgentTasks(path: string): AgentTaskDetail[] {
+  const key = normalize(path);
+  let tasks = demoAgents.get(key);
+  if (!tasks) {
+    const ago = (h: number) => Math.floor(Date.now() / 1000) - h * 3600;
+    const session = (
+      id: string,
+      state: string,
+      prompt: string,
+      extra: Partial<AgentTaskDetail['sessions'][number]> = {},
+    ) => ({
+      id,
+      name: null,
+      state,
+      prompt,
+      model: 'claude-sonnet-4.6',
+      headRef: null,
+      baseRef: 'main',
+      createdAt: ago(3),
+      completedAt: null,
+      error: null,
+      usage: null,
+      ...extra,
+    });
+    tasks = key.endsWith('/gitsune')
+      ? [
+          {
+            id: '4103',
+            name: 'Pagination des issues au-delà de 100 résultats',
+            state: 'in_progress',
+            htmlUrl: 'https://github.com/MrBiggleux/gitsune/copilot/tasks/4103',
+            createdAt: ago(1),
+            updatedAt: ago(0.1),
+            sessionCount: 1,
+            branch: 'copilot/issues-pagination',
+            base: 'main',
+            hasPull: false,
+            sessions: [
+              session('4103-1', 'in_progress', 'Pagine la liste des issues au-delà de 100.', {
+                headRef: 'copilot/issues-pagination',
+              }),
+            ],
+          },
+          {
+            id: '4087',
+            name: 'Ajouter des tests au découpage des conflits diff3',
+            state: 'completed',
+            htmlUrl: 'https://github.com/MrBiggleux/gitsune/copilot/tasks/4087',
+            createdAt: ago(26),
+            updatedAt: ago(24),
+            sessionCount: 2,
+            branch: 'feature/onglets-groupes',
+            base: 'main',
+            hasPull: true,
+            sessions: [
+              session('4087-1', 'completed', 'Ajoute des tests à lib/conflict.ts (diff3).', {
+                createdAt: ago(26),
+                completedAt: ago(25),
+                usage: [1, 'premium_requests'],
+              }),
+              session('4087-2', 'completed', 'Couvre aussi les conflits imbriqués.', {
+                createdAt: ago(25),
+                completedAt: ago(24),
+                usage: [1, 'premium_requests'],
+              }),
+            ],
+          },
+          {
+            id: '4052',
+            name: 'Mettre à jour les dépendances Tauri',
+            state: 'failed',
+            htmlUrl: 'https://github.com/MrBiggleux/gitsune/copilot/tasks/4052',
+            createdAt: ago(72),
+            updatedAt: ago(71),
+            sessionCount: 1,
+            branch: null,
+            base: 'main',
+            hasPull: false,
+            sessions: [
+              session('4052-1', 'failed', 'Passe tauri et ses plugins à la dernière version.', {
+                createdAt: ago(72),
+                completedAt: ago(71),
+                error: 'Les tests du moteur échouent sous Windows après la mise à jour.',
+                usage: [1, 'premium_requests'],
+              }),
+            ],
+          },
+        ]
+      : [];
+    demoAgents.set(key, tasks);
+  }
+  return tasks;
+}
 /** Démo : registre des dépôts « enregistré » (en mémoire, le temps de la page). */
 let demoRegistry: Registry | null = null;
 /** Démo : serveur MCP activé dans les réglages. */
@@ -2923,6 +3019,100 @@ export const demoBackend: Backend = {
     const closed = closedFrom(open);
     const items = filter === 'open' ? open : filter === 'closed' ? closed : [...open, ...closed];
     return copy({ supported: true, hosted, accountId: account.id, items, error: null });
+  },
+  async agentTasks(path, accountId) {
+    await sleep(250 + Math.floor(runtimeRng() * 300));
+    const repo = repoAt(path);
+    const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
+    const hosted = remote ? parseHosted(remote.url) : null;
+    const account =
+      hosted?.provider === 'github' ? accountFor(hosted.host, accountId ?? undefined) : null;
+    if (!hosted || !account)
+      return { supported: false, hosted, accountId: null, items: [], error: null };
+    const items = demoAgentTasks(path).map(({ sessions: _sessions, ...task }) => task);
+    return copy({ supported: true, hosted, accountId: account.id, items, error: null });
+  },
+  async agentTask(path, _accountId, id) {
+    await sleep(200);
+    const task = demoAgentTasks(path).find((t) => t.id === id) ?? fail('notFound', id);
+    return copy(task);
+  },
+  async startAgentTask(path, _accountId, task) {
+    await sleep(600);
+    if (!task.prompt.trim()) fail('emptyMessage');
+    const tasks = demoAgentTasks(path);
+    const id = String(4200 + tasks.length);
+    const created: AgentTaskDetail = {
+      id,
+      name: task.prompt.trim().split('\n')[0].slice(0, 80),
+      state: 'queued',
+      htmlUrl: `https://github.com/MrBiggleux/gitsune/copilot/tasks/${id}`,
+      createdAt: now(),
+      updatedAt: now(),
+      sessionCount: 1,
+      branch: null,
+      base: task.baseRef ?? 'main',
+      hasPull: false,
+      sessions: [
+        {
+          id: `${id}-1`,
+          name: null,
+          state: 'queued',
+          prompt: task.prompt,
+          model: task.model || 'claude-sonnet-4.6',
+          headRef: null,
+          baseRef: task.baseRef ?? 'main',
+          createdAt: now(),
+          completedAt: null,
+          error: null,
+          usage: null,
+        },
+      ],
+    };
+    tasks.unshift(created);
+    // Démo : la tâche démarre quelques secondes plus tard (vue rafraîchie toute seule).
+    setTimeout(() => {
+      created.state = 'in_progress';
+      created.sessions[0].state = 'in_progress';
+      created.branch = `copilot/${id}`;
+      created.updatedAt = now();
+    }, 4000);
+    const { sessions: _sessions, ...summary } = created;
+    return copy(summary);
+  },
+  async claudeStatus() {
+    await sleep(120);
+    return { installed: true, version: '2.1.310' };
+  },
+  async claudeSessions(path) {
+    await sleep(150);
+    if (!repoAt(path).path.endsWith('/gitsune')) return [];
+    const ago = (h: number) => now() - h * 3600;
+    return [
+      {
+        url: 'https://claude.ai/code/session_01JoL68mnMQcXwuahYL3VPsA',
+        title: 'feat(onglets): fetch, pull, push et ouvertures dans le menu d’un onglet',
+        commit: 'f643116a',
+        time: ago(5),
+        author: 'Claude',
+        commits: 9,
+        branches: ['origin/claude/jolly-turing-klsrc2'],
+      },
+      {
+        url: 'https://claude.ai/code/session_01MKzjtDnEruy7T4RVQFkEdk',
+        title: 'fix(espaces de travail): même chemin qu’à l’ouverture, étiquettes conservées',
+        commit: '4fd9964b',
+        time: ago(30),
+        author: 'Claude',
+        commits: 21,
+        branches: [],
+      },
+    ];
+  },
+  async startClaudeSession(path, prompt) {
+    await sleep(400);
+    repoAt(path);
+    if (!prompt.trim()) fail('emptyMessage');
   },
   async issues(path, accountId, query) {
     await sleep(300 + Math.floor(runtimeRng() * 400));

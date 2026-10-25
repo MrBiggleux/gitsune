@@ -112,6 +112,10 @@ export const errors: Messages['errors'] = {
     'Model “{subject}” was not found on the local server: download or load it, or choose another one in Settings › AI.',
   aiContextExceeded:
     'The request exceeds the context window of {subject}: raise it in the local server (LM Studio: Context Length; Ollama: num_ctx) or send fewer changes.',
+  agentTasksDenied:
+    'GitHub denies access to Copilot agent tasks ({subject}): this needs a fine-grained (or GitHub App) token with the “Agent tasks” permission, a Copilot plan that includes the cloud agent, and the agent enabled for this repository.',
+  claudeMissing:
+    'Claude Code was not found: install the `claude` CLI (claude.ai/code), sign in with `claude auth login`, then try again.',
   copilotMissing:
     'GitHub Copilot CLI was not found: install it (see Settings › AI), then restart Gitsune.',
   copilotLogin:

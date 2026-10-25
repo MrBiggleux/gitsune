@@ -129,6 +129,10 @@ export const errors = {
     'Modèle « {subject} » introuvable sur le serveur local : téléchargez-le ou chargez-le, ou choisissez-en un autre dans Réglages › IA.',
   aiContextExceeded:
     'La demande dépasse la fenêtre de contexte de {subject} : augmentez-la dans le serveur local (LM Studio : Context Length ; Ollama : num_ctx) ou envoyez moins de modifications.',
+  agentTasksDenied:
+    'GitHub refuse l’accès aux tâches de l’agent Copilot ({subject}) : il faut un jeton à granularité fine (ou d’application GitHub) avec la permission « Agent tasks », un abonnement Copilot qui inclut l’agent cloud, et l’agent activé pour ce dépôt.',
+  claudeMissing:
+    'Claude Code est introuvable : installez la CLI `claude` (claude.ai/code), connectez-la avec `claude auth login`, puis réessayez.',
   copilotMissing:
     'GitHub Copilot CLI est introuvable : installez-la (voir Réglages › IA), puis relancez Gitsune.',
   copilotLogin:

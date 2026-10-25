@@ -5,6 +5,7 @@
 mod accounts;
 mod ai;
 mod applog;
+mod claude_cli;
 mod commands;
 mod copilot;
 mod credentials;
@@ -303,6 +304,12 @@ pub fn run() {
             commands::registry_save,
             commands::registry_relink,
             commands::mcp_info,
+            commands::agent_tasks,
+            commands::agent_task,
+            commands::start_agent_task,
+            commands::claude_status,
+            commands::claude_sessions,
+            commands::start_claude_session,
             commands::set_mcp_enabled,
             commands::ai_commit_message,
             commands::ai_hook_script,

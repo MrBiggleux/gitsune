@@ -230,6 +230,11 @@ pub fn open(path: &str, admin: bool, command: &str) -> Result<(), Error> {
         log::info!("terminal ouvert ({}, administrateur)", launch.program);
         return Ok(());
     }
+    spawn(&launch, path)
+}
+
+/// Lance le terminal `launch` dans `path`, sans l'attendre.
+fn spawn(launch: &Launch, path: &str) -> Result<(), Error> {
     let mut cmd = Command::new(&launch.program);
     cmd.args(&launch.args).current_dir(path);
     #[cfg(windows)]
@@ -247,6 +252,69 @@ pub fn open(path: &str, admin: bool, command: &str) -> Result<(), Error> {
         let _ = child.wait();
     });
     Ok(())
+}
+
+/// Option « exécuter ce programme » de chaque terminal Linux connu.
+const LINUX_EXEC: &[(&str, &[&str])] = &[
+    ("x-terminal-emulator", &["-e"]),
+    ("gnome-terminal", &["--"]),
+    ("konsole", &["-e"]),
+    ("xfce4-terminal", &["-x"]),
+    ("kgx", &["--"]),
+    ("tilix", &["-e"]),
+    ("terminator", &["-x"]),
+    ("kitty", &[]),
+    ("alacritty", &["-e"]),
+    ("wezterm", &["start", "--"]),
+    ("foot", &[]),
+    ("xterm", &["-e"]),
+];
+
+/// Script à exécuter dans un terminal visible : un script `sh` (macOS, Linux ; fichier
+/// `.command` exécutable sous macOS) ou une commande PowerShell (Windows).
+pub enum Script {
+    Unix(std::path::PathBuf),
+    PowerShell(String),
+}
+
+/// Terminal qui exécute `script`.
+pub fn script_plan(os: Os, script: &Script, has: &dyn Fn(&str) -> bool) -> Option<Launch> {
+    match (os, script) {
+        (Os::Windows, Script::PowerShell(command)) => {
+            let shell = if has("pwsh.exe") {
+                "pwsh.exe"
+            } else {
+                "powershell.exe"
+            };
+            Some(launch(shell, &["-NoExit", "-Command", command]))
+        }
+        (Os::Mac, Script::Unix(file)) => {
+            Some(launch("open", &["-a", "Terminal", &file.to_string_lossy()]))
+        }
+        (Os::Linux, Script::Unix(file)) => {
+            LINUX_EXEC
+                .iter()
+                .find(|(name, _)| has(name))
+                .map(|(name, exec)| {
+                    let mut args: Vec<&str> = exec.to_vec();
+                    let file = file.to_string_lossy();
+                    args.extend(["sh", &file]);
+                    launch(name, &args)
+                })
+        }
+        _ => None,
+    }
+}
+
+/// Ouvre un terminal dans `path` qui exécute `script`.
+pub fn run_script(path: &str, script: &Script) -> Result<(), Error> {
+    let launch = script_plan(CURRENT, script, &in_path).ok_or_else(|| err!(TerminalNotFound))?;
+    spawn(&launch, path)
+}
+
+/// Système courant (scripts à écrire pour lui).
+pub fn current_os() -> Os {
+    CURRENT
 }
 
 /// Lance `launch` en administrateur : `ShellExecuteExW` avec le verbe `runas` (invite UAC),

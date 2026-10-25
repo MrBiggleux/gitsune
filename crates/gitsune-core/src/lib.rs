@@ -6,6 +6,7 @@
 // En premier : les macros `bail!` et `err!` servent à tous les modules.
 #[macro_use]
 pub mod error;
+pub mod agent_sessions;
 pub mod ai;
 pub mod assist;
 pub mod attributes;

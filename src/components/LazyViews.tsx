@@ -18,6 +18,7 @@ export const IssuesView = lazy(() => loaders.issues().then((m) => ({ default: m.
 export const RepoStatsView = lazy(() =>
   loaders.stats().then((m) => ({ default: m.RepoStatsView })),
 );
+export const AgentsView = lazy(() => loaders.agents().then((m) => ({ default: m.AgentsView })));
 export const SettingsDialog = lazy(() =>
   loaders.settings().then((m) => ({ default: m.SettingsDialog })),
 );

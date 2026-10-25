@@ -32,7 +32,7 @@ import { HooksBanner } from './HooksBanner';
 import { SourcesBanner } from './SourcesBanner';
 import { UpstreamGoneBanner } from './UpstreamGoneBanner';
 // Vues lourdes ou rares : chargées à la demande.
-import { ConflictView, IssuesView, PullRequests, RepoStatsView } from '../LazyViews';
+import { AgentsView, ConflictView, IssuesView, PullRequests, RepoStatsView } from '../LazyViews';
 import { useIssues } from '../../store/issues';
 import { useIssueTitles } from '../../store/issueTitles';
 import { Sidebar } from './Sidebar';
@@ -264,6 +264,8 @@ export function RepoView({ path }: { path: string }) {
       <IssuesView path={path} />
     ) : view.kind === 'stats' ? (
       <RepoStatsView path={path} />
+    ) : view.kind === 'agents' ? (
+      <AgentsView path={path} />
     ) : null;
   const center = lazyView ? (
     <Suspense fallback={null}>{lazyView}</Suspense>

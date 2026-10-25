@@ -10,6 +10,7 @@ export const loaders = {
   pullRequests: () => import('../components/repo/PullRequests'),
   issues: () => import('../components/repo/Issues'),
   stats: () => import('../components/repo/RepoStatsView'),
+  agents: () => import('../components/repo/AgentsView'),
   accounts: () => import('../components/dialogs/AccountsDialog'),
   settings: () => import('../components/dialogs/SettingsDialog'),
   clone: () => import('../components/dialogs/CloneDialog'),

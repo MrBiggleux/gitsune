@@ -385,7 +385,7 @@ export const sr: HelpContent = {
       summary:
         'Poruke commit-a, pregled, objašnjenja, konflikti i hookovi uz Claude, ChatGPT, Gemini, Copilot ili lokalni model.',
       keywords:
-        'ai mcp server claude anthropic openai chatgpt gpt gemini google copilot lokalni local lm studio ollama jan llama.cpp oflajn api ključ model poruka commit pregled objasni konflikt hook skill pravopis prekidač',
+        'ai mcp server agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot lokalni local lm studio ollama jan llama.cpp oflajn api ključ model poruka commit pregled objasni konflikt hook skill pravopis prekidač',
       blocks: [
         {
           type: 'p',
@@ -404,6 +404,14 @@ export const sr: HelpContent = {
         {
           type: 'p',
           text: 'Podešavanja › AI › **Gitsune MCP server** (podrazumevano isključen): Claude Code, GitHub Copilot, VS Code ili Cursor tada mogu da pregledaju repozitorijume poznate Gitsune-u — nedavne i radne prostore, pod imenima i oznakama koje ste im dali — uz njihovo stanje, grane i poslednje commitove. Samo za čitanje, i samo te repozitorijume. Komanda ili fajl za kopiranje za svakog asistenta prikazani su ispod prekidača; isključivanje AI funkcija gasi i server.',
+        },
+        { type: 'h', text: 'Cloud agenti (dugme Agenti na traci alatki)' },
+        {
+          type: 'list',
+          items: [
+            '**GitHub Copilot**: zadaci povereni cloud agentu za ovaj repozitorijum (stanje, grana, pull request, sesije sa promptom, modelom i potrošnjom), osvežavaju se na 30 s dok zadatak traje. **Novi zadatak** mu poverava posao: prompt, osnovna grana, model, prilagođeni agent (`.github/agents`), pull request na kraju. GitHub API u pregledu: možda je potreban token sa preciznim dozvolama i dozvolom „Agent tasks”.',
+            '**Claude Code**: cloud sesije pronađene u nedavnim commitovima (red `Claude-Session:`), sa granom, PR-om i linkom ka claude.ai — nijedan API ih ne navodi, stanje pratite na claude.ai. **Novi zadatak** › Claude Code otvara terminal na repozitorijumu i pokreće `claude --cloud`: sesija polazi od trenutne grane kakva je na GitHub-u (prvo je pogurajte).',
+          ],
         },
         { type: 'h', text: 'Šta AI može' },
         {

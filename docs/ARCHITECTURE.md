@@ -49,6 +49,13 @@
   sur les seuls dépôts connus (registre et espaces de travail, parcourus au plus toutes les
   30 s). Désactivé par défaut : `<config>/mcp.json`, écrit par l'interface (`store/mcp.ts` :
   réglage `mcpServer` et fonctions IA activées), lu au lancement ; refus sinon.
+- **Agents cloud** (vue « Agents », `AgentsView.tsx`, chargée à la demande) : tâches de l'agent
+  cloud de Copilot par l'API REST « agent tasks » de GitHub (`providers/github_agents.rs`,
+  préversion `2026-03-10` ; refus 401/403/404 traduits en `AgentTasksDenied`), relues toutes
+  les 30 s tant qu'une tâche avance ; sessions Claude Code retrouvées dans les commits récents
+  (`gitsune-core::agent_sessions`, ligne `Claude-Session:`, parcours borné à 3 000 commits) ;
+  démarrage d'une session Claude par `claude --cloud` dans un terminal (`claude_cli.rs`), la
+  tâche passée par un fichier temporaire, jamais interprétée par le shell.
 - **Thèmes** : variables CSS par palette (`data-palette`) et famille (`data-kind`) sur `<html>`.
   Thèmes à contraste élevé (`high-contrast-*`, texte à 7:1 au moins, vérifié par
   `lib/themes.test.ts`) : accent imposé, focus tracé partout, pris d'office quand le système

@@ -146,6 +146,11 @@ pub enum ErrorCode {
     AiModelMissing,
     /// Demande plus longue que la fenêtre de contexte du modèle local ; `subject` : le modèle.
     AiContextExceeded,
+    /// API des tâches de l'agent cloud de Copilot refusée (jeton, permission « Agent tasks »,
+    /// agent non activé) ; `subject` : l'hôte, `detail` : le message de GitHub.
+    AgentTasksDenied,
+    /// Claude Code (CLI `claude`) introuvable.
+    ClaudeMissing,
     /// GitHub Copilot CLI introuvable (non installée, ou hors du PATH).
     CopilotMissing,
     /// GitHub Copilot CLI sans connexion valide (`copilot login`).
@@ -364,6 +369,8 @@ impl fmt::Display for Error {
             ErrorCode::AiServerUnreachable => format!("serveur de modèles injoignable : {s}"),
             ErrorCode::AiModelMissing => format!("modèle introuvable sur le serveur local : {s}"),
             ErrorCode::AiContextExceeded => format!("demande trop longue pour le contexte de {s}"),
+            ErrorCode::AgentTasksDenied => format!("tâches de l'agent Copilot refusées par {s}"),
+            ErrorCode::ClaudeMissing => "Claude Code (CLI claude) introuvable".to_string(),
             ErrorCode::CopilotMissing => "GitHub Copilot CLI introuvable".to_string(),
             ErrorCode::CopilotLogin => "GitHub Copilot CLI n'est pas connecté".to_string(),
             ErrorCode::Locked => "dépôt verrouillé (fichier .lock)".into(),

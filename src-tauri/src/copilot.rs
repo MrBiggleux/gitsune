@@ -57,7 +57,7 @@ fn extra_dirs() -> Vec<PathBuf> {
 
 /// PATH donné à la CLI : celui de Gitsune, complété des dossiers usuels (la version npm
 /// de la CLI a besoin de `node`, souvent rangé à côté).
-fn search_path() -> Vec<PathBuf> {
+pub(crate) fn search_path() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
