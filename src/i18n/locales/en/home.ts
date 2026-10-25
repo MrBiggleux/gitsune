@@ -43,6 +43,10 @@ export const home: Messages['home'] = {
     more: 'More',
     top: 'Most active repositories',
   },
+  menu: {
+    closeTab: 'Close the tab',
+    showTab: 'Show the tab',
+  },
   recent: {
     title: 'Recent repositories',
     filter: 'Filter…',

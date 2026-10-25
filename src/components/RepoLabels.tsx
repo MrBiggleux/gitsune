@@ -53,29 +53,33 @@ export function LabelChips({ path, className = '' }: { path: string; className?:
 }
 
 /**
- * Entrées de menu pour les étiquettes d'un dépôt : une coche par étiquette portée, et
- * « Nouvelle étiquette… » (créée puis ajoutée au dépôt).
+ * Sous-menu « Étiquettes » d'un dépôt (onglet, accueil) : cocher ou décocher chaque
+ * étiquette, ou en créer une qui lui est aussitôt donnée.
  */
-export function labelMenuItems(path: string): MenuItem[] {
+export function labelSubmenu(path: string): MenuItem {
   const { labels, assignments, toggle } = useRepoLabels.getState();
   const own = assignments[path] ?? [];
-  return [
-    `#${t('labels.title')}`,
-    ...labels.map((l): MenuItem => ({
-      label: l.name,
-      icon: own.includes(l.id) ? (
-        <Check size={15} />
-      ) : (
-        <span className="menu-dot" style={{ background: `var(--tg-${l.color})` }} />
-      ),
-      onClick: () => toggle(path, l.id),
-    })),
-    {
-      label: t('labels.newLabel'),
-      icon: <Plus size={15} />,
-      onClick: () => useUi.getState().open({ kind: 'label', assignTo: path }),
-    },
-  ];
+  return {
+    label: t('labels.title'),
+    icon: <Tags size={15} />,
+    children: [
+      ...labels.map((l): MenuItem => ({
+        label: l.name,
+        icon: own.includes(l.id) ? (
+          <Check size={15} />
+        ) : (
+          <span className="menu-dot" style={{ background: `var(--tg-${l.color})` }} />
+        ),
+        onClick: () => toggle(path, l.id),
+      })),
+      labels.length > 0 && '-',
+      {
+        label: t('labels.newLabel'),
+        icon: <Plus size={15} />,
+        onClick: () => useUi.getState().open({ kind: 'label', assignTo: path }),
+      },
+    ],
+  };
 }
 
 /**

@@ -60,7 +60,7 @@ export const en: HelpContent = {
             '**Quick open** a known repository: {key:quickOpen}; next tab: {key:next}; n-th tab: {key:goto}; close: {key:close}.',
             '**Right-click** a tab: rename it, put it in a **group** (name, color, collapse), give it a **label** (Personal, Work…).',
             'Reorder: drag and drop, or {key:moveTab}.',
-            'Tab badges show commits to pull or push, changed files and conflicts, even in the background. **Right-click a tab**: fetch, pull and push its repository (even when it is not shown), open it on GitHub, its folder or a terminal. The branch name can be hidden to lighten the bar (right-click the tab bar, or Settings › Appearance): it stays in the tooltip.',
+            'Tab badges show commits to pull or push, changed files and conflicts, even in the background. **Right-click a tab**: fetch, pull and push its repository (even when it is not shown), open it on GitHub, its folder or a terminal, group and labels (submenus). The same menu, without the commands that need an open repository, comes up when right-clicking a repository on the home page (recent, workspaces). The branch name can be hidden to lighten the bar (right-click the tab bar, or Settings › Appearance): it stays in the tooltip.',
           ],
         },
         {

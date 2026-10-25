@@ -1,12 +1,10 @@
 import { AnimatePresence, motion, type MotionStyle } from 'motion/react';
 import {
   ArrowDown,
-  ArrowDownToLine,
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
   ArrowUp,
-  ArrowUpFromLine,
   Check,
   ChevronDown,
   CircleHelp,
@@ -14,13 +12,11 @@ import {
   FolderOpen,
   FolderPlus,
   GitBranch,
-  Group,
   House,
   Plus,
   RefreshCw,
   Search,
   Settings,
-  SquareTerminal,
   Ungroup,
   UserRound,
   X,
@@ -28,10 +24,8 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
-import { create } from 'zustand';
 import { git } from '../lib/actions';
-import { backend } from '../lib/backend';
-import { openRepoFolder, openTerminal } from '../lib/open';
+import { openRepoFolder } from '../lib/open';
 import { isWheelNotch, wheelToHorizontal } from '../lib/wheel';
 import { repoName } from '../store/recent';
 import { t, useT } from '../i18n';
@@ -41,13 +35,13 @@ import { useRepos } from '../store/repos';
 import { relativeTime } from '../lib/format';
 import { TAB_GROUP_COLORS, dropGroup, type TabGroup, type TabGroupColor } from '../store/tabGroups';
 import { useTabName, useTabs, type RepoTab } from '../store/tabs';
-import { useRepoSettings } from '../store/repoSettings';
 import { useSettings } from '../store/settings';
 import { useUi } from '../store/ui';
 import { openMenu, type MenuItem } from './Menu';
 import { NotificationCenter } from './NotificationCenter';
-import { labelMenuItems } from './RepoLabels';
-import { openOnHostItems } from './repo/openOnHost';
+import { labelSubmenu } from './RepoLabels';
+import { gitMenuItems, openRepoInfo, placeMenuItems, tabGroupMenuItems } from './repoMenu';
+import { closeGroupEditor, openGroupEditor, useGroupEditor } from '../store/groupEditor';
 import { formatShortcut, shortcutText } from '../lib/shortcuts';
 import { useHelp } from '../store/help';
 
@@ -716,17 +710,6 @@ const fetchAllItem = (): MenuItem => ({
 });
 
 /**
- * Action Git lancée depuis le menu d'un onglet : paramètres du dépôt lus d'abord (stratégie
- * de pull, branches protégées), même pour un onglet jamais affiché.
- */
-const withSettings = (path: string, action: () => Promise<void>) =>
-  void useRepoSettings
-    .getState()
-    .load(path)
-    .catch(() => null)
-    .then(action);
-
-/**
  * Menu d'un onglet, du plus propre au dépôt au plus général : actions Git (fetch, pull,
  * push), ouvrir ailleurs, l'onglet lui-même (nom, place, groupe), étiquettes, puis ce qui
  * touche plusieurs onglets et la fermeture, en bas comme dans un navigateur.
@@ -734,66 +717,12 @@ const withSettings = (path: string, action: () => Promise<void>) =>
 function tabMenu(tab: RepoTab): MenuItem[] {
   const s = useTabs.getState();
   const path = tab.path;
-  // Infos de l'onglet : celles du dépôt chargé, sinon celles suivies en arrière-plan.
-  const info = useRepos.getState().repos[path]?.info ?? useTabStatus.getState().infos[path];
-  const head = info?.head;
-  const hasRemote = !!info?.remotes.length;
-  const others = s.groups.filter((g) => g.id !== tab.groupId);
-  const groupItems: MenuItem[] = [
-    !tab.groupId && {
-      label: t('app.tabs.newGroup'),
-      icon: <Group size={15} />,
-      onClick: () => openGroupEditor(s.createGroup([tab.id])),
-    },
-    ...others.map((g) => ({
-      label: t('app.tabs.addToGroup', { name: g.name || colorName(g.color) }),
-      icon: <span className="menu-dot" style={{ background: `var(--tg-${g.color})` }} />,
-      onClick: () => {
-        const last = s.tabs.findLast((t) => t.groupId === g.id);
-        const after = last ? s.tabs[s.tabs.indexOf(last) + 1] : undefined;
-        s.move(tab.id, after?.id ?? null, g.id);
-      },
-    })),
-    !!tab.groupId && {
-      label: t('app.tabs.removeFromGroup'),
-      icon: <Ungroup size={15} />,
-      onClick: () => s.move(tab.id, null, null),
-    },
-  ].filter(Boolean);
+  const head = openRepoInfo(path)?.head;
   return [
     `#${s.aliases[path] ?? repoName(path)}${head?.branch ? ` · ${head.branch}` : ''}`,
-    {
-      label: t('repo.toolbar.fetch'),
-      icon: <RefreshCw size={15} />,
-      disabled: !hasRemote,
-      onClick: () => void git.fetch(path),
-    },
-    {
-      label: t('repo.toolbar.pull'),
-      icon: <ArrowDownToLine size={15} />,
-      shortcut: head?.behind ? `↓${head.behind}` : undefined,
-      disabled: !head?.upstream,
-      onClick: () => withSettings(path, () => git.pull(path)),
-    },
-    {
-      label: t('repo.toolbar.push'),
-      icon: <ArrowUpFromLine size={15} />,
-      shortcut: head?.ahead ? `↑${head.ahead}` : undefined,
-      disabled: !hasRemote || !head?.branch,
-      onClick: () => withSettings(path, () => git.push(path)),
-    },
+    ...gitMenuItems(path),
     '-',
-    ...openOnHostItems(info, t),
-    {
-      label: t('repo.toolbar.openFolder'),
-      icon: <FolderOpen size={15} />,
-      onClick: () => void backend.openPath(path),
-    },
-    {
-      label: t('repo.toolbar.terminal'),
-      icon: <SquareTerminal size={15} />,
-      onClick: () => void openTerminal(path),
-    },
+    ...placeMenuItems(path),
     '-',
     {
       label: t('app.tabs.rename'),
@@ -828,12 +757,8 @@ function tabMenu(tab: RepoTab): MenuItem[] {
         },
       ],
     },
-    // Un seul choix (nouveau groupe) : à plat ; sinon, sous-menu « Groupe ».
-    ...(groupItems.length > 1
-      ? [{ label: t('app.tabs.group'), icon: <Group size={15} />, children: groupItems }]
-      : groupItems),
-    '-',
-    ...labelMenuItems(path),
+    ...tabGroupMenuItems(tab),
+    labelSubmenu(path),
     '-',
     s.tabs.length > 1 && fetchAllItem(),
     s.tabs.length > 1 && { label: t('app.tabs.closeOthers'), onClick: () => s.closeOthers(tab.id) },
@@ -845,31 +770,6 @@ function tabMenu(tab: RepoTab): MenuItem[] {
     },
   ];
 }
-
-/** Groupe dont l'éditeur est ouvert, et l'élément sous lequel l'afficher. */
-const useGroupEditor = create<{ groupId: string | null; anchor: DOMRect | null }>()(() => ({
-  groupId: null,
-  anchor: null,
-}));
-
-/**
- * Ouvre l'éditeur d'un groupe (nom, couleur, actions), comme la bulle de Chromium. Sans
- * élément d'ancrage (groupe tout juste créé), on attend que son étiquette soit affichée.
- */
-export function openGroupEditor(groupId: string, anchor?: Element) {
-  if (anchor) {
-    useGroupEditor.setState({ groupId, anchor: anchor.getBoundingClientRect() });
-    return;
-  }
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      const chip = document.querySelector(`[data-group-chip="${CSS.escape(groupId)}"]`);
-      if (chip) useGroupEditor.setState({ groupId, anchor: chip.getBoundingClientRect() });
-    }),
-  );
-}
-
-const closeGroupEditor = () => useGroupEditor.setState({ groupId: null, anchor: null });
 
 /** Bulle d'édition d'un groupe d'onglets : nom, couleur, repli, dissociation, fermeture. */
 function GroupEditor() {
