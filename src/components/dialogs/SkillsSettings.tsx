@@ -66,7 +66,7 @@ export function SkillsSettings() {
         const ok = await attempt(t('ai.skills.deleteFailed'), () =>
           backend.deletePersonalSkill(skill.target, skill.name).then(() => true),
         );
-        if (ok === undefined) return;
+        if (!ok) return;
         notify.info(t('ai.skills.deleted'), skill.name);
         await load();
       },
@@ -244,7 +244,7 @@ function SkillEditor({
       backend.writePersonalSkill(target, slug, draft).then(() => true),
     );
     setSaving(false);
-    if (ok === undefined) return;
+    if (!ok) return;
     notify.success(t('ai.skills.saved'), slug);
     setSaved(draft);
     setIsNew(false);

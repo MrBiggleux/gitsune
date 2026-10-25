@@ -248,10 +248,12 @@ export function TagDialog({ dialog, open, onClose }: DialogProps<'tag'>) {
       onSubmit={async () => {
         onClose();
         const ok = await attempt(t('dialogs.tag.failed'), () =>
-          backend.createTag(dialog.path, name, dialog.target, message.trim() || null),
+          backend
+            .createTag(dialog.path, name, dialog.target, message.trim() || null)
+            .then(() => true),
         );
         await useRepos.getState().refresh(dialog.path);
-        if (ok !== undefined && push) await git.pushTags(dialog.path);
+        if (ok && push) await git.pushTags(dialog.path);
       }}
     >
       <p className="dialog-lead">

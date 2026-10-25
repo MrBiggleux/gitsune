@@ -63,10 +63,12 @@ export async function linkProvidedHooks(path: string) {
 /** Opérations sur les hooks : notification, puis relecture de l'état. */
 export const hooksActions = {
   async link(path: string, folder: string) {
-    const ok = await attempt(t('hooks.failed'), () => backend.linkHooks(path, folder));
+    const ok = await attempt(t('hooks.failed'), () =>
+      backend.linkHooks(path, folder).then(() => true),
+    );
     await reload(path);
-    if (ok !== undefined) notify.success(t('hooks.linked'), folder);
-    return ok !== undefined;
+    if (ok) notify.success(t('hooks.linked'), folder);
+    return !!ok;
   },
 
   /** Copie dans .git/hooks ; des hooks différents déjà présents demandent confirmation. */
@@ -104,8 +106,10 @@ export const hooksActions = {
       confirm: t('hooks.unset'),
       danger: true,
       onConfirm: async () => {
-        const ok = await attempt(t('hooks.failed'), () => backend.unsetHooksPath(path));
-        if (ok !== undefined) notify.info(t('hooks.unlinked'));
+        const ok = await attempt(t('hooks.failed'), () =>
+          backend.unsetHooksPath(path).then(() => true),
+        );
+        if (ok) notify.info(t('hooks.unlinked'));
         await reload(path);
       },
     });
@@ -128,8 +132,10 @@ export const hooksActions = {
       confirm: t('common.delete'),
       danger: true,
       onConfirm: async () => {
-        const ok = await attempt(t('hooks.failed'), () => backend.removeHook(path, name));
-        if (ok !== undefined) notify.info(t('hooks.removed'), name);
+        const ok = await attempt(t('hooks.failed'), () =>
+          backend.removeHook(path, name).then(() => true),
+        );
+        if (ok) notify.info(t('hooks.removed'), name);
         await reload(path);
       },
     });

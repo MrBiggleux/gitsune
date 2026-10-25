@@ -52,17 +52,19 @@ export const useIdentity = create<IdentityState>()((set, get) => {
       if (identity) set((s) => ({ repos: { ...s.repos, [path]: identity } }));
     },
     async saveGlobal(identity) {
-      const ok = await attempt(t('identity.saveFailed'), () => backend.setGlobalIdentity(identity));
-      if (ok === undefined) return false;
+      const ok = await attempt(t('identity.saveFailed'), () =>
+        backend.setGlobalIdentity(identity).then(() => true),
+      );
+      if (!ok) return false;
       notify.success(t('identity.saved'));
       await reloadAll();
       return true;
     },
     async saveRepo(path, identity) {
       const ok = await attempt(t('identity.saveFailed'), () =>
-        backend.setRepoIdentity(path, identity),
+        backend.setRepoIdentity(path, identity).then(() => true),
       );
-      if (ok === undefined) return false;
+      if (!ok) return false;
       notify.success(t(identity ? 'identity.saved' : 'identity.overrideRemoved'));
       await get().load(path);
       return true;

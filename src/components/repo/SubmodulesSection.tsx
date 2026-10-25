@@ -157,8 +157,10 @@ function SubmoduleItem({ path, sub }: { path: string; sub: SubmoduleInfo }) {
         label: t('submodules.menu.sync'),
         icon: <Unplug size={15} />,
         onClick: async () => {
-          const ok = await attempt(t('submodules.syncFailed'), () => backend.submoduleSync(path));
-          if (ok !== undefined) notify.success(t('submodules.synced'));
+          const ok = await attempt(t('submodules.syncFailed'), () =>
+            backend.submoduleSync(path).then(() => true),
+          );
+          if (ok) notify.success(t('submodules.synced'));
         },
       },
       '-',
@@ -188,9 +190,9 @@ function SubmoduleItem({ path, sub }: { path: string; sub: SubmoduleInfo }) {
             danger: true,
             onConfirm: async () => {
               const ok = await attempt(t('submodules.removeFailed'), () =>
-                backend.submoduleRemove(path, sub.name),
+                backend.submoduleRemove(path, sub.name).then(() => true),
               );
-              if (ok === undefined) return;
+              if (!ok) return;
               notify.success(t('submodules.removed', { name: sub.path }));
               await useSubmodules.getState().load(path);
               void useRepos.getState().refresh(path);

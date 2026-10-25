@@ -309,7 +309,7 @@ export function AiAssistantsSettings({
       backend.writeRepoFile(path, rel, doc.draft).then(() => true),
     );
     setBusy(false);
-    if (ok === undefined) return;
+    if (!ok) return;
     setDocs((d) => ({ ...d, [rel]: { saved: doc.draft, draft: doc.draft } }));
     if (rel === 'CLAUDE.md') setClaudeText(doc.draft);
     notify.success(t('ai.editor.saved', { path: rel }), undefined, { path });
@@ -335,7 +335,7 @@ export function AiAssistantsSettings({
         const ok = await attempt(t('ai.editor.deleteFailed', { path: rel }), () =>
           backend.deleteRepoFile(path, rel).then(() => true),
         );
-        if (ok === undefined) return;
+        if (!ok) return;
         setDocs(({ [rel]: _dropped, ...rest }) => rest);
         setSelected(null);
         notify.success(t('ai.editor.deleted', { path: rel }), undefined, { path });
@@ -470,7 +470,7 @@ export function AiAssistantsSettings({
           await backend.writeRepoFile(path, 'CLAUDE.md', claudeImporting());
           return true;
         });
-        if (ok === undefined) return;
+        if (!ok) return;
         setDocs(({ 'CLAUDE.md': _c, 'AGENTS.md': _a, ...rest }) => rest);
         setClaudeText(claudeImporting());
         notify.success(t('ai.single.done'), undefined, { path });

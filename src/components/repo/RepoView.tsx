@@ -216,9 +216,9 @@ export function RepoView({ path }: { path: string }) {
                 className="btn primary"
                 onClick={async () => {
                   const ok = await attempt(t('repo.view.trustFailed'), () =>
-                    backend.trustRepository(path),
+                    backend.trustRepository(path).then(() => true),
                   );
-                  if (ok !== undefined) await useRepos.getState().load(path);
+                  if (ok) await useRepos.getState().load(path);
                 }}
               >
                 <ShieldCheck size={15} /> {t('repo.view.trust')}
