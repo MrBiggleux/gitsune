@@ -1471,9 +1471,9 @@ fn hook_desactive_dans_gitsune() {
     assert!(hooks::commit_with_hooks(r.p(), "refusé", false, true, &runtime).is_err());
 }
 
-#[cfg(unix)]
 /// Un `pre-commit` qui réécrit des fichiers indexés (tri des using, d'un .csproj…) : le
 /// commit reprend l'index tel que le hook l'a laissé, comme `git commit`.
+#[cfg(unix)]
 #[test]
 fn pre_commit_qui_modifie_l_index() {
     use crate::lfs::GitRuntime;
@@ -1506,6 +1506,7 @@ fn pre_commit_qui_modifie_l_index() {
     assert_eq!(std::str::from_utf8(blob.content()).unwrap(), "a\nb\n");
 }
 
+#[cfg(unix)]
 #[test]
 fn tous_les_hooks_client() {
     use crate::lfs::GitRuntime;
