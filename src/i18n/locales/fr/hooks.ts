@@ -81,6 +81,75 @@ export const hooks = {
     'Aucun hook dans ce dossier : créez-en un (« Nouveau hook ») ou ajoutez-y des scripts nommés pre-commit, commit-msg…',
   globalCliNote:
     'Ces hooks ne s’appliquent qu’aux opérations faites dans Gitsune : git en ligne de commande ne les connaît pas.',
+  templates: {
+    open: 'Modèles',
+    title: 'Modèles de hooks',
+    descNew: 'Choisissez un modèle : il fixe le hook et son script, à adapter ensuite.',
+    descExisting: 'Modèles pour {hook}, ajoutés à la fin du script (chacun dans son bloc).',
+    none: 'Aucun modèle pour {hook}.',
+    close: 'Fermer les modèles',
+    use: 'Utiliser',
+    add: 'Ajouter',
+    added: 'Modèle « {name} » ajouté : relisez-le, puis enregistrez.',
+    exists: 'Le hook {hook} existe déjà : ouvrez-le pour y ajouter ce modèle.',
+    config: 'Réglable :',
+    categories: {
+      dotnet: '.NET',
+      messages: 'Messages de commit',
+      quality: 'Qualité et sécurité',
+      push: 'Push et équipe',
+    },
+    items: {
+      sortUsings: {
+        name: 'Trier les using C#',
+        desc: 'Trie les directives using des fichiers .cs indexés (global, System, autres, static, alias) et retire les doublons : moins de conflits, et plus faciles à résoudre.',
+      },
+      sortCsproj: {
+        name: 'Trier les éléments des projets .NET',
+        desc: 'Trie les PackageReference, ProjectReference, Compile… des ItemGroup (.csproj, .props, .targets) par type puis par nom, doublons retirés ; un groupe aux éléments sur plusieurs lignes est laissé tel quel.',
+      },
+      dotnetFormat: {
+        name: 'Vérifier la mise en forme (dotnet format)',
+        desc: 'Refuse le commit si des fichiers C# indexés ne respectent pas le .editorconfig. Sans le SDK .NET, ne fait rien.',
+      },
+      ticketReference: {
+        name: 'Référence de ticket en tête du message',
+        desc: 'Le message doit commencer par une référence de ticket : ABC-123 (Jira), AB#123 (Azure Boards) ou #123 par défaut. Fusions, reverts et fixup! acceptés.',
+      },
+      ticketFromBranch: {
+        name: 'Ticket tiré du nom de la branche',
+        desc: 'Ajoute en tête du message la référence trouvée dans le nom de la branche (feature/ABC-123-… → « ABC-123 »), si elle n’y est pas déjà.',
+      },
+      conventionalCommits: {
+        name: 'Conventional Commits',
+        desc: 'Le résumé suit « type(portée): description » (feat, fix, docs, refactor…).',
+      },
+      diffCheck: {
+        name: 'Espaces et marqueurs de conflit',
+        desc: 'Refuse les espaces en fin de ligne et les marqueurs de conflit oubliés (git diff --check).',
+      },
+      largeFiles: {
+        name: 'Fichiers trop gros',
+        desc: 'Refuse les fichiers indexés de plus de 5 Mo, à suivre plutôt avec Git LFS.',
+      },
+      secrets: {
+        name: 'Secrets dans le code',
+        desc: 'Refuse les clés privées et jetons évidents (AWS, GitHub, Slack, Anthropic, OpenAI, Google) dans les lignes ajoutées.',
+      },
+      protectBranches: {
+        name: 'Pas de push direct sur main',
+        desc: 'Refuse de pousser sur main ou master : passez par une pull request.',
+      },
+      runTests: {
+        name: 'Tests avant le push',
+        desc: 'Lance les tests (npm test, dotnet test, cargo test, ou la commande réglée) et annule le push s’ils échouent.',
+      },
+      dependenciesChanged: {
+        name: 'Dépendances modifiées par un pull',
+        desc: 'Après une fusion ou un pull, signale les fichiers de dépendances modifiés (npm, NuGet, Cargo…) à restaurer.',
+      },
+    },
+  },
   editor: {
     add: 'Nouveau hook',
     edit: 'Modifier {name}',

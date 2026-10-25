@@ -1,10 +1,12 @@
 import { AnimatePresence } from 'motion/react';
-import { ArrowLeft, Lock, Save, Sparkles } from 'lucide-react';
+import { ArrowLeft, LibraryBig, Lock, Save, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useT, type MessageKey, type Translate } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { hookCompletions, type HookCompletionTexts } from '../../lib/hookCompletions';
 import { hookTemplate, KNOWN_HOOKS, RUN_BY_GITSUNE, scriptLanguage } from '../../lib/hooks';
+import { addTemplate, type HookTemplate } from '../../lib/hookTemplates';
+import { HookTemplatesPanel } from './HookTemplatesPanel';
 import { shortcutText } from '../../lib/shortcuts';
 import type { GlobalHooksInfo } from '../../lib/types';
 import { attempt, notify } from '../../store/toasts';
@@ -84,6 +86,8 @@ export function HookEditor({
   const [aiOpen, setAiOpen] = useState(false);
   const [aiRunning, setAiRunning] = useState(false);
   const aiEnabled = useAiEnabled();
+  // Bibliothèque de modèles : ouverte d'office pour un nouveau hook.
+  const [templatesOpen, setTemplatesOpen] = useState(!hook);
 
   useEffect(() => {
     if (!hook) return;
@@ -149,6 +153,22 @@ export function HookEditor({
     onSaved(info);
   };
 
+  /**
+   * Modèle choisi : nouveau hook encore vierge, il en prend le nom et le script ; sinon le
+   * modèle est ajouté au script (voir `addTemplate`).
+   */
+  const pickTemplate = (template: HookTemplate) => {
+    const title = t(`hooks.templates.items.${template.id}.name`);
+    if (isNew && !dirty) {
+      if (template.hook !== name) rename(template.hook);
+      setText(template.script);
+    } else {
+      setText(addTemplate(text, template, title));
+    }
+    setTemplatesOpen(false);
+    notify.flash(t('hooks.templates.added', { name: title }));
+  };
+
   /** Quitte l'éditeur (après confirmation s'il reste des modifications), puis `then`. */
   const leave = (then: () => void = onClose) => {
     if (!dirty || readOnly) return then();
@@ -184,6 +204,16 @@ export function HookEditor({
           />
         )}
         <span className="grow" />
+        {!readOnly && !templatesOpen && (
+          <button
+            type="button"
+            className="btn small ghost"
+            disabled={original === null || aiRunning}
+            onClick={() => setTemplatesOpen(true)}
+          >
+            <LibraryBig size={14} /> {t('hooks.templates.open')}
+          </button>
+        )}
         {aiEnabled && !readOnly && !aiOpen && (
           <button
             type="button"
@@ -213,6 +243,16 @@ export function HookEditor({
       <p className="faint hook-editor-params">{paramsOf(name, t)}</p>
       {readOnly && <p className="faint">{t('hooks.editor.readOnly')}</p>}
       <AnimatePresence initial={false}>
+        {templatesOpen && !readOnly && (
+          <HookTemplatesPanel
+            key="templates"
+            hook={name}
+            isNew={isNew && !dirty}
+            existing={existing}
+            onPick={pickTemplate}
+            onClose={() => setTemplatesOpen(false)}
+          />
+        )}
         {aiEnabled && aiOpen && !readOnly && (
           <AiWritePanel
             key="ai"

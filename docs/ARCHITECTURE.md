@@ -314,6 +314,13 @@ sources : un dépôt Git ou un dossier (chemins Windows et UNC compris) qui four
   la version précédente (Git) ou rééchange les dossiers. Les hooks récupérés sont rendus
   exécutables (Unix).
 - **Hooks globaux** : `GlobalHooks.source` ; le dossier global pointe vers `<copie>/hooks`.
+- **Modèles de hooks** (`src/lib/hookTemplates/*.sh`, liste dans `src/lib/hookTemplates.ts`) :
+  scripts `sh` + awk autonomes (mawk, awk BSD de macOS, gawk de Git for Windows), réglés par
+  `git config gitsune.*`. Les tris réécrivent l'index (`git show :f | awk`, `hash-object -w`,
+  `update-index --cacheinfo`) puis la copie de travail seulement si elle n'a pas d'autre
+  modification ; le moteur relit l'index après `pre-commit`. Ajouté à un hook existant, un
+  modèle va dans une section `( … ) || exit 1` avant le `exit 0` final. Testés pour de vrai
+  par `crates/gitsune-core/tests/hook_templates.rs` (Unix).
 - **Skills** : déployées dans `~/.claude/skills/<dossier>` et `~/.copilot/skills/<dossier>`
   (assistants choisis par source, skills exclues une à une) par lien symbolique (Unix), jonction
   `mklink /J` (Windows : ni droits d'administrateur ni mode développeur) ou, à défaut, copie.

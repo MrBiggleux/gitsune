@@ -1469,6 +1469,40 @@ fn hook_desactive_dans_gitsune() {
 }
 
 #[cfg(unix)]
+/// Un `pre-commit` qui réécrit des fichiers indexés (tri des using, d'un .csproj…) : le
+/// commit reprend l'index tel que le hook l'a laissé, comme `git commit`.
+#[test]
+fn pre_commit_qui_modifie_l_index() {
+    use crate::lfs::GitRuntime;
+    use std::os::unix::fs::PermissionsExt;
+    let r = Repo::new();
+    r.commit("a.txt", "z\n", "premier");
+    std::fs::write(r.path.join("a.txt"), "b\na\n").unwrap();
+    let repo = git2::Repository::open(&r.path).unwrap();
+    let mut index = repo.index().unwrap();
+    index.add_path(Path::new("a.txt")).unwrap();
+    index.write().unwrap();
+    let hook = r.path.join(".git").join("hooks").join("pre-commit");
+    std::fs::write(
+        &hook,
+        "#!/bin/sh\nsort a.txt > a.tmp && mv a.tmp a.txt && git add a.txt\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    hooks::commit_with_hooks(r.p(), "trié", false, true, &GitRuntime::new(None)).unwrap();
+    let head = repo.head().unwrap().peel_to_commit().unwrap();
+    let blob = head
+        .tree()
+        .unwrap()
+        .get_path(Path::new("a.txt"))
+        .unwrap()
+        .to_object(&repo)
+        .unwrap()
+        .peel_to_blob()
+        .unwrap();
+    assert_eq!(std::str::from_utf8(blob.content()).unwrap(), "a\nb\n");
+}
+
 #[test]
 fn tous_les_hooks_client() {
     use crate::lfs::GitRuntime;
