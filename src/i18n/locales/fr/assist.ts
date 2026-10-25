@@ -5,7 +5,7 @@ export const assist = {
   provider: 'Fournisseur',
   enabled: 'Fonctions IA',
   enabledDesc:
-    'Aides IA, éditeurs de skills et des fichiers d’assistants. Désactivées, rien de ce qui touche à l’IA n’apparaît dans Gitsune et rien n’est envoyé.',
+    'Aides IA, éditeurs de skills et des fichiers d’assistants. Désactivées, rien de ce qui touche à l’IA n’apparaît dans Gitsune et rien n’est envoyé (réglage par défaut).',
   providerDesc: 'Le fournisseur reçoit seulement ce que vous lui demandez de traiter.',
   providers: {
     anthropic: 'Claude (Anthropic)',

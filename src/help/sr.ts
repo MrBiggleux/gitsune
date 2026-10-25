@@ -389,7 +389,7 @@ export const sr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Gitsune može da se osloni na model po vašem izboru za pisanje i pregled. Ništa se ne šalje dok dobavljač nije podešen, niti bez vašeg zahteva, i samo ono što je potrebno za zahtev. Ništa se nikada ne commit-uje niti čuva umesto vas: uvek pregledajte predlog. Prekidač **AI funkcije** (Podešavanja › AI) sakriva sve što je u vezi sa AI-jem, za one koji žele bez toga.',
+          text: 'Gitsune može da se osloni na model po vašem izboru za pisanje i pregled. Ništa se ne šalje dok dobavljač nije podešen, niti bez vašeg zahteva, i samo ono što je potrebno za zahtev. Ništa se nikada ne commit-uje niti čuva umesto vas: uvek pregledajte predlog. Ove funkcije su podrazumevano isključene: prekidač **AI funkcije** (Podešavanja › AI) ih prikazuje; kad je isključen, sakriva sve što je u vezi sa AI-jem.',
         },
         { type: 'h', text: 'Dobavljači (Podešavanja › AI)' },
         {

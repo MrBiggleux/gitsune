@@ -7,7 +7,7 @@ export const assist: Messages['assist'] = {
   provider: 'Provider',
   enabled: 'AI features',
   enabledDesc:
-    'AI helpers, skills and assistant files editors. When off, nothing AI-related appears in Gitsune and nothing is sent.',
+    'AI helpers, skills and assistant files editors. When off, nothing AI-related appears in Gitsune and nothing is sent (the default).',
   providerDesc: 'The provider only receives what you ask it to process.',
   providers: {
     anthropic: 'Claude (Anthropic)',

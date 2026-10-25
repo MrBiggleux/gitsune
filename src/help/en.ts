@@ -388,7 +388,7 @@ export const en: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Gitsune can rely on the model of your choice to write and review. Nothing is sent until the provider is set up, nor unless you ask, and only what the request needs. Nothing is ever committed or saved for you: always review the proposal. The **AI features** switch (Settings › AI) hides everything AI-related, for those who would rather do without.',
+          text: 'Gitsune can rely on the model of your choice to write and review. Nothing is sent until the provider is set up, nor unless you ask, and only what the request needs. Nothing is ever committed or saved for you: always review the proposal. These features are off by default: the **AI features** switch (Settings › AI) shows them; when off, it hides everything AI-related.',
         },
         { type: 'h', text: 'Providers (Settings › AI)' },
         {

@@ -91,8 +91,8 @@ export interface SettingsState {
   /** Outil de fusion externe pour les conflits (`null` : aucun). */
   mergeTool: (MergeToolConfig & { id: string; name: string }) | null;
   /**
-   * Fonctions IA affichées (aides, éditeurs des fichiers d'assistants) ; désactivées, rien
-   * de ce qui touche à l'IA n'apparaît dans Gitsune.
+   * Fonctions IA affichées (aides, éditeurs des fichiers d'assistants), désactivées par défaut :
+   * tant qu'elles le sont, rien de ce qui touche à l'IA n'apparaît dans Gitsune.
    */
   aiEnabled: boolean;
   /** Fournisseur des aides IA. */
@@ -144,7 +144,7 @@ export const useSettings = create<SettingsState>()(
       graphIssues: true,
       lineCounts: false,
       mergeTool: null,
-      aiEnabled: true,
+      aiEnabled: false,
       aiProvider: 'anthropic',
       aiModels: { ...DEFAULT_MODELS },
       aiLocalUrl: DEFAULT_LOCAL_URL,

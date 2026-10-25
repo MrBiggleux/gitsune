@@ -391,7 +391,7 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Gitsune peut s’appuyer sur le modèle de votre choix pour rédiger et relire. Rien n’est envoyé tant que le fournisseur n’est pas configuré, ni sans votre demande, et seulement ce qui sert à la demande. Rien n’est jamais commité ni enregistré à votre place : relisez toujours la proposition. L’interrupteur **Fonctions IA** (Réglages › IA) masque tout ce qui touche à l’IA, pour qui préfère s’en passer.',
+          text: 'Gitsune peut s’appuyer sur le modèle de votre choix pour rédiger et relire. Rien n’est envoyé tant que le fournisseur n’est pas configuré, ni sans votre demande, et seulement ce qui sert à la demande. Rien n’est jamais commité ni enregistré à votre place : relisez toujours la proposition. Ces fonctions sont désactivées par défaut : l’interrupteur **Fonctions IA** (Réglages › IA) les affiche ; éteint, il masque tout ce qui touche à l’IA.',
         },
         { type: 'h', text: 'Fournisseurs (Réglages › IA)' },
         {

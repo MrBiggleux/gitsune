@@ -7,7 +7,7 @@ export const assist: Messages['assist'] = {
   provider: 'Dobavljač',
   enabled: 'AI funkcije',
   enabledDesc:
-    'AI pomoć, editori skillova i fajlova asistenata. Kad su isključene, ništa u vezi sa AI-jem se ne prikazuje u Gitsune-u i ništa se ne šalje.',
+    'AI pomoć, editori skillova i fajlova asistenata. Kad su isključene, ništa u vezi sa AI-jem se ne prikazuje u Gitsune-u i ništa se ne šalje (podrazumevano).',
   providerDesc: 'Dobavljač dobija samo ono što zatražite da obradi.',
   providers: {
     anthropic: 'Claude (Anthropic)',
