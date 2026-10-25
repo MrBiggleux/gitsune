@@ -123,6 +123,12 @@ export const errors = {
   aiKeyRejected: 'Clé d’API refusée par {subject} : vérifiez-la dans Réglages › IA.',
   aiBusy: '{subject} est saturé ou la limite de requêtes est atteinte : réessayez dans un instant.',
   aiRefused: 'Le modèle a refusé de répondre ({subject}).',
+  aiServerUnreachable:
+    'Le serveur de modèles local ne répond pas à « {subject} » : démarrez-le (LM Studio : Developer › Start Server ; Ollama : lancez l’application) ou corrigez l’adresse dans Réglages › IA.',
+  aiModelMissing:
+    'Modèle « {subject} » introuvable sur le serveur local : téléchargez-le ou chargez-le, ou choisissez-en un autre dans Réglages › IA.',
+  aiContextExceeded:
+    'La demande dépasse la fenêtre de contexte de {subject} : augmentez-la dans le serveur local (LM Studio : Context Length ; Ollama : num_ctx) ou envoyez moins de modifications.',
   copilotMissing:
     'GitHub Copilot CLI est introuvable : installez-la (voir Réglages › IA), puis relancez Gitsune.',
   copilotLogin:

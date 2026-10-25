@@ -385,9 +385,9 @@ export const fr: HelpContent = {
     assist: {
       title: 'Aides IA',
       summary:
-        'Messages de commit, revue, explications, conflits et hooks rédigés par Claude, ChatGPT, Gemini ou Copilot.',
+        'Messages de commit, revue, explications, conflits et hooks rédigés par Claude, ChatGPT, Gemini, Copilot ou un modèle local.',
       keywords:
-        'ia ai claude anthropic openai chatgpt gpt gemini google copilot clé api modèle message commit revue relire expliquer conflit hook skill correcteur interrupteur',
+        'ia ai claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp hors ligne clé api modèle message commit revue relire expliquer conflit hook skill correcteur interrupteur',
       blocks: [
         {
           type: 'p',
@@ -399,6 +399,7 @@ export const fr: HelpContent = {
           items: [
             '**Claude** (Anthropic), **ChatGPT** (OpenAI) et **Gemini** (Google) : avec une clé d’API, facturée à l’usage par le fournisseur et rangée dans le trousseau du système. Trois modèles chacun, du plus rapide au plus capable, avec leur prix.',
             '**GitHub Copilot** : par GitHub Copilot CLI, à installer, puis **Se connecter** (navigateur) ou `copilot login` dans un terminal ; une session de GitHub CLI (`gh`) convient aussi. Les demandes comptent dans l’abonnement Copilot, personnel ou d’entreprise. Le modèle n’a accès à aucun outil : il ne lit ni ne modifie rien sur la machine.',
+            '**Modèle local** : un modèle qui tourne sur votre machine (ou votre réseau) avec **LM Studio**, **Ollama**, **Jan**, **llama.cpp** ou tout serveur compatible avec l’API d’OpenAI. Rien ne quitte la machine et aucune clé n’est nécessaire : choisissez le serveur (son adresse est remplie), démarrez-le, puis un modèle parmi ceux qu’il propose (**Tester** relit la liste). Plus lent et moins précis qu’un modèle en ligne : Gitsune lui envoie un diff plus court ; prévoyez une fenêtre de contexte d’au moins 8 000 jetons dans le serveur.',
           ],
         },
         { type: 'h', text: 'Ce que l’IA peut faire' },
@@ -482,7 +483,7 @@ export const fr: HelpContent = {
             '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), couleur d’accent (celle de l’icône dans les thèmes Gitsune, celle du thème ailleurs), densité, police du code, icônes de fichiers, animations.',
             '**Étiquettes** : créez, renommez et colorez les étiquettes qui classent vos dépôts (accueil, ouverture rapide, onglets).',
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
-            '**IA** : interrupteur **Fonctions IA** (tout masquer), fournisseur (Claude, ChatGPT, Gemini ou GitHub Copilot), modèle et clé d’API, rangée dans le trousseau du système ([Aides IA](#assist)).',
+            '**IA** : interrupteur **Fonctions IA** (tout masquer), fournisseur (Claude, ChatGPT, Gemini, GitHub Copilot ou modèle local), modèle et clé d’API (ou adresse du serveur local), rangée dans le trousseau du système ([Aides IA](#assist)).',
             '**Skills** : vos skills personnelles, lues par Claude Code et GitHub Copilot dans tous les dépôts ; celles d’une source partagée sont en lecture seule.',
             '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail.',
             '**Règles communes** : branches protégées et masquées, convention des messages… pour tous les dépôts ou ceux d’un espace de travail ([Paramètres du dépôt](#repoSettings)).',

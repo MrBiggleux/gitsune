@@ -69,6 +69,36 @@ export const KEYED_SERVICES = {
   { models: readonly AiModel[]; keysUrl: string; keyPlaceholder: string }
 >;
 
+/**
+ * Serveurs de modèles locaux courants (API compatible OpenAI) et leur adresse par défaut ;
+ * « Autre » : adresse saisie à la main (llama.cpp sur un autre port, machine du réseau…).
+ */
+export const LOCAL_SERVERS = [
+  {
+    id: 'lmstudio',
+    name: 'LM Studio',
+    url: 'http://localhost:1234/v1',
+    site: 'https://lmstudio.ai',
+  },
+  { id: 'ollama', name: 'Ollama', url: 'http://localhost:11434/v1', site: 'https://ollama.com' },
+  { id: 'jan', name: 'Jan', url: 'http://localhost:1337/v1', site: 'https://jan.ai' },
+  {
+    id: 'llamacpp',
+    name: 'llama.cpp',
+    url: 'http://localhost:8080/v1',
+    site: 'https://github.com/ggml-org/llama.cpp',
+  },
+] as const;
+
+export type LocalServerId = (typeof LOCAL_SERVERS)[number]['id'];
+
+/** Adresse du modèle local par défaut (LM Studio). */
+export const DEFAULT_LOCAL_URL: string = LOCAL_SERVERS[0].url;
+
+/** Serveur connu dont c'est l'adresse (à la barre oblique finale près). */
+export const localServerOf = (url: string) =>
+  LOCAL_SERVERS.find((s) => s.url === url.trim().replace(/\/+$/, ''));
+
 /** Copilot : `auto` laisse Copilot choisir le modèle (selon l'abonnement). */
 export const COPILOT_AUTO = 'auto';
 
@@ -78,6 +108,8 @@ export const DEFAULT_MODELS: Record<AiService, string> = {
   openai: KEYED_SERVICES.openai.models[0].id,
   gemini: KEYED_SERVICES.gemini.models[0].id,
   copilot: COPILOT_AUTO,
+  // Modèle local : choisi parmi ceux téléchargés sur le serveur.
+  local: '',
 };
 
 /** Installation de GitHub Copilot CLI (documentation de GitHub). */
@@ -90,6 +122,16 @@ export const COPILOT_INSTALL_URL =
  */
 export const promptLanguage = (language: Language) =>
   ({ fr: 'French', en: 'English', sr: 'Serbian (Latin script)' })[language];
+
+/**
+ * Texte reçu sans la réflexion que certains modèles locaux écrivent en tête
+ * (`<think>…</think>`, Qwen, DeepSeek…) ; tant qu'elle n'est pas finie, rien n'est affiché.
+ */
+export function withoutThinking(text: string): string {
+  if (!/^\s*<think>/.test(text)) return text;
+  const end = text.indexOf('</think>');
+  return end < 0 ? '' : text.slice(end + '</think>'.length).replace(/^\s+/, '');
+}
 
 /** Texte reçu sans le bloc de code qui l'entoure parfois (« ```sh … ``` »), ni blancs en tête. */
 export const withoutFence = (text: string) =>

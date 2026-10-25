@@ -139,6 +139,13 @@ pub enum ErrorCode {
     AiBusy,
     /// Le modèle a refusé de répondre ; `subject` : la catégorie donnée par le service.
     AiRefused,
+    /// Serveur de modèles local injoignable (LM Studio, Ollama… arrêté) ; `subject` : son
+    /// adresse.
+    AiServerUnreachable,
+    /// Modèle inconnu du serveur local (ni téléchargé ni chargé) ; `subject` : le modèle.
+    AiModelMissing,
+    /// Demande plus longue que la fenêtre de contexte du modèle local ; `subject` : le modèle.
+    AiContextExceeded,
     /// GitHub Copilot CLI introuvable (non installée, ou hors du PATH).
     CopilotMissing,
     /// GitHub Copilot CLI sans connexion valide (`copilot login`).
@@ -354,6 +361,9 @@ impl fmt::Display for Error {
             ErrorCode::AiKeyRejected => format!("clé d'API refusée par {s}"),
             ErrorCode::AiBusy => format!("{s} saturé ou limite de requêtes atteinte"),
             ErrorCode::AiRefused => format!("le modèle a refusé de répondre ({s})"),
+            ErrorCode::AiServerUnreachable => format!("serveur de modèles injoignable : {s}"),
+            ErrorCode::AiModelMissing => format!("modèle introuvable sur le serveur local : {s}"),
+            ErrorCode::AiContextExceeded => format!("demande trop longue pour le contexte de {s}"),
             ErrorCode::CopilotMissing => "GitHub Copilot CLI introuvable".to_string(),
             ErrorCode::CopilotLogin => "GitHub Copilot CLI n'est pas connecté".to_string(),
             ErrorCode::Locked => "dépôt verrouillé (fichier .lock)".into(),

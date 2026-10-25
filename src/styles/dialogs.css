@@ -3718,6 +3718,16 @@
   justify-content: space-between;
   gap: 8px;
 }
+.ai-local-error {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 5px;
+  color: var(--error);
+}
+.ai-local-error svg {
+  flex: none;
+  margin-top: 2px;
+}
 
 /* Revue IA avant commit */
 .ai-review-subtitle {

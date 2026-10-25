@@ -256,10 +256,31 @@ const AI_LABELS: Record<AiService, string> = {
   openai: 'OpenAI',
   gemini: 'Gemini',
   copilot: 'GitHub Copilot',
+  local: 'modèle local',
 };
+/** Démo : serveurs locaux « démarrés » (LM Studio, Ollama) et leurs modèles téléchargés. */
+const DEMO_LOCAL_MODELS: Record<string, string[]> = {
+  '1234': ['google/gemma-3-12b', 'mistralai/devstral-small-2', 'qwen/qwen3-coder-30b'],
+  '11434': ['gpt-oss:20b', 'llama3.2:3b', 'qwen3:8b'],
+};
+function demoLocalModels(endpoint: string | undefined): string[] {
+  const url = endpoint?.trim() ?? '';
+  const port = /^https?:\/\/(?:localhost|127\.0\.0\.1):(\d+)\/v1\/?$/.exec(url)?.[1];
+  return (port && DEMO_LOCAL_MODELS[port]) || fail('aiServerUnreachable', url);
+}
 /** Démo : fournisseur prêt (clé enregistrée, ou Copilot connecté), sinon l'erreur du moteur. */
-function requireAi(provider: AiService) {
-  if (provider === 'copilot') {
+function requireAi({
+  provider,
+  model,
+  endpoint,
+}: {
+  provider: AiService;
+  model: string;
+  endpoint?: string;
+}) {
+  if (provider === 'local') {
+    if (!demoLocalModels(endpoint).includes(model)) fail('aiModelMissing', model);
+  } else if (provider === 'copilot') {
     if (!demoCopilotLogged) fail('copilotLogin');
   } else if (!demoAiKeys.has(provider)) fail('aiKeyMissing', AI_LABELS[provider]);
 }
@@ -2434,6 +2455,10 @@ export const demoBackend: Backend = {
     // Démo : une clé saisie trop courte est refusée, comme le ferait le service.
     if (typed && typed.length < 8) fail('aiKeyRejected', AI_LABELS[provider]);
   },
+  async aiLocalModels(endpoint) {
+    await sleep(300);
+    return demoLocalModels(endpoint);
+  },
   async copilotStatus() {
     await sleep(150);
     return { installed: true, version: '1.0.103' };
@@ -2444,7 +2469,7 @@ export const demoBackend: Backend = {
   },
   async aiCommitMessage(request, opId) {
     const repo = repoAt(request.path);
-    requireAi(request.provider);
+    requireAi(request);
     const staged = repo.work.filter((f) => f.hunks.some((h) => h.staged)).map((f) => f.path);
     if (!staged.length) fail('nothingToCommit');
     return {
@@ -2453,7 +2478,7 @@ export const demoBackend: Backend = {
     };
   },
   async aiExplainCommit(request, opId) {
-    requireAi(request.provider);
+    requireAi(request);
     const repo = repoAt(request.path);
     const c = repo.commits.get(resolveRef(repo, request.commit ?? 'HEAD').id)!;
     const [subject] = c.message.split('\n');
@@ -2465,14 +2490,14 @@ export const demoBackend: Backend = {
     return { ...(await demoStream(opId, text, 25)), truncated: [] };
   },
   async aiExplainBranch(request, opId) {
-    requireAi(request.provider);
+    requireAi(request);
     const branch = request.branch ?? 'HEAD';
     const base = request.base ? ` par rapport à \`${request.base}\`` : '';
     const text = `La branche \`${branch}\` regroupe des changements${base} autour d'un même sujet (explication de démonstration : la vraie est rédigée par le modèle choisi d'après les commits et le diff).\n\n### Principaux changements\n\n- Interface : nouveaux composants et styles.\n- Moteur : ajustements des calculs.\n\n### État\n\n- Quelques commits d'avance sur la base, dernière activité récente.\n\n**À vérifier avant la fusion** : les tests des parties modifiées.`;
     return { ...(await demoStream(opId, text, 20)), truncated: [] };
   },
   async aiReview(request, opId) {
-    requireAi(request.provider);
+    requireAi(request);
     const repo = repoAt(request.path);
     const staged = repo.work.filter((f) => f.hunks.some((h) => h.staged)).map((f) => f.path);
     if (!staged.length) fail('nothingToCommit');
@@ -2488,7 +2513,7 @@ export const demoBackend: Backend = {
     return { ...(await demoStream(opId, text, 25)), truncated: [] };
   },
   async aiResolveConflicts(request, opId) {
-    requireAi(request.provider);
+    requireAi(request);
     // Démo : les deux côtés gardés (le nôtre d'abord), sans doublon de lignes.
     const text = request.conflicts
       .map((c) => {
@@ -2499,7 +2524,7 @@ export const demoBackend: Backend = {
     return { ...(await demoStream(opId, text, 15)), omitted: 0 };
   },
   async aiAssistantFile(request, opId) {
-    requireAi(request.provider);
+    requireAi(request);
     return demoStream(opId, demoAssistantFile(request.kind, request.path, request.instruction), 12);
   },
   async personalSkills() {
@@ -2551,7 +2576,7 @@ export const demoBackend: Backend = {
     if (!demoSkills.delete(skillKey(target, name))) fail('notFound', name);
   },
   async aiHookScript(request, opId) {
-    requireAi(request.provider);
+    requireAi(request);
     return demoStream(opId, demoHookScript(request.hook, request.instruction), 12);
   },
   async aiCancel(opId) {

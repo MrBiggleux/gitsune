@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { systemLanguage, type Language } from '../i18n/languages';
 import type { MergeToolConfig } from '../lib/types';
-import { DEFAULT_MODELS, type AiProvider, type AiService } from '../lib/assist';
+import { DEFAULT_LOCAL_URL, DEFAULT_MODELS, type AiProvider, type AiService } from '../lib/assist';
 import type { IssueTracker } from '../lib/links';
 import type { TagSort } from '../lib/refSort';
 import type { SidebarSection } from '../lib/sidebarSections';
@@ -99,6 +99,8 @@ export interface SettingsState {
   aiProvider: AiProvider;
   /** Modèle choisi pour chaque fournisseur (garde le choix en passant de l'un à l'autre). */
   aiModels: Partial<Record<AiService, string>>;
+  /** Adresse de l'API du modèle local (LM Studio, Ollama…). */
+  aiLocalUrl: string;
   /** Vérification orthographique des messages de commit (dictionnaires embarqués). */
   spellCheck: boolean;
   /** Langues vérifiées : un mot est correct s'il l'est dans l'une d'elles. */
@@ -145,6 +147,7 @@ export const useSettings = create<SettingsState>()(
       aiEnabled: true,
       aiProvider: 'anthropic',
       aiModels: { ...DEFAULT_MODELS },
+      aiLocalUrl: DEFAULT_LOCAL_URL,
       spellCheck: true,
       spellLanguages: defaultSpellLanguages(systemLanguage()),
       spellWords: [],

@@ -106,6 +106,12 @@ export const errors: Messages['errors'] = {
   aiKeyRejected: '{subject} rejected the API key: check it in Settings › AI.',
   aiBusy: '{subject} is overloaded or the rate limit is reached: try again in a moment.',
   aiRefused: 'The model declined to answer ({subject}).',
+  aiServerUnreachable:
+    'The local model server does not answer at “{subject}”: start it (LM Studio: Developer › Start Server; Ollama: open the app) or fix the address in Settings › AI.',
+  aiModelMissing:
+    'Model “{subject}” was not found on the local server: download or load it, or choose another one in Settings › AI.',
+  aiContextExceeded:
+    'The request exceeds the context window of {subject}: raise it in the local server (LM Studio: Context Length; Ollama: num_ctx) or send fewer changes.',
   copilotMissing:
     'GitHub Copilot CLI was not found: install it (see Settings › AI), then restart Gitsune.',
   copilotLogin:

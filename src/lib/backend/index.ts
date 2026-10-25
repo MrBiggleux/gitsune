@@ -461,6 +461,11 @@ export interface Backend {
   setAiKey(provider: AiKeyedService, key: string | null): Promise<void>;
   /** Vérifie la clé saisie, ou à défaut celle enregistrée. */
   aiCheck(provider: AiKeyedService, key: string | null): Promise<void>;
+  /**
+   * Modèles proposés par le serveur local `endpoint` (LM Studio, Ollama…) ; sert aussi de
+   * test de connexion.
+   */
+  aiLocalModels(endpoint: string): Promise<string[]>;
   /** GitHub Copilot CLI : présente ou non, et sa version (sans requête facturée). */
   copilotStatus(): Promise<CopilotStatus>;
   /** Connecte GitHub Copilot CLI au compte GitHub (`copilot login`, dans le navigateur). */

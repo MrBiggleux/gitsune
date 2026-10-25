@@ -89,6 +89,10 @@
   d'API dans le trousseau (`ai:<fournisseur>`). GitHub Copilot passe par la CLI de l'utilisateur
   (`copilot`, connectée par `copilot login` ou `gh`) en mode non interactif, sans aucun outil
   (`--available-tools none`), demande sur l'entrée standard, dans un dossier de travail vide.
+  Modèle local : tout serveur compatible avec l'API « Chat Completions » d'OpenAI (LM Studio,
+  Ollama, Jan, llama.cpp), à l'adresse réglée dans l'interface (`aiLocalUrl`), sans clé, par
+  un client sans proxy ; modèles listés par `GET /models`, diff plus court (petite fenêtre de
+  contexte), réflexion `<think>` retirée par l'interface (`withoutThinking`).
   Le contexte (diff indexé ou d'un commit, borné ; résumés récents) vient de
   `gitsune-core::assist` ; les consignes sont dans `ai.rs`.
   L'interrupteur « Fonctions IA » (`aiEnabled`) masque toute l'interface liée à l'IA

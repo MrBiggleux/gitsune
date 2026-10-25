@@ -5,6 +5,9 @@
 //!   direct ; la clé d'API de chacun est dans le trousseau (`ai:<fournisseur>`), jamais
 //!   envoyée à l'interface.
 //! - GitHub Copilot : par la CLI de l'utilisateur (voir `copilot.rs`).
+//! - Modèle local : un serveur sur la machine (ou le réseau local) qui parle l'API
+//!   « Chat Completions » d'OpenAI (LM Studio, Ollama, Jan, llama.cpp…) ; pas de clé, rien
+//!   ne quitte la machine.
 //! - Réponse en flux (SSE) : le texte arrive à l'interface au fur et à mesure (événement
 //!   `gitsune://ai`) ; une demande peut être annulée.
 //! - Seul ce que l'utilisateur demande est envoyé (diff indexé, derniers résumés de commit…).
@@ -24,6 +27,8 @@ const FALLBACK_MODELS: [&str; 2] = ["claude-opus-5-5", "claude-sonnet-5-5"];
 const FALLBACK_BETA: &str = "server-side-fallback-2026-07-01";
 const OPENAI_API: &str = "https://api.openai.com/v1";
 const GEMINI_API: &str = "https://generativelanguage.googleapis.com/v1beta";
+/// Diff envoyé à un modèle local (≈ 6 000 jetons).
+const LOCAL_BUDGET: usize = 24_000;
 
 /// Demandes en cours, annulables par leur identifiant d'opération.
 #[derive(Default)]
@@ -92,6 +97,8 @@ pub enum Provider {
     Gemini,
     /// GitHub Copilot, par sa CLI (pas de clé : voir `copilot.rs`).
     Copilot,
+    /// Serveur de modèles local compatible OpenAI (pas de clé, adresse dans `endpoint`).
+    Local,
 }
 
 impl Provider {
@@ -101,7 +108,7 @@ impl Provider {
             Provider::Anthropic => Some("ai:anthropic"),
             Provider::Openai => Some("ai:openai"),
             Provider::Gemini => Some("ai:gemini"),
-            Provider::Copilot => None,
+            Provider::Copilot | Provider::Local => None,
         }
     }
 
@@ -112,6 +119,16 @@ impl Provider {
             Provider::Openai => "OpenAI",
             Provider::Gemini => "Gemini",
             Provider::Copilot => "GitHub Copilot",
+            Provider::Local => "modèle local",
+        }
+    }
+
+    /// Taille du diff envoyé (en caractères) : réduite pour un modèle local, dont la fenêtre
+    /// de contexte est souvent de quelques milliers de jetons seulement.
+    pub fn patch_budget(self) -> usize {
+        match self {
+            Provider::Local => LOCAL_BUDGET,
+            _ => gitsune_core::assist::DEFAULT_BUDGET,
         }
     }
 
@@ -121,6 +138,7 @@ impl Provider {
             Provider::Openai => "api.openai.com",
             Provider::Gemini => "generativelanguage.googleapis.com",
             Provider::Copilot => "GitHub Copilot",
+            Provider::Local => "localhost",
         }
     }
 }
@@ -158,7 +176,7 @@ fn request(
                 // La réflexion du modèle compte dans cette limite : marge large.
                 "generationConfig": { "maxOutputTokens": (prompt.max_tokens * 4).min(65_536) },
             })),
-        Provider::Anthropic | Provider::Copilot => {
+        Provider::Anthropic | Provider::Copilot | Provider::Local => {
             let mut body = json!({
                 "model": model,
                 "max_tokens": prompt.max_tokens,
@@ -348,9 +366,9 @@ pub async fn complete(
     model: &str,
     prompt: &Prompt,
     cancel: &AtomicBool,
-    mut on_text: impl FnMut(&str),
+    on_text: impl FnMut(&str),
 ) -> Result<AiText, Error> {
-    let mut response = request(client, provider, key, model, prompt)
+    let response = request(client, provider, key, model, prompt)
         .send()
         .await
         .map_err(|e| net_error(provider, e))?;
@@ -362,13 +380,24 @@ pub async fn complete(
     let parse = match provider {
         Provider::Openai => parse_openai,
         Provider::Gemini => parse_gemini,
-        Provider::Anthropic | Provider::Copilot => parse_anthropic,
+        Provider::Anthropic | Provider::Copilot | Provider::Local => parse_anthropic,
     };
+    read_stream(response, parse, cancel, on_text, |e| net_error(provider, e)).await
+}
+
+/// Lit un flux SSE jusqu'au bout (ou à l'annulation) : `parse` traduit chaque événement.
+async fn read_stream(
+    mut response: reqwest::Response,
+    parse: fn(&str) -> Event,
+    cancel: &AtomicBool,
+    mut on_text: impl FnMut(&str),
+    net_error: impl Fn(reqwest::Error) -> Error,
+) -> Result<AiText, Error> {
     let mut out = AiText::default();
     // Octets reçus : un caractère accentué peut être coupé entre deux morceaux, on ne
     // décode que des événements complets.
     let mut buffer: Vec<u8> = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|e| net_error(provider, e))? {
+    while let Some(chunk) = response.chunk().await.map_err(&net_error)? {
         if cancel.load(Ordering::Relaxed) {
             out.cancelled = true;
             return Ok(out);
@@ -401,7 +430,7 @@ pub async fn check_key(
         Provider::Gemini => client
             .get(format!("{GEMINI_API}/models?pageSize=1"))
             .header("x-goog-api-key", key),
-        Provider::Anthropic | Provider::Copilot => client
+        Provider::Anthropic | Provider::Copilot | Provider::Local => client
             .get(format!("{ANTHROPIC_API}/models?limit=1"))
             .header("x-api-key", key)
             .header("anthropic-version", ANTHROPIC_VERSION),
@@ -423,6 +452,186 @@ fn net_error(provider: Provider, e: reqwest::Error) -> Error {
     }
 }
 
+/* ── Modèle local ────────────────────────────────────────────────────────── */
+
+/// Adresse de l'API d'un serveur local, sans `/` final (`http://localhost:1234/v1`).
+pub fn local_endpoint(endpoint: Option<&str>) -> Result<String, Error> {
+    let endpoint = endpoint.unwrap_or_default().trim().trim_end_matches('/');
+    let valid = ["http://", "https://"]
+        .iter()
+        .any(|scheme| endpoint.len() > scheme.len() && endpoint.starts_with(scheme));
+    if !valid || endpoint.contains(char::is_whitespace) {
+        return Err(err!(AiServerUnreachable, endpoint).detail("adresse http(s) attendue"));
+    }
+    Ok(endpoint.to_string())
+}
+
+/// Client sans proxy : un serveur local (ou du réseau local) se joint directement, même
+/// quand un proxy d'entreprise est configuré pour Internet.
+pub fn local_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .user_agent(concat!("Gitsune/", env!("CARGO_PKG_VERSION")))
+        .no_proxy()
+        .connect_timeout(std::time::Duration::from_secs(5))
+        .build()
+        .unwrap_or_default()
+}
+
+/// Erreur réseau vers le serveur local : arrêté (connexion refusée) ou trop lent.
+fn local_net_error(endpoint: &str, e: reqwest::Error) -> Error {
+    if e.is_timeout() && !e.is_connect() {
+        err!(Timeout, endpoint)
+    } else {
+        err!(AiServerUnreachable, endpoint).detail(e)
+    }
+}
+
+/// Erreur HTTP du serveur local. Les serveurs ne s'accordent pas sur la forme
+/// (`{error: {message}}` pour la plupart, `{error: "…"}` pour d'autres) ni sur le statut d'un
+/// modèle absent (404, 400…) : on reconnaît ce dernier à son message.
+fn local_http_error(endpoint: &str, model: &str, status: u16, body: &str) -> Error {
+    let value = serde_json::from_str::<Value>(body).unwrap_or_default();
+    let message = value["error"]["message"]
+        .as_str()
+        .or(value["error"].as_str())
+        .or(value["message"].as_str())
+        .unwrap_or(body)
+        .trim()
+        .to_string();
+    let lower = message.to_lowercase();
+    let too_long = [
+        "context length",
+        "context size",
+        "context window",
+        "n_ctx",
+        "too many tokens",
+    ]
+    .iter()
+    .any(|m| lower.contains(m));
+    let missing = lower.contains("not found")
+        || lower.contains("no models loaded")
+        || lower.contains("not loaded")
+        || lower.contains("does not exist")
+        || lower.contains("try pulling");
+    match status {
+        400 | 413 if too_long => err!(AiContextExceeded, model).detail(message),
+        404 | 400 if missing => err!(AiModelMissing, model).detail(message),
+        429 | 503 => err!(AiBusy, Provider::Local.label()).detail(message),
+        _ => err!(ProviderApi, endpoint).detail(format!("{status} {message}")),
+    }
+}
+
+/// API Chat Completions en flux (`data: {choices: [{delta: {content}}]}`, fin `[DONE]`).
+/// La réflexion des modèles qui en ont une (`reasoning_content`, ou `reasoning` chez Ollama)
+/// est ignorée ; celle écrite en ligne (`<think>…</think>`) est retirée par l'interface.
+fn parse_chat(block: &str) -> Event {
+    let Some(value) = event_data(block) else {
+        return Event::Other;
+    };
+    if value["error"].is_object() || value["error"].is_string() {
+        let message = value["error"]["message"]
+            .as_str()
+            .or(value["error"].as_str())
+            .unwrap_or_default();
+        let code = if message.to_lowercase().contains("context") {
+            err!(AiContextExceeded, Provider::Local.label())
+        } else {
+            err!(ProviderApi, Provider::Local.label())
+        };
+        return Event::Fail(code.detail(message));
+    }
+    let choice = &value["choices"][0];
+    if choice["finish_reason"] == "content_filter" {
+        return Event::Fail(err!(AiRefused, "content_filter"));
+    }
+    match choice["delta"]["content"].as_str() {
+        Some(text) if !text.is_empty() => Event::Text(text.to_string()),
+        _ => Event::Other,
+    }
+}
+
+/// Envoie `prompt` au serveur local `endpoint` (déjà validé) en flux.
+pub async fn complete_local(
+    client: &reqwest::Client,
+    endpoint: &str,
+    model: &str,
+    prompt: &Prompt,
+    cancel: &AtomicBool,
+    on_text: impl FnMut(&str),
+) -> Result<AiText, Error> {
+    if model.trim().is_empty() {
+        return Err(err!(AiModelMissing, ""));
+    }
+    let response = local_request(client, endpoint, model, prompt)
+        .send()
+        .await
+        .map_err(|e| local_net_error(endpoint, e))?;
+    let status = response.status().as_u16();
+    if status != 200 {
+        let body = response.text().await.unwrap_or_default();
+        return Err(local_http_error(endpoint, model, status, &body));
+    }
+    read_stream(response, parse_chat, cancel, on_text, |e| {
+        local_net_error(endpoint, e)
+    })
+    .await
+}
+
+fn local_request(
+    client: &reqwest::Client,
+    endpoint: &str,
+    model: &str,
+    prompt: &Prompt,
+) -> reqwest::RequestBuilder {
+    client
+        .post(format!("{endpoint}/chat/completions"))
+        .json(&json!({
+            "model": model,
+            "messages": [
+                { "role": "system", "content": prompt.system },
+                { "role": "user", "content": prompt.user },
+            ],
+            // Marge pour les modèles qui réfléchissent avant de répondre.
+            "max_tokens": (prompt.max_tokens * 4).min(32_768),
+            "stream": true,
+        }))
+        // Un modèle local peut mettre plusieurs minutes à lire un long diff (et à se
+        // charger en mémoire) ; l'utilisateur peut toujours arrêter la demande.
+        .timeout(std::time::Duration::from_secs(1800))
+}
+
+/// Modèles proposés par le serveur local (`GET /models`, triés) : sert aussi de test de
+/// connexion.
+pub async fn local_models(client: &reqwest::Client, endpoint: &str) -> Result<Vec<String>, Error> {
+    let response = client
+        .get(format!("{endpoint}/models"))
+        .timeout(std::time::Duration::from_secs(15))
+        .send()
+        .await
+        .map_err(|e| local_net_error(endpoint, e))?;
+    let status = response.status().as_u16();
+    let body = response.text().await.unwrap_or_default();
+    if status != 200 {
+        return Err(local_http_error(endpoint, "", status, &body));
+    }
+    let value: Value = serde_json::from_str(&body)
+        .map_err(|e| err!(ProviderApi, endpoint).detail(format!("réponse illisible : {e}")))?;
+    let mut models: Vec<String> = value["data"]
+        .as_array()
+        .map(|data| {
+            data.iter()
+                .filter_map(|m| m["id"].as_str())
+                // Modèles de plongement (embeddings) : inutiles pour rédiger.
+                .filter(|id| !id.to_lowercase().contains("embed"))
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    models.sort_by_key(|m| m.to_lowercase());
+    models.dedup();
+    Ok(models)
+}
+
 /* ── Message de commit ───────────────────────────────────────────────────── */
 
 /// Convention des messages du dépôt (Conventional Commits), telle que l'interface l'applique.
@@ -442,6 +651,9 @@ pub struct CommitMessageRequest {
     #[serde(default)]
     pub provider: Provider,
     pub model: String,
+    /// Adresse du serveur, pour un modèle local.
+    #[serde(default)]
+    pub endpoint: Option<String>,
     /// Langue de l'interface (« français »…), à défaut de commits existants.
     pub language: String,
     pub convention: Option<Convention>,
@@ -515,6 +727,9 @@ pub struct RepoRequest {
     #[serde(default)]
     pub provider: Provider,
     pub model: String,
+    /// Adresse du serveur, pour un modèle local.
+    #[serde(default)]
+    pub endpoint: Option<String>,
     /// Langue de la réponse, en toutes lettres et en anglais (« French »).
     pub language: String,
     /// Commit concerné (explication) ; ignoré pour la revue du diff indexé.
@@ -674,6 +889,9 @@ pub struct ConflictsRequest {
     #[serde(default)]
     pub provider: Provider,
     pub model: String,
+    /// Adresse du serveur, pour un modèle local.
+    #[serde(default)]
+    pub endpoint: Option<String>,
     pub language: String,
     /// Fichier en conflit, relatif au dépôt.
     pub file: String,
@@ -685,6 +903,10 @@ pub struct ConflictsRequest {
 /// Consigne et message pour proposer une résolution de chaque conflit d'un fichier ; le
 /// second élément : nombre de conflits omis faute de place.
 pub fn conflicts_prompt(request: &ConflictsRequest) -> (Prompt, usize) {
+    let budget = match request.provider {
+        Provider::Local => LOCAL_BUDGET,
+        _ => CONFLICTS_BUDGET,
+    };
     let system = format!(
         "You help a developer resolve Git conflicts in the file `{file}`.\n\
          For each conflict, propose the resolved code: combine both sides when their intents \
@@ -721,7 +943,7 @@ pub fn conflicts_prompt(request: &ConflictsRequest) -> (Prompt, usize) {
             theirs = part.theirs,
             after = part.after,
         ));
-        if user.len() + block.len() > CONFLICTS_BUDGET && !user.is_empty() {
+        if user.len() + block.len() > budget && !user.is_empty() {
             skipped += 1;
         } else {
             user.push_str(&block);
@@ -748,6 +970,9 @@ pub struct AssistantFileRequest {
     #[serde(default)]
     pub provider: Provider,
     pub model: String,
+    /// Adresse du serveur, pour un modèle local.
+    #[serde(default)]
+    pub endpoint: Option<String>,
     pub language: String,
     /// `skill`, `instructions`, `prompt` ou `agent`.
     pub kind: String,
@@ -830,6 +1055,9 @@ pub struct HookScriptRequest {
     #[serde(default)]
     pub provider: Provider,
     pub model: String,
+    /// Adresse du serveur, pour un modèle local.
+    #[serde(default)]
+    pub endpoint: Option<String>,
     /// Langue de l'interface, pour les commentaires et les messages du script.
     pub language: String,
     /// Nom du hook (`pre-commit`…).
@@ -958,6 +1186,152 @@ mod tests {
     }
 
     #[test]
+    fn flux_local() {
+        let delta = |content: &str| {
+            format!(r#"data: {{"choices":[{{"index":0,"delta":{{"content":"{content}"}}}}]}}"#)
+        };
+        assert_eq!(text(parse_chat(&delta("Bon"))).as_deref(), Some("Bon"));
+        // Réflexion à part (LM Studio, Ollama) et fin du flux : rien à afficher.
+        let reasoning = r#"data: {"choices":[{"delta":{"reasoning_content":"hmm"}}]}"#;
+        assert!(text(parse_chat(reasoning)).is_none());
+        assert!(text(parse_chat("data: [DONE]")).is_none());
+        assert!(text(parse_chat(&delta(""))).is_none());
+        assert_eq!(
+            code(parse_chat(r#"data: {"error":"Model unloaded"}"#)),
+            Some(gitsune_core::ErrorCode::ProviderApi)
+        );
+        let filtered = r#"data: {"choices":[{"delta":{},"finish_reason":"content_filter"}]}"#;
+        assert_eq!(
+            code(parse_chat(filtered)),
+            Some(gitsune_core::ErrorCode::AiRefused)
+        );
+    }
+
+    #[test]
+    fn serveur_local() {
+        assert_eq!(
+            local_endpoint(Some(" http://localhost:1234/v1/ ")).unwrap(),
+            "http://localhost:1234/v1"
+        );
+        for bad in [
+            None,
+            Some(""),
+            Some("localhost:1234"),
+            Some("http://"),
+            Some("file:///x"),
+        ] {
+            assert_eq!(
+                local_endpoint(bad).unwrap_err().code,
+                gitsune_core::ErrorCode::AiServerUnreachable
+            );
+        }
+        let url = "http://localhost:11434/v1";
+        // Ollama : modèle à télécharger ; LM Studio : modèle non chargé.
+        let ollama = r#"{"error":{"message":"model \"qwen3\" not found, try pulling it first"}}"#;
+        assert_eq!(
+            local_http_error(url, "qwen3", 404, ollama).code,
+            gitsune_core::ErrorCode::AiModelMissing
+        );
+        assert_eq!(
+            local_http_error(url, "qwen3", 400, r#"{"error":"No models loaded."}"#).code,
+            gitsune_core::ErrorCode::AiModelMissing
+        );
+        let long = r#"{"error":"The number of tokens to keep from the initial prompt is greater than the context length"}"#;
+        assert_eq!(
+            local_http_error(url, "qwen3", 400, long).code,
+            gitsune_core::ErrorCode::AiContextExceeded
+        );
+        assert_eq!(
+            local_http_error(url, "qwen3", 500, "boom").code,
+            gitsune_core::ErrorCode::ProviderApi
+        );
+        let client = reqwest::Client::new();
+        let prompt = Prompt {
+            system: "s".into(),
+            user: "u".into(),
+            max_tokens: 100,
+            effort: "low",
+        };
+        let built = local_request(&client, url, "qwen3", &prompt)
+            .build()
+            .unwrap();
+        assert_eq!(
+            built.url().as_str(),
+            "http://localhost:11434/v1/chat/completions"
+        );
+        assert!(built.headers().get("authorization").is_none());
+        let body: Value =
+            serde_json::from_slice(built.body().unwrap().as_bytes().unwrap()).unwrap();
+        assert_eq!(body["messages"][0]["role"], "system");
+        assert_eq!(body["messages"][1]["content"], "u");
+        assert_eq!(body["stream"], true);
+    }
+
+    /// Bout en bout contre un faux serveur local : texte en flux (accent coupé entre deux
+    /// paquets), liste des modèles, serveur arrêté.
+    #[test]
+    fn serveur_local_de_bout_en_bout() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("http://{}/v1", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(2) {
+                let mut stream = stream.unwrap();
+                let mut request = [0u8; 4096];
+                let n = stream.read(&mut request).unwrap();
+                let request = String::from_utf8_lossy(&request[..n]).to_string();
+                if request.starts_with("GET /v1/models") {
+                    let body = r#"{"data":[{"id":"qwen3-8b"},{"id":"Gemma-3"},{"id":"nomic-embed-text"}]}"#;
+                    let _ = write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\ncontent-length: {}\r\n\r\n{body}",
+                        body.len()
+                    );
+                    continue;
+                }
+                let _ = stream.write_all(
+                    b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n",
+                );
+                let event = "data: {\"choices\":[{\"delta\":{\"content\":\"fix: corrigé\"}}]}\n\n";
+                let (a, b) = event.as_bytes().split_at(event.find('é').unwrap() + 1);
+                let _ = stream.write_all(a);
+                let _ = stream.flush();
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                let _ = stream.write_all(b);
+                let _ = stream.write_all(b"data: [DONE]\n\n");
+            }
+        });
+        let client = local_client();
+        let models = tauri::async_runtime::block_on(local_models(&client, &endpoint)).unwrap();
+        assert_eq!(models, ["Gemma-3", "qwen3-8b"]);
+        let prompt = Prompt {
+            system: "s".into(),
+            user: "u".into(),
+            max_tokens: 100,
+            effort: "low",
+        };
+        let mut chunks = Vec::new();
+        let cancel = AtomicBool::new(false);
+        let text = tauri::async_runtime::block_on(complete_local(
+            &client,
+            &endpoint,
+            "qwen3-8b",
+            &prompt,
+            &cancel,
+            |t| chunks.push(t.to_string()),
+        ))
+        .unwrap();
+        assert_eq!(text.text, "fix: corrigé");
+        assert_eq!(chunks, ["fix: corrigé"]);
+        // Plus personne n'écoute : serveur injoignable.
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let gone = format!("http://{}/v1", closed.local_addr().unwrap());
+        drop(closed);
+        let error = tauri::async_runtime::block_on(local_models(&client, &gone)).unwrap_err();
+        assert_eq!(error.code, gitsune_core::ErrorCode::AiServerUnreachable);
+    }
+
+    #[test]
     fn flux_gemini() {
         assert_eq!(
             text(parse_gemini("data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"réflexion\",\"thought\":true},{\"text\":\"feat: a\"}]}}]}")),
@@ -1058,6 +1432,7 @@ mod tests {
             path: "/d".into(),
             provider: Provider::Anthropic,
             model: "claude-haiku-5-5".into(),
+            endpoint: None,
             language: "français".into(),
             convention: Some(Convention {
                 types: vec!["feat".into(), "fix".into()],
@@ -1083,6 +1458,7 @@ mod tests {
         let request = HookScriptRequest {
             provider: Provider::Anthropic,
             model: "claude-haiku-5-5".into(),
+            endpoint: None,
             language: "French".into(),
             hook: "commit-msg".into(),
             params: "$1 : fichier du message".into(),
@@ -1107,6 +1483,7 @@ mod tests {
             path: "/d".into(),
             provider: Provider::Anthropic,
             model: "claude-haiku-5-5".into(),
+            endpoint: None,
             language: "French".into(),
             commit: Some("HEAD".into()),
             branch: None,
@@ -1140,6 +1517,7 @@ mod tests {
         let conflicts = ConflictsRequest {
             provider: Provider::Copilot,
             model: "claude-haiku-5-5".into(),
+            endpoint: None,
             language: "French".into(),
             file: "src/a.rs".into(),
             ours_label: "HEAD".into(),
@@ -1168,6 +1546,7 @@ mod tests {
         let request = AssistantFileRequest {
             provider: Provider::Anthropic,
             model: "claude-haiku-5-5".into(),
+            endpoint: None,
             language: "French".into(),
             kind: "skill".into(),
             path: "~/.claude/skills/revue/SKILL.md".into(),
@@ -1188,6 +1567,7 @@ mod tests {
             path: "/d".into(),
             provider: Provider::Anthropic,
             model: "claude-haiku-5-5".into(),
+            endpoint: None,
             language: "French".into(),
             commit: None,
             branch: Some("feature/x".into()),

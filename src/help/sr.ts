@@ -383,9 +383,9 @@ export const sr: HelpContent = {
     assist: {
       title: 'AI pomoć',
       summary:
-        'Poruke commit-a, pregled, objašnjenja, konflikti i hookovi uz Claude, ChatGPT, Gemini ili Copilot.',
+        'Poruke commit-a, pregled, objašnjenja, konflikti i hookovi uz Claude, ChatGPT, Gemini, Copilot ili lokalni model.',
       keywords:
-        'ai claude anthropic openai chatgpt gpt gemini google copilot api ključ model poruka commit pregled objasni konflikt hook skill pravopis prekidač',
+        'ai claude anthropic openai chatgpt gpt gemini google copilot lokalni local lm studio ollama jan llama.cpp oflajn api ključ model poruka commit pregled objasni konflikt hook skill pravopis prekidač',
       blocks: [
         {
           type: 'p',
@@ -397,6 +397,7 @@ export const sr: HelpContent = {
           items: [
             '**Claude** (Anthropic), **ChatGPT** (OpenAI) i **Gemini** (Google): uz API ključ, koji dobavljač naplaćuje po upotrebi, a čuva se u sistemskom privesku ključeva. Po tri modela, od najbržeg do najsposobnijeg, sa cenom.',
             '**GitHub Copilot**: preko GitHub Copilot CLI-ja, koji treba instalirati, pa **Prijavi se** (pregledač) ili `copilot login` u terminalu; sesija GitHub CLI-ja (`gh`) takođe radi. Zahtevi se računaju u Copilot pretplatu, ličnu ili poslovnu. Model nema nijedan alat: ništa ne čita i ne menja na računaru.',
+            '**Lokalni model**: model koji radi na vašem računaru (ili mreži) uz **LM Studio**, **Ollama**, **Jan**, **llama.cpp** ili bilo koji server kompatibilan sa OpenAI API-jem. Ništa ne napušta računar i ključ nije potreban: izaberite server (adresa se popunjava), pokrenite ga, pa izaberite jedan od modela koje nudi (**Testiraj** ponovo učitava listu). Sporiji je i manje precizan od modela na mreži: Gitsune mu šalje kraći diff; podesite u serveru kontekst od najmanje 8.000 tokena.',
           ],
         },
         { type: 'h', text: 'Šta AI može' },
@@ -480,7 +481,7 @@ export const sr: HelpContent = {
             '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), boja akcenta (boja ikone u Gitsune temama, boja teme u ostalima), gustina, font koda, ikone fajlova, animacije.',
             '**Oznake**: pravite, preimenujte i bojite oznake koje razvrstavaju vaše repozitorijume (početna, brzo otvaranje, kartice).',
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
-            '**AI**: prekidač **AI funkcije** (sakrij sve), dobavljač (Claude, ChatGPT, Gemini ili GitHub Copilot), model i API ključ, čuva se u sistemskom privesku ključeva ([AI pomoć](#assist)).',
+            '**AI**: prekidač **AI funkcije** (sakrij sve), dobavljač (Claude, ChatGPT, Gemini, GitHub Copilot ili lokalni model), model i API ključ (ili adresa lokalnog servera), čuva se u sistemskom privesku ključeva ([AI pomoć](#assist)).',
             '**Skillovi**: vaši lični skillovi, koje Claude Code i GitHub Copilot čitaju u svim repozitorijumima; oni iz deljenog izvora su samo za čitanje.',
             '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori.',
             '**Zajednička pravila**: zaštićene i skrivene grane, konvencija poruka… za sve repozitorijume ili za one iz jednog radnog prostora ([Podešavanja repozitorijuma](#repoSettings)).',

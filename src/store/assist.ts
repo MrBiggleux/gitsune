@@ -4,13 +4,14 @@ import { t } from '../i18n';
 import {
   DEFAULT_MODELS,
   promptLanguage,
+  withoutThinking,
   type AiKeyedService,
   type AiProvider,
   type AiService,
 } from '../lib/assist';
 import { backend } from '../lib/backend';
 import type { AiAnswer, AiStatus, AiText, CopilotStatus } from '../lib/types';
-import { useSettings } from './settings';
+import { useSettings, type SettingsState } from './settings';
 import { notify } from './toasts';
 import { useUi } from './ui';
 
@@ -43,11 +44,28 @@ export const useAssist = create<AssistState>()((set) => ({
 export const hasKey = (status: AiStatus | null, provider: AiKeyedService) =>
   !!status?.[`${provider}Key`];
 
-/** Fournisseur prêt : sa clé enregistrée, ou Copilot CLI installée (la connexion se vérifie à l'usage). */
-function ready(provider: AiProvider, state: Pick<AssistState, 'status' | 'copilot'>) {
+/**
+ * Fournisseur prêt : sa clé enregistrée, Copilot CLI installée (la connexion se vérifie à
+ * l'usage), ou pour un modèle local une adresse et un modèle choisis (le serveur peut être
+ * arrêté : l'erreur le dira).
+ */
+function ready(
+  provider: AiProvider,
+  state: Pick<AssistState, 'status' | 'copilot'>,
+  local: boolean,
+) {
+  if (provider === 'local') return local;
   if (provider === 'copilot') return !!state.copilot?.installed;
   return hasKey(state.status, provider);
 }
+
+/** Modèle local configuré (adresse et modèle). */
+const localReady = (s: Pick<SettingsState, 'aiLocalUrl' | 'aiModels'>) =>
+  !!s.aiLocalUrl.trim() && !!s.aiModels.local?.trim();
+
+/** Rien à lire du moteur pour savoir si le fournisseur est prêt. */
+const loadedFor = (provider: AiProvider, state: Pick<AssistState, 'status' | 'copilot'>) =>
+  provider === 'local' || (provider === 'copilot' ? state.copilot : state.status) !== null;
 
 /**
  * Fonctions IA affichées (interrupteur de Réglages › IA) : désactivées, aucun bouton, menu ni
@@ -59,8 +77,9 @@ export const useAiEnabled = () => useSettings((s) => s.aiEnabled);
 export function useAiReady(): boolean {
   const enabled = useAiEnabled();
   const provider = useSettings((s) => s.aiProvider);
-  const isReady = useAssist((s) => enabled && ready(provider, s));
-  const loaded = useAssist((s) => (provider === 'copilot' ? s.copilot : s.status) !== null);
+  const local = useSettings(localReady);
+  const isReady = useAssist((s) => enabled && ready(provider, s, local));
+  const loaded = useAssist((s) => loadedFor(provider, s));
   // État lu au premier besoin (un seul appel : il reste ensuite renseigné).
   useEffect(() => {
     if (!enabled || loaded) return;
@@ -75,9 +94,9 @@ async function aiReady() {
   const { aiEnabled, aiProvider: provider } = useSettings.getState();
   if (!aiEnabled) return false;
   const state = useAssist.getState();
-  if (provider === 'copilot' && !state.copilot) await state.loadCopilot();
-  else if (provider !== 'copilot' && !state.status) await state.load();
-  return ready(provider, useAssist.getState());
+  if (!loadedFor(provider, state))
+    await (provider === 'copilot' ? state.loadCopilot() : state.load());
+  return ready(provider, useAssist.getState(), localReady(useSettings.getState()));
 }
 
 /** Lance `action` si les aides IA sont prêtes, sinon ouvre Réglages › IA. */
@@ -89,13 +108,14 @@ export async function withAi(action: () => void) {
 /** Ouvre Réglages › IA (aides à configurer). */
 export const openAiSettings = () => useUi.getState().open({ kind: 'settings', section: 'assist' });
 
-/** Fournisseur, modèle et langue de la réponse, d'après les réglages. */
+/** Fournisseur, modèle, adresse (modèle local) et langue de la réponse, d'après les réglages. */
 export function aiOptions() {
-  const { aiProvider, aiModels, language } = useSettings.getState();
+  const { aiProvider, aiModels, aiLocalUrl, language } = useSettings.getState();
   const provider: AiService = aiProvider;
   return {
     provider,
     model: aiModels[provider] ?? DEFAULT_MODELS[provider],
+    endpoint: provider === 'local' ? aiLocalUrl.trim() : undefined,
     language: promptLanguage(language),
   };
 }
@@ -113,10 +133,11 @@ export async function streamAi<T extends AiText>(
   const stop = backend.onAiChunk((chunk) => {
     if (chunk.opId !== opId) return;
     text += chunk.text;
-    onText(text);
+    onText(withoutThinking(text));
   });
   try {
-    return await start(opId);
+    const result = await start(opId);
+    return { ...result, text: withoutThinking(result.text) };
   } finally {
     stop();
   }

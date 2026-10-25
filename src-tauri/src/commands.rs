@@ -37,6 +37,8 @@ pub struct AppState {
     pub sources: Arc<sources::SourcesStore>,
     pub runtime: GitRuntime,
     pub http: reqwest::Client,
+    /// Client sans proxy du modèle local (LM Studio, Ollama…).
+    pub local_http: reqwest::Client,
     pub watchers: Watchers,
     /// Fichiers des règles des espaces de travail (`<config>/workspaces`).
     pub rules_dir: std::path::PathBuf,
@@ -2128,6 +2130,16 @@ pub async fn ai_check(
     crate::ai::check_key(&state.http, provider, &key).await
 }
 
+/// Modèles du serveur local `endpoint` (sert aussi à vérifier qu'il répond).
+#[tauri::command]
+pub async fn ai_local_models(
+    state: State<'_, AppState>,
+    endpoint: String,
+) -> CmdResult<Vec<String>> {
+    let endpoint = crate::ai::local_endpoint(Some(&endpoint))?;
+    crate::ai::local_models(&state.local_http, &endpoint).await
+}
+
 /// Envoie une demande au modèle avec la clé du trousseau : le texte part en flux vers
 /// l'interface (`gitsune://ai`), la demande s'annule par `ai_cancel`.
 async fn ai_stream(
@@ -2135,6 +2147,7 @@ async fn ai_stream(
     state: &AppState,
     provider: crate::ai::Provider,
     model: &str,
+    endpoint: Option<&str>,
     prompt: &crate::ai::Prompt,
     op_id: String,
 ) -> CmdResult<crate::ai::AiText> {
@@ -2162,6 +2175,23 @@ async fn ai_stream(
                 })
                 .await
                 .map_err(|e| err!(Task).detail(e.to_string()))?
+            })
+            .await;
+    }
+    if provider == crate::ai::Provider::Local {
+        let endpoint = crate::ai::local_endpoint(endpoint)?;
+        return state
+            .ai
+            .run(&job, |cancel| async move {
+                crate::ai::complete_local(
+                    &state.local_http,
+                    &endpoint,
+                    model,
+                    prompt,
+                    &cancel,
+                    emit,
+                )
+                .await
             })
             .await;
     }
@@ -2196,9 +2226,9 @@ pub async fn ai_commit_message(
     op_id: String,
 ) -> CmdResult<AiAnswer> {
     let path = request.path.clone();
+    let budget = request.provider.patch_budget();
     let (patch, recent) = blocking(move || {
-        let patch =
-            gitsune_core::assist::staged_patch(&path, gitsune_core::assist::DEFAULT_BUDGET)?;
+        let patch = gitsune_core::assist::staged_patch(&path, budget)?;
         let recent = gitsune_core::assist::recent_subjects(&path, 10)?;
         Ok((patch, recent))
     })
@@ -2212,6 +2242,7 @@ pub async fn ai_commit_message(
         &state,
         request.provider,
         &request.model,
+        request.endpoint.as_deref(),
         &prompt,
         op_id,
     )
@@ -2231,17 +2262,16 @@ pub async fn ai_explain_commit(
     op_id: String,
 ) -> CmdResult<AiAnswer> {
     let path = request.path.clone();
+    let budget = request.provider.patch_budget();
     let id = request.commit.clone().unwrap_or_else(|| "HEAD".into());
-    let commit = blocking(move || {
-        gitsune_core::assist::commit_patch(&path, &id, gitsune_core::assist::DEFAULT_BUDGET)
-    })
-    .await?;
+    let commit = blocking(move || gitsune_core::assist::commit_patch(&path, &id, budget)).await?;
     let prompt = crate::ai::explain_commit_prompt(&request, &commit);
     let text = ai_stream(
         &app,
         &state,
         request.provider,
         &request.model,
+        request.endpoint.as_deref(),
         &prompt,
         op_id,
     )
@@ -2262,15 +2292,11 @@ pub async fn ai_explain_branch(
     op_id: String,
 ) -> CmdResult<AiAnswer> {
     let path = request.path.clone();
+    let budget = request.provider.patch_budget();
     let branch = request.branch.clone().unwrap_or_else(|| "HEAD".into());
     let base = request.base.clone();
     let context = blocking(move || {
-        gitsune_core::assist::branch_context(
-            &path,
-            &branch,
-            base.as_deref(),
-            gitsune_core::assist::DEFAULT_BUDGET,
-        )
+        gitsune_core::assist::branch_context(&path, &branch, base.as_deref(), budget)
     })
     .await?;
     let prompt = crate::ai::explain_branch_prompt(&request, &context);
@@ -2279,6 +2305,7 @@ pub async fn ai_explain_branch(
         &state,
         request.provider,
         &request.model,
+        request.endpoint.as_deref(),
         &prompt,
         op_id,
     )
@@ -2298,10 +2325,8 @@ pub async fn ai_review(
     op_id: String,
 ) -> CmdResult<AiAnswer> {
     let path = request.path.clone();
-    let patch = blocking(move || {
-        gitsune_core::assist::staged_patch(&path, gitsune_core::assist::DEFAULT_BUDGET)
-    })
-    .await?;
+    let budget = request.provider.patch_budget();
+    let patch = blocking(move || gitsune_core::assist::staged_patch(&path, budget)).await?;
     if patch.files == 0 {
         return Err(err!(NothingToCommit));
     }
@@ -2311,6 +2336,7 @@ pub async fn ai_review(
         &state,
         request.provider,
         &request.model,
+        request.endpoint.as_deref(),
         &prompt,
         op_id,
     )
@@ -2346,6 +2372,7 @@ pub async fn ai_resolve_conflicts(
         &state,
         request.provider,
         &request.model,
+        request.endpoint.as_deref(),
         &prompt,
         op_id,
     )
@@ -2368,6 +2395,7 @@ pub async fn ai_hook_script(
         &state,
         request.provider,
         &request.model,
+        request.endpoint.as_deref(),
         &prompt,
         op_id,
     )
@@ -2389,6 +2417,7 @@ pub async fn ai_assistant_file(
         &state,
         request.provider,
         &request.model,
+        request.endpoint.as_deref(),
         &prompt,
         op_id,
     )

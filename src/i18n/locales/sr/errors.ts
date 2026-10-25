@@ -109,6 +109,12 @@ export const errors: Messages['errors'] = {
   aiBusy:
     '{subject} je preopterećen ili je dostignuto ograničenje zahteva: pokušajte ponovo za trenutak.',
   aiRefused: 'Model je odbio da odgovori ({subject}).',
+  aiServerUnreachable:
+    'Lokalni server modela ne odgovara na „{subject}”: pokrenite ga (LM Studio: Developer › Start Server; Ollama: otvorite aplikaciju) ili ispravite adresu u Podešavanja › AI.',
+  aiModelMissing:
+    'Model „{subject}” nije pronađen na lokalnom serveru: preuzmite ga ili učitajte, ili izaberite drugi u Podešavanja › AI.',
+  aiContextExceeded:
+    'Zahtev premašuje kontekst modela {subject}: povećajte ga u lokalnom serveru (LM Studio: Context Length; Ollama: num_ctx) ili pošaljite manje izmena.',
   copilotMissing:
     'GitHub Copilot CLI nije pronađen: instalirajte ga (vidi Podešavanja › AI), pa ponovo pokrenite Gitsune.',
   copilotLogin:

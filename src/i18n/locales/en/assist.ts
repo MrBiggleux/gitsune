@@ -14,6 +14,7 @@ export const assist: Messages['assist'] = {
     openai: 'ChatGPT (OpenAI)',
     gemini: 'Gemini (Google)',
     copilot: 'GitHub Copilot',
+    local: 'Local model',
   },
   model: 'Model',
   modelDesc:
@@ -53,6 +54,31 @@ export const assist: Messages['assist'] = {
       one: 'Diff too long: {count} file was only sent as a summary ({files})',
       other: 'Diff too long: {count} files were only sent as a summary ({files})',
     },
+  },
+  local: {
+    server: 'Server',
+    serverDesc:
+      'App that runs the model on your machine. Start its local server (LM Studio: Developer tab › Start Server; Ollama: starts with the app).',
+    custom: 'Other (enter the address)',
+    url: 'API address',
+    checking: 'Connecting to the server…',
+    reachable: {
+      one: 'Server reachable: {count} model available',
+      other: 'Server reachable: {count} models available',
+    },
+    connected: {
+      one: 'Local server reachable: {count} model',
+      other: 'Local server reachable: {count} models',
+    },
+    test: 'Test',
+    download: 'Download {name}',
+    modelDesc: 'Model downloaded on the server, picked from the list or typed in.',
+    modelPlaceholder: 'Choose a model',
+    noModels:
+      'No model on this server: download one (Qwen3 or Gemma 3 for instance), then click “Test”.',
+    unknownModel:
+      'The server does not offer this model: pick one from the list (or load it in the server).',
+    note: 'Nothing leaves your machine and no key is needed. A local model is slower and less accurate than an online one: Gitsune sends it a shorter diff, and a context window of at least 8,000 tokens (a server setting) is recommended.',
   },
   copilot: {
     cli: 'GitHub Copilot CLI',

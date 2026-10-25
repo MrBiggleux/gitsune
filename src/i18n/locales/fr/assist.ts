@@ -12,6 +12,7 @@ export const assist = {
     openai: 'ChatGPT (OpenAI)',
     gemini: 'Gemini (Google)',
     copilot: 'GitHub Copilot',
+    local: 'Modèle local',
   },
   model: 'Modèle',
   modelDesc:
@@ -51,6 +52,31 @@ export const assist = {
       one: 'Diff trop long : {count} fichier n’a été envoyé qu’en résumé ({files})',
       other: 'Diff trop long : {count} fichiers n’ont été envoyés qu’en résumé ({files})',
     },
+  },
+  local: {
+    server: 'Serveur',
+    serverDesc:
+      'Logiciel qui fait tourner le modèle sur votre machine. Démarrez son serveur local (LM Studio : onglet Developer › Start Server ; Ollama : lancé avec l’application).',
+    custom: 'Autre (adresse à saisir)',
+    url: 'Adresse de l’API',
+    checking: 'Connexion au serveur…',
+    reachable: {
+      one: 'Serveur joignable : {count} modèle disponible',
+      other: 'Serveur joignable : {count} modèles disponibles',
+    },
+    connected: {
+      one: 'Serveur local joignable : {count} modèle',
+      other: 'Serveur local joignable : {count} modèles',
+    },
+    test: 'Tester',
+    download: 'Télécharger {name}',
+    modelDesc: 'Modèle téléchargé sur le serveur, à choisir dans la liste ou à saisir.',
+    modelPlaceholder: 'Choisissez un modèle',
+    noModels:
+      'Aucun modèle sur ce serveur : téléchargez-en un (par exemple Qwen3 ou Gemma 3), puis cliquez sur « Tester ».',
+    unknownModel:
+      'Ce modèle n’est pas proposé par le serveur : choisissez-en un dans la liste (ou chargez-le dans le serveur).',
+    note: 'Rien ne quitte votre machine et aucune clé n’est nécessaire. Un modèle local est plus lent et moins précis qu’un modèle en ligne : Gitsune lui envoie un diff plus court, et une fenêtre de contexte d’au moins 8 000 jetons (réglage du serveur) est conseillée.',
   },
   copilot: {
     cli: 'GitHub Copilot CLI',

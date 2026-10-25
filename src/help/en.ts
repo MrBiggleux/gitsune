@@ -382,9 +382,9 @@ export const en: HelpContent = {
     assist: {
       title: 'AI helpers',
       summary:
-        'Commit messages, review, explanations, conflicts and hooks written by Claude, ChatGPT, Gemini or Copilot.',
+        'Commit messages, review, explanations, conflicts and hooks written by Claude, ChatGPT, Gemini, Copilot or a local model.',
       keywords:
-        'ai claude anthropic openai chatgpt gpt gemini google copilot api key model commit message review explain conflict hook skill spell switch',
+        'ai claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp offline api key model commit message review explain conflict hook skill spell switch',
       blocks: [
         {
           type: 'p',
@@ -396,6 +396,7 @@ export const en: HelpContent = {
           items: [
             '**Claude** (Anthropic), **ChatGPT** (OpenAI) and **Gemini** (Google): with an API key, billed per use by the provider and stored in the system keychain. Three models each, from fastest to most capable, with their price.',
             '**GitHub Copilot**: through GitHub Copilot CLI, to install, then **Sign in** (browser) or `copilot login` in a terminal; a GitHub CLI (`gh`) session works too. Requests count toward the Copilot subscription, personal or business. The model has no tools: it reads and changes nothing on the machine.',
+            '**Local model**: a model running on your machine (or your network) with **LM Studio**, **Ollama**, **Jan**, **llama.cpp** or any server compatible with the OpenAI API. Nothing leaves the machine and no key is needed: choose the server (its address is filled in), start it, then pick one of the models it offers (**Test** reloads the list). Slower and less accurate than an online model: Gitsune sends it a shorter diff; set a context window of at least 8,000 tokens in the server.',
           ],
         },
         { type: 'h', text: 'What AI can do' },
@@ -478,7 +479,7 @@ export const en: HelpContent = {
             '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), accent color (the icon’s in the Gitsune themes, the theme’s elsewhere), density, code font, file icons, animations.',
             '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs).',
             '**Spelling**: languages checked in commit messages, personal dictionary.',
-            '**AI**: **AI features** switch (hide everything), provider (Claude, ChatGPT, Gemini or GitHub Copilot), model and API key, stored in the system keychain ([AI helpers](#assist)).',
+            '**AI**: **AI features** switch (hide everything), provider (Claude, ChatGPT, Gemini, GitHub Copilot or local model), model and API key (or local server address), stored in the system keychain ([AI helpers](#assist)).',
             '**Skills**: your personal skills, read by Claude Code and GitHub Copilot in every repository; those from a shared source are read-only.',
             '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces.',
             '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',

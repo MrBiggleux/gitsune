@@ -5,6 +5,7 @@ import {
   promptLanguage,
   splitCommitMessage,
   withoutFence,
+  withoutThinking,
 } from './assist';
 import { parseConflicts } from './conflict';
 
@@ -71,5 +72,13 @@ describe('message de commit reçu', () => {
         '<conflict n="1"><why>?</why><result>\n<<<<<<< HEAD\na\n</result></conflict>',
       ).size,
     ).toBe(0);
+  });
+});
+
+describe('réflexion des modèles locaux', () => {
+  it('retire <think>…</think> en tête, et n’affiche rien tant qu’elle dure', () => {
+    expect(withoutThinking('<think>\nhmm')).toBe('');
+    expect(withoutThinking('<think>hmm</think>\n\nfix: typo')).toBe('fix: typo');
+    expect(withoutThinking('fix: <think> littéral')).toBe('fix: <think> littéral');
   });
 });

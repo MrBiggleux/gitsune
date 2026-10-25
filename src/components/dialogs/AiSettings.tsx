@@ -1,35 +1,42 @@
 import {
   Check,
+  CircleAlert,
   Download,
   ExternalLink,
   KeyRound,
+  Link2,
   LogIn,
+  PlugZap,
   RefreshCw,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import {
   COPILOT_AUTO,
   COPILOT_INSTALL_URL,
   DEFAULT_MODELS,
   KEYED_SERVICES,
+  LOCAL_SERVERS,
+  localServerOf,
   type AiKeyedService,
   type AiProvider,
+  type LocalServerId,
 } from '../../lib/assist';
 import { backend } from '../../lib/backend';
 import { openLink } from '../../lib/openLink';
 import { hasKey, useAssist } from '../../store/assist';
 import { useSettings } from '../../store/settings';
-import { notify } from '../../store/toasts';
+import { errorText, notify } from '../../store/toasts';
 import { AiProviderMark } from '../AiProviderMark';
 import { Combobox, Select } from '../Select';
 import { Setting, Spinner, Switch } from '../ui';
 
 /**
  * Réglages › IA : fournisseur, modèle, et sa clé d'API (dans le trousseau du système :
- * l'interface ne sait que si elle existe) ou, pour Copilot, sa CLI et sa connexion.
+ * l'interface ne sait que si elle existe), pour Copilot sa CLI et sa connexion, pour un
+ * modèle local l'adresse de son serveur.
  */
 export function AiSettings() {
   const t = useT();
@@ -56,15 +63,19 @@ export function AiSettings() {
               value={provider}
               onChange={(aiProvider) => set({ aiProvider })}
               aria-label={t('assist.provider')}
-              options={(['anthropic', 'openai', 'gemini', 'copilot'] as const).map((p) => ({
-                value: p,
-                label: t(`assist.providers.${p}`),
-                icon: <AiProviderMark provider={p} />,
-              }))}
+              options={(['anthropic', 'openai', 'gemini', 'copilot', 'local'] as const).map(
+                (p) => ({
+                  value: p,
+                  label: t(`assist.providers.${p}`),
+                  icon: <AiProviderMark provider={p} />,
+                }),
+              )}
             />
           </Setting>
           {provider === 'copilot' ? (
             <CopilotSettings />
+          ) : provider === 'local' ? (
+            <LocalSettings />
           ) : (
             <KeyedSettings key={provider} provider={provider} />
           )}
@@ -302,6 +313,158 @@ function CopilotSettings() {
         />
       </Setting>
       <p className="desc faint ai-copilot-note">{t('assist.copilot.note')}</p>
+    </>
+  );
+}
+
+/** État du serveur local : en cours de test, joignable (ses modèles) ou en erreur. */
+type LocalCheck =
+  { kind: 'checking' } | { kind: 'ok'; models: string[] } | { kind: 'error'; message: string };
+
+/** Délai avant de tester une adresse en cours de saisie. */
+const CHECK_DELAY = 600;
+
+/**
+ * Modèle local (LM Studio, Ollama, Jan, llama.cpp…) : serveur, adresse de son API et modèle,
+ * choisi parmi ceux que le serveur propose. Aucune clé : rien ne quitte la machine.
+ */
+function LocalSettings() {
+  const t = useT();
+  const url = useSettings((s) => s.aiLocalUrl);
+  const model = useSettings((s) => s.aiModels.local ?? '');
+  const set = useSettings((s) => s.set);
+  const [check, setCheck] = useState<LocalCheck>({ kind: 'checking' });
+  // Astuce React : un compteur dans une ref écarte la réponse d'un test devenu obsolète
+  // (adresse modifiée entre-temps) sans provoquer de rendu.
+  const latest = useRef(0);
+  // Serveur changé dans la liste : son premier modèle remplace celui de l'ancien serveur.
+  const switched = useRef(false);
+
+  const setModel = (local: string) =>
+    set({ aiModels: { ...useSettings.getState().aiModels, local } });
+
+  const run = async (endpoint: string, announce: boolean) => {
+    const id = ++latest.current;
+    setCheck({ kind: 'checking' });
+    try {
+      const models = await backend.aiLocalModels(endpoint);
+      if (id !== latest.current) return;
+      setCheck({ kind: 'ok', models });
+      // Premier modèle proposé tant qu'aucun n'est choisi (ou après un changement de serveur).
+      const current = useSettings.getState().aiModels.local?.trim();
+      if (models[0] && (!current || (switched.current && !models.includes(current))))
+        setModel(models[0]);
+      switched.current = false;
+      if (announce) notify.success(t('assist.local.connected', { count: models.length }));
+    } catch (error) {
+      if (id !== latest.current) return;
+      setCheck({ kind: 'error', message: errorText(error) });
+    }
+  };
+
+  // Test de l'adresse à l'ouverture et après chaque saisie (différé : pas une requête par
+  // touche frappée).
+  useEffect(() => {
+    const timer = setTimeout(() => void run(url, false), CHECK_DELAY);
+    return () => clearTimeout(timer);
+    // `run` change à chaque rendu ; seule l'adresse relance le test.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url]);
+
+  const server = localServerOf(url);
+  const models = check.kind === 'ok' ? check.models : [];
+  const unknownModel = check.kind === 'ok' && !!model.trim() && !models.includes(model.trim());
+
+  return (
+    <>
+      <Setting title={t('assist.local.server')} desc={t('assist.local.serverDesc')}>
+        <Select<LocalServerId | 'custom'>
+          className="settings-select ai-select"
+          value={server?.id ?? 'custom'}
+          onChange={(id) => {
+            const preset = LOCAL_SERVERS.find((s) => s.id === id);
+            if (!preset) return;
+            switched.current = true;
+            set({ aiLocalUrl: preset.url });
+          }}
+          aria-label={t('assist.local.server')}
+          options={[
+            ...LOCAL_SERVERS.map((s) => ({ value: s.id, label: s.name, hint: s.url })),
+            { value: 'custom' as const, label: t('assist.local.custom') },
+          ]}
+        />
+      </Setting>
+      <div className="setting column">
+        <div>
+          <div>{t('assist.local.url')}</div>
+          <div className="desc">
+            {check.kind === 'checking' ? (
+              t('assist.local.checking')
+            ) : check.kind === 'ok' ? (
+              <span className="badge ok">
+                <Check size={11} /> {t('assist.local.reachable', { count: check.models.length })}
+              </span>
+            ) : (
+              <span className="ai-local-error">
+                <CircleAlert size={12} /> {check.message}
+              </span>
+            )}
+          </div>
+        </div>
+        <form
+          className="input-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(url, true);
+          }}
+        >
+          <div className="input-icon grow">
+            <Link2 size={14} />
+            <input
+              className="input mono"
+              value={url}
+              spellCheck={false}
+              autoComplete="off"
+              placeholder={LOCAL_SERVERS[0].url}
+              aria-label={t('assist.local.url')}
+              onChange={(e) => set({ aiLocalUrl: e.target.value })}
+            />
+          </div>
+          <button type="submit" className="btn" disabled={check.kind === 'checking'}>
+            {check.kind === 'checking' ? <Spinner /> : <PlugZap size={14} />}{' '}
+            {t('assist.local.test')}
+          </button>
+        </form>
+        {server && (
+          <div className="ai-key-actions">
+            <button type="button" className="btn ghost" onClick={() => void openLink(server.site)}>
+              <ExternalLink size={14} /> {t('assist.local.download', { name: server.name })}
+            </button>
+          </div>
+        )}
+      </div>
+      <Setting
+        title={t('assist.model')}
+        desc={
+          unknownModel
+            ? t('assist.local.unknownModel')
+            : check.kind === 'ok' && !models.length
+              ? t('assist.local.noModels')
+              : t('assist.local.modelDesc')
+        }
+      >
+        <Combobox
+          className="input mono"
+          style={{ width: 240 }}
+          value={model}
+          suggestions={models}
+          placeholder={t('assist.local.modelPlaceholder')}
+          spellCheck={false}
+          aria-label={t('assist.model')}
+          onChange={(value) => setModel(value.trim())}
+        />
+      </Setting>
+      <p className="desc faint ai-copilot-note">{t('assist.local.note')}</p>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { Cpu } from 'lucide-react';
 import claudeLogo from '../assets/providers/claude.svg';
 import geminiLogo from '../assets/providers/gemini.svg';
 import type { AiService } from '../lib/types';
@@ -5,12 +6,15 @@ import { COPILOT_PATH, OPENAI_PATH } from './aiLogos';
 
 /**
  * Logo officiel d'un fournisseur d'IA (marques déposées, pour identifier le service) :
- * Claude et Gemini en couleurs, OpenAI et Copilot (noirs à l'origine) suivent le thème.
+ * Claude et Gemini en couleurs, OpenAI et Copilot (noirs à l'origine) suivent le thème ;
+ * un processeur pour un modèle local (pas de marque : LM Studio, Ollama…).
  */
 export function AiProviderMark({ provider, size = 14 }: { provider: AiService; size?: number }) {
   return (
     <span className="provider-mark" style={{ width: size, height: size }}>
-      {provider === 'anthropic' || provider === 'gemini' ? (
+      {provider === 'local' ? (
+        <Cpu size={size} aria-hidden />
+      ) : provider === 'anthropic' || provider === 'gemini' ? (
         <img src={provider === 'anthropic' ? claudeLogo : geminiLogo} alt="" draggable={false} />
       ) : (
         <svg viewBox={provider === 'openai' ? '0 0 256 260' : '0 0 24 24'} aria-hidden>

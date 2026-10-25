@@ -253,6 +253,7 @@ export const tauriBackend: Backend = {
   aiStatus: () => call<never>('ai_status')(),
   setAiKey: (provider, key) => call<void>('set_ai_key')({ provider, key }),
   aiCheck: (provider, key) => call<void>('ai_check')({ provider, key }),
+  aiLocalModels: (endpoint) => call<never>('ai_local_models')({ endpoint }),
   copilotStatus: () => call<never>('copilot_status')(),
   copilotLogin: () => call<void>('copilot_login')(),
   aiCommitMessage: (request, opId) => call<never>('ai_commit_message')({ request, opId }),

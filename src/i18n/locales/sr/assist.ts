@@ -14,6 +14,7 @@ export const assist: Messages['assist'] = {
     openai: 'ChatGPT (OpenAI)',
     gemini: 'Gemini (Google)',
     copilot: 'GitHub Copilot',
+    local: 'Lokalni model',
   },
   model: 'Model',
   modelDesc:
@@ -54,6 +55,33 @@ export const assist: Messages['assist'] = {
       few: 'Diff je predugačak: {count} fajla su poslata samo kao sažetak ({files})',
       other: 'Diff je predugačak: {count} fajlova je poslato samo kao sažetak ({files})',
     },
+  },
+  local: {
+    server: 'Server',
+    serverDesc:
+      'Program koji pokreće model na vašem računaru. Pokrenite njegov lokalni server (LM Studio: kartica Developer › Start Server; Ollama: pokreće se sa aplikacijom).',
+    custom: 'Drugo (unesite adresu)',
+    url: 'Adresa API-ja',
+    checking: 'Povezivanje sa serverom…',
+    reachable: {
+      one: 'Server je dostupan: {count} model',
+      few: 'Server je dostupan: {count} modela',
+      other: 'Server je dostupan: {count} modela',
+    },
+    connected: {
+      one: 'Lokalni server je dostupan: {count} model',
+      few: 'Lokalni server je dostupan: {count} modela',
+      other: 'Lokalni server je dostupan: {count} modela',
+    },
+    test: 'Testiraj',
+    download: 'Preuzmi {name}',
+    modelDesc: 'Model preuzet na server, izaberite ga sa liste ili ga unesite.',
+    modelPlaceholder: 'Izaberite model',
+    noModels:
+      'Na ovom serveru nema modela: preuzmite jedan (na primer Qwen3 ili Gemma 3), pa kliknite na „Testiraj“.',
+    unknownModel:
+      'Server ne nudi ovaj model: izaberite jedan sa liste (ili ga učitajte u serveru).',
+    note: 'Ništa ne napušta vaš računar i ključ nije potreban. Lokalni model je sporiji i manje precizan od modela na mreži: Gitsune mu šalje kraći diff, a preporučuje se kontekst od najmanje 8.000 tokena (podešavanje servera).',
   },
   copilot: {
     cli: 'GitHub Copilot CLI',

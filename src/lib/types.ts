@@ -319,11 +319,14 @@ export interface ProgressEvent {
   bytes: number;
 }
 
-/** Fournisseur d'IA : Claude, OpenAI, Gemini (clé d'API) ou GitHub Copilot (sa CLI). */
-export type AiService = 'anthropic' | 'openai' | 'gemini' | 'copilot';
+/**
+ * Fournisseur d'IA : Claude, OpenAI, Gemini (clé d'API), GitHub Copilot (sa CLI) ou modèle
+ * local (serveur compatible OpenAI : LM Studio, Ollama…).
+ */
+export type AiService = 'anthropic' | 'openai' | 'gemini' | 'copilot' | 'local';
 
 /** Fournisseurs à clé d'API, rangée dans le trousseau. */
-export type AiKeyedService = Exclude<AiService, 'copilot'>;
+export type AiKeyedService = Exclude<AiService, 'copilot' | 'local'>;
 
 /** Aides IA : clés enregistrées (les clés elles-mêmes ne quittent jamais le moteur). */
 export interface AiStatus {
@@ -349,6 +352,8 @@ export interface AiCommitMessageRequest {
   provider: AiService;
   path: string;
   model: string;
+  /** Adresse du serveur, pour un modèle local. */
+  endpoint?: string;
   /** Langue de l'interface, en toutes lettres et en anglais (« French »). */
   language: string;
   convention: { types: string[]; scopes: string[] } | null;
@@ -371,6 +376,8 @@ export interface AiRepoRequest {
   provider: AiService;
   path: string;
   model: string;
+  /** Adresse du serveur, pour un modèle local. */
+  endpoint?: string;
   /** Langue de la réponse (« French »). */
   language: string;
   commit?: string;
@@ -394,6 +401,8 @@ export interface AiConflictPart {
 export interface AiConflictsRequest {
   provider: AiService;
   model: string;
+  /** Adresse du serveur, pour un modèle local (`http://localhost:1234/v1`). */
+  endpoint?: string;
   language: string;
   file: string;
   oursLabel: string;
@@ -410,6 +419,8 @@ export interface AiConflicts extends AiText {
 export interface AiHookScriptRequest {
   provider: AiService;
   model: string;
+  /** Adresse du serveur, pour un modèle local (`http://localhost:1234/v1`). */
+  endpoint?: string;
   /** Langue des commentaires et des messages du script (« French »). */
   language: string;
   hook: string;
@@ -423,6 +434,8 @@ export interface AiHookScriptRequest {
 export interface AiAssistantFileRequest {
   provider: AiService;
   model: string;
+  /** Adresse du serveur, pour un modèle local (`http://localhost:1234/v1`). */
+  endpoint?: string;
   language: string;
   kind: 'skill' | 'instructions' | 'prompt' | 'agent';
   /** Chemin ou nom du fichier, pour le contexte. */
