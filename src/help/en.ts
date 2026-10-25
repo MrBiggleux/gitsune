@@ -254,7 +254,7 @@ export const en: HelpContent = {
             '**Pull requests** (GitHub, Azure DevOps, GitLab): toolbar button or sidebar. Review state, detailed checks (CI), branch checkout, closed PRs.',
             '**Stacks**: PRs built on top of each other are grouped.',
             '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket): from the palette ({key:palette}, “Issues”): filters, details and comments, creation, closing, labels, assignees, branch for an issue.',
-            '**Boards**: GitHub Projects, GitLab boards and Azure Boards, with drag and drop of cards.',
+            '**Boards**: GitHub Projects, GitLab boards and Azure Boards, with drag and drop of cards. On GitHub, **New project** (+ button) creates one, linked to the repository, with Todo, In Progress and Done columns (`project` scope).',
           ],
         },
         {

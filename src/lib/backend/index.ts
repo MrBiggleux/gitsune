@@ -68,6 +68,7 @@ import type {
   ProjectBoard,
   ProjectItemMove,
   ProjectList,
+  ProjectSummary,
   LfsInfo,
   LfsStatus,
   LogOptions,
@@ -452,6 +453,8 @@ export interface Backend {
     contentId: string,
     accountId?: string,
   ): Promise<string>;
+  /** Crée un projet lié au dépôt (GitHub, portée `project`). */
+  createProject(path: string, title: string, accountId?: string): Promise<ProjectSummary>;
   sshKeys(): Promise<SshKey[]>;
   /** Crée une clé ed25519 dans ~/.ssh ; la phrase de passe est gardée dans le trousseau. */
   generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;

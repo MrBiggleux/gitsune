@@ -716,3 +716,47 @@ export function addDemoItem(
   project.summary.items = project.items.length;
   return id;
 }
+
+/** Nouveau projet lié au dépôt, avec le champ « Status » que GitHub crée d'office. */
+export function createDemoProject(
+  store: DemoIssueStore,
+  hosted: HostedRepo,
+  title: string,
+): ProjectSummary {
+  const number = Math.max(0, ...store.projects.map((p) => p.summary.number)) + 1;
+  const id = `PVT_new_${++serial}`;
+  const option = (key: string, name: string, color: string) => ({
+    id: `${id}_${key}`,
+    name,
+    color,
+    description: null,
+  });
+  const project: DemoProject = {
+    summary: {
+      id,
+      number,
+      title,
+      url: `https://github.com/users/${hosted.owner}/projects/${number}`,
+      owner: hosted.owner,
+      description: null,
+      closed: false,
+      linked: true,
+      items: 0,
+    },
+    fields: [
+      {
+        id: `${id}_status`,
+        name: 'Status',
+        kind: 'single-select',
+        options: [
+          option('todo', 'Todo', 'green'),
+          option('doing', 'In Progress', 'yellow'),
+          option('done', 'Done', 'purple'),
+        ],
+      },
+    ],
+    items: [],
+  };
+  store.projects = [project, ...store.projects];
+  return { ...project.summary };
+}

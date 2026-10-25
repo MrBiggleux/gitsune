@@ -293,6 +293,7 @@ pub fn run() {
             commands::project_board,
             commands::move_project_item,
             commands::add_to_project,
+            commands::create_project,
             commands::ssh_keys,
             commands::generate_ssh_key,
             commands::upload_ssh_key,

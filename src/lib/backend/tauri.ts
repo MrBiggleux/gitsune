@@ -335,6 +335,8 @@ export const tauriBackend: Backend = {
     call<void>('move_project_item')({ path, accountId, target }),
   addToProject: (path, projectId, contentId, accountId) =>
     call<string>('add_to_project')({ path, accountId, projectId, contentId }),
+  createProject: (path, title, accountId) =>
+    call<never>('create_project')({ path, accountId, title }),
   sshKeys: () => call<never>('ssh_keys')(),
   generateSshKey: (name, comment, passphrase) =>
     call<never>('generate_ssh_key')({ name, comment, passphrase }),

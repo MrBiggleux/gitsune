@@ -62,6 +62,7 @@ import {
   addDemoItem,
   commentDemoIssue,
   createDemoIssue,
+  createDemoProject,
   demoIssueDetail,
   demoIssueStore,
   demoProjectBoard,
@@ -3251,6 +3252,14 @@ export const demoBackend: Backend = {
     const { store, account } = issueSession(path, accountId);
     if (lacksProjectScope(account.id)) fail('missingScope', 'project');
     return addDemoItem(store, projectId, contentId) ?? fail('providerNotFound', 'github.com');
+  },
+  async createProject(path, title, accountId) {
+    await write();
+    const { store, account, hosted } = issueSession(path, accountId);
+    if (hosted.provider !== 'github') fail('unsupportedProvider', hosted.provider);
+    if (lacksProjectScope(account.id)) fail('missingScope', 'project');
+    if (!title.trim()) fail('nameRequired');
+    return copy(createDemoProject(store, hosted, title.trim()));
   },
   async sshKeys() {
     await read();

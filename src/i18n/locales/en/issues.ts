@@ -137,6 +137,14 @@ export const issues: Messages['issues'] = {
     linked: 'linked to repository',
     closedProject: 'closed',
     mode: { board: 'Board', table: 'Table' },
+    create: 'New project',
+    createName: 'Project name',
+    createPlaceholder: 'Project name, for example “Roadmap”',
+    createSubmit: 'Create',
+    createCancel: 'Cancel',
+    createHint:
+      'Created under the repository owner and linked to this repository, with Todo, In Progress and Done columns (token “project” scope).',
+    created: 'Project “{name}” created',
     noProjects: 'No projects',
     noProjectsHint:
       'No project is linked to this repository or its owner. Create one on GitHub (Projects).',
@@ -171,6 +179,7 @@ export const issues: Messages['issues'] = {
     comment: 'Could not comment on issue #{number}',
     move: 'Could not move the card',
     addToProject: 'Could not add the issue to the project',
+    createProject: 'Could not create the project',
   },
   ghost: 'deleted account',
   sidebar: 'Issues',

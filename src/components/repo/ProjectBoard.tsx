@@ -9,7 +9,9 @@ import {
   GitPullRequestDraft,
   KanbanSquare,
   Lock,
+  Plus,
   Table2,
+  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -53,6 +55,7 @@ export function ProjectsPane({ path }: { path: string }) {
   const projects = data.projects;
   const hosted = useHosted(path);
   const features = issueFeatures(hosted?.provider);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     if (!projects && !data.projectsLoading) void useIssues.getState().loadProjects(path);
@@ -92,6 +95,9 @@ export function ProjectsPane({ path }: { path: string }) {
           : hosted?.provider === 'azure'
             ? t('issues.board.noBoardsHintAzure')
             : t('issues.board.noProjectsHint')}
+        {features.createProject && (
+          <NewProjectForm path={path} open={creating} onOpen={setCreating} centered />
+        )}
       </Empty>
     );
   }
@@ -145,6 +151,16 @@ export function ProjectsPane({ path }: { path: string }) {
         )}
         {data.boardLoading && <Spinner />}
         <span className="grow" />
+        {features.createProject && !creating && (
+          <button
+            type="button"
+            className="icon-btn"
+            title={t('issues.board.create')}
+            onClick={() => setCreating(true)}
+          >
+            <Plus size={15} />
+          </button>
+        )}
         {current && (
           <button
             type="button"
@@ -156,6 +172,7 @@ export function ProjectsPane({ path }: { path: string }) {
           </button>
         )}
       </div>
+      {creating && <NewProjectForm path={path} open onOpen={setCreating} />}
       {board?.truncated && (
         <div className="board-note">
           {t('issues.board.truncated', { count: board.items.length })}
@@ -182,6 +199,84 @@ export function ProjectsPane({ path }: { path: string }) {
         <Board path={path} board={board} />
       )}
     </>
+  );
+}
+
+/**
+ * Création d'un projet : un bouton, puis un champ pour son nom. Sous l'état vide, ou en
+ * bandeau sous la barre des filtres.
+ */
+function NewProjectForm({
+  path,
+  open,
+  onOpen,
+  centered = false,
+}: {
+  path: string;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  centered?: boolean;
+}) {
+  const t = useT();
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!open) {
+    return (
+      <div className={`board-create${centered ? ' centered' : ''}`}>
+        <button type="button" className="btn primary" onClick={() => onOpen(true)}>
+          <Plus size={14} /> {t('issues.board.create')}
+        </button>
+      </div>
+    );
+  }
+  const submit = async () => {
+    if (!title.trim() || busy) return;
+    setBusy(true);
+    const done = await useIssues.getState().createProject(path, title.trim());
+    setBusy(false);
+    if (done) {
+      setTitle('');
+      onOpen(false);
+    }
+  };
+  return (
+    <form
+      className={`board-create${centered ? ' centered' : ''}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <input
+        className="input"
+        // Astuce React : `autoFocus` place le curseur dans le champ dès son apparition.
+        autoFocus
+        value={title}
+        placeholder={t('issues.board.createPlaceholder')}
+        aria-label={t('issues.board.createName')}
+        disabled={busy}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            onOpen(false);
+          }
+        }}
+      />
+      <button type="submit" className="btn primary" disabled={!title.trim() || busy}>
+        {busy ? <Spinner /> : <Plus size={14} />} {t('issues.board.createSubmit')}
+      </button>
+      <button
+        type="button"
+        className="icon-btn"
+        title={t('issues.board.createCancel')}
+        aria-label={t('issues.board.createCancel')}
+        onClick={() => onOpen(false)}
+      >
+        <X size={15} />
+      </button>
+      <span className="faint board-create-hint">{t('issues.board.createHint')}</span>
+    </form>
   );
 }
 

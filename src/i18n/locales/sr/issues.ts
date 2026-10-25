@@ -142,6 +142,14 @@ export const issues: Messages['issues'] = {
     linked: 'povezan sa repozitorijumom',
     closedProject: 'zatvoren',
     mode: { board: 'Tabla', table: 'Tabela' },
+    create: 'Novi projekat',
+    createName: 'Ime projekta',
+    createPlaceholder: 'Ime projekta, na primer „Plan razvoja”',
+    createSubmit: 'Napravi',
+    createCancel: 'Otkaži',
+    createHint:
+      'Pravi se kod vlasnika repozitorijuma i povezuje sa ovim repozitorijumom, sa kolonama Todo, In Progress i Done (opseg „project” tokena).',
+    created: 'Projekat „{name}” je napravljen',
     noProjects: 'Nema projekata',
     noProjectsHint:
       'Nijedan projekat nije povezan sa ovim repozitorijumom ni njegovim vlasnikom. Napravite ga na GitHub-u (Projects).',
@@ -176,6 +184,7 @@ export const issues: Messages['issues'] = {
     comment: 'Nije moguće komentarisati issue #{number}',
     move: 'Nije moguće premestiti karticu',
     addToProject: 'Nije moguće dodati issue u projekat',
+    createProject: 'Projekat nije moguće napraviti',
   },
   ghost: 'obrisan nalog',
   sidebar: 'Issues',

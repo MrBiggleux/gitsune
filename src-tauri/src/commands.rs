@@ -25,7 +25,8 @@ use crate::accounts::{Account, AccountCheck, AccountInput, AccountStore};
 use crate::credentials::AppCredentials;
 use crate::providers::{
     self, Issue, IssueComment, IssueDetail, IssueList, IssueMeta, IssueQuery, IssueTitle,
-    IssueUpdate, NewIssue, ProjectBoard, ProjectItemMove, ProjectList, PullRequestList, RemoteRepo,
+    IssueUpdate, NewIssue, ProjectBoard, ProjectItemMove, ProjectList, ProjectSummary,
+    PullRequestList, RemoteRepo,
 };
 use crate::watch::Watchers;
 
@@ -1666,6 +1667,21 @@ pub async fn add_to_project(
         &content_id,
     )
     .await
+}
+
+/// Crée un projet lié au dépôt (GitHub).
+#[tauri::command]
+pub async fn create_project(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    title: String,
+) -> CmdResult<ProjectSummary> {
+    if title.trim().is_empty() {
+        return Err(err!(NameRequired));
+    }
+    let (hosted, account, token) = issue_session(&state, path, account_id).await?;
+    providers::create_project(&state.http, &account, &token, &hosted, &title).await
 }
 
 #[tauri::command]

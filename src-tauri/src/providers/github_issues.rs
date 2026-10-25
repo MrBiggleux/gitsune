@@ -957,6 +957,51 @@ pub async fn add_to_project(
     Ok(text(&data["addProjectV2ItemById"]["item"]["id"]).unwrap_or_default())
 }
 
+/// Crée un projet chez le propriétaire du dépôt (personne ou organisation), lié au dépôt.
+/// GitHub lui donne d'office un champ « Status » (Todo, In Progress, Done).
+pub async fn create_project(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    title: &str,
+) -> Result<ProjectSummary, Error> {
+    const IDS: &str = r#"query($owner: String!, $name: String!) {
+      repository(owner: $owner, name: $name) { id owner { id } }
+    }"#;
+    let ids = query(
+        client,
+        account,
+        token,
+        IDS,
+        json!({ "owner": hosted.owner, "name": hosted.name }),
+        None,
+    )
+    .await?;
+    let repository = text(&ids["repository"]["id"]);
+    let owner = text(&ids["repository"]["owner"]["id"]);
+    let (Some(repository), Some(owner)) = (repository, owner) else {
+        return Err(err!(ProviderNotFound, account.host.clone()));
+    };
+    let gql = format!(
+        "mutation($owner: ID!, $repository: ID!, $title: String!) {{
+          createProjectV2(input: {{ownerId: $owner, repositoryId: $repository, title: $title}}) {{
+            projectV2 {{ ...ProjectFields }}
+          }}
+        }}{PROJECT_FIELDS}"
+    );
+    let data = query(
+        client,
+        account,
+        token,
+        &gql,
+        json!({ "owner": owner, "repository": repository, "title": title.trim() }),
+        Some(WRITE_PROJECT),
+    )
+    .await?;
+    Ok(parse_project(&data["createProjectV2"]["projectV2"], true))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

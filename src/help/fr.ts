@@ -254,7 +254,7 @@ export const fr: HelpContent = {
             '**Pull requests** (GitHub, Azure DevOps, GitLab) : bouton de la barre d’outils ou barre latérale. État de relecture, vérifications (CI) détaillées, checkout de la branche, PR fermées.',
             '**Piles** : les PR qui s’appuient les unes sur les autres sont regroupées.',
             '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket) : depuis la palette ({key:palette}, « Issues ») : filtres, détail et commentaires, création, fermeture, étiquettes, personnes assignées, branche pour une issue.',
-            '**Tableaux** : GitHub Projects, tableaux GitLab et Azure Boards, avec glisser-déposer des cartes.',
+            '**Tableaux** : GitHub Projects, tableaux GitLab et Azure Boards, avec glisser-déposer des cartes. Chez GitHub, **Nouveau projet** (bouton +) en crée un, lié au dépôt, avec les colonnes Todo, In Progress et Done (portée `project`).',
           ],
         },
         {

@@ -255,7 +255,7 @@ export const sr: HelpContent = {
             '**Pull requestovi** (GitHub, Azure DevOps, GitLab): dugme na traci alata ili bočna traka. Stanje pregleda, detaljne provere (CI), checkout grane, zatvoreni PR-ovi.',
             '**Stekovi**: PR-ovi koji se oslanjaju jedan na drugi su grupisani.',
             '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket): iz palete ({key:palette}, „Issues”): filteri, detalji i komentari, kreiranje, zatvaranje, oznake, zaduženi, grana za issue.',
-            '**Table**: GitHub Projects, GitLab table i Azure Boards, sa prevlačenjem kartica.',
+            '**Table**: GitHub Projects, GitLab table i Azure Boards, sa prevlačenjem kartica. Na GitHubu, **Novi projekat** (dugme +) pravi jedan, povezan sa repozitorijumom, sa kolonama Todo, In Progress i Done (opseg `project`).',
           ],
         },
         {
