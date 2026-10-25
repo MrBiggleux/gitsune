@@ -87,6 +87,20 @@ export const assist: Messages['assist'] = {
       other: '{count} fajlova je pročitano samo kao sažetak (commit je predugačak).',
     },
   },
+  branch: {
+    action: 'Objasni uz AI',
+    title: 'Grana {branch}',
+    subtitle: 'U poređenju sa {base}',
+    noBase: 'Poslednji commit-ovi grane',
+    writing: 'Čitanje grane…',
+    note: 'Commit-ovi grane i njen diff od zajedničkog pretka šalju se izabranom modelu.',
+    failed: 'Objašnjenje grane nije uspelo',
+    truncated: {
+      one: '{count} fajl je pročitan samo kao sažetak (diff je predugačak).',
+      few: '{count} fajla su pročitana samo kao sažetak (diff je predugačak).',
+      other: '{count} fajlova je pročitano samo kao sažetak (diff je predugačak).',
+    },
+  },
   review: {
     action: 'Pregledaj uz AI',
     title: 'Pregled AI-ja',

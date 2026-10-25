@@ -313,6 +313,17 @@ export const repo = {
     },
   },
   conflicts: {
+    openInTool: 'Ouvrir dans {tool}',
+    openInToolHint:
+      'Résoudre ce fichier dans {tool} : Gitsune attend sa fermeture puis relit le résultat',
+    chooseTool: 'Choisir un outil de fusion externe…',
+    toolWaiting: 'En attente de {tool}…',
+    toolFailed: 'Lancement de {tool} impossible',
+    toolUnchanged: '{tool} a été fermé sans modifier le fichier.',
+    toolMarkers: 'Des marqueurs de conflit subsistent : terminez la résolution ici ou dans {tool}.',
+    toolResolvedTitle: 'Marquer « {file} » comme résolu ?',
+    toolResolvedMessage: '{tool} a enregistré le fichier sans marqueur de conflit.',
+    toolResolve: 'Marquer comme résolu',
     back: 'Retour au graphe',
     title: 'Résolution des conflits',
     remaining: { one: '{count} restant', other: '{count} restants' },

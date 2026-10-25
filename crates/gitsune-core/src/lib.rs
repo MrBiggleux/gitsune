@@ -22,6 +22,7 @@ pub mod index;
 pub mod lfs;
 pub mod media;
 pub mod mentions;
+pub mod merge_tool;
 pub mod merged;
 pub mod ops;
 pub mod ownership;

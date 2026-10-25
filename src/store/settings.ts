@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { systemLanguage, type Language } from '../i18n/languages';
+import type { MergeToolConfig } from '../lib/types';
 import { DEFAULT_MODELS, type AiProvider, type AiService } from '../lib/assist';
 import type { IssueTracker } from '../lib/links';
 import type { TagSort } from '../lib/refSort';
@@ -87,6 +88,8 @@ export interface SettingsState {
    * Désactivé par défaut : les compter oblige à lire les deux versions de chaque fichier.
    */
   lineCounts: boolean;
+  /** Outil de fusion externe pour les conflits (`null` : aucun). */
+  mergeTool: (MergeToolConfig & { id: string; name: string }) | null;
   /**
    * Fonctions IA affichées (aides, éditeurs des fichiers d'assistants) ; désactivées, rien
    * de ce qui touche à l'IA n'apparaît dans Gitsune.
@@ -138,6 +141,7 @@ export const useSettings = create<SettingsState>()(
       fileIcons: true,
       graphIssues: true,
       lineCounts: false,
+      mergeTool: null,
       aiEnabled: true,
       aiProvider: 'anthropic',
       aiModels: { ...DEFAULT_MODELS },

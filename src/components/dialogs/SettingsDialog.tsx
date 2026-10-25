@@ -70,6 +70,7 @@ import { SpellCheck } from 'lucide-react';
 import { GlobalIdentitySettings } from './IdentityForm';
 import { RulesSettings } from './RulesSettings';
 import { AiSettings } from './AiSettings';
+import { MergeToolSettings } from './MergeToolSettings';
 import { SkillsSettings } from './SkillsSettings';
 import { useAiEnabled } from '../../store/assist';
 
@@ -645,6 +646,8 @@ function GitSettings({ onRules }: { onRules: (root: string) => void }) {
           )}
         />
       </div>
+      <h3>{t('dialogs.settings.mergeToolTitle')}</h3>
+      <MergeToolSettings />
       <h3>{t('workspaces.title')}</h3>
       <WorkspaceSettings onRules={onRules} />
     </div>

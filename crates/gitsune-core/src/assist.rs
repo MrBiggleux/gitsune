@@ -90,6 +90,101 @@ pub fn commit_patch(path: &str, id: &str, budget: usize) -> Result<CommitPatch> 
     })
 }
 
+/// Ce qu'une branche apporte par rapport à sa base (branche principale…), pour l'expliquer.
+#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchContext {
+    pub branch: String,
+    /// Base de comparaison (`None` : historique seul de la branche).
+    pub base: Option<String>,
+    /// Commits propres à la branche, et commits de la base qu'elle n'a pas.
+    pub ahead: usize,
+    pub behind: usize,
+    /// Commits de la branche (les plus récents d'abord) : `abc1234 résumé — auteur, date`.
+    pub commits: Vec<String>,
+    /// Commits non listés faute de place.
+    pub more_commits: usize,
+    /// Diff depuis l'ancêtre commun (vide sans base ou sans commit propre).
+    pub patch: PatchText,
+}
+
+/// Nombre de commits listés au plus.
+const MAX_COMMITS: usize = 60;
+
+fn commit_line(commit: &git2::Commit<'_>) -> String {
+    let id = commit.id().to_string();
+    let author = commit.author();
+    let date = chrono::DateTime::from_timestamp(commit.time().seconds(), 0)
+        .map(|d| d.format("%Y-%m-%d").to_string())
+        .unwrap_or_default();
+    format!(
+        "{} {} — {}, {}",
+        &id[..7.min(id.len())],
+        commit.summary().ok().flatten().unwrap_or_default(),
+        author.name().unwrap_or_default(),
+        date
+    )
+}
+
+/// Contexte d'une branche : commits propres et diff depuis l'ancêtre commun avec `base` ;
+/// sans base (ou la branche elle-même), ses derniers commits seulement.
+pub fn branch_context(
+    path: &str,
+    branch: &str,
+    base: Option<&str>,
+    budget: usize,
+) -> Result<BranchContext> {
+    let repo = open(path)?;
+    let tip = resolve_commit(&repo, branch)?;
+    let base_commit = match base {
+        Some(name) => Some(resolve_commit(&repo, name)?),
+        None => None,
+    };
+    let base_commit = base_commit.filter(|b| b.id() != tip.id());
+    let mut walk = repo.revwalk()?;
+    walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
+    walk.push(tip.id())?;
+    let mut out = BranchContext {
+        branch: branch.to_string(),
+        base: base_commit.as_ref().and(base.map(str::to_string)),
+        ..Default::default()
+    };
+    if let Some(base_commit) = &base_commit {
+        walk.hide(base_commit.id())?;
+        let (ahead, behind) = repo.graph_ahead_behind(tip.id(), base_commit.id())?;
+        out.ahead = ahead;
+        out.behind = behind;
+        if ahead > 0 {
+            let fork = repo.merge_base(tip.id(), base_commit.id())?;
+            let fork_tree = repo.find_commit(fork)?.tree()?;
+            let mut opts = git2::DiffOptions::new();
+            opts.context_lines(3);
+            let mut diff =
+                repo.diff_tree_to_tree(Some(&fork_tree), Some(&tip.tree()?), Some(&mut opts))?;
+            diff.find_similar(None)?;
+            out.patch = patch_text(&diff, budget)?;
+        }
+    }
+    // Sans base : les derniers commits de la branche ; avec : ses commits propres.
+    let limit = if base_commit.is_some() {
+        MAX_COMMITS
+    } else {
+        30
+    };
+    for (i, oid) in walk.enumerate() {
+        if i >= limit {
+            out.more_commits = if base_commit.is_some() {
+                out.ahead.saturating_sub(limit)
+            } else {
+                0
+            };
+            break;
+        }
+        out.commits.push(commit_line(&repo.find_commit(oid?)?));
+    }
+    Ok(out)
+}
+
 /// Texte unifié d'un diff, fichier par fichier, dans la limite de `budget` caractères.
 pub(crate) fn patch_text(diff: &Diff<'_>, budget: usize) -> Result<PatchText> {
     let mut out = PatchText {

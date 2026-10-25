@@ -2006,6 +2006,59 @@ export const demoBackend: Backend = {
     putWork(repo, resolvedWork(file, content));
     changed(repo);
   },
+  async mergeTools() {
+    await sleep(120);
+    return [
+      {
+        id: 'winmerge',
+        name: 'WinMerge',
+        args: '-u -e -wl -wr -dl Local -dm Base -dr Remote -o "$MERGED" "$LOCAL" "$BASE" "$REMOTE"',
+        path: 'C:\\Program Files\\WinMerge\\WinMergeU.exe',
+      },
+      {
+        id: 'bc',
+        name: 'Beyond Compare',
+        args: '"$LOCAL" "$REMOTE" "$BASE" -mergeoutput="$MERGED"',
+        path: null,
+      },
+      {
+        id: 'araxis',
+        name: 'Araxis Merge',
+        args: '-wait -merge -3 -a1 "$BASE" "$LOCAL" "$REMOTE" "$MERGED"',
+        path: null,
+      },
+      {
+        id: 'kdiff3',
+        name: 'KDiff3',
+        args: '--auto --L1 Base --L2 Local --L3 Remote -o "$MERGED" "$BASE" "$LOCAL" "$REMOTE"',
+        path: null,
+      },
+      {
+        id: 'meld',
+        name: 'Meld',
+        args: '"$LOCAL" "$BASE" "$REMOTE" --output "$MERGED"',
+        path: '/usr/bin/meld',
+      },
+      {
+        id: 'vscode',
+        name: 'Visual Studio Code',
+        args: '--wait --merge "$REMOTE" "$LOCAL" "$BASE" "$MERGED"',
+        path: null,
+      },
+    ];
+  },
+  async runMergeTool(path, file, tool) {
+    // Démo : l'« outil » garde les deux côtés, comme si l'utilisateur avait fusionné.
+    await sleep(1500);
+    if (!tool.path.trim()) fail('commandFailed', 'outil de fusion');
+    const repo = repoAt(path);
+    const op = repo.op ?? fail('noOperation');
+    const conflict = op.files.find((f) => f.path === file) ?? fail('notConflicted', file);
+    const content = [
+      ...new Set([...(conflict.ours ?? '').split('\n'), ...(conflict.theirs ?? '').split('\n')]),
+    ].join('\n');
+    return { changed: true, markers: false, content };
+  },
 
   async stashes(path) {
     await read();
@@ -2410,6 +2463,13 @@ export const demoBackend: Backend = {
     );
     const text = `Ce commit apporte « ${subject.replace(/^\w+(\([^)]*\))?!?:\s*/, '')} » (explication de démonstration : la vraie est rédigée par Claude d'après le diff).\n\n${files.join('\n')}\n\n**À vérifier** : rien de particulier dans ce commit de démonstration.`;
     return { ...(await demoStream(opId, text, 25)), truncated: [] };
+  },
+  async aiExplainBranch(request, opId) {
+    requireAi(request.provider);
+    const branch = request.branch ?? 'HEAD';
+    const base = request.base ? ` par rapport à \`${request.base}\`` : '';
+    const text = `La branche \`${branch}\` regroupe des changements${base} autour d'un même sujet (explication de démonstration : la vraie est rédigée par le modèle choisi d'après les commits et le diff).\n\n### Principaux changements\n\n- Interface : nouveaux composants et styles.\n- Moteur : ajustements des calculs.\n\n### État\n\n- Quelques commits d'avance sur la base, dernière activité récente.\n\n**À vérifier avant la fusion** : les tests des parties modifiées.`;
+    return { ...(await demoStream(opId, text, 20)), truncated: [] };
   },
   async aiReview(request, opId) {
     requireAi(request.provider);

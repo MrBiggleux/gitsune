@@ -9,7 +9,7 @@ import {
   type AiService,
 } from '../lib/assist';
 import { backend } from '../lib/backend';
-import type { AiStatus, AiText, CopilotStatus } from '../lib/types';
+import type { AiAnswer, AiStatus, AiText, CopilotStatus } from '../lib/types';
 import { useSettings } from './settings';
 import { notify } from './toasts';
 import { useUi } from './ui';
@@ -78,6 +78,12 @@ async function aiReady() {
   if (provider === 'copilot' && !state.copilot) await state.loadCopilot();
   else if (provider !== 'copilot' && !state.status) await state.load();
   return ready(provider, useAssist.getState());
+}
+
+/** Lance `action` si les aides IA sont prêtes, sinon ouvre Réglages › IA. */
+export async function withAi(action: () => void) {
+  if (await aiReady()) action();
+  else openAiSettings();
 }
 
 /** Ouvre Réglages › IA (aides à configurer). */
@@ -177,45 +183,82 @@ export function stopExplanation(path: string, id: string) {
 export const dismissExplanation = (path: string, id: string) =>
   setExplanation(explanationKey(path, id), null);
 
-/* ── Revues avant commit ─────────────────────────────────────────────────── */
+/* ── Réponses longues (revue, explication de branche) ────────────────────── */
 
-/** Revue du diff indexé ; `signature` : fichiers indexés relus (la revue suit l'index). */
-export interface Review extends Explanation {
+/**
+ * Réponse de l'IA affichée dans un dialogue ; `signature` : état de ce qui a été analysé
+ * (index, pointes des branches) : la réponse est refaite seulement s'il a changé.
+ */
+export interface Answer extends Explanation {
   signature: string;
 }
 
-/** Dernière revue de chaque dépôt : rouvrir le dialogue sans changement ne la refait pas. */
-export const useReviews = create<{ items: Record<string, Review> }>()(() => ({ items: {} }));
+/** Dernière réponse par clé (voir `reviewKey`, `branchKey`), gardée pendant la session. */
+export const useAnswers = create<{ items: Record<string, Answer> }>()(() => ({ items: {} }));
 
-function setReview(path: string, value: Review | null) {
-  useReviews.setState((s) => {
+export const reviewKey = (path: string) => `review\n${path}`;
+export const branchKey = (path: string, branch: string) => `branch\n${path}\n${branch}`;
+
+function setAnswer(key: string, value: Answer | null) {
+  useAnswers.setState((s) => {
     const items = { ...s.items };
-    if (value) items[path] = value;
-    else delete items[path];
+    if (value) items[key] = value;
+    else delete items[key];
     return { items };
   });
 }
 
-/** Relit le diff indexé (`signature` : état de l'index, voir `Review`). */
-export async function reviewStaged(path: string, signature: string) {
-  if (useReviews.getState().items[path]?.opId) return;
+/** Lance une demande dont la réponse s'affiche au fil de l'eau sous `key`. */
+async function ask(
+  key: string,
+  signature: string,
+  start: (opId: string) => Promise<AiAnswer>,
+  failed: string,
+  path: string,
+) {
+  if (useAnswers.getState().items[key]?.opId) return;
   const opId = crypto.randomUUID();
-  setReview(path, { text: '', opId, truncated: [], signature });
+  setAnswer(key, { text: '', opId, truncated: [], signature });
   try {
     const result = await streamAi(
-      (op) => backend.aiReview({ path, ...aiOptions() }, op),
-      (text) => setReview(path, { text, opId, truncated: [], signature }),
+      start,
+      (text) => setAnswer(key, { text, opId, truncated: [], signature }),
       opId,
     );
-    setReview(path, { text: result.text, opId: null, truncated: result.truncated, signature });
+    setAnswer(key, { text: result.text, opId: null, truncated: result.truncated, signature });
   } catch (error) {
-    setReview(path, null);
-    notify.error(t('assist.review.failed'), error, { path });
+    setAnswer(key, null);
+    notify.error(failed, error, { path });
   }
 }
 
-/** Arrête la revue en cours d'un dépôt (le texte reçu est gardé). */
-export function stopReview(path: string) {
-  const opId = useReviews.getState().items[path]?.opId;
+/** Arrête la demande en cours sous `key` (le texte reçu est gardé). */
+export function stopAnswer(key: string) {
+  const opId = useAnswers.getState().items[key]?.opId;
   if (opId) void backend.aiCancel(opId);
 }
+
+/** Relit le diff indexé (`signature` : fichiers indexés et comptes de lignes). */
+export const reviewStaged = (path: string, signature: string) =>
+  ask(
+    reviewKey(path),
+    signature,
+    (op) => backend.aiReview({ path, ...aiOptions() }, op),
+    t('assist.review.failed'),
+    path,
+  );
+
+/** Explique une branche par rapport à `base` (`signature` : pointes des deux branches). */
+export const explainBranch = (
+  path: string,
+  branch: string,
+  base: string | null,
+  signature: string,
+) =>
+  ask(
+    branchKey(path, branch),
+    signature,
+    (op) => backend.aiExplainBranch({ path, branch, base: base ?? undefined, ...aiOptions() }, op),
+    t('assist.branch.failed'),
+    path,
+  );

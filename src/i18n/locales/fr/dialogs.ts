@@ -374,6 +374,20 @@ export const dialogs = {
     cloneDirDesc: 'Vide : ~/source ou ~/Projects s’il existe, sinon le dossier personnel.',
     cloneDirAuto: 'Automatique',
     terminal: 'Terminal',
+    mergeToolTitle: 'Conflits',
+    mergeTool: 'Outil de fusion externe',
+    mergeToolDesc:
+      'Pour résoudre un conflit dans WinMerge, Beyond Compare, Araxis Merge… : bouton « Ouvrir dans… » de l’assistant de conflits.',
+    mergeToolNone: 'Aucun (assistant de Gitsune)',
+    mergeToolCustom: 'Autre outil…',
+    mergeToolFound: 'trouvé',
+    mergeToolPath: 'Programme',
+    mergeToolPathPlaceholder: 'Chemin de l’exécutable',
+    mergeToolNotFound: 'Introuvable sur ce poste : indiquez le chemin du programme.',
+    mergeToolArgs: 'Arguments',
+    mergeToolArgsHelp:
+      'Variables : $BASE (ancêtre commun), $LOCAL (notre version), $REMOTE (leur version), $MERGED (fichier du dépôt, où l’outil enregistre le résultat).',
+    mergeToolReset: 'Arguments par défaut',
     terminalCommand: 'Commande du terminal',
     terminalCommandDesc:
       'Vide : celui du système. {path} est remplacé par le dossier du dépôt ; guillemets pour un chemin avec des espaces. Ex. "C:\\Program Files\\Git\\git-bash.exe" --cd={path}, open -a iTerm {path}, wezterm start --cwd {path}.',

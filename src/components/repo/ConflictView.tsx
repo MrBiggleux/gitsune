@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AppWindow,
   ArrowLeft,
   Check,
   ChevronsDownUp,
@@ -36,7 +37,7 @@ import { useLayout } from '../../store/layout';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { attempt, errorText, notify } from '../../store/toasts';
-import { confirm } from '../../store/ui';
+import { confirm, useUi } from '../../store/ui';
 import { openMenu, type MenuItem } from '../Menu';
 import { Splitter } from '../Splitter';
 import { Empty, Spinner } from '../ui';
@@ -80,6 +81,39 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
   }, [path, version]);
 
   const back = () => useRepos.getState().setView(path, { kind: 'graph' });
+
+  // Outil de fusion externe (Réglages › Git) : fichier en cours de résolution dans l'outil.
+  const tool = useSettings((s) => s.mergeTool);
+  const [toolBusy, setToolBusy] = useState<string | null>(null);
+  const runTool = async (f: ConflictFile) => {
+    if (!tool || toolBusy) return;
+    setToolBusy(f.path);
+    const result = await attempt(t('repo.conflicts.toolFailed', { tool: tool.name }), () =>
+      backend.runMergeTool(path, f.path, { path: tool.path, args: tool.args }),
+    );
+    setToolBusy(null);
+    if (!result) return;
+    if (!result.changed) return notify.info(t('repo.conflicts.toolUnchanged', { tool: tool.name }));
+    // Le fichier a changé : la vue relit son contenu, qu'il soit résolu ou non.
+    setVersion((v) => v + 1);
+    if (result.markers) return notify.info(t('repo.conflicts.toolMarkers', { tool: tool.name }));
+    confirm({
+      title: t('repo.conflicts.toolResolvedTitle', { file: splitPath(f.path).file }),
+      message: t('repo.conflicts.toolResolvedMessage', { tool: tool.name }),
+      confirm: t('repo.conflicts.toolResolve'),
+      onConfirm: async () => {
+        if (result.content !== null) return apply(f, result.content);
+        // Binaire : le fichier écrit par l'outil est indexé tel quel.
+        const ok = await attempt(t('repo.conflicts.resolveFailed'), () =>
+          backend.stage(path, [f.path]).then(() => true),
+        );
+        if (!ok) return;
+        notify.success(t('repo.conflicts.resolvedFile', { file: splitPath(f.path).file }));
+        await useRepos.getState().refresh(path);
+        setVersion((v) => v + 1);
+      },
+    });
+  };
   const file = files?.find((f) => f.path === current) ?? null;
 
   const resolved = (content: string | 'ours' | 'theirs') =>
@@ -103,12 +137,15 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
   };
 
   const apply = async (file: ConflictFile, content: string | 'ours' | 'theirs') => {
+    // `attempt` rend `undefined` en cas d'échec : l'opération elle-même ne rend rien
+    // (`null` depuis Tauri, `undefined` en démo), d'où le `true` ajouté.
     const ok = await attempt(t('repo.conflicts.resolveFailed'), () =>
-      content === 'ours' || content === 'theirs'
+      (content === 'ours' || content === 'theirs'
         ? backend.resolveWith(path, file.path, content)
-        : backend.resolveConflict(path, file.path, content),
+        : backend.resolveConflict(path, file.path, content)
+      ).then(() => true),
     );
-    if (ok === undefined) return;
+    if (!ok) return;
     notify.success(t('repo.conflicts.resolvedFile', { file: splitPath(file.path).file }));
     await useRepos.getState().refresh(path);
     setVersion((v) => v + 1);
@@ -135,6 +172,18 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
 
   const fileMenu = (f: ConflictFile): MenuItem[] => [
     `#${f.path}`,
+    tool
+      ? {
+          label: t('repo.conflicts.openInTool', { tool: tool.name }),
+          icon: <AppWindow size={15} />,
+          disabled: !!toolBusy,
+          onClick: () => void runTool(f),
+        }
+      : {
+          label: t('repo.conflicts.chooseTool'),
+          icon: <AppWindow size={15} />,
+          onClick: () => useUi.getState().open({ kind: 'settings', section: 'git' }),
+        },
     {
       label: t('repo.menus.resolveFile'),
       icon: <Swords size={15} />,
@@ -248,7 +297,17 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
             </div>
           </div>
           <Splitter panel="conflictFiles" edge="end" />
-          {file && <Resolver key={file.path} path={path} file={file} onResolved={resolved} />}
+          {file && (
+            <Resolver
+              key={file.path}
+              path={path}
+              file={file}
+              onResolved={resolved}
+              toolName={tool?.name ?? null}
+              toolBusy={toolBusy === file.path}
+              onTool={() => void runTool(file)}
+            />
+          )}
         </div>
       )}
     </div>
@@ -345,9 +404,16 @@ function Resolver({
   path,
   file,
   onResolved,
+  toolName,
+  toolBusy,
+  onTool,
 }: {
   path: string;
   file: ConflictFile;
+  /** Outil de fusion externe choisi (`null` : aucun). */
+  toolName: string | null;
+  toolBusy: boolean;
+  onTool: () => void;
   onResolved: (content: string | 'ours' | 'theirs') => Promise<void>;
 }) {
   const resultHeight = useLayout((s) => s.sizes.resolverResult);
@@ -432,6 +498,14 @@ function Resolver({
         <Empty icon={<FileWarning size={36} />} title={t('repo.conflicts.binaryTitle')}>
           <p>{t('repo.conflicts.binaryBody')}</p>
           <div className="row-gap">
+            {toolName && (
+              <button type="button" className="btn" disabled={toolBusy} onClick={onTool}>
+                {toolBusy ? <Spinner size={13} /> : <AppWindow size={14} />}{' '}
+                {toolBusy
+                  ? t('repo.conflicts.toolWaiting', { tool: toolName })
+                  : t('repo.conflicts.openInTool', { tool: toolName })}
+              </button>
+            )}
             <button type="button" className="btn" onClick={() => void onResolved('ours')}>
               {t('repo.conflicts.keepOurs', { label: file.oursLabel })}
             </button>
@@ -461,6 +535,20 @@ function Resolver({
             onClick={() => setShowBase(!showBase)}
           >
             <ChevronsDownUp size={13} /> {t('repo.conflicts.showBase')}
+          </button>
+        )}
+        {toolName && (
+          <button
+            type="button"
+            className="btn small"
+            disabled={toolBusy}
+            title={t('repo.conflicts.openInToolHint', { tool: toolName })}
+            onClick={onTool}
+          >
+            {toolBusy ? <Spinner size={12} /> : <AppWindow size={13} />}{' '}
+            {toolBusy
+              ? t('repo.conflicts.toolWaiting', { tool: toolName })
+              : t('repo.conflicts.openInTool', { tool: toolName })}
           </button>
         )}
         {!aiEnabled ? null : ai.running ? (

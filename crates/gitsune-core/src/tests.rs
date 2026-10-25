@@ -231,6 +231,32 @@ fn conflicting(r: &Repo) {
     r.commit("f.txt", "a\nMAIN\nc\n", "main");
 }
 
+/// Outil de fusion externe : un « outil » qui recopie la version de l'autre branche.
+#[cfg(unix)]
+#[test]
+fn outil_de_fusion_externe() {
+    let r = Repo::new();
+    conflicting(&r);
+    ops::merge(r.p(), "feature", &MergeOptions::default()).unwrap();
+    let copy_remote = merge_tool::MergeTool {
+        path: "/bin/sh".into(),
+        args: r#"-c 'cp "$1" "$2"' outil "$REMOTE" "$MERGED""#.into(),
+    };
+    let result = merge_tool::run_merge_tool(r.p(), "f.txt", &copy_remote).unwrap();
+    assert!(result.changed && !result.markers);
+    assert_eq!(r.read("f.txt"), "a\nFEATURE\nc\n");
+
+    // Outil fermé sans rien enregistrer : fichier inchangé.
+    let noop = merge_tool::MergeTool {
+        path: "/bin/sh".into(),
+        args: "-c true".into(),
+    };
+    let result = merge_tool::run_merge_tool(r.p(), "f.txt", &noop).unwrap();
+    assert!(!result.changed);
+    // Fichier qui n'est pas en conflit : refusé.
+    assert!(merge_tool::run_merge_tool(r.p(), "autre.txt", &noop).is_err());
+}
+
 #[test]
 fn fusion_avance_rapide() {
     let r = Repo::new();
@@ -3351,6 +3377,21 @@ fn contexte_ia_diff_indexe() {
         assist::recent_subjects(r.p(), 5).unwrap(),
         ["fix: deuxième", "feat: premier"]
     );
+
+    // Branche : commits propres et diff depuis l'ancêtre commun avec la base.
+    ops::create_branch(r.p(), "feature", "HEAD", true).unwrap();
+    r.commit("b.txt", "nouveau\n", "feat: b");
+    let ctx =
+        assist::branch_context(r.p(), "feature", Some("main"), assist::DEFAULT_BUDGET).unwrap();
+    assert_eq!((ctx.ahead, ctx.behind), (1, 0));
+    assert_eq!(ctx.commits.len(), 1);
+    assert!(ctx.commits[0].contains("feat: b"), "{:?}", ctx.commits);
+    assert!(ctx.patch.text.contains("+nouveau"));
+    // Sans base (ou base identique) : derniers commits, pas de diff.
+    let alone = assist::branch_context(r.p(), "main", Some("main"), 100).unwrap();
+    assert!(alone.base.is_none() && alone.patch.text.is_empty());
+    assert_eq!(alone.commits.len(), 2);
+    ops::checkout(r.p(), "main").unwrap();
 
     // Diff d'un commit : par rapport à son parent ; premier commit : tout son contenu.
     let second = assist::commit_patch(r.p(), "HEAD", assist::DEFAULT_BUDGET).unwrap();

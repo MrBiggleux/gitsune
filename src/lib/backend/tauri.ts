@@ -205,6 +205,8 @@ export const tauriBackend: Backend = {
   conflicts: (path) => call<never>('conflicts')({ path }),
   resolveConflict: (path, file, content) => call<void>('resolve_conflict')({ path, file, content }),
   resolveWith: (path, file, side) => call<void>('resolve_with')({ path, file, side }),
+  mergeTools: () => call<never>('merge_tools')(),
+  runMergeTool: (path, file, tool) => call<never>('run_merge_tool')({ path, file, tool }),
 
   stashes: (path) => call<never>('stashes')({ path }),
   stashSave: (path, message, includeUntracked) =>
@@ -263,6 +265,7 @@ export const tauriBackend: Backend = {
   deletePersonalSkill: (target, name) => call<void>('delete_personal_skill')({ target, name }),
   aiExplainCommit: (request, opId) => call<never>('ai_explain_commit')({ request, opId }),
   aiReview: (request, opId) => call<never>('ai_review')({ request, opId }),
+  aiExplainBranch: (request, opId) => call<never>('ai_explain_branch')({ request, opId }),
   aiResolveConflicts: (request, opId) => call<never>('ai_resolve_conflicts')({ request, opId }),
   aiCancel: (opId) => call<void>('ai_cancel')({ opId }),
   onAiChunk(listener) {

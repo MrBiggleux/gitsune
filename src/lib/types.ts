@@ -374,6 +374,9 @@ export interface AiRepoRequest {
   /** Langue de la réponse (« French »). */
   language: string;
   commit?: string;
+  /** Branche à expliquer, et sa base de comparaison (branche principale…). */
+  branch?: string;
+  base?: string;
 }
 
 /** Un conflit d'un fichier, avec quelques lignes de contexte de chaque côté. */
@@ -440,6 +443,29 @@ export interface PersonalSkill {
   /** Source partagée qui l'a déployée : lecture seule ici. */
   source: string | null;
   extraFiles: number;
+}
+
+/** Outil de fusion externe connu (WinMerge…) : arguments par défaut, chemin trouvé. */
+export interface MergeToolInfo {
+  id: string;
+  name: string;
+  args: string;
+  path: string | null;
+}
+
+/** Outil de fusion choisi : programme, et arguments (`$BASE`, `$LOCAL`, `$REMOTE`, `$MERGED`). */
+export interface MergeToolConfig {
+  path: string;
+  args: string;
+}
+
+/** Fichier après le passage de l'outil de fusion. */
+export interface MergeToolResult {
+  changed: boolean;
+  /** Il reste des marqueurs de conflit. */
+  markers: boolean;
+  /** Texte du fichier (`null` : binaire). */
+  content: string | null;
 }
 
 /** Fichier en conflit : les trois versions et le contenu actuel (avec marqueurs). */

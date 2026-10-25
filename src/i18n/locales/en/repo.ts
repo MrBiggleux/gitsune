@@ -310,6 +310,17 @@ export const repo: Messages['repo'] = {
     },
   },
   conflicts: {
+    openInTool: 'Open in {tool}',
+    openInToolHint:
+      'Resolve this file in {tool}: Gitsune waits for it to close, then reads the result',
+    chooseTool: 'Choose an external merge tool…',
+    toolWaiting: 'Waiting for {tool}…',
+    toolFailed: 'Could not start {tool}',
+    toolUnchanged: '{tool} was closed without changing the file.',
+    toolMarkers: 'Conflict markers remain: finish the resolution here or in {tool}.',
+    toolResolvedTitle: 'Mark “{file}” as resolved?',
+    toolResolvedMessage: '{tool} saved the file without conflict markers.',
+    toolResolve: 'Mark as resolved',
     back: 'Back to graph',
     title: 'Resolve conflicts',
     remaining: { one: '{count} left', other: '{count} left' },

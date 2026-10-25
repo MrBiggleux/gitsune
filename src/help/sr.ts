@@ -177,7 +177,7 @@ export const sr: HelpContent = {
       title: 'Razrešavanje konflikata',
       summary: 'Završite merge, rebase ili cherry-pick koji su prekinuli konflikti.',
       keywords:
-        'konflikt merge rebase cherry-pick revert continue skip abort naša njihova obe osnova diff3 razrešavanje',
+        'konflikt merge rebase cherry-pick revert continue skip abort naša njihova obe osnova diff3 razrešavanje winmerge beyond compare araxis kdiff3 meld',
       blocks: [
         {
           type: 'p',
@@ -188,6 +188,7 @@ export const sr: HelpContent = {
           items: [
             '**Razreši** otvara pomoćnika, fajl po fajl i konflikt po konflikt.',
             'Za svaki konflikt izaberite **našu** (trenutna grana), **njihovu** (spajana grana), **obe** (bilo kojim redom) ili **osnovu**; rezultat ostaje ručno izmenljiv.',
+            '**Spoljni alat**: sa alatom za spajanje izabranim u Podešavanja › Git (WinMerge, Beyond Compare, Araxis Merge, KDiff3, Meld, P4Merge, Sublime Merge, VS Code… ili drugi sa svojim argumentima), „Otvori u…“ tamo razrešava fajl; kad se zatvori, Gitsune čita rezultat i nudi da ga označi kao razrešen.',
             '**Predloži uz AI**: po jedan predlog za svaki konflikt, sa objašnjenjem, dodaje se izborima (dugme **AI**); „Zadrži predloge AI-ja“ ih uzima sve, za pregled u rezultatu ([AI pomoć](#assist)).',
             'Razrešen fajl je staged. Kada je sve razrešeno, **Continue** završava operaciju (merge commit, sledeći korak rebase-a…).',
           ],
@@ -405,6 +406,7 @@ export const sr: HelpContent = {
             '**Poruka commit-a**: dugme ✦ u rezimeu, na osnovu indeksiranog diffa i stila poslednjih commit-ova ([Izmene i commit-ovi](#changes)).',
             '**Pregled pre commit-a**: dugme lupe u zoni commit-a; napomene (greške, tajne, ostaci otklanjanja grešaka…) prikazuju se u prozoru, bez ikakvih izmena.',
             '**Objasni commit**: dugme ✦ u detaljima commit-a, ili desni klik u grafu; objašnjenje ostaje tokom sesije.',
+            '**Objasni granu**: desni klik na granu; AI opisuje njenu svrhu, izmene i stanje u odnosu na glavnu granu, na osnovu commit-ova i diffa od zajedničkog pretka.',
             '**Konflikti**: „Predloži uz AI“ u [pomoćniku za konflikte](#conflicts) dodaje izbor **AI** svakom konfliktu, sa objašnjenjem.',
             '**Hookovi**: „Napiši uz AI“ u editoru [globalnog hooka](#hooks).',
             '**Skillovi**: Podešavanja › Skillovi za vaše lične skillove (`~/.claude/skills`, `~/.copilot/skills`, važe u svim repozitorijumima), podešavanja repozitorijuma › [AI asistenti](#ai) za skillove repozitorijuma. Pravopis, Markdown pregled i „Napiši uz AI“.',

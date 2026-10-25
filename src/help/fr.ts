@@ -176,7 +176,7 @@ export const fr: HelpContent = {
       title: 'Résoudre les conflits',
       summary: 'Terminer un merge, un rebase ou un cherry-pick interrompu par des conflits.',
       keywords:
-        'conflit ia merge rebase cherry-pick revert continuer skip abort la nôtre la leur les deux origine diff3 résolution',
+        'conflit ia outil externe winmerge beyond compare araxis kdiff3 meld merge rebase cherry-pick revert continuer skip abort la nôtre la leur les deux origine diff3 résolution',
       blocks: [
         {
           type: 'p',
@@ -187,6 +187,7 @@ export const fr: HelpContent = {
           items: [
             '**Résoudre** ouvre l’assistant, fichier par fichier et conflit par conflit.',
             'Pour chaque conflit, choisissez **la nôtre** (branche courante), **la leur** (branche fusionnée), **les deux** (dans un ordre ou l’autre) ou l’**origine** ; le résultat reste modifiable à la main.',
+            '**Outil externe** : avec un outil de fusion choisi dans Réglages › Git (WinMerge, Beyond Compare, Araxis Merge, KDiff3, Meld, P4Merge, Sublime Merge, VS Code… ou un autre avec ses arguments), « Ouvrir dans… » y résout le fichier ; à sa fermeture, Gitsune relit le résultat et propose de le marquer comme résolu.',
             '**Proposer avec l’IA** : une proposition par conflit, avec son explication, s’ajoute aux choix (bouton **IA**) ; « Garder les propositions de l’IA » les retient toutes, à relire dans le résultat ([Aides IA](#assist)).',
             'Un fichier résolu est stagé. Quand tout est résolu, **Continue** termine l’opération (le commit de merge, l’étape suivante du rebase…).',
           ],
@@ -407,6 +408,7 @@ export const fr: HelpContent = {
             '**Message de commit** : bouton ✦ du résumé, d’après le diff indexé et le style des derniers commits ([Modifications et commits](#changes)).',
             '**Revue avant commit** : bouton loupe de la zone de commit ; les remarques (bugs, secrets, restes de débogage…) s’affichent dans une fenêtre, sans rien modifier.',
             '**Expliquer un commit** : bouton ✦ des détails d’un commit, ou clic droit dans le graphe ; l’explication reste affichée pendant la session.',
+            '**Expliquer une branche** : clic droit sur une branche ; l’IA décrit son but, ses changements et son état par rapport à la branche principale, d’après ses commits et son diff depuis l’ancêtre commun.',
             '**Conflits** : « Proposer avec l’IA » dans l’[assistant de conflits](#conflicts) ajoute un choix **IA** à chaque conflit, avec son explication.',
             '**Hooks** : « Rédiger avec l’IA » dans l’éditeur d’un [hook global](#hooks).',
             '**Skills** : Réglages › Skills pour vos skills personnelles (`~/.claude/skills`, `~/.copilot/skills`, valables dans tous les dépôts), paramètres du dépôt › [Assistants IA](#ai) pour celles d’un dépôt. Correcteur orthographique, aperçu Markdown et « Rédiger avec l’IA ».',

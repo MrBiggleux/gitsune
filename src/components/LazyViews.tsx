@@ -32,7 +32,10 @@ export const SubmoduleDialog = lazy(() =>
   loaders.submodule().then((m) => ({ default: m.SubmoduleDialog })),
 );
 export const AiReviewDialog = lazy(() =>
-  loaders.aiReview().then((m) => ({ default: m.AiReviewDialog })),
+  loaders.aiAnswers().then((m) => ({ default: m.AiReviewDialog })),
+);
+export const AiBranchDialog = lazy(() =>
+  loaders.aiAnswers().then((m) => ({ default: m.AiBranchDialog })),
 );
 export const NewIssueDialog = lazy(() =>
   loaders.newIssue().then((m) => ({ default: m.NewIssueDialog })),

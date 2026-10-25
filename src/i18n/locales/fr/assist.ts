@@ -83,6 +83,19 @@ export const assist = {
       other: '{count} fichiers n’ont été lus qu’en résumé (commit trop long).',
     },
   },
+  branch: {
+    action: 'Expliquer avec l’IA',
+    title: 'Branche {branch}',
+    subtitle: 'Comparée à {base}',
+    noBase: 'Derniers commits de la branche',
+    writing: 'Lecture de la branche…',
+    note: 'Les commits de la branche et son diff depuis l’ancêtre commun sont envoyés au modèle choisi.',
+    failed: 'Explication de la branche impossible',
+    truncated: {
+      one: '{count} fichier n’a été lu qu’en résumé (diff trop long).',
+      other: '{count} fichiers n’ont été lus qu’en résumé (diff trop long).',
+    },
+  },
   review: {
     action: 'Relire avec l’IA',
     title: 'Revue de l’IA',

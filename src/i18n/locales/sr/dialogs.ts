@@ -373,6 +373,20 @@ export const dialogs: Messages['dialogs'] = {
     cloneDirDesc: 'Prazno: ~/source ili ~/Projects ako postoji, inače lična fascikla.',
     cloneDirAuto: 'Automatski',
     terminal: 'Terminal',
+    mergeToolTitle: 'Konflikti',
+    mergeTool: 'Spoljni alat za spajanje',
+    mergeToolDesc:
+      'Za razrešavanje konflikta u WinMerge-u, Beyond Compare-u, Araxis Merge-u…: dugme „Otvori u…“ u pomoćniku za konflikte.',
+    mergeToolNone: 'Nijedan (Gitsune pomoćnik)',
+    mergeToolCustom: 'Drugi alat…',
+    mergeToolFound: 'pronađen',
+    mergeToolPath: 'Program',
+    mergeToolPathPlaceholder: 'Putanja izvršnog fajla',
+    mergeToolNotFound: 'Nije pronađen na ovom računaru: unesite putanju programa.',
+    mergeToolArgs: 'Argumenti',
+    mergeToolArgsHelp:
+      'Promenljive: $BASE (zajednički predak), $LOCAL (naša verzija), $REMOTE (njihova verzija), $MERGED (fajl repozitorijuma, u koji alat upisuje rezultat).',
+    mergeToolReset: 'Podrazumevani argumenti',
     terminalCommand: 'Komanda terminala',
     terminalCommandDesc:
       'Prazno: sistemski terminal. {path} se zamenjuje folderom repozitorijuma; navodnici za putanju sa razmacima. Npr. "C:\\Program Files\\Git\\git-bash.exe" --cd={path}, open -a iTerm {path}, wezterm start --cwd {path}.',

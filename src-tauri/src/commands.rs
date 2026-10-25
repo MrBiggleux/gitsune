@@ -666,6 +666,23 @@ pub async fn resolve_with(path: String, file: String, side: String) -> CmdResult
     blocking(move || conflicts::resolve_with(&path, &file, &side)).await
 }
 
+/// Outils de fusion externes connus, avec ceux trouvés sur ce poste.
+#[tauri::command]
+pub async fn merge_tools() -> CmdResult<Vec<gitsune_core::merge_tool::MergeToolInfo>> {
+    blocking(|| Ok(gitsune_core::merge_tool::merge_tools())).await
+}
+
+/// Ouvre un fichier en conflit dans l'outil de fusion externe et attend sa fermeture.
+#[tauri::command]
+pub async fn run_merge_tool(
+    path: String,
+    file: String,
+    tool: gitsune_core::merge_tool::MergeTool,
+) -> CmdResult<gitsune_core::merge_tool::MergeToolResult> {
+    log::info!("outil de fusion : {} ({file})", tool.path);
+    blocking(move || gitsune_core::merge_tool::run_merge_tool(&path, &file, &tool)).await
+}
+
 /* ── Remises ──────────────────────────────────────────────────────────────── */
 
 #[tauri::command]
@@ -2232,6 +2249,43 @@ pub async fn ai_explain_commit(
     Ok(AiAnswer {
         text,
         truncated: commit.patch.truncated,
+    })
+}
+
+/// Explique une branche (commits propres, diff depuis l'ancêtre commun avec sa base) ; le
+/// texte arrive en flux (`gitsune://ai`).
+#[tauri::command]
+pub async fn ai_explain_branch(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::RepoRequest,
+    op_id: String,
+) -> CmdResult<AiAnswer> {
+    let path = request.path.clone();
+    let branch = request.branch.clone().unwrap_or_else(|| "HEAD".into());
+    let base = request.base.clone();
+    let context = blocking(move || {
+        gitsune_core::assist::branch_context(
+            &path,
+            &branch,
+            base.as_deref(),
+            gitsune_core::assist::DEFAULT_BUDGET,
+        )
+    })
+    .await?;
+    let prompt = crate::ai::explain_branch_prompt(&request, &context);
+    let text = ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        &prompt,
+        op_id,
+    )
+    .await?;
+    Ok(AiAnswer {
+        text,
+        truncated: context.patch.truncated,
     })
 }
 

@@ -520,6 +520,11 @@ pub struct RepoRequest {
     /// Commit concerné (explication) ; ignoré pour la revue du diff indexé.
     #[serde(default)]
     pub commit: Option<String>,
+    /// Branche à expliquer, et sa base de comparaison (branche principale…).
+    #[serde(default)]
+    pub branch: Option<String>,
+    #[serde(default)]
+    pub base: Option<String>,
 }
 
 /// Consigne et message pour expliquer un commit.
@@ -555,6 +560,59 @@ pub fn explain_commit_prompt(
         user,
         max_tokens: 4000,
         effort: "low",
+    }
+}
+
+/* ── Explication d'une branche ───────────────────────────────────────────── */
+
+/// Consigne et message pour expliquer ce qui se passe sur une branche.
+pub fn explain_branch_prompt(
+    request: &RepoRequest,
+    context: &gitsune_core::assist::BranchContext,
+) -> Prompt {
+    let system = format!(
+        "You explain a Git branch to a developer who wants to know what is going on there.\n\
+         Rules:\n\
+         - Answer in {language}, in Markdown, without preamble or title.\n\
+         - Start with two or three sentences: the purpose of the branch and where it stands, \
+         as far as the commits and the diff show it.\n\
+         - Then a `###` section of the main changes, grouped by theme, with file names in \
+         backticks; then a short section on the state of the branch (commits ahead and \
+         behind its base, authors, last activity) only with the facts given.\n\
+         - End with what to check before merging (risky changes, missing tests, likely \
+         conflicts with the base if it moved on) only when there is something concrete.\n\
+         - Stay factual: no invented intent, issue or file. Lines `--- path : +N -M` only \
+         give a file's line counts (content left out).",
+        language = request.language,
+    );
+    let mut user = match &context.base {
+        Some(base) => format!(
+            "Branch `{}` compared to `{base}`: {} commits ahead, {} behind.\n",
+            context.branch, context.ahead, context.behind
+        ),
+        None => format!(
+            "Branch `{}` (no base to compare with: its latest commits).\n",
+            context.branch
+        ),
+    };
+    user.push_str("\nCommits (newest first):\n");
+    for line in &context.commits {
+        user.push_str(&format!("- {line}\n"));
+    }
+    if context.more_commits > 0 {
+        user.push_str(&format!("- … and {} older commits\n", context.more_commits));
+    }
+    if !context.patch.text.is_empty() {
+        user.push_str(&format!(
+            "\nChanges since the common ancestor ({} files):\n<diff>\n{}</diff>",
+            context.patch.files, context.patch.text
+        ));
+    }
+    Prompt {
+        system,
+        user,
+        max_tokens: 6000,
+        effort: "medium",
     }
 }
 
@@ -1051,6 +1109,8 @@ mod tests {
             model: "claude-haiku-5-5".into(),
             language: "French".into(),
             commit: Some("HEAD".into()),
+            branch: None,
+            base: None,
         };
         let commit = gitsune_core::assist::CommitPatch {
             message: "feat: a".into(),
@@ -1120,5 +1180,38 @@ mod tests {
         assert!(prompt.system.contains("(Claude Code)"));
         assert!(prompt.system.contains("in French"));
         assert!(prompt.user.contains("<request>\nrelire une PR\n</request>"));
+    }
+
+    #[test]
+    fn consigne_de_l_explication_d_une_branche() {
+        let request = RepoRequest {
+            path: "/d".into(),
+            provider: Provider::Anthropic,
+            model: "claude-haiku-5-5".into(),
+            language: "French".into(),
+            commit: None,
+            branch: Some("feature/x".into()),
+            base: Some("main".into()),
+        };
+        let context = gitsune_core::assist::BranchContext {
+            branch: "feature/x".into(),
+            base: Some("main".into()),
+            ahead: 2,
+            behind: 5,
+            commits: vec!["abc1234 feat: a — Moi, 2026-10-25".into()],
+            more_commits: 1,
+            patch: gitsune_core::assist::PatchText {
+                text: "+x\n".into(),
+                files: 1,
+                truncated: vec![],
+            },
+        };
+        let prompt = explain_branch_prompt(&request, &context);
+        assert!(prompt
+            .user
+            .starts_with("Branch `feature/x` compared to `main`: 2 commits ahead, 5 behind."));
+        assert!(prompt.user.contains("- abc1234 feat: a"));
+        assert!(prompt.user.contains("1 older commits"));
+        assert!(prompt.user.contains("<diff>\n+x\n</diff>"));
     }
 }

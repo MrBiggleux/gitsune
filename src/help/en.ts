@@ -176,7 +176,7 @@ export const en: HelpContent = {
       title: 'Resolving conflicts',
       summary: 'Finish a merge, rebase or cherry-pick interrupted by conflicts.',
       keywords:
-        'conflict merge rebase cherry-pick revert continue skip abort ours theirs both base diff3 resolution',
+        'conflict merge rebase cherry-pick revert continue skip abort ours theirs both base diff3 resolution winmerge beyond compare araxis kdiff3 meld',
       blocks: [
         {
           type: 'p',
@@ -187,6 +187,7 @@ export const en: HelpContent = {
           items: [
             '**Resolve** opens the assistant, file by file and conflict by conflict.',
             'For each conflict, pick **ours** (current branch), **theirs** (merged branch), **both** (in either order) or the **base**; the result stays editable by hand.',
+            '**External tool**: with a merge tool chosen in Settings › Git (WinMerge, Beyond Compare, Araxis Merge, KDiff3, Meld, P4Merge, Sublime Merge, VS Code… or any other with its arguments), “Open in…” resolves the file there; when it closes, Gitsune reads the result and offers to mark it as resolved.',
             '**Suggest with AI**: one suggestion per conflict, with its explanation, joins the choices (**AI** button); “Keep the AI suggestions” takes them all, to review in the result ([AI helpers](#assist)).',
             'A resolved file is staged. When everything is resolved, **Continue** finishes the operation (the merge commit, the next rebase step…).',
           ],
@@ -404,6 +405,7 @@ export const en: HelpContent = {
             '**Commit message**: the ✦ button of the summary, from the staged diff and the style of recent commits ([Changes and commits](#changes)).',
             '**Review before committing**: the magnifier button of the commit area; remarks (bugs, secrets, debug leftovers…) show in a window, without changing anything.',
             '**Explain a commit**: the ✦ button of a commit’s details, or right-click in the graph; the explanation stays for the session.',
+            '**Explain a branch**: right-click a branch; AI describes its purpose, its changes and its state compared to the main branch, from its commits and its diff since the common ancestor.',
             '**Conflicts**: “Suggest with AI” in the [conflict assistant](#conflicts) adds an **AI** choice to each conflict, with its explanation.',
             '**Hooks**: “Write with AI” in the editor of a [global hook](#hooks).',
             '**Skills**: Settings › Skills for your personal skills (`~/.claude/skills`, `~/.copilot/skills`, valid in all repositories), repository settings › [AI assistants](#ai) for a repository’s own. Spell checker, Markdown preview and “Write with AI”.',

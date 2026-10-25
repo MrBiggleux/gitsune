@@ -13,6 +13,9 @@ import type {
   AiText,
   BranchMergeState,
   GlobalSkill,
+  MergeToolConfig,
+  MergeToolInfo,
+  MergeToolResult,
   NewSource,
   PersonalSkill,
   SkillTarget,
@@ -280,6 +283,10 @@ export interface Backend {
   /** Écrit le contenu résolu et marque le fichier comme résolu (indexé). */
   resolveConflict(path: string, file: string, content: string): Promise<void>;
   resolveWith(path: string, file: string, side: 'ours' | 'theirs'): Promise<void>;
+  /** Outils de fusion externes connus, avec ceux trouvés sur ce poste. */
+  mergeTools(): Promise<MergeToolInfo[]>;
+  /** Ouvre un fichier en conflit dans l'outil de fusion et attend sa fermeture. */
+  runMergeTool(path: string, file: string, tool: MergeToolConfig): Promise<MergeToolResult>;
 
   /* Remises */
   stashes(path: string): Promise<StashInfo[]>;
@@ -462,6 +469,8 @@ export interface Backend {
   aiCommitMessage(request: AiCommitMessageRequest, opId: string): Promise<AiAnswer>;
   /** Explication d'un commit (`request.commit`), en Markdown. */
   aiExplainCommit(request: AiRepoRequest, opId: string): Promise<AiAnswer>;
+  /** Explication d'une branche (`request.branch`, comparée à `request.base`), en Markdown. */
+  aiExplainBranch(request: AiRepoRequest, opId: string): Promise<AiAnswer>;
   /** Revue du diff indexé avant le commit, en Markdown. */
   aiReview(request: AiRepoRequest, opId: string): Promise<AiAnswer>;
   /** Propositions de résolution des conflits d'un fichier (voir `parseAiResolutions`). */

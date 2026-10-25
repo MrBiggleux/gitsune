@@ -85,6 +85,19 @@ export const assist: Messages['assist'] = {
       other: '{count} files were only read as a summary (commit too long).',
     },
   },
+  branch: {
+    action: 'Explain with AI',
+    title: 'Branch {branch}',
+    subtitle: 'Compared to {base}',
+    noBase: 'Latest commits of the branch',
+    writing: 'Reading the branch…',
+    note: 'The branch’s commits and its diff since the common ancestor are sent to the chosen model.',
+    failed: 'Could not explain the branch',
+    truncated: {
+      one: '{count} file was only read as a summary (diff too long).',
+      other: '{count} files were only read as a summary (diff too long).',
+    },
+  },
   review: {
     action: 'Review with AI',
     title: 'AI review',

@@ -370,6 +370,20 @@ export const dialogs: Messages['dialogs'] = {
     cloneDirDesc: 'Empty: ~/source or ~/Projects if it exists, otherwise your home folder.',
     cloneDirAuto: 'Automatic',
     terminal: 'Terminal',
+    mergeToolTitle: 'Conflicts',
+    mergeTool: 'External merge tool',
+    mergeToolDesc:
+      'To resolve a conflict in WinMerge, Beyond Compare, Araxis Merge…: “Open in…” button of the conflict assistant.',
+    mergeToolNone: 'None (Gitsune’s assistant)',
+    mergeToolCustom: 'Other tool…',
+    mergeToolFound: 'found',
+    mergeToolPath: 'Program',
+    mergeToolPathPlaceholder: 'Path of the executable',
+    mergeToolNotFound: 'Not found on this computer: enter the program’s path.',
+    mergeToolArgs: 'Arguments',
+    mergeToolArgsHelp:
+      'Variables: $BASE (common ancestor), $LOCAL (our version), $REMOTE (their version), $MERGED (the repository file, where the tool saves the result).',
+    mergeToolReset: 'Default arguments',
     terminalCommand: 'Terminal command',
     terminalCommandDesc:
       'Empty: the system one. {path} is replaced by the repository folder; quotes for a path with spaces. E.g. "C:\\Program Files\\Git\\git-bash.exe" --cd={path}, open -a iTerm {path}, wezterm start --cwd {path}.',
