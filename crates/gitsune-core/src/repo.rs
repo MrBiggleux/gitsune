@@ -15,7 +15,13 @@ use crate::types::{
 
 /// Ouvre le dépôt qui contient `path` (le dossier lui-même ou un parent).
 pub fn open(path: &str) -> Result<Repository> {
-    let repo = Repository::discover(path).map_err(|e| {
+    // Un fichier (glissé sur la fenêtre, par exemple) ouvre le dépôt qui le contient.
+    let start = Path::new(path);
+    let start = match start.parent() {
+        Some(parent) if start.is_file() => parent,
+        _ => start,
+    };
+    let repo = Repository::discover(start).map_err(|e| {
         if e.code() == git2::ErrorCode::NotFound {
             err!(NotARepo, path)
         } else {

@@ -1362,6 +1362,40 @@ export const demoBackend: Backend = {
     window.addEventListener('gitsune:link', onLink);
     return () => window.removeEventListener('gitsune:link', onLink);
   },
+  onFileDrop(listener) {
+    // Démo : glisser-déposer HTML5 du navigateur, qui ne donne que le nom des éléments ;
+    // ils deviennent des dossiers de /home/demo/projets (« pas-un-depot… » : pas un dépôt).
+    let depth = 0;
+    const files = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+    const enter = (e: DragEvent) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      if (depth++ === 0) listener({ kind: 'enter', count: e.dataTransfer!.items.length });
+    };
+    const over = (e: DragEvent) => {
+      if (files(e)) e.preventDefault();
+    };
+    const leave = (e: DragEvent) => {
+      if (files(e) && depth > 0 && --depth === 0) listener({ kind: 'leave' });
+    };
+    const drop = (e: DragEvent) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      depth = 0;
+      const names = [...e.dataTransfer!.files].map((f) => f.name);
+      listener({ kind: 'drop', paths: names.map((name) => `/home/demo/projets/${name}`) });
+    };
+    window.addEventListener('dragenter', enter);
+    window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragenter', enter);
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('drop', drop);
+    };
+  },
   async setLinkHandlers() {},
   async writeClipboard(text) {
     await navigator.clipboard.writeText(text);

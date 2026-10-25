@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Suspense, useEffect, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
 import { HelpDialog } from './components/LazyViews';
+import { DropOverlay } from './components/DropOverlay';
 import { ContextMenu } from './components/Menu';
 import { QuickOpen } from './components/QuickOpen';
 import { Dialogs } from './components/dialogs/Dialogs';
@@ -94,6 +95,7 @@ export function App() {
       <CommandPalette />
       <QuickOpen />
       <ContextMenu />
+      <DropOverlay />
       <Toasts />
     </div>
   );

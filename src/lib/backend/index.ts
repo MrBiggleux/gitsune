@@ -75,6 +75,7 @@ import type {
   MergeOptions,
   MergeOutcome,
   PrFilter,
+  FileDropEvent,
   ProgressEvent,
   PullOptions,
   PullRequestList,
@@ -136,6 +137,8 @@ export interface Backend {
   takeLinks(): Promise<string[]>;
   /** Prévient qu'un lien est arrivé (le prendre avec `takeLinks`). */
   onLinks(listener: () => void): () => void;
+  /** Glisser-déposer de dossiers sur la fenêtre (dépôt de fichiers natif de Tauri). */
+  onFileDrop(listener: (event: FileDropEvent) => void): () => void;
   /** Associe (ou dissocie) les protocoles de clonage à Gitsune (Windows, Linux). */
   setLinkHandlers(enabled: boolean): Promise<void>;
   /** Texte du presse-papier, ou `null`. */

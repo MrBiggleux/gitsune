@@ -67,6 +67,23 @@ export const app: Messages['app'] = {
     pickTitle: 'Open a Git repository',
     createFailed: 'Could not create the repository',
   },
+  drop: {
+    title: {
+      one: 'Drop the folder to open its repository',
+      other: 'Drop the {count} folders: one tab per repository',
+    },
+    hint: 'A subfolder or a file opens the repository that contains it.',
+    initTitle: {
+      one: 'Create a repository here?',
+      other: 'Create {count} repositories?',
+    },
+    initMessage: {
+      one: '{folders} is not a Git repository. Create an empty repository there and open it?',
+      other:
+        'These folders are not Git repositories: {folders}. Create empty repositories there and open them?',
+    },
+    init: 'Create',
+  },
   quickOpen: {
     placeholder: 'Open a known repository…',
     home: 'Home page',

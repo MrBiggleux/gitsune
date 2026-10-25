@@ -1,8 +1,10 @@
 import { t } from '../i18n';
+import { isEngineError } from '../i18n/errors';
 import { repoName, useRecent } from '../store/recent';
 import { useRepos } from '../store/repos';
 import { useSettings } from '../store/settings';
-import { attempt } from '../store/toasts';
+import { attempt, notify } from '../store/toasts';
+import { confirm } from '../store/ui';
 import { useTabs } from '../store/tabs';
 import { backend } from './backend';
 
@@ -39,4 +41,40 @@ export async function initRepo(path: string) {
   useRecent.getState().touch(info.path, info.name);
   useTabs.getState().open(info.path);
   void useRepos.getState().load(info.path);
+}
+
+/**
+ * Dossiers glissés sur la fenêtre : un onglet par dépôt (un sous-dossier ou un fichier ouvre
+ * le dépôt qui le contient), dans l'ordre du dépôt. Les dossiers qui ne sont pas des dépôts
+ * sont proposés ensemble à la création (« Créer un dépôt ici ? »).
+ */
+export async function openDropped(paths: string[]) {
+  // Lectures en parallèle (légères : sans compter les fichiers modifiés), onglets dans l'ordre.
+  const results = await Promise.allSettled(
+    paths.map((path) => backend.openRepo(path, { counts: false })),
+  );
+  const notRepos: string[] = [];
+  results.forEach((result, i) => {
+    if (result.status === 'fulfilled') {
+      const info = result.value;
+      useRecent.getState().touch(info.path, info.name || repoName(info.path));
+      useTabs.getState().open(info.path);
+    } else if (isEngineError(result.reason) && result.reason.code === 'notARepo') {
+      notRepos.push(paths[i]);
+    } else {
+      notify.error(t('app.open.failed'), result.reason);
+    }
+  });
+  if (!notRepos.length) return;
+  confirm({
+    title: t('app.drop.initTitle', { count: notRepos.length }),
+    message: t('app.drop.initMessage', {
+      count: notRepos.length,
+      folders: notRepos.map((p) => `« ${p} »`).join(', '),
+    }),
+    confirm: t('app.drop.init'),
+    onConfirm: async () => {
+      for (const path of notRepos) await initRepo(path);
+    },
+  });
 }

@@ -818,6 +818,9 @@ fn ouverture_depuis_un_sous_dossier() {
     let sub = r.path.join("dossier");
     let info = repo::info(sub.to_str().unwrap()).unwrap();
     assert_eq!(info.name, "depot");
+    // Un fichier (glissé sur la fenêtre) ouvre le dépôt qui le contient.
+    let file = sub.join("a.txt");
+    assert_eq!(repo::info(file.to_str().unwrap()).unwrap().name, "depot");
     // Chemins réels des deux côtés : sur macOS, le dossier temporaire /var est un lien vers
     // /private/var, et la racine renvoyée par le moteur est le chemin réel.
     assert_eq!(

@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { homeDir, join } from '@tauri-apps/api/path';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl } from '@tauri-apps/plugin-opener';
 import type { EngineError } from '../../i18n/errors';
@@ -97,6 +98,15 @@ export const tauriBackend: Backend = {
   takeLinks: () => call<string[]>('take_links')(),
   onLinks(listener) {
     const unlisten = listen('gitsune://links', () => listener());
+    return () => void unlisten.then((f) => f());
+  },
+  onFileDrop(listener) {
+    // `over` (position du pointeur) n'est pas relayé : l'interface n'en a pas besoin.
+    const unlisten = getCurrentWebview().onDragDropEvent(({ payload }) => {
+      if (payload.type === 'enter') listener({ kind: 'enter', count: payload.paths.length });
+      else if (payload.type === 'leave') listener({ kind: 'leave' });
+      else if (payload.type === 'drop') listener({ kind: 'drop', paths: payload.paths });
+    });
     return () => void unlisten.then((f) => f());
   },
   setLinkHandlers: (enabled) => call<void>('set_link_handlers')({ enabled }),

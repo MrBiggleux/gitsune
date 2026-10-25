@@ -37,7 +37,7 @@ export const en: HelpContent = {
         {
           type: 'steps',
           items: [
-            '**Open** an existing repository ({key:open}), **clone** one ({key:clone}) or **create** a new one from the **+** button of the tab bar.',
+            '**Open** an existing repository ({key:open}), **clone** one ({key:clone}) or **create** a new one from the **+** button of the tab bar. Or **drag** one or more folders onto the window: one tab per repository; a folder that is not one can become one.',
             'When cloning, the **My repositories** tab lists the repositories of your accounts (see [Accounts and hosts](#accounts)); a copied URL is picked up from the clipboard.',
             'Work in the repository: [graph](#graph) in the middle, branches on the left ({key:sidebar}), details and [current changes](#changes) on the right ({key:details}, {key:changes}).',
           ],

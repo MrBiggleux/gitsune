@@ -1007,6 +1007,39 @@ textarea {
   transition: transform 0.2s var(--ease);
 }
 
+/* Dossiers glissés sur la fenêtre : voile et carte centrale. */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter: blur(3px);
+  pointer-events: none;
+}
+.drop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  padding: 32px 40px;
+  border: 2px dashed var(--accent);
+  border-radius: 16px;
+  background: var(--bg-elev);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--accent) 18%, transparent);
+  text-align: center;
+}
+.drop-card strong {
+  font-size: 15px;
+}
+.drop-icon {
+  color: var(--accent);
+}
+
 /* ── Fenêtres de dialogue ────────────────────────────────────────────────── */
 
 .modal-backdrop {

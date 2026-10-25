@@ -38,7 +38,7 @@ export const sr: HelpContent = {
         {
           type: 'steps',
           items: [
-            '**Otvorite** postojeći repozitorijum ({key:open}), **klonirajte** ga ({key:clone}) ili **kreirajte** novi pomoću dugmeta **+** na traci kartica.',
+            '**Otvorite** postojeći repozitorijum ({key:open}), **klonirajte** ga ({key:clone}) ili **kreirajte** novi pomoću dugmeta **+** na traci kartica. Ili **prevucite** jedan ili više foldera na prozor: jedna kartica po repozitorijumu; folder koji to nije može postati repozitorijum.',
             'Pri kloniranju, kartica **Moji repozitorijumi** prikazuje repozitorijume vaših naloga (vidi [Nalozi i hostovi](#accounts)); kopirani URL se preuzima iz privremene memorije.',
             'Radite u repozitorijumu: [graf](#graph) u sredini, grane levo ({key:sidebar}), detalji i [trenutne izmene](#changes) desno ({key:details}, {key:changes}).',
           ],

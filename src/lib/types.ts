@@ -311,6 +311,13 @@ export interface SubmoduleInfo {
 /** Niveau d'une entrée du journal de l'application (fichiers, côté moteur). */
 export type LogLevel = 'error' | 'warn' | 'info';
 
+/**
+ * Fichiers ou dossiers glissés sur la fenêtre : entrée (nombre d'éléments, leurs chemins
+ * ne sont connus qu'au dépôt), sortie sans dépôt, dépôt (chemins absolus).
+ */
+export type FileDropEvent =
+  { kind: 'enter'; count: number } | { kind: 'leave' } | { kind: 'drop'; paths: string[] };
+
 export interface ProgressEvent {
   opId: string;
   phase: 'counting' | 'receiving' | 'resolving' | 'checkout' | 'pushing' | 'done';

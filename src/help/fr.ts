@@ -37,7 +37,7 @@ export const fr: HelpContent = {
         {
           type: 'steps',
           items: [
-            '**Ouvrir** un dépôt existant ({key:open}), en **cloner** un ({key:clone}) ou en **créer** un nouveau depuis le bouton **+** de la barre d’onglets.',
+            '**Ouvrir** un dépôt existant ({key:open}), en **cloner** un ({key:clone}) ou en **créer** un nouveau depuis le bouton **+** de la barre d’onglets. Ou **glissez** un ou plusieurs dossiers sur la fenêtre : un onglet par dépôt ; un dossier qui n’en est pas un peut en devenir un.',
             'Au clonage, l’onglet **Mes dépôts** liste les dépôts de vos comptes (voir [Comptes et hébergeurs](#accounts)) ; une URL copiée est reprise du presse-papier.',
             'Travaillez dans le dépôt : [graphe](#graph) au centre, branches à gauche ({key:sidebar}), détails et [modifications en cours](#changes) à droite ({key:details}, {key:changes}).',
           ],
