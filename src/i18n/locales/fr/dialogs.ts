@@ -320,6 +320,13 @@ export const dialogs = {
     shown: 'affiché',
     accent: 'Couleur d’accent',
     accentDesc: 'Boutons, sélection, focus.',
+    accentHighContrast:
+      'Le thème à contraste élevé garde sa propre couleur d’accent, choisie pour rester lisible.',
+    systemContrast: 'Contraste élevé du système',
+    systemContrastDesc:
+      'Quand le système demande un contraste élevé (macOS : Augmenter le contraste ; Windows : thèmes de contraste), le thème à contraste élevé remplace celui choisi.',
+    systemContrastOn:
+      'Le système demande un contraste élevé : le thème à contraste élevé est affiché à la place de celui choisi.',
     accentTheme: 'Celle du thème',
     accentCustom: 'Couleur personnalisée',
     reset: 'Réinitialiser',

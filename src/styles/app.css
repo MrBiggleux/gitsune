@@ -153,7 +153,7 @@ textarea {
 .btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 550;
 }
 .btn.primary:hover:not(:disabled) {
@@ -163,7 +163,7 @@ textarea {
 .btn.danger {
   background: var(--error);
   border-color: var(--error);
-  color: #fff;
+  color: var(--on-error);
 }
 .btn.ghost {
   background: transparent;

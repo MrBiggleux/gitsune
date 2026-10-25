@@ -467,7 +467,7 @@ export const en: HelpContent = {
       title: 'Application settings',
       summary: 'Themes, language, density, spelling, notifications.',
       keywords:
-        'settings theme dark light accent density font language spelling ai claude api key notifications log gravatar avatars animations common rules workspace',
+        'settings theme dark light high contrast accessibility accent density font language spelling ai claude api key notifications log gravatar avatars animations common rules workspace',
       blocks: [
         {
           type: 'p',
@@ -476,7 +476,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), accent color (the icon’s in the Gitsune themes, the theme’s elsewhere), density, code font, file icons, animations.',
+            '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), two **high contrast** themes for accessibility (very readable text, strong borders and keyboard focus), used automatically when the system asks for high contrast (**System high contrast** setting), accent color (the icon’s in the Gitsune themes, the theme’s elsewhere, fixed in high contrast), density, code font, file icons, animations.',
             '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs).',
             '**Spelling**: languages checked in commit messages, personal dictionary.',
             '**AI**: **AI features** switch (hide everything), provider (Claude, ChatGPT, Gemini, GitHub Copilot or local model), model and API key (or local server address), stored in the system keychain ([AI helpers](#assist)).',

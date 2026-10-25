@@ -1,9 +1,10 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { themeFor, type ThemeKind } from '../lib/themes';
+import { HIGH_CONTRAST_THEMES, isHighContrast, themeFor, type ThemeKind } from '../lib/themes';
 import { CODE_FONTS, ROW_HEIGHTS, useSettings } from '../store/settings';
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const contrastQuery = window.matchMedia('(prefers-contrast: more)');
 
 /** Suit une media query (astuce React : `useSyncExternalStore` pour une source externe). */
 function useMedia(query: MediaQueryList) {
@@ -23,6 +24,20 @@ export function useThemeKind(): ThemeKind {
   return theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
 }
 
+/**
+ * Thème affiché pour la famille `kind` : celui choisi, ou celui à contraste élevé quand le
+ * système en demande un (et que le réglage le suit).
+ */
+export function useThemePalette(kind: ThemeKind): string {
+  const chosen = useSettings((s) => (kind === 'dark' ? s.darkTheme : s.lightTheme));
+  const follow = useSettings((s) => s.systemContrast);
+  const systemContrast = useMedia(contrastQuery);
+  return follow && systemContrast ? HIGH_CONTRAST_THEMES[kind] : themeFor(kind, chosen);
+}
+
+/** Le système demande un contraste élevé. */
+export const useSystemContrast = () => useMedia(contrastQuery);
+
 /** Animations actives : réglage de l'application et préférence du système. */
 export function useAnimations() {
   const enabled = useSettings((s) => s.animations);
@@ -35,10 +50,12 @@ export function useAnimations() {
  * styles/themes.css) et variables CSS.
  */
 export function useTheme(): ThemeKind {
-  const { lightTheme, darkTheme, accent, density, codeFont, codeSize } = useSettings();
+  const { accent: chosenAccent, density, codeFont, codeSize } = useSettings();
   const animations = useAnimations();
   const kind = useThemeKind();
-  const palette = themeFor(kind, kind === 'dark' ? darkTheme : lightTheme);
+  const palette = useThemePalette(kind);
+  // Contraste élevé : l'accent du thème, choisi pour rester lisible.
+  const accent = isHighContrast(palette) ? '' : chosenAccent;
 
   // Avant l'affichage (astuce React : `useLayoutEffect`), pour ne jamais montrer un
   // instant l'ancien thème.

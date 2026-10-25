@@ -318,6 +318,13 @@ export const dialogs: Messages['dialogs'] = {
     shown: 'shown',
     accent: 'Accent colour',
     accentDesc: 'Buttons, selection, focus.',
+    accentHighContrast:
+      'The high contrast theme keeps its own accent color, chosen to stay readable.',
+    systemContrast: 'System high contrast',
+    systemContrastDesc:
+      'When the system asks for high contrast (macOS: Increase contrast; Windows: contrast themes), the high contrast theme replaces the chosen one.',
+    systemContrastOn:
+      'The system asks for high contrast: the high contrast theme is shown instead of the chosen one.',
     accentTheme: 'The theme’s own',
     accentCustom: 'Custom colour',
     reset: 'Reset',

@@ -31,6 +31,11 @@ export interface SettingsState {
   lightTheme: string;
   /** Couleur d'accent personnalisée (vide : celle du thème). */
   accent: string;
+  /**
+   * Thème à contraste élevé quand le système en demande un (macOS « Augmenter le
+   * contraste », contraste élevé de Windows…), à la place du thème choisi.
+   */
+  systemContrast: boolean;
   density: Density;
   codeFont: CodeFont;
   codeSize: number;
@@ -115,6 +120,7 @@ export const useSettings = create<SettingsState>()(
     (set) => ({
       language: systemLanguage(),
       theme: 'system',
+      systemContrast: true,
       darkTheme: DEFAULT_THEMES.dark,
       lightTheme: DEFAULT_THEMES.light,
       accent: '',

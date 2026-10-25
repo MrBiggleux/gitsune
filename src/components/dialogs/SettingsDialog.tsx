@@ -37,8 +37,8 @@ import { backend } from '../../lib/backend';
 import { useWorkspaces } from '../../store/workspaces';
 import { SIDEBAR_SECTION_LABELS, SIDEBAR_SECTIONS } from '../../lib/sidebarSections';
 import { themeName } from '../../lib/themeName';
-import { THEMES, type ThemeInfo } from '../../lib/themes';
-import { useThemeKind } from '../../hooks/useTheme';
+import { isHighContrast, THEMES, type ThemeInfo } from '../../lib/themes';
+import { useSystemContrast, useThemeKind, useThemePalette } from '../../hooks/useTheme';
 import { showSection } from '../repo/sidebarMenu';
 import {
   CODE_FONTS,
@@ -239,6 +239,8 @@ function Appearance() {
   const t = useT();
   const s = useSettings();
   const kind = useThemeKind();
+  const palette = useThemePalette(kind);
+  const systemContrast = useSystemContrast();
   const dark = THEMES.filter((theme) => theme.kind === 'dark');
   const light = THEMES.filter((theme) => theme.kind === 'light');
 
@@ -317,7 +319,29 @@ function Appearance() {
         </div>
       </div>
 
-      <Setting title={t('dialogs.settings.accent')} desc={t('dialogs.settings.accentDesc')}>
+      <Setting
+        title={t('dialogs.settings.systemContrast')}
+        desc={t(
+          systemContrast
+            ? 'dialogs.settings.systemContrastOn'
+            : 'dialogs.settings.systemContrastDesc',
+        )}
+      >
+        <Switch
+          label={t('dialogs.settings.systemContrast')}
+          on={s.systemContrast}
+          onChange={(systemContrast) => s.set({ systemContrast })}
+        />
+      </Setting>
+
+      <Setting
+        title={t('dialogs.settings.accent')}
+        desc={t(
+          isHighContrast(palette)
+            ? 'dialogs.settings.accentHighContrast'
+            : 'dialogs.settings.accentDesc',
+        )}
+      >
         <div className="accent-swatches">
           <button
             type="button"

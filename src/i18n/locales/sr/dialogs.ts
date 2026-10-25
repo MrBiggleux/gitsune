@@ -321,6 +321,13 @@ export const dialogs: Messages['dialogs'] = {
     shown: 'prikazano',
     accent: 'Boja naglaska',
     accentDesc: 'Dugmad, izbor, fokus.',
+    accentHighContrast:
+      'Tema visokog kontrasta zadržava sopstvenu boju naglaska, izabranu da ostane čitljiva.',
+    systemContrast: 'Sistemski visoki kontrast',
+    systemContrastDesc:
+      'Kada sistem traži visoki kontrast (macOS: Increase contrast; Windows: teme kontrasta), tema visokog kontrasta zamenjuje izabranu.',
+    systemContrastOn:
+      'Sistem traži visoki kontrast: prikazuje se tema visokog kontrasta umesto izabrane.',
     accentTheme: 'Boja teme',
     accentCustom: 'Prilagođena boja',
     reset: 'Vrati podrazumevano',

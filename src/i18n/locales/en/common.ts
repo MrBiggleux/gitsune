@@ -88,6 +88,8 @@ export const common: Messages['common'] = {
     'intellij-light': 'IntelliJ Light',
     'github-light': 'GitHub Light',
     'solarized-light': 'Solarized Light',
+    'high-contrast-dark': 'High Contrast Dark',
+    'high-contrast-light': 'High Contrast Light',
   },
   language: 'Language',
 };

@@ -11,6 +11,7 @@
  *   --text, --text-muted, --text-faint        texte principal, secondaire, discret
  *   --highlight, --highlight-text             résultat de recherche
  *   --accent                                  accent par défaut (un réglage le remplace)
+ *   --on-accent, --on-error                   texte posé sur l'accent, sur une erreur
  *   --syn-*                                   coloration syntaxique (diffs, conflits)
  */
 
@@ -57,6 +58,8 @@
   --ft-pink: #ef82b4;
   --ft-purple: #b18cf0;
   --ft-grey: #8a92a6;
+  --on-accent: #fff;
+  --on-error: #fff;
   color-scheme: dark;
 }
 
@@ -98,6 +101,8 @@
   --ft-pink: #c8407e;
   --ft-purple: #7d4fd0;
   --ft-grey: #6b7285;
+  --on-accent: #fff;
+  --on-error: #fff;
   color-scheme: light;
 }
 
@@ -414,4 +419,117 @@
 }
 [data-kind='light'] {
   --accent-strong: color-mix(in srgb, var(--accent) 85%, black);
+}
+
+/* ── Contraste élevé (accessibilité) ────────────────────────────────────────
+ * Après les couleurs dérivées, qu'ils renforcent. Texte à 7:1 au moins sur le fond (WCAG
+ * AAA), bordures et branches à 3:1 au moins, focus clavier toujours tracé. L'accent du
+ * thème est imposé (hooks/useTheme.ts ignore celui des réglages) : il est choisi pour
+ * rester lisible avec --on-accent.
+ */
+
+[data-palette='high-contrast-dark'] {
+  --bg: #000000;
+  --bg-elev: #0b0b0b;
+  --bg-elev-2: #161616;
+  --bg-hover: #26323f;
+  --border: #8c8c8c;
+  --border-strong: #d0d0d0;
+  --text: #ffffff;
+  --text-muted: #e6e6e6;
+  --text-faint: #c2c2c2;
+  --highlight: #ffff00;
+  --highlight-text: #000000;
+  --accent: #ffc83d;
+  --on-accent: #000000;
+  --error: #ff7a7a;
+  --on-error: #000000;
+  --warn: #ffb347;
+  --info: #7cc4ff;
+  --ok: #5ef08a;
+  --row-alt: rgba(255, 255, 255, 0.06);
+  --shadow: 0 0 0 1px var(--border-strong);
+  --syn-keyword: #d7a8ff;
+  --syn-string: #7ef0a0;
+  --syn-number: #8fd0ff;
+  --syn-comment: #c2c2c2;
+  --syn-type: #ffe066;
+  --syn-method: #9ecbff;
+  --syn-key: #ff9ee0;
+  --syn-constant: #ffb27a;
+  --syn-path: #8ee6f0;
+  --lane-0: #4fc3f7;
+  --lane-1: #ff8a65;
+  --lane-2: #aed581;
+  --lane-3: #ce93d8;
+  --lane-4: #ffd54f;
+  --lane-5: #4dd0c1;
+  --lane-6: #f48fb1;
+  --lane-7: #9fa8da;
+  --lane-8: #e6ee9c;
+  --lane-9: #bcaaa4;
+}
+
+[data-palette='high-contrast-light'] {
+  --bg: #ffffff;
+  --bg-elev: #f2f2f2;
+  --bg-elev-2: #ffffff;
+  --bg-hover: #dce8f7;
+  --border: #6b6b6b;
+  --border-strong: #000000;
+  --text: #000000;
+  --text-muted: #1f1f1f;
+  --text-faint: #424242;
+  --highlight: #ffe600;
+  --highlight-text: #000000;
+  --accent: #0040b0;
+  --on-accent: #ffffff;
+  --error: #b00020;
+  --on-error: #ffffff;
+  --warn: #8a4b00;
+  --info: #0050c0;
+  --ok: #006b21;
+  --row-alt: rgba(0, 0, 0, 0.045);
+  --shadow: 0 0 0 1px var(--border-strong);
+  --syn-keyword: #6200a8;
+  --syn-string: #005f20;
+  --syn-number: #0040b0;
+  --syn-comment: #4a4a4a;
+  --syn-type: #7a4a00;
+  --syn-method: #00509e;
+  --syn-key: #8a0060;
+  --syn-constant: #a33500;
+  --syn-path: #005a66;
+  --lane-0: #0057b8;
+  --lane-1: #c43e00;
+  --lane-2: #1b7a1b;
+  --lane-3: #7b1fa2;
+  --lane-4: #8a6100;
+  --lane-5: #00796b;
+  --lane-6: #ad1457;
+  --lane-7: #283593;
+  --lane-8: #5d6b00;
+  --lane-9: #5d4037;
+  --ft-yellow: #7a5c00;
+  --ft-orange: #a34c0c;
+  --ft-cyan: #006a7a;
+  --ft-grey: #4f5566;
+  --tg-yellow: #a35400;
+  --tg-orange: #b34d00;
+  --source-2: #00794f;
+  --source-6: #b0306a;
+}
+
+/* Sélections, focus et différences plus marqués que dans les autres thèmes. */
+[data-palette^='high-contrast'] {
+  --accent-soft: color-mix(in srgb, var(--accent) 32%, transparent);
+  --diff-add: color-mix(in srgb, var(--ok) 22%, transparent);
+  --diff-add-strong: color-mix(in srgb, var(--ok) 42%, transparent);
+  --diff-del: color-mix(in srgb, var(--error) 22%, transparent);
+  --diff-del-strong: color-mix(in srgb, var(--error) 42%, transparent);
+}
+/* Focus clavier : un contour plein partout, même là où un halo discret le remplace. */
+[data-palette^='high-contrast'] :focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 1px;
 }

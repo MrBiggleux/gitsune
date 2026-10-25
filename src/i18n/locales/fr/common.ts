@@ -87,6 +87,8 @@ export const common = {
     'intellij-light': 'IntelliJ clair',
     'github-light': 'GitHub clair',
     'solarized-light': 'Solarized clair',
+    'high-contrast-dark': 'Contraste élevé sombre',
+    'high-contrast-light': 'Contraste élevé clair',
   },
   language: 'Langue',
 };

@@ -469,7 +469,7 @@ export const sr: HelpContent = {
       title: 'Podešavanja aplikacije',
       summary: 'Teme, jezik, gustina, pravopis, obaveštenja.',
       keywords:
-        'podešavanja tema tamna svetla akcenat gustina font jezik pravopis ai claude api ključ obaveštenja dnevnik gravatar avatari animacije zajednička pravila radni prostor',
+        'podešavanja tema tamna svetla visoki kontrast pristupačnost akcenat gustina font jezik pravopis ai claude api ključ obaveštenja dnevnik gravatar avatari animacije zajednička pravila radni prostor',
       blocks: [
         {
           type: 'p',
@@ -478,7 +478,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), boja akcenta (boja ikone u Gitsune temama, boja teme u ostalima), gustina, font koda, ikone fajlova, animacije.',
+            '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), dve teme **visokog kontrasta** za pristupačnost (veoma čitljiv tekst, izražene ivice i fokus tastature), koje se uključuju same kada sistem traži visoki kontrast (podešavanje **Sistemski visoki kontrast**), boja akcenta (boja ikone u Gitsune temama, boja teme u ostalima, fiksna u visokom kontrastu), gustina, font koda, ikone fajlova, animacije.',
             '**Oznake**: pravite, preimenujte i bojite oznake koje razvrstavaju vaše repozitorijume (početna, brzo otvaranje, kartice).',
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
             '**AI**: prekidač **AI funkcije** (sakrij sve), dobavljač (Claude, ChatGPT, Gemini, GitHub Copilot ili lokalni model), model i API ključ (ili adresa lokalnog servera), čuva se u sistemskom privesku ključeva ([AI pomoć](#assist)).',

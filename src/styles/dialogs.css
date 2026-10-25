@@ -854,7 +854,7 @@
   height: 17px;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 /* Miniature : ses variables viennent de son propre `data-palette`. */
 .theme-preview {
