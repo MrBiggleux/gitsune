@@ -83,6 +83,34 @@ export const assist: Messages['assist'] = {
       'Server ne nudi ovaj model: izaberite jedan sa liste (ili ga učitajte u serveru).',
     note: 'Ništa ne napušta vaš računar i ključ nije potreban. Lokalni model je sporiji i manje precizan od modela na mreži: Gitsune mu šalje kraći diff, a preporučuje se kontekst od najmanje 8.000 tokena (podešavanje servera).',
   },
+  mcp: {
+    title: 'MCP server',
+    enabled: 'Gitsune MCP server',
+    enabledDesc:
+      'Omogućava Claude Code-u, GitHub Copilot-u, VS Code-u… da pregledaju repozitorijume poznate Gitsune-u (imena i oznake koje ste im dali, stanje, grane, poslednje commitove), samo za čitanje. Kad je isključen, server odbija da se pokrene.',
+    add: 'Dodaj asistentu',
+    copy: 'Kopiraj',
+    copied: 'Konfiguracija je kopirana',
+    tools: 'Alati (samo čitanje):',
+    targets: {
+      claude: {
+        name: 'Claude Code',
+        desc: 'Pokrenite ovu komandu jednom u terminalu: server je tada dostupan u svim vašim projektima.',
+      },
+      copilot: {
+        name: 'GitHub Copilot CLI',
+        desc: 'Stavite ovo u ~/.copilot/mcp-config.json (ili dodajte sa /mcp add u Copilot CLI-ju).',
+      },
+      vscode: {
+        name: 'VS Code (Copilot)',
+        desc: 'Stavite ovo u mcp.json VS Code-a (komanda „MCP: Open User Configuration”) ili u .vscode/mcp.json.',
+      },
+      other: {
+        name: 'Ostali (Claude Desktop, Cursor…)',
+        desc: 'Format „mcpServers” zajednički za većinu MCP klijenata.',
+      },
+    },
+  },
   copilot: {
     cli: 'GitHub Copilot CLI',
     detecting: 'Traženje CLI-ja…',

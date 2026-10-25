@@ -3722,6 +3722,18 @@
   justify-content: space-between;
   gap: 8px;
 }
+.mcp-snippet {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elev-2);
+  color: var(--text);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+}
 .ai-local-error {
   display: inline-flex;
   align-items: flex-start;

@@ -106,6 +106,11 @@ export interface SettingsState {
   aiModels: Partial<Record<AiService, string>>;
   /** Adresse de l'API du modèle local (LM Studio, Ollama…). */
   aiLocalUrl: string;
+  /**
+   * Serveur MCP de Gitsune (`gitsune --mcp`) : les assistants de code consultent les dépôts
+   * connus, en lecture seule. Désactivé par défaut (et coupé avec les fonctions IA).
+   */
+  mcpServer: boolean;
   /** Vérification orthographique des messages de commit (dictionnaires embarqués). */
   spellCheck: boolean;
   /** Langues vérifiées : un mot est correct s'il l'est dans l'une d'elles. */
@@ -154,6 +159,7 @@ export const useSettings = create<SettingsState>()(
       aiProvider: 'anthropic',
       aiModels: { ...DEFAULT_MODELS },
       aiLocalUrl: DEFAULT_LOCAL_URL,
+      mcpServer: false,
       spellCheck: true,
       spellLanguages: defaultSpellLanguages(systemLanguage()),
       spellWords: [],

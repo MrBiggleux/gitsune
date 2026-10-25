@@ -9,6 +9,7 @@
  */
 import type {
   GlobalHooksInfo,
+  Registry,
   MergeState,
   IgnoreTarget,
   AttributesTarget,
@@ -285,6 +286,10 @@ function requireAi({
   } else if (!demoAiKeys.has(provider)) fail('aiKeyMissing', AI_LABELS[provider]);
 }
 const aiCancelled = new Set<string>();
+/** Démo : registre des dépôts « enregistré » (en mémoire, le temps de la page). */
+let demoRegistry: Registry | null = null;
+/** Démo : serveur MCP activé dans les réglages. */
+let demoMcp = false;
 /**
  * Démo : tags présents sur le serveur, par dépôt (au départ, ceux du dépôt simulé ; un tag
  * créé ensuite n'y est qu'après « Push des tags »).
@@ -2550,6 +2555,36 @@ export const demoBackend: Backend = {
   async aiAssistantFile(request, opId) {
     requireAi(request);
     return demoStream(opId, demoAssistantFile(request.kind, request.path, request.instruction), 12);
+  },
+  async registryLoad() {
+    await sleep(40);
+    return demoRegistry && structuredClone(demoRegistry);
+  },
+  async registrySave(registry) {
+    await sleep(40);
+    demoRegistry = structuredClone(registry);
+  },
+  async registryRelink() {
+    return [];
+  },
+  async mcpInfo() {
+    await sleep(60);
+    return {
+      enabled: demoMcp,
+      command: '/opt/Gitsune/gitsune',
+      args: ['--mcp'],
+      tools: [
+        'list_branches',
+        'list_labels',
+        'list_repositories',
+        'recent_commits',
+        'repository_status',
+      ],
+    };
+  },
+  async setMcpEnabled(enabled) {
+    await write();
+    demoMcp = enabled;
   },
   async personalSkills() {
     await read();

@@ -447,6 +447,46 @@ export interface AiAssistantFileRequest {
 }
 
 /** Skill personnelle (`~/.claude/skills/<nom>`, `~/.copilot/skills/<nom>`). */
+/**
+ * Registre des dépôts (`<config>/repositories.json`, moteur `registry.rs`) : récents, nom
+ * donné à l'onglet, étiquettes et espaces de travail, lisible par d'autres programmes.
+ */
+export interface Registry {
+  version: number;
+  /** Dernière modification (ms) : la copie la plus récente l'emporte au lancement. */
+  updatedAt: number;
+  repos: RegistryRepo[];
+  labels: { id: string; name: string; color: string }[];
+  workspaces: string[];
+}
+
+export interface RegistryRepo {
+  /** Identifiant stable (attribué par le moteur ; l'interface n'en a pas besoin). */
+  id?: string;
+  path: string;
+  /** Nom donné à l'onglet. */
+  name?: string;
+  /** Identifiants d'étiquettes. */
+  labels?: string[];
+  recent?: { lastOpened: number; opens: number; pinned: boolean };
+}
+
+/** Serveur MCP de Gitsune : activé ou non, commande qui le lance, outils proposés. */
+export interface McpInfo {
+  enabled: boolean;
+  command: string;
+  args: string[];
+  tools: string[];
+}
+
+/** Dépôt reconnu à son identifiant : déplacé (`from`) ou à rétablir (registre perdu). */
+export interface RegistryRelink {
+  path: string;
+  from: string | null;
+  name: string | null;
+  labels: { name: string; color: string }[];
+}
+
 export interface PersonalSkill {
   name: string;
   target: SkillTarget;

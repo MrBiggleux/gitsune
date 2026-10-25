@@ -387,7 +387,7 @@ export const fr: HelpContent = {
       summary:
         'Messages de commit, revue, explications, conflits et hooks rédigés par Claude, ChatGPT, Gemini, Copilot ou un modèle local.',
       keywords:
-        'ia ai claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp hors ligne clé api modèle message commit revue relire expliquer conflit hook skill correcteur interrupteur',
+        'ia ai mcp serveur claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp hors ligne clé api modèle message commit revue relire expliquer conflit hook skill correcteur interrupteur',
       blocks: [
         {
           type: 'p',
@@ -401,6 +401,11 @@ export const fr: HelpContent = {
             '**GitHub Copilot** : par GitHub Copilot CLI, à installer, puis **Se connecter** (navigateur) ou `copilot login` dans un terminal ; une session de GitHub CLI (`gh`) convient aussi. Les demandes comptent dans l’abonnement Copilot, personnel ou d’entreprise. Le modèle n’a accès à aucun outil : il ne lit ni ne modifie rien sur la machine.',
             '**Modèle local** : un modèle qui tourne sur votre machine (ou votre réseau) avec **LM Studio**, **Ollama**, **Jan**, **llama.cpp** ou tout serveur compatible avec l’API d’OpenAI. Rien ne quitte la machine et aucune clé n’est nécessaire : choisissez le serveur (son adresse est remplie), démarrez-le, puis un modèle parmi ceux qu’il propose (**Tester** relit la liste). Plus lent et moins précis qu’un modèle en ligne : Gitsune lui envoie un diff plus court ; prévoyez une fenêtre de contexte d’au moins 8 000 jetons dans le serveur.',
           ],
+        },
+        { type: 'h', text: 'Serveur MCP (assistants de code)' },
+        {
+          type: 'p',
+          text: 'Réglages › IA › **Serveur MCP de Gitsune** (désactivé par défaut) : Claude Code, GitHub Copilot, VS Code ou Cursor peuvent alors consulter les dépôts connus de Gitsune — récents et espaces de travail, sous les noms et étiquettes que vous leur avez donnés — ainsi que leur état, leurs branches et leurs derniers commits. En lecture seule, et seulement ces dépôts. La commande ou le fichier à copier pour chaque assistant est donné sous l’interrupteur ; désactiver les fonctions IA coupe aussi le serveur.',
         },
         { type: 'h', text: 'Ce que l’IA peut faire' },
         {
@@ -481,7 +486,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), deux thèmes à **contraste élevé** pour l’accessibilité (texte très lisible, bordures et focus clavier marqués), pris automatiquement quand le système demande un contraste élevé (réglage **Contraste élevé du système**) ; avec un thème de contraste de Windows, Gitsune reprend ses couleurs (fond, texte, sélection) tout en gardant celles des différences, de la syntaxe et des branches, couleur d’accent (celle de l’icône dans les thèmes Gitsune, celle du thème ailleurs, imposée en contraste élevé), densité, police du code, icônes de fichiers, animations.',
-            '**Étiquettes** : créez, renommez et colorez les étiquettes qui classent vos dépôts (accueil, ouverture rapide, onglets).',
+            '**Étiquettes** : créez, renommez et colorez les étiquettes qui classent vos dépôts (accueil, ouverture rapide, onglets). Étiquettes, noms donnés aux onglets et dépôts récents sont enregistrés dans un fichier de configuration et dans chaque dépôt (`.git/gitsune`) : ils suivent un dossier déplacé et survivent à une réinstallation.',
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
             '**IA** : interrupteur **Fonctions IA** (tout masquer), fournisseur (Claude, ChatGPT, Gemini, GitHub Copilot ou modèle local), modèle et clé d’API (ou adresse du serveur local), rangée dans le trousseau du système ([Aides IA](#assist)).',
             '**Skills** : vos skills personnelles, lues par Claude Code et GitHub Copilot dans tous les dépôts ; celles d’une source partagée sont en lecture seule.',

@@ -39,6 +39,10 @@ pub struct AppState {
     pub http: reqwest::Client,
     /// Client sans proxy du modèle local (LM Studio, Ollama…).
     pub local_http: reqwest::Client,
+    /// Registre des dépôts (`<config>/repositories.json`).
+    pub registry: std::path::PathBuf,
+    /// Réglages du serveur MCP (`<config>/mcp.json`).
+    pub mcp_settings: std::path::PathBuf,
     pub watchers: Watchers,
     /// Fichiers des règles des espaces de travail (`<config>/workspaces`).
     pub rules_dir: std::path::PathBuf,
@@ -1925,6 +1929,79 @@ pub fn use_source_hooks(
 #[tauri::command]
 pub fn global_skills(state: State<'_, AppState>) -> Vec<sources::GlobalSkill> {
     state.sources.global_skills()
+}
+
+/* ── Registre des dépôts ──────────────────────────────────────────────────── */
+
+/// Registre des dépôts (`None` : pas encore créé).
+#[tauri::command]
+pub async fn registry_load(
+    state: State<'_, AppState>,
+) -> CmdResult<Option<gitsune_core::registry::Registry>> {
+    let file = state.registry.clone();
+    blocking(move || gitsune_core::registry::load(&file)).await
+}
+
+/// Enregistre le registre (identifiants attribués, copie dans chaque dépôt modifié).
+#[tauri::command]
+pub async fn registry_save(
+    state: State<'_, AppState>,
+    registry: gitsune_core::registry::Registry,
+) -> CmdResult<()> {
+    let file = state.registry.clone();
+    blocking(move || gitsune_core::registry::save(&file, registry).map(|_| ())).await
+}
+
+/// Dépôts déplacés ou à rétablir parmi `paths` (reconnus à leur identifiant).
+#[tauri::command]
+pub async fn registry_relink(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> CmdResult<Vec<gitsune_core::registry::Relink>> {
+    let file = state.registry.clone();
+    blocking(move || gitsune_core::registry::relink(&file, &paths)).await
+}
+
+/* ── Serveur MCP ─────────────────────────────────────────────────────────── */
+
+/// Serveur MCP : activé ou non, et commande qui le lance (à donner aux assistants).
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpInfo {
+    pub enabled: bool,
+    pub command: String,
+    pub args: Vec<String>,
+    pub tools: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn mcp_info(state: State<'_, AppState>) -> CmdResult<McpInfo> {
+    // AppImage : l'exécutable est dans un dossier monté le temps du lancement ; c'est le
+    // fichier .AppImage lui-même qu'il faut lancer.
+    let command = std::env::var("APPIMAGE")
+        .ok()
+        .filter(|p| !p.is_empty())
+        .or_else(|| {
+            std::env::current_exe()
+                .ok()
+                .map(|p| p.to_string_lossy().into_owned())
+        })
+        .unwrap_or_else(|| "gitsune".into());
+    Ok(McpInfo {
+        enabled: gitsune_core::mcp::settings(&state.mcp_settings).enabled,
+        command,
+        args: vec!["--mcp".into()],
+        tools: gitsune_core::mcp::tool_names().into_iter().collect(),
+    })
+}
+
+#[tauri::command]
+pub async fn set_mcp_enabled(state: State<'_, AppState>, enabled: bool) -> CmdResult<()> {
+    let file = state.mcp_settings.clone();
+    blocking(move || {
+        gitsune_core::mcp::save_settings(&file, gitsune_core::mcp::McpSettings { enabled })
+    })
+    .await
 }
 
 /* ── Skills personnelles (~/.claude/skills, ~/.copilot/skills) ───────────── */

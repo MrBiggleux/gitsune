@@ -384,7 +384,7 @@ export const en: HelpContent = {
       summary:
         'Commit messages, review, explanations, conflicts and hooks written by Claude, ChatGPT, Gemini, Copilot or a local model.',
       keywords:
-        'ai claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp offline api key model commit message review explain conflict hook skill spell switch',
+        'ai mcp server claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp offline api key model commit message review explain conflict hook skill spell switch',
       blocks: [
         {
           type: 'p',
@@ -398,6 +398,11 @@ export const en: HelpContent = {
             '**GitHub Copilot**: through GitHub Copilot CLI, to install, then **Sign in** (browser) or `copilot login` in a terminal; a GitHub CLI (`gh`) session works too. Requests count toward the Copilot subscription, personal or business. The model has no tools: it reads and changes nothing on the machine.',
             '**Local model**: a model running on your machine (or your network) with **LM Studio**, **Ollama**, **Jan**, **llama.cpp** or any server compatible with the OpenAI API. Nothing leaves the machine and no key is needed: choose the server (its address is filled in), start it, then pick one of the models it offers (**Test** reloads the list). Slower and less accurate than an online model: Gitsune sends it a shorter diff; set a context window of at least 8,000 tokens in the server.',
           ],
+        },
+        { type: 'h', text: 'MCP server (coding assistants)' },
+        {
+          type: 'p',
+          text: 'Settings › AI › **Gitsune MCP server** (off by default): Claude Code, GitHub Copilot, VS Code or Cursor can then look up the repositories known to Gitsune — recent ones and workspaces, under the names and labels you gave them — with their status, branches and latest commits. Read-only, and only those repositories. The command or file to copy for each assistant is shown under the switch; turning AI features off also stops the server.',
         },
         { type: 'h', text: 'What AI can do' },
         {
@@ -477,7 +482,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), two **high contrast** themes for accessibility (very readable text, strong borders and keyboard focus), used automatically when the system asks for high contrast (**System high contrast** setting); with a Windows contrast theme, Gitsune uses its colors (background, text, selection) while keeping those of diffs, syntax and branches, accent color (the icon’s in the Gitsune themes, the theme’s elsewhere, fixed in high contrast), density, code font, file icons, animations.',
-            '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs).',
+            '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs). Labels, tab names and recent repositories are saved in a configuration file and in each repository (`.git/gitsune`): they follow a moved folder and survive a reinstall.',
             '**Spelling**: languages checked in commit messages, personal dictionary.',
             '**AI**: **AI features** switch (hide everything), provider (Claude, ChatGPT, Gemini, GitHub Copilot or local model), model and API key (or local server address), stored in the system keychain ([AI helpers](#assist)).',
             '**Skills**: your personal skills, read by Claude Code and GitHub Copilot in every repository; those from a shared source are read-only.',

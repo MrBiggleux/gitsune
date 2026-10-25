@@ -29,6 +29,50 @@ use global_hooks::GlobalHooksStore;
 use secrets::KeyringStore;
 use watch::Watchers;
 
+/// Identifiant de l'application (`tauri.conf.json`) : nom de son dossier de configuration.
+const IDENTIFIER: &str = "io.github.mrbiggleux.gitsune";
+
+/// Dossier de configuration, tel que Tauri le donne (`app_config_dir`), sans l'application :
+/// `%APPDATA%` (Windows), `~/Library/Application Support` (macOS), `$XDG_CONFIG_HOME` ou
+/// `~/.config` (Linux).
+fn config_dir() -> Option<std::path::PathBuf> {
+    let env = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
+    let base = if cfg!(windows) {
+        env("APPDATA").map(std::path::PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        env("HOME").map(|h| std::path::Path::new(&h).join("Library/Application Support"))
+    } else {
+        env("XDG_CONFIG_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(|| env("HOME").map(|h| std::path::Path::new(&h).join(".config")))
+    };
+    base.map(|b| b.join(IDENTIFIER))
+}
+
+/// Serveur MCP (`gitsune --mcp`) : refuse s'il est désactivé (Réglages › IA), sinon répond
+/// sur l'entrée et la sortie standard jusqu'à leur fermeture. Code de sortie.
+pub fn run_mcp() -> i32 {
+    let Some(config) = config_dir() else {
+        eprintln!("Gitsune : dossier de configuration introuvable.");
+        return 1;
+    };
+    if !gitsune_core::mcp::settings(&config.join("mcp.json")).enabled {
+        eprintln!(
+            "Le serveur MCP de Gitsune est désactivé : activez-le dans Gitsune, Réglages › IA › \
+             Serveur MCP."
+        );
+        return 1;
+    }
+    let server = gitsune_core::mcp::Server::new(config.join("repositories.json"));
+    match server.serve(std::io::stdin().lock(), std::io::stdout().lock()) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("Gitsune (MCP) : {e}");
+            1
+        }
+    }
+}
+
 pub fn run() {
     applog::install_panic_hook();
     tauri::Builder::default()
@@ -92,6 +136,8 @@ pub fn run() {
                 runtime: GitRuntime::new(bundled),
                 http: providers::client(),
                 local_http: ai::local_client(),
+                registry: config.join("repositories.json"),
+                mcp_settings: config.join("mcp.json"),
                 watchers: Watchers::default(),
                 rules_dir: config.join("workspaces"),
                 common_rules: config.join("common.gitconfig"),
@@ -253,6 +299,11 @@ pub fn run() {
             commands::set_ai_key,
             commands::ai_check,
             commands::ai_local_models,
+            commands::registry_load,
+            commands::registry_save,
+            commands::registry_relink,
+            commands::mcp_info,
+            commands::set_mcp_enabled,
             commands::ai_commit_message,
             commands::ai_hook_script,
             commands::ai_explain_commit,
@@ -291,4 +342,14 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Gitsune");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn identifiant_aligne_sur_la_configuration() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(conf["identifier"], super::IDENTIFIER);
+    }
 }

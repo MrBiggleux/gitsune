@@ -21,6 +21,8 @@ import { useSettings } from './store/settings';
 import { useRepoSourcesSync } from './store/repoSources';
 import { useSourcesSchedule } from './store/sources';
 import { useTabs } from './store/tabs';
+import { initMcpSync } from './store/mcp';
+import { initRegistry } from './store/registry';
 import { useWorkspaces } from './store/workspaces';
 
 export function App() {
@@ -50,6 +52,10 @@ export function App() {
 
   useEffect(() => {
     void useAccounts.getState().load();
+    // Registre des dépôts (fichier du moteur) : rétabli s'il est plus récent, puis tenu à jour.
+    void initRegistry();
+    // Serveur MCP : son fichier de réglage suit l'interrupteur (et celui des fonctions IA).
+    initMcpSync();
     // Espaces de travail : parcourus au lancement (accueil et palette de commandes).
     void useWorkspaces.getState().scan();
     // Surveillance des dossiers : le moteur signale chaque modification d'un dépôt ouvert.

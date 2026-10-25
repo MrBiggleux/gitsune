@@ -385,7 +385,7 @@ export const sr: HelpContent = {
       summary:
         'Poruke commit-a, pregled, objašnjenja, konflikti i hookovi uz Claude, ChatGPT, Gemini, Copilot ili lokalni model.',
       keywords:
-        'ai claude anthropic openai chatgpt gpt gemini google copilot lokalni local lm studio ollama jan llama.cpp oflajn api ključ model poruka commit pregled objasni konflikt hook skill pravopis prekidač',
+        'ai mcp server claude anthropic openai chatgpt gpt gemini google copilot lokalni local lm studio ollama jan llama.cpp oflajn api ključ model poruka commit pregled objasni konflikt hook skill pravopis prekidač',
       blocks: [
         {
           type: 'p',
@@ -399,6 +399,11 @@ export const sr: HelpContent = {
             '**GitHub Copilot**: preko GitHub Copilot CLI-ja, koji treba instalirati, pa **Prijavi se** (pregledač) ili `copilot login` u terminalu; sesija GitHub CLI-ja (`gh`) takođe radi. Zahtevi se računaju u Copilot pretplatu, ličnu ili poslovnu. Model nema nijedan alat: ništa ne čita i ne menja na računaru.',
             '**Lokalni model**: model koji radi na vašem računaru (ili mreži) uz **LM Studio**, **Ollama**, **Jan**, **llama.cpp** ili bilo koji server kompatibilan sa OpenAI API-jem. Ništa ne napušta računar i ključ nije potreban: izaberite server (adresa se popunjava), pokrenite ga, pa izaberite jedan od modela koje nudi (**Testiraj** ponovo učitava listu). Sporiji je i manje precizan od modela na mreži: Gitsune mu šalje kraći diff; podesite u serveru kontekst od najmanje 8.000 tokena.',
           ],
+        },
+        { type: 'h', text: 'MCP server (asistenti za kod)' },
+        {
+          type: 'p',
+          text: 'Podešavanja › AI › **Gitsune MCP server** (podrazumevano isključen): Claude Code, GitHub Copilot, VS Code ili Cursor tada mogu da pregledaju repozitorijume poznate Gitsune-u — nedavne i radne prostore, pod imenima i oznakama koje ste im dali — uz njihovo stanje, grane i poslednje commitove. Samo za čitanje, i samo te repozitorijume. Komanda ili fajl za kopiranje za svakog asistenta prikazani su ispod prekidača; isključivanje AI funkcija gasi i server.',
         },
         { type: 'h', text: 'Šta AI može' },
         {
@@ -479,7 +484,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), dve teme **visokog kontrasta** za pristupačnost (veoma čitljiv tekst, izražene ivice i fokus tastature), koje se uključuju same kada sistem traži visoki kontrast (podešavanje **Sistemski visoki kontrast**); uz Windows temu kontrasta, Gitsune preuzima njene boje (pozadina, tekst, izbor), a zadržava boje razlika, sintakse i grana, boja akcenta (boja ikone u Gitsune temama, boja teme u ostalima, fiksna u visokom kontrastu), gustina, font koda, ikone fajlova, animacije.',
-            '**Oznake**: pravite, preimenujte i bojite oznake koje razvrstavaju vaše repozitorijume (početna, brzo otvaranje, kartice).',
+            '**Oznake**: pravite, preimenujte i bojite oznake koje razvrstavaju vaše repozitorijume (početna, brzo otvaranje, kartice). Oznake, imena kartica i nedavni repozitorijumi čuvaju se u konfiguracionom fajlu i u svakom repozitorijumu (`.git/gitsune`): prate premešten folder i ostaju posle ponovne instalacije.',
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
             '**AI**: prekidač **AI funkcije** (sakrij sve), dobavljač (Claude, ChatGPT, Gemini, GitHub Copilot ili lokalni model), model i API ključ (ili adresa lokalnog servera), čuva se u sistemskom privesku ključeva ([AI pomoć](#assist)).',
             '**Skillovi**: vaši lični skillovi, koje Claude Code i GitHub Copilot čitaju u svim repozitorijumima; oni iz deljenog izvora su samo za čitanje.',

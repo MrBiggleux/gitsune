@@ -36,6 +36,19 @@
 - **Mise en page adaptative** : trois colonnes sur grand écran ; sous 1080 px, les branches passent
   en panneau superposé ; sous 820 px, les détails aussi. Barre d'outils et graphe s'adaptent par
   requêtes de conteneur CSS.
+- **Registre des dépôts** (`gitsune-core::registry`, `store/registry.ts`) :
+  `<config>/repositories.json` garde récents, noms d'onglet, étiquettes et espaces de travail
+  (écriture atomique, différée d'une seconde ; lisible par d'autres programmes). Les stores
+  restent en mémoire et dans le stockage de la fenêtre (affichage immédiat) ; au lancement, la
+  copie la plus récente l'emporte (`updatedAt`). Chaque dépôt a un identifiant, recopié avec son
+  nom et ses étiquettes dans `.git/gitsune/repo.json` : un dépôt déplacé est reconnu à
+  l'ouverture ou au parcours d'un espace de travail, et un registre perdu se reconstruit.
+- **Serveur MCP** (`gitsune --mcp`, `gitsune-core::mcp`, intercepté dans `main` avant l'instance
+  unique) : JSON-RPC 2.0 sur stdio, sans dépendance ; outils en lecture seule
+  (`list_repositories`, `list_labels`, `repository_status`, `list_branches`, `recent_commits`)
+  sur les seuls dépôts connus (registre et espaces de travail, parcourus au plus toutes les
+  30 s). Désactivé par défaut : `<config>/mcp.json`, écrit par l'interface (`store/mcp.ts` :
+  réglage `mcpServer` et fonctions IA activées), lu au lancement ; refus sinon.
 - **Thèmes** : variables CSS par palette (`data-palette`) et famille (`data-kind`) sur `<html>`.
   Thèmes à contraste élevé (`high-contrast-*`, texte à 7:1 au moins, vérifié par
   `lib/themes.test.ts`) : accent imposé, focus tracé partout, pris d'office quand le système

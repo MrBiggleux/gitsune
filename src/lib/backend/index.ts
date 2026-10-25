@@ -1,5 +1,8 @@
 import type {
   AiChunk,
+  McpInfo,
+  Registry,
+  RegistryRelink,
   AiAnswer,
   AiAssistantFileRequest,
   AiCommitMessageRequest,
@@ -448,6 +451,16 @@ export interface Backend {
   /** Crée une clé ed25519 dans ~/.ssh ; la phrase de passe est gardée dans le trousseau. */
   generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;
   /* Skills personnelles (dossiers de l'utilisateur, tous les dépôts). */
+  /** Registre des dépôts (`null` : pas encore créé). */
+  registryLoad(): Promise<Registry | null>;
+  /** Enregistre le registre (et la copie de chaque dépôt, `.git/gitsune/repo.json`). */
+  registrySave(registry: Registry): Promise<void>;
+  /** Dépôts de `paths` déplacés ou à rétablir, reconnus à leur identifiant. */
+  registryRelink(paths: string[]): Promise<RegistryRelink[]>;
+  /** Serveur MCP : état, commande qui le lance et outils. */
+  mcpInfo(): Promise<McpInfo>;
+  /** Active ou désactive le serveur MCP (`<config>/mcp.json`, lu à son lancement). */
+  setMcpEnabled(enabled: boolean): Promise<void>;
   personalSkills(): Promise<PersonalSkill[]>;
   readPersonalSkill(target: SkillTarget, name: string): Promise<string>;
   /** Écrit `SKILL.md` (crée le dossier d'une nouvelle skill). */

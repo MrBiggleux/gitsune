@@ -78,6 +78,34 @@ export const assist = {
       'Ce modèle n’est pas proposé par le serveur : choisissez-en un dans la liste (ou chargez-le dans le serveur).',
     note: 'Rien ne quitte votre machine et aucune clé n’est nécessaire. Un modèle local est plus lent et moins précis qu’un modèle en ligne : Gitsune lui envoie un diff plus court, et une fenêtre de contexte d’au moins 8 000 jetons (réglage du serveur) est conseillée.',
   },
+  mcp: {
+    title: 'Serveur MCP',
+    enabled: 'Serveur MCP de Gitsune',
+    enabledDesc:
+      'Permet à Claude Code, GitHub Copilot, VS Code… de consulter les dépôts connus de Gitsune (noms et étiquettes que vous leur avez donnés, état, branches, derniers commits), en lecture seule. Désactivé, le serveur refuse de démarrer.',
+    add: 'Ajouter à un assistant',
+    copy: 'Copier',
+    copied: 'Configuration copiée',
+    tools: 'Outils (lecture seule) :',
+    targets: {
+      claude: {
+        name: 'Claude Code',
+        desc: 'Commande à lancer une fois dans un terminal : le serveur est alors disponible dans tous vos projets.',
+      },
+      copilot: {
+        name: 'GitHub Copilot CLI',
+        desc: 'À placer dans ~/.copilot/mcp-config.json (ou à ajouter avec /mcp add dans Copilot CLI).',
+      },
+      vscode: {
+        name: 'VS Code (Copilot)',
+        desc: 'À placer dans le fichier mcp.json de VS Code (commande « MCP: Open User Configuration ») ou dans .vscode/mcp.json.',
+      },
+      other: {
+        name: 'Autres (Claude Desktop, Cursor…)',
+        desc: 'Format « mcpServers » commun à la plupart des clients MCP.',
+      },
+    },
+  },
   copilot: {
     cli: 'GitHub Copilot CLI',
     detecting: 'Recherche de la CLI…',

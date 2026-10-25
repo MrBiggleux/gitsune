@@ -31,6 +31,7 @@ import { useSettings } from '../../store/settings';
 import { errorText, notify } from '../../store/toasts';
 import { AiProviderMark } from '../AiProviderMark';
 import { Combobox, Select } from '../Select';
+import { McpSettings } from './McpSettings';
 import { Setting, Spinner, Switch } from '../ui';
 
 /**
@@ -79,6 +80,7 @@ export function AiSettings() {
           ) : (
             <KeyedSettings key={provider} provider={provider} />
           )}
+          <McpSettings />
         </>
       )}
     </div>

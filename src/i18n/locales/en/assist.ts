@@ -80,6 +80,34 @@ export const assist: Messages['assist'] = {
       'The server does not offer this model: pick one from the list (or load it in the server).',
     note: 'Nothing leaves your machine and no key is needed. A local model is slower and less accurate than an online one: Gitsune sends it a shorter diff, and a context window of at least 8,000 tokens (a server setting) is recommended.',
   },
+  mcp: {
+    title: 'MCP server',
+    enabled: 'Gitsune MCP server',
+    enabledDesc:
+      'Lets Claude Code, GitHub Copilot, VS Code… look up the repositories known to Gitsune (the names and labels you gave them, status, branches, latest commits), read-only. When off, the server refuses to start.',
+    add: 'Add to an assistant',
+    copy: 'Copy',
+    copied: 'Configuration copied',
+    tools: 'Tools (read-only):',
+    targets: {
+      claude: {
+        name: 'Claude Code',
+        desc: 'Run this command once in a terminal: the server is then available in all your projects.',
+      },
+      copilot: {
+        name: 'GitHub Copilot CLI',
+        desc: 'Put this in ~/.copilot/mcp-config.json (or add it with /mcp add in Copilot CLI).',
+      },
+      vscode: {
+        name: 'VS Code (Copilot)',
+        desc: 'Put this in VS Code’s mcp.json (“MCP: Open User Configuration” command) or in .vscode/mcp.json.',
+      },
+      other: {
+        name: 'Others (Claude Desktop, Cursor…)',
+        desc: '“mcpServers” format shared by most MCP clients.',
+      },
+    },
+  },
   copilot: {
     cli: 'GitHub Copilot CLI',
     detecting: 'Looking for the CLI…',
