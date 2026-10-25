@@ -39,7 +39,10 @@
 - **Thèmes** : variables CSS par palette (`data-palette`) et famille (`data-kind`) sur `<html>`.
   Thèmes à contraste élevé (`high-contrast-*`, texte à 7:1 au moins, vérifié par
   `lib/themes.test.ts`) : accent imposé, focus tracé partout, pris d'office quand le système
-  demande un contraste élevé (`prefers-contrast: more`, réglage `systemContrast`).
+  demande un contraste élevé (`prefers-contrast: more`, réglage `systemContrast`). Couleurs
+  forcées (thèmes de contraste de Windows, `forced-colors: active`) : `data-forced` sur `<html>`,
+  `forced-color-adjust: none` et surfaces, texte, sélection en couleurs système (`Canvas`,
+  `CanvasText`, `Highlight`, `Mark`…), le reste venant du thème à contraste élevé de la famille.
 - **Rechargements** (`store/repos.ts`) : après un changement de fichier, l'historique n'est relu
   que si les références, HEAD, les remises ou la portée du graphe ont changé ; les données
   identiques gardent le même objet, pour que les composants ne se re-rendent pas. Les longues

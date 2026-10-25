@@ -28,6 +28,13 @@ describe('thèmes', () => {
     for (const theme of THEMES) expect(css).toContain(`[data-palette='${theme.id}']`);
   });
 
+  it('couleurs forcées (Windows) : couleurs système, sans laisser le navigateur les imposer', () => {
+    const forced = /:root\[data-forced='on'\] \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(forced).toContain('forced-color-adjust: none');
+    for (const name of ['--bg: Canvas', '--text: CanvasText', '--accent: Highlight'])
+      expect(forced).toContain(name);
+  });
+
   it('un thème à contraste élevé par famille', () => {
     expect(isHighContrast(HIGH_CONTRAST_THEMES.dark)).toBe(true);
     expect(isHighContrast(HIGH_CONTRAST_THEMES.light)).toBe(true);

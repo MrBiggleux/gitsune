@@ -480,7 +480,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), deux thèmes à **contraste élevé** pour l’accessibilité (texte très lisible, bordures et focus clavier marqués), pris automatiquement quand le système demande un contraste élevé (réglage **Contraste élevé du système**), couleur d’accent (celle de l’icône dans les thèmes Gitsune, celle du thème ailleurs, imposée en contraste élevé), densité, police du code, icônes de fichiers, animations.',
+            '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), deux thèmes à **contraste élevé** pour l’accessibilité (texte très lisible, bordures et focus clavier marqués), pris automatiquement quand le système demande un contraste élevé (réglage **Contraste élevé du système**) ; avec un thème de contraste de Windows, Gitsune reprend ses couleurs (fond, texte, sélection) tout en gardant celles des différences, de la syntaxe et des branches, couleur d’accent (celle de l’icône dans les thèmes Gitsune, celle du thème ailleurs, imposée en contraste élevé), densité, police du code, icônes de fichiers, animations.',
             '**Étiquettes** : créez, renommez et colorez les étiquettes qui classent vos dépôts (accueil, ouverture rapide, onglets).',
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
             '**IA** : interrupteur **Fonctions IA** (tout masquer), fournisseur (Claude, ChatGPT, Gemini, GitHub Copilot ou modèle local), modèle et clé d’API (ou adresse du serveur local), rangée dans le trousseau du système ([Aides IA](#assist)).',

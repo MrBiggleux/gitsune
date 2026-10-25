@@ -325,6 +325,8 @@ export const dialogs = {
     systemContrast: 'Contraste élevé du système',
     systemContrastDesc:
       'Quand le système demande un contraste élevé (macOS : Augmenter le contraste ; Windows : thèmes de contraste), le thème à contraste élevé remplace celui choisi.',
+    systemContrastForced:
+      'Un thème de contraste de Windows est actif : Gitsune reprend ses couleurs (fond, texte, sélection) et suit son mode clair ou sombre. Désactivé, Windows impose ses couleurs à toute l’interface, au risque de perdre la coloration des différences et des branches.',
     systemContrastOn:
       'Le système demande un contraste élevé : le thème à contraste élevé est affiché à la place de celui choisi.',
     accentTheme: 'Celle du thème',

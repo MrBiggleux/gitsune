@@ -326,6 +326,8 @@ export const dialogs: Messages['dialogs'] = {
     systemContrast: 'Sistemski visoki kontrast',
     systemContrastDesc:
       'Kada sistem traži visoki kontrast (macOS: Increase contrast; Windows: teme kontrasta), tema visokog kontrasta zamenjuje izabranu.',
+    systemContrastForced:
+      'Uključena je Windows tema kontrasta: Gitsune preuzima njene boje (pozadina, tekst, izbor) i prati njen svetli ili tamni režim. Kad je isključeno, Windows nameće svoje boje celom interfejsu, pa se mogu izgubiti boje razlika i grana.',
     systemContrastOn:
       'Sistem traži visoki kontrast: prikazuje se tema visokog kontrasta umesto izabrane.',
     accentTheme: 'Boja teme',

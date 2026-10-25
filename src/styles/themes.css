@@ -533,3 +533,35 @@
   outline: 2px solid var(--accent) !important;
   outline-offset: 1px;
 }
+
+/* ── Couleurs forcées (thèmes de contraste de Windows) ────────────────────────
+ * Laissé à lui-même, le navigateur impose ses couleurs partout : fonds des différences,
+ * coloration syntaxique et sélections disparaissent. `data-forced` (hooks/useTheme.ts) :
+ * Gitsune reprend la main et dessine avec les couleurs système du thème choisi dans
+ * Windows (fond, texte, sélection, surlignage), en gardant celles du thème à contraste
+ * élevé de la même famille pour ce qui n'a pas d'équivalent (branches, syntaxe, états).
+ */
+:root[data-forced='on'] {
+  forced-color-adjust: none;
+  --bg: Canvas;
+  --bg-elev: Canvas;
+  --bg-elev-2: Canvas;
+  --bg-hover: color-mix(in srgb, Highlight 22%, Canvas);
+  --border: color-mix(in srgb, CanvasText 60%, Canvas);
+  --border-strong: CanvasText;
+  --text: CanvasText;
+  --text-muted: CanvasText;
+  --text-faint: CanvasText;
+  --highlight: Mark;
+  --highlight-text: MarkText;
+  --accent: Highlight;
+  --on-accent: HighlightText;
+  --row-alt: transparent;
+}
+/* Contrôles désactivés : la couleur système prévue pour eux plutôt qu'une transparence. */
+:root[data-forced='on'] :disabled {
+  opacity: 1;
+  border-color: GrayText;
+  background: Canvas;
+  color: GrayText;
+}

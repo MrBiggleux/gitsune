@@ -38,7 +38,12 @@ import { useWorkspaces } from '../../store/workspaces';
 import { SIDEBAR_SECTION_LABELS, SIDEBAR_SECTIONS } from '../../lib/sidebarSections';
 import { themeName } from '../../lib/themeName';
 import { isHighContrast, THEMES, type ThemeInfo } from '../../lib/themes';
-import { useSystemContrast, useThemeKind, useThemePalette } from '../../hooks/useTheme';
+import {
+  useSystemContrast,
+  useSystemForcedColors,
+  useThemeKind,
+  useThemePalette,
+} from '../../hooks/useTheme';
 import { showSection } from '../repo/sidebarMenu';
 import {
   CODE_FONTS,
@@ -241,6 +246,7 @@ function Appearance() {
   const kind = useThemeKind();
   const palette = useThemePalette(kind);
   const systemContrast = useSystemContrast();
+  const systemForced = useSystemForcedColors();
   const dark = THEMES.filter((theme) => theme.kind === 'dark');
   const light = THEMES.filter((theme) => theme.kind === 'light');
 
@@ -322,9 +328,11 @@ function Appearance() {
       <Setting
         title={t('dialogs.settings.systemContrast')}
         desc={t(
-          systemContrast
-            ? 'dialogs.settings.systemContrastOn'
-            : 'dialogs.settings.systemContrastDesc',
+          systemForced
+            ? 'dialogs.settings.systemContrastForced'
+            : systemContrast
+              ? 'dialogs.settings.systemContrastOn'
+              : 'dialogs.settings.systemContrastDesc',
         )}
       >
         <Switch

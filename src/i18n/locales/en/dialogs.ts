@@ -323,6 +323,8 @@ export const dialogs: Messages['dialogs'] = {
     systemContrast: 'System high contrast',
     systemContrastDesc:
       'When the system asks for high contrast (macOS: Increase contrast; Windows: contrast themes), the high contrast theme replaces the chosen one.',
+    systemContrastForced:
+      'A Windows contrast theme is on: Gitsune uses its colors (background, text, selection) and follows its light or dark mode. When off, Windows forces its colors on the whole interface, which may lose the coloring of diffs and branches.',
     systemContrastOn:
       'The system asks for high contrast: the high contrast theme is shown instead of the chosen one.',
     accentTheme: 'The theme’s own',
