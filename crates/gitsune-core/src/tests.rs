@@ -763,6 +763,40 @@ fn clonage_poussee_recuperation_tirage() {
 }
 
 #[test]
+fn tirage_qui_recupere_tous_les_remotes() {
+    let progress = no_progress();
+    let (_origin, origin) = bare_server();
+    let (_miroir, miroir) = bare_server();
+    let m = Repo::new();
+    m.commit("m.txt", "m\n", "sur le miroir");
+    remote::add_remote(m.p(), "origin", &miroir).unwrap();
+    remote::push(m.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", &origin).unwrap();
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    remote::add_remote(a.p(), "miroir", &miroir).unwrap();
+    let has_mirror = || {
+        repo::refs(a.p())
+            .unwrap()
+            .iter()
+            .any(|r| r.shorthand == "miroir/main")
+    };
+    // Par défaut, seul le remote de la branche est récupéré.
+    remote::pull(a.p(), &PullOptions::default(), &NoCredentials, &progress).unwrap();
+    assert!(!has_mirror());
+    let all = PullOptions {
+        fetch_all: true,
+        prune: true,
+        ..Default::default()
+    };
+    let outcome = remote::pull(a.p(), &all, &NoCredentials, &progress).unwrap();
+    assert_eq!(outcome, MergeOutcome::UpToDate);
+    assert!(has_mirror());
+}
+
+#[test]
 fn suppression_d_un_tag_sur_le_serveur() {
     let (_server, url) = bare_server();
     let a = Repo::new();

@@ -583,6 +583,16 @@ function GitSettings({ onRules }: { onRules: (root: string) => void }) {
       <Setting title={t('dialogs.settings.pullRebase')} desc={t('dialogs.settings.pullRebaseDesc')}>
         <Switch on={s.pullRebase} onChange={(pullRebase) => s.set({ pullRebase })} />
       </Setting>
+      <Setting
+        title={t('dialogs.settings.fetchOnSync')}
+        desc={t('dialogs.settings.fetchOnSyncDesc')}
+      >
+        <Switch
+          label={t('dialogs.settings.fetchOnSync')}
+          on={s.fetchOnSync}
+          onChange={(fetchOnSync) => s.set({ fetchOnSync })}
+        />
+      </Setting>
       <Setting title={t('dialogs.settings.autoFetch')} desc={t('dialogs.settings.autoFetchDesc')}>
         <Segmented<string>
           value={String(s.autoFetchMinutes)}

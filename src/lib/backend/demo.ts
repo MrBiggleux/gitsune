@@ -2457,7 +2457,7 @@ export const demoBackend: Backend = {
     const branch = repo.head.branch ?? fail('detachedHead');
     remoteNamed(repo, options.remote);
     await transfer(opId, 'fetch', networkDelay());
-    applyFetch(repo, options.remote);
+    applyFetch(repo, options.fetchAll ? undefined : options.remote);
     const upstream = upstreamOf(repo, branch) ?? fail('noUpstream', branch);
     const target: Resolved = {
       kind: 'remote',

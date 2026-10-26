@@ -45,6 +45,8 @@ export interface SettingsState {
   animations: boolean;
   /** Tirer en rebasant plutôt qu'en fusionnant. */
   pullRebase: boolean;
+  /** Pull et push récupèrent aussi tous les remotes : branches et badges toujours à jour. */
+  fetchOnSync: boolean;
   /** Récupérer les remotes à l'ouverture d'un dépôt et toutes les N minutes (0 : jamais). */
   autoFetchMinutes: number;
   /** Fetch automatique aussi pour les onglets en arrière-plan (badges « à tirer »). */
@@ -135,6 +137,7 @@ export const useSettings = create<SettingsState>()(
       tabBranches: true,
       animations: true,
       pullRebase: false,
+      fetchOnSync: false,
       autoFetchMinutes: 10,
       backgroundFetch: true,
       showStashesInGraph: true,

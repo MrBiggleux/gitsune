@@ -254,6 +254,9 @@ export interface PullOptions {
   accountId?: string;
   /** Comme `--no-verify` : hooks de fusion ou `pre-rebase` sautés. */
   noVerify?: boolean;
+  /** Récupérer tous les remotes (élagués si `prune`), pas seulement celui de la branche. */
+  fetchAll?: boolean;
+  prune?: boolean;
 }
 
 export interface PushOptions {

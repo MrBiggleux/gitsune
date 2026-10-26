@@ -368,6 +368,9 @@ export const dialogs = {
     pullRebase: 'Pull avec rebase',
     pullRebaseDesc:
       'Rejoue vos commits locaux sur la branche distante plutôt que de créer un commit de merge.',
+    fetchOnSync: 'Fetch avec pull et push',
+    fetchOnSyncDesc:
+      'Un pull récupère tous les remotes, pas seulement celui de la branche, et un push est suivi d’un fetch : branches et compteurs à tirer ou à pousser restent à jour.',
     autoFetch: 'Fetch automatique',
     autoFetchDesc: 'Fetch des remotes à l’ouverture d’un dépôt puis à intervalle régulier.',
     backgroundFetch: 'Fetch des onglets en arrière-plan',

@@ -553,7 +553,13 @@ pub fn pull(
     let repo = open(path)?;
     let (branch, upstream, upstream_remote) = current_upstream(&repo)?;
     let remote = options.remote.clone().unwrap_or(upstream_remote);
-    fetch_remote(&repo, &remote, false, creds, progress)?;
+    if options.fetch_all {
+        for name in repo::strings(&repo.remotes()?) {
+            fetch_remote(&repo, &name, options.prune, creds, progress)?;
+        }
+    } else {
+        fetch_remote(&repo, &remote, false, creds, progress)?;
+    }
     done(progress);
     let Ok(upstream_id) = repo.refname_to_id(&upstream) else {
         bail!(UpstreamGone, upstream.trim_start_matches("refs/remotes/"));

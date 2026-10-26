@@ -9,6 +9,7 @@ import { accountFor } from '../store/accounts';
 import { useRepos } from '../store/repos';
 import { protectionOf, pruneOf, pullStrategyOf } from '../store/repoSettings';
 import { repoName } from '../store/recent';
+import { useSettings } from '../store/settings';
 import { fetchTab, refreshTab, useTabStatus } from '../store/tabStatus';
 import { useTabs } from '../store/tabs';
 import {
@@ -267,6 +268,8 @@ export const git = {
     // Compte du remote réellement suivi par la branche (« upstream/x » : upstream), pas
     // forcément origin.
     const tracked = infoOf(path)?.head.upstream?.split('/')[0];
+    // Option « fetch avec pull et push » : tous les remotes, dans la même opération.
+    const fetchAll = useSettings.getState().fetchOnSync;
     const result = await withProgress<MergeOutcome>(
       rebase
         ? t('repo.actions.pullingRebase')
@@ -281,7 +284,18 @@ export const git = {
             : t('repo.actions.branchUpToDate'),
       (opId) =>
         backend
-          .pull(path, { rebase, ffOnly, accountId: repoAccount(path, tracked), noVerify }, opId)
+          .pull(
+            path,
+            {
+              rebase,
+              ffOnly,
+              accountId: repoAccount(path, tracked),
+              noVerify,
+              fetchAll,
+              prune: pruneOf(path),
+            },
+            opId,
+          )
           .catch((error: unknown) => {
             if (isEngineError(error) && error.code === 'hookFailed') refused = error;
             throw error;
@@ -293,6 +307,9 @@ export const git = {
         failedTitle: t('repo.actions.pullFailed'),
       },
     );
+    // Récupération faite même si la fusion a échoué ensuite (conflits) : seul un résultat
+    // la garantit, pas un échec (qui peut venir du réseau).
+    if (result && fetchAll) useRepos.getState().patch(path, { lastFetch: Date.now() });
     if (result === 'conflicts')
       useRepos.getState().setView(path, { kind: 'conflicts', file: null });
     await refresh(path);
@@ -315,7 +332,7 @@ export const git = {
     }
     const send = async (forced: boolean, noVerify = false) => {
       let refused: EngineError | null = null;
-      await withProgress(
+      const pushed = await withProgress(
         t(forced ? 'repo.actions.forcePushing' : 'repo.actions.pushing', { branch: head.branch! }),
         t('repo.actions.pushed'),
         (opId) =>
@@ -325,13 +342,17 @@ export const git = {
               { force: forced, tags: false, accountId: repoAccount(path), noVerify },
               opId,
             )
+            .then(() => true)
             .catch((error: unknown) => {
               if (isEngineError(error) && error.code === 'hookFailed') refused = error;
               throw error;
             }),
         { path, failedTitle: t('repo.actions.pushFailed') },
       );
-      await refresh(path);
+      // Option « fetch avec pull et push » : récupération discrète après l'envoi (un échec
+      // va au journal, l'envoi est fait) ; elle relit le dépôt elle-même.
+      if (pushed && useSettings.getState().fetchOnSync) await git.fetch(path, true);
+      else await refresh(path);
       // Hook pre-push bloquant : on propose de pousser quand même (--no-verify).
       const hookError = refused as EngineError | null;
       if (hookError) {

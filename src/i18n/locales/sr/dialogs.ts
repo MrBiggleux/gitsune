@@ -367,6 +367,9 @@ export const dialogs: Messages['dialogs'] = {
     pullRebase: 'Pull sa rebase-om',
     pullRebaseDesc:
       'Ponovo primenjuje tvoje lokalne komitove na udaljenu granu umesto da pravi merge komit.',
+    fetchOnSync: 'Fetch uz pull i push',
+    fetchOnSyncDesc:
+      'Pull preuzima sve remote-ove, ne samo onaj od grane, a posle push-a sledi fetch: grane i brojači za povlačenje ili slanje ostaju ažurni.',
     autoFetch: 'Automatski fetch',
     autoFetchDesc: 'Fetch remote-ova pri otvaranju repozitorijuma, pa u redovnim intervalima.',
     backgroundFetch: 'Fetch kartica u pozadini',

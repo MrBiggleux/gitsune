@@ -364,6 +364,9 @@ export const dialogs: Messages['dialogs'] = {
     pullRebase: 'Pull with rebase',
     pullRebaseDesc:
       'Replays your local commits on top of the remote branch instead of creating a merge commit.',
+    fetchOnSync: 'Fetch with pull and push',
+    fetchOnSyncDesc:
+      'A pull fetches every remote, not only the branch’s one, and a push is followed by a fetch: branches and their to-pull / to-push counts stay up to date.',
     autoFetch: 'Automatic fetch',
     autoFetchDesc: 'Fetches remotes when a repository opens, then at regular intervals.',
     backgroundFetch: 'Fetch background tabs',
