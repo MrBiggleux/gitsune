@@ -892,6 +892,8 @@ export interface PrDetail {
   files: PrFile[];
   /** Fichiers ou fils incomplets (très grosse PR). */
   truncated: boolean;
+  /** Diff calculé localement (Azure DevOps) sans les commits de la PR : un fetch les apporte. */
+  missingCommits: boolean;
   events: PrEvent[];
   threads: PrThread[];
   features: ReviewFeatures;
@@ -903,6 +905,8 @@ export interface NewReviewComment {
   line: number;
   startLine?: number | null;
   side: DiffSide;
+  /** Même ligne de l'autre côté, pour une ligne de contexte (exigée par GitLab). */
+  otherLine?: number | null;
   body: string;
 }
 

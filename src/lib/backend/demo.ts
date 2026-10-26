@@ -1257,18 +1257,23 @@ function issueSession(path: string, accountId?: string) {
   return { hosted, account, store: demoIssueStore(hosted) };
 }
 
-/** PR de démonstration d'un dépôt (GitHub seulement, comme le moteur) et compte qui relit. */
+/** Hébergeurs dont le moteur sait relire les PR (comme `supports_review`). */
+const REVIEW_HOSTS = ['github', 'gitlab', 'azure'];
+
+/** PR de démonstration d'un dépôt et compte qui relit. */
 function demoPr(path: string, number: number, accountId?: string) {
   const repo = repoAt(path);
   const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
   const hosted = (remote && parseHosted(remote.url)) ?? fail('noRemote');
-  if (hosted.provider !== 'github') fail('unsupportedProvider', hosted.provider);
+  if (!REVIEW_HOSTS.includes(hosted.provider)) fail('unsupportedProvider', hosted.provider);
   const account = accountFor(hosted.host, accountId) ?? fail('accountNotFound', hosted.host);
   const open = pullRequestsFor(hosted);
   const pr =
     [...open, ...closedFrom(open)].find((p) => p.number === number) ??
     fail('providerNotFound', hosted.host);
-  return { detail: demoPrDetail(repo.path, pr, account.username), viewer: account.username };
+  // Azure désigne les personnes par leur nom affiché, pas par l'identifiant du compte.
+  const viewer = hosted.provider === 'azure' ? 'MrBiggleux' : account.username;
+  return { detail: demoPrDetail(repo.path, pr, viewer, hosted.provider), viewer };
 }
 
 /** Démo : le compte « Travail » n'a pas la portée des projets (montre l'erreur dédiée). */
@@ -3076,10 +3081,11 @@ export const demoBackend: Backend = {
     const account = accountFor(hosted.host, accountId);
     // Sans compte pour cet hôte : l'interface propose d'en ajouter un.
     if (!account) return none(null);
-    const open =
-      repo.path.endsWith('/gitsune') || repo.path.endsWith('/notylus-web')
-        ? pullRequestsFor(hosted)
-        : [];
+    const open = ['/gitsune', '/notylus-web', '/kitsune-themes'].some((name) =>
+      repo.path.endsWith(name),
+    )
+      ? pullRequestsFor(hosted)
+      : [];
     const closed = closedFrom(open);
     // Revues envoyées pendant la session : décision et relecteurs à jour.
     const items = (
@@ -3097,14 +3103,14 @@ export const demoBackend: Backend = {
     const refused = submitDemoReview(detail, review, viewer);
     if (refused) fail(refused);
   },
-  async prReply(path, threadId, body, accountId) {
+  async prReply(path, _number, threadId, body, accountId) {
     await write();
     if (!body.trim()) fail('emptyComment');
     const found = demoThread(threadId) ?? fail('providerNotFound', 'github.com');
     const { viewer } = demoPr(path, found.detail.number, accountId);
     return copy(replyDemo(threadId, body, viewer)!);
   },
-  async prResolveThread(_path, threadId, resolved) {
+  async prResolveThread(_path, _number, threadId, resolved) {
     await write();
     return resolveDemo(threadId, resolved) ?? fail('providerNotFound', 'github.com');
   },

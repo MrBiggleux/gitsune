@@ -157,7 +157,7 @@ export const ThreadCard = memo(function ThreadCard({
         onClick={() => setOpen(!open)}
       >
         <ChevronRight size={13} className="review-chevron" />
-        {showLocation && (
+        {showLocation && thread.path && (
           <span className="review-thread-where mono">
             <FileCode2 size={12} /> {thread.path} ·{' '}
             {lineLabel(t, thread.line ?? thread.originalLine, thread.startLine, thread.side)}
@@ -216,7 +216,7 @@ export const ThreadCard = memo(function ThreadCard({
                   </button>
                 )}
                 <span className="grow" />
-                {showLocation && onLocate && thread.line !== null && (
+                {showLocation && onLocate && thread.path && thread.line !== null && (
                   <button
                     type="button"
                     className="btn small ghost"

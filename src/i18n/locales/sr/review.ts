@@ -22,6 +22,8 @@ export const review: Messages['review'] = {
   },
   unresolvedOnlyTitle: 'Prikaži samo nerazrešene niti diskusije',
   truncated: 'Veoma veliki pull request: nisu svi fajlovi ni niti prikazani ovde.',
+  missingCommits:
+    'Diff se računa u vašoj kopiji, koja još nema commit-ove ovog pull requesta: uradite fetch pa osvežite.',
   description: 'je otvorio/la pull request',
   noDescription: 'Nema opisa.',
   comment: 'Komentariši',
@@ -73,7 +75,8 @@ export const review: Messages['review'] = {
     findings: 'AI primedbe',
     threads: 'Otvorene niti i komentari na čekanju',
     openThreads: 'Otvorene niti diskusije',
-    noPatch: 'Nema diffa: binarni fajl, ili prevelik za hosta.',
+    noPatch: 'Nema diffa: binarni fajl, ili prevelik.',
+    noLocalDiff: 'Diff nije dostupan: komitovi nedostaju u vašoj kopiji.',
   },
   submit: {
     placeholder: 'Sažetak pregleda (neobavezan za komentar ili odobrenje)…',
@@ -82,7 +85,8 @@ export const review: Messages['review'] = {
     approve: 'Odobri',
     approveDesc: 'Pull request može da se spoji.',
     requestChanges: 'Traži izmene',
-    requestChangesDesc: 'Za ispravku pre spajanja (sažetak obavezan).',
+    requestChangesDesc:
+      'Za ispravku pre spajanja (sažetak obavezan; glas „Čeka se autor” na Azure DevOps-u).',
     ownPr: 'Vaš sopstveni pull request: možete ga komentarisati, ali ne i odobriti ili odbiti.',
     useAiSummary: 'Preuzmi AI sažetak',
     pending: {

@@ -4,6 +4,7 @@
 
 mod azure;
 mod azure_issues;
+mod azure_review;
 mod bitbucket_issues;
 mod github;
 mod github_agents;
@@ -11,6 +12,7 @@ mod github_issues;
 mod github_review;
 mod gitlab;
 mod gitlab_issues;
+mod gitlab_review;
 mod issues;
 mod review;
 

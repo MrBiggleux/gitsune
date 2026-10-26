@@ -91,8 +91,13 @@ export function PullRequests({ path }: { path: string }) {
     repo?.info?.remotes[0]?.hosted ??
     null;
   const candidates = accountsFor(accounts, hosted);
-  // Relecture dans Gitsune : GitHub pour l'instant (GitLab et Azure DevOps à venir).
-  const reviewable = hosted?.provider === 'github' && !!prs?.supported && !prs.error;
+  // Relecture dans Gitsune : GitHub, GitLab et Azure DevOps.
+  const reviewable =
+    (hosted?.provider === 'github' ||
+      hosted?.provider === 'gitlab' ||
+      hosted?.provider === 'azure') &&
+    !!prs?.supported &&
+    !prs.error;
   const accountId = repoAccount(path);
 
   useEffect(() => {

@@ -29,6 +29,7 @@ pub mod merged;
 pub mod ops;
 pub mod ownership;
 pub mod personal_skills;
+pub mod pr_diff;
 pub mod registry;
 pub mod remote;
 pub mod repo;

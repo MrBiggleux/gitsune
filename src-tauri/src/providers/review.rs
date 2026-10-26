@@ -6,7 +6,7 @@ use gitsune_core::types::{HostedRepo, ProviderKind, UnixTime};
 use gitsune_core::Error;
 use serde::{Deserialize, Serialize};
 
-use super::{github_review, unsupported, ReviewState, Reviewer};
+use super::{azure_review, github_review, gitlab_review, unsupported, ReviewState, Reviewer};
 use crate::accounts::Account;
 
 /// Côté du diff visé par un commentaire de ligne : ancien (ligne supprimée ou contexte
@@ -113,6 +113,14 @@ pub struct PrDetail {
     pub files: Vec<PrFile>,
     /// Liste des fichiers ou fils incomplète (très grosse PR).
     pub truncated: bool,
+    /// Diff calculé localement (Azure DevOps) mais commits de la PR absents de la copie :
+    /// un fetch les apporte.
+    #[serde(default)]
+    pub missing_commits: bool,
+    /// Commits (cible, tête) dont calculer le diff dans la copie locale, quand l'hébergeur
+    /// n'en fournit pas (Azure DevOps) ; lu par la commande, jamais envoyé à l'interface.
+    #[serde(skip)]
+    pub local_diff: Option<(String, String)>,
     pub events: Vec<PrEvent>,
     pub threads: Vec<PrThread>,
     pub features: ReviewFeatures,
@@ -128,6 +136,10 @@ pub struct NewReviewComment {
     pub start_line: Option<u64>,
     #[serde(default)]
     pub side: DiffSide,
+    /// Numéro de la même ligne de l'autre côté, pour une ligne de contexte (GitLab exige
+    /// les deux numéros pour s'y attacher).
+    #[serde(default)]
+    pub other_line: Option<u64>,
     pub body: String,
 }
 
@@ -153,7 +165,10 @@ pub struct ReviewSubmission {
 }
 
 pub fn supports_review(provider: ProviderKind) -> bool {
-    provider == ProviderKind::Github
+    matches!(
+        provider,
+        ProviderKind::Github | ProviderKind::Gitlab | ProviderKind::Azure
+    )
 }
 
 pub async fn pr_detail(
@@ -166,6 +181,12 @@ pub async fn pr_detail(
     match hosted.provider {
         ProviderKind::Github => {
             github_review::pr_detail(client, account, token, hosted, number).await
+        }
+        ProviderKind::Gitlab => {
+            gitlab_review::pr_detail(client, account, token, hosted, number).await
+        }
+        ProviderKind::Azure => {
+            azure_review::pr_detail(client, account, token, hosted, number).await
         }
         other => Err(unsupported(other)),
     }
@@ -183,6 +204,12 @@ pub async fn submit_review(
         ProviderKind::Github => {
             github_review::submit_review(client, account, token, hosted, number, review).await
         }
+        ProviderKind::Gitlab => {
+            gitlab_review::submit_review(client, account, token, hosted, number, review).await
+        }
+        ProviderKind::Azure => {
+            azure_review::submit_review(client, account, token, hosted, number, review).await
+        }
         other => Err(unsupported(other)),
     }
 }
@@ -192,12 +219,21 @@ pub async fn reply_thread(
     account: &Account,
     token: &str,
     hosted: &HostedRepo,
+    number: u64,
     thread_id: &str,
     body: &str,
 ) -> Result<PrComment, Error> {
     match hosted.provider {
         ProviderKind::Github => {
             github_review::reply_thread(client, account, token, thread_id, body).await
+        }
+        ProviderKind::Gitlab => {
+            gitlab_review::reply_thread(client, account, token, hosted, number, thread_id, body)
+                .await
+        }
+        ProviderKind::Azure => {
+            azure_review::reply_thread(client, account, token, hosted, number, thread_id, body)
+                .await
         }
         other => Err(unsupported(other)),
     }
@@ -208,12 +244,25 @@ pub async fn resolve_thread(
     account: &Account,
     token: &str,
     hosted: &HostedRepo,
+    number: u64,
     thread_id: &str,
     resolved: bool,
 ) -> Result<bool, Error> {
     match hosted.provider {
         ProviderKind::Github => {
             github_review::resolve_thread(client, account, token, thread_id, resolved).await
+        }
+        ProviderKind::Gitlab => {
+            gitlab_review::resolve_thread(
+                client, account, token, hosted, number, thread_id, resolved,
+            )
+            .await
+        }
+        ProviderKind::Azure => {
+            azure_review::resolve_thread(
+                client, account, token, hosted, number, thread_id, resolved,
+            )
+            .await
         }
         other => Err(unsupported(other)),
     }
@@ -230,6 +279,12 @@ pub async fn comment_pr(
     match hosted.provider {
         ProviderKind::Github => {
             github_review::comment_pr(client, account, token, hosted, number, body).await
+        }
+        ProviderKind::Gitlab => {
+            gitlab_review::comment_pr(client, account, token, hosted, number, body).await
+        }
+        ProviderKind::Azure => {
+            azure_review::comment_pr(client, account, token, hosted, number, body).await
         }
         other => Err(unsupported(other)),
     }

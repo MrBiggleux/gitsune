@@ -3500,3 +3500,42 @@ fn contexte_ia_diff_indexe() {
     let first = assist::commit_patch(r.p(), "HEAD~1", assist::DEFAULT_BUDGET).unwrap();
     assert!(first.patch.text.contains("+un"));
 }
+
+#[test]
+fn diff_local_d_une_pull_request() {
+    let r = Repo::new();
+    r.commit("a.txt", "un\ndeux\ntrois\n", "base");
+    ops::create_branch(r.p(), "feature", "HEAD", true).unwrap();
+    r.commit("a.txt", "un\nDEUX\ntrois\n", "modifie a");
+    r.commit("b.txt", "nouveau\n", "ajoute b");
+    std::fs::write(r.path.join("image.bin"), [0u8, 159, 146, 150, 0, 1]).unwrap();
+    index::stage(r.p(), &["image.bin".into()]).unwrap();
+    let head = index::commit(r.p(), "binaire", false).unwrap();
+    ops::checkout(r.p(), "main").unwrap();
+    // Avancée de la branche visée après la divergence : absente du diff de la PR.
+    let base = r.commit("c.txt", "c\n", "sur main");
+
+    let files = gitsune_core_pr(&r, &base, &head).expect("commits présents");
+    let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(paths, ["a.txt", "b.txt", "image.bin"]);
+    let a = &files[0];
+    assert_eq!(
+        (a.status.as_str(), a.additions, a.deletions),
+        ("modified", 1, 1)
+    );
+    let patch = a.patch.as_deref().unwrap();
+    assert!(patch.starts_with("@@ -1,3 +1,3 @@"), "{patch}");
+    assert!(patch.contains("\n-deux\n+DEUX\n"));
+    assert_eq!(files[1].status, "added");
+    assert_eq!(files[2].patch, None, "binaire : pas de patch");
+
+    // Commit inconnu de la copie : rien (un fetch l'apporterait).
+    let unknown = "0123456789abcdef0123456789abcdef01234567";
+    assert!(pr_diff::range_patches(r.p(), &base, unknown)
+        .unwrap()
+        .is_none());
+}
+
+fn gitsune_core_pr(r: &Repo, base: &str, head: &str) -> Option<Vec<pr_diff::RangeFile>> {
+    pr_diff::range_patches(r.p(), base, head).unwrap()
+}

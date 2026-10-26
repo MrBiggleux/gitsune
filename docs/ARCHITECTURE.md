@@ -183,7 +183,16 @@
   réponse JSON de l'IA). Diff de tous les fichiers virtualisé, fils et remarques insérés à
   leur ligne. Revue IA (`ai_review_pr`) : patch annoté `R12 +` / `L7 -` pour des remarques bien
   placées, réponse JSON `{ summary, findings[] }`, fichiers de verrou résumés, rien de publié.
-  GitHub seulement pour l'instant (GitLab et Azure DevOps : issue #34).
+  GitLab (`gitlab_review.rs`) : discussions (`DiffNote` à leur ligne, discussions générales
+  sans emplacement, notes système d'approbation en événements) ; la revue crée des brouillons
+  (`draft_notes`, position `base`/`start`/`head` SHA avec `new_line` et/ou `old_line`, d'où
+  `otherLine` pour une ligne de contexte) puis les publie d'un bloc (`bulk_publish`) avant
+  `approve` ; pas de demande de changements dans l'API (fonction masquée). Azure DevOps
+  (`azure_review.rs`) : un fil par commentaire (`threadContext` droite/gauche), statut
+  actif/résolu par PATCH, votes du relecteur (10 approuvé, -5 en attente de l'auteur) ; l'API
+  ne donne pas de patchs : `pr_diff::range_patches` (gitsune-core) les calcule dans le dépôt
+  local entre la base de fusion et la tête, sinon `missingCommits` (l'interface invite au
+  fetch). Fonctions absentes chez un hébergeur : `features` du détail, l'interface les masque.
 - **Assistants IA** (`ai.rs`) : un catalogue décrit où chaque outil cherche ses fichiers
   (instructions, skills, prompts, agents, réglages ; un emplacement en plus = une ligne de
   `CATALOGUE`, et son miroir `lib/aiAssistants.ts` pour le moteur de démo et la création de

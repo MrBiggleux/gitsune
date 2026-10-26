@@ -220,6 +220,8 @@ pub(crate) fn parse_detail(data: &Value, files: Vec<PrFile>, files_truncated: bo
         files,
         truncated: files_truncated
             || pr["reviewThreads"]["pageInfo"]["hasNextPage"].as_bool() == Some(true),
+        missing_commits: false,
+        local_diff: None,
         events: parse_events(pr),
         threads,
         features: ReviewFeatures {
@@ -490,6 +492,7 @@ mod tests {
                     line: 14,
                     start_line: Some(12),
                     side: DiffSide::Right,
+                    other_line: None,
                     body: "Plage".into(),
                 },
                 NewReviewComment {
@@ -497,6 +500,7 @@ mod tests {
                     line: 3,
                     start_line: Some(3),
                     side: DiffSide::Left,
+                    other_line: None,
                     body: "Ligne supprimée".into(),
                 },
             ],

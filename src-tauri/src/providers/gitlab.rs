@@ -15,7 +15,7 @@ pub(super) fn api(account: &Account) -> String {
     format!("https://{}/api/v4", account.host)
 }
 
-async fn get(client: &reqwest::Client, url: &str, token: &str) -> Result<Value, Error> {
+pub(super) async fn get(client: &reqwest::Client, url: &str, token: &str) -> Result<Value, Error> {
     let response = client
         .get(url)
         .header("PRIVATE-TOKEN", token)
@@ -150,96 +150,105 @@ pub async fn pull_requests(
         .iter()
         .zip(details)
         .map(|(mr, (approvals, pipelines))| {
-            let approved_by: Vec<String> = approvals
-                .as_ref()
-                .and_then(|a| a["approved_by"].as_array().cloned())
-                .unwrap_or_default()
-                .iter()
-                .filter_map(|u| text(&u["user"]["username"]))
-                .collect();
-            let mut reviewers: Vec<Reviewer> = mr["reviewers"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|r| {
-                    let name = text(&r["username"]).unwrap_or_default();
-                    Reviewer {
-                        state: if approved_by.contains(&name) {
-                            ReviewState::Approved
-                        } else {
-                            ReviewState::ReviewRequired
-                        },
-                        avatar_url: text(&r["avatar_url"]),
-                        name,
-                    }
-                })
-                .collect();
-            for name in &approved_by {
-                if !reviewers.iter().any(|r| &r.name == name) {
-                    reviewers.push(Reviewer {
-                        name: name.clone(),
-                        avatar_url: None,
-                        state: ReviewState::Approved,
-                    });
-                }
-            }
-            let approved = approvals
-                .as_ref()
-                .and_then(|a| a["approved"].as_bool())
-                .unwrap_or(false);
-            let review = if approved && !approved_by.is_empty() {
-                ReviewState::Approved
-            } else if !reviewers.is_empty() {
-                ReviewState::ReviewRequired
-            } else {
-                ReviewState::None
-            };
-            let pipeline = pipelines
-                .as_ref()
-                .and_then(|p| p.as_array().and_then(|a| a.first().cloned()));
-            let (checks, check_runs) = match pipeline {
-                Some(p) => {
-                    let state = pipeline_state(p["status"].as_str().unwrap_or(""));
-                    (
-                        state,
-                        vec![CheckRun {
-                            name: format!("Pipeline #{}", p["id"].as_u64().unwrap_or(0)),
-                            state,
-                            url: text(&p["web_url"]),
-                        }],
-                    )
-                }
-                None => (CheckState::None, Vec::new()),
-            };
-            let number = mr["iid"].as_u64().unwrap_or(0);
-            PullRequest {
-                id: mr["id"].as_u64().unwrap_or(0).to_string(),
-                number,
-                title: text(&mr["title"]).unwrap_or_default(),
-                author: text(&mr["author"]["username"]).unwrap_or_default(),
-                author_avatar: text(&mr["author"]["avatar_url"]),
-                source_branch: text(&mr["source_branch"]).unwrap_or_default(),
-                target_branch: text(&mr["target_branch"]).unwrap_or_default(),
-                url: text(&mr["web_url"]).unwrap_or_default(),
-                draft: mr["draft"].as_bool().unwrap_or(false),
-                state: match mr["state"].as_str() {
-                    Some("merged") => "merged",
-                    Some("closed") | Some("locked") => "closed",
-                    _ => "open",
-                }
-                .into(),
-                review,
-                reviewers,
-                checks,
-                check_runs,
-                comments: mr["user_notes_count"].as_u64().unwrap_or(0),
-                additions: None,
-                deletions: None,
-                created_at: parse_time(&mr["created_at"]),
-                updated_at: parse_time(&mr["updated_at"]),
-            }
+            parse_merge_request(mr, approvals.as_ref(), pipelines.as_ref())
         })
         .collect())
+}
+
+/// Merge request de l'API v4, avec ses approbations et son dernier pipeline (lus à part).
+pub(crate) fn parse_merge_request(
+    mr: &Value,
+    approvals: Option<&Value>,
+    pipelines: Option<&Value>,
+) -> PullRequest {
+    let approved_by: Vec<String> = approvals
+        .as_ref()
+        .and_then(|a| a["approved_by"].as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|u| text(&u["user"]["username"]))
+        .collect();
+    let mut reviewers: Vec<Reviewer> = mr["reviewers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|r| {
+            let name = text(&r["username"]).unwrap_or_default();
+            Reviewer {
+                state: if approved_by.contains(&name) {
+                    ReviewState::Approved
+                } else {
+                    ReviewState::ReviewRequired
+                },
+                avatar_url: text(&r["avatar_url"]),
+                name,
+            }
+        })
+        .collect();
+    for name in &approved_by {
+        if !reviewers.iter().any(|r| &r.name == name) {
+            reviewers.push(Reviewer {
+                name: name.clone(),
+                avatar_url: None,
+                state: ReviewState::Approved,
+            });
+        }
+    }
+    let approved = approvals
+        .as_ref()
+        .and_then(|a| a["approved"].as_bool())
+        .unwrap_or(false);
+    let review = if approved && !approved_by.is_empty() {
+        ReviewState::Approved
+    } else if !reviewers.is_empty() {
+        ReviewState::ReviewRequired
+    } else {
+        ReviewState::None
+    };
+    let pipeline = pipelines
+        .as_ref()
+        .and_then(|p| p.as_array().and_then(|a| a.first().cloned()));
+    let (checks, check_runs) = match pipeline {
+        Some(p) => {
+            let state = pipeline_state(p["status"].as_str().unwrap_or(""));
+            (
+                state,
+                vec![CheckRun {
+                    name: format!("Pipeline #{}", p["id"].as_u64().unwrap_or(0)),
+                    state,
+                    url: text(&p["web_url"]),
+                }],
+            )
+        }
+        None => (CheckState::None, Vec::new()),
+    };
+    let number = mr["iid"].as_u64().unwrap_or(0);
+    PullRequest {
+        id: mr["id"].as_u64().unwrap_or(0).to_string(),
+        number,
+        title: text(&mr["title"]).unwrap_or_default(),
+        author: text(&mr["author"]["username"]).unwrap_or_default(),
+        author_avatar: text(&mr["author"]["avatar_url"]),
+        source_branch: text(&mr["source_branch"]).unwrap_or_default(),
+        target_branch: text(&mr["target_branch"]).unwrap_or_default(),
+        url: text(&mr["web_url"]).unwrap_or_default(),
+        draft: mr["draft"].as_bool().unwrap_or(false),
+        state: match mr["state"].as_str() {
+            Some("merged") => "merged",
+            Some("closed") | Some("locked") => "closed",
+            _ => "open",
+        }
+        .into(),
+        review,
+        reviewers,
+        checks,
+        check_runs,
+        comments: mr["user_notes_count"].as_u64().unwrap_or(0),
+        additions: None,
+        deletions: None,
+        created_at: parse_time(&mr["created_at"]),
+        updated_at: parse_time(&mr["updated_at"]),
+    }
 }
 
 /// Avatars des auteurs : `GET /avatar?email=` (compte GitLab dont l'adresse publique

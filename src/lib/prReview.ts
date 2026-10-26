@@ -43,11 +43,19 @@ export function parsePatch(patch: string): Hunk[] {
   return hunks;
 }
 
+/** Ligne visée par un commentaire : côté, numéro, et numéro de l'autre côté (contexte). */
+export interface LineTarget {
+  side: DiffSide;
+  line: number;
+  other: number | null;
+}
+
 /** Côté et numéro qu'un commentaire viserait sur cette ligne (`null` : non commentable). */
-export function lineTarget(line: DiffLine): { side: DiffSide; line: number } | null {
-  if (line.kind === 'del' && line.oldNo !== null) return { side: 'left', line: line.oldNo };
+export function lineTarget(line: DiffLine): LineTarget | null {
+  if (line.kind === 'del' && line.oldNo !== null)
+    return { side: 'left', line: line.oldNo, other: null };
   if ((line.kind === 'add' || line.kind === 'context') && line.newNo !== null)
-    return { side: 'right', line: line.newNo };
+    return { side: 'right', line: line.newNo, other: line.kind === 'context' ? line.oldNo : null };
   return null;
 }
 
@@ -125,6 +133,23 @@ export function parseAiReview(text: string): AiReview | null {
     .filter((f): f is AiFinding => !!f)
     .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
   return { summary: typeof data.summary === 'string' ? data.summary.trim() : '', findings };
+}
+
+/**
+ * Numéro de l'autre côté pour une ligne de contexte d'un fichier (`null` : ligne ajoutée ou
+ * supprimée, ou absente du diff) : une remarque de l'IA ne donne que son côté et son numéro.
+ */
+export function otherLineOf(
+  files: { path: string; patch: string | null }[],
+  path: string,
+  side: DiffSide,
+  line: number,
+): number | null {
+  const patch = files.find((f) => f.path === path)?.patch;
+  if (!patch || side === 'left') return null;
+  for (const hunk of parsePatch(patch))
+    for (const l of hunk.lines) if (l.newNo === line) return l.kind === 'context' ? l.oldNo : null;
+  return null;
 }
 
 /** Lignes commentables des patchs (`chemin|côté|ligne`) : les remarques hors diff sont générales. */

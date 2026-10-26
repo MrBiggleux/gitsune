@@ -19,6 +19,8 @@ export const review = {
   },
   unresolvedOnlyTitle: 'Ne montrer que les fils de discussion non résolus',
   truncated: 'Très grosse pull request : tous les fichiers ou fils ne sont pas affichés ici.',
+  missingCommits:
+    'Le diff se calcule dans votre copie, qui n’a pas encore les commits de cette pull request : faites un fetch puis actualisez.',
   description: 'a ouvert la pull request',
   noDescription: 'Pas de description.',
   comment: 'Commenter',
@@ -68,7 +70,8 @@ export const review = {
     findings: 'Remarques de l’IA',
     threads: 'Fils ouverts et commentaires en attente',
     openThreads: 'Fils de discussion ouverts',
-    noPatch: 'Pas de diff : fichier binaire, ou trop gros pour l’hébergeur.',
+    noPatch: 'Pas de diff : fichier binaire, ou trop volumineux.',
+    noLocalDiff: 'Diff indisponible : commits absents de votre copie.',
   },
   submit: {
     placeholder: 'Synthèse de la revue (facultative pour commenter ou approuver)…',
@@ -77,7 +80,8 @@ export const review = {
     approve: 'Approuver',
     approveDesc: 'La pull request peut être fusionnée.',
     requestChanges: 'Demander des changements',
-    requestChangesDesc: 'À corriger avant la fusion (synthèse obligatoire).',
+    requestChangesDesc:
+      'À corriger avant la fusion (synthèse obligatoire ; vote « En attente de l’auteur » chez Azure DevOps).',
     ownPr: 'Votre propre pull request : vous pouvez la commenter, pas l’approuver ni la refuser.',
     useAiSummary: 'Reprendre la synthèse de l’IA',
     pending: {

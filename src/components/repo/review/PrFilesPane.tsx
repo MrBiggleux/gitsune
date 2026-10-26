@@ -12,6 +12,7 @@ import {
   parsePatch,
   threadsByLine,
   type AiFinding,
+  type LineTarget,
 } from '../../../lib/prReview';
 import type { DiffLine, DiffSide, Hunk, PrDetail, PrFile, PrThread } from '../../../lib/types';
 import { usePrReview, type PendingComment } from '../../../store/prReview';
@@ -25,6 +26,8 @@ interface Composer {
   side: DiffSide;
   line: number;
   startLine: number | null;
+  /** Numéro de la dernière ligne de l'autre côté (ligne de contexte). */
+  other: number | null;
 }
 
 /** Ligne du diff à afficher (fil de la conversation, remarque) : défilement jusqu'à elle. */
@@ -46,7 +49,7 @@ type Row =
       path: string;
       line: DiffLine;
       tokens: Token[] | undefined;
-      target: { side: DiffSide; line: number } | null;
+      target: LineTarget | null;
     }
   | { kind: 'threads'; key: string; threads: PrThread[] }
   | { kind: 'pending'; key: string; comment: PendingComment }
@@ -204,15 +207,22 @@ export function PrFilesPane({
   }, [focus]);
 
   const addComment = useCallback(
-    (file: string, target: { side: DiffSide; line: number }, extend: boolean) =>
+    (file: string, target: LineTarget, extend: boolean) =>
       setComposer((current) =>
         extend && current && current.path === file && current.side === target.side
           ? {
               ...current,
               line: Math.max(current.line, target.line),
               startLine: Math.min(current.startLine ?? current.line, target.line),
+              other: target.line > current.line ? target.other : current.other,
             }
-          : { path: file, side: target.side, line: target.line, startLine: null },
+          : {
+              path: file,
+              side: target.side,
+              line: target.line,
+              startLine: null,
+              other: target.other,
+            },
       ),
     [],
   );
@@ -280,10 +290,12 @@ export function PrFilesPane({
                   <MessageSquare size={10} /> {(count?.threads ?? 0) + (count?.pending ?? 0)}
                 </span>
               )}
-              <span className="file-stats">
-                <span className="add">+{file.additions}</span>
-                <span className="del">−{file.deletions}</span>
-              </span>
+              {hasStats(file) && (
+                <span className="file-stats">
+                  <span className="add">+{file.additions}</span>
+                  <span className="del">−{file.deletions}</span>
+                </span>
+              )}
             </button>
           );
         })}
@@ -309,7 +321,8 @@ export function PrFilesPane({
                   />
                 ) : row.kind === 'nopatch' ? (
                   <div className="review-nopatch faint">
-                    <FileWarning size={14} /> {t('review.files.noPatch')}
+                    <FileWarning size={14} />{' '}
+                    {t(detail.missingCommits ? 'review.files.noLocalDiff' : 'review.files.noPatch')}
                   </div>
                 ) : row.kind === 'hunk' ? (
                   <div className="diff-hunk review-hunk mono">{row.header}</div>
@@ -373,6 +386,7 @@ export function PrFilesPane({
                               line: row.composer.line,
                               startLine: row.composer.startLine,
                               side: row.composer.side,
+                              otherLine: row.composer.other,
                               body,
                             });
                             setComposer(null);
@@ -423,13 +437,18 @@ const FileHeader = memo(function FileHeader({
           <MessageSquare size={11} /> {open}
         </span>
       )}
-      <span className="file-stats">
-        <span className="add">+{file.additions}</span>
-        <span className="del">−{file.deletions}</span>
-      </span>
+      {hasStats(file) && (
+        <span className="file-stats">
+          <span className="add">+{file.additions}</span>
+          <span className="del">−{file.deletions}</span>
+        </span>
+      )}
     </button>
   );
 });
+
+/** « +0 −0 » sans patch n'apprend rien (fichier binaire, diff Azure pas encore calculé). */
+const hasStats = (file: PrFile) => file.patch !== null || file.additions + file.deletions > 0;
 
 /** Ligne du diff (astuce React : `memo` + props stables, seules les lignes touchées se redessinent). */
 const ReviewLine = memo(function ReviewLine({
@@ -443,9 +462,9 @@ const ReviewLine = memo(function ReviewLine({
   path: string;
   line: DiffLine;
   tokens: Token[] | undefined;
-  target: { side: DiffSide; line: number } | null;
+  target: LineTarget | null;
   composing: boolean;
-  onAdd: (path: string, target: { side: DiffSide; line: number }, extend: boolean) => void;
+  onAdd: (path: string, target: LineTarget, extend: boolean) => void;
 }) {
   const t = useT();
   return (

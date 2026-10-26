@@ -39,7 +39,7 @@ pub(super) fn encode(segment: &str) -> String {
     out
 }
 
-async fn get(client: &reqwest::Client, url: &str, token: &str) -> Result<Value, Error> {
+pub(super) async fn get(client: &reqwest::Client, url: &str, token: &str) -> Result<Value, Error> {
     let response = client
         .get(url)
         .basic_auth("", Some(token))
@@ -258,56 +258,63 @@ pub async fn pull_requests(
     Ok(items
         .iter()
         .zip(statuses)
-        .map(|(pr, statuses)| {
-            let number = pr["pullRequestId"].as_u64().unwrap_or(0);
-            let reviewers_raw: Vec<Value> = pr["reviewers"].as_array().cloned().unwrap_or_default();
-            let (checks, check_runs) = statuses
-                .and_then(|s| s["value"].as_array().cloned())
-                .map(|s| summarize_statuses(&s))
-                .unwrap_or((CheckState::None, Vec::new()));
-            let created = parse_time(&pr["creationDate"]);
-            PullRequest {
-                id: number.to_string(),
-                number,
-                title: text(&pr["title"]).unwrap_or_default(),
-                author: text(&pr["createdBy"]["displayName"]).unwrap_or_default(),
-                // Les avatars Azure exigent une authentification : non affichables tels quels.
-                author_avatar: None,
-                source_branch: text(&pr["sourceRefName"])
-                    .unwrap_or_default()
-                    .trim_start_matches("refs/heads/")
-                    .to_string(),
-                target_branch: text(&pr["targetRefName"])
-                    .unwrap_or_default()
-                    .trim_start_matches("refs/heads/")
-                    .to_string(),
-                url: format!("{}/pullrequest/{number}", hosted.web_url),
-                draft: pr["isDraft"].as_bool().unwrap_or(false),
-                state: match pr["status"].as_str() {
-                    Some("completed") => "merged",
-                    Some("abandoned") => "closed",
-                    _ => "open",
-                }
-                .into(),
-                review: decision(&reviewers_raw),
-                reviewers: reviewers_raw
-                    .iter()
-                    .map(|r| Reviewer {
-                        name: text(&r["displayName"]).unwrap_or_default(),
-                        avatar_url: None,
-                        state: vote_state(r["vote"].as_i64().unwrap_or(0)),
-                    })
-                    .collect(),
-                checks,
-                check_runs,
-                comments: 0,
-                additions: None,
-                deletions: None,
-                created_at: created,
-                updated_at: created,
-            }
-        })
+        .map(|(pr, statuses)| parse_pull_request(pr, statuses.as_ref(), hosted))
         .collect())
+}
+
+/// Pull request de l'API, avec ses statuts (lus à part ; absents : pas de vérifications).
+pub(crate) fn parse_pull_request(
+    pr: &Value,
+    statuses: Option<&Value>,
+    hosted: &HostedRepo,
+) -> PullRequest {
+    let number = pr["pullRequestId"].as_u64().unwrap_or(0);
+    let reviewers_raw: Vec<Value> = pr["reviewers"].as_array().cloned().unwrap_or_default();
+    let (checks, check_runs) = statuses
+        .and_then(|s| s["value"].as_array().cloned())
+        .map(|s| summarize_statuses(&s))
+        .unwrap_or((CheckState::None, Vec::new()));
+    let created = parse_time(&pr["creationDate"]);
+    PullRequest {
+        id: number.to_string(),
+        number,
+        title: text(&pr["title"]).unwrap_or_default(),
+        author: text(&pr["createdBy"]["displayName"]).unwrap_or_default(),
+        // Les avatars Azure exigent une authentification : non affichables tels quels.
+        author_avatar: None,
+        source_branch: text(&pr["sourceRefName"])
+            .unwrap_or_default()
+            .trim_start_matches("refs/heads/")
+            .to_string(),
+        target_branch: text(&pr["targetRefName"])
+            .unwrap_or_default()
+            .trim_start_matches("refs/heads/")
+            .to_string(),
+        url: format!("{}/pullrequest/{number}", hosted.web_url),
+        draft: pr["isDraft"].as_bool().unwrap_or(false),
+        state: match pr["status"].as_str() {
+            Some("completed") => "merged",
+            Some("abandoned") => "closed",
+            _ => "open",
+        }
+        .into(),
+        review: decision(&reviewers_raw),
+        reviewers: reviewers_raw
+            .iter()
+            .map(|r| Reviewer {
+                name: text(&r["displayName"]).unwrap_or_default(),
+                avatar_url: None,
+                state: vote_state(r["vote"].as_i64().unwrap_or(0)),
+            })
+            .collect(),
+        checks,
+        check_runs,
+        comments: 0,
+        additions: None,
+        deletions: None,
+        created_at: created,
+        updated_at: created,
+    }
 }
 
 #[cfg(test)]

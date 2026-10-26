@@ -437,10 +437,17 @@ export interface Backend {
     accountId?: string,
   ): Promise<void>;
   /** Répond à un fil de discussion ; renvoie la réponse publiée. */
-  prReply(path: string, threadId: string, body: string, accountId?: string): Promise<PrComment>;
+  prReply(
+    path: string,
+    number: number,
+    threadId: string,
+    body: string,
+    accountId?: string,
+  ): Promise<PrComment>;
   /** Résout ou rouvre un fil ; renvoie son nouvel état. */
   prResolveThread(
     path: string,
+    number: number,
     threadId: string,
     resolved: boolean,
     accountId?: string,

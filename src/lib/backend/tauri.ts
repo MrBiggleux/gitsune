@@ -331,10 +331,10 @@ export const tauriBackend: Backend = {
   prDetail: (path, number, accountId) => call<never>('pr_detail')({ path, accountId, number }),
   prSubmitReview: (path, number, review, accountId) =>
     call<void>('pr_submit_review')({ path, accountId, number, review }),
-  prReply: (path, threadId, body, accountId) =>
-    call<never>('pr_reply')({ path, accountId, threadId, body }),
-  prResolveThread: (path, threadId, resolved, accountId) =>
-    call<boolean>('pr_resolve_thread')({ path, accountId, threadId, resolved }),
+  prReply: (path, number, threadId, body, accountId) =>
+    call<never>('pr_reply')({ path, accountId, number, threadId, body }),
+  prResolveThread: (path, number, threadId, resolved, accountId) =>
+    call<boolean>('pr_resolve_thread')({ path, accountId, number, threadId, resolved }),
   prComment: (path, number, body, accountId) =>
     call<never>('pr_comment')({ path, accountId, number, body }),
   issues: (path, accountId, query) => call<never>('issues')({ path, accountId, query }),

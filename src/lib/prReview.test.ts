@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { commentableLines, lineTarget, parseAiReview, parsePatch, threadsByLine } from './prReview';
+import {
+  commentableLines,
+  lineTarget,
+  otherLineOf,
+  parseAiReview,
+  parsePatch,
+  threadsByLine,
+} from './prReview';
 import type { PrThread } from './types';
 
 const PATCH = `@@ -10,4 +10,5 @@ fn main() {
@@ -34,8 +41,9 @@ describe('revue de PR', () => {
 
   it('vise le bon côté et repère les lignes commentables', () => {
     const [hunk] = parsePatch(PATCH);
-    expect(lineTarget(hunk.lines[0])).toEqual({ side: 'right', line: 10 });
-    expect(lineTarget(hunk.lines[1])).toEqual({ side: 'left', line: 11 });
+    expect(lineTarget(hunk.lines[0])).toEqual({ side: 'right', line: 10, other: 10 });
+    expect(lineTarget(hunk.lines[1])).toEqual({ side: 'left', line: 11, other: null });
+    expect(lineTarget(hunk.lines[2])).toEqual({ side: 'right', line: 11, other: null });
     expect(lineTarget(hunk.lines[5])).toBeNull();
     const keys = commentableLines([
       { path: 'a.rs', patch: PATCH },
@@ -44,6 +52,10 @@ describe('revue de PR', () => {
     expect(keys.has('a.rs|left|11')).toBe(true);
     expect(keys.has('a.rs|right|41')).toBe(true);
     expect(keys.has('a.rs|right|99')).toBe(false);
+    const files = [{ path: 'a.rs', patch: PATCH }];
+    expect(otherLineOf(files, 'a.rs', 'right', 13)).toBe(12);
+    expect(otherLineOf(files, 'a.rs', 'right', 11)).toBeNull();
+    expect(otherLineOf(files, 'a.rs', 'left', 11)).toBeNull();
   });
 
   it('range les fils par ligne', () => {

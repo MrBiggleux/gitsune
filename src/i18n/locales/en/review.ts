@@ -21,6 +21,8 @@ export const review: Messages['review'] = {
   },
   unresolvedOnlyTitle: 'Only show unresolved discussion threads',
   truncated: 'Very large pull request: not every file or thread is shown here.',
+  missingCommits:
+    'The diff is computed in your working copy, which does not have this pull request’s commits yet: fetch, then refresh.',
   description: 'opened the pull request',
   noDescription: 'No description.',
   comment: 'Comment',
@@ -70,7 +72,8 @@ export const review: Messages['review'] = {
     findings: 'AI remarks',
     threads: 'Open threads and pending comments',
     openThreads: 'Open discussion threads',
-    noPatch: 'No diff: binary file, or too large for the host.',
+    noPatch: 'No diff: binary file, or too large.',
+    noLocalDiff: 'Diff unavailable: commits missing from your copy.',
   },
   submit: {
     placeholder: 'Review summary (optional to comment or approve)…',
@@ -79,7 +82,8 @@ export const review: Messages['review'] = {
     approve: 'Approve',
     approveDesc: 'The pull request can be merged.',
     requestChanges: 'Request changes',
-    requestChangesDesc: 'To fix before merging (summary required).',
+    requestChangesDesc:
+      'To fix before merging (summary required; “Waiting for author” vote on Azure DevOps).',
     ownPr: 'Your own pull request: you can comment on it, not approve or reject it.',
     useAiSummary: 'Use the AI summary',
     pending: {

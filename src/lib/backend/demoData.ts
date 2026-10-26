@@ -1888,6 +1888,54 @@ export function pullRequestsFor(hosted: HostedRepo): PullRequest[] {
       },
     ];
   }
+  if (hosted.provider === 'gitlab') {
+    const base = `${hosted.webUrl}/-/merge_requests/`;
+    const pipeline = (state: CheckState) => [run('Pipeline (lint, aperçus)', state)];
+    return [
+      {
+        id: 'MR_9',
+        number: 9,
+        title: 'fix(nord): contraste des commentaires',
+        author: 'julien.dupont',
+        authorAvatar: null,
+        sourceBranch: 'fix/nord-commentaires',
+        targetBranch: 'main',
+        url: `${base}9`,
+        draft: false,
+        state: 'open',
+        review: 'review-required',
+        reviewers: [reviewer('MrBiggleux', 'review-required')],
+        checks: 'success',
+        checkRuns: pipeline('success'),
+        comments: 3,
+        additions: 14,
+        deletions: 6,
+        createdAt: now - 2 * 24 * h,
+        updatedAt: now - 4 * h,
+      },
+      {
+        id: 'MR_8',
+        number: 8,
+        title: 'feat(export): thèmes VS Code',
+        author: 'camille.rousseau',
+        authorAvatar: null,
+        sourceBranch: 'feature/export-vscode',
+        targetBranch: 'main',
+        url: `${base}8`,
+        draft: true,
+        state: 'open',
+        review: 'none',
+        reviewers: [],
+        checks: 'pending',
+        checkRuns: pipeline('pending'),
+        comments: 0,
+        additions: 128,
+        deletions: 2,
+        createdAt: now - 5 * 24 * h,
+        updatedAt: now - 30 * h,
+      },
+    ];
+  }
   return [];
 }
 

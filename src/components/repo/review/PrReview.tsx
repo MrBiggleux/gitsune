@@ -222,6 +222,7 @@ export function PrReview({ path, number }: { path: string; number: number }) {
         </button>
       </div>
       {detail.truncated && <div className="board-note">{t('review.truncated')}</div>}
+      {detail.missingCommits && <div className="board-note">{t('review.missingCommits')}</div>}
       <AiBanner path={path} detail={detail} data={data} />
       {tab === 'conversation' ? (
         <Conversation
@@ -497,6 +498,9 @@ function SubmitPanel({
   const allowed = (value: ReviewEvent) =>
     value === 'comment' ||
     (value === 'approve' ? detail.features.approve : detail.features.requestChanges);
+  // Décision que l'hébergeur ne propose pas (GitLab : pas de demande de changements par
+  // l'API) : masquée ; refusée parce que c'est sa propre PR : grisée, avec l'explication.
+  const offered = EVENTS.filter((option) => allowed(option.value) || detail.viewerIsAuthor);
   const valid =
     event === 'request-changes'
       ? !!body.trim()
@@ -564,7 +568,7 @@ function SubmitPanel({
         </button>
       )}
       <div className="review-events" role="radiogroup">
-        {EVENTS.map((option) => {
+        {offered.map((option) => {
           const ok = allowed(option.value);
           return (
             <label

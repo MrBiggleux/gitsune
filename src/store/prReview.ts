@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { isEngineError, type EngineError } from '../i18n/errors';
 import { repoAccount } from '../lib/actions';
 import { backend } from '../lib/backend';
-import { parseAiReview, type AiFinding, type AiReview } from '../lib/prReview';
+import { otherLineOf, parseAiReview, type AiFinding, type AiReview } from '../lib/prReview';
 import type { NewReviewComment, PrDetail, ReviewEvent } from '../lib/types';
 import { aiOptions, streamAi } from './assist';
 import { useRepos } from './repos';
@@ -146,13 +146,16 @@ export const usePrReview = create<PrReviewState>()((set, get) => {
             event,
             body,
             commitId: detail.headSha,
-            comments: pending.map(({ path: file, line, startLine, side, body: text }) => ({
-              path: file,
-              line,
-              startLine: startLine ?? null,
-              side,
-              body: text,
-            })),
+            comments: pending.map(
+              ({ path: file, line, startLine, side, otherLine, body: text }) => ({
+                path: file,
+                line,
+                startLine: startLine ?? null,
+                side,
+                otherLine: otherLine ?? null,
+                body: text,
+              }),
+            ),
           },
           account(path),
         );
@@ -173,7 +176,7 @@ export const usePrReview = create<PrReviewState>()((set, get) => {
 
     async reply(path, number, threadId, body) {
       try {
-        const reply = await backend.prReply(path, threadId, body, account(path));
+        const reply = await backend.prReply(path, number, threadId, body, account(path));
         patchDetail(path, number, (d) => ({
           ...d,
           threads: d.threads.map((th) =>
@@ -196,7 +199,7 @@ export const usePrReview = create<PrReviewState>()((set, get) => {
         }));
       apply(resolved);
       try {
-        apply(await backend.prResolveThread(path, threadId, resolved, account(path)));
+        apply(await backend.prResolveThread(path, number, threadId, resolved, account(path)));
       } catch (error) {
         apply(!resolved);
         notify.error(t(resolved ? 'review.resolveFailed' : 'review.unresolveFailed'), error);
@@ -264,11 +267,13 @@ export const usePrReview = create<PrReviewState>()((set, get) => {
     },
 
     acceptFinding(path, number, finding) {
+      const files = data(path, number).detail?.files ?? [];
       if (finding.path && finding.line)
         get().addPending(path, number, {
           path: finding.path,
           line: finding.line,
           side: finding.side,
+          otherLine: otherLineOf(files, finding.path, finding.side, finding.line),
           body: finding.body,
           finding: finding.id,
         });

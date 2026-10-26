@@ -1327,8 +1327,29 @@ pub async fn pr_detail(
     account_id: Option<String>,
     number: u64,
 ) -> CmdResult<providers::PrDetail> {
-    let (hosted, account, token) = review_session(&state, path, account_id).await?;
-    providers::pr_detail(&state.http, &account, &token, &hosted, number).await
+    let (hosted, account, token) = review_session(&state, path.clone(), account_id).await?;
+    let mut detail = providers::pr_detail(&state.http, &account, &token, &hosted, number).await?;
+    // Hébergeur sans patch (Azure DevOps) : diff calculé dans la copie, d'après les commits
+    // de la PR ; absents (pas encore récupérés), la liste des fichiers reste sans diff.
+    if let Some((target, head)) = detail.local_diff.take() {
+        match blocking(move || gitsune_core::pr_diff::range_patches(&path, &target, &head)).await? {
+            Some(files) => {
+                detail.files = files
+                    .into_iter()
+                    .map(|f| providers::PrFile {
+                        path: f.path,
+                        previous_path: f.old_path,
+                        status: f.status,
+                        additions: f.additions,
+                        deletions: f.deletions,
+                        patch: f.patch,
+                    })
+                    .collect();
+            }
+            None => detail.missing_commits = true,
+        }
+    }
+    Ok(detail)
 }
 
 /// Envoie une revue : décision (commenter, approuver, demander des changements), synthèse
@@ -1354,6 +1375,7 @@ pub async fn pr_reply(
     state: State<'_, AppState>,
     path: String,
     account_id: Option<String>,
+    number: u64,
     thread_id: String,
     body: String,
 ) -> CmdResult<providers::PrComment> {
@@ -1361,7 +1383,16 @@ pub async fn pr_reply(
         return Err(err!(EmptyComment));
     }
     let (hosted, account, token) = review_session(&state, path, account_id).await?;
-    providers::reply_thread(&state.http, &account, &token, &hosted, &thread_id, &body).await
+    providers::reply_thread(
+        &state.http,
+        &account,
+        &token,
+        &hosted,
+        number,
+        &thread_id,
+        &body,
+    )
+    .await
 }
 
 /// Résout (ou rouvre) un fil de discussion ; renvoie son nouvel état.
@@ -1370,11 +1401,21 @@ pub async fn pr_resolve_thread(
     state: State<'_, AppState>,
     path: String,
     account_id: Option<String>,
+    number: u64,
     thread_id: String,
     resolved: bool,
 ) -> CmdResult<bool> {
     let (hosted, account, token) = review_session(&state, path, account_id).await?;
-    providers::resolve_thread(&state.http, &account, &token, &hosted, &thread_id, resolved).await
+    providers::resolve_thread(
+        &state.http,
+        &account,
+        &token,
+        &hosted,
+        number,
+        &thread_id,
+        resolved,
+    )
+    .await
 }
 
 /// Commentaire général dans la conversation d'une PR.

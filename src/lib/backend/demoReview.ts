@@ -9,6 +9,7 @@ import type {
   PrEvent,
   PrFile,
   PrThread,
+  ProviderKind,
   PullRequest,
   ReviewState,
   ReviewSubmission,
@@ -133,8 +134,84 @@ const DOCS_PATCH = `@@ -1,8 +1,22 @@
 
  - [Démarrage](demarrage.md)`;
 
+const NORD_PATCH = `@@ -18,12 +18,14 @@
+   --fg-muted: #4c566a;
+   --accent: #88c0d0;
+ 
+-  /* Commentaires : trop pâles sur le fond sombre. */
+-  --syntax-comment: #4c566a;
++  /* Commentaires : contraste AA (4,6:1) sur --bg. */
++  --syntax-comment: #7b88a1;
++  --syntax-comment-style: italic;
+   --syntax-keyword: #81a1c1;
+   --syntax-string: #a3be8c;
+   --syntax-number: #b48ead;
+-  --syntax-doc: #4c566a;
++  --syntax-doc: var(--syntax-comment);
++  --syntax-doc-tag: #8fbcbb;
+   --selection: #434c5e;
+   --line-highlight: #3b4252;
+ }`;
+
+const CONTRAST_PATCH = `@@ -4,9 +4,13 @@ import { themes } from '../themes/index.js';
+ 
+ const MIN_RATIO = 4.5;
+ 
+-for (const theme of themes) {
+-  check(theme, '--fg');
+-}
++const tokens = ['--fg', '--fg-muted', '--syntax-comment'];
++for (const theme of themes)
++  for (const token of tokens) {
++    // Les commentaires comptent aussi : on les lit autant que le code.
++    check(theme, token);
++  }
+ 
+ function check(theme, token) {
+   const ratio = contrast(theme.vars[token], theme.vars['--bg']);`;
+
+const TABLES_PATCH = `@@ -1,10 +1,34 @@
+ import { Editor } from '../core/editor';
++import { Range } from '../core/range';
+ 
+-export function insertTable(editor: Editor) {
+-  editor.insertText('| | |\\n| --- | --- |\\n| | |');
++/** Tableau Markdown vide de \`rows\` lignes et \`cols\` colonnes, curseur dans la 1re cellule. */
++export function insertTable(editor: Editor, rows = 2, cols = 2) {
++  if (rows < 1 || cols < 1) return;
++  const line = (cells: string[]) => \`| \${cells.join(' | ')} |\`;
++  const empty = Array.from({ length: cols }, () => '   ');
++  const text = [
++    line(empty),
++    line(empty.map(() => '---')),
++    ...Array.from({ length: rows - 1 }, () => line(empty)),
++  ].join('\\n');
++  const start = editor.selection.start;
++  editor.insertText(text);
++  editor.select(new Range(start + 2, start + 2));
+ }
++
++/** Ajoute une colonne à droite de celle du curseur. */
++export function addColumn(editor: Editor) {
++  const table = editor.tableAt(editor.selection.start);
++  if (!table) return;
++  table.rows.forEach((row, i) => row.splice(table.column + 1, 0, i === 1 ? '---' : '   '));
++  editor.replace(table.range, table.render());
++}`;
+
+const TOOLBAR_PATCH = `@@ -42,6 +42,12 @@ export function Toolbar({ editor }: { editor: Editor }) {
+       <ToolButton icon={Quote} label={t('toolbar.quote')} onClick={() => quote(editor)} />
+       <ToolButton icon={Code} label={t('toolbar.code')} onClick={() => codeBlock(editor)} />
++      <ToolButton
++        icon={Table}
++        label={t('toolbar.table')}
++        onClick={() => insertTable(editor, 3, 3)}
++      />
+       <Separator />
+       <ToolButton icon={Undo} label={t('toolbar.undo')} onClick={() => editor.undo()} />`;
+
 /** Fichiers de démonstration : ceux de la PR #47 (force-with-lease), sinon deux fichiers. */
-function demoFiles(pr: PullRequest): PrFile[] {
+function demoFiles(pr: PullRequest, provider: ProviderKind): PrFile[] {
   const file = (path: string, patch: string | null, status = 'modified'): PrFile => ({
     path,
     previousPath: null,
@@ -143,6 +220,20 @@ function demoFiles(pr: PullRequest): PrFile[] {
     deletions: patch ? patch.split('\n').filter((l) => l.startsWith('-')).length : 0,
     patch,
   });
+  if (provider === 'gitlab')
+    return [
+      file('themes/nord.css', NORD_PATCH),
+      file('scripts/contrast.mjs', CONTRAST_PATCH),
+      file('previews/nord.png', null),
+    ];
+  // Azure : diff calculé en local ; la PR #121 vise des commits pas encore récupérés.
+  if (provider === 'azure' && pr.number === 121)
+    return [file('src/export/pdf.ts', null), file('src/export/images.ts', null, 'added')];
+  if (provider === 'azure')
+    return [
+      file('src/editor/tables.ts', TABLES_PATCH),
+      file('src/editor/Toolbar.tsx', TOOLBAR_PATCH),
+    ];
   if (pr.number === 49) return [file('docs/raccourcis.md', DOCS_PATCH)];
   if (pr.number === 47)
     return [
@@ -167,9 +258,8 @@ const comment = (author: string, body: string, ago: number): PrComment => ({
   url: null,
 });
 
-function demoThreads(files: PrFile[], pr: PullRequest): PrThread[] {
+function demoThreads(files: PrFile[], pr: PullRequest, provider: ProviderKind): PrThread[] {
   const remote = files.find((f) => f.path.endsWith('remote.rs'));
-  if (!remote?.patch || pr.number === 49) return [];
   const thread = (
     path: string,
     line: number,
@@ -188,6 +278,55 @@ function demoThreads(files: PrFile[], pr: PullRequest): PrThread[] {
     canReply: true,
     comments,
   });
+  const patchOf = (path: string) => files.find((f) => f.path === path)?.patch ?? '';
+  // Discussion générale (GitLab) : pas d'emplacement, affichée dans la conversation.
+  const general = (comments: PrComment[]): PrThread => ({
+    ...thread('', 0, comments),
+    line: null,
+    originalLine: null,
+  });
+  if (provider === 'gitlab' && pr.number === 9) {
+    const nord = patchOf('themes/nord.css');
+    return [
+      thread('themes/nord.css', rightLine(nord, '--syntax-comment: #7b88a1'), [
+        comment(
+          'nadia.benali',
+          'Avec l’italique en plus, le contraste à 4,6:1 suffit ; mais `#7b88a1` tranche un peu avec `--fg-muted`. Tu as essayé `#8a94a8` ?',
+          3 * 3600,
+        ),
+      ]),
+      thread(
+        'themes/nord.css',
+        rightLine(nord, '--syntax-doc: var(--syntax-comment)'),
+        [
+          comment('nadia.benali', 'Bien vu, les commentaires de doc suivent maintenant.', 3 * 3600),
+          comment(pr.author, 'Merci !', 2.5 * 3600),
+        ],
+        true,
+      ),
+      general([
+        comment(
+          'camille.rousseau',
+          'Pensez à régénérer les aperçus (`npm run previews`) avant la fusion, l’image de Nord date d’avant ce changement.',
+          5 * 3600,
+        ),
+        comment(pr.author, 'C’est fait, l’image est dans le dernier commit.', 4.5 * 3600),
+      ]),
+    ];
+  }
+  if (provider === 'azure' && pr.number === 118) {
+    const tables = patchOf('src/editor/tables.ts');
+    return [
+      thread('src/editor/tables.ts', rightLine(tables, 'if (rows < 1 || cols < 1) return;'), [
+        comment(
+          'Thomas Girard',
+          'On ne devrait pas plutôt borner à 1 que ne rien faire ? Le bouton de la barre passe toujours 3×3, mais l’API publique non.',
+          26 * 3600,
+        ),
+      ]),
+    ];
+  }
+  if (!remote?.patch || pr.number === 49 || provider !== 'github') return [];
   return [
     thread(remote.path, rightLine(remote.patch, 'actual != expected'), [
       comment(
@@ -210,7 +349,7 @@ function demoThreads(files: PrFile[], pr: PullRequest): PrThread[] {
   ];
 }
 
-function demoEvents(pr: PullRequest): PrEvent[] {
+function demoEvents(pr: PullRequest, provider: ProviderKind): PrEvent[] {
   const event = (
     author: string,
     body: string,
@@ -226,6 +365,21 @@ function demoEvents(pr: PullRequest): PrEvent[] {
     createdAt: now() - ago,
     url: null,
   });
+  if (provider === 'gitlab')
+    return pr.number === 9 ? [event('camille.rousseau', '', 5.2 * 3600, 'approved')] : [];
+  if (provider === 'azure')
+    return pr.number === 121
+      ? [
+          event('Inès Morel', '', 8 * 3600, 'approved'),
+          event('MrBiggleux', '', 7 * 3600, 'approved'),
+        ]
+      : [
+          event(
+            'MrBiggleux',
+            'Je regarde le reste demain ; il manque un test pour `addColumn`.',
+            30 * 3600,
+          ),
+        ];
   if (pr.number === 49)
     return [event('MrBiggleux', 'Super, merci ! Les raccourcis macOS sont-ils à jour ?', 7200)];
   return [
@@ -250,13 +404,29 @@ Elle se comporte désormais comme \`git push --force-with-lease\` : refusée si 
 
 Closes #44`,
   49: 'Première version du guide des raccourcis, à relire surtout pour macOS.',
+  9: `Les commentaires du thème Nord étaient illisibles sur fond sombre (2,1:1).
+
+- \`--syntax-comment\` passe à 4,6:1 et en italique ;
+- les commentaires de doc suivent la même couleur ;
+- le script de contraste vérifie aussi les commentaires.
+
+Closes #6`,
+  118: `Insertion d'un tableau Markdown depuis la barre d'outils (3×3 par défaut), curseur placé dans la première cellule, et ajout de colonne.
+
+Work item : #2041`,
+  121: `Les images des notes n'apparaissaient pas dans l'export PDF quand leur chemin était relatif.`,
 };
 
 /** Détail d'une PR de démonstration (créé au premier accès, puis gardé). */
-export function demoPrDetail(path: string, pr: PullRequest, viewer: string): PrDetail {
+export function demoPrDetail(
+  path: string,
+  pr: PullRequest,
+  viewer: string,
+  provider: ProviderKind = 'github',
+): PrDetail {
   const existing = details.get(key(path, pr.number));
   if (existing) return existing;
-  const files = demoFiles(pr);
+  const files = demoFiles(pr, provider);
   const own = pr.author === viewer;
   const detail: PrDetail = {
     id: pr.id,
@@ -279,12 +449,15 @@ export function demoPrDetail(path: string, pr: PullRequest, viewer: string): PrD
     reviewers: pr.reviewers.map((r) => ({ ...r })),
     files,
     truncated: false,
-    events: demoEvents(pr),
-    threads: demoThreads(files, pr),
+    // Azure : sans les commits de la PR en local, pas de diff (comme le moteur).
+    missingCommits: provider === 'azure' && files.every((f) => f.patch === null),
+    events: demoEvents(pr, provider),
+    threads: demoThreads(files, pr, provider),
     features: {
       lineComments: true,
       approve: !own,
-      requestChanges: !own,
+      // GitLab n'a pas de « demander des modifications » dans son API.
+      requestChanges: !own && provider !== 'gitlab',
       resolveThreads: true,
     },
   };
