@@ -1386,6 +1386,7 @@ pub async fn pr_detail(
                         additions: f.additions,
                         deletions: f.deletions,
                         patch: f.patch,
+                        viewed: None,
                     })
                     .collect();
             }
@@ -1439,6 +1440,30 @@ pub async fn pr_reply(
 }
 
 /// Résout (ou rouvre) un fil de discussion ; renvoie son nouvel état.
+/// Marque un fichier d'une PR « vu » chez l'hébergeur (GitHub ; `pr_id` : identifiant
+/// GraphQL de la PR).
+#[tauri::command]
+pub async fn pr_set_file_viewed(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    pr_id: String,
+    file: String,
+    viewed: bool,
+) -> CmdResult<()> {
+    let (hosted, account, token) = review_session(&state, path, account_id).await?;
+    providers::set_file_viewed(
+        &state.http,
+        &account,
+        &token,
+        &hosted,
+        &pr_id,
+        &file,
+        viewed,
+    )
+    .await
+}
+
 #[tauri::command]
 pub async fn pr_resolve_thread(
     state: State<'_, AppState>,

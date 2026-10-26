@@ -30,6 +30,19 @@ pub struct PrFile {
     pub additions: u64,
     pub deletions: u64,
     pub patch: Option<String>,
+    /// État « vu » chez l'hébergeur (GitHub) ; `None` : l'hébergeur ne le suit pas, Gitsune
+    /// le garde sur la machine.
+    #[serde(default)]
+    pub viewed: Option<FileViewed>,
+}
+
+/// Fichier marqué « vu » par le relecteur, ou modifié depuis (`Dismissed`, comme GitHub).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum FileViewed {
+    Viewed,
+    Unviewed,
+    Dismissed,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -86,6 +99,9 @@ pub struct ReviewFeatures {
     pub approve: bool,
     pub request_changes: bool,
     pub resolve_threads: bool,
+    /// L'état « vu » des fichiers est tenu par l'hébergeur (GitHub), sinon par Gitsune.
+    #[serde(default)]
+    pub viewed_sync: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -263,6 +279,25 @@ pub async fn resolve_thread(
                 client, account, token, hosted, number, thread_id, resolved,
             )
             .await
+        }
+        other => Err(unsupported(other)),
+    }
+}
+
+/// Marque un fichier « vu » (ou plus) chez l'hébergeur : GitHub seulement (`pr_id` : son
+/// identifiant GraphQL) ; ailleurs, Gitsune garde cet état sur la machine.
+pub async fn set_file_viewed(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    pr_id: &str,
+    file: &str,
+    viewed: bool,
+) -> Result<(), Error> {
+    match hosted.provider {
+        ProviderKind::Github => {
+            github_review::set_file_viewed(client, account, token, pr_id, file, viewed).await
         }
         other => Err(unsupported(other)),
     }

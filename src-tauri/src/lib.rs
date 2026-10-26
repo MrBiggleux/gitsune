@@ -297,6 +297,7 @@ pub fn run() {
             commands::pr_submit_review,
             commands::pr_reply,
             commands::pr_resolve_thread,
+            commands::pr_set_file_viewed,
             commands::pr_comment,
             commands::ai_review_pr,
             commands::create_project,

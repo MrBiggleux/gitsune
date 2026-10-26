@@ -17,6 +17,8 @@ export const PANELS = {
   // Paramètres du dépôt › Assistants IA : largeur de la liste des fichiers.
   aiList: { initial: 250, min: 180, max: 10_000 },
   resolverResult: { initial: 260, min: 120, max: 900 },
+  // Revue d'une PR : largeur de la liste des fichiers (le diff garde au moins 320 px).
+  reviewFiles: { initial: 280, min: 160, max: 10_000 },
 } as const;
 
 export type Panel = keyof typeof PANELS;

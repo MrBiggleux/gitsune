@@ -449,6 +449,14 @@ export interface Backend {
     accountId?: string,
   ): Promise<PrComment>;
   /** Résout ou rouvre un fil ; renvoie son nouvel état. */
+  /** Marque un fichier « vu » (ou plus) chez l'hébergeur (GitHub ; `prId` : son id GraphQL). */
+  prSetFileViewed(
+    path: string,
+    prId: string,
+    file: string,
+    viewed: boolean,
+    accountId?: string,
+  ): Promise<void>;
   prResolveThread(
     path: string,
     number: number,

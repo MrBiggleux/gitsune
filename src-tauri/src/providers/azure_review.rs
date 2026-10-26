@@ -180,6 +180,7 @@ pub(crate) fn parse_changes(changes: &Value) -> Vec<PrFile> {
                 additions: 0,
                 deletions: 0,
                 patch: None,
+                viewed: None,
             }
         })
         .collect()
@@ -265,6 +266,7 @@ pub(crate) fn parse_detail(
             approve: !viewer_is_author,
             request_changes: !viewer_is_author,
             resolve_threads: true,
+            viewed_sync: false,
         },
     }
 }

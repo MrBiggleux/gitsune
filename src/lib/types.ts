@@ -851,7 +851,15 @@ export interface PrFile {
   additions: number;
   deletions: number;
   patch: string | null;
+  /**
+   * État « vu » chez l'hébergeur (GitHub) ; absent : non suivi par l'hébergeur, Gitsune le
+   * garde sur la machine (`store/reviewViewed.ts`).
+   */
+  viewed?: FileViewed | null;
 }
+
+/** Fichier vu par le relecteur, ou modifié depuis (`dismissed`, comme GitHub). */
+export type FileViewed = 'viewed' | 'unviewed' | 'dismissed';
 
 export interface PrComment {
   id: string;
@@ -895,6 +903,8 @@ export interface ReviewFeatures {
   approve: boolean;
   requestChanges: boolean;
   resolveThreads: boolean;
+  /** L'état « vu » des fichiers est tenu par l'hébergeur (GitHub), sinon par Gitsune. */
+  viewedSync?: boolean;
 }
 
 export interface PrDetail {

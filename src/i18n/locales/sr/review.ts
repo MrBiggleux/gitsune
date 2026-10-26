@@ -77,6 +77,13 @@ export const review: Messages['review'] = {
     openThreads: 'Otvorene niti diskusije',
     noPatch: 'Nema diffa: binarni fajl, ili prevelik.',
     noLocalDiff: 'Diff nije dostupan: komitovi nedostaju u vašoj kopiji.',
+    viewed: 'Pregledano',
+    viewedHint: 'Označi kao pregledano: fajl se skuplja i posivi (nastavak pregleda kasnije)',
+    viewedLocal: 'Zapamćeno na ovom računaru (host ne čuva ovo stanje)',
+    dismissed: 'Izmenjeno u međuvremenu',
+    dismissedHint: 'Fajl je izmenjen otkad ste ga označili kao pregledan',
+    viewedProgress: 'Pregledano fajlova: {n} od {total}',
+    viewedFailed: 'Nije moguće promeniti stanje „pregledano” fajla',
   },
   submit: {
     placeholder: 'Sažetak pregleda (neobavezan za komentar ili odobrenje)…',

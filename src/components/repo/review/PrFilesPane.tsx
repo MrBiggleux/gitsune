@@ -1,5 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
+  Check,
   ChevronRight,
   FileWarning,
   Folder,
@@ -10,7 +11,8 @@ import {
   Space,
   Sparkles,
 } from 'lucide-react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useWidthRef } from '../../../hooks/useWidth';
 import { useT } from '../../../i18n';
 import type { Token } from '../../../lib/highlight';
 import { useHighlighter } from '../../../lib/highlight/lazy';
@@ -28,9 +30,20 @@ import {
   type AiFinding,
   type LineTarget,
 } from '../../../lib/prReview';
-import type { DiffLine, DiffSide, Hunk, PrDetail, PrFile, PrThread } from '../../../lib/types';
-import { usePrReview, type PendingComment } from '../../../store/prReview';
+import type {
+  DiffLine,
+  DiffSide,
+  FileViewed,
+  Hunk,
+  PrDetail,
+  PrFile,
+  PrThread,
+} from '../../../lib/types';
+import { PANELS, useLayout } from '../../../store/layout';
+import { reviewKey, usePrReview, type PendingComment } from '../../../store/prReview';
+import { useReviewViewed, viewedStates } from '../../../store/reviewViewed';
 import { useSettings } from '../../../store/settings';
+import { Splitter } from '../../Splitter';
 import { Code, Toggle } from '../CodeParts';
 import { FileIcon, FileViewToggle } from '../FileList';
 import { CommentEditor, FindingCard, PendingCard, ThreadCard } from './ReviewParts';
@@ -55,7 +68,14 @@ export interface FocusLine {
 }
 
 type Row =
-  | { kind: 'file'; key: string; file: PrFile; collapsed: boolean; open: number }
+  | {
+      kind: 'file';
+      key: string;
+      file: PrFile;
+      collapsed: boolean;
+      open: number;
+      viewed: FileViewed;
+    }
   | { kind: 'nopatch'; key: string; file: PrFile }
   | { kind: 'hunk'; key: string; header: string }
   | {
@@ -107,9 +127,25 @@ export function PrFilesPane({
   const ignoreWs = useSettings((s) => s.ignoreWhitespace);
   const showWs = useSettings((s) => s.showWhitespace);
   const highlighter = useHighlighter(syntax);
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  // Fichiers repliés ou dépliés à la main ; sinon, un fichier vu est replié.
+  const [folded, setFolded] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const [composer, setComposer] = useState<Composer | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // État « vu » : chez l'hébergeur (GitHub), sinon mémorisé sur ce poste.
+  const localViewed = useReviewViewed((s) => s.prs[reviewKey(path, number)]?.files);
+  const viewed = useMemo(
+    () => viewedStates(detail.files, localViewed),
+    [detail.files, localViewed],
+  );
+  const isCollapsed = useCallback(
+    (file: string) => folded.get(file) ?? viewed.get(file) === 'viewed',
+    [folded, viewed],
+  );
+  // Liste des fichiers : largeur choisie au séparateur, bornée pour garder de la place au diff.
+  const [paneRef, paneWidth] = useWidthRef<HTMLDivElement>();
+  const sidePreferred = useLayout((s) => s.sizes.reviewFiles);
+  const sideMax = paneWidth > 0 ? Math.max(PANELS.reviewFiles.min, paneWidth - 320) : undefined;
+  const sideWidth = sideMax === undefined ? sidePreferred : Math.min(sidePreferred, sideMax);
 
   // Astuce React : les étapes coûteuses sont mémorisées séparément ; ajouter un commentaire
   // ne relit ni ne recolore les patchs.
@@ -185,10 +221,18 @@ export function PrFilesPane({
     const findingsAt = at(located);
     const out: Row[] = [];
     for (const { file, hunks } of parsed) {
-      const isCollapsed = collapsed.has(file.path);
+      const closed = isCollapsed(file.path);
       const open = detail.threads.filter((th) => th.path === file.path && !th.resolved).length;
-      out.push({ kind: 'file', key: `f:${file.path}`, file, collapsed: isCollapsed, open });
-      if (isCollapsed) continue;
+      const state = viewed.get(file.path) ?? 'unviewed';
+      out.push({
+        kind: 'file',
+        key: `f:${file.path}`,
+        file,
+        collapsed: closed,
+        open,
+        viewed: state,
+      });
+      if (closed) continue;
       const stale = outdated.filter((th) => th.path === file.path);
       if (stale.length) out.push({ kind: 'threads', key: `o:${file.path}`, threads: stale });
       if (!hunks) {
@@ -221,7 +265,18 @@ export function PrFilesPane({
       });
     }
     return out;
-  }, [parsed, tokens, collapsed, detail.threads, outdated, byLine, pending, located, composer]);
+  }, [
+    parsed,
+    tokens,
+    isCollapsed,
+    viewed,
+    detail.threads,
+    outdated,
+    byLine,
+    pending,
+    located,
+    composer,
+  ]);
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -272,22 +327,25 @@ export function PrFilesPane({
       ),
     [],
   );
-  const toggleFile = useCallback(
-    (file: string) =>
-      setCollapsed((current) => {
-        const next = new Set(current);
-        if (next.has(file)) next.delete(file);
-        else next.add(file);
-        return next;
-      }),
-    [],
+  const fold = (file: string, value: boolean) =>
+    setFolded((current) => new Map(current).set(file, value));
+  // Astuce React : la ref garde la dernière fonction `isCollapsed` sans changer l'identité de
+  // `toggleFile` : les en-têtes (`memo`) ne se redessinent pas à chaque changement.
+  const collapsedRef = useRef(isCollapsed);
+  useEffect(() => {
+    collapsedRef.current = isCollapsed;
+  }, [isCollapsed]);
+  const toggleFile = useCallback((file: string) => fold(file, !collapsedRef.current(file)), []);
+  // Vu : replié (comme GitHub et Azure DevOps) ; plus vu : déplié.
+  const markViewed = useCallback(
+    (file: string, value: boolean) => {
+      fold(file, value);
+      void usePrReview.getState().setViewed(path, number, file, value);
+    },
+    [path, number],
   );
   const showFile = (file: string) => {
-    setCollapsed((current) => {
-      const next = new Set(current);
-      next.delete(file);
-      return next;
-    });
+    fold(file, false);
     requestAnimationFrame(() => {
       const index = rows.findIndex((r) => r.kind === 'file' && r.file.path === file);
       if (index >= 0) virtualizer.scrollToIndex(index, { align: 'start' });
@@ -307,11 +365,24 @@ export function PrFilesPane({
     return map;
   }, [detail.threads, located, pending]);
 
+  const seen = useMemo(() => [...viewed.values()].filter((v) => v === 'viewed').length, [viewed]);
+  const total = detail.files.length;
+
   return (
-    <div className="review-files">
+    <div
+      className="review-files"
+      ref={paneRef}
+      style={{ '--review-files-width': `${sideWidth}px` } as CSSProperties}
+    >
       <aside className="review-files-side">
         <div className="review-file-tools">
           <FileViewToggle />
+          <span
+            className="review-viewed-count"
+            title={t('review.files.viewedProgress', { n: seen, total })}
+          >
+            <Check size={12} /> {seen}/{total}
+          </span>
           <span className="grow" />
           <Toggle
             on={ignoreWs}
@@ -329,9 +400,14 @@ export function PrFilesPane({
             tip={t('repo.diff.showWhitespaceHint')}
             iconOnly
           />
+          <span
+            className="review-viewed-bar"
+            style={{ transform: `scaleX(${total ? seen / total : 0})` }}
+          />
         </div>
-        <ReviewFileNav files={detail.files} counts={counts} onShow={showFile} />
+        <ReviewFileNav files={detail.files} counts={counts} viewed={viewed} onShow={showFile} />
       </aside>
+      <Splitter panel="reviewFiles" edge="end" max={sideMax} current={sideWidth} />
       <div className="review-diff diff-scroll" ref={scrollRef}>
         <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
           {virtualizer.getVirtualItems().map((item) => {
@@ -349,7 +425,10 @@ export function PrFilesPane({
                     file={row.file}
                     collapsed={row.collapsed}
                     open={row.open}
+                    viewed={row.viewed}
+                    synced={!!detail.features.viewedSync}
                     onToggle={toggleFile}
+                    onViewed={markViewed}
                   />
                 ) : row.kind === 'nopatch' ? (
                   <div className="review-nopatch faint">
@@ -468,10 +547,12 @@ function CountBadges({ findings, threads }: { findings: number; threads: number 
 function ReviewFileNav({
   files,
   counts,
+  viewed,
   onShow,
 }: {
   files: PrFile[];
   counts: FileCounts;
+  viewed: ReadonlyMap<string, FileViewed>;
   onShow: (path: string) => void;
 }) {
   const t = useT();
@@ -493,11 +574,12 @@ function ReviewFileNav({
     );
   const fileButton = (file: PrFile, name: string, depth: number | null) => {
     const own = total([file]);
+    const state = viewed.get(file.path);
     return (
       <button
         key={file.path}
         type="button"
-        className="review-file-item"
+        className={`review-file-item${state === 'viewed' ? ' viewed' : ''}`}
         style={depth === null ? undefined : { paddingLeft: 10 + depth * 14 }}
         title={file.path}
         onClick={() => onShow(file.path)}
@@ -510,6 +592,9 @@ function ReviewFileNav({
             <span className="faint"> {file.path.slice(0, -(name.length || 0))}</span>
           )}
         </span>
+        {state === 'dismissed' && (
+          <span className="review-dismissed-dot" title={t('review.files.dismissedHint')} />
+        )}
         <CountBadges {...own} />
         {hasStats(file) && (
           <span className="file-stats">
@@ -530,11 +615,12 @@ function ReviewFileNav({
         : rows.map(({ node, depth }) => {
             if (node.kind === 'file') return fileButton(node.file, node.name, depth);
             const open = !closed.has(node.path);
+            const allSeen = node.files.every((f) => viewed.get(f.path) === 'viewed');
             return (
               <button
                 key={`d:${node.path}`}
                 type="button"
-                className="review-file-item dir"
+                className={`review-file-item dir${allSeen ? ' viewed' : ''}`}
                 style={{ paddingLeft: 6 + depth * 14 }}
                 title={node.path}
                 aria-expanded={open}
@@ -573,40 +659,70 @@ const FileHeader = memo(function FileHeader({
   file,
   collapsed,
   open,
+  viewed,
+  synced,
   onToggle,
+  onViewed,
 }: {
   file: PrFile;
   collapsed: boolean;
   open: number;
+  viewed: FileViewed;
+  /** État « vu » gardé par l'hébergeur (sinon : sur ce poste). */
+  synced: boolean;
   onToggle: (path: string) => void;
+  onViewed: (path: string, viewed: boolean) => void;
 }) {
   const t = useT();
+  const seen = viewed === 'viewed';
   return (
-    <button
-      type="button"
-      className={`review-file-head${collapsed ? ' collapsed' : ''}`}
-      aria-expanded={!collapsed}
-      onClick={() => onToggle(file.path)}
-    >
-      <ChevronRight size={14} className="review-chevron" />
-      <span className={`review-status ${file.status}`}>{STATUS[file.status] ?? 'M'}</span>
-      <span className="mono ellipsis">
-        {file.previousPath ? `${file.previousPath} → ` : ''}
-        {file.path}
-      </span>
-      <span className="grow" />
-      {open > 0 && (
-        <span className="badge info" title={t('review.files.openThreads')}>
-          <MessageSquare size={11} /> {open}
+    <div className={`review-file-head${collapsed ? ' collapsed' : ''}${seen ? ' viewed' : ''}`}>
+      <button
+        type="button"
+        className="review-file-toggle"
+        aria-expanded={!collapsed}
+        onClick={() => onToggle(file.path)}
+      >
+        <ChevronRight size={14} className="review-chevron" />
+        <span className={`review-status ${file.status}`}>{STATUS[file.status] ?? 'M'}</span>
+        <span className="mono ellipsis">
+          {file.previousPath ? `${file.previousPath} → ` : ''}
+          {file.path}
         </span>
-      )}
-      {hasStats(file) && (
-        <span className="file-stats">
-          <span className="add">+{file.additions}</span>
-          <span className="del">−{file.deletions}</span>
-        </span>
-      )}
-    </button>
+        <span className="grow" />
+        {viewed === 'dismissed' && (
+          <span className="badge warn" title={t('review.files.dismissedHint')}>
+            {t('review.files.dismissed')}
+          </span>
+        )}
+        {open > 0 && (
+          <span className="badge info" title={t('review.files.openThreads')}>
+            <MessageSquare size={11} /> {open}
+          </span>
+        )}
+        {hasStats(file) && (
+          <span className="file-stats">
+            <span className="add">+{file.additions}</span>
+            <span className="del">−{file.deletions}</span>
+          </span>
+        )}
+      </button>
+      <label
+        className={`review-viewed${seen ? ' on' : ''}`}
+        title={
+          synced
+            ? t('review.files.viewedHint')
+            : `${t('review.files.viewedHint')}\n${t('review.files.viewedLocal')}`
+        }
+      >
+        <input
+          type="checkbox"
+          checked={seen}
+          onChange={(e) => onViewed(file.path, e.target.checked)}
+        />
+        {t('review.files.viewed')}
+      </label>
+    </div>
   );
 });
 

@@ -72,6 +72,13 @@ export const review = {
     openThreads: 'Fils de discussion ouverts',
     noPatch: 'Pas de diff : fichier binaire, ou trop volumineux.',
     noLocalDiff: 'Diff indisponible : commits absents de votre copie.',
+    viewed: 'Vu',
+    viewedHint: 'Marquer comme vu : le fichier est replié et grisé (reprise de la revue plus tard)',
+    viewedLocal: 'Mémorisé sur ce poste (l’hébergeur ne garde pas cet état)',
+    dismissed: 'Modifié depuis',
+    dismissedHint: 'Fichier modifié depuis que vous l’avez marqué comme vu',
+    viewedProgress: '{n} fichier(s) vu(s) sur {total}',
+    viewedFailed: 'Impossible de changer l’état « vu » du fichier',
   },
   submit: {
     placeholder: 'Synthèse de la revue (facultative pour commenter ou approuver)…',

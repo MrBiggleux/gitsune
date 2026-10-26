@@ -115,6 +115,7 @@ pub(crate) fn parse_diff(d: &Value) -> PrFile {
         additions: count('+'),
         deletions: count('-'),
         patch,
+        viewed: None,
     }
 }
 
@@ -297,6 +298,7 @@ pub(crate) fn parse_detail(
             approve: !viewer_is_author,
             request_changes: false,
             resolve_threads: true,
+            viewed_sync: false,
         },
     }
 }

@@ -74,6 +74,13 @@ export const review: Messages['review'] = {
     openThreads: 'Open discussion threads',
     noPatch: 'No diff: binary file, or too large.',
     noLocalDiff: 'Diff unavailable: commits missing from your copy.',
+    viewed: 'Viewed',
+    viewedHint: 'Mark as viewed: the file is collapsed and dimmed (resume the review later)',
+    viewedLocal: 'Remembered on this computer (the host does not keep this state)',
+    dismissed: 'Changed since',
+    dismissedHint: 'File changed since you marked it as viewed',
+    viewedProgress: '{n} of {total} files viewed',
+    viewedFailed: 'Could not change the file’s “viewed” state',
   },
   submit: {
     placeholder: 'Review summary (optional to comment or approve)…',

@@ -426,7 +426,15 @@ export function demoPrDetail(
 ): PrDetail {
   const existing = details.get(key(path, pr.number));
   if (existing) return existing;
-  const files = demoFiles(pr, provider);
+  // GitHub tient l'état « vu » des fichiers : un fichier déjà vu sur la PR #47.
+  const files = demoFiles(pr, provider).map((file) =>
+    provider === 'github'
+      ? {
+          ...file,
+          viewed: file.path.endsWith('/repo.ts') ? ('viewed' as const) : ('unviewed' as const),
+        }
+      : file,
+  );
   const own = pr.author === viewer;
   const detail: PrDetail = {
     id: pr.id,
@@ -459,6 +467,7 @@ export function demoPrDetail(
       // GitLab n'a pas de « demander des modifications » dans son API.
       requestChanges: !own && provider !== 'gitlab',
       resolveThreads: true,
+      viewedSync: provider === 'github',
     },
   };
   details.set(key(path, pr.number), detail);
@@ -539,6 +548,16 @@ export function replyDemo(threadId: string, body: string, viewer: string): PrCom
     t.id === threadId ? { ...found.thread } : t,
   );
   return reply;
+}
+
+/** Fichier marqué « vu » (GitHub de démo) ; faux si la PR est inconnue. */
+export function setDemoViewed(prId: string, file: string, viewed: boolean): boolean {
+  const detail = [...details.values()].find((d) => d.id === prId);
+  if (!detail) return false;
+  detail.files = detail.files.map((f) =>
+    f.path === file ? { ...f, viewed: viewed ? 'viewed' : 'unviewed' } : f,
+  );
+  return true;
 }
 
 export function resolveDemo(threadId: string, resolved: boolean): boolean | null {

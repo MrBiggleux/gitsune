@@ -359,6 +359,8 @@ export const tauriBackend: Backend = {
     call<void>('pr_submit_review')({ path, accountId, number, review }),
   prReply: (path, number, threadId, body, accountId) =>
     call<never>('pr_reply')({ path, accountId, number, threadId, body }),
+  prSetFileViewed: (path, prId, file, viewed, accountId) =>
+    call<void>('pr_set_file_viewed')({ path, prId, file, viewed, accountId }),
   prResolveThread: (path, number, threadId, resolved, accountId) =>
     call<boolean>('pr_resolve_thread')({ path, accountId, number, threadId, resolved }),
   prComment: (path, number, body, accountId) =>

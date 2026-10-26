@@ -79,6 +79,7 @@ import {
   demoThread,
   replyDemo,
   resolveDemo,
+  setDemoViewed,
   submitDemoReview,
 } from './demoReview';
 import {
@@ -3174,6 +3175,10 @@ export const demoBackend: Backend = {
     const found = demoThread(threadId) ?? fail('providerNotFound', 'github.com');
     const { viewer } = demoPr(path, found.detail.number, accountId);
     return copy(replyDemo(threadId, body, viewer)!);
+  },
+  async prSetFileViewed(_path, prId, file, viewed) {
+    await write();
+    if (!setDemoViewed(prId, file, viewed)) fail('providerNotFound', 'github.com');
   },
   async prResolveThread(_path, _number, threadId, resolved) {
     await write();

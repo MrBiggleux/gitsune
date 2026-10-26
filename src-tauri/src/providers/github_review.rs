@@ -45,9 +45,43 @@ query($owner: String!, $name: String!, $number: Int!) {
       commits(last: 1) {
         nodes { commit { statusCheckRollup { state } } }
       }
+      files(first: 100) {
+        pageInfo { hasNextPage endCursor }
+        nodes { path viewerViewedState }
+      }
     }
   }
 }"#;
+
+/// Pages suivantes de l'état « vu » des fichiers (au-delà des 100 du détail).
+const VIEWED_QUERY: &str = r#"
+query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      files(first: 100, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes { path viewerViewedState }
+      }
+    }
+  }
+}"#;
+
+/// États « vu » d'une page de fichiers (`files` de la requête GraphQL).
+fn viewed_states(files: &Value) -> Vec<(String, FileViewed)> {
+    files["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|node| {
+            let state = match node["viewerViewedState"].as_str()? {
+                "VIEWED" => FileViewed::Viewed,
+                "DISMISSED" => FileViewed::Dismissed,
+                _ => FileViewed::Unviewed,
+            };
+            Some((text(&node["path"])?, state))
+        })
+        .collect()
+}
 
 fn author(node: &Value) -> (String, Option<String>) {
     (
@@ -146,6 +180,7 @@ pub(crate) fn parse_file(f: &Value) -> PrFile {
         additions: f["additions"].as_u64().unwrap_or(0),
         deletions: f["deletions"].as_u64().unwrap_or(0),
         patch: text(&f["patch"]),
+        viewed: None,
     }
 }
 
@@ -189,7 +224,64 @@ pub async fn pr_detail(
     );
     let data = data?;
     let (files, files_truncated) = files?;
-    Ok(parse_detail(&data, files, files_truncated))
+    let mut detail = parse_detail(&data, files, files_truncated);
+    // Plus de 100 fichiers : états « vu » des pages suivantes (autant que les fichiers lus).
+    let mut page = data["repository"]["pullRequest"]["files"]["pageInfo"].clone();
+    let mut extra = Vec::new();
+    for _ in 1..FILE_PAGES {
+        if page["hasNextPage"].as_bool() != Some(true) {
+            break;
+        }
+        let variables = json!({
+            "owner": hosted.owner, "name": hosted.name, "number": number,
+            "after": page["endCursor"],
+        });
+        let next = query(client, account, token, VIEWED_QUERY, variables, None).await?;
+        let files = &next["repository"]["pullRequest"]["files"];
+        extra.extend(viewed_states(files));
+        page = files["pageInfo"].clone();
+    }
+    apply_viewed(&mut detail.files, extra);
+    Ok(detail)
+}
+
+/// Reporte des états « vu » sur les fichiers (par chemin).
+fn apply_viewed(files: &mut [PrFile], states: Vec<(String, FileViewed)>) {
+    let states: std::collections::HashMap<String, FileViewed> = states.into_iter().collect();
+    for file in files {
+        if let Some(state) = states.get(&file.path) {
+            file.viewed = Some(*state);
+        }
+    }
+}
+
+/// Marque un fichier « vu » (ou plus) pour le relecteur (`markFileAsViewed`).
+pub async fn set_file_viewed(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    pr_id: &str,
+    file: &str,
+    viewed: bool,
+) -> Result<(), Error> {
+    let mutation = if viewed {
+        "markFileAsViewed"
+    } else {
+        "unmarkFileAsViewed"
+    };
+    let q = format!(
+        "mutation($pr: ID!, $path: String!) {{ {mutation}(input: {{pullRequestId: $pr, path: $path}}) {{ clientMutationId }} }}"
+    );
+    query(
+        client,
+        account,
+        token,
+        &q,
+        json!({ "pr": pr_id, "path": file }),
+        None,
+    )
+    .await?;
+    Ok(())
 }
 
 pub(crate) fn parse_detail(data: &Value, files: Vec<PrFile>, files_truncated: bool) -> PrDetail {
@@ -200,6 +292,12 @@ pub(crate) fn parse_detail(data: &Value, files: Vec<PrFile>, files_truncated: bo
         .map(|t| t.iter().map(parse_thread).collect())
         .unwrap_or_default();
     let viewer_is_author = pr["viewerDidAuthor"].as_bool().unwrap_or(false);
+    // Fichiers sans état connu (au-delà de la première page) : « non vu » d'ici la suite.
+    let mut files = files;
+    for file in &mut files {
+        file.viewed = Some(FileViewed::Unviewed);
+    }
+    apply_viewed(&mut files, viewed_states(&pr["files"]));
     PrDetail {
         id: summary.id,
         number: summary.number,
@@ -229,6 +327,7 @@ pub(crate) fn parse_detail(data: &Value, files: Vec<PrFile>, files_truncated: bo
             approve: !viewer_is_author,
             request_changes: !viewer_is_author,
             resolve_threads: true,
+            viewed_sync: true,
         },
     }
 }
@@ -471,6 +570,33 @@ mod tests {
         assert_eq!(
             detail.files[0].patch.as_deref(),
             Some("@@ -1,2 +1,4 @@\n a\n+b")
+        );
+
+        // État « vu » : celui de GitHub, « non vu » à défaut ; « modifié depuis » gardé.
+        assert!(detail.features.viewed_sync);
+        assert_eq!(detail.files[0].viewed, Some(FileViewed::Unviewed));
+        let mut seen = sample();
+        seen["repository"]["pullRequest"]["files"] = json!({
+            "nodes": [
+                { "path": "src/a.ts", "viewerViewedState": "VIEWED" },
+                { "path": "src/b.ts", "viewerViewedState": "DISMISSED" }
+            ]
+        });
+        let files = ["src/a.ts", "src/b.ts", "src/c.ts"]
+            .map(|f| parse_file(&json!({ "filename": f, "status": "modified" })))
+            .to_vec();
+        let states: Vec<_> = parse_detail(&seen, files, false)
+            .files
+            .iter()
+            .map(|f| f.viewed)
+            .collect();
+        assert_eq!(
+            states,
+            [
+                Some(FileViewed::Viewed),
+                Some(FileViewed::Dismissed),
+                Some(FileViewed::Unviewed)
+            ]
         );
 
         // Sa propre PR : ni approbation ni demande de changements.

@@ -4,9 +4,10 @@ import { isEngineError, type EngineError } from '../i18n/errors';
 import { repoAccount } from '../lib/actions';
 import { backend } from '../lib/backend';
 import { otherLineOf, parseAiReview, type AiFinding, type AiReview } from '../lib/prReview';
-import type { NewReviewComment, PrDetail, ReviewEvent } from '../lib/types';
+import type { FileViewed, NewReviewComment, PrDetail, ReviewEvent } from '../lib/types';
 import { aiOptions, streamAi } from './assist';
 import { useRepos } from './repos';
+import { useReviewViewed } from './reviewViewed';
 import { notify } from './toasts';
 
 /** Commentaire de ligne en attente (envoyé avec la revue) ; `finding` : repris de l'IA. */
@@ -71,6 +72,8 @@ interface PrReviewState {
   submit: (path: string, number: number, event: ReviewEvent, body: string) => Promise<boolean>;
   reply: (path: string, number: number, threadId: string, body: string) => Promise<boolean>;
   resolve: (path: string, number: number, threadId: string, resolved: boolean) => Promise<void>;
+  /** Marque un fichier « vu » (chez l'hébergeur s'il le garde, sinon sur ce poste). */
+  setViewed: (path: string, number: number, file: string, viewed: boolean) => Promise<void>;
   comment: (path: string, number: number, body: string) => Promise<boolean>;
   runAi: (path: string, number: number) => Promise<void>;
   cancelAi: (path: string, number: number) => void;
@@ -203,6 +206,30 @@ export const usePrReview = create<PrReviewState>()((set, get) => {
       } catch (error) {
         apply(!resolved);
         notify.error(t(resolved ? 'review.resolveFailed' : 'review.unresolveFailed'), error);
+      }
+    },
+
+    async setViewed(path, number, file, viewed) {
+      const detail = data(path, number).detail;
+      const target = detail?.files.find((f) => f.path === file);
+      if (!detail || !target) return;
+      if (!detail.features.viewedSync) {
+        useReviewViewed.getState().set(reviewKey(path, number), target, viewed);
+        return;
+      }
+      // Comme `resolve` : affichage immédiat, rétabli en cas d'échec.
+      const previous = target.viewed ?? 'unviewed';
+      const apply = (value: FileViewed) =>
+        patchDetail(path, number, (d) => ({
+          ...d,
+          files: d.files.map((f) => (f.path === file ? { ...f, viewed: value } : f)),
+        }));
+      apply(viewed ? 'viewed' : 'unviewed');
+      try {
+        await backend.prSetFileViewed(path, detail.id, file, viewed, account(path));
+      } catch (error) {
+        apply(previous);
+        notify.error(t('review.files.viewedFailed'), error);
       }
     },
 
