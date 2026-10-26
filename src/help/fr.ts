@@ -146,7 +146,7 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'La barre latérale ({key:sidebar}) liste branches locales, remotes, pull requests, issues, sous-modules, tags et stashes. **Double-clic** sur une branche pour son checkout ; **clic droit** pour toutes les actions. Un **clic droit sur le titre d’une section** la masque (ou en remontre une) ; la liste des sections affichées est aussi dans [Réglages › Apparence](#settings).',
+          text: 'La barre latérale ({key:sidebar}) liste branches locales, remotes, pull requests, issues, sous-modules, tags et stashes. **Double-clic** sur une branche pour son checkout ; **clic droit** pour toutes les actions, dont **Ouvrir sur GitHub** (ou GitLab, Azure DevOps, Bitbucket) : la page de la branche chez l’hébergeur de son remote (branche publiée seulement). Un **clic droit sur le titre d’une section** la masque (ou en remontre une) ; la liste des sections affichées est aussi dans [Réglages › Apparence](#settings).',
         },
         {
           type: 'list',

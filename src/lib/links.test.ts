@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hostedRules, linkify, trackerRules, type IssueTracker } from './links';
+import { branchWebUrl, hostedRules, linkify, trackerRules, type IssueTracker } from './links';
 import type { HostedRepo } from './types';
 
 const github: HostedRepo = {
@@ -16,6 +16,23 @@ const links = (text: string, rules = hostedRules(github)) =>
     .map((s) => [s.text, s.href]);
 
 describe('liens et tickets', () => {
+  it("page d'une branche selon l'hébergeur", () => {
+    expect(branchWebUrl(github, 'feature/équipe#2')).toBe(
+      'https://github.com/MrBiggleux/gitsune/tree/feature/%C3%A9quipe%232',
+    );
+    const gitlab = { ...github, provider: 'gitlab' as const, webUrl: 'https://gitlab.com/a/b' };
+    expect(branchWebUrl(gitlab, 'fix/x')).toBe('https://gitlab.com/a/b/-/tree/fix/x');
+    const azure = {
+      ...github,
+      provider: 'azure' as const,
+      webUrl: 'https://dev.azure.com/org/Projet/_git/depot',
+    };
+    expect(branchWebUrl(azure, 'feature/x')).toBe(
+      'https://dev.azure.com/org/Projet/_git/depot?version=GBfeature%2Fx',
+    );
+    expect(branchWebUrl({ ...github, provider: 'generic' }, 'main')).toBeNull();
+  });
+
   it('adresses web, sans ponctuation finale', () => {
     expect(links('Voir https://exemple.fr/doc?a=1, puis (https://x.io/y).', [])).toEqual([
       ['https://exemple.fr/doc?a=1', 'https://exemple.fr/doc?a=1'],

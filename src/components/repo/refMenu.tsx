@@ -17,6 +17,7 @@ import {
 import { t } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
+import { branchWebUrl } from '../../lib/links';
 import { openLink } from '../../lib/openLink';
 import type { RefInfo } from '../../lib/types';
 import { ALL_BRANCHES, branchScope, scopeOf } from '../../store/graphScope';
@@ -26,7 +27,9 @@ import { withAi } from '../../store/assist';
 import { useRepos } from '../../store/repos';
 import { attempt, notify } from '../../store/toasts';
 import { confirm, useUi } from '../../store/ui';
+import { ProviderMark } from '../dialogs/common';
 import type { MenuItem } from '../Menu';
+import { hostLabel } from './openOnHost';
 
 /** Menu contextuel d'une branche ou d'un tag (aussi utilisé par le graphe). */
 export function refMenu(path: string, ref: RefInfo): MenuItem[] {
@@ -131,6 +134,7 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
         onClick: () => void git.push(path),
       },
     { label: t('repo.refMenu.copyName'), icon: <Copy size={15} />, onClick: copy },
+    openBranchEntry(path, ref),
     useSettings.getState().aiEnabled && {
       label: t('assist.branch.action'),
       icon: <Sparkles size={15} />,
@@ -162,6 +166,27 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
       onClick: () => git.deleteBranch(path, ref),
     },
   ];
+}
+
+/**
+ * « Ouvrir sur GitHub » : la page de la branche chez l'hébergeur de son remote (branche
+ * distante, ou branche suivie d'une branche locale ; rien si elle n'est pas publiée).
+ */
+function openBranchEntry(path: string, ref: RefInfo): MenuItem {
+  const remoteRef = ref.kind === 'remote' ? ref.shorthand : ref.upstreamGone ? null : ref.upstream;
+  if (!remoteRef) return null;
+  // Remote au nom le plus long qui préfixe la référence (un nom de remote peut contenir « / »).
+  const remote = (useRepos.getState().repos[path]?.info?.remotes ?? [])
+    .filter((r) => remoteRef.startsWith(`${r.name}/`))
+    .sort((a, b) => b.name.length - a.name.length)[0];
+  const branch = remote && remoteRef.slice(remote.name.length + 1);
+  const url = remote?.hosted && branch ? branchWebUrl(remote.hosted, branch) : null;
+  if (!remote?.hosted || !url) return null;
+  return {
+    label: t('repo.toolbar.openOnHost', { host: hostLabel(remote.hosted) }),
+    icon: <ProviderMark provider={remote.hosted.provider} size={15} title={null} />,
+    onClick: () => void openLink(url),
+  };
 }
 
 /**

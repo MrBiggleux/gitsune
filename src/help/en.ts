@@ -146,7 +146,7 @@ export const en: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'The sidebar ({key:sidebar}) lists local branches, remotes, pull requests, issues, submodules, tags and stashes. **Double-click** a branch to check it out; **right-click** for every action. **Right-click a section title** to hide it (or show one again); the shown sections are also listed in [Settings › Appearance](#settings).',
+          text: 'The sidebar ({key:sidebar}) lists local branches, remotes, pull requests, issues, submodules, tags and stashes. **Double-click** a branch to check it out; **right-click** for every action, including **Open on GitHub** (or GitLab, Azure DevOps, Bitbucket): the branch’s page on its remote’s host (published branches only). **Right-click a section title** to hide it (or show one again); the shown sections are also listed in [Settings › Appearance](#settings).',
         },
         {
           type: 'list',

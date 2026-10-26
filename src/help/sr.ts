@@ -147,7 +147,7 @@ export const sr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Bočna traka ({key:sidebar}) prikazuje lokalne grane, remote-ove, pull requestove, issues, podmodule, tagove i stash-eve. **Dvoklik** na granu za checkout; **desni klik** za sve radnje. **Desni klik na naslov sekcije** je sakriva (ili ponovo prikazuje neku); prikazane sekcije su i u [Podešavanja › Izgled](#settings).',
+          text: 'Bočna traka ({key:sidebar}) prikazuje lokalne grane, remote-ove, pull requestove, issues, podmodule, tagove i stash-eve. **Dvoklik** na granu za checkout; **desni klik** za sve radnje, uključujući **Otvori na GitHub** (ili GitLab, Azure DevOps, Bitbucket): stranica grane kod hosta njenog remote-a (samo objavljena grana). **Desni klik na naslov sekcije** je sakriva (ili ponovo prikazuje neku); prikazane sekcije su i u [Podešavanja › Izgled](#settings).',
         },
         {
           type: 'list',

@@ -74,6 +74,25 @@ export function hostedRules(hosted: HostedRepo | null): LinkRule[] {
   }
 }
 
+/** Page web d'une branche chez l'hébergeur (`null` : serveur Git quelconque, sans page connue). */
+export function branchWebUrl(hosted: HostedRepo, branch: string): string | null {
+  const web = hosted.webUrl.replace(/\/$/, '');
+  // Les `/` d'un nom de branche (feature/x) restent des séparateurs de chemin.
+  const segments = branch.split('/').map(encodeURIComponent).join('/');
+  switch (hosted.provider) {
+    case 'github':
+      return `${web}/tree/${segments}`;
+    case 'gitlab':
+      return `${web}/-/tree/${segments}`;
+    case 'azure':
+      return `${web}?version=GB${encodeURIComponent(branch)}`;
+    case 'bitbucket':
+      return `${web}/branch/${segments}`;
+    default:
+      return null;
+  }
+}
+
 /** Expression régulière d'une règle saisie dans les réglages (`null` : invalide). */
 export function compileTracker(tracker: Pick<IssueTracker, 'pattern'>): RegExp | null {
   if (!tracker.pattern.trim()) return null;
