@@ -895,7 +895,12 @@ export function buildGitsune(): DemoRepo {
   }
   // Fin de l'historique : on termine les branches en cours, puis l'état « vivant ».
   for (const a of active.splice(0)) {
-    if (a.commits) b.merge('develop', a.branch);
+    if (a.commits) {
+      b.merge('develop', a.branch);
+      // Fusionnées, mais jamais supprimées sur le serveur : à nettoyer (option « Branches
+      // distantes fusionnées »).
+      repo.remoteBranches.set(`origin/${a.branch}`, b.tip(a.branch));
+    }
     repo.branches.delete(a.branch);
   }
 

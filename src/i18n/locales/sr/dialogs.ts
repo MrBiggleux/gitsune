@@ -358,6 +358,9 @@ export const dialogs: Messages['dialogs'] = {
     animationsDesc: 'Prelazi u interfejsu (isključeni i kada sistem smanjuje animacije).',
     relativeDates: 'Relativni datumi',
     relativeDatesDesc: '„pre 3 sata” umesto punog datuma.',
+    remoteMergeMarks: 'Spojene udaljene grane',
+    remoteMergeMarksDesc:
+      'U bočnoj traci označava udaljene grane već spojene u glavnu granu (i preko squash-a ili rebase-a), koje se mogu obrisati sa servera. Analiza poredi izmene svake udaljene grane: sporije na repozitorijumu sa stotinama grana.',
     lineCounts: 'Broj izmenjenih linija',
     lineCountsDesc:
       'Dodate i uklonjene linije po datoteci, u detaljima komita i u izmenama u toku. Brojanje zahteva čitanje svake datoteke: sporije kod velikih komita.',

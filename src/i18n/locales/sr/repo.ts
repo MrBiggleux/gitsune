@@ -98,6 +98,7 @@ export const repo: Messages['repo'] = {
     ignore: 'Zanemari',
   },
   sidebar: {
+    remoteMerged: 'Spojena u {into} ({how}): može se obrisati sa servera',
     goneMerged:
       'Spojena u {into} ({how}): njena udaljena grana je obrisana, ova grana se može obrisati',
     goneUnmerged: {

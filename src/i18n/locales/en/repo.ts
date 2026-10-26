@@ -97,6 +97,7 @@ export const repo: Messages['repo'] = {
     ignore: 'Ignore',
   },
   sidebar: {
+    remoteMerged: 'Merged into {into} ({how}): can be deleted from the server',
     goneMerged:
       'Merged into {into} ({how}): its remote branch was deleted, this branch can be deleted',
     goneUnmerged: {

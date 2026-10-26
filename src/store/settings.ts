@@ -95,6 +95,11 @@ export interface SettingsState {
    * Désactivé par défaut : les compter oblige à lire les deux versions de chaque fichier.
    */
   lineCounts: boolean;
+  /**
+   * Marque des branches distantes déjà fusionnées (classique, squash, rebase), à nettoyer.
+   * Désactivé par défaut : l'analyse compare les modifications de chaque branche distante.
+   */
+  remoteMergeMarks: boolean;
   /** Outil de fusion externe pour les conflits (`null` : aucun). */
   mergeTool: (MergeToolConfig & { id: string; name: string }) | null;
   /**
@@ -157,6 +162,7 @@ export const useSettings = create<SettingsState>()(
       fileIcons: true,
       graphIssues: true,
       lineCounts: false,
+      remoteMergeMarks: false,
       mergeTool: null,
       aiEnabled: false,
       aiProvider: 'anthropic',

@@ -5,6 +5,7 @@ import type { MergeState, PullRequest } from '../lib/types';
 import { accountFor } from './accounts';
 import { mainBranchSetting } from './repoSettings';
 import { useRepos } from './repos';
+import { useSettings } from './settings';
 
 /**
  * États de fusion des branches locales dont la branche suivie a été supprimée sur le
@@ -41,13 +42,22 @@ export function mainBranchOf(path: string, exclude?: string | null) {
 /** Clé de cache : la branche et la branche principale, à leurs commits actuels. */
 export const cacheKey = (tip: string, intoTip: string) => `${tip}|${intoTip}`;
 
-/** Branches à (re)calculer : sans état en cache pour leur clé actuelle. */
+/**
+ * Branches à (re)calculer : sans état en cache pour leur clé actuelle. Une branche déjà
+ * fusionnée le reste tant qu'elle ne bouge pas, même si la branche principale avance :
+ * seules les autres sont revues après un fetch.
+ */
 export function staleBranches(
   cached: Record<string, CachedState> | undefined,
   branches: { name: string; target: string }[],
   intoTip: string,
 ) {
-  return branches.filter((b) => cached?.[b.name]?.key !== cacheKey(b.target, intoTip));
+  return branches.filter((b) => {
+    const entry = cached?.[b.name];
+    if (!entry) return true;
+    if (entry.key === cacheKey(b.target, intoTip)) return false;
+    return !(entry.state.status !== 'not-merged' && entry.key.startsWith(`${b.target}|`));
+  });
 }
 
 /**
@@ -89,6 +99,75 @@ export async function refreshMergeStates(path: string) {
     // Dépôt illisible ou branche disparue entre-temps : on réessaiera au prochain changement.
   } finally {
     inFlight.delete(flight);
+  }
+}
+
+/** Branches distantes analysées par appel au moteur (l'affichage suit lot après lot). */
+const REMOTE_BATCH = 40;
+
+/**
+ * Branches distantes déjà fusionnées dans la branche principale de leur remote
+ * (`origin/main`…), qu'on pourrait supprimer du serveur (option « Branches distantes
+ * fusionnées », désactivée par défaut : l'analyse compare les modifications de chaque
+ * branche). Les branches principales elles-mêmes sont ignorées ; seules les branches
+ * nouvelles ou déplacées sont analysées, par lots.
+ */
+export async function refreshRemoteMergeStates(path: string) {
+  if (!useSettings.getState().remoteMergeMarks) return;
+  const repo = useRepos.getState().repos[path];
+  const refs = repo?.refs ?? [];
+  const main = mainBranchOf(path);
+  if (!main) return;
+  loadMergedPrs(path);
+  const mains = new Set(
+    mainBranches(refs, repo?.flow?.develop, null, mainBranchSetting(path)).map(branchLabel),
+  );
+  const byRemote = new Map<string, { name: string; target: string }[]>();
+  for (const ref of refs) {
+    if (ref.kind !== 'remote' || ref.shorthand.endsWith('/HEAD')) continue;
+    const slash = ref.shorthand.indexOf('/');
+    if (slash < 0 || mains.has(ref.shorthand.slice(slash + 1))) continue;
+    const remote = ref.shorthand.slice(0, slash);
+    byRemote.set(remote, [
+      ...(byRemote.get(remote) ?? []),
+      { name: ref.shorthand, target: ref.target },
+    ]);
+  }
+  for (const [remote, branches] of byRemote) {
+    // Branche principale de ce remote, sinon la locale.
+    const remoteMain = refs.find(
+      (r) => r.kind === 'remote' && r.shorthand === `${remote}/${main.name}`,
+    );
+    const into = remoteMain ? { name: remoteMain.shorthand, target: remoteMain.target } : main;
+    const stale = staleBranches(useMergeStates.getState().states[path], branches, into.target);
+    for (let i = 0; i < stale.length; i += REMOTE_BATCH) {
+      const batch = stale.slice(i, i + REMOTE_BATCH);
+      const flight = `${path}|${into.target}|${batch.map((b) => b.name).join(',')}`;
+      if (inFlight.has(flight)) continue;
+      inFlight.add(flight);
+      try {
+        const results = await backend.mergeStates(
+          path,
+          batch.map((b) => b.name),
+          into.name,
+        );
+        useMergeStates.setState((s) => {
+          const next = { ...s.states[path] };
+          for (const { branch, state } of results) {
+            const tip = batch.find((b) => b.name === branch)?.target ?? '';
+            next[branch] = { key: cacheKey(tip, into.target), into: into.name, state };
+          }
+          return { states: { ...s.states, [path]: next } };
+        });
+      } catch {
+        // Dépôt illisible ou références changées entre-temps : nouvel essai au prochain fetch.
+        return;
+      } finally {
+        inFlight.delete(flight);
+      }
+      // Option coupée ou dépôt fermé pendant l'analyse : on s'arrête là.
+      if (!useSettings.getState().remoteMergeMarks || !useRepos.getState().repos[path]) return;
+    }
   }
 }
 

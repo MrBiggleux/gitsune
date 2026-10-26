@@ -358,6 +358,9 @@ export const dialogs = {
       'Transitions de l’interface (désactivées aussi si le système réduit les animations).',
     relativeDates: 'Dates relatives',
     relativeDatesDesc: '« il y a 3 heures » plutôt que la date complète.',
+    remoteMergeMarks: 'Branches distantes fusionnées',
+    remoteMergeMarksDesc:
+      'Marque dans la barre latérale les branches distantes déjà fusionnées dans la branche principale (aussi par squash ou rebase), qu’on peut supprimer du serveur. L’analyse compare les modifications de chaque branche distante : plus lent sur un dépôt qui en a des centaines.',
     lineCounts: 'Nombre de lignes modifiées',
     lineCountsDesc:
       'Lignes ajoutées et supprimées par fichier, dans le détail d’un commit et les modifications en cours. Les compter oblige à lire chaque fichier : plus lent sur les gros commits.',

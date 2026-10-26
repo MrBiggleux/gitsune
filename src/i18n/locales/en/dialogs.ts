@@ -355,6 +355,9 @@ export const dialogs: Messages['dialogs'] = {
     animationsDesc: 'Interface transitions (also off when the system reduces motion).',
     relativeDates: 'Relative dates',
     relativeDatesDesc: '“3 hours ago” rather than the full date.',
+    remoteMergeMarks: 'Merged remote branches',
+    remoteMergeMarksDesc:
+      'Marks in the sidebar the remote branches already merged into the main branch (also by squash or rebase), which can be deleted from the server. The analysis compares the changes of each remote branch: slower on a repository with hundreds of them.',
     lineCounts: 'Changed line counts',
     lineCountsDesc:
       'Lines added and removed per file, in commit details and pending changes. Counting them means reading every file: slower on large commits.',

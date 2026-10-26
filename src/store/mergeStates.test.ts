@@ -23,8 +23,11 @@ describe('états de fusion', () => {
       { name: 'c', target: 'c1' },
     ];
     expect(staleBranches(cached, branches, 'd1').map((b) => b.name)).toEqual(['b', 'c']);
-    // La branche principale a avancé : tout est à revoir.
-    expect(staleBranches(cached, branches, 'd2').map((b) => b.name)).toEqual(['a', 'b', 'c']);
+    // La branche principale a avancé : la branche déjà fusionnée (même pointe) le reste,
+    // les autres sont revues.
+    expect(staleBranches(cached, branches, 'd2').map((b) => b.name)).toEqual(['b', 'c']);
+    const moved = [{ name: 'a', target: 'a2' }];
+    expect(staleBranches(cached, moved, 'd2').map((b) => b.name)).toEqual(['a']);
     expect(staleBranches(undefined, branches, 'd1')).toHaveLength(3);
   });
 

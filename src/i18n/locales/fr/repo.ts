@@ -96,6 +96,7 @@ export const repo = {
     ignore: 'Ignorer',
   },
   sidebar: {
+    remoteMerged: 'Fusionnée dans {into} ({how}) : peut être supprimée du serveur',
     goneMerged:
       'Fusionnée dans {into} ({how}) : sa branche distante a été supprimée, cette branche est supprimable',
     goneUnmerged: {

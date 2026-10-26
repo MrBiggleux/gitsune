@@ -9,7 +9,7 @@
 //! commits de la branche à celles des commits arrivés dans la branche principale depuis
 //! leur ancêtre commun ; à défaut, vérifier qu'une fusion à trois voies ne changerait rien.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use git2::{Commit, Oid, Repository, Sort};
@@ -136,8 +136,21 @@ fn commits_between(
     Ok((out, false))
 }
 
+/// Empreintes déjà calculées des commits de la branche principale : d'une branche à
+/// l'autre d'un même lot, la plupart sont les mêmes.
+type PatchIds = HashMap<Oid, Option<Oid>>;
+
 /// État de fusion de `branch` dans `into` (noms de branches, références ou commits).
 pub fn merge_state_in(repo: &Repository, branch: &str, into: &str) -> Result<MergeState> {
+    merge_state_cached(repo, branch, into, &mut PatchIds::new())
+}
+
+fn merge_state_cached(
+    repo: &Repository,
+    branch: &str,
+    into: &str,
+    patch_ids: &mut PatchIds,
+) -> Result<MergeState> {
     let tip = commit_of(repo, branch)?;
     let target = commit_of(repo, into)?;
     if tip.id() == target.id() || repo.graph_descendant_of(target.id(), tip.id())? {
@@ -190,7 +203,10 @@ pub fn merge_state_in(repo: &Repository, branch: &str, into: &str) -> Result<Mer
         if commit.parent_count() > 1 || !touches(&commit, &paths) {
             continue;
         }
-        let Some(pid) = commit_patch_id(repo, &commit, None) else {
+        let pid = *patch_ids
+            .entry(id)
+            .or_insert_with(|| commit_patch_id(repo, &commit, None));
+        let Some(pid) = pid else {
             continue;
         };
         if squash == Some(pid) {
@@ -229,19 +245,43 @@ pub fn merge_state_in(repo: &Repository, branch: &str, into: &str) -> Result<Mer
 }
 
 /// États de fusion de plusieurs branches dans `into` ; une branche illisible est ignorée.
+/// Les branches sont réparties entre quelques fils (chacun son ouverture du dépôt et ses
+/// empreintes mémorisées) : des centaines de branches distantes restent raisonnables.
 pub fn merge_states(path: &str, branches: &[String], into: &str) -> Result<Vec<BranchMergeState>> {
-    let repo = open(path)?;
-    Ok(branches
-        .iter()
-        .filter_map(|branch| {
-            merge_state_in(&repo, branch, into)
-                .ok()
-                .map(|state| BranchMergeState {
-                    branch: branch.clone(),
-                    state,
-                })
-        })
-        .collect())
+    open(path)?;
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4)
+        .clamp(1, 8)
+        .min(branches.len().div_ceil(8).max(1));
+    let chunk = branches.len().div_ceil(workers).max(1);
+    let part = |names: &[String]| -> Vec<BranchMergeState> {
+        let Ok(repo) = open(path) else {
+            return Vec::new();
+        };
+        let mut patch_ids = PatchIds::new();
+        names
+            .iter()
+            .filter_map(|branch| {
+                merge_state_cached(&repo, branch, into, &mut patch_ids)
+                    .ok()
+                    .map(|state| BranchMergeState {
+                        branch: branch.clone(),
+                        state,
+                    })
+            })
+            .collect()
+    };
+    Ok(std::thread::scope(|scope| {
+        let handles: Vec<_> = branches
+            .chunks(chunk)
+            .map(|names| scope.spawn(move || part(names)))
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().unwrap_or_default())
+            .collect()
+    }))
 }
 
 #[cfg(test)]
@@ -473,5 +513,35 @@ mod tests {
         assert_eq!(states.len(), 2);
         assert_eq!(states[0].state.status, MergeStatus::Squashed);
         assert_eq!(states[1].state.status, MergeStatus::NotMerged);
+    }
+
+    #[test]
+    fn branches_distantes_en_lot_parallele() {
+        let d = Depot::new();
+        d.commit("main", None, &[("a.txt", "un\n")], "départ");
+        let names: Vec<String> = (0..24).map(|i| format!("origin/b{i}")).collect();
+        for i in 0..24 {
+            let file = format!("f{i}.txt");
+            let tip = d.commit(&format!("b{i}"), Some("main"), &[(&file, "x\n")], "travail");
+            d.repo
+                .reference(&format!("refs/remotes/origin/b{i}"), tip, true, "")
+                .unwrap();
+        }
+        // Une branche sur deux reprise par squash sur main.
+        for i in (0..24).step_by(2) {
+            d.commit("main", None, &[(&format!("f{i}.txt"), "x\n")], "squash");
+        }
+        let path = d.path().to_string_lossy().to_string();
+        let states = merge_states(&path, &names, "main").unwrap();
+        let got: Vec<(String, bool)> = states
+            .iter()
+            .map(|s| (s.branch.clone(), s.state.status != MergeStatus::NotMerged))
+            .collect();
+        let expected: Vec<(String, bool)> = names
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (n.clone(), i % 2 == 0))
+            .collect();
+        assert_eq!(got, expected, "ordre gardé, fusions reconnues");
     }
 }

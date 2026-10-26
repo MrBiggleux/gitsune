@@ -2060,12 +2060,11 @@ export const demoBackend: Backend = {
     const repo = repoAt(path);
     const target = resolveRef(repo, into).id;
     return copy(
-      branches
-        .filter((b) => repo.branches.has(b))
-        .map((branch) => ({
-          branch,
-          state: demoMergeState(repo, repo.branches.get(branch)!, target),
-        })),
+      branches.flatMap((branch) => {
+        // Branche locale, ou distante (« origin/feature/… »).
+        const tip = repo.branches.get(branch) ?? repo.remoteBranches.get(branch);
+        return tip ? [{ branch, state: demoMergeState(repo, tip, target) }] : [];
+      }),
     );
   },
   async merge(path, ref, options) {

@@ -24,7 +24,7 @@ import {
 import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import type { SidebarSection } from '../../lib/sidebarSections';
-import { git } from '../../lib/actions';
+import { git, mainRemote } from '../../lib/actions';
 import { groupStacks } from '../../lib/prStacks';
 import { sortTags, type TagSort } from '../../lib/refSort';
 import type { RefInfo, StashInfo } from '../../lib/types';
@@ -40,8 +40,8 @@ import { openMenu, openMenuBelow } from '../Menu';
 import { refMenu, remoteMenu } from './refMenu';
 import { SubmodulesSection } from './SubmodulesSection';
 import { sectionMenu } from './sidebarMenu';
-import { GoneMark } from './GoneMark';
-import { refreshMergeStates } from '../../store/mergeStates';
+import { GoneMark, RemoteMergedMark } from './GoneMark';
+import { refreshMergeStates, refreshRemoteMergeStates } from '../../store/mergeStates';
 import {
   useHiddenCount,
   useProtected,
@@ -160,6 +160,11 @@ export const Sidebar = memo(function Sidebar({
   useEffect(() => {
     void refreshMergeStates(path);
   }, [path, repo?.refs]);
+  // Option « Branches distantes fusionnées » : analyse des branches distantes (par lots).
+  const remoteMergeMarks = useSettings((s) => s.remoteMergeMarks);
+  useEffect(() => {
+    if (remoteMergeMarks) void refreshRemoteMergeStates(path);
+  }, [path, repo?.refs, remoteMergeMarks]);
   if (!repo?.info) return null;
 
   const locals = refs.filter((r) => r.kind === 'local');
@@ -587,6 +592,13 @@ function RefItem({
   });
   // Branche protégée (paramètres du dépôt › Branches) : cadenas.
   const locked = useProtected(path, ref.kind === 'tag' ? null : ref.name);
+  // Branche distante fusionnée (option) ; PR de l'hébergeur pour celles du remote principal.
+  const remoteMarks = useSettings((s) => s.remoteMergeMarks) && ref.kind === 'remote';
+  const main = useRepos((s) => mainRemote(s.repos[path]?.info?.remotes ?? [])?.name);
+  const prBranch =
+    remoteMarks && main && ref.shorthand.startsWith(`${main}/`)
+      ? ref.shorthand.slice(main.length + 1)
+      : null;
   const icon =
     ref.kind === 'tag' ? (
       <Tag size={13} />
@@ -614,6 +626,7 @@ function RefItem({
       )}
       {/* Branche suivie supprimée sur le serveur : avertissement bien visible. */}
       {ref.upstreamGone && <GoneMark path={path} branch={ref.shorthand} upstream={ref.upstream} />}
+      {remoteMarks && <RemoteMergedMark path={path} branch={ref.shorthand} prBranch={prBranch} />}
       {ref.ahead > 0 && (
         <span className="side-track ahead" title={t('repo.sidebar.toPush', { count: ref.ahead })}>
           <ArrowUp size={11} />

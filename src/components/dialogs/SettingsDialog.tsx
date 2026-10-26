@@ -468,6 +468,15 @@ function Appearance() {
       <Setting title={t('dialogs.settings.lineCounts')} desc={t('dialogs.settings.lineCountsDesc')}>
         <Switch on={s.lineCounts} onChange={(lineCounts) => s.set({ lineCounts })} />
       </Setting>
+      <Setting
+        title={t('dialogs.settings.remoteMergeMarks')}
+        desc={t('dialogs.settings.remoteMergeMarksDesc')}
+      >
+        <Switch
+          on={s.remoteMergeMarks}
+          onChange={(remoteMergeMarks) => s.set({ remoteMergeMarks })}
+        />
+      </Setting>
       <h3>{t('dialogs.settings.sidebar')}</h3>
       <p className="faint">{t('dialogs.settings.sidebarDesc')}</p>
       {SIDEBAR_SECTIONS.map((section) => (

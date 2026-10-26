@@ -51,3 +51,33 @@ export function GoneMark({
     </span>
   );
 }
+
+/**
+ * Marque d'une branche distante déjà fusionnée dans la branche principale de son remote
+ * (option « Branches distantes fusionnées ») : rien tant qu'elle ne l'est pas. `prBranch` :
+ * nom de la branche chez l'hébergeur, pour les branches du remote principal (PR fusionnée).
+ */
+export function RemoteMergedMark({
+  path,
+  branch,
+  prBranch,
+}: {
+  path: string;
+  branch: string;
+  prBranch: string | null;
+}) {
+  const t = useT();
+  const cached = useMergeState(path, branch);
+  const pr = useMergedPr(path, prBranch ?? '');
+  const merged = prBranch ? pr : undefined;
+  if (!isMergedState(cached?.state, merged)) return null;
+  const title = t('repo.sidebar.remoteMerged', {
+    into: cached?.into ?? '',
+    how: mergeHow(t, cached?.state, merged),
+  });
+  return (
+    <span className="side-gone merged" title={title} aria-label={title}>
+      <GitMerge size={13} strokeWidth={2.2} />
+    </span>
+  );
+}
