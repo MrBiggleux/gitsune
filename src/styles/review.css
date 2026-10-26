@@ -410,10 +410,48 @@
   display: grid;
   grid-template-columns: minmax(180px, 260px) 1fr;
 }
+.review-files-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+}
+/* Bascules communes (icônes, liste / arborescence, espaces, symboles invisibles). */
+.review-file-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+}
 .review-file-list {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 6px;
-  border-right: 1px solid var(--border);
+}
+.review-file-list.tree .review-file-item {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+.review-file-item.dir {
+  color: var(--text-muted);
+}
+.review-file-item .tree-chevron {
+  flex: none;
+  color: var(--text-faint);
+  transition: transform 0.15s var(--ease);
+}
+.review-file-item .tree-chevron.open {
+  transform: rotate(90deg);
+}
+.review-file-item .tree-count {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--bg-elev-2);
+  color: var(--text-faint);
+  font-size: 10.5px;
 }
 .review-file-item {
   display: flex;
@@ -573,7 +611,7 @@
   .review-files {
     grid-template-columns: 1fr;
   }
-  .review-file-list {
+  .review-files-side {
     display: none;
   }
   .review-inline {

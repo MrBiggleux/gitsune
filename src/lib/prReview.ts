@@ -43,6 +43,98 @@ export function parsePatch(patch: string): Hunk[] {
   return hunks;
 }
 
+/** Ligne de contexte issue d'une paire « aux espaces près » → ligne ajoutée d'origine. */
+export const pairedFrom = new WeakMap<DiffLine, DiffLine>();
+
+/** Au-delà (lignes supprimées × ajoutées d'un bloc), le bloc est laissé tel quel. */
+const MAX_WHITESPACE_PAIRS = 250_000;
+
+/**
+ * Blocs sans les changements d'espaces (comme `git diff -w`, que l'API des hébergeurs ne
+ * propose pas) : dans chaque suite de lignes supprimées et ajoutées, celles qui ne diffèrent
+ * que par leurs espaces (plus longue sous-suite commune) redeviennent une ligne de contexte
+ * (texte nouveau, deux numéros) ; un bloc sans autre changement disparaît. `keep` : lignes
+ * à laisser telles quelles (fil de discussion, commentaire, remarque).
+ */
+export function ignoreWhitespace(hunks: Hunk[], keep?: (line: DiffLine) => boolean): Hunk[] {
+  const bare = (text: string) => text.replace(/\s+/g, '');
+  const pairable = (line: DiffLine) => !keep?.(line);
+  const out: Hunk[] = [];
+  for (const hunk of hunks) {
+    const lines: DiffLine[] = [];
+    let i = 0;
+    while (i < hunk.lines.length) {
+      if (hunk.lines[i].kind !== 'del' && hunk.lines[i].kind !== 'add') {
+        lines.push(hunk.lines[i++]);
+        continue;
+      }
+      const block: DiffLine[] = [];
+      while (
+        i < hunk.lines.length &&
+        (hunk.lines[i].kind === 'del' || hunk.lines[i].kind === 'add')
+      )
+        block.push(hunk.lines[i++]);
+      lines.push(...pairWhitespace(block, bare, pairable));
+    }
+    if (lines.some((l) => l.kind === 'add' || l.kind === 'del')) out.push({ ...hunk, lines });
+  }
+  return out;
+}
+
+/** Suite de lignes modifiées, ses paires « mêmes lignes aux espaces près » en contexte. */
+function pairWhitespace(
+  block: DiffLine[],
+  bare: (text: string) => string,
+  pairable: (line: DiffLine) => boolean,
+): DiffLine[] {
+  const dels = block.filter((l) => l.kind === 'del');
+  const adds = block.filter((l) => l.kind === 'add');
+  if (!dels.length || !adds.length || dels.length * adds.length > MAX_WHITESPACE_PAIRS)
+    return block;
+  const a = dels.map((l) => (pairable(l) ? bare(l.text) : null));
+  const b = adds.map((l) => (pairable(l) ? bare(l.text) : null));
+  // Plus longue sous-suite commune (programmation dynamique, de la fin vers le début).
+  const width = b.length + 1;
+  const lcs = new Uint32Array((a.length + 1) * width);
+  for (let x = a.length - 1; x >= 0; x--)
+    for (let y = b.length - 1; y >= 0; y--)
+      lcs[x * width + y] =
+        a[x] !== null && a[x] === b[y]
+          ? lcs[(x + 1) * width + y + 1] + 1
+          : Math.max(lcs[(x + 1) * width + y], lcs[x * width + y + 1]);
+  if (!lcs[0]) return block;
+  const out: DiffLine[] = [];
+  let pendingDels: DiffLine[] = [];
+  let pendingAdds: DiffLine[] = [];
+  const flush = () => {
+    out.push(...pendingDels, ...pendingAdds);
+    pendingDels = [];
+    pendingAdds = [];
+  };
+  let x = 0;
+  let y = 0;
+  while (x < a.length && y < b.length) {
+    if (a[x] !== null && a[x] === b[y]) {
+      flush();
+      const line: DiffLine = {
+        kind: 'context',
+        oldNo: dels[x].oldNo,
+        newNo: adds[y].newNo,
+        text: adds[y].text,
+      };
+      pairedFrom.set(line, adds[y]);
+      out.push(line);
+      x++;
+      y++;
+    } else if (lcs[(x + 1) * width + y] >= lcs[x * width + y + 1]) pendingDels.push(dels[x++]);
+    else pendingAdds.push(adds[y++]);
+  }
+  pendingDels.push(...dels.slice(x));
+  pendingAdds.push(...adds.slice(y));
+  flush();
+  return out;
+}
+
 /** Ligne visée par un commentaire : côté, numéro, et numéro de l'autre côté (contexte). */
 export interface LineTarget {
   side: DiffSide;

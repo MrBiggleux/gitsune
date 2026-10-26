@@ -1,11 +1,25 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ChevronRight, FileWarning, MessageSquare, Plus, Sparkles } from 'lucide-react';
+import {
+  ChevronRight,
+  FileWarning,
+  Folder,
+  FolderOpen,
+  MessageSquare,
+  Pilcrow,
+  Plus,
+  Space,
+  Sparkles,
+} from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../../i18n';
 import type { Token } from '../../../lib/highlight';
 import { useHighlighter } from '../../../lib/highlight/lazy';
+import { revealWhitespace } from '../../../lib/highlight/tokens';
+import { buildFileTree, visibleRows } from '../../../lib/fileTree';
 import {
   commentableLines,
+  ignoreWhitespace,
+  pairedFrom,
   lineKey,
   lineLabel,
   lineTarget,
@@ -17,7 +31,8 @@ import {
 import type { DiffLine, DiffSide, Hunk, PrDetail, PrFile, PrThread } from '../../../lib/types';
 import { usePrReview, type PendingComment } from '../../../store/prReview';
 import { useSettings } from '../../../store/settings';
-import { Code } from '../CodeParts';
+import { Code, Toggle } from '../CodeParts';
+import { FileIcon, FileViewToggle } from '../FileList';
 import { CommentEditor, FindingCard, PendingCard, ThreadCard } from './ReviewParts';
 
 /** Ligne visée par le formulaire de commentaire ouvert (`startLine` : début d'une plage). */
@@ -89,6 +104,8 @@ export function PrFilesPane({
   const t = useT();
   const number = detail.number;
   const syntax = useSettings((s) => s.syntaxHighlight);
+  const ignoreWs = useSettings((s) => s.ignoreWhitespace);
+  const showWs = useSettings((s) => s.showWhitespace);
   const highlighter = useHighlighter(syntax);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [composer, setComposer] = useState<Composer | null>(null);
@@ -96,22 +113,28 @@ export function PrFilesPane({
 
   // Astuce React : les étapes coûteuses sont mémorisées séparément ; ajouter un commentaire
   // ne relit ni ne recolore les patchs.
-  const parsed = useMemo(
+  const raw = useMemo(
     () => detail.files.map((file) => ({ file, hunks: file.patch ? parsePatch(file.patch) : null })),
     [detail.files],
   );
+  // Coloration sur les lignes lues (symboles invisibles en plus si demandé) : changer
+  // l'option « espaces ignorés » ou ajouter un commentaire ne recolore rien.
   const tokens = useMemo(() => {
     const map = new Map<DiffLine, Token[]>();
-    if (!highlighter) return map;
-    for (const { file, hunks } of parsed) {
-      const language = highlighter.languageOf(file.path);
+    if (!highlighter && !showWs) return map;
+    for (const { file, hunks } of raw) {
+      const language = highlighter?.languageOf(file.path) ?? null;
       for (const hunk of hunks ?? []) {
-        const lines = highlighter.highlightHunk(hunk as Hunk, language);
-        hunk.lines.forEach((line, i) => map.set(line, lines[i]));
+        const lines = highlighter
+          ? highlighter.highlightHunk(hunk as Hunk, language)
+          : hunk.lines.map((l) => [{ text: l.text, cls: '' }]);
+        hunk.lines.forEach((line, i) =>
+          map.set(line, showWs ? revealWhitespace(lines[i]) : lines[i]),
+        );
       }
     }
     return map;
-  }, [parsed, highlighter]);
+  }, [raw, highlighter, showWs]);
   const visibleThreads = useMemo(
     () => (unresolvedOnly ? detail.threads.filter((th) => !th.resolved) : detail.threads),
     [detail.threads, unresolvedOnly],
@@ -123,6 +146,28 @@ export function PrFilesPane({
       findings.filter((f) => f.path && f.line && commentable.has(lineKey(f.path, f.side, f.line))),
     [findings, commentable],
   );
+  // Espaces ignorés (comme `git diff -w`) : les lignes supprimées qui portent un fil, un
+  // commentaire ou une remarque restent visibles.
+  const parsed = useMemo(() => {
+    if (!ignoreWs) return raw;
+    const anchored = new Set(
+      [...detail.threads, ...pending, ...located].flatMap((a) =>
+        a.path && a.line && a.side === 'left' ? [lineKey(a.path, 'left', a.line)] : [],
+      ),
+    );
+    return raw.map(({ file, hunks }) => ({
+      file,
+      hunks: hunks
+        ? ignoreWhitespace(
+            hunks,
+            (l) =>
+              l.kind === 'del' &&
+              l.oldNo !== null &&
+              anchored.has(lineKey(file.path, 'left', l.oldNo)),
+          )
+        : null,
+    }));
+  }, [raw, ignoreWs, detail.threads, pending, located]);
 
   const rows = useMemo(() => {
     const at = <T extends { path: string | null; side: DiffSide; line: number | null }>(
@@ -155,7 +200,8 @@ export function PrFilesPane({
         hunk.lines.forEach((line, i) => {
           const target = lineTarget(line);
           const key = `l:${file.path}:${h}:${i}`;
-          out.push({ kind: 'line', key, path: file.path, line, tokens: tokens.get(line), target });
+          const lineTokens = tokens.get(line) ?? tokens.get(pairedFrom.get(line) ?? line);
+          out.push({ kind: 'line', key, path: file.path, line, tokens: lineTokens, target });
           if (!target) return;
           const where = lineKey(file.path, target.side, target.line);
           const threads = byLine.get(where);
@@ -249,7 +295,7 @@ export function PrFilesPane({
   };
 
   const counts = useMemo(() => {
-    const map = new Map<string, { threads: number; findings: number; pending: number }>();
+    const map: FileCounts = new Map();
     const bump = (file: string, field: 'threads' | 'findings' | 'pending') => {
       const entry = map.get(file) ?? { threads: 0, findings: 0, pending: 0 };
       entry[field]++;
@@ -263,43 +309,29 @@ export function PrFilesPane({
 
   return (
     <div className="review-files">
-      <nav className="review-file-list" aria-label={t('review.files.list')}>
-        {detail.files.map((file) => {
-          const count = counts.get(file.path);
-          const name = file.path.split('/').pop();
-          return (
-            <button
-              key={file.path}
-              type="button"
-              className="review-file-item"
-              title={file.path}
-              onClick={() => showFile(file.path)}
-            >
-              <span className={`review-status ${file.status}`}>{STATUS[file.status] ?? 'M'}</span>
-              <span className="review-file-name ellipsis">
-                {name}
-                <span className="faint"> {file.path.slice(0, -(name?.length ?? 0))}</span>
-              </span>
-              {!!count?.findings && (
-                <span className="review-count ai" title={t('review.files.findings')}>
-                  <Sparkles size={10} /> {count.findings}
-                </span>
-              )}
-              {!!(count?.threads || count?.pending) && (
-                <span className="review-count" title={t('review.files.threads')}>
-                  <MessageSquare size={10} /> {(count?.threads ?? 0) + (count?.pending ?? 0)}
-                </span>
-              )}
-              {hasStats(file) && (
-                <span className="file-stats">
-                  <span className="add">+{file.additions}</span>
-                  <span className="del">−{file.deletions}</span>
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
+      <aside className="review-files-side">
+        <div className="review-file-tools">
+          <FileViewToggle />
+          <span className="grow" />
+          <Toggle
+            on={ignoreWs}
+            onChange={(v) => useSettings.getState().set({ ignoreWhitespace: v })}
+            icon={<Space size={14} />}
+            label={t('repo.diff.ignoreWhitespace')}
+            tip={t('repo.diff.ignoreWhitespaceHint')}
+            iconOnly
+          />
+          <Toggle
+            on={showWs}
+            onChange={(v) => useSettings.getState().set({ showWhitespace: v })}
+            icon={<Pilcrow size={14} />}
+            label={t('repo.diff.showWhitespace')}
+            tip={t('repo.diff.showWhitespaceHint')}
+            iconOnly
+          />
+        </div>
+        <ReviewFileNav files={detail.files} counts={counts} onShow={showFile} />
+      </aside>
       <div className="review-diff diff-scroll" ref={scrollRef}>
         <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
           {virtualizer.getVirtualItems().map((item) => {
@@ -332,6 +364,7 @@ export function PrFilesPane({
                     line={row.line}
                     tokens={row.tokens}
                     target={detail.features.lineComments ? row.target : null}
+                    eol={showWs}
                     composing={
                       !!composer &&
                       composer.path === row.path &&
@@ -406,6 +439,136 @@ export function PrFilesPane({
   );
 }
 
+type FileCounts = Map<string, { threads: number; findings: number; pending: number }>;
+
+/** Remarques de l'IA et fils (ouverts ou en attente) d'un fichier ou d'un dossier. */
+function CountBadges({ findings, threads }: { findings: number; threads: number }) {
+  const t = useT();
+  return (
+    <>
+      {findings > 0 && (
+        <span className="review-count ai" title={t('review.files.findings')}>
+          <Sparkles size={10} /> {findings}
+        </span>
+      )}
+      {threads > 0 && (
+        <span className="review-count" title={t('review.files.threads')}>
+          <MessageSquare size={10} /> {threads}
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * Fichiers de la PR à gauche : à plat (nom, dossier atténué) ou en arborescence (dossiers
+ * repliables, totaux et remarques par dossier), selon le réglage commun `fileView`. Un clic
+ * fait défiler le diff jusqu'au fichier.
+ */
+function ReviewFileNav({
+  files,
+  counts,
+  onShow,
+}: {
+  files: PrFile[];
+  counts: FileCounts;
+  onShow: (path: string) => void;
+}) {
+  const t = useT();
+  const view = useSettings((s) => s.fileView);
+  const icons = useSettings((s) => s.fileIcons);
+  const tree = useMemo(() => (view === 'tree' ? buildFileTree(files) : []), [files, view]);
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const rows = useMemo(() => visibleRows(tree, closed), [tree, closed]);
+  const total = (paths: PrFile[]) =>
+    paths.reduce(
+      (sum, f) => {
+        const c = counts.get(f.path);
+        return {
+          findings: sum.findings + (c?.findings ?? 0),
+          threads: sum.threads + (c?.threads ?? 0) + (c?.pending ?? 0),
+        };
+      },
+      { findings: 0, threads: 0 },
+    );
+  const fileButton = (file: PrFile, name: string, depth: number | null) => {
+    const own = total([file]);
+    return (
+      <button
+        key={file.path}
+        type="button"
+        className="review-file-item"
+        style={depth === null ? undefined : { paddingLeft: 10 + depth * 14 }}
+        title={file.path}
+        onClick={() => onShow(file.path)}
+      >
+        <span className={`review-status ${file.status}`}>{STATUS[file.status] ?? 'M'}</span>
+        {icons && <FileIcon path={file.path} />}
+        <span className="review-file-name ellipsis">
+          {name}
+          {depth === null && (
+            <span className="faint"> {file.path.slice(0, -(name.length || 0))}</span>
+          )}
+        </span>
+        <CountBadges {...own} />
+        {hasStats(file) && (
+          <span className="file-stats">
+            <span className="add">+{file.additions}</span>
+            <span className="del">−{file.deletions}</span>
+          </span>
+        )}
+      </button>
+    );
+  };
+  return (
+    <nav
+      className={`review-file-list${view === 'tree' ? ' tree' : ''}`}
+      aria-label={t('review.files.list')}
+    >
+      {view !== 'tree'
+        ? files.map((file) => fileButton(file, file.path.split('/').pop() ?? file.path, null))
+        : rows.map(({ node, depth }) => {
+            if (node.kind === 'file') return fileButton(node.file, node.name, depth);
+            const open = !closed.has(node.path);
+            return (
+              <button
+                key={`d:${node.path}`}
+                type="button"
+                className="review-file-item dir"
+                style={{ paddingLeft: 6 + depth * 14 }}
+                title={node.path}
+                aria-expanded={open}
+                onClick={() =>
+                  setClosed((c) => {
+                    const next = new Set(c);
+                    if (next.has(node.path)) next.delete(node.path);
+                    else next.add(node.path);
+                    return next;
+                  })
+                }
+              >
+                <ChevronRight size={13} className={`tree-chevron${open ? ' open' : ''}`} />
+                {open ? (
+                  <FolderOpen size={14} className={`tree-folder${icons ? ' colored' : ''}`} />
+                ) : (
+                  <Folder size={14} className={`tree-folder${icons ? ' colored' : ''}`} />
+                )}
+                <span className="review-file-name ellipsis">
+                  {node.name}
+                  <span className="tree-count">{node.files.length}</span>
+                </span>
+                <CountBadges {...total(node.files)} />
+                <span className="file-stats">
+                  <span className="add">+{node.additions}</span>
+                  <span className="del">−{node.deletions}</span>
+                </span>
+              </button>
+            );
+          })}
+    </nav>
+  );
+}
+
 const FileHeader = memo(function FileHeader({
   file,
   collapsed,
@@ -456,6 +619,7 @@ const ReviewLine = memo(function ReviewLine({
   line,
   tokens,
   target,
+  eol,
   composing,
   onAdd,
 }: {
@@ -463,6 +627,8 @@ const ReviewLine = memo(function ReviewLine({
   line: DiffLine;
   tokens: Token[] | undefined;
   target: LineTarget | null;
+  /** Fin de ligne visible (symboles invisibles). */
+  eol: boolean;
   composing: boolean;
   onAdd: (path: string, target: LineTarget, extend: boolean) => void;
 }) {
@@ -487,7 +653,7 @@ const ReviewLine = memo(function ReviewLine({
           {line.kind === 'add' ? '+' : line.kind === 'del' ? '−' : ' '}
         </span>
       </span>
-      <Code tokens={tokens} fallback={line.text} eol={false} />
+      <Code tokens={tokens} fallback={line.text} eol={eol} />
     </div>
   );
 });

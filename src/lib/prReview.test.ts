@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ignoreWhitespace,
   commentableLines,
   lineTarget,
   otherLineOf,
@@ -37,6 +38,39 @@ describe('revue de PR', () => {
     // Bloc d'une seule ligne (« -40 » sans longueur).
     expect(second.oldLines).toBe(1);
     expect(second.lines[0]).toMatchObject({ kind: 'add', newNo: 41, text: 'seul' });
+  });
+
+  it('ignore les changements d’espaces comme git diff -w', () => {
+    const patch = [
+      '@@ -1,5 +1,5 @@',
+      ' a',
+      '-if (x) {',
+      '-  y();',
+      '+if (x)  {',
+      '+    y();',
+      '+  z();',
+      ' }',
+      '@@ -20,2 +20,2 @@',
+      '-\tfin',
+      '+  fin',
+    ].join('\n');
+    const hunks = ignoreWhitespace(parsePatch(patch));
+    // Le second bloc ne change que des espaces : il disparaît.
+    expect(hunks).toHaveLength(1);
+    expect(hunks[0].lines.map((l) => [l.kind, l.oldNo, l.newNo, l.text])).toEqual([
+      ['context', 1, 1, 'a'],
+      ['context', 2, 2, 'if (x)  {'],
+      ['context', 3, 3, '    y();'],
+      ['add', null, 4, '  z();'],
+      ['context', 4, 5, '}'],
+    ]);
+    // Une ligne qui porte un fil reste telle quelle.
+    const kept = ignoreWhitespace(parsePatch(patch), (l) => l.kind === 'del' && l.oldNo === 3);
+    expect(kept[0].lines.filter((l) => l.kind !== 'context').map((l) => [l.kind, l.text])).toEqual([
+      ['del', '  y();'],
+      ['add', '    y();'],
+      ['add', '  z();'],
+    ]);
   });
 
   it('vise le bon côté et repère les lignes commentables', () => {

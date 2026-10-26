@@ -4,29 +4,36 @@
  */
 import type { FileChange } from './types';
 
-export interface DirNode {
+/** Ce qu'il faut d'un fichier pour l'arbre (fichier modifié, fichier d'une PR…). */
+export interface TreeFile {
+  path: string;
+  additions: number;
+  deletions: number;
+}
+
+export interface DirNode<F extends TreeFile = FileChange> {
   kind: 'dir';
   /** Nom affiché (éventuellement plusieurs segments : « src/lib »). */
   name: string;
   /** Chemin complet du dossier, sans « / » final. */
   path: string;
-  children: TreeNode[];
+  children: TreeNode<F>[];
   /** Fichiers contenus (récursivement). */
-  files: FileChange[];
+  files: F[];
   additions: number;
   deletions: number;
 }
 
-export interface FileNode {
+export interface FileNode<F extends TreeFile = FileChange> {
   kind: 'file';
   name: string;
-  file: FileChange;
+  file: F;
 }
 
-export type TreeNode = DirNode | FileNode;
+export type TreeNode<F extends TreeFile = FileChange> = DirNode<F> | FileNode<F>;
 
-export function buildFileTree(files: FileChange[]): TreeNode[] {
-  const root: DirNode = {
+export function buildFileTree<F extends TreeFile>(files: F[]): TreeNode<F>[] {
+  const root: DirNode<F> = {
     kind: 'dir',
     name: '',
     path: '',
@@ -41,7 +48,7 @@ export function buildFileTree(files: FileChange[]): TreeNode[] {
     dir.files.push(file);
     for (let i = 0; i < parts.length - 1; i++) {
       const path = parts.slice(0, i + 1).join('/');
-      let next = dir.children.find((c): c is DirNode => c.kind === 'dir' && c.path === path);
+      let next = dir.children.find((c): c is DirNode<F> => c.kind === 'dir' && c.path === path);
       if (!next) {
         next = {
           kind: 'dir',
@@ -62,7 +69,7 @@ export function buildFileTree(files: FileChange[]): TreeNode[] {
   return finish(root).children;
 }
 
-function finish(dir: DirNode): DirNode {
+function finish<F extends TreeFile>(dir: DirNode<F>): DirNode<F> {
   dir.additions = dir.files.reduce((s, f) => s + f.additions, 0);
   dir.deletions = dir.files.reduce((s, f) => s + f.deletions, 0);
   dir.children = dir.children.map((child) => {
@@ -83,17 +90,17 @@ function finish(dir: DirNode): DirNode {
   return dir;
 }
 
-export interface TreeRow {
-  node: TreeNode;
+export interface TreeRow<F extends TreeFile = FileChange> {
+  node: TreeNode<F>;
   depth: number;
 }
 
 /** Lignes visibles de l'arbre (dossiers repliés : `collapsed` contient leur chemin). */
-export function visibleRows(
-  nodes: TreeNode[],
+export function visibleRows<F extends TreeFile>(
+  nodes: TreeNode<F>[],
   collapsed: ReadonlySet<string>,
   depth = 0,
-): TreeRow[] {
+): TreeRow<F>[] {
   return nodes.flatMap((node) => [
     { node, depth },
     ...(node.kind === 'dir' && !collapsed.has(node.path)
