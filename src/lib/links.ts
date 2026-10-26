@@ -1,5 +1,5 @@
 /**
- * Liens dans les textes (messages de commit, titres de PR) : adresses web, et références
+ * Liens dans les textes (messages de commit, titres de PR) : adresses web et électroniques, et références
  * de tickets transformées en liens (« #123 », « AB#45 », « PROJ-678 »…) d'après des règles :
  * automatiques selon l'hébergeur du dépôt, ou ajoutées dans les réglages (Jira, Linear…).
  */
@@ -36,6 +36,12 @@ export interface RuleMatch {
 export type Segment = { text: string; href?: undefined } | { text: string; href: string };
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]}]/g;
+/**
+ * Adresse électronique (« Co-authored-by: Nom <nom@exemple.fr> »), ouverte en `mailto:`.
+ * Pas une adresse SSH (`git@github.com:moi/depot`) : rien de collé à `:` ou `/` après.
+ */
+const EMAIL_RE =
+  /(?<![\w.+%-])[\w.+%-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}(?![\w-]|[.:/]\w)/gi;
 
 /** Règles automatiques d'après l'hébergeur du remote (GitHub, GitLab, Azure DevOps…). */
 export function hostedRules(hosted: HostedRepo | null): LinkRule[] {
@@ -116,6 +122,8 @@ function findLinks(text: string, rules: LinkRule[]): Found[] {
   };
   for (const match of text.matchAll(URL_RE))
     take(match.index, match.index + match[0].length, match[0]);
+  for (const match of text.matchAll(EMAIL_RE))
+    take(match.index, match.index + match[0].length, `mailto:${match[0]}`);
   for (const rule of rules) {
     // Une même expression sert à toutes les lignes : `lastIndex` est remis à zéro avant le
     // parcours (et `exec` le remet à zéro en fin de texte).

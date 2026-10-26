@@ -23,6 +23,20 @@ describe('liens et tickets', () => {
     ]);
   });
 
+  it('adresses électroniques, mais pas les adresses SSH ni celles d’une URL', () => {
+    expect(
+      links(
+        'Co-authored-by: Léa <lea.martin+git@exemple.fr>. Écrire à support@gitsune.dev, ' +
+          'pas git@github.com:moi/depot.git ni https://x.fr/?a=b@c.fr ni @mention',
+        [],
+      ),
+    ).toEqual([
+      ['lea.martin+git@exemple.fr', 'mailto:lea.martin+git@exemple.fr'],
+      ['support@gitsune.dev', 'mailto:support@gitsune.dev'],
+      ['https://x.fr/?a=b@c.fr', 'https://x.fr/?a=b@c.fr'],
+    ]);
+  });
+
   it('GitHub : #12, GH-3 et autre/dépôt#4, mais pas les ancres ni les entités', () => {
     expect(
       links('fix #12 et GH-3, voir loggy/core#4 ; pas a#1 ni &#38; ni https://x.fr/#5'),
