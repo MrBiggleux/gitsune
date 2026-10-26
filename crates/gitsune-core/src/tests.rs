@@ -1864,6 +1864,33 @@ fn dossier_de_confiance() {
 }
 
 #[test]
+fn confiance_selon_les_regles_de_git() {
+    let entries = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    // Dossier exact, barre finale ou non ; `dossier/*` pour ce qu'il contient seulement.
+    assert!(ownership::git_trusts(
+        &entries(&["/srv/depot/"]),
+        "/srv/depot"
+    ));
+    assert!(ownership::git_trusts(&entries(&["/srv/*"]), "/srv/depot"));
+    assert!(!ownership::git_trusts(&entries(&["/srv/*"]), "/srv"));
+    assert!(!ownership::git_trusts(
+        &entries(&["/srv/dep"]),
+        "/srv/depot"
+    ));
+    // `*` pour tout ; une valeur vide efface ce qui précède.
+    assert!(ownership::git_trusts(&entries(&["*"]), "/n/importe/quoi"));
+    assert!(!ownership::git_trusts(
+        &entries(&["/srv/depot", ""]),
+        "/srv/depot"
+    ));
+    // La casse compte hors de Windows seulement (comme Git).
+    assert_eq!(
+        ownership::git_trusts(&entries(&["c:/users/moi/depot"]), "C:\\Users\\moi\\depot"),
+        cfg!(windows)
+    );
+}
+
+#[test]
 fn branches_suivies_lues_d_un_instantane() {
     let r = Repo::new();
     let first = r.commit("a.txt", "1", "un");

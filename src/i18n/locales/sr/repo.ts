@@ -8,7 +8,7 @@ export const repo: Messages['repo'] = {
     branches: 'Grane',
     details: 'Detalji',
     ownershipHint:
-      'Folder pripada drugom nalogu, često zato što ga je napravio program pokrenut kao administrator (ili sa sudo). Git ga iz bezbednosnih razloga odbija. Ako mu verujete, biće dodat u safe.directory u globalnoj Git konfiguraciji: prihvatiće ga i drugi Git alati.',
+      'Folder pripada drugom nalogu, često zato što ga je napravio program pokrenut kao administrator (ili sa sudo). Git ga iz bezbednosnih razloga odbija, čak i grupi Administratori čiji ste član, osim ako je Gitsune pokrenut kao administrator (ostali prihvaćeni repozitorijumi te grupe već su u safe.directory). Ako mu verujete, biće dodat u safe.directory u globalnoj Git konfiguraciji: prihvatiće ga i drugi Git alati.',
     trust: 'Veruj ovom folderu',
     trustFailed: 'Dodavanje foldera u safe.directory nije uspelo',
     toggleBranches: 'Prikaži / sakrij grane',

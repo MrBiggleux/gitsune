@@ -21,7 +21,14 @@ pub fn open(path: &str) -> Result<Repository> {
         Some(parent) if start.is_file() => parent,
         _ => start,
     };
-    let repo = Repository::discover(start).map_err(|e| {
+    let discovered = match Repository::discover(start) {
+        // Refusé pour son propriétaire alors que Git lui fait confiance : nouvel essai.
+        Err(e) if e.code() == git2::ErrorCode::Owner && crate::ownership::repair_trust(start) => {
+            Repository::discover(start)
+        }
+        other => other,
+    };
+    let repo = discovered.map_err(|e| {
         if e.code() == git2::ErrorCode::NotFound {
             err!(NotARepo, path)
         } else {

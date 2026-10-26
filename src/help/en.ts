@@ -48,7 +48,7 @@ export const en: HelpContent = {
           items: [
             '**Recent and pinned repositories**: branch, changed files, commits ahead or behind, last commit.',
             '**Workspaces**: add the folder where you keep your repositories; Gitsune finds them and shows them as a tree (also in the palette).',
-            'An unreadable repository says why: **Folder not found**, **Access denied** (another user’s directory on a shared server) or **Owned by another user** (Git refuses it; open it to trust it).',
+            'An unreadable repository says why: **Folder not found**, **Access denied** (another user’s directory on a shared server) or **Owned by another user** (Git refuses it; open it to trust it). On Windows, a folder created as administrator belongs to the Administrators group: outside an administrator session, Git accepts it only if it is in `safe.directory`; an entry Git recognizes but the embedded engine ignores (different case, `folder/*`) is copied in its exact form, without asking.',
             '**Statistics**: commits over 7 and 30 days, streak, activity map. Your addresses are set in Settings › Statistics.',
             'Back to home: {key:home}.',
           ],

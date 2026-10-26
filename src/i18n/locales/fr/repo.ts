@@ -7,7 +7,7 @@ export const repo = {
     branches: 'Branches',
     details: 'Détails',
     ownershipHint:
-      'Le dossier appartient à un autre compte, souvent parce qu’il a été créé par un programme lancé en administrateur (ou avec sudo). Git le refuse par sécurité. Si vous lui faites confiance, il sera ajouté à safe.directory dans votre configuration Git globale : les autres outils Git l’accepteront aussi.',
+      'Le dossier appartient à un autre compte, souvent parce qu’il a été créé par un programme lancé en administrateur (ou avec sudo). Git le refuse par sécurité, même au groupe Administrateurs dont vous êtes membre, tant que Gitsune n’est pas lancé en administrateur (les autres dépôts de ce groupe acceptés sont déjà dans safe.directory). Si vous lui faites confiance, il sera ajouté à safe.directory dans votre configuration Git globale : les autres outils Git l’accepteront aussi.',
     trust: 'Faire confiance à ce dossier',
     trustFailed: 'Impossible d’ajouter le dossier à safe.directory',
     toggleBranches: 'Afficher / masquer les branches',

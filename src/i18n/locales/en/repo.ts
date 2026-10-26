@@ -8,7 +8,7 @@ export const repo: Messages['repo'] = {
     branches: 'Branches',
     details: 'Details',
     ownershipHint:
-      'The folder belongs to another account, often because it was created by a program run as administrator (or with sudo). Git refuses it for security. If you trust it, it will be added to safe.directory in your global Git config: other Git tools will accept it too.',
+      'The folder belongs to another account, often because it was created by a program run as administrator (or with sudo). Git refuses it for security, even the Administrators group you belong to, unless Gitsune runs as administrator (other accepted repositories owned by this group are already in safe.directory). If you trust it, it will be added to safe.directory in your global Git config: other Git tools will accept it too.',
     trust: 'Trust this folder',
     trustFailed: 'Couldn’t add the folder to safe.directory',
     toggleBranches: 'Show / hide branches',

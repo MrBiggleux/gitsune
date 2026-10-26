@@ -22,7 +22,17 @@ fn summary(path: &str) -> RepoSummary {
         last_commit: None,
         hosted: None,
     };
-    let repo = match Repository::open(path) {
+    let opened = match Repository::open(path) {
+        // Refusé pour son propriétaire alors que Git lui fait confiance : nouvel essai.
+        Err(e)
+            if e.code() == git2::ErrorCode::Owner
+                && crate::ownership::repair_trust(Path::new(path)) =>
+        {
+            Repository::open(path)
+        }
+        other => other,
+    };
+    let repo = match opened {
         Ok(repo) => repo,
         Err(error) => {
             out.problem = Some(problem(Path::new(path), &error));

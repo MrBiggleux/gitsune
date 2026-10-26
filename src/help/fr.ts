@@ -48,7 +48,7 @@ export const fr: HelpContent = {
           items: [
             '**Dépôts récents et épinglés** : branche, fichiers modifiés, commits en avance ou en retard, dernier commit.',
             '**Espaces de travail** : ajoutez le dossier où vous rangez vos dépôts ; Gitsune les trouve et les affiche selon leur arborescence (aussi dans la palette).',
-            'Un dépôt illisible l’indique : **Dossier introuvable**, **Accès refusé** (le répertoire d’un autre utilisateur, sur un serveur partagé) ou **Appartient à un autre utilisateur** (Git le refuse ; ouvrez-le pour lui faire confiance).',
+            'Un dépôt illisible l’indique : **Dossier introuvable**, **Accès refusé** (le répertoire d’un autre utilisateur, sur un serveur partagé) ou **Appartient à un autre utilisateur** (Git le refuse ; ouvrez-le pour lui faire confiance). Sous Windows, un dossier créé en administrateur appartient au groupe Administrateurs : Git ne l’accepte hors session administrateur que s’il figure dans `safe.directory` ; une entrée que Git reconnaît mais que le moteur embarqué ignore (autre casse, `dossier/*`) est recopiée sous sa forme exacte, sans rien demander.',
             '**Statistiques** : commits sur 7 et 30 jours, série de jours, carte d’activité. Vos adresses se règlent dans Réglages › Statistiques.',
             'Revenir à l’accueil : {key:home}.',
           ],

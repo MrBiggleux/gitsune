@@ -49,7 +49,7 @@ export const sr: HelpContent = {
           items: [
             '**Nedavni i zakačeni repozitorijumi**: grana, izmenjeni fajlovi, commitovi ispred ili iza, poslednji commit.',
             '**Radni prostori**: dodajte folder u kome čuvate repozitorijume; Gitsune ih pronalazi i prikazuje po strukturi foldera (i u paleti).',
-            'Nečitljiv repozitorijum to i kaže: **Folder nije pronađen**, **Pristup odbijen** (direktorijum drugog korisnika na deljenom serveru) ili **Pripada drugom korisniku** (Git ga odbija; otvorite ga da biste mu verovali).',
+            'Nečitljiv repozitorijum to i kaže: **Folder nije pronađen**, **Pristup odbijen** (direktorijum drugog korisnika na deljenom serveru) ili **Pripada drugom korisniku** (Git ga odbija; otvorite ga da biste mu verovali). Na Windowsu folder napravljen kao administrator pripada grupi Administratori: van administratorske sesije Git ga prihvata samo ako je u `safe.directory`; unos koji Git prepoznaje, a ugrađeni mehanizam ignoriše (druga veličina slova, `folder/*`), prepisuje se u tačnom obliku, bez pitanja.',
             '**Statistika**: commitovi za 7 i 30 dana, niz dana, mapa aktivnosti. Vaše adrese se podešavaju u Podešavanja › Statistika.',
             'Povratak na početnu: {key:home}.',
           ],
