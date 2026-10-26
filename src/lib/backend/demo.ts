@@ -41,6 +41,7 @@ import type {
   RepoInfo,
   RepoSettings,
   RepoSettingsInfo,
+  RepoSnapshot,
   RepoSummary,
   SigningKey,
   SshKey,
@@ -2720,6 +2721,52 @@ export const demoBackend: Backend = {
   async aiAssistantFile(request, opId) {
     requireAi(request);
     return demoStream(opId, demoAssistantFile(request.kind, request.path, request.instruction), 12);
+  },
+  async repoSnapshots(paths) {
+    await read();
+    return paths.map((path): RepoSnapshot => {
+      const repo = repos.get(normalize(path));
+      if (!repo)
+        return { path, exists: false, remotes: [], branch: null, settings: null, inherit: true };
+      const remotes = repo.remotes
+        .map(({ name, url }) => ({ name, url }))
+        .sort((a, b) => Number(a.name !== 'origin') - Number(b.name !== 'origin'));
+      return {
+        path,
+        exists: true,
+        remotes,
+        branch: repo.head.branch,
+        settings: copy(settingsOf(path)),
+        inherit: !notInheriting.has(normalize(path)),
+      };
+    });
+  },
+  async homeDir() {
+    return '/home/demo';
+  },
+  async saveSettingsFile(content, fileName) {
+    // Démo : téléchargement du navigateur à la place du dialogue d'enregistrement.
+    const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: fileName });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return fileName;
+  },
+  openSettingsFile() {
+    // Démo : sélecteur de fichier du navigateur.
+    return new Promise((resolve, reject) => {
+      const input = Object.assign(document.createElement('input'), {
+        type: 'file',
+        accept: '.json,application/json',
+      });
+      input.addEventListener('cancel', () => resolve(null));
+      input.addEventListener('change', () => {
+        const file = input.files?.[0];
+        if (!file) return resolve(null);
+        file.text().then((content) => resolve({ path: file.name, content }), reject);
+      });
+      input.click();
+    });
   },
   async registryLoad() {
     await sleep(40);

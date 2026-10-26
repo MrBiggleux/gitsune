@@ -3539,3 +3539,36 @@ fn diff_local_d_une_pull_request() {
 fn gitsune_core_pr(r: &Repo, base: &str, head: &str) -> Option<Vec<pr_diff::RangeFile>> {
     pr_diff::range_patches(r.p(), base, head).unwrap()
 }
+
+#[test]
+fn instantane_des_depots_pour_l_export() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "premier");
+    let git = git2::Repository::open(r.p()).unwrap();
+    git.remote("upstream", "https://example.com/amont/depot.git")
+        .unwrap();
+    git.remote("origin", "git@example.com:moi/depot.git")
+        .unwrap();
+    let mut config = git
+        .config()
+        .unwrap()
+        .open_level(git2::ConfigLevel::Local)
+        .unwrap();
+    config.set_str("gitsune.mainBranch", "trunk").unwrap();
+    config.set_bool("gitsune.inherit", false).unwrap();
+
+    let missing = r.path.join("absent").to_str().unwrap().to_string();
+    let found = transfer::snapshots(&[r.p().to_string(), missing.clone()]);
+    assert_eq!(found.len(), 2);
+    let snap = &found[0];
+    assert!(snap.exists);
+    let remotes: Vec<&str> = snap.remotes.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(remotes, ["origin", "upstream"], "origin d'abord");
+    assert_eq!(snap.branch.as_deref(), Some("main"));
+    let settings = snap.settings.as_ref().unwrap();
+    assert_eq!(settings.main_branch.as_deref(), Some("trunk"));
+    assert!(!snap.inherit);
+
+    assert_eq!(found[1].path, missing);
+    assert!(!found[1].exists && found[1].remotes.is_empty());
+}

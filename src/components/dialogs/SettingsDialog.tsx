@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  ArrowRightLeft,
   BarChart3,
   Check,
   CircleHelp,
@@ -77,6 +78,7 @@ import { RulesSettings } from './RulesSettings';
 import { AiSettings } from './AiSettings';
 import { MergeToolSettings } from './MergeToolSettings';
 import { SkillsSettings } from './SkillsSettings';
+import { TransferSettings } from './TransferSettings';
 import { useAiEnabled } from '../../store/assist';
 
 type Section =
@@ -92,6 +94,7 @@ type Section =
   | 'hooks'
   | 'sources'
   | 'links'
+  | 'transfer'
   | 'stats'
   | 'about';
 
@@ -127,6 +130,7 @@ const GROUPS: { id: string; sections: { id: Section; icon: ReactNode }[] }[] = [
   {
     id: 'app',
     sections: [
+      { id: 'transfer', icon: <ArrowRightLeft size={16} /> },
       { id: 'stats', icon: <BarChart3 size={16} /> },
       { id: 'about', icon: <Info size={16} /> },
     ],
@@ -217,6 +221,9 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
               {section === 'spelling' && <SpellSettings />}
               {section === 'assist' && <AiSettings />}
               {section === 'skills' && aiEnabled && <SkillsSettings />}
+              {section === 'transfer' && (
+                <TransferSettings onAccounts={() => setSection('accounts')} />
+              )}
               {section === 'stats' && <Stats />}
               {section === 'about' && <About />}
             </motion.div>

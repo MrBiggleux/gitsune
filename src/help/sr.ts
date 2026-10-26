@@ -485,9 +485,9 @@ export const sr: HelpContent = {
     },
     settings: {
       title: 'Podešavanja aplikacije',
-      summary: 'Teme, jezik, gustina, pravopis, obaveštenja.',
+      summary: 'Teme, jezik, gustina, pravopis, obaveštenja, prenos na drugi računar.',
       keywords:
-        'podešavanja tema tamna svetla visoki kontrast pristupačnost akcenat gustina font jezik pravopis ai claude api ključ obaveštenja dnevnik gravatar avatari animacije zajednička pravila radni prostor',
+        'podešavanja tema tamna svetla visoki kontrast pristupačnost akcenat gustina font jezik pravopis ai claude api ključ obaveštenja dnevnik gravatar avatari animacije zajednička pravila radni prostor prenos izvoz uvoz rezervna kopija novi računar',
       blocks: [
         {
           type: 'p',
@@ -504,6 +504,7 @@ export const sr: HelpContent = {
             '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori.',
             '**Zajednička pravila**: zaštićene i skrivene grane, konvencija poruka… za sve repozitorijume ili za one iz jednog radnog prostora ([Podešavanja repozitorijuma](#repoSettings)).',
             '**Linkovi i tiketi**: klikabilne reference ka Jira, Linear… ([Pull requestovi i issues](#pullRequests)).',
+            '**Prenos**: za prelazak na drugi računar, **Izvezi…** čuva fajl sa označenim delovima (postavke, nalozi, radni prostor, podešavanja repozitorijuma, hook-ovi i izvori), bez ijedne tajne: tokeni, lozinke ključeva i API ključevi ostaju u privesku ključeva. Na drugom računaru, **Izaberi fajl…** prikazuje sadržaj i **fascikle** koje treba upariti (lična fascikla, radni prostori…), koje se mogu menjati; uvoz dodaje naloge, repozitorijume, oznake i radne prostore postojećim, zamenjuje postavke i podešavanja, pa nudi da **ponovo klonira** repozitorijume koji nedostaju, koji dobijaju svoja podešavanja i kartice. Alat za spajanje i komanda terminala izostaju pri prelasku na drugi sistem; zatim unesite tokene dodatih naloga.',
             '**O programu**: verzija, dnevnik aplikacije, prečice i opcija „Prikaži novosti posle ažuriranja”.',
           ],
         },

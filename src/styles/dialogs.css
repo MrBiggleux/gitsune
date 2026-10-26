@@ -3874,3 +3874,192 @@
 .ai-editor-assist {
   padding: 6px 10px 0;
 }
+
+/* ── Réglages › Transfert (export et import des réglages) ───────────────────── */
+
+.transfer-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+.transfer-note > svg {
+  flex: none;
+  color: var(--accent);
+}
+.transfer-note.action > span {
+  flex: 1;
+}
+.transfer-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 8px;
+}
+.transfer-part {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  cursor: pointer;
+  transition:
+    border-color 0.15s var(--ease),
+    background 0.15s var(--ease);
+}
+.transfer-part:hover {
+  border-color: var(--border-strong);
+}
+.transfer-part.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.transfer-part > input {
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.transfer-part-icon {
+  display: flex;
+  color: var(--text-muted);
+}
+.transfer-part.selected .transfer-part-icon {
+  color: var(--accent);
+}
+.transfer-part-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.transfer-part-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-weight: 600;
+}
+.transfer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.transfer-actions.end {
+  justify-content: flex-end;
+}
+.transfer-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--error);
+  font-size: 12.5px;
+}
+.transfer-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elev-2);
+}
+.transfer-preview h4 {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.transfer-preview .section-desc {
+  margin-bottom: 2px;
+}
+.transfer-preview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.transfer-preview-head h4 {
+  margin: 0;
+}
+.transfer-file {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.transfer-mappings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.transfer-mapping {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.3fr);
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.transfer-from {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.transfer-home {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+.transfer-lines {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+.transfer-errors {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.transfer-missing {
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.transfer-repo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.transfer-repo:last-child {
+  border-bottom: none;
+}
+.transfer-repo:hover {
+  background: var(--bg-hover);
+}
+.transfer-repo > input {
+  accent-color: var(--accent);
+}
+.transfer-repo-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 12.5px;
+}

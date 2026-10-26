@@ -43,6 +43,7 @@ pub mod ssh;
 pub mod stash;
 pub mod stats;
 pub mod submodule;
+pub mod transfer;
 pub mod types;
 pub mod workspace;
 

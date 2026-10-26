@@ -302,6 +302,7 @@ export const dialogs = {
       labels: 'Étiquettes',
       git: 'Git',
       rules: 'Règles communes',
+      transfer: 'Transfert',
       stats: 'Statistiques',
       about: 'À propos',
       links: 'Liens et tickets',

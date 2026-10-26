@@ -483,9 +483,9 @@ export const en: HelpContent = {
     },
     settings: {
       title: 'Application settings',
-      summary: 'Themes, language, density, spelling, notifications.',
+      summary: 'Themes, language, density, spelling, notifications, moving to another machine.',
       keywords:
-        'settings theme dark light high contrast accessibility accent density font language spelling ai claude api key notifications log gravatar avatars animations common rules workspace',
+        'settings theme dark light high contrast accessibility accent density font language spelling ai claude api key notifications log gravatar avatars animations common rules workspace transfer export import backup new machine migrate',
       blocks: [
         {
           type: 'p',
@@ -502,6 +502,7 @@ export const en: HelpContent = {
             '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces.',
             '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',
             '**Links and issues**: clickable references to Jira, Linear… ([Pull requests and issues](#pullRequests)).',
+            '**Transfer**: to move to another machine, **Export…** saves a file with the checked parts (preferences, accounts, workspace, repository settings, hooks and sources), without any secret: tokens, passphrases and API keys stay in the keychain. On the other machine, **Choose a file…** shows its content and the **folders** to match (home folder, workspaces…), which you can edit; the import adds accounts, repositories, labels and workspaces to the existing ones, replaces preferences and settings, then offers to **clone again** the missing repositories, which get back their settings and tabs. The merge tool and terminal command stay behind from one system to another; then enter the tokens of the added accounts.',
             '**About**: version, application log, shortcuts, and the “Show what’s new after an update” option.',
           ],
         },

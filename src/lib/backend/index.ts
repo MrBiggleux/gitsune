@@ -86,6 +86,7 @@ import type {
   RepoIdentity,
   RepoSettings,
   RepoSettingsInfo,
+  RepoSnapshot,
   SigningKey,
   HooksInfo,
   RepoInfo,
@@ -495,6 +496,15 @@ export interface Backend {
   /** Crée une clé ed25519 dans ~/.ssh ; la phrase de passe est gardée dans le trousseau. */
   generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;
   /* Skills personnelles (dossiers de l'utilisateur, tous les dépôts). */
+  /* Transfert des réglages vers une autre machine (voir lib/settingsTransfer.ts). */
+  /** Remotes, branche et paramètres propres des dépôts (lus en parallèle). */
+  repoSnapshots(paths: string[]): Promise<RepoSnapshot[]>;
+  /** Dossier personnel de l'utilisateur (réécriture des chemins d'une autre machine). */
+  homeDir(): Promise<string>;
+  /** Enregistre `content` où l'utilisateur le choisit ; `null` : dialogue annulé. */
+  saveSettingsFile(content: string, fileName: string, title?: string): Promise<string | null>;
+  /** Fichier de réglages choisi par l'utilisateur ; `null` : dialogue annulé. */
+  openSettingsFile(title?: string): Promise<{ path: string; content: string } | null>;
   /** Registre des dépôts (`null` : pas encore créé). */
   registryLoad(): Promise<Registry | null>;
   /** Enregistre le registre (et la copie de chaque dépôt, `.git/gitsune/repo.json`). */

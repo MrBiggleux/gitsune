@@ -1596,6 +1596,19 @@ export interface RepoSettings {
   defaultScope: DefaultGraphScope | null;
 }
 
+/** Ce qu'un export des réglages retient d'un dépôt (`crates/gitsune-core/src/transfer.rs`). */
+export interface RepoSnapshot {
+  path: string;
+  /** Faux : dossier absent ou qui n'est plus un dépôt. */
+  exists: boolean;
+  /** `origin` d'abord. */
+  remotes: { name: string; url: string }[];
+  branch: string | null;
+  /** Niveau du dépôt seulement (`.git/config`). */
+  settings: RepoSettings | null;
+  inherit: boolean;
+}
+
 /** Règles d'un espace de travail qui contient le dépôt. */
 export interface WorkspaceLevel {
   root: string;

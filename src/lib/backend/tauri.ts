@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { homeDir, join } from '@tauri-apps/api/path';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { open } from '@tauri-apps/plugin-dialog';
+import { open, save } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl } from '@tauri-apps/plugin-opener';
 import type { EngineError } from '../../i18n/errors';
 import { DEFAULT_DIFF_OPTIONS, type AiChunk, type LogLevel, type ProgressEvent } from '../types';
@@ -271,6 +271,30 @@ export const tauriBackend: Backend = {
   aiCommitMessage: (request, opId) => call<never>('ai_commit_message')({ request, opId }),
   aiHookScript: (request, opId) => call<never>('ai_hook_script')({ request, opId }),
   aiAssistantFile: (request, opId) => call<never>('ai_assistant_file')({ request, opId }),
+  repoSnapshots: (paths) => call<never>('repo_snapshots')({ paths }),
+  homeDir: () => homeDir(),
+  async saveSettingsFile(content, fileName, title) {
+    const defaultPath = await homeDir()
+      .then((home) => join(home, fileName))
+      .catch(() => fileName);
+    const path = await save({
+      title,
+      defaultPath,
+      filters: [{ name: 'Réglages de Gitsune', extensions: ['json'] }],
+    });
+    if (!path) return null;
+    await call<void>('write_settings_file')({ path, content });
+    return path;
+  },
+  async openSettingsFile(title) {
+    const path = await open({
+      multiple: false,
+      title,
+      filters: [{ name: 'Réglages de Gitsune', extensions: ['json'] }],
+    });
+    if (typeof path !== 'string') return null;
+    return { path, content: await call<string>('read_settings_file')({ path }) };
+  },
   registryLoad: () => call<never>('registry_load')(),
   registrySave: (registry) => call<void>('registry_save')({ registry }),
   registryRelink: (paths) => call<never>('registry_relink')({ paths }),

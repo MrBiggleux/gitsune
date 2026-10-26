@@ -300,6 +300,7 @@ export const dialogs: Messages['dialogs'] = {
       labels: 'Labels',
       git: 'Git',
       rules: 'Common rules',
+      transfer: 'Transfer',
       stats: 'Statistics',
       about: 'About',
       links: 'Links and issues',

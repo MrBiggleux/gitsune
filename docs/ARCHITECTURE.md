@@ -43,6 +43,19 @@
   copie la plus récente l'emporte (`updatedAt`). Chaque dépôt a un identifiant, recopié avec son
   nom et ses étiquettes dans `.git/gitsune/repo.json` : un dépôt déplacé est reconnu à
   l'ouverture ou au parcours d'un espace de travail, et un registre perdu se reconstruit.
+- **Transfert des réglages** (Réglages › Transfert ; `lib/settingsTransfer.ts` : format et
+  fonctions pures, `lib/settingsTransferIO.ts` : collecte et application ;
+  `gitsune-core::transfer`) : un fichier JSON versionné (`format: "gitsune-settings"`) en
+  cinq parties au choix — préférences (store `settings`, disposition), comptes (sans secret) et
+  comptes par dépôt, espace de travail (registre, onglets et groupes, portée du graphe,
+  remotes et branche de chaque dépôt connu), paramètres des dépôts (niveau `.git/config`,
+  règles communes et des espaces), hooks globaux (scripts) et sources partagées. Les dépôts
+  sont lus en un appel (`repo_snapshots`, en parallèle, sans parcours de l'historique). À
+  l'import, les chemins sont réécrits d'après des correspondances de dossiers (le plus long
+  préfixe ; dossier personnel et espaces proposés, séparateurs du système), les programmes
+  d'un autre système laissés de côté, comptes reconnus par hôte et identifiant, récents,
+  étiquettes et espaces réunis ; les dépôts absents se reclonent (`cloneMissing`) et
+  retrouvent leurs paramètres et leurs onglets.
 - **Serveur MCP** (`gitsune --mcp`, `gitsune-core::mcp`, intercepté dans `main` avant l'instance
   unique) : JSON-RPC 2.0 sur stdio, sans dépendance ; outils en lecture seule
   (`list_repositories`, `list_labels`, `repository_status`, `list_branches`, `recent_commits`)

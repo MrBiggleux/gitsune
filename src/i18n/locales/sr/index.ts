@@ -27,6 +27,7 @@ import { rules } from './rules';
 import { assist } from './assist';
 import { agents } from './agents';
 import { review } from './review';
+import { transfer } from './transfer';
 
 export const sr: Messages = {
   common,
@@ -57,4 +58,5 @@ export const sr: Messages = {
   assist,
   agents,
   review,
+  transfer,
 };

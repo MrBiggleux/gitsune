@@ -2231,6 +2231,39 @@ pub fn global_skills(state: State<'_, AppState>) -> Vec<sources::GlobalSkill> {
 
 /* ── Registre des dépôts ──────────────────────────────────────────────────── */
 
+/* ── Transfert des réglages (export et import, voir src/lib/settingsTransfer.ts) ── */
+
+/// Taille maximale d'un fichier de réglages (le registre de milliers de dépôts en fait
+/// quelques mégaoctets) : au-delà, ce n'est pas un export de Gitsune.
+const SETTINGS_FILE_MAX: u64 = 32 * 1024 * 1024;
+
+/// Remotes, branche et paramètres propres de chaque dépôt, lus en parallèle.
+#[tauri::command]
+pub async fn repo_snapshots(
+    paths: Vec<String>,
+) -> CmdResult<Vec<gitsune_core::transfer::RepoSnapshot>> {
+    blocking(move || Ok(gitsune_core::transfer::snapshots(&paths))).await
+}
+
+/// Écrit le fichier d'export choisi par l'utilisateur (dialogue d'enregistrement).
+#[tauri::command]
+pub async fn write_settings_file(path: String, content: String) -> CmdResult<()> {
+    log::info!("réglages exportés dans {path}");
+    blocking(move || Ok(std::fs::write(&path, content)?)).await
+}
+
+/// Lit un fichier de réglages à importer (dialogue d'ouverture).
+#[tauri::command]
+pub async fn read_settings_file(path: String) -> CmdResult<String> {
+    blocking(move || {
+        if std::fs::metadata(&path)?.len() > SETTINGS_FILE_MAX {
+            return Err(err!(Io).detail("fichier trop volumineux pour un export de Gitsune"));
+        }
+        Ok(std::fs::read_to_string(&path)?)
+    })
+    .await
+}
+
 /// Registre des dépôts (`None` : pas encore créé).
 #[tauri::command]
 pub async fn registry_load(

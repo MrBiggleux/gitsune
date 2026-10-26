@@ -303,6 +303,7 @@ export const dialogs: Messages['dialogs'] = {
       labels: 'Oznake',
       git: 'Git',
       rules: 'Zajednička pravila',
+      transfer: 'Prenos',
       stats: 'Statistika',
       about: 'O programu',
       links: 'Linkovi i tiketi',

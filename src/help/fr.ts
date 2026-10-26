@@ -487,9 +487,10 @@ export const fr: HelpContent = {
     },
     settings: {
       title: 'Réglages de l’application',
-      summary: 'Thèmes, langue, densité, orthographe, notifications.',
+      summary:
+        'Thèmes, langue, densité, orthographe, notifications, transfert vers une autre machine.',
       keywords:
-        'réglages thème sombre clair contraste élevé accessibilité accent densité police langue orthographe ia claude clé api notifications journal gravatar avatars animations règles communes espace de travail',
+        'réglages thème sombre clair contraste élevé accessibilité accent densité police langue orthographe ia claude clé api notifications journal gravatar avatars animations règles communes espace de travail transfert export import exporter importer sauvegarde nouvelle machine changer d’ordinateur migrer',
       blocks: [
         {
           type: 'p',
@@ -506,6 +507,7 @@ export const fr: HelpContent = {
             '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail.',
             '**Règles communes** : branches protégées et masquées, convention des messages… pour tous les dépôts ou ceux d’un espace de travail ([Paramètres du dépôt](#repoSettings)).',
             '**Liens et tickets** : références cliquables vers Jira, Linear… ([Pull requests et issues](#pullRequests)).',
+            '**Transfert** : pour changer de machine, **Exporter…** enregistre un fichier avec les parties cochées (préférences, comptes, espace de travail, paramètres des dépôts, hooks et sources), sans aucun secret : jetons, phrases de passe et clés d’API restent dans le trousseau. Sur l’autre machine, **Choisir un fichier…** montre son contenu et les **dossiers** à faire correspondre (dossier personnel, espaces de travail…), modifiables ; l’import ajoute comptes, dépôts, étiquettes et espaces à ceux qui existent, remplace préférences et paramètres, puis propose de **recloner** les dépôts absents, qui retrouvent leurs paramètres et leurs onglets. Outil de fusion et commande du terminal restent de côté d’un système à l’autre ; saisissez ensuite les jetons des comptes ajoutés.',
             '**À propos** : version, journal de l’application, raccourcis, et l’option « Afficher les nouveautés après une mise à jour ».',
           ],
         },
