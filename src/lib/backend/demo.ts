@@ -80,6 +80,7 @@ import {
   replyDemo,
   resolveDemo,
   setDemoViewed,
+  demoFilePatch,
   submitDemoReview,
 } from './demoReview';
 import {
@@ -3175,6 +3176,11 @@ export const demoBackend: Backend = {
     const found = demoThread(threadId) ?? fail('providerNotFound', 'github.com');
     const { viewer } = demoPr(path, found.detail.number, accountId);
     return copy(replyDemo(threadId, body, viewer)!);
+  },
+  async prFilePatch(_path, base, head, file) {
+    await read();
+    const patch = demoFilePatch(base, head, file);
+    return patch === undefined ? fail('missingCommits') : patch;
   },
   async prSetFileViewed(_path, prId, file, viewed) {
     await write();

@@ -242,6 +242,8 @@ function demoFiles(pr: PullRequest, provider: ProviderKind): PrFile[] {
       file('src/lib/actions.ts', ACTIONS_PATCH),
       file('src/i18n/locales/fr/repo.ts', LOCALE_PATCH),
       file('docs/captures/force-push.png', null, 'added'),
+      // Trop gros pour l'hébergeur : pas de patch, diff calculé à la demande dans la copie.
+      { ...file('package-lock.json', null), additions: 1840, deletions: 1215 },
     ];
   return [
     file('crates/gitsune-core/src/remote.rs', REMOTE_PATCH),
@@ -451,6 +453,7 @@ export function demoPrDetail(
     sourceBranch: pr.sourceBranch,
     targetBranch: pr.targetBranch,
     headSha: `${pr.number}`.padEnd(40, 'a'),
+    baseSha: provider === 'azure' && pr.number === 121 ? '' : `${pr.number}`.padEnd(40, 'b'),
     viewer,
     viewerIsAuthor: own,
     review: pr.review,
@@ -548,6 +551,33 @@ export function replyDemo(threadId: string, body: string, viewer: string): PrCom
     t.id === threadId ? { ...found.thread } : t,
   );
   return reply;
+}
+
+/**
+ * Diff d'un fichier trop gros pour l'hébergeur, « calculé dans la copie » : `undefined` si
+ * les commits manquent, `null` pour un fichier binaire.
+ */
+export function demoFilePatch(base: string, head: string, file: string): string | null | undefined {
+  const detail = [...details.values()].find((d) => d.headSha === head && d.baseSha === base);
+  if (!detail || detail.missingCommits) return undefined;
+  if (file !== 'package-lock.json') return null;
+  // Dépendances mises à jour : versions et empreintes, sur des centaines de blocs.
+  const hunks: string[] = [];
+  let line = 1;
+  for (let i = 0; i < 300; i++) {
+    const name = `node_modules/demo-paquet-${i}`;
+    const lines = [
+      `     "${name}": {`,
+      `-      "version": "1.${i % 9}.${i % 7}",`,
+      `+      "version": "1.${(i % 9) + 1}.0",`,
+      `-      "integrity": "sha512-${(i * 7919).toString(36).padEnd(12, 'x')}",`,
+      `+      "integrity": "sha512-${(i * 104729).toString(36).padEnd(12, 'y')}",`,
+      `       "dev": true`,
+    ];
+    hunks.push(`@@ -${line},4 +${line},4 @@`, ...lines);
+    line += 9;
+  }
+  return hunks.join('\n');
 }
 
 /** Fichier marqué « vu » (GitHub de démo) ; faux si la PR est inconnue. */

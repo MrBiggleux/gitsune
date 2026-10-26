@@ -1396,6 +1396,18 @@ pub async fn pr_detail(
     Ok(detail)
 }
 
+/// Diff complet d'un fichier d'une PR, calculé dans la copie (l'hébergeur ne le donne pas :
+/// trop gros) ; `None` : fichier binaire. Aucun réseau.
+#[tauri::command]
+pub async fn pr_file_patch(
+    path: String,
+    base: String,
+    head: String,
+    file: String,
+) -> CmdResult<Option<String>> {
+    blocking(move || gitsune_core::pr_diff::range_file_patch(&path, &base, &head, &file)).await
+}
+
 /// Envoie une revue : décision (commenter, approuver, demander des changements), synthèse
 /// et commentaires de ligne en attente, d'un seul bloc.
 #[tauri::command]

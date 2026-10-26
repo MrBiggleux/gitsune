@@ -23,8 +23,10 @@ interface ReviewViewedState {
  * redevient à revoir (« modifié depuis »), comme sur GitHub.
  */
 export function fileFingerprint(file: PrFile): string {
+  // Patch calculé à la demande (trop gros pour l'hébergeur) : même empreinte qu'avant.
+  const patch = file.localPatch ? null : file.patch;
   const text = `${file.status}\0${file.previousPath ?? ''}\0${
-    file.patch ?? `${file.additions}:${file.deletions}`
+    patch ?? `${file.additions}:${file.deletions}`
   }`;
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {

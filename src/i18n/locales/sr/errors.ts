@@ -21,6 +21,7 @@ export const errors: Messages['errors'] = {
   hunkNotFound: 'Blok nije pronađen: fajl se promenio, osvežite prikaz.',
   hunkWithIgnoredWhitespace: 'Stage hunka nije moguć dok se razmaci ignorišu.',
   fileNotInCommit: '„{subject}” nije izmenjen ovim komitom.',
+  missingCommits: 'Komitovi pull request-a nedostaju u vašoj kopiji: uradite fetch.',
   nothingToStash: 'Nema izmena za stash.',
   conflicts: 'Još ima konflikata za razrešavanje.',
   dirtyWorktree: 'Lokalne izmene bi bile prepisane: prvo uradite commit ili stash.',

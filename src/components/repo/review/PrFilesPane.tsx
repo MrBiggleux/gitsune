@@ -2,6 +2,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   Check,
   ChevronRight,
+  FileDiff,
   FileWarning,
   Folder,
   FolderOpen,
@@ -44,6 +45,7 @@ import { reviewKey, usePrReview, type PendingComment } from '../../../store/prRe
 import { useReviewViewed, viewedStates } from '../../../store/reviewViewed';
 import { useSettings } from '../../../store/settings';
 import { Splitter } from '../../Splitter';
+import { Spinner } from '../../ui';
 import { Code, Toggle } from '../CodeParts';
 import { FileIcon, FileViewToggle } from '../FileList';
 import { CommentEditor, FindingCard, PendingCard, ThreadCard } from './ReviewParts';
@@ -431,10 +433,13 @@ export function PrFilesPane({
                     onViewed={markViewed}
                   />
                 ) : row.kind === 'nopatch' ? (
-                  <div className="review-nopatch faint">
-                    <FileWarning size={14} />{' '}
-                    {t(detail.missingCommits ? 'review.files.noLocalDiff' : 'review.files.noPatch')}
-                  </div>
+                  <NoPatch
+                    path={path}
+                    number={number}
+                    file={row.file}
+                    missing={detail.missingCommits}
+                    canLoad={!!detail.baseSha}
+                  />
                 ) : row.kind === 'hunk' ? (
                   <div className="diff-hunk review-hunk mono">{row.header}</div>
                 ) : row.kind === 'line' ? (
@@ -725,6 +730,59 @@ const FileHeader = memo(function FileHeader({
     </div>
   );
 });
+
+/**
+ * Fichier sans diff : binaire, ou trop gros pour l'hébergeur (GitHub omet alors le patch) ;
+ * le diff peut être calculé dans la copie locale, à la demande.
+ */
+function NoPatch({
+  path,
+  number,
+  file,
+  missing,
+  canLoad,
+}: {
+  path: string;
+  number: number;
+  file: PrFile;
+  missing: boolean;
+  canLoad: boolean;
+}) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  if (missing)
+    return (
+      <div className="review-nopatch faint">
+        <FileWarning size={14} /> {t('review.files.noLocalDiff')}
+      </div>
+    );
+  if (file.localPatch === 'binary')
+    return (
+      <div className="review-nopatch faint">
+        <FileWarning size={14} /> {t('review.files.binary')}
+      </div>
+    );
+  return (
+    <div className="review-nopatch faint">
+      <FileWarning size={14} /> {t('review.files.noPatch')}
+      {canLoad && (
+        <button
+          type="button"
+          className="btn small"
+          disabled={busy}
+          title={t('review.files.loadPatchHint')}
+          onClick={async () => {
+            setBusy(true);
+            await usePrReview.getState().loadPatch(path, number, file.path);
+            setBusy(false);
+          }}
+        >
+          {busy ? <Spinner size={12} /> : <FileDiff size={13} />} {t('review.files.loadPatch')}
+        </button>
+      )}
+    </div>
+  );
+}
 
 /** « +0 −0 » sans patch n'apprend rien (fichier binaire, diff Azure pas encore calculé). */
 const hasStats = (file: PrFile) => file.patch !== null || file.additions + file.deletions > 0;

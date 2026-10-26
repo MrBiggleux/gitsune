@@ -20,7 +20,7 @@ query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       id number title body url isDraft state createdAt updatedAt additions deletions
-      headRefName baseRefName headRefOid reviewDecision viewerDidAuthor
+      headRefName baseRefName headRefOid baseRefOid reviewDecision viewerDidAuthor
       author { login avatarUrl }
       comments(last: 100) {
         nodes { id body createdAt url author { login avatarUrl } }
@@ -311,6 +311,7 @@ pub(crate) fn parse_detail(data: &Value, files: Vec<PrFile>, files_truncated: bo
         source_branch: summary.source_branch,
         target_branch: summary.target_branch,
         head_sha: text(&pr["headRefOid"]).unwrap_or_default(),
+        base_sha: text(&pr["baseRefOid"]).unwrap_or_default(),
         viewer: text(&data["viewer"]["login"]).unwrap_or_default(),
         viewer_is_author,
         review: summary.review,

@@ -282,6 +282,7 @@ pub(crate) fn parse_detail(
         draft: summary.draft,
         source_branch: summary.source_branch,
         target_branch: summary.target_branch,
+        base_sha: text(&mr["diff_refs"]["base_sha"]).unwrap_or_default(),
         head_sha,
         viewer: viewer.to_string(),
         viewer_is_author,

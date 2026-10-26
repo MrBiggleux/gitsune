@@ -21,6 +21,7 @@ export const errors: Messages['errors'] = {
   hunkNotFound: 'Hunk not found: the file has changed, refresh the view.',
   hunkWithIgnoredWhitespace: 'Cannot stage a hunk while whitespace is ignored.',
   fileNotInCommit: '“{subject}” is not changed by this commit.',
+  missingCommits: 'The pull request’s commits are missing from your copy: fetch first.',
   nothingToStash: 'No changes to stash.',
   conflicts: 'Conflicts remain to be resolved.',
   dirtyWorktree: 'Local changes would be overwritten: commit or stash them first.',

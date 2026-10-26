@@ -249,6 +249,7 @@ pub(crate) fn parse_detail(
         source_branch: summary.source_branch,
         target_branch: summary.target_branch,
         head_sha: head.clone(),
+        base_sha: target.clone().unwrap_or_default(),
         viewer: viewer
             .and_then(|v| text(&v["authenticatedUser"]["providerDisplayName"]))
             .unwrap_or_default(),

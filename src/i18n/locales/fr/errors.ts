@@ -24,6 +24,7 @@ export const errors = {
   hunkNotFound: 'Bloc introuvable : le fichier a changé, rafraîchissez l’affichage.',
   hunkWithIgnoredWhitespace: 'Impossible de stage un hunk quand les espaces sont ignorés.',
   fileNotInCommit: '« {subject} » n’est pas modifié par ce commit.',
+  missingCommits: 'Commits de la pull request absents de votre copie : faites un fetch.',
   nothingToStash: 'Aucune modification à stasher.',
   // Opérations et conflits
   conflicts: 'Des conflits restent à résoudre.',

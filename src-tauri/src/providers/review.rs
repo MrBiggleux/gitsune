@@ -121,6 +121,10 @@ pub struct PrDetail {
     pub target_branch: String,
     /// Commit relu : les commentaires de ligne s'y rattachent.
     pub head_sha: String,
+    /// Commit de la branche visée d'où part le diff (vide si inconnu) : sert à calculer
+    /// localement le diff d'un fichier que l'hébergeur ne donne pas (trop gros).
+    #[serde(default)]
+    pub base_sha: String,
     /// Compte connecté, et s'il est l'auteur (pas d'approbation de sa propre PR).
     pub viewer: String,
     pub viewer_is_author: bool,

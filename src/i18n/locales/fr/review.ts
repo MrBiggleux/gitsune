@@ -70,7 +70,12 @@ export const review = {
     findings: 'Remarques de l’IA',
     threads: 'Fils ouverts et commentaires en attente',
     openThreads: 'Fils de discussion ouverts',
-    noPatch: 'Pas de diff : fichier binaire, ou trop volumineux.',
+    noPatch: 'Pas de diff : fichier binaire, ou trop volumineux pour l’hébergeur.',
+    loadPatch: 'Afficher le diff',
+    loadPatchHint:
+      'Calculer le diff de ce fichier dans votre copie locale (commits de la PR récupérés)',
+    loadPatchFailed: 'Impossible de calculer le diff du fichier',
+    binary: 'Fichier binaire : pas de diff texte.',
     noLocalDiff: 'Diff indisponible : commits absents de votre copie.',
     viewed: 'Vu',
     viewedHint: 'Marquer comme vu : le fichier est replié et grisé (reprise de la revue plus tard)',

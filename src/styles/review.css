@@ -632,6 +632,9 @@
   padding: 12px 16px;
   font-size: 12.5px;
 }
+.review-nopatch .btn {
+  margin-left: 8px;
+}
 .review-inline {
   display: flex;
   flex-direction: column;

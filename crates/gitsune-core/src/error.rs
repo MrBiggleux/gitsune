@@ -31,6 +31,8 @@ pub enum ErrorCode {
     HunkNotFound,
     HunkWithIgnoredWhitespace,
     FileNotInCommit,
+    /// Commits d'une pull request absents de la copie (un fetch les apporte).
+    MissingCommits,
     NothingToStash,
     /// Signature du commit impossible (gpg, ssh-keygen) ; `subject` : le programme,
     /// `detail` : sa sortie d'erreur.
@@ -292,6 +294,9 @@ impl fmt::Display for Error {
                 "indexation d'un bloc impossible quand les espaces sont ignorés".into()
             }
             ErrorCode::FileNotInCommit => format!("« {s} » n'est pas modifié par ce commit"),
+            ErrorCode::MissingCommits => {
+                "commits de la pull request absents de la copie (fetch nécessaire)".into()
+            }
             ErrorCode::NothingToStash => "aucune modification à remiser".into(),
             ErrorCode::SigningFailed => format!("signature du commit impossible avec « {s} »"),
             ErrorCode::Conflicts => "des conflits restent à résoudre".into(),

@@ -448,7 +448,12 @@ export interface Backend {
     body: string,
     accountId?: string,
   ): Promise<PrComment>;
-  /** Résout ou rouvre un fil ; renvoie son nouvel état. */
+  /**
+   * Diff complet d'un fichier d'une PR que l'hébergeur ne donne pas (trop gros), calculé dans
+   * la copie entre `base` et `head` ; `null` : fichier binaire. Erreur `missingCommits` si
+   * les commits ne sont pas dans la copie (un fetch les apporte).
+   */
+  prFilePatch(path: string, base: string, head: string, file: string): Promise<string | null>;
   /** Marque un fichier « vu » (ou plus) chez l'hébergeur (GitHub ; `prId` : son id GraphQL). */
   prSetFileViewed(
     path: string,
@@ -457,6 +462,7 @@ export interface Backend {
     viewed: boolean,
     accountId?: string,
   ): Promise<void>;
+  /** Résout ou rouvre un fil ; renvoie son nouvel état. */
   prResolveThread(
     path: string,
     number: number,

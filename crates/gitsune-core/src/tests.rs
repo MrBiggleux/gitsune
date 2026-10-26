@@ -3577,6 +3577,26 @@ fn diff_local_d_une_pull_request() {
     assert!(pr_diff::range_patches(r.p(), &base, unknown)
         .unwrap()
         .is_none());
+
+    // Diff d'un seul fichier (sans limite de taille) : le même patch.
+    let one = pr_diff::range_file_patch(r.p(), &base, &head, "a.txt").unwrap();
+    assert_eq!(one.as_deref(), Some(patch));
+    assert_eq!(
+        pr_diff::range_file_patch(r.p(), &base, &head, "image.bin").unwrap(),
+        None
+    );
+    assert_eq!(
+        pr_diff::range_file_patch(r.p(), &base, unknown, "a.txt")
+            .unwrap_err()
+            .code,
+        ErrorCode::MissingCommits
+    );
+    assert_eq!(
+        pr_diff::range_file_patch(r.p(), &base, &head, "c.txt")
+            .unwrap_err()
+            .code,
+        ErrorCode::FileNotInCommit
+    );
 }
 
 fn gitsune_core_pr(r: &Repo, base: &str, head: &str) -> Option<Vec<pr_diff::RangeFile>> {

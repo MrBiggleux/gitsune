@@ -72,6 +72,8 @@ interface PrReviewState {
   submit: (path: string, number: number, event: ReviewEvent, body: string) => Promise<boolean>;
   reply: (path: string, number: number, threadId: string, body: string) => Promise<boolean>;
   resolve: (path: string, number: number, threadId: string, resolved: boolean) => Promise<void>;
+  /** Diff d'un fichier que l'hébergeur ne donne pas (trop gros), calculé dans la copie. */
+  loadPatch: (path: string, number: number, file: string) => Promise<void>;
   /** Marque un fichier « vu » (chez l'hébergeur s'il le garde, sinon sur ce poste). */
   setViewed: (path: string, number: number, file: string, viewed: boolean) => Promise<void>;
   comment: (path: string, number: number, body: string) => Promise<boolean>;
@@ -206,6 +208,24 @@ export const usePrReview = create<PrReviewState>()((set, get) => {
       } catch (error) {
         apply(!resolved);
         notify.error(t(resolved ? 'review.resolveFailed' : 'review.unresolveFailed'), error);
+      }
+    },
+
+    async loadPatch(path, number, file) {
+      const detail = data(path, number).detail;
+      if (!detail?.baseSha) return;
+      try {
+        const patch = await backend.prFilePatch(path, detail.baseSha, detail.headSha, file);
+        patchDetail(path, number, (d) => ({
+          ...d,
+          files: d.files.map((f) =>
+            f.path === file
+              ? { ...f, patch: patch ?? null, localPatch: patch === null ? 'binary' : 'loaded' }
+              : f,
+          ),
+        }));
+      } catch (error) {
+        notify.error(t('review.files.loadPatchFailed'), error);
       }
     },
 

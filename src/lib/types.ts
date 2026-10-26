@@ -856,6 +856,11 @@ export interface PrFile {
    * garde sur la machine (`store/reviewViewed.ts`).
    */
   viewed?: FileViewed | null;
+  /**
+   * Diff que l'hébergeur ne donne pas (trop gros), demandé à la copie locale (interface
+   * seulement) : `loaded` (dans `patch`) ou `binary` (pas de diff possible).
+   */
+  localPatch?: 'loaded' | 'binary';
 }
 
 /** Fichier vu par le relecteur, ou modifié depuis (`dismissed`, comme GitHub). */
@@ -921,6 +926,8 @@ export interface PrDetail {
   targetBranch: string;
   /** Commit relu : les commentaires de ligne s'y rattachent. */
   headSha: string;
+  /** Commit de la branche visée d'où part le diff (vide si inconnu). */
+  baseSha?: string;
   viewer: string;
   viewerIsAuthor: boolean;
   review: ReviewState;
