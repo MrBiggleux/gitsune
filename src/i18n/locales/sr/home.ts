@@ -44,6 +44,10 @@ export const home: Messages['home'] = {
     more: 'Više',
     top: 'Najaktivniji repozitorijumi',
   },
+  menu: {
+    closeTab: 'Zatvori karticu',
+    showTab: 'Prikaži karticu',
+  },
   recent: {
     title: 'Nedavni repozitorijumi',
     filter: 'Filtriraj…',

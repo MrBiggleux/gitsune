@@ -27,6 +27,8 @@ export interface IssueFeatures {
   boards: boolean;
   /** Ajouter une issue à un projet à la main : GitHub seulement (ailleurs, c'est d'office). */
   addToProject: boolean;
+  /** Créer un projet depuis Gitsune (GitHub ; ailleurs, chez l'hébergeur). */
+  createProject: boolean;
   /** Nom de l'onglet des tableaux : « Projets » (GitHub) ou « Tableaux » (GitLab, Azure). */
   boardsTab: 'projects' | 'boards';
   /** Préfixe des branches créées pour une issue (Azure : le type de l'élément). */
@@ -38,6 +40,7 @@ export function issueFeatures(provider: ProviderKind | null | undefined): IssueF
     notPlanned: provider !== 'gitlab',
     boards: provider !== 'bitbucket',
     addToProject: provider === 'github',
+    createProject: provider === 'github',
     boardsTab: provider === 'github' ? 'projects' : 'boards',
     branchPrefix: (issue) =>
       provider === 'azure' && issue.workItemType

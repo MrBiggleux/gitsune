@@ -231,6 +231,32 @@ fn conflicting(r: &Repo) {
     r.commit("f.txt", "a\nMAIN\nc\n", "main");
 }
 
+/// Outil de fusion externe : un « outil » qui recopie la version de l'autre branche.
+#[cfg(unix)]
+#[test]
+fn outil_de_fusion_externe() {
+    let r = Repo::new();
+    conflicting(&r);
+    ops::merge(r.p(), "feature", &MergeOptions::default()).unwrap();
+    let copy_remote = merge_tool::MergeTool {
+        path: "/bin/sh".into(),
+        args: r#"-c 'cp "$1" "$2"' outil "$REMOTE" "$MERGED""#.into(),
+    };
+    let result = merge_tool::run_merge_tool(r.p(), "f.txt", &copy_remote).unwrap();
+    assert!(result.changed && !result.markers);
+    assert_eq!(r.read("f.txt"), "a\nFEATURE\nc\n");
+
+    // Outil fermé sans rien enregistrer : fichier inchangé.
+    let noop = merge_tool::MergeTool {
+        path: "/bin/sh".into(),
+        args: "-c true".into(),
+    };
+    let result = merge_tool::run_merge_tool(r.p(), "f.txt", &noop).unwrap();
+    assert!(!result.changed);
+    // Fichier qui n'est pas en conflit : refusé.
+    assert!(merge_tool::run_merge_tool(r.p(), "autre.txt", &noop).is_err());
+}
+
 #[test]
 fn fusion_avance_rapide() {
     let r = Repo::new();
@@ -737,6 +763,66 @@ fn clonage_poussee_recuperation_tirage() {
 }
 
 #[test]
+fn tirage_qui_recupere_tous_les_remotes() {
+    let progress = no_progress();
+    let (_origin, origin) = bare_server();
+    let (_miroir, miroir) = bare_server();
+    let m = Repo::new();
+    m.commit("m.txt", "m\n", "sur le miroir");
+    remote::add_remote(m.p(), "origin", &miroir).unwrap();
+    remote::push(m.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", &origin).unwrap();
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    remote::add_remote(a.p(), "miroir", &miroir).unwrap();
+    let has_mirror = || {
+        repo::refs(a.p())
+            .unwrap()
+            .iter()
+            .any(|r| r.shorthand == "miroir/main")
+    };
+    // Par défaut, seul le remote de la branche est récupéré.
+    remote::pull(a.p(), &PullOptions::default(), &NoCredentials, &progress).unwrap();
+    assert!(!has_mirror());
+    let all = PullOptions {
+        fetch_all: true,
+        prune: true,
+        ..Default::default()
+    };
+    let outcome = remote::pull(a.p(), &all, &NoCredentials, &progress).unwrap();
+    assert_eq!(outcome, MergeOutcome::UpToDate);
+    assert!(has_mirror());
+}
+
+#[test]
+fn suppression_d_un_tag_sur_le_serveur() {
+    let (_server, url) = bare_server();
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", &url).unwrap();
+    ops::create_tag(a.p(), "v1", "HEAD", None).unwrap();
+    let progress = no_progress();
+    let options = PushOptions {
+        tags: true,
+        ..PushOptions::default()
+    };
+    remote::push(a.p(), &options, &NoCredentials, &progress).unwrap();
+    let server = git2::Repository::open_bare(&url).unwrap();
+    assert!(server.find_reference("refs/tags/v1").is_ok());
+    assert!(remote::delete_remote_tag(a.p(), "origin", "v1", &NoCredentials, &progress).unwrap());
+    assert!(server.find_reference("refs/tags/v1").is_err());
+    // Absent du serveur (déjà supprimé, jamais poussé) : rien à faire, pas d'erreur.
+    assert!(!remote::delete_remote_tag(a.p(), "origin", "v1", &NoCredentials, &progress).unwrap());
+    // Le tag local n'est pas touché.
+    assert!(repo::refs(a.p())
+        .unwrap()
+        .iter()
+        .any(|r| r.shorthand == "v1"));
+}
+
+#[test]
 fn accueil_resumes_et_activite() {
     let r = Repo::new();
     r.commit("a.txt", "a\n", "un");
@@ -766,6 +852,9 @@ fn ouverture_depuis_un_sous_dossier() {
     let sub = r.path.join("dossier");
     let info = repo::info(sub.to_str().unwrap()).unwrap();
     assert_eq!(info.name, "depot");
+    // Un fichier (glissé sur la fenêtre) ouvre le dépôt qui le contient.
+    let file = sub.join("a.txt");
+    assert_eq!(repo::info(file.to_str().unwrap()).unwrap().name, "depot");
     // Chemins réels des deux côtés : sur macOS, le dossier temporaire /var est un lien vers
     // /private/var, et la racine renvoyée par le moteur est le chemin réel.
     assert_eq!(
@@ -1414,6 +1503,41 @@ fn hook_desactive_dans_gitsune() {
     r.write("a.txt", "c\n");
     index::stage(r.p(), &["a.txt".into()]).unwrap();
     assert!(hooks::commit_with_hooks(r.p(), "refusé", false, true, &runtime).is_err());
+}
+
+/// Un `pre-commit` qui réécrit des fichiers indexés (tri des using, d'un .csproj…) : le
+/// commit reprend l'index tel que le hook l'a laissé, comme `git commit`.
+#[cfg(unix)]
+#[test]
+fn pre_commit_qui_modifie_l_index() {
+    use crate::lfs::GitRuntime;
+    use std::os::unix::fs::PermissionsExt;
+    let r = Repo::new();
+    r.commit("a.txt", "z\n", "premier");
+    std::fs::write(r.path.join("a.txt"), "b\na\n").unwrap();
+    let repo = git2::Repository::open(&r.path).unwrap();
+    let mut index = repo.index().unwrap();
+    index.add_path(Path::new("a.txt")).unwrap();
+    index.write().unwrap();
+    let hook = r.path.join(".git").join("hooks").join("pre-commit");
+    std::fs::write(
+        &hook,
+        "#!/bin/sh\nsort a.txt > a.tmp && mv a.tmp a.txt && git add a.txt\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    hooks::commit_with_hooks(r.p(), "trié", false, true, &GitRuntime::new(None)).unwrap();
+    let head = repo.head().unwrap().peel_to_commit().unwrap();
+    let blob = head
+        .tree()
+        .unwrap()
+        .get_path(Path::new("a.txt"))
+        .unwrap()
+        .to_object(&repo)
+        .unwrap()
+        .peel_to_blob()
+        .unwrap();
+    assert_eq!(std::str::from_utf8(blob.content()).unwrap(), "a\nb\n");
 }
 
 #[cfg(unix)]
@@ -3302,4 +3426,77 @@ fn renommage_d_un_remote_chemin_windows() {
         .remotes
         .iter()
         .any(|r| r.name == "origin" || r.name == "perso"));
+}
+
+#[test]
+fn contexte_ia_diff_indexe() {
+    let r = Repo::new();
+    // Dépôt vide : rien d'indexé, pas d'historique.
+    assert_eq!(
+        assist::staged_patch(r.p(), assist::DEFAULT_BUDGET)
+            .unwrap()
+            .files,
+        0
+    );
+    assert!(assist::recent_subjects(r.p(), 5).unwrap().is_empty());
+
+    r.commit("a.txt", "un\n", "feat: premier");
+    r.commit("a.txt", "un\ndeux\n", "fix: deuxième");
+    r.write("a.txt", "un\ndeux\ntrois\n");
+    r.write("Cargo.lock", "version = 3\n");
+    r.write("b.bin", "\0\u{1}binaire");
+    r.write("non-indexe.txt", "pas dans le commit\n");
+    index::stage(
+        r.p(),
+        &["a.txt".into(), "Cargo.lock".into(), "b.bin".into()],
+    )
+    .unwrap();
+
+    let patch = assist::staged_patch(r.p(), assist::DEFAULT_BUDGET).unwrap();
+    assert_eq!(patch.files, 3);
+    assert!(patch.text.contains("+trois"), "{}", patch.text);
+    // Verrou : statistiques seulement ; binaire signalé ; non indexé absent.
+    assert!(
+        patch.text.contains("--- Cargo.lock : +1 -0"),
+        "{}",
+        patch.text
+    );
+    assert!(!patch.text.contains("version = 3"));
+    assert!(patch.text.contains("--- b.bin : fichier binaire"));
+    assert!(!patch.text.contains("pas dans le commit"));
+    assert!(patch.truncated.is_empty());
+
+    // Budget dépassé : le fichier n'est plus que résumé, et signalé.
+    let small = assist::staged_patch(r.p(), 10).unwrap();
+    assert_eq!(small.truncated, ["a.txt"]);
+    assert!(small.text.contains("--- a.txt : +1 -0"));
+
+    assert_eq!(
+        assist::recent_subjects(r.p(), 5).unwrap(),
+        ["fix: deuxième", "feat: premier"]
+    );
+
+    // Branche : commits propres et diff depuis l'ancêtre commun avec la base.
+    ops::create_branch(r.p(), "feature", "HEAD", true).unwrap();
+    r.commit("b.txt", "nouveau\n", "feat: b");
+    let ctx =
+        assist::branch_context(r.p(), "feature", Some("main"), assist::DEFAULT_BUDGET).unwrap();
+    assert_eq!((ctx.ahead, ctx.behind), (1, 0));
+    assert_eq!(ctx.commits.len(), 1);
+    assert!(ctx.commits[0].contains("feat: b"), "{:?}", ctx.commits);
+    assert!(ctx.patch.text.contains("+nouveau"));
+    // Sans base (ou base identique) : derniers commits, pas de diff.
+    let alone = assist::branch_context(r.p(), "main", Some("main"), 100).unwrap();
+    assert!(alone.base.is_none() && alone.patch.text.is_empty());
+    assert_eq!(alone.commits.len(), 2);
+    ops::checkout(r.p(), "main").unwrap();
+
+    // Diff d'un commit : par rapport à son parent ; premier commit : tout son contenu.
+    let second = assist::commit_patch(r.p(), "HEAD", assist::DEFAULT_BUDGET).unwrap();
+    assert_eq!(second.message, "fix: deuxième");
+    assert!(!second.merge);
+    assert!(second.patch.text.contains("+deux"), "{}", second.patch.text);
+    assert!(!second.patch.text.contains("+un"));
+    let first = assist::commit_patch(r.p(), "HEAD~1", assist::DEFAULT_BUDGET).unwrap();
+    assert!(first.patch.text.contains("+un"));
 }

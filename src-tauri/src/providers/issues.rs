@@ -519,6 +519,23 @@ pub async fn add_to_project(
     }
 }
 
+/// Crée un projet lié au dépôt. Propre à GitHub : les tableaux GitLab et Azure se créent
+/// chez l'hébergeur, avec leurs propres réglages.
+pub async fn create_project(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    title: &str,
+) -> Result<ProjectSummary, Error> {
+    match hosted.provider {
+        ProviderKind::Github => {
+            github_issues::create_project(client, account, token, hosted, title).await
+        }
+        other => Err(unsupported(other)),
+    }
+}
+
 /// Déplacement d'un élément de projet vers une autre option d'un champ à choix unique.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]

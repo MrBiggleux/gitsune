@@ -32,7 +32,7 @@ import { HooksBanner } from './HooksBanner';
 import { SourcesBanner } from './SourcesBanner';
 import { UpstreamGoneBanner } from './UpstreamGoneBanner';
 // Vues lourdes ou rares : chargées à la demande.
-import { ConflictView, IssuesView, PullRequests, RepoStatsView } from '../LazyViews';
+import { AgentsView, ConflictView, IssuesView, PullRequests, RepoStatsView } from '../LazyViews';
 import { useIssues } from '../../store/issues';
 import { useIssueTitles } from '../../store/issueTitles';
 import { Sidebar } from './Sidebar';
@@ -216,9 +216,9 @@ export function RepoView({ path }: { path: string }) {
                 className="btn primary"
                 onClick={async () => {
                   const ok = await attempt(t('repo.view.trustFailed'), () =>
-                    backend.trustRepository(path),
+                    backend.trustRepository(path).then(() => true),
                   );
-                  if (ok !== undefined) await useRepos.getState().load(path);
+                  if (ok) await useRepos.getState().load(path);
                 }}
               >
                 <ShieldCheck size={15} /> {t('repo.view.trust')}
@@ -264,6 +264,8 @@ export function RepoView({ path }: { path: string }) {
       <IssuesView path={path} />
     ) : view.kind === 'stats' ? (
       <RepoStatsView path={path} />
+    ) : view.kind === 'agents' ? (
+      <AgentsView path={path} />
     ) : null;
   const center = lazyView ? (
     <Suspense fallback={null}>{lazyView}</Suspense>
@@ -303,7 +305,9 @@ export function RepoView({ path }: { path: string }) {
               <GitCommitVertical size={17} />
               {!!repo?.info?.changes && (
                 <span className="tool-count neutral">
-                  {repo.info.changes > 99 ? '99+' : repo.info.changes}
+                  <span className="badge-num">
+                    {repo.info.changes > 99 ? '99+' : repo.info.changes}
+                  </span>
                 </span>
               )}
             </button>

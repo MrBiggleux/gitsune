@@ -553,7 +553,13 @@ pub fn pull(
     let repo = open(path)?;
     let (branch, upstream, upstream_remote) = current_upstream(&repo)?;
     let remote = options.remote.clone().unwrap_or(upstream_remote);
-    fetch_remote(&repo, &remote, false, creds, progress)?;
+    if options.fetch_all {
+        for name in repo::strings(&repo.remotes()?) {
+            fetch_remote(&repo, &name, options.prune, creds, progress)?;
+        }
+    } else {
+        fetch_remote(&repo, &remote, false, creds, progress)?;
+    }
     done(progress);
     let Ok(upstream_id) = repo.refname_to_id(&upstream) else {
         bail!(UpstreamGone, upstream.trim_start_matches("refs/remotes/"));
@@ -799,6 +805,24 @@ pub fn delete_remote_branch(
         r.delete()?;
     }
     Ok(())
+}
+
+/// Supprime le tag `tag` sur `remote` ; `false` s'il n'y était pas (jamais poussé) : rien
+/// n'est alors envoyé, le serveur refuserait la suppression d'une référence absente.
+pub fn delete_remote_tag(
+    path: &str,
+    remote: &str,
+    tag: &str,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+) -> Result<bool> {
+    let repo = open(path)?;
+    let refname = format!("refs/tags/{tag}");
+    if remote_ref_id(&repo, remote, &refname, creds, progress)?.is_none() {
+        return Ok(false);
+    }
+    push_refspecs(&repo, remote, &[format!(":{refname}")], creds, progress)?;
+    Ok(true)
 }
 
 /* ── Clonage ──────────────────────────────────────────────────────────────── */

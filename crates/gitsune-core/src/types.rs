@@ -328,6 +328,12 @@ pub struct PullOptions {
     /// Comme `--no-verify` : hooks de fusion ou `pre-rebase` sautés.
     #[serde(default)]
     pub no_verify: bool,
+    /// Récupérer tous les remotes (élagués si `prune`), pas seulement celui de la branche :
+    /// les autres branches du dépôt sont à jour du même coup.
+    #[serde(default)]
+    pub fetch_all: bool,
+    #[serde(default)]
+    pub prune: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

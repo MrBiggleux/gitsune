@@ -38,7 +38,7 @@ export const sr: HelpContent = {
         {
           type: 'steps',
           items: [
-            '**Otvorite** postojeći repozitorijum ({key:open}), **klonirajte** ga ({key:clone}) ili **kreirajte** novi pomoću dugmeta **+** na traci kartica.',
+            '**Otvorite** postojeći repozitorijum ({key:open}), **klonirajte** ga ({key:clone}) ili **kreirajte** novi pomoću dugmeta **+** na traci kartica. Ili **prevucite** jedan ili više foldera na prozor: jedna kartica po repozitorijumu; folder koji to nije može postati repozitorijum.',
             'Pri kloniranju, kartica **Moji repozitorijumi** prikazuje repozitorijume vaših naloga (vidi [Nalozi i hostovi](#accounts)); kopirani URL se preuzima iz privremene memorije.',
             'Radite u repozitorijumu: [graf](#graph) u sredini, grane levo ({key:sidebar}), detalji i [trenutne izmene](#changes) desno ({key:details}, {key:changes}).',
           ],
@@ -61,7 +61,7 @@ export const sr: HelpContent = {
             '**Brzo otvaranje** poznatog repozitorijuma: {key:quickOpen}; sledeća kartica: {key:next}; n-ta kartica: {key:goto}; zatvaranje: {key:close}.',
             '**Desni klik** na karticu: preimenujte je, stavite u **grupu** (ime, boja, skupljanje), dodelite joj **oznaku** (Lično, Posao…).',
             'Promena redosleda: prevlačenjem, ili {key:moveTab}.',
-            'Značke kartice pokazuju commitove za pull ili push, izmenjene fajlove i konflikte, čak i u pozadini. **Desni klik na karticu**: fetch, pull i push njenog repozitorijuma (i kad nije prikazan), otvaranje na GitHub-u, folder ili terminal. Ime grane može da se sakrije da bi traka bila lakša (desni klik na traku kartica, ili Podešavanja › Izgled): ostaje u opisu.',
+            'Značke kartice pokazuju commitove za pull ili push, izmenjene fajlove i konflikte, čak i u pozadini. **Desni klik na karticu**: fetch, pull i push njenog repozitorijuma (i kad nije prikazan), otvaranje na GitHub-u, folder ili terminal, grupa i oznake (podmeniji). Isti meni, bez komandi koje traže otvoren repozitorijum, dobija se desnim klikom na repozitorijum na početnoj strani (nedavni, radni prostori). Ime grane može da se sakrije da bi traka bila lakša (desni klik na traku kartica, ili Podešavanja › Izgled): ostaje u opisu.',
           ],
         },
         {
@@ -108,7 +108,7 @@ export const sr: HelpContent = {
       title: 'Izmene i commitovi',
       summary: 'Stage-ujte fajlove ili blokove, napišite poruku, commit i push.',
       keywords:
-        'stage unstage hunk blok odbaci commit amend poruka rezime konvencija conventional commits pravopis šablon potpis push',
+        'stage unstage hunk blok odbaci commit amend poruka rezime konvencija conventional commits ai claude veštačka inteligencija pravopis šablon potpis push',
       blocks: [
         {
           type: 'p',
@@ -127,6 +127,7 @@ export const sr: HelpContent = {
           items: [
             '**Odbacivanje** izmene (fajla ili bloka) traži potvrdu: ona se gubi.',
             '**Conventional Commits**: ako repozitorijum prati konvenciju (vidi [podešavanja repozitorijuma](#repoSettings)), rezime se proverava, a Tab dovršava predloženi tip.',
+            '**Poruka koju piše AI**: dugme ✦ u rezimeu piše poruku na osnovu indeksiranog diffa i stila poslednjih commit-ova (uključujući konvenciju repozitorijuma); drugi klik je zaustavlja. Dugme lupe, pored Amend, **pregleda** indeksirane izmene pre commit-a. Vidi [AI pomoć](#assist).',
             '**Provera pravopisa**: podvučene reči, desni klik za predloge ili dodavanje u rečnik. Jezici u Podešavanja › Pravopis (ili po repozitorijumu).',
             '**Potpisivanje** commitova (OpenPGP, SSH, X.509): uključuje se u podešavanjima repozitorijuma, odeljak Potpisivanje.',
             '**Stash**: sklonite izmene (dugme Stash na traci alata) i vratite ih kasnije (Pop, ili dvoklik na bočnoj traci).',
@@ -152,9 +153,9 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Kreiranje** grane: dugme **Grana** na traci alata, ili „Nova grana ovde…” na commitu.',
-            '**Praćena grana** (upstream): menja se preko „Praćena grana…”; njeni commitovi za pull ili push prikazani su pored imena.',
+            '**Praćena grana** (upstream): menja se preko „Praćena grana…”; njeni commitovi za pull ili push prikazani su pored imena. Pri brisanju lokalne grane, polje za potvrdu (neoznačeno) briše i njenu praćenu granu na serveru.',
             '**Merge** (i `--no-ff`) i **rebase** iz menija grane; konflikt otvara [pomoćnika za razrešavanje](#conflicts).',
-            '**Tagovi**: „Novi tag ovde…” na commitu, pa „Push tagova”.',
+            '**Tagovi**: „Novi tag ovde…” na commitu, pa „Push tagova”. Pri brisanju taga, polje za potvrdu (neoznačeno) ga briše i na serveru.',
           ],
         },
         { type: 'h', text: 'Posle spajanja pull requesta' },
@@ -176,7 +177,7 @@ export const sr: HelpContent = {
       title: 'Razrešavanje konflikata',
       summary: 'Završite merge, rebase ili cherry-pick koji su prekinuli konflikti.',
       keywords:
-        'konflikt merge rebase cherry-pick revert continue skip abort naša njihova obe osnova diff3 razrešavanje',
+        'konflikt merge rebase cherry-pick revert continue skip abort naša njihova obe osnova diff3 razrešavanje winmerge beyond compare araxis kdiff3 meld',
       blocks: [
         {
           type: 'p',
@@ -187,6 +188,8 @@ export const sr: HelpContent = {
           items: [
             '**Razreši** otvara pomoćnika, fajl po fajl i konflikt po konflikt.',
             'Za svaki konflikt izaberite **našu** (trenutna grana), **njihovu** (spajana grana), **obe** (bilo kojim redom) ili **osnovu**; rezultat ostaje ručno izmenljiv.',
+            '**Spoljni alat**: sa alatom za spajanje izabranim u Podešavanja › Git (WinMerge, Beyond Compare, Araxis Merge, KDiff3, Meld, P4Merge, Sublime Merge, VS Code… ili drugi sa svojim argumentima), „Otvori u…“ tamo razrešava fajl; kad se zatvori, Gitsune čita rezultat i nudi da ga označi kao razrešen.',
+            '**Predloži uz AI**: po jedan predlog za svaki konflikt, sa objašnjenjem, dodaje se izborima (dugme **AI**); „Zadrži predloge AI-ja“ ih uzima sve, za pregled u rezultatu ([AI pomoć](#assist)).',
             'Razrešen fajl je staged. Kada je sve razrešeno, **Continue** završava operaciju (merge commit, sledeći korak rebase-a…).',
           ],
         },
@@ -208,7 +211,7 @@ export const sr: HelpContent = {
             '**Fetch** preuzima novosti sa svih remote-ova (uz uklanjanje obrisanih grana); **Pull** ih unosi u trenutnu granu; **Push** šalje vaše commitove.',
             '**Strategija pull-a**: merge, rebase ili samo unapred. Globalno u Podešavanja › Git, ili po repozitorijumu (meni dugmeta Pull, ili [podešavanja repozitorijuma](#repoSettings)).',
             '**Force push**: prvo proverava da se udaljena grana nije pomerila od vašeg poslednjeg fetch-a, da ne biste prepisali tuđi rad.',
-            '**Automatski fetch**: na svakih N minuta, i za kartice u pozadini (njihove značke ostaju ažurne) i kad je prozor umanjen. Podešavanja › Git, ili po repozitorijumu. **Fetch svih kartica**: desni klik na traku kartica ili paleta komandi ({key:palette}); „Fetch kartica iz grupe” u meniju grupe.',
+            '**Automatski fetch**: na svakih N minuta, i za kartice u pozadini (njihove značke ostaju ažurne) i kad je prozor umanjen. Podešavanja › Git, ili po repozitorijumu. **Fetch svih kartica**: desni klik na traku kartica ili paleta komandi ({key:palette}); „Fetch kartica iz grupe” u meniju grupe. **Fetch uz pull i push** (Podešavanja › Git): pull preuzima sve remote-ove, a posle push-a sledi fetch; u bočnoj traci commitovi za povlačenje (plavo) i za slanje (zeleno) svake grane ostaju ažurni.',
             '**Remote-ovi**: dodajte ih sa bočne trake; njihov nalog se bira u podešavanjima repozitorijuma, odeljak „Remote-ovi i nalozi”. **Otvori na GitHub-u** (Azure DevOps, GitLab…): dugme desno na traci sa alatkama (desni klik za ostale remote-ove), meni kartice ili paleta komandi.',
           ],
         },
@@ -233,7 +236,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Više naloga** po hostu: nalog repozitorijuma se bira u njegovim podešavanjima; inače se koristi prvi nalog tog hosta.',
-            '**SSH ključevi** (Podešavanja › SSH ključevi): SSH agent, ključ po nalogu, pravljenje ed25519 ključa (lozinka u privesku ključeva) ili dodavanje postojećeg ključa (`.pub`, ostaje na svom mestu), kopiranje javnog ključa u privremenu memoriju, slanje na GitHub (dozvola tokena „write:public_key”; ako ne uspe, Gitsune nudi da otvori stranicu GitHub-a sa kopiranim ključem). Organizacija sa SSO (SAML): odobrite ključ i token za organizaciju („Configure SSO”).',
+            '**SSH ključevi** (Podešavanja › SSH ključevi): SSH agent, ključ po nalogu, pravljenje ed25519 ključa (lozinka u privesku ključeva) ili dodavanje postojećeg ključa (`.pub`, ostaje na svom mestu), kopiranje javnog ključa u privremenu memoriju, slanje na GitHub (dozvola tokena „write:public_key”; ako ne uspe, Gitsune nudi da otvori stranicu GitHub-a sa kopiranim ključem). Organizacija sa SSO (SAML): odobrite ključ i token za organizaciju („Configure SSO”). Ikona korpe **briše** ključ sa diska (privatni ključ i `.pub`, posle potvrde), sa lozinkom i vezom sa nalozima.',
             '**Git identitet** (ime i adresa commitova): globalno u Podešavanja › Git, ili po repozitorijumu.',
             'Nedostajući **opseg** tokena (issues, projekti…) prijavljuje se po imenu, da ga dodate kod hosta; za klasični GitHub token, „Proveri” navodi i one koji nedostaju.',
           ],
@@ -252,7 +255,7 @@ export const sr: HelpContent = {
             '**Pull requestovi** (GitHub, Azure DevOps, GitLab): dugme na traci alata ili bočna traka. Stanje pregleda, detaljne provere (CI), checkout grane, zatvoreni PR-ovi.',
             '**Stekovi**: PR-ovi koji se oslanjaju jedan na drugi su grupisani.',
             '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket): iz palete ({key:palette}, „Issues”): filteri, detalji i komentari, kreiranje, zatvaranje, oznake, zaduženi, grana za issue.',
-            '**Table**: GitHub Projects, GitLab table i Azure Boards, sa prevlačenjem kartica.',
+            '**Table**: GitHub Projects, GitLab table i Azure Boards, sa prevlačenjem kartica. Na GitHubu, **Novi projekat** (dugme +) pravi jedan, povezan sa repozitorijumom, sa kolonama Todo, In Progress i Done (opseg `project`).',
           ],
         },
         {
@@ -333,7 +336,7 @@ export const sr: HelpContent = {
       title: 'Hookovi i deljeni izvori',
       summary: 'Skripte koje Git pokreće, deljene između repozitorijuma ili od tima.',
       keywords:
-        'hookovi hooks pre-commit commit-msg pre-push husky githooks core.hooksPath globalni deljeni izvori skills tim ažuriranje editor novi hook',
+        'hookovi hooks pre-commit commit-msg pre-push husky githooks core.hooksPath globalni deljeni izvori skills tim ažuriranje editor novi hook ai claude šabloni biblioteka using csproj tiket',
       blocks: [
         {
           type: 'p',
@@ -345,6 +348,8 @@ export const sr: HelpContent = {
             '**Povežite** folder sa hookovima (`core.hooksPath`): prate ažuriranja repozitorijuma. **Kopirajte** u `.git/hooks`: zamrznuta kopija.',
             'Svaki hook se uključuje ili isključuje pojedinačno.',
             '**Globalni hookovi** (Podešavanja › Hookovi): za sve repozitorijume. Kad je folder izabran ili napravljen, **Novi hook** dodaje jedan (unapred popunjen, izvršni), a olovka otvara editor: bojenje sintakse, predlozi ({key:editorComplete}) za argumente hooka (`$1`…), promenljive, `git` komande i šablone (`if`, `while read`…), čuvanje ({key:editorSave}).',
+            '**Šabloni** (editor globalnog hooka): biblioteka čestih hookova, spremnih za upotrebu. .NET: sortiranje `using` direktiva u `.cs` fajlovima i stavki u `.csproj` / `.props` fajlovima (manje konflikata, lakše razrešavanje), provera `dotnet format`. Poruke: obavezna referenca tiketa na početku (`ABC-123`, `AB#123`, `#123`), tiket preuzet iz imena grane, Conventional Commits. Kvalitet: razmaci i markeri konflikta, preveliki fajlovi, tajne. Slanje: zaštićene grane, testovi pre slanja; i izmenjene zavisnosti posle merge-a. Na novom hooku šablon određuje hook i njegovu skriptu; na postojećem se dodaje skripti, u posebnom odeljku. Sortiranje ide preko indeksa: sortira se samo ono što je indeksirano. Neki se podešavaju preko `git config` (obrazac tiketa, najveća veličina, zaštićene grane, komanda testova), navedeno ispod šablona.',
+            '**Napiši uz AI** (editor globalnog hooka): opišite šta hook treba da radi ili željenu izmenu; AI piše skriptu vodeći računa o argumentima hooka, i ona stiže u editor. Ništa se ne čuva: pregledajte je, po potrebi vratite prethodnu skriptu, pa sačuvajte ([AI pomoć](#assist)).',
             '**Deljeni izvori** (Podešavanja › Deljeni izvori): Git repozitorijum ili folder, čak i na mrežnom deljenju, koji timu daje hookove i skills. Gitsune čuva ažurnu kopiju; ažuriranja koja donose izvršni kod predlažu se pre primene.',
           ],
         },
@@ -370,8 +375,61 @@ export const sr: HelpContent = {
             'Menjajte ih bez napuštanja Gitsune-a, ili ih kreirajte iz šablona.',
             'Padajuće liste na vrhu prikazuju samo fajlove jednog asistenta (podrazumevano **Prikaži sve**) ili jednog tipa (uputstva, veštine, promptovi…); prevucite razdelnik između liste i editora da promenite njihovu veličinu.',
             '**Jedinstveni izvor**: `CLAUDE.md` može da uveze `AGENTS.md`, pa se uputstva pišu jednom.',
+            '**Pravopis i AI**: Markdown fajlove proverava pravopis; „Napiši uz AI“ piše ili menja skill, uputstva, prompt ili agenta ([AI pomoć](#assist)).',
             'Iz [deljenog izvora](#hooks): skills, hookovi i uputstva postavljeni lokalno (izuzeti iz Git-a) ili deljeno (commitovani). Uputstva čine **upravljani blok**, koji se ažurira bez diranja ostatka fajla.',
           ],
+        },
+      ],
+    },
+    assist: {
+      title: 'AI pomoć',
+      summary:
+        'Poruke commit-a, pregled, objašnjenja, konflikti i hookovi uz Claude, ChatGPT, Gemini, Copilot ili lokalni model.',
+      keywords:
+        'ai mcp server agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot lokalni local lm studio ollama jan llama.cpp oflajn api ključ model poruka commit pregled objasni konflikt hook skill pravopis prekidač',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Gitsune može da se osloni na model po vašem izboru za pisanje i pregled. Ništa se ne šalje dok dobavljač nije podešen, niti bez vašeg zahteva, i samo ono što je potrebno za zahtev. Ništa se nikada ne commit-uje niti čuva umesto vas: uvek pregledajte predlog. Ove funkcije su podrazumevano isključene: prekidač **AI funkcije** (Podešavanja › AI) ih prikazuje; kad je isključen, sakriva sve što je u vezi sa AI-jem.',
+        },
+        { type: 'h', text: 'Dobavljači (Podešavanja › AI)' },
+        {
+          type: 'list',
+          items: [
+            '**Claude** (Anthropic), **ChatGPT** (OpenAI) i **Gemini** (Google): uz API ključ, koji dobavljač naplaćuje po upotrebi, a čuva se u sistemskom privesku ključeva. Po tri modela, od najbržeg do najsposobnijeg, sa cenom.',
+            '**GitHub Copilot**: preko GitHub Copilot CLI-ja, koji treba instalirati, pa **Prijavi se** (pregledač) ili `copilot login` u terminalu; sesija GitHub CLI-ja (`gh`) takođe radi. Zahtevi se računaju u Copilot pretplatu, ličnu ili poslovnu. Model nema nijedan alat: ništa ne čita i ne menja na računaru.',
+            '**Lokalni model**: model koji radi na vašem računaru (ili mreži) uz **LM Studio**, **Ollama**, **Jan**, **llama.cpp** ili bilo koji server kompatibilan sa OpenAI API-jem. Ništa ne napušta računar i ključ nije potreban: izaberite server (adresa se popunjava), pokrenite ga, pa izaberite jedan od modela koje nudi (**Testiraj** ponovo učitava listu). Sporiji je i manje precizan od modela na mreži: Gitsune mu šalje kraći diff; podesite u serveru kontekst od najmanje 8.000 tokena.',
+          ],
+        },
+        { type: 'h', text: 'MCP server (asistenti za kod)' },
+        {
+          type: 'p',
+          text: 'Podešavanja › AI › **Gitsune MCP server** (podrazumevano isključen): Claude Code, GitHub Copilot, VS Code ili Cursor tada mogu da pregledaju repozitorijume poznate Gitsune-u — nedavne i radne prostore, pod imenima i oznakama koje ste im dali — uz njihovo stanje, grane i poslednje commitove. Samo za čitanje, i samo te repozitorijume. Komanda ili fajl za kopiranje za svakog asistenta prikazani su ispod prekidača; isključivanje AI funkcija gasi i server.',
+        },
+        { type: 'h', text: 'Cloud agenti (dugme Agenti na traci alatki)' },
+        {
+          type: 'list',
+          items: [
+            '**GitHub Copilot**: zadaci povereni cloud agentu za ovaj repozitorijum (stanje, grana, pull request, sesije sa promptom, modelom i potrošnjom), osvežavaju se na 30 s dok zadatak traje. **Novi zadatak** mu poverava posao: prompt, osnovna grana, model, prilagođeni agent (`.github/agents`), pull request na kraju. GitHub API u pregledu: možda je potreban token sa preciznim dozvolama i dozvolom „Agent tasks”.',
+            '**Claude Code**: cloud sesije pronađene u nedavnim commitovima (red `Claude-Session:`), sa granom, PR-om i linkom ka claude.ai — nijedan API ih ne navodi, stanje pratite na claude.ai. **Novi zadatak** › Claude Code otvara terminal na repozitorijumu i pokreće `claude --cloud`: sesija polazi od trenutne grane kakva je na GitHub-u (prvo je pogurajte).',
+          ],
+        },
+        { type: 'h', text: 'Šta AI može' },
+        {
+          type: 'list',
+          items: [
+            '**Poruka commit-a**: dugme ✦ u rezimeu, na osnovu indeksiranog diffa i stila poslednjih commit-ova ([Izmene i commit-ovi](#changes)).',
+            '**Pregled pre commit-a**: dugme lupe u zoni commit-a; napomene (greške, tajne, ostaci otklanjanja grešaka…) prikazuju se u prozoru, bez ikakvih izmena.',
+            '**Objasni commit**: dugme ✦ u detaljima commit-a, ili desni klik u grafu; objašnjenje ostaje tokom sesije.',
+            '**Objasni granu**: desni klik na granu; AI opisuje njenu svrhu, izmene i stanje u odnosu na glavnu granu, na osnovu commit-ova i diffa od zajedničkog pretka.',
+            '**Konflikti**: „Predloži uz AI“ u [pomoćniku za konflikte](#conflicts) dodaje izbor **AI** svakom konfliktu, sa objašnjenjem.',
+            '**Hookovi**: „Napiši uz AI“ u editoru [globalnog hooka](#hooks).',
+            '**Skillovi**: Podešavanja › Skillovi za vaše lične skillove (`~/.claude/skills`, `~/.copilot/skills`, važe u svim repozitorijumima), podešavanja repozitorijuma › [AI asistenti](#ai) za skillove repozitorijuma. Pravopis, Markdown pregled i „Napiši uz AI“.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Predugačak diff šalje se samo delimično: sažeti fajlovi (lock fajlovi, minifikovani fajlovi, preko granice) se prijavljuju.',
         },
       ],
     },
@@ -425,7 +483,7 @@ export const sr: HelpContent = {
       title: 'Podešavanja aplikacije',
       summary: 'Teme, jezik, gustina, pravopis, obaveštenja.',
       keywords:
-        'podešavanja tema tamna svetla akcenat gustina font jezik pravopis obaveštenja dnevnik gravatar avatari animacije zajednička pravila radni prostor',
+        'podešavanja tema tamna svetla visoki kontrast pristupačnost akcenat gustina font jezik pravopis ai claude api ključ obaveštenja dnevnik gravatar avatari animacije zajednička pravila radni prostor',
       blocks: [
         {
           type: 'p',
@@ -434,9 +492,11 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), boja akcenta (boja ikone u Gitsune temama, boja teme u ostalima), gustina, font koda, ikone fajlova, animacije.',
-            '**Oznake**: pravite, preimenujte i bojite oznake koje razvrstavaju vaše repozitorijume (početna, brzo otvaranje, kartice).',
+            '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), dve teme **visokog kontrasta** za pristupačnost (veoma čitljiv tekst, izražene ivice i fokus tastature), koje se uključuju same kada sistem traži visoki kontrast (podešavanje **Sistemski visoki kontrast**); uz Windows temu kontrasta, Gitsune preuzima njene boje (pozadina, tekst, izbor), a zadržava boje razlika, sintakse i grana, boja akcenta (boja ikone u Gitsune temama, boja teme u ostalima, fiksna u visokom kontrastu), gustina, font koda, ikone fajlova, animacije.',
+            '**Oznake**: pravite, preimenujte i bojite oznake koje razvrstavaju vaše repozitorijume (početna, brzo otvaranje, kartice). Oznake, imena kartica i nedavni repozitorijumi čuvaju se u konfiguracionom fajlu i u svakom repozitorijumu (`.git/gitsune`): prate premešten folder i ostaju posle ponovne instalacije.',
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
+            '**AI**: prekidač **AI funkcije** (sakrij sve), dobavljač (Claude, ChatGPT, Gemini, GitHub Copilot ili lokalni model), model i API ključ (ili adresa lokalnog servera), čuva se u sistemskom privesku ključeva ([AI pomoć](#assist)).',
+            '**Skillovi**: vaši lični skillovi, koje Claude Code i GitHub Copilot čitaju u svim repozitorijumima; oni iz deljenog izvora su samo za čitanje.',
             '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori.',
             '**Zajednička pravila**: zaštićene i skrivene grane, konvencija poruka… za sve repozitorijume ili za one iz jednog radnog prostora ([Podešavanja repozitorijuma](#repoSettings)).',
             '**Linkovi i tiketi**: klikabilne reference ka Jira, Linear… ([Pull requestovi i issues](#pullRequests)).',

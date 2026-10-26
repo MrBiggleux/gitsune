@@ -248,10 +248,12 @@ export function TagDialog({ dialog, open, onClose }: DialogProps<'tag'>) {
       onSubmit={async () => {
         onClose();
         const ok = await attempt(t('dialogs.tag.failed'), () =>
-          backend.createTag(dialog.path, name, dialog.target, message.trim() || null),
+          backend
+            .createTag(dialog.path, name, dialog.target, message.trim() || null)
+            .then(() => true),
         );
         await useRepos.getState().refresh(dialog.path);
-        if (ok !== undefined && push) await git.pushTags(dialog.path);
+        if (ok && push) await git.pushTags(dialog.path);
       }}
     >
       <p className="dialog-lead">
@@ -475,6 +477,7 @@ export function ConfirmDialog({
   onClose: () => void;
 }) {
   const [option, setOption] = useState(false);
+  const [secondOption, setSecondOption] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
     <FormModal
@@ -493,7 +496,7 @@ export function ConfirmDialog({
       onSubmit={async () => {
         setBusy(true);
         onClose();
-        await dialog.onConfirm(option);
+        await dialog.onConfirm(option, secondOption);
       }}
     >
       <p className="confirm-message">{dialog.message}</p>
@@ -501,6 +504,16 @@ export function ConfirmDialog({
         <label className="check">
           <input type="checkbox" checked={option} onChange={(e) => setOption(e.target.checked)} />
           {dialog.option}
+        </label>
+      )}
+      {dialog.secondOption && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={secondOption}
+            onChange={(e) => setSecondOption(e.target.checked)}
+          />
+          {dialog.secondOption}
         </label>
       )}
     </FormModal>

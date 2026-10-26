@@ -101,6 +101,8 @@ interface IssuesState {
   openProject: (path: string, projectId: string) => Promise<void>;
   moveItem: (path: string, itemId: string, optionId: string | null) => Promise<void>;
   addToProject: (path: string, projectId: string, issue: Issue) => Promise<void>;
+  /** Crée un projet lié au dépôt et l'ouvre ; `false` en cas d'échec (déjà signalé). */
+  createProject: (path: string, title: string) => Promise<boolean>;
   forget: (path: string) => void;
 }
 
@@ -414,6 +416,28 @@ export const useIssues = create<IssuesState>()((set, get) => {
         if (data(path).projectId === projectId) void get().openProject(path, projectId);
       } catch (error) {
         notify.error(t('issues.errors.addToProject'), error);
+      }
+    },
+
+    async createProject(path, title) {
+      try {
+        const project = await backend.createProject(path, title, repoAccount(path));
+        patch(path, (d) =>
+          d.projects
+            ? {
+                projects: {
+                  ...d.projects,
+                  items: [project, ...d.projects.items.filter((p) => p.id !== project.id)],
+                },
+              }
+            : {},
+        );
+        notify.success(t('issues.board.created', { name: project.title }));
+        void get().openProject(path, project.id);
+        return true;
+      } catch (error) {
+        notify.error(t('issues.errors.createProject'), error);
+        return false;
       }
     },
 

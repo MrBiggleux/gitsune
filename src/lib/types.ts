@@ -254,6 +254,9 @@ export interface PullOptions {
   accountId?: string;
   /** Comme `--no-verify` : hooks de fusion ou `pre-rebase` sautés. */
   noVerify?: boolean;
+  /** Récupérer tous les remotes (élagués si `prune`), pas seulement celui de la branche. */
+  fetchAll?: boolean;
+  prune?: boolean;
 }
 
 export interface PushOptions {
@@ -311,12 +314,296 @@ export interface SubmoduleInfo {
 /** Niveau d'une entrée du journal de l'application (fichiers, côté moteur). */
 export type LogLevel = 'error' | 'warn' | 'info';
 
+/**
+ * Fichiers ou dossiers glissés sur la fenêtre : entrée (nombre d'éléments, leurs chemins
+ * ne sont connus qu'au dépôt), sortie sans dépôt, dépôt (chemins absolus).
+ */
+export type FileDropEvent =
+  { kind: 'enter'; count: number } | { kind: 'leave' } | { kind: 'drop'; paths: string[] };
+
 export interface ProgressEvent {
   opId: string;
   phase: 'counting' | 'receiving' | 'resolving' | 'checkout' | 'pushing' | 'done';
   current: number;
   total: number;
   bytes: number;
+}
+
+/**
+ * Fournisseur d'IA : Claude, OpenAI, Gemini (clé d'API), GitHub Copilot (sa CLI) ou modèle
+ * local (serveur compatible OpenAI : LM Studio, Ollama…).
+ */
+export type AiService = 'anthropic' | 'openai' | 'gemini' | 'copilot' | 'local';
+
+/** Fournisseurs à clé d'API, rangée dans le trousseau. */
+export type AiKeyedService = Exclude<AiService, 'copilot' | 'local'>;
+
+/** Aides IA : clés enregistrées (les clés elles-mêmes ne quittent jamais le moteur). */
+export interface AiStatus {
+  anthropicKey: boolean;
+  openaiKey: boolean;
+  geminiKey: boolean;
+}
+
+/** GitHub Copilot CLI : installée (trouvée) ou non, et sa version. */
+export interface CopilotStatus {
+  installed: boolean;
+  version: string | null;
+}
+
+/** Morceau de texte reçu pour une demande IA en cours (flux). */
+export interface AiChunk {
+  opId: string;
+  text: string;
+}
+
+/** Message de commit à rédiger : dépôt, modèle, langue à défaut d'historique, convention. */
+export interface AiCommitMessageRequest {
+  provider: AiService;
+  path: string;
+  model: string;
+  /** Adresse du serveur, pour un modèle local. */
+  endpoint?: string;
+  /** Langue de l'interface, en toutes lettres et en anglais (« French »). */
+  language: string;
+  convention: { types: string[]; scopes: string[] } | null;
+  maxSummary: number;
+}
+
+/** Texte reçu, et s'il a été interrompu par l'utilisateur. */
+export interface AiText {
+  text: string;
+  cancelled: boolean;
+}
+
+/** Réponse portant sur un diff ; `truncated` : fichiers seulement résumés (diff trop long). */
+export interface AiAnswer extends AiText {
+  truncated: string[];
+}
+
+/** Aide portant sur un dépôt : explication d'un commit (`commit`), revue du diff indexé. */
+export interface AiRepoRequest {
+  provider: AiService;
+  path: string;
+  model: string;
+  /** Adresse du serveur, pour un modèle local. */
+  endpoint?: string;
+  /** Langue de la réponse (« French »). */
+  language: string;
+  commit?: string;
+  /** Branche à expliquer, et sa base de comparaison (branche principale…). */
+  branch?: string;
+  base?: string;
+}
+
+/** Un conflit d'un fichier, avec quelques lignes de contexte de chaque côté. */
+export interface AiConflictPart {
+  /** Rang du conflit dans le fichier (0, 1…). */
+  index: number;
+  before: string;
+  ours: string;
+  theirs: string;
+  base: string | null;
+  after: string;
+}
+
+/** Résolution des conflits d'un fichier à proposer. */
+export interface AiConflictsRequest {
+  provider: AiService;
+  model: string;
+  /** Adresse du serveur, pour un modèle local (`http://localhost:1234/v1`). */
+  endpoint?: string;
+  language: string;
+  file: string;
+  oursLabel: string;
+  theirsLabel: string;
+  conflicts: AiConflictPart[];
+}
+
+/** Propositions reçues ; `omitted` : conflits non envoyés faute de place. */
+export interface AiConflicts extends AiText {
+  omitted: number;
+}
+
+/** Script de hook à écrire ou modifier : ce qu'il doit faire, d'après le script actuel. */
+export interface AiHookScriptRequest {
+  provider: AiService;
+  model: string;
+  /** Adresse du serveur, pour un modèle local (`http://localhost:1234/v1`). */
+  endpoint?: string;
+  /** Langue des commentaires et des messages du script (« French »). */
+  language: string;
+  hook: string;
+  /** Paramètres du hook, tels que l'aide les décrit. */
+  params: string;
+  script: string;
+  instruction: string;
+}
+
+/** Fichier lu par les assistants (skill, instructions…) à écrire ou modifier par l'IA. */
+export interface AiAssistantFileRequest {
+  provider: AiService;
+  model: string;
+  /** Adresse du serveur, pour un modèle local (`http://localhost:1234/v1`). */
+  endpoint?: string;
+  language: string;
+  kind: 'skill' | 'instructions' | 'prompt' | 'agent';
+  /** Chemin ou nom du fichier, pour le contexte. */
+  path: string;
+  /** Assistants qui le lisent (« Claude Code »…). */
+  tools: string[];
+  content: string;
+  instruction: string;
+}
+
+/** Skill personnelle (`~/.claude/skills/<nom>`, `~/.copilot/skills/<nom>`). */
+/**
+ * Registre des dépôts (`<config>/repositories.json`, moteur `registry.rs`) : récents, nom
+ * donné à l'onglet, étiquettes et espaces de travail, lisible par d'autres programmes.
+ */
+export interface Registry {
+  version: number;
+  /** Dernière modification (ms) : la copie la plus récente l'emporte au lancement. */
+  updatedAt: number;
+  repos: RegistryRepo[];
+  labels: { id: string; name: string; color: string }[];
+  workspaces: string[];
+}
+
+export interface RegistryRepo {
+  /** Identifiant stable (attribué par le moteur ; l'interface n'en a pas besoin). */
+  id?: string;
+  path: string;
+  /** Nom donné à l'onglet. */
+  name?: string;
+  /** Identifiants d'étiquettes. */
+  labels?: string[];
+  recent?: { lastOpened: number; opens: number; pinned: boolean };
+}
+
+/* ── Agents cloud ──────────────────────────────────────────────────────────── */
+
+/** État d'une tâche ou session de l'agent cloud de Copilot. */
+export type AgentState =
+  | 'queued'
+  | 'in_progress'
+  | 'completed'
+  | 'failed'
+  | 'idle'
+  | 'waiting_for_user'
+  | 'timed_out'
+  | 'cancelled';
+
+/** Tâche confiée à l'agent cloud de Copilot (API « agent tasks » de GitHub). */
+export interface AgentTask {
+  id: string;
+  name: string;
+  state: AgentState | string;
+  htmlUrl: string | null;
+  createdAt: UnixTime;
+  updatedAt: UnixTime;
+  sessionCount: number;
+  /** Branche produite et sa base. */
+  branch: string | null;
+  base: string | null;
+  hasPull: boolean;
+}
+
+export interface AgentSession {
+  id: string;
+  name: string | null;
+  state: AgentState | string;
+  prompt: string | null;
+  model: string | null;
+  headRef: string | null;
+  baseRef: string | null;
+  createdAt: UnixTime;
+  completedAt: UnixTime | null;
+  error: string | null;
+  /** Consommation : quantité et unité (`premium_requests`, `ai_credits`). */
+  usage: [number, string] | null;
+}
+
+export interface AgentTaskDetail extends AgentTask {
+  sessions: AgentSession[];
+}
+
+/** Tâches du dépôt ; `supported` faux sans remote GitHub ni compte. */
+export interface AgentTaskList {
+  supported: boolean;
+  hosted: HostedRepo | null;
+  accountId: string | null;
+  items: AgentTask[];
+  error: AppError | null;
+}
+
+export interface NewAgentTask {
+  prompt: string;
+  baseRef?: string | null;
+  model?: string | null;
+  customAgent?: string | null;
+  createPullRequest: boolean;
+}
+
+/** Session Claude Code retrouvée dans les commits (pied `Claude-Session:`). */
+export interface AgentSessionTrace {
+  url: string;
+  title: string;
+  commit: string;
+  time: UnixTime;
+  author: string;
+  commits: number;
+  branches: string[];
+}
+
+/** Serveur MCP de Gitsune : activé ou non, commande qui le lance, outils proposés. */
+export interface McpInfo {
+  enabled: boolean;
+  command: string;
+  args: string[];
+  tools: string[];
+}
+
+/** Dépôt reconnu à son identifiant : déplacé (`from`) ou à rétablir (registre perdu). */
+export interface RegistryRelink {
+  path: string;
+  from: string | null;
+  name: string | null;
+  labels: { name: string; color: string }[];
+}
+
+export interface PersonalSkill {
+  name: string;
+  target: SkillTarget;
+  /** Chemin de `SKILL.md`. */
+  path: string;
+  description: string | null;
+  /** Source partagée qui l'a déployée : lecture seule ici. */
+  source: string | null;
+  extraFiles: number;
+}
+
+/** Outil de fusion externe connu (WinMerge…) : arguments par défaut, chemin trouvé. */
+export interface MergeToolInfo {
+  id: string;
+  name: string;
+  args: string;
+  path: string | null;
+}
+
+/** Outil de fusion choisi : programme, et arguments (`$BASE`, `$LOCAL`, `$REMOTE`, `$MERGED`). */
+export interface MergeToolConfig {
+  path: string;
+  args: string;
+}
+
+/** Fichier après le passage de l'outil de fusion. */
+export interface MergeToolResult {
+  changed: boolean;
+  /** Il reste des marqueurs de conflit. */
+  markers: boolean;
+  /** Texte du fichier (`null` : binaire). */
+  content: string | null;
 }
 
 /** Fichier en conflit : les trois versions et le contenu actuel (avec marqueurs). */

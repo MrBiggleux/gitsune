@@ -7,6 +7,8 @@ export interface ThemeInfo {
   kind: ThemeKind;
   /** Nom propre (Darcula, Nord…) ; sinon traduit (`common.themes.<id>`, voir themeName.ts). */
   name?: string;
+  /** Contraste élevé (accessibilité) : accent imposé par le thème. */
+  highContrast?: boolean;
 }
 
 export const THEMES: ThemeInfo[] = [
@@ -16,11 +18,22 @@ export const THEMES: ThemeInfo[] = [
   { id: 'nord', kind: 'dark', name: 'Nord' },
   { id: 'solarized-dark', kind: 'dark' },
   { id: 'github-dark', kind: 'dark' },
+  { id: 'high-contrast-dark', kind: 'dark', highContrast: true },
   { id: 'gitsune-light', kind: 'light' },
   { id: 'intellij-light', kind: 'light' },
   { id: 'github-light', kind: 'light' },
   { id: 'solarized-light', kind: 'light' },
+  { id: 'high-contrast-light', kind: 'light', highContrast: true },
 ];
+
+/** Thème à contraste élevé de chaque famille (pris quand le système en demande un). */
+export const HIGH_CONTRAST_THEMES: Record<ThemeKind, string> = {
+  dark: 'high-contrast-dark',
+  light: 'high-contrast-light',
+};
+
+/** Thème à contraste élevé ? */
+export const isHighContrast = (id: string) => !!THEMES.find((t) => t.id === id)?.highContrast;
 
 export const DEFAULT_THEMES: Record<ThemeKind, string> = {
   dark: 'gitsune-dark',

@@ -3,6 +3,7 @@ import {
   ArrowUpFromLine,
   Archive,
   ArchiveRestore,
+  Bot,
   ChartColumnBig,
   ChevronDown,
   CircleDot,
@@ -21,6 +22,7 @@ import type { ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
+import { useAiEnabled } from '../../store/assist';
 import { useRepoIssues } from '../../store/issues';
 import { useRepo, useRepos } from '../../store/repos';
 import { useRepoSettings } from '../../store/repoSettings';
@@ -66,6 +68,7 @@ export function Toolbar({
   const openIssues = useRepoIssues(path).open;
   // Nom choisi pour l'onglet (renommage), sinon celui du dépôt.
   const alias = useTabs((s) => s.aliases[path]);
+  const aiEnabled = useAiEnabled();
   const info = repo?.info;
   if (!info) return null;
   const head = info.head;
@@ -74,6 +77,8 @@ export function Toolbar({
   const issuesSupported = info.remotes.some((r) => supportsIssues(r.hosted?.provider));
   const stashCount = repo.stashes.length;
   const view = repo.view.kind;
+  // Agents cloud (Copilot, Claude Code) : avec les fonctions IA et un remote GitHub.
+  const agentsSupported = aiEnabled && info.remotes.some((r) => r.hosted?.provider === 'github');
   // Page du dépôt chez son hébergeur : origin d'abord ; les autres au clic droit.
   const hosted = hostedRemotes(info);
 
@@ -302,6 +307,19 @@ export function Toolbar({
             }
           />
         )}
+        {agentsSupported && (
+          <ToolButton
+            icon={<Bot size={17} />}
+            label={t('agents.title')}
+            title={t('agents.toolbarTitle')}
+            active={view === 'agents'}
+            onClick={() =>
+              useRepos
+                .getState()
+                .setView(path, view === 'agents' ? { kind: 'graph' } : { kind: 'agents' })
+            }
+          />
+        )}
         <ToolButton
           icon={<ChartColumnBig size={17} />}
           label={t('stats.title')}
@@ -413,7 +431,7 @@ function ToolButton({
           {icon}
           {count > 0 && (
             <span className={`tool-count${neutralCount ? ' neutral' : ''}`}>
-              {count > 99 ? '99+' : count}
+              <span className="badge-num">{count > 99 ? '99+' : count}</span>
             </span>
           )}
         </span>

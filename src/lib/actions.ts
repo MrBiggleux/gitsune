@@ -9,6 +9,7 @@ import { accountFor } from '../store/accounts';
 import { useRepos } from '../store/repos';
 import { protectionOf, pruneOf, pullStrategyOf } from '../store/repoSettings';
 import { repoName } from '../store/recent';
+import { useSettings } from '../store/settings';
 import { fetchTab, refreshTab, useTabStatus } from '../store/tabStatus';
 import { useTabs } from '../store/tabs';
 import {
@@ -267,6 +268,8 @@ export const git = {
     // Compte du remote réellement suivi par la branche (« upstream/x » : upstream), pas
     // forcément origin.
     const tracked = infoOf(path)?.head.upstream?.split('/')[0];
+    // Option « fetch avec pull et push » : tous les remotes, dans la même opération.
+    const fetchAll = useSettings.getState().fetchOnSync;
     const result = await withProgress<MergeOutcome>(
       rebase
         ? t('repo.actions.pullingRebase')
@@ -281,7 +284,18 @@ export const git = {
             : t('repo.actions.branchUpToDate'),
       (opId) =>
         backend
-          .pull(path, { rebase, ffOnly, accountId: repoAccount(path, tracked), noVerify }, opId)
+          .pull(
+            path,
+            {
+              rebase,
+              ffOnly,
+              accountId: repoAccount(path, tracked),
+              noVerify,
+              fetchAll,
+              prune: pruneOf(path),
+            },
+            opId,
+          )
           .catch((error: unknown) => {
             if (isEngineError(error) && error.code === 'hookFailed') refused = error;
             throw error;
@@ -293,6 +307,9 @@ export const git = {
         failedTitle: t('repo.actions.pullFailed'),
       },
     );
+    // Récupération faite même si la fusion a échoué ensuite (conflits) : seul un résultat
+    // la garantit, pas un échec (qui peut venir du réseau).
+    if (result && fetchAll) useRepos.getState().patch(path, { lastFetch: Date.now() });
     if (result === 'conflicts')
       useRepos.getState().setView(path, { kind: 'conflicts', file: null });
     await refresh(path);
@@ -315,7 +332,7 @@ export const git = {
     }
     const send = async (forced: boolean, noVerify = false) => {
       let refused: EngineError | null = null;
-      await withProgress(
+      const pushed = await withProgress(
         t(forced ? 'repo.actions.forcePushing' : 'repo.actions.pushing', { branch: head.branch! }),
         t('repo.actions.pushed'),
         (opId) =>
@@ -325,13 +342,17 @@ export const git = {
               { force: forced, tags: false, accountId: repoAccount(path), noVerify },
               opId,
             )
+            .then(() => true)
             .catch((error: unknown) => {
               if (isEngineError(error) && error.code === 'hookFailed') refused = error;
               throw error;
             }),
         { path, failedTitle: t('repo.actions.pushFailed') },
       );
-      await refresh(path);
+      // Option « fetch avec pull et push » : récupération discrète après l'envoi (un échec
+      // va au journal, l'envoi est fait) ; elle relit le dépôt elle-même.
+      if (pushed && useSettings.getState().fetchOnSync) await git.fetch(path, true);
+      else await refresh(path);
       // Hook pre-push bloquant : on propose de pousser quand même (--no-verify).
       const hookError = refused as EngineError | null;
       if (hookError) {
@@ -433,6 +454,13 @@ export const git = {
       });
       return;
     }
+    // Branche distante suivie (encore présente) : proposée à la suppression, case décochée.
+    const upstream =
+      ref.upstream && !ref.upstreamGone
+        ? repo(path)?.refs.find((r) => r.kind === 'remote' && r.shorthand === ref.upstream)
+        : undefined;
+    const [remote, ...rest] = upstream?.shorthand.split('/') ?? [];
+    const remoteBranch = rest.join('/');
     confirm({
       title: guard
         ? t('repoSettings.protection.deleteTitle', { name: ref.shorthand })
@@ -443,13 +471,36 @@ export const git = {
       confirm: guard ? t('repoSettings.protection.deleteAnyway') : t('repo.actions.delete'),
       danger: true,
       option: t('repo.actions.deleteBranchForce'),
-      onConfirm: (force) =>
-        run(path, t('repo.actions.deleteFailed'), async () => {
+      secondOption:
+        upstream &&
+        t(
+          protectionOf(path, upstream.name)
+            ? 'repo.actions.deleteUpstreamProtected'
+            : 'repo.actions.deleteUpstream',
+          { name: upstream.shorthand },
+        ),
+      onConfirm: async (force, withUpstream) => {
+        const deleted = await run(path, t('repo.actions.deleteFailed'), async () => {
           await backend.deleteBranch(path, ref.shorthand, force);
+          return true;
+        });
+        // Branche distante seulement une fois la locale supprimée (refus si non mergée…).
+        if (!deleted) return;
+        if (!upstream || !withUpstream) {
           notify.success(t('repo.actions.branchDeleted', { name: ref.shorthand }), undefined, {
             path,
           });
-        }).then(() => undefined),
+          return;
+        }
+        // Opération réseau : notification de progression, remplacée par le succès ou l'erreur.
+        await withProgress(
+          t('repo.actions.deletingUpstream', { name: upstream.shorthand }),
+          t('repo.actions.branchesDeleted', { name: ref.shorthand, remote: upstream.shorthand }),
+          () => backend.deleteRemoteBranch(path, remote, remoteBranch, repoAccount(path, remote)),
+          { path, failedTitle: t('repo.actions.deleteUpstreamFailed') },
+        );
+        await refresh(path);
+      },
     });
   },
 
@@ -597,15 +648,37 @@ export const git = {
   },
 
   deleteTag(path: string, name: string) {
+    // Remote où « Push des tags » les envoie : celui de la branche suivie, sinon origin,
+    // sinon le seul remote. Plusieurs sans origin : pas de case (lequel choisir ?).
+    const remotes = (infoOf(path)?.remotes ?? []).map((r) => r.name);
+    const tracked = infoOf(path)?.head.upstream?.split('/')[0];
+    const remote =
+      remotes.find((r) => r === tracked) ??
+      remotes.find((r) => r === 'origin') ??
+      (remotes.length === 1 ? remotes[0] : undefined);
     confirm({
       title: t('repo.actions.deleteTagTitle', { name }),
       message: t('repo.actions.deleteTagMessage'),
       confirm: t('repo.actions.delete'),
       danger: true,
-      onConfirm: () =>
-        run(path, t('repo.actions.deleteFailed'), () => backend.deleteTag(path, name)).then(
-          () => undefined,
-        ),
+      // Case décochée : le tag reste sur le serveur sauf demande explicite.
+      option: remote && t('repo.actions.deleteRemoteTag', { remote }),
+      onConfirm: async (onServer) => {
+        const deleted = await run(path, t('repo.actions.deleteFailed'), async () => {
+          await backend.deleteTag(path, name);
+          return true;
+        });
+        if (!deleted || !remote || !onServer) return;
+        await withProgress(
+          t('repo.actions.deletingRemoteTag', { name, remote }),
+          (found) =>
+            found
+              ? t('repo.actions.remoteTagDeleted', { name, remote })
+              : t('repo.actions.remoteTagAbsent', { name, remote }),
+          () => backend.deleteRemoteTag(path, remote, name, repoAccount(path, remote)),
+          { path, failedTitle: t('repo.actions.deleteRemoteTagFailed') },
+        );
+      },
     });
   },
 

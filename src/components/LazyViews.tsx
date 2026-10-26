@@ -18,6 +18,7 @@ export const IssuesView = lazy(() => loaders.issues().then((m) => ({ default: m.
 export const RepoStatsView = lazy(() =>
   loaders.stats().then((m) => ({ default: m.RepoStatsView })),
 );
+export const AgentsView = lazy(() => loaders.agents().then((m) => ({ default: m.AgentsView })));
 export const SettingsDialog = lazy(() =>
   loaders.settings().then((m) => ({ default: m.SettingsDialog })),
 );
@@ -30,6 +31,12 @@ export const GitignoreDialog = lazy(() =>
 );
 export const SubmoduleDialog = lazy(() =>
   loaders.submodule().then((m) => ({ default: m.SubmoduleDialog })),
+);
+export const AiReviewDialog = lazy(() =>
+  loaders.aiAnswers().then((m) => ({ default: m.AiReviewDialog })),
+);
+export const AiBranchDialog = lazy(() =>
+  loaders.aiAnswers().then((m) => ({ default: m.AiBranchDialog })),
 );
 export const NewIssueDialog = lazy(() =>
   loaders.newIssue().then((m) => ({ default: m.NewIssueDialog })),

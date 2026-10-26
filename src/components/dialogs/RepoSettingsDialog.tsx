@@ -19,7 +19,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import type { Identity } from '../../lib/types';
-import { repoName } from '../../store/recent';
+import { useTabName } from '../../store/tabs';
 import { hasOverride, isComplete, useIdentity } from '../../store/identity';
 import { confirm, useUi, type RepoSettingsSection } from '../../store/ui';
 import { Avatar, Modal, Setting, Spinner, Switch } from '../ui';
@@ -32,6 +32,7 @@ import { GitignoreSettings } from './GitignoreSettings';
 import { GitattributesSettings } from './GitattributesSettings';
 import { LfsSettings } from './LfsSettings';
 import { FlowSettings } from './FlowSettings';
+import { useAiEnabled } from '../../store/assist';
 import { AiAssistantsSettings } from './AiAssistantsSettings';
 import {
   RepoBranchesSection,
@@ -77,7 +78,13 @@ const GROUPS: { id: string; sections: { id: RepoSettingsSection; icon: ReactNode
 /** Paramètres propres à un dépôt (stockés dans son `.git/config`). */
 export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-settings'>) {
   const t = useT();
-  const [section, setSection] = useState<RepoSettingsSection>(dialog.section ?? 'identity');
+  const name = useTabName(dialog.path);
+  // Fonctions IA désactivées : pas de section « Assistants IA ».
+  const aiEnabled = useAiEnabled();
+  const groups = aiEnabled ? GROUPS : GROUPS.filter((g) => g.id !== 'ai');
+  const [section, setSection] = useState<RepoSettingsSection>(() =>
+    !dialog.section || (dialog.section === 'ai' && !aiEnabled) ? 'identity' : dialog.section,
+  );
   // Fichiers des assistants IA modifiés sans être enregistrés : on demande avant de les perdre
   // (changement de section ou fermeture).
   const [unsaved, setUnsaved] = useState(false);
@@ -101,7 +108,7 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
     <Modal
       open={open}
       onClose={() => leave(onClose)}
-      title={`${t('identity.repoSettings')} · ${repoName(dialog.path)}`}
+      title={`${t('identity.repoSettings')} · ${name}`}
       icon={<SlidersHorizontal size={18} />}
       width={900}
       className="settings-dialog"
@@ -109,7 +116,7 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
     >
       <div className="settings-layout">
         <nav className="settings-nav">
-          {GROUPS.map((group, gi) => (
+          {groups.map((group, gi) => (
             <div key={group.id} className="settings-nav-group" role="group">
               {gi > 0 && <span className="settings-nav-separator" aria-hidden />}
               <span className="settings-nav-title">
@@ -163,7 +170,7 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
               {section === 'gitattributes' && (
                 <GitattributesSettings path={dialog.path} onDirtyChange={setUnsaved} />
               )}
-              {section === 'ai' && (
+              {section === 'ai' && aiEnabled && (
                 <AiAssistantsSettings path={dialog.path} onDirtyChange={setUnsaved} />
               )}
             </motion.div>

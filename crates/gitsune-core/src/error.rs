@@ -124,6 +124,37 @@ pub enum ErrorCode {
     /// Hooks globaux fournis par une source partagée : à modifier dans la source ;
     /// `subject` : la source.
     SourceHooks,
+    /// Nom de skill refusé (lettres, chiffres, `.`, `_`, `-`) ; `subject` : le nom.
+    InvalidSkillName,
+    /// Skill déployée par une source partagée : à modifier dans la source ; `subject` : la
+    /// source.
+    SourceSkill,
+    /* Aides IA */
+    /// Aucune clé d'API pour ce fournisseur ; `subject` : le fournisseur (« Claude »).
+    AiKeyMissing,
+    /// Clé d'API refusée (absente, révoquée) ; `subject` : le fournisseur.
+    AiKeyRejected,
+    /// Service saturé ou limite de requêtes atteinte : réessayer plus tard ; `subject` : le
+    /// fournisseur.
+    AiBusy,
+    /// Le modèle a refusé de répondre ; `subject` : la catégorie donnée par le service.
+    AiRefused,
+    /// Serveur de modèles local injoignable (LM Studio, Ollama… arrêté) ; `subject` : son
+    /// adresse.
+    AiServerUnreachable,
+    /// Modèle inconnu du serveur local (ni téléchargé ni chargé) ; `subject` : le modèle.
+    AiModelMissing,
+    /// Demande plus longue que la fenêtre de contexte du modèle local ; `subject` : le modèle.
+    AiContextExceeded,
+    /// API des tâches de l'agent cloud de Copilot refusée (jeton, permission « Agent tasks »,
+    /// agent non activé) ; `subject` : l'hôte, `detail` : le message de GitHub.
+    AgentTasksDenied,
+    /// Claude Code (CLI `claude`) introuvable.
+    ClaudeMissing,
+    /// GitHub Copilot CLI introuvable (non installée, ou hors du PATH).
+    CopilotMissing,
+    /// GitHub Copilot CLI sans connexion valide (`copilot login`).
+    CopilotLogin,
     /* Génériques */
     Locked,
     AlreadyExists,
@@ -329,6 +360,19 @@ impl fmt::Display for Error {
             ErrorCode::ManagedBlock => format!("balises de bloc géré mal formées dans « {s} »"),
             ErrorCode::HooksPathInUse => format!("core.hooksPath pointe déjà vers « {s} »"),
             ErrorCode::SourceHooks => format!("hooks fournis par la source « {s} »"),
+            ErrorCode::InvalidSkillName => format!("nom de skill refusé : « {s} »"),
+            ErrorCode::SourceSkill => format!("skill fournie par la source « {s} »"),
+            ErrorCode::AiKeyMissing => format!("aucune clé d'API pour {s}"),
+            ErrorCode::AiKeyRejected => format!("clé d'API refusée par {s}"),
+            ErrorCode::AiBusy => format!("{s} saturé ou limite de requêtes atteinte"),
+            ErrorCode::AiRefused => format!("le modèle a refusé de répondre ({s})"),
+            ErrorCode::AiServerUnreachable => format!("serveur de modèles injoignable : {s}"),
+            ErrorCode::AiModelMissing => format!("modèle introuvable sur le serveur local : {s}"),
+            ErrorCode::AiContextExceeded => format!("demande trop longue pour le contexte de {s}"),
+            ErrorCode::AgentTasksDenied => format!("tâches de l'agent Copilot refusées par {s}"),
+            ErrorCode::ClaudeMissing => "Claude Code (CLI claude) introuvable".to_string(),
+            ErrorCode::CopilotMissing => "GitHub Copilot CLI introuvable".to_string(),
+            ErrorCode::CopilotLogin => "GitHub Copilot CLI n'est pas connecté".to_string(),
             ErrorCode::Locked => "dépôt verrouillé (fichier .lock)".into(),
             ErrorCode::AlreadyExists => "existe déjà".into(),
             ErrorCode::HookFailed => format!("le hook « {s} » a refusé l'opération"),

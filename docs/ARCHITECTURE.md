@@ -36,7 +36,33 @@
 - **Mise en page adaptative** : trois colonnes sur grand écran ; sous 1080 px, les branches passent
   en panneau superposé ; sous 820 px, les détails aussi. Barre d'outils et graphe s'adaptent par
   requêtes de conteneur CSS.
+- **Registre des dépôts** (`gitsune-core::registry`, `store/registry.ts`) :
+  `<config>/repositories.json` garde récents, noms d'onglet, étiquettes et espaces de travail
+  (écriture atomique, différée d'une seconde ; lisible par d'autres programmes). Les stores
+  restent en mémoire et dans le stockage de la fenêtre (affichage immédiat) ; au lancement, la
+  copie la plus récente l'emporte (`updatedAt`). Chaque dépôt a un identifiant, recopié avec son
+  nom et ses étiquettes dans `.git/gitsune/repo.json` : un dépôt déplacé est reconnu à
+  l'ouverture ou au parcours d'un espace de travail, et un registre perdu se reconstruit.
+- **Serveur MCP** (`gitsune --mcp`, `gitsune-core::mcp`, intercepté dans `main` avant l'instance
+  unique) : JSON-RPC 2.0 sur stdio, sans dépendance ; outils en lecture seule
+  (`list_repositories`, `list_labels`, `repository_status`, `list_branches`, `recent_commits`)
+  sur les seuls dépôts connus (registre et espaces de travail, parcourus au plus toutes les
+  30 s). Désactivé par défaut : `<config>/mcp.json`, écrit par l'interface (`store/mcp.ts` :
+  réglage `mcpServer` et fonctions IA activées), lu au lancement ; refus sinon.
+- **Agents cloud** (vue « Agents », `AgentsView.tsx`, chargée à la demande) : tâches de l'agent
+  cloud de Copilot par l'API REST « agent tasks » de GitHub (`providers/github_agents.rs`,
+  préversion `2026-03-10` ; refus 401/403/404 traduits en `AgentTasksDenied`), relues toutes
+  les 30 s tant qu'une tâche avance ; sessions Claude Code retrouvées dans les commits récents
+  (`gitsune-core::agent_sessions`, ligne `Claude-Session:`, parcours borné à 3 000 commits) ;
+  démarrage d'une session Claude par `claude --cloud` dans un terminal (`claude_cli.rs`), la
+  tâche passée par un fichier temporaire, jamais interprétée par le shell.
 - **Thèmes** : variables CSS par palette (`data-palette`) et famille (`data-kind`) sur `<html>`.
+  Thèmes à contraste élevé (`high-contrast-*`, texte à 7:1 au moins, vérifié par
+  `lib/themes.test.ts`) : accent imposé, focus tracé partout, pris d'office quand le système
+  demande un contraste élevé (`prefers-contrast: more`, réglage `systemContrast`). Couleurs
+  forcées (thèmes de contraste de Windows, `forced-colors: active`) : `data-forced` sur `<html>`,
+  `forced-color-adjust: none` et surfaces, texte, sélection en couleurs système (`Canvas`,
+  `CanvasText`, `Highlight`, `Mark`…), le reste venant du thème à contraste élevé de la famille.
 - **Rechargements** (`store/repos.ts`) : après un changement de fichier, l'historique n'est relu
   que si les références, HEAD, les remises ou la portée du graphe ont changé ; les données
   identiques gardent le même objet, pour que les composants ne se re-rendent pas. Les longues
@@ -83,6 +109,23 @@
   jusqu'à ce que l'interface les prenne, `src/lib/cloneLinks.ts` les analyse (et le texte du
   presse-papier à l'ouverture du dialogue de clone) en n'acceptant que https, http, ssh, git
   et la forme `utilisateur@hôte:chemin`.
+- **Aides IA** (`src-tauri/src/ai.rs`, `copilot.rs`) : désactivées par défaut. Claude (API
+  Messages), OpenAI (API Responses) et Gemini (`streamGenerateContent`) en HTTP direct, réponse en
+  flux (SSE) relayée à l'interface par l'événement `gitsune://ai`, demandes annulables ; clés
+  d'API dans le trousseau (`ai:<fournisseur>`). GitHub Copilot passe par la CLI de l'utilisateur
+  (`copilot`, connectée par `copilot login` ou `gh`) en mode non interactif, sans aucun outil
+  (`--available-tools none`), demande sur l'entrée standard, dans un dossier de travail vide.
+  Modèle local : tout serveur compatible avec l'API « Chat Completions » d'OpenAI (LM Studio,
+  Ollama, Jan, llama.cpp), à l'adresse réglée dans l'interface (`aiLocalUrl`), sans clé, par
+  un client sans proxy ; modèles listés par `GET /models`, diff plus court (petite fenêtre de
+  contexte), réflexion `<think>` retirée par l'interface (`withoutThinking`).
+  Le contexte (diff indexé ou d'un commit, borné ; résumés récents) vient de
+  `gitsune-core::assist` ; les consignes sont dans `ai.rs`.
+  L'interrupteur « Fonctions IA » (`aiEnabled`) masque toute l'interface liée à l'IA
+  (`useAiEnabled`).
+- **Skills personnelles** (`gitsune-core::personal_skills`) : `~/.claude/skills` et
+  `~/.copilot/skills`, éditées dans Réglages › Skills ; celles qu'une source partagée a
+  déployées (manifeste des sources) restent en lecture seule.
 - **Fenêtre** : taille, position et état (agrandie, plein écran) enregistrés à la fermeture et
   rétablis au lancement par `tauri-plugin-window-state` (`.window-state.json` dans le dossier
   de configuration ; position ignorée si son écran n'est plus branché). La fenêtre est créée
@@ -271,6 +314,13 @@ sources : un dépôt Git ou un dossier (chemins Windows et UNC compris) qui four
   la version précédente (Git) ou rééchange les dossiers. Les hooks récupérés sont rendus
   exécutables (Unix).
 - **Hooks globaux** : `GlobalHooks.source` ; le dossier global pointe vers `<copie>/hooks`.
+- **Modèles de hooks** (`src/lib/hookTemplates/*.sh`, liste dans `src/lib/hookTemplates.ts`) :
+  scripts `sh` + awk autonomes (mawk, awk BSD de macOS, gawk de Git for Windows), réglés par
+  `git config gitsune.*`. Les tris réécrivent l'index (`git show :f | awk`, `hash-object -w`,
+  `update-index --cacheinfo`) puis la copie de travail seulement si elle n'a pas d'autre
+  modification ; le moteur relit l'index après `pre-commit`. Ajouté à un hook existant, un
+  modèle va dans une section `( … ) || exit 1` avant le `exit 0` final. Testés pour de vrai
+  par `crates/gitsune-core/tests/hook_templates.rs` (Unix).
 - **Skills** : déployées dans `~/.claude/skills/<dossier>` et `~/.copilot/skills/<dossier>`
   (assistants choisis par source, skills exclues une à une) par lien symbolique (Unix), jonction
   `mklink /J` (Windows : ni droits d'administrateur ni mode développeur) ou, à défaut, copie.

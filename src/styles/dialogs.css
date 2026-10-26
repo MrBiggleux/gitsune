@@ -15,6 +15,10 @@
   color: var(--text-muted);
   white-space: pre-line;
 }
+/* Deux cases dans une confirmation (Forcer, Supprimer aussi sur le serveur). */
+.confirm-message ~ .check + .check {
+  margin-top: 8px;
+}
 .danger-icon {
   color: var(--error);
 }
@@ -854,7 +858,7 @@
   height: 17px;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 /* Miniature : ses variables viennent de son propre `data-palette`. */
 .theme-preview {
@@ -2257,6 +2261,107 @@
   min-width: 0;
 }
 
+/* Aide IA de l'éditeur de hooks */
+.hook-ai {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 5%, var(--bg-elev));
+}
+.hook-ai-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 0 10px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.hook-ai-head .grow {
+  color: var(--text);
+}
+.hook-ai-form,
+.hook-ai-setup,
+.hook-ai-proposed {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 10px;
+}
+.hook-ai-setup,
+.hook-ai-proposed {
+  align-items: center;
+}
+.hook-ai-form .textarea {
+  flex: 1;
+  min-height: 52px;
+  resize: vertical;
+}
+.hook-ai-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 10px 8px;
+  font-size: 12px;
+}
+.hook-ai-proposed {
+  padding-top: 0;
+  font-size: 12.5px;
+  color: var(--accent-strong);
+}
+.hook-templates {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+}
+.hook-templates-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.hook-templates-desc {
+  flex: 1;
+  min-width: 0;
+}
+.hook-templates-list {
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 4px 10px 10px;
+}
+.hook-templates-list h5 {
+  margin: 10px 0 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.hook-template {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.hook-templates-list section h5 + .hook-template {
+  border-top: none;
+}
+.hook-template-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 550;
+}
+.hook-templates > p {
+  margin: 10px;
+}
+.hook-ai-open {
+  color: var(--accent);
+}
+
 /* ── Assistants IA (paramètres du dépôt) ──────────────────────────────────── */
 
 /* Hauteur fixe : la liste et l'éditeur défilent chacun de leur côté ; rien ne déborde. */
@@ -2459,7 +2564,8 @@
   display: inline-flex;
   align-items: center;
 }
-.ai-editor-head .icon-btn.danger:hover:not(:disabled) {
+.ai-editor-head .icon-btn.danger:hover:not(:disabled),
+.ssh-key .icon-btn.danger:hover:not(:disabled) {
   color: var(--error);
 }
 .ai-fields {
@@ -3648,4 +3754,123 @@
   color: var(--text-muted);
   font: 11.5px var(--font-code);
   white-space: pre-wrap;
+}
+
+/* Réglages › IA */
+.ai-select {
+  flex: none;
+  width: 240px;
+}
+.ai-settings .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ai-key-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mcp-snippet {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elev-2);
+  color: var(--text);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+}
+.ai-local-error {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 5px;
+  color: var(--error);
+}
+.ai-local-error svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* Revue IA avant commit */
+.ai-review-subtitle {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+.ai-review-body.markdown {
+  user-select: text;
+}
+.ai-review-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-review-truncated {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+.ai-review-dialog .ai-review-note {
+  font-size: 12px;
+}
+
+/* Réglages › Skills */
+.skills-list li {
+  align-items: flex-start;
+}
+.skills-icon {
+  flex: none;
+  margin-top: 4px;
+  color: var(--accent);
+}
+.skills-main {
+  flex: 1;
+  min-width: 0;
+}
+.skills-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.skills-desc {
+  font-size: 12px;
+}
+.skill-editor .skill-name {
+  width: 220px;
+}
+.skill-editor .skill-body .textarea {
+  min-height: 240px;
+  resize: vertical;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.skill-editor .skill-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--error);
+}
+.skill-preview {
+  max-height: 420px;
+  overflow: auto;
+}
+
+/* Assistants IA (dépôt) : correcteur et aide IA dans l'éditeur */
+.ai-editor > .spell-field {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.ai-editor > .spell-field > .ai-text {
+  flex: 1;
+}
+.ai-editor .ai-field .spell-field {
+  display: flex;
+}
+.ai-editor .ai-field .spell-field > .input {
+  flex: 1;
+}
+.ai-editor-assist {
+  padding: 6px 10px 0;
 }

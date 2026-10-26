@@ -113,8 +113,30 @@ export const errors = {
     'Balises de bloc géré mal formées dans « {subject} » (<!-- gitsune:begin … --> sans fin…) : corrigez-les à la main.',
   hooksPathInUse:
     'core.hooksPath pointe déjà vers « {subject} » : retirez ce réglage (Paramètres du dépôt › Hooks) ou déployez les hooks en mode partagé.',
+  invalidSkillName:
+    'Nom de skill refusé : « {subject} » (lettres minuscules, chiffres et tirets, 64 caractères au plus).',
+  sourceSkill:
+    'Cette skill vient de la source partagée « {subject} » : modifiez-la dans la source.',
   sourceHooks:
     'Ces hooks viennent de la source partagée « {subject} » : modifiez-les dans la source.',
+  aiKeyMissing: 'Aucune clé d’API pour {subject} : ajoutez-la dans Réglages › IA.',
+  aiKeyRejected: 'Clé d’API refusée par {subject} : vérifiez-la dans Réglages › IA.',
+  aiBusy: '{subject} est saturé ou la limite de requêtes est atteinte : réessayez dans un instant.',
+  aiRefused: 'Le modèle a refusé de répondre ({subject}).',
+  aiServerUnreachable:
+    'Le serveur de modèles local ne répond pas à « {subject} » : démarrez-le (LM Studio : Developer › Start Server ; Ollama : lancez l’application) ou corrigez l’adresse dans Réglages › IA.',
+  aiModelMissing:
+    'Modèle « {subject} » introuvable sur le serveur local : téléchargez-le ou chargez-le, ou choisissez-en un autre dans Réglages › IA.',
+  aiContextExceeded:
+    'La demande dépasse la fenêtre de contexte de {subject} : augmentez-la dans le serveur local (LM Studio : Context Length ; Ollama : num_ctx) ou envoyez moins de modifications.',
+  agentTasksDenied:
+    'GitHub refuse l’accès aux tâches de l’agent Copilot ({subject}) : il faut un jeton à granularité fine (ou d’application GitHub) avec la permission « Agent tasks », un abonnement Copilot qui inclut l’agent cloud, et l’agent activé pour ce dépôt.',
+  claudeMissing:
+    'Claude Code est introuvable : installez la CLI `claude` (claude.ai/code), connectez-la avec `claude auth login`, puis réessayez.',
+  copilotMissing:
+    'GitHub Copilot CLI est introuvable : installez-la (voir Réglages › IA), puis relancez Gitsune.',
+  copilotLogin:
+    'GitHub Copilot CLI n’est pas connectée à votre compte : utilisez « Se connecter » dans Réglages › IA, ou lancez `copilot login` dans un terminal.',
   locked: 'Le dépôt est verrouillé par un autre programme (fichier .lock).',
   alreadyExists: 'Existe déjà.',
   notFound: 'Introuvable.',

@@ -33,6 +33,18 @@ interface Tabbed {
 export const tabsOf = <T extends Tabbed>(tabs: T[], groupId: string) =>
   tabs.filter((t) => t.groupId === groupId);
 
+/**
+ * Place d'un nouvel onglet (dépôt ouvert, cloné, créé) : juste après l'onglet actif, ou
+ * après son groupe s'il en a un — un nouvel onglet n'entre jamais dans un groupe tout seul ;
+ * à la fin sans onglet actif.
+ */
+export function insertionIndex<T extends Tabbed>(tabs: T[], activeId: number | null): number {
+  const active = tabs.findIndex((t) => t.id === activeId);
+  if (active < 0) return tabs.length;
+  const groupId = tabs[active].groupId;
+  return groupId ? tabs.findLastIndex((t) => t.groupId === groupId) + 1 : active + 1;
+}
+
 /** Onglet qui suit le dernier onglet du groupe (`null` : le groupe est à la fin). */
 export function afterGroup<T extends Tabbed>(tabs: T[], groupId: string): number | null {
   const last = tabs.findLastIndex((t) => t.groupId === groupId);

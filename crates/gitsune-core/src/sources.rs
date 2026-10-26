@@ -400,7 +400,7 @@ impl SourcesStore {
         self.config.lock().map(|c| c.clone()).unwrap_or_default()
     }
 
-    fn manifest(&self) -> Manifest {
+    pub(crate) fn manifest(&self) -> Manifest {
         self.manifest.lock().map(|m| m.clone()).unwrap_or_default()
     }
 
@@ -456,7 +456,7 @@ impl SourcesStore {
         Ok(dir)
     }
 
-    fn target_dir(&self, target: SkillTarget) -> &Path {
+    pub(crate) fn target_dir(&self, target: SkillTarget) -> &Path {
         match target {
             SkillTarget::Claude => &self.dirs.claude_skills,
             SkillTarget::Copilot => &self.dirs.copilot_skills,
@@ -1393,7 +1393,7 @@ pub(crate) fn list(dir: &Path) -> Vec<(String, PathBuf)> {
         .unwrap_or_default()
 }
 
-fn count_files(dir: &Path, max: usize) -> usize {
+pub(crate) fn count_files(dir: &Path, max: usize) -> usize {
     let mut count = 0;
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {

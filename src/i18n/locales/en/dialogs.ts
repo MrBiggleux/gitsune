@@ -232,6 +232,15 @@ export const dialogs: Messages['dialogs'] = {
     importedBadge: 'added',
     forget: 'Remove from the list (the file stays in place)',
     forgetFailed: 'Could not remove the key',
+    delete: 'Delete the key…',
+    deleteTitle: 'Delete the key “{name}”?',
+    deleteMessage:
+      'The private and public keys are deleted from disk ({path}): this cannot be undone. Remember to remove it from the hosts where it is registered too (GitHub, GitLab…).',
+    deleteUsedBy: 'Used by: {accounts}. These accounts will no longer have an associated key.',
+    deleteConfirm: 'Delete permanently',
+    deleted: 'SSH key deleted',
+    deletedUnlinked: 'Removed from accounts: {accounts}',
+    deleteFailed: 'Could not delete the key',
     importFile: 'Public key (.pub)',
     importHelp:
       'The key stays where it is: Gitsune remembers its location. The private key (same name, without .pub) is used for SSH operations if it sits next to it.',
@@ -282,6 +291,8 @@ export const dialogs: Messages['dialogs'] = {
     },
     sections: {
       ssh: 'SSH keys',
+      skills: 'Skills',
+      assist: 'AI',
       accounts: 'Accounts',
       sources: 'Shared sources',
       hooks: 'Hooks',
@@ -307,6 +318,15 @@ export const dialogs: Messages['dialogs'] = {
     shown: 'shown',
     accent: 'Accent colour',
     accentDesc: 'Buttons, selection, focus.',
+    accentHighContrast:
+      'The high contrast theme keeps its own accent color, chosen to stay readable.',
+    systemContrast: 'System high contrast',
+    systemContrastDesc:
+      'When the system asks for high contrast (macOS: Increase contrast; Windows: contrast themes), the high contrast theme replaces the chosen one.',
+    systemContrastForced:
+      'A Windows contrast theme is on: Gitsune uses its colors (background, text, selection) and follows its light or dark mode. When off, Windows forces its colors on the whole interface, which may lose the coloring of diffs and branches.',
+    systemContrastOn:
+      'The system asks for high contrast: the high contrast theme is shown instead of the chosen one.',
     accentTheme: 'The theme’s own',
     accentCustom: 'Custom colour',
     reset: 'Reset',
@@ -344,6 +364,9 @@ export const dialogs: Messages['dialogs'] = {
     pullRebase: 'Pull with rebase',
     pullRebaseDesc:
       'Replays your local commits on top of the remote branch instead of creating a merge commit.',
+    fetchOnSync: 'Fetch with pull and push',
+    fetchOnSyncDesc:
+      'A pull fetches every remote, not only the branch’s one, and a push is followed by a fetch: branches and their to-pull / to-push counts stay up to date.',
     autoFetch: 'Automatic fetch',
     autoFetchDesc: 'Fetches remotes when a repository opens, then at regular intervals.',
     backgroundFetch: 'Fetch background tabs',
@@ -359,6 +382,20 @@ export const dialogs: Messages['dialogs'] = {
     cloneDirDesc: 'Empty: ~/source or ~/Projects if it exists, otherwise your home folder.',
     cloneDirAuto: 'Automatic',
     terminal: 'Terminal',
+    mergeToolTitle: 'Conflicts',
+    mergeTool: 'External merge tool',
+    mergeToolDesc:
+      'To resolve a conflict in WinMerge, Beyond Compare, Araxis Merge…: “Open in…” button of the conflict assistant.',
+    mergeToolNone: 'None (Gitsune’s assistant)',
+    mergeToolCustom: 'Other tool…',
+    mergeToolFound: 'found',
+    mergeToolPath: 'Program',
+    mergeToolPathPlaceholder: 'Path of the executable',
+    mergeToolNotFound: 'Not found on this computer: enter the program’s path.',
+    mergeToolArgs: 'Arguments',
+    mergeToolArgsHelp:
+      'Variables: $BASE (common ancestor), $LOCAL (our version), $REMOTE (their version), $MERGED (the repository file, where the tool saves the result).',
+    mergeToolReset: 'Default arguments',
     terminalCommand: 'Terminal command',
     terminalCommandDesc:
       'Empty: the system one. {path} is replaced by the repository folder; quotes for a path with spaces. E.g. "C:\\Program Files\\Git\\git-bash.exe" --cd={path}, open -a iTerm {path}, wezterm start --cwd {path}.',

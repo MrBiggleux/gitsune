@@ -1,10 +1,11 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { homeDir, join } from '@tauri-apps/api/path';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl } from '@tauri-apps/plugin-opener';
 import type { EngineError } from '../../i18n/errors';
-import { DEFAULT_DIFF_OPTIONS, type LogLevel, type ProgressEvent } from '../types';
+import { DEFAULT_DIFF_OPTIONS, type AiChunk, type LogLevel, type ProgressEvent } from '../types';
 import type { Backend } from './index';
 
 /**
@@ -97,6 +98,15 @@ export const tauriBackend: Backend = {
   takeLinks: () => call<string[]>('take_links')(),
   onLinks(listener) {
     const unlisten = listen('gitsune://links', () => listener());
+    return () => void unlisten.then((f) => f());
+  },
+  onFileDrop(listener) {
+    // `over` (position du pointeur) n'est pas relayé : l'interface n'en a pas besoin.
+    const unlisten = getCurrentWebview().onDragDropEvent(({ payload }) => {
+      if (payload.type === 'enter') listener({ kind: 'enter', count: payload.paths.length });
+      else if (payload.type === 'leave') listener({ kind: 'leave' });
+      else if (payload.type === 'drop') listener({ kind: 'drop', paths: payload.paths });
+    });
     return () => void unlisten.then((f) => f());
   },
   setLinkHandlers: (enabled) => call<void>('set_link_handlers')({ enabled }),
@@ -205,6 +215,8 @@ export const tauriBackend: Backend = {
   conflicts: (path) => call<never>('conflicts')({ path }),
   resolveConflict: (path, file, content) => call<void>('resolve_conflict')({ path, file, content }),
   resolveWith: (path, file, side) => call<void>('resolve_with')({ path, file, side }),
+  mergeTools: () => call<never>('merge_tools')(),
+  runMergeTool: (path, file, tool) => call<never>('run_merge_tool')({ path, file, tool }),
 
   stashes: (path) => call<never>('stashes')({ path }),
   stashSave: (path, message, includeUntracked) =>
@@ -234,6 +246,8 @@ export const tauriBackend: Backend = {
   fetch: (path, options, opId) => call<void>('fetch')({ path, options, opId }),
   pull: (path, options, opId) => call<never>('pull')({ path, options, opId }),
   push: (path, options, opId) => call<void>('push')({ path, options, opId }),
+  deleteRemoteTag: (path, remote, tag, accountId) =>
+    call<boolean>('delete_remote_tag')({ path, remote, tag, accountId }),
   deleteRemoteBranch: (path, remote, branch, accountId) =>
     call<void>('delete_remote_branch')({ path, remote, branch, accountId }),
   clone: (options, opId) => call<string>('clone')({ options, opId }),
@@ -246,6 +260,42 @@ export const tauriBackend: Backend = {
   submoduleSync: (path) => call<void>('submodule_sync')({ path }),
   onProgress(listener) {
     const unlisten = listen<ProgressEvent>('gitsune://progress', (e) => listener(e.payload));
+    return () => void unlisten.then((f) => f());
+  },
+  aiStatus: () => call<never>('ai_status')(),
+  setAiKey: (provider, key) => call<void>('set_ai_key')({ provider, key }),
+  aiCheck: (provider, key) => call<void>('ai_check')({ provider, key }),
+  aiLocalModels: (endpoint) => call<never>('ai_local_models')({ endpoint }),
+  copilotStatus: () => call<never>('copilot_status')(),
+  copilotLogin: () => call<void>('copilot_login')(),
+  aiCommitMessage: (request, opId) => call<never>('ai_commit_message')({ request, opId }),
+  aiHookScript: (request, opId) => call<never>('ai_hook_script')({ request, opId }),
+  aiAssistantFile: (request, opId) => call<never>('ai_assistant_file')({ request, opId }),
+  registryLoad: () => call<never>('registry_load')(),
+  registrySave: (registry) => call<void>('registry_save')({ registry }),
+  registryRelink: (paths) => call<never>('registry_relink')({ paths }),
+  agentTasks: (path, accountId) => call<never>('agent_tasks')({ path, accountId }),
+  agentTask: (path, accountId, id) => call<never>('agent_task')({ path, accountId, id }),
+  startAgentTask: (path, accountId, task) =>
+    call<never>('start_agent_task')({ path, accountId, task }),
+  claudeStatus: () => call<never>('claude_status')(),
+  claudeSessions: (path) => call<never>('claude_sessions')({ path }),
+  startClaudeSession: (path, prompt, done) =>
+    call<void>('start_claude_session')({ path, prompt, done }),
+  mcpInfo: () => call<never>('mcp_info')(),
+  setMcpEnabled: (enabled) => call<void>('set_mcp_enabled')({ enabled }),
+  personalSkills: () => call<never>('personal_skills')(),
+  readPersonalSkill: (target, name) => call<never>('read_personal_skill')({ target, name }),
+  writePersonalSkill: (target, name, content) =>
+    call<void>('write_personal_skill')({ target, name, content }),
+  deletePersonalSkill: (target, name) => call<void>('delete_personal_skill')({ target, name }),
+  aiExplainCommit: (request, opId) => call<never>('ai_explain_commit')({ request, opId }),
+  aiReview: (request, opId) => call<never>('ai_review')({ request, opId }),
+  aiExplainBranch: (request, opId) => call<never>('ai_explain_branch')({ request, opId }),
+  aiResolveConflicts: (request, opId) => call<never>('ai_resolve_conflicts')({ request, opId }),
+  aiCancel: (opId) => call<void>('ai_cancel')({ opId }),
+  onAiChunk(listener) {
+    const unlisten = listen<AiChunk>('gitsune://ai', (e) => listener(e.payload));
     return () => void unlisten.then((f) => f());
   },
   onRepoChanged(listener) {
@@ -295,6 +345,8 @@ export const tauriBackend: Backend = {
     call<void>('move_project_item')({ path, accountId, target }),
   addToProject: (path, projectId, contentId, accountId) =>
     call<string>('add_to_project')({ path, accountId, projectId, contentId }),
+  createProject: (path, title, accountId) =>
+    call<never>('create_project')({ path, accountId, title }),
   sshKeys: () => call<never>('ssh_keys')(),
   generateSshKey: (name, comment, passphrase) =>
     call<never>('generate_ssh_key')({ name, comment, passphrase }),
@@ -302,6 +354,7 @@ export const tauriBackend: Backend = {
     call<void>('upload_ssh_key')({ accountId, keyPath, title }),
   importSshKey: (path) => call<never>('import_ssh_key')({ path }),
   forgetSshKey: (path) => call<void>('forget_ssh_key')({ path }),
+  deleteSshKey: (path) => call<never>('delete_ssh_key')({ path }),
 
   avatars: (path, requests, accountId) => call<never>('avatars')({ path, requests, accountId }),
   scanWorkspace: (path) => call<never>('scan_workspace')({ path }),

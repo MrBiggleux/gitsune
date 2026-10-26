@@ -42,6 +42,10 @@ export const home = {
     more: 'Plus',
     top: 'Dépôts les plus actifs',
   },
+  menu: {
+    closeTab: 'Fermer l’onglet',
+    showTab: 'Afficher l’onglet',
+  },
   recent: {
     title: 'Dépôts récents',
     filter: 'Filtrer…',

@@ -3,8 +3,11 @@
 //! trousseau, les hébergeurs (API) et la surveillance des dépôts.
 
 mod accounts;
+mod ai;
 mod applog;
+mod claude_cli;
 mod commands;
+mod copilot;
 mod credentials;
 mod global_hooks;
 mod links;
@@ -26,6 +29,50 @@ use commands::AppState;
 use global_hooks::GlobalHooksStore;
 use secrets::KeyringStore;
 use watch::Watchers;
+
+/// Identifiant de l'application (`tauri.conf.json`) : nom de son dossier de configuration.
+const IDENTIFIER: &str = "io.github.mrbiggleux.gitsune";
+
+/// Dossier de configuration, tel que Tauri le donne (`app_config_dir`), sans l'application :
+/// `%APPDATA%` (Windows), `~/Library/Application Support` (macOS), `$XDG_CONFIG_HOME` ou
+/// `~/.config` (Linux).
+fn config_dir() -> Option<std::path::PathBuf> {
+    let env = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
+    let base = if cfg!(windows) {
+        env("APPDATA").map(std::path::PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        env("HOME").map(|h| std::path::Path::new(&h).join("Library/Application Support"))
+    } else {
+        env("XDG_CONFIG_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(|| env("HOME").map(|h| std::path::Path::new(&h).join(".config")))
+    };
+    base.map(|b| b.join(IDENTIFIER))
+}
+
+/// Serveur MCP (`gitsune --mcp`) : refuse s'il est désactivé (Réglages › IA), sinon répond
+/// sur l'entrée et la sortie standard jusqu'à leur fermeture. Code de sortie.
+pub fn run_mcp() -> i32 {
+    let Some(config) = config_dir() else {
+        eprintln!("Gitsune : dossier de configuration introuvable.");
+        return 1;
+    };
+    if !gitsune_core::mcp::settings(&config.join("mcp.json")).enabled {
+        eprintln!(
+            "Le serveur MCP de Gitsune est désactivé : activez-le dans Gitsune, Réglages › IA › \
+             Serveur MCP."
+        );
+        return 1;
+    }
+    let server = gitsune_core::mcp::Server::new(config.join("repositories.json"));
+    match server.serve(std::io::stdin().lock(), std::io::stdout().lock()) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("Gitsune (MCP) : {e}");
+            1
+        }
+    }
+}
 
 pub fn run() {
     applog::install_panic_hook();
@@ -89,9 +136,13 @@ pub fn run() {
                 sources: Arc::new(sources),
                 runtime: GitRuntime::new(bundled),
                 http: providers::client(),
+                local_http: ai::local_client(),
+                registry: config.join("repositories.json"),
+                mcp_settings: config.join("mcp.json"),
                 watchers: Watchers::default(),
                 rules_dir: config.join("workspaces"),
                 common_rules: config.join("common.gitconfig"),
+                ai: ai::AiJobs::default(),
             });
             Ok(())
         })
@@ -103,6 +154,7 @@ pub fn run() {
             links::write_clipboard,
             commands::import_ssh_key,
             commands::forget_ssh_key,
+            commands::delete_ssh_key,
             commands::open_terminal,
             commands::log_frontend,
             commands::log_dir,
@@ -176,6 +228,8 @@ pub fn run() {
             commands::conflicts,
             commands::resolve_conflict,
             commands::resolve_with,
+            commands::merge_tools,
+            commands::run_merge_tool,
             commands::stashes,
             commands::stash_save,
             commands::stash_apply,
@@ -200,6 +254,7 @@ pub fn run() {
             commands::pull,
             commands::push,
             commands::delete_remote_branch,
+            commands::delete_remote_tag,
             commands::clone,
             commands::submodules,
             commands::submodule_update,
@@ -238,9 +293,39 @@ pub fn run() {
             commands::project_board,
             commands::move_project_item,
             commands::add_to_project,
+            commands::create_project,
             commands::ssh_keys,
             commands::generate_ssh_key,
             commands::upload_ssh_key,
+            commands::ai_status,
+            commands::set_ai_key,
+            commands::ai_check,
+            commands::ai_local_models,
+            commands::registry_load,
+            commands::registry_save,
+            commands::registry_relink,
+            commands::mcp_info,
+            commands::agent_tasks,
+            commands::agent_task,
+            commands::start_agent_task,
+            commands::claude_status,
+            commands::claude_sessions,
+            commands::start_claude_session,
+            commands::set_mcp_enabled,
+            commands::ai_commit_message,
+            commands::ai_hook_script,
+            commands::ai_explain_commit,
+            commands::ai_review,
+            commands::ai_explain_branch,
+            commands::ai_resolve_conflicts,
+            commands::ai_assistant_file,
+            commands::personal_skills,
+            commands::read_personal_skill,
+            commands::write_personal_skill,
+            commands::delete_personal_skill,
+            commands::copilot_status,
+            commands::copilot_login,
+            commands::ai_cancel,
             commands::summaries,
             commands::activity,
             commands::repo_stats,
@@ -265,4 +350,14 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Gitsune");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn identifiant_aligne_sur_la_configuration() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(conf["identifier"], super::IDENTIFIER);
+    }
 }

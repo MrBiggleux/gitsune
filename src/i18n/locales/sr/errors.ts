@@ -100,7 +100,29 @@ export const errors: Messages['errors'] = {
     'Neispravne oznake upravljanog bloka u „{subject}” (<!-- gitsune:begin … --> bez kraja…): ispravite ih ručno.',
   hooksPathInUse:
     'core.hooksPath već pokazuje na „{subject}”: uklonite to podešavanje (Podešavanja repozitorijuma › Hookovi) ili postavite hookove u deljenom režimu.',
+  invalidSkillName:
+    'Ime skill-a nije prihvaćeno: „{subject}” (mala slova, cifre i crtice, najviše 64 znaka).',
+  sourceSkill: 'Ovaj skill dolazi iz deljenog izvora „{subject}”: izmenite ga u izvoru.',
   sourceHooks: 'Ovi hookovi dolaze iz deljenog izvora „{subject}”: izmenite ih u izvoru.',
+  aiKeyMissing: 'Nema API ključa za {subject}: dodajte ga u Podešavanja › AI.',
+  aiKeyRejected: '{subject} je odbio API ključ: proverite ga u Podešavanja › AI.',
+  aiBusy:
+    '{subject} je preopterećen ili je dostignuto ograničenje zahteva: pokušajte ponovo za trenutak.',
+  aiRefused: 'Model je odbio da odgovori ({subject}).',
+  aiServerUnreachable:
+    'Lokalni server modela ne odgovara na „{subject}”: pokrenite ga (LM Studio: Developer › Start Server; Ollama: otvorite aplikaciju) ili ispravite adresu u Podešavanja › AI.',
+  aiModelMissing:
+    'Model „{subject}” nije pronađen na lokalnom serveru: preuzmite ga ili učitajte, ili izaberite drugi u Podešavanja › AI.',
+  aiContextExceeded:
+    'Zahtev premašuje kontekst modela {subject}: povećajte ga u lokalnom serveru (LM Studio: Context Length; Ollama: num_ctx) ili pošaljite manje izmena.',
+  agentTasksDenied:
+    'GitHub odbija pristup zadacima Copilot agenta ({subject}): potreban je token sa preciznim dozvolama (ili GitHub App) sa dozvolom „Agent tasks”, Copilot pretplata koja uključuje cloud agenta i agent uključen za ovaj repozitorijum.',
+  claudeMissing:
+    'Claude Code nije pronađen: instalirajte CLI `claude` (claude.ai/code), prijavite se sa `claude auth login`, pa pokušajte ponovo.',
+  copilotMissing:
+    'GitHub Copilot CLI nije pronađen: instalirajte ga (vidi Podešavanja › AI), pa ponovo pokrenite Gitsune.',
+  copilotLogin:
+    'GitHub Copilot CLI nije prijavljen: koristite „Prijavi se“ u Podešavanja › AI ili pokrenite `copilot login` u terminalu.',
   locked: 'Repozitorijum je zaključao drugi program (.lock fajl).',
   alreadyExists: 'Već postoji.',
   notFound: 'Nije pronađeno.',

@@ -142,6 +142,14 @@ export const issues = {
     linked: 'lié au dépôt',
     closedProject: 'fermé',
     mode: { board: 'Tableau', table: 'Table' },
+    create: 'Nouveau projet',
+    createName: 'Nom du projet',
+    createPlaceholder: 'Nom du projet, par exemple « Feuille de route »',
+    createSubmit: 'Créer',
+    createCancel: 'Annuler',
+    createHint:
+      'Créé chez le propriétaire du dépôt et lié à ce dépôt, avec les colonnes Todo, In Progress et Done (portée « project » du jeton).',
+    created: 'Projet « {name} » créé',
     noProjects: 'Aucun projet',
     noProjectsHint:
       'Aucun projet n’est lié à ce dépôt ni à son propriétaire. Créez-en un sur GitHub (Projects).',
@@ -176,6 +184,7 @@ export const issues = {
     comment: 'Impossible de commenter l’issue #{number}',
     move: 'Impossible de déplacer la carte',
     addToProject: 'Impossible d’ajouter l’issue au projet',
+    createProject: 'Impossible de créer le projet',
   },
   ghost: 'compte supprimé',
   sidebar: 'Issues',

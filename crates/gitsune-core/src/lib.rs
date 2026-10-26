@@ -6,7 +6,9 @@
 // En premier : les macros `bail!` et `err!` servent à tous les modules.
 #[macro_use]
 pub mod error;
+pub mod agent_sessions;
 pub mod ai;
+pub mod assist;
 pub mod attributes;
 mod config_text;
 pub mod conflicts;
@@ -19,11 +21,15 @@ pub mod hosted;
 pub mod identity;
 pub mod index;
 pub mod lfs;
+pub mod mcp;
 pub mod media;
 pub mod mentions;
+pub mod merge_tool;
 pub mod merged;
 pub mod ops;
 pub mod ownership;
+pub mod personal_skills;
+pub mod registry;
 pub mod remote;
 pub mod repo;
 pub mod repo_settings;

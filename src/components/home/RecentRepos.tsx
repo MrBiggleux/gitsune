@@ -3,8 +3,6 @@ import {
   ArrowDown,
   ArrowUp,
   Cloud,
-  ExternalLink,
-  FolderOpen,
   FolderX,
   GitBranch,
   LayoutGrid,
@@ -12,17 +10,14 @@ import {
   Search,
   Server,
   Star,
-  StarOff,
   Trash2,
   X,
-  SquareTerminal,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useAnimations } from '../../hooks/useTheme';
-import { backend } from '../../lib/backend';
-import { t as translate, useT } from '../../i18n';
+import { useT } from '../../i18n';
 import { formatTime, hueOf } from '../../lib/format';
-import { openRepo, openTerminal } from '../../lib/open';
+import { openRepo } from '../../lib/open';
 import type { HostedRepo, RepoSummary } from '../../lib/types';
 import { providerName } from '../../store/accounts';
 import { useRecent, type RecentRepo } from '../../store/recent';
@@ -30,7 +25,8 @@ import { matchesLabels, useRepoLabels } from '../../store/repoLabels';
 import { useSettings } from '../../store/settings';
 import { useTabs } from '../../store/tabs';
 import { openMenu } from '../Menu';
-import { LabelChips, labelMenuItems } from '../RepoLabels';
+import { LabelChips } from '../RepoLabels';
+import { homeRepoMenu } from './repoMenu';
 import { Avatar } from '../ui';
 import { middleEllipsis, shortenPath } from './shared';
 
@@ -198,41 +194,6 @@ function RepoSection({
   );
 }
 
-function repoMenu(repo: RecentRepo, missing: boolean) {
-  const { togglePin, remove } = useRecent.getState();
-  return [
-    !missing && {
-      label: translate('home.recent.open'),
-      icon: <ExternalLink size={15} />,
-      onClick: () => void openRepo(repo.path),
-    },
-    {
-      label: repo.pinned ? translate('home.recent.unpin') : translate('home.recent.pin'),
-      icon: repo.pinned ? <StarOff size={15} /> : <Star size={15} />,
-      onClick: () => togglePin(repo.path),
-    },
-    !missing && {
-      label: translate('home.recent.openFolder'),
-      icon: <FolderOpen size={15} />,
-      onClick: () => void backend.openPath(repo.path),
-    },
-    !missing && {
-      label: translate('home.recent.openTerminal'),
-      icon: <SquareTerminal size={15} />,
-      onClick: () => void openTerminal(repo.path),
-    },
-    '-' as const,
-    ...labelMenuItems(repo.path),
-    '-' as const,
-    {
-      label: translate('home.recent.removeFromList'),
-      icon: <Trash2 size={15} />,
-      danger: true,
-      onClick: () => remove(repo.path),
-    },
-  ];
-}
-
 function RepoItem({
   repo,
   summary,
@@ -257,6 +218,16 @@ function RepoItem({
   // Nom choisi pour l'onglet (renommage), sinon celui du dépôt ; la teinte reste celle du dépôt.
   const alias = useTabs((s) => s.aliases[repo.path]);
   const name = alias ?? repo.name;
+  const menu = () =>
+    homeRepoMenu({
+      path: repo.path,
+      name: repo.name,
+      branch: summary?.branch,
+      hosted: summary?.hosted,
+      missing,
+      pinned: !!repo.pinned,
+      inRecents: true,
+    });
 
   const onOpen = () => {
     if (!missing) void openRepo(repo.path);
@@ -313,7 +284,7 @@ function RepoItem({
         className={`repo-row${missing ? ' missing' : ''}`}
         onClick={onOpen}
         onKeyDown={(e) => e.key === 'Enter' && onOpen()}
-        onContextMenu={(e) => openMenu(e, repoMenu(repo, missing))}
+        onContextMenu={(e) => openMenu(e, menu())}
         title={repo.path}
       >
         <span className="repo-icon small" style={{ '--hue': hue } as React.CSSProperties}>
@@ -353,7 +324,7 @@ function RepoItem({
       className={`repo-card${missing ? ' missing' : ''}`}
       onClick={onOpen}
       onKeyDown={(e) => e.key === 'Enter' && onOpen()}
-      onContextMenu={(e) => openMenu(e, repoMenu(repo, missing))}
+      onContextMenu={(e) => openMenu(e, menu())}
     >
       <div className="repo-card-head">
         <span className="repo-icon" style={{ '--hue': hue } as React.CSSProperties}>

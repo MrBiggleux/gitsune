@@ -37,7 +37,7 @@ export const en: HelpContent = {
         {
           type: 'steps',
           items: [
-            '**Open** an existing repository ({key:open}), **clone** one ({key:clone}) or **create** a new one from the **+** button of the tab bar.',
+            '**Open** an existing repository ({key:open}), **clone** one ({key:clone}) or **create** a new one from the **+** button of the tab bar. Or **drag** one or more folders onto the window: one tab per repository; a folder that is not one can become one.',
             'When cloning, the **My repositories** tab lists the repositories of your accounts (see [Accounts and hosts](#accounts)); a copied URL is picked up from the clipboard.',
             'Work in the repository: [graph](#graph) in the middle, branches on the left ({key:sidebar}), details and [current changes](#changes) on the right ({key:details}, {key:changes}).',
           ],
@@ -60,7 +60,7 @@ export const en: HelpContent = {
             '**Quick open** a known repository: {key:quickOpen}; next tab: {key:next}; n-th tab: {key:goto}; close: {key:close}.',
             '**Right-click** a tab: rename it, put it in a **group** (name, color, collapse), give it a **label** (Personal, Work…).',
             'Reorder: drag and drop, or {key:moveTab}.',
-            'Tab badges show commits to pull or push, changed files and conflicts, even in the background. **Right-click a tab**: fetch, pull and push its repository (even when it is not shown), open it on GitHub, its folder or a terminal. The branch name can be hidden to lighten the bar (right-click the tab bar, or Settings › Appearance): it stays in the tooltip.',
+            'Tab badges show commits to pull or push, changed files and conflicts, even in the background. **Right-click a tab**: fetch, pull and push its repository (even when it is not shown), open it on GitHub, its folder or a terminal, group and labels (submenus). The same menu, without the commands that need an open repository, comes up when right-clicking a repository on the home page (recent, workspaces). The branch name can be hidden to lighten the bar (right-click the tab bar, or Settings › Appearance): it stays in the tooltip.',
           ],
         },
         {
@@ -107,7 +107,7 @@ export const en: HelpContent = {
       title: 'Changes and commits',
       summary: 'Stage files or hunks, write the message, commit and push.',
       keywords:
-        'stage unstage hunk discard commit amend message summary convention conventional commits spell checker template signing push',
+        'stage unstage hunk discard commit amend message summary convention conventional commits ai claude artificial intelligence spell checker template signing push',
       blocks: [
         {
           type: 'p',
@@ -126,6 +126,7 @@ export const en: HelpContent = {
           items: [
             '**Discarding** a change (file or hunk) asks for confirmation: it is lost.',
             '**Conventional Commits**: if the repository follows the convention (see [repository settings](#repoSettings)), the summary is checked and Tab completes the suggested type.',
+            '**AI-written message**: the ✦ button of the summary writes the message from the staged diff and the style of recent commits (including the repository convention); click again to stop. The magnifier button, next to Amend, **reviews** the staged changes before committing. See [AI helpers](#assist).',
             '**Spell checker**: underlined words, right-click for suggestions or to add to the dictionary. Languages in Settings › Spelling (or per repository).',
             '**Signing** commits (OpenPGP, SSH, X.509): turn it on in the repository settings, Signing section.',
             '**Stash**: put changes aside (Stash button of the toolbar) and get them back later (Pop, or double-click in the sidebar).',
@@ -151,9 +152,9 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Create** a branch: **Branch** button of the toolbar, or “New branch here…” on a commit.',
-            '**Tracked branch** (upstream): change it with “Tracked branch…”; its commits to pull or push are shown next to the name.',
+            '**Tracked branch** (upstream): change it with “Tracked branch…”; its commits to pull or push are shown next to the name. When deleting the local branch, a checkbox (unchecked) also deletes its tracked branch on the server.',
             '**Merge** (also `--no-ff`) and **rebase** from a branch menu; a conflict opens the [resolution assistant](#conflicts).',
-            '**Tags**: “New tag here…” on a commit, then “Push tags”.',
+            '**Tags**: “New tag here…” on a commit, then “Push tags”. When deleting a tag, a checkbox (unchecked) also deletes it on the server.',
           ],
         },
         { type: 'h', text: 'After a pull request is merged' },
@@ -175,7 +176,7 @@ export const en: HelpContent = {
       title: 'Resolving conflicts',
       summary: 'Finish a merge, rebase or cherry-pick interrupted by conflicts.',
       keywords:
-        'conflict merge rebase cherry-pick revert continue skip abort ours theirs both base diff3 resolution',
+        'conflict merge rebase cherry-pick revert continue skip abort ours theirs both base diff3 resolution winmerge beyond compare araxis kdiff3 meld',
       blocks: [
         {
           type: 'p',
@@ -186,6 +187,8 @@ export const en: HelpContent = {
           items: [
             '**Resolve** opens the assistant, file by file and conflict by conflict.',
             'For each conflict, pick **ours** (current branch), **theirs** (merged branch), **both** (in either order) or the **base**; the result stays editable by hand.',
+            '**External tool**: with a merge tool chosen in Settings › Git (WinMerge, Beyond Compare, Araxis Merge, KDiff3, Meld, P4Merge, Sublime Merge, VS Code… or any other with its arguments), “Open in…” resolves the file there; when it closes, Gitsune reads the result and offers to mark it as resolved.',
+            '**Suggest with AI**: one suggestion per conflict, with its explanation, joins the choices (**AI** button); “Keep the AI suggestions” takes them all, to review in the result ([AI helpers](#assist)).',
             'A resolved file is staged. When everything is resolved, **Continue** finishes the operation (the merge commit, the next rebase step…).',
           ],
         },
@@ -207,7 +210,7 @@ export const en: HelpContent = {
             '**Fetch** gets the news from every remote (pruning deleted branches); **Pull** brings them into the current branch; **Push** sends your commits.',
             '**Pull strategy**: merge, rebase or fast-forward only. Global in Settings › Git, or per repository (Pull button menu, or [repository settings](#repoSettings)).',
             '**Force push**: first checks that the remote branch has not moved since your last fetch, so you do not overwrite someone else’s work.',
-            '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date) and while the window is minimized. Settings › Git, or per repository. **Fetch all tabs**: right-click the tab bar or use the command palette ({key:palette}); “Fetch the group’s tabs” in a group’s menu.',
+            '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date) and while the window is minimized. Settings › Git, or per repository. **Fetch all tabs**: right-click the tab bar or use the command palette ({key:palette}); “Fetch the group’s tabs” in a group’s menu. **Fetch with pull and push** (Settings › Git): a pull fetches every remote and a push is followed by a fetch; in the sidebar, each branch’s commits to pull (blue) and to push (green) stay up to date.',
             '**Remotes**: add them from the sidebar; their account is chosen in the repository settings, “Remotes and accounts” section. **Open on GitHub** (Azure DevOps, GitLab…): button on the right of the toolbar (right-click for the other remotes), a tab’s menu or the command palette.',
           ],
         },
@@ -232,7 +235,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Several accounts** per host: a repository’s account is chosen in its settings; otherwise the first account of the host is used.',
-            '**SSH keys** (Settings › SSH keys): SSH agent, key per account, ed25519 key creation (passphrase in the keychain) or adding an existing key (`.pub`, left where it is), copying the public key to the clipboard, sending it to GitHub (token scope “write:public_key”; if it fails, Gitsune offers to open GitHub’s page with the key copied). Organization with SSO (SAML): authorize the key and the token for the organization (“Configure SSO”).',
+            '**SSH keys** (Settings › SSH keys): SSH agent, key per account, ed25519 key creation (passphrase in the keychain) or adding an existing key (`.pub`, left where it is), copying the public key to the clipboard, sending it to GitHub (token scope “write:public_key”; if it fails, Gitsune offers to open GitHub’s page with the key copied). Organization with SSO (SAML): authorize the key and the token for the organization (“Configure SSO”). A key’s bin icon **deletes** it from disk (private key and `.pub`, after confirmation), with its passphrase and its link to accounts.',
             '**Git identity** (name and email of commits): global in Settings › Git, or per repository.',
             'A missing token **scope** (issues, projects…) is reported by name, to add at the host; for a classic GitHub token, “Verify” also lists the missing ones.',
           ],
@@ -251,7 +254,7 @@ export const en: HelpContent = {
             '**Pull requests** (GitHub, Azure DevOps, GitLab): toolbar button or sidebar. Review state, detailed checks (CI), branch checkout, closed PRs.',
             '**Stacks**: PRs built on top of each other are grouped.',
             '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket): from the palette ({key:palette}, “Issues”): filters, details and comments, creation, closing, labels, assignees, branch for an issue.',
-            '**Boards**: GitHub Projects, GitLab boards and Azure Boards, with drag and drop of cards.',
+            '**Boards**: GitHub Projects, GitLab boards and Azure Boards, with drag and drop of cards. On GitHub, **New project** (+ button) creates one, linked to the repository, with Todo, In Progress and Done columns (`project` scope).',
           ],
         },
         {
@@ -332,7 +335,7 @@ export const en: HelpContent = {
       title: 'Hooks and shared sources',
       summary: 'Scripts run by Git, shared between repositories or provided by the team.',
       keywords:
-        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath global shared sources skills team update editor new hook',
+        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath global shared sources skills team update editor new hook ai claude templates library using csproj ticket',
       blocks: [
         {
           type: 'p',
@@ -344,6 +347,8 @@ export const en: HelpContent = {
             '**Link** a hooks folder (`core.hooksPath`): they follow the repository’s updates. **Copy** to `.git/hooks`: a frozen copy.',
             'Each hook can be turned on or off one by one.',
             '**Global hooks** (Settings › Hooks): for every repository. Once the folder is chosen or created, **New hook** adds one (prefilled, made executable) and the pencil opens the editor: syntax highlighting, suggestions ({key:editorComplete}) for the hook’s arguments (`$1`…), variables, `git` commands and templates (`if`, `while read`…), saving ({key:editorSave}).',
+            '**Templates** (global hook editor): a library of common, ready-to-use hooks. .NET: sort the `using` directives of `.cs` files and the items of `.csproj` / `.props` files (fewer conflicts, easier to resolve), check `dotnet format`. Messages: a ticket reference required at the start (`ABC-123`, `AB#123`, `#123`), ticket taken from the branch name, Conventional Commits. Quality: whitespace and conflict markers, files too large, secrets. Push: protected branches, tests before pushing; and changed dependencies after a merge. On a new hook, the template sets the hook and its script; on an existing hook, it is added to the script, in its own section. Sorting goes through the index: only what is staged is sorted. Some are set with `git config` (ticket pattern, maximum size, protected branches, test command), shown under the template.',
+            '**Write with AI** (global hook editor): describe what the hook should do, or the change you want; AI writes the script, taking the hook’s arguments into account, and it appears in the editor. Nothing is saved: review it, go back to the previous script if needed, then save ([AI helpers](#assist)).',
             '**Shared sources** (Settings › Shared sources): a Git repository or a folder, even on a network share, that provides hooks and skills to the team. Gitsune keeps an up-to-date copy; updates that bring executed code are offered before being applied.',
           ],
         },
@@ -369,8 +374,61 @@ export const en: HelpContent = {
             'Edit them without leaving Gitsune, or create them from templates.',
             'The dropdowns at the top show only one assistant’s files (**Show all** by default) or one type of file (instructions, skills, prompts…); drag the separator between the list and the editor to resize them.',
             '**Single source**: `CLAUDE.md` can import `AGENTS.md`, so the instructions are written once.',
+            '**Spell checker and AI**: Markdown files are checked by the spell checker; “Write with AI” writes or edits a skill, instructions, a prompt or an agent ([AI helpers](#assist)).',
             'From a [shared source](#hooks): skills, hooks and instructions deployed locally (excluded from Git) or shared (committed). Instructions form a **managed block**, updated without touching the rest of the file.',
           ],
+        },
+      ],
+    },
+    assist: {
+      title: 'AI helpers',
+      summary:
+        'Commit messages, review, explanations, conflicts and hooks written by Claude, ChatGPT, Gemini, Copilot or a local model.',
+      keywords:
+        'ai mcp server agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp offline api key model commit message review explain conflict hook skill spell switch',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Gitsune can rely on the model of your choice to write and review. Nothing is sent until the provider is set up, nor unless you ask, and only what the request needs. Nothing is ever committed or saved for you: always review the proposal. These features are off by default: the **AI features** switch (Settings › AI) shows them; when off, it hides everything AI-related.',
+        },
+        { type: 'h', text: 'Providers (Settings › AI)' },
+        {
+          type: 'list',
+          items: [
+            '**Claude** (Anthropic), **ChatGPT** (OpenAI) and **Gemini** (Google): with an API key, billed per use by the provider and stored in the system keychain. Three models each, from fastest to most capable, with their price.',
+            '**GitHub Copilot**: through GitHub Copilot CLI, to install, then **Sign in** (browser) or `copilot login` in a terminal; a GitHub CLI (`gh`) session works too. Requests count toward the Copilot subscription, personal or business. The model has no tools: it reads and changes nothing on the machine.',
+            '**Local model**: a model running on your machine (or your network) with **LM Studio**, **Ollama**, **Jan**, **llama.cpp** or any server compatible with the OpenAI API. Nothing leaves the machine and no key is needed: choose the server (its address is filled in), start it, then pick one of the models it offers (**Test** reloads the list). Slower and less accurate than an online model: Gitsune sends it a shorter diff; set a context window of at least 8,000 tokens in the server.',
+          ],
+        },
+        { type: 'h', text: 'MCP server (coding assistants)' },
+        {
+          type: 'p',
+          text: 'Settings › AI › **Gitsune MCP server** (off by default): Claude Code, GitHub Copilot, VS Code or Cursor can then look up the repositories known to Gitsune — recent ones and workspaces, under the names and labels you gave them — with their status, branches and latest commits. Read-only, and only those repositories. The command or file to copy for each assistant is shown under the switch; turning AI features off also stops the server.',
+        },
+        { type: 'h', text: 'Cloud agents (Agents button of the toolbar)' },
+        {
+          type: 'list',
+          items: [
+            '**GitHub Copilot**: tasks handed to the cloud agent on this repository (state, branch, pull request, sessions with their prompt, model and usage), refreshed every 30 s while a task is running. **New task** hands it one: prompt, base branch, model, custom agent (`.github/agents`), pull request at the end. GitHub API in preview: a fine-grained token with the “Agent tasks” permission may be needed.',
+            '**Claude Code**: cloud sessions found in recent commits (`Claude-Session:` line), with their branch, PR and a link to claude.ai — no API lists them, follow their status on claude.ai. **New task** › Claude Code opens a terminal on the repository and runs `claude --cloud`: the session starts from the current branch as it is on GitHub (push it first).',
+          ],
+        },
+        { type: 'h', text: 'What AI can do' },
+        {
+          type: 'list',
+          items: [
+            '**Commit message**: the ✦ button of the summary, from the staged diff and the style of recent commits ([Changes and commits](#changes)).',
+            '**Review before committing**: the magnifier button of the commit area; remarks (bugs, secrets, debug leftovers…) show in a window, without changing anything.',
+            '**Explain a commit**: the ✦ button of a commit’s details, or right-click in the graph; the explanation stays for the session.',
+            '**Explain a branch**: right-click a branch; AI describes its purpose, its changes and its state compared to the main branch, from its commits and its diff since the common ancestor.',
+            '**Conflicts**: “Suggest with AI” in the [conflict assistant](#conflicts) adds an **AI** choice to each conflict, with its explanation.',
+            '**Hooks**: “Write with AI” in the editor of a [global hook](#hooks).',
+            '**Skills**: Settings › Skills for your personal skills (`~/.claude/skills`, `~/.copilot/skills`, valid in all repositories), repository settings › [AI assistants](#ai) for a repository’s own. Spell checker, Markdown preview and “Write with AI”.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'A diff that is too long is only partly sent: summarised files (lock files, minified files, beyond the limit) are reported.',
         },
       ],
     },
@@ -423,7 +481,7 @@ export const en: HelpContent = {
       title: 'Application settings',
       summary: 'Themes, language, density, spelling, notifications.',
       keywords:
-        'settings theme dark light accent density font language spelling notifications log gravatar avatars animations common rules workspace',
+        'settings theme dark light high contrast accessibility accent density font language spelling ai claude api key notifications log gravatar avatars animations common rules workspace',
       blocks: [
         {
           type: 'p',
@@ -432,9 +490,11 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), accent color (the icon’s in the Gitsune themes, the theme’s elsewhere), density, code font, file icons, animations.',
-            '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs).',
+            '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), two **high contrast** themes for accessibility (very readable text, strong borders and keyboard focus), used automatically when the system asks for high contrast (**System high contrast** setting); with a Windows contrast theme, Gitsune uses its colors (background, text, selection) while keeping those of diffs, syntax and branches, accent color (the icon’s in the Gitsune themes, the theme’s elsewhere, fixed in high contrast), density, code font, file icons, animations.',
+            '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs). Labels, tab names and recent repositories are saved in a configuration file and in each repository (`.git/gitsune`): they follow a moved folder and survive a reinstall.',
             '**Spelling**: languages checked in commit messages, personal dictionary.',
+            '**AI**: **AI features** switch (hide everything), provider (Claude, ChatGPT, Gemini, GitHub Copilot or local model), model and API key (or local server address), stored in the system keychain ([AI helpers](#assist)).',
+            '**Skills**: your personal skills, read by Claude Code and GitHub Copilot in every repository; those from a shared source are read-only.',
             '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces.',
             '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',
             '**Links and issues**: clickable references to Jira, Linear… ([Pull requests and issues](#pullRequests)).',

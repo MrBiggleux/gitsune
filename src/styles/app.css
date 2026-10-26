@@ -153,7 +153,7 @@ textarea {
 .btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 550;
 }
 .btn.primary:hover:not(:disabled) {
@@ -163,7 +163,7 @@ textarea {
 .btn.danger {
   background: var(--error);
   border-color: var(--error);
-  color: #fff;
+  color: var(--on-error);
 }
 .btn.ghost {
   background: transparent;
@@ -575,13 +575,22 @@ textarea {
 .tab-branch.busy {
   color: var(--warn);
 }
+/*
+ * Chiffre d'un badge centré sur son tracé (hauteur des chiffres) et non sur sa ligne de
+ * texte, plus haute en bas (jambages) : sans cela, il paraît plus haut que la flèche.
+ */
+.badge-num {
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}
 /* Commits à tirer / à pousser (badges d'onglet). */
 .tab-sync {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 1px;
   height: 17px;
-  padding: 0 5px 0 3px;
+  padding: 0 4.5px 0 3.5px;
   border-radius: 9px;
   font-size: 10.5px;
   font-weight: 650;
@@ -1005,6 +1014,39 @@ textarea {
 }
 .combobox-toggle svg {
   transition: transform 0.2s var(--ease);
+}
+
+/* Dossiers glissés sur la fenêtre : voile et carte centrale. */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter: blur(3px);
+  pointer-events: none;
+}
+.drop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  padding: 32px 40px;
+  border: 2px dashed var(--accent);
+  border-radius: 16px;
+  background: var(--bg-elev);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--accent) 18%, transparent);
+  text-align: center;
+}
+.drop-card strong {
+  font-size: 15px;
+}
+.drop-icon {
+  color: var(--accent);
 }
 
 /* ── Fenêtres de dialogue ────────────────────────────────────────────────── */
@@ -1633,7 +1675,8 @@ body.dragging-tab * {
 .toolbar-repo-name.renamed,
 .repo-row-name.renamed,
 .repo-card-name.renamed,
-.top-repo-name.renamed {
+.top-repo-name.renamed,
+.ws-name.renamed {
   font-style: italic;
 }
 .tab-title-input {

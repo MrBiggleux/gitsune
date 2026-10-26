@@ -234,6 +234,15 @@ export const dialogs = {
     importedBadge: 'ajoutée',
     forget: 'Retirer de la liste (le fichier reste en place)',
     forgetFailed: 'Retrait de la clé impossible',
+    delete: 'Supprimer la clé…',
+    deleteTitle: 'Supprimer la clé « {name} » ?',
+    deleteMessage:
+      'La clé privée et la clé publique sont supprimées du disque ({path}) : c’est définitif. Pensez à la retirer aussi des hébergeurs où elle est enregistrée (GitHub, GitLab…).',
+    deleteUsedBy: 'Utilisée par : {accounts}. Ces comptes n’auront plus de clé associée.',
+    deleteConfirm: 'Supprimer définitivement',
+    deleted: 'Clé SSH supprimée',
+    deletedUnlinked: 'Retirée des comptes : {accounts}',
+    deleteFailed: 'Suppression de la clé impossible',
     importFile: 'Clé publique (.pub)',
     importHelp:
       'La clé reste à sa place : Gitsune retient son emplacement. La clé privée (même nom, sans .pub) sert aux opérations SSH si elle est à côté.',
@@ -284,6 +293,8 @@ export const dialogs = {
     },
     sections: {
       ssh: 'Clés SSH',
+      skills: 'Skills',
+      assist: 'IA',
       accounts: 'Comptes',
       sources: 'Sources partagées',
       hooks: 'Hooks',
@@ -309,6 +320,15 @@ export const dialogs = {
     shown: 'affiché',
     accent: 'Couleur d’accent',
     accentDesc: 'Boutons, sélection, focus.',
+    accentHighContrast:
+      'Le thème à contraste élevé garde sa propre couleur d’accent, choisie pour rester lisible.',
+    systemContrast: 'Contraste élevé du système',
+    systemContrastDesc:
+      'Quand le système demande un contraste élevé (macOS : Augmenter le contraste ; Windows : thèmes de contraste), le thème à contraste élevé remplace celui choisi.',
+    systemContrastForced:
+      'Un thème de contraste de Windows est actif : Gitsune reprend ses couleurs (fond, texte, sélection) et suit son mode clair ou sombre. Désactivé, Windows impose ses couleurs à toute l’interface, au risque de perdre la coloration des différences et des branches.',
+    systemContrastOn:
+      'Le système demande un contraste élevé : le thème à contraste élevé est affiché à la place de celui choisi.',
     accentTheme: 'Celle du thème',
     accentCustom: 'Couleur personnalisée',
     reset: 'Réinitialiser',
@@ -348,6 +368,9 @@ export const dialogs = {
     pullRebase: 'Pull avec rebase',
     pullRebaseDesc:
       'Rejoue vos commits locaux sur la branche distante plutôt que de créer un commit de merge.',
+    fetchOnSync: 'Fetch avec pull et push',
+    fetchOnSyncDesc:
+      'Un pull récupère tous les remotes, pas seulement celui de la branche, et un push est suivi d’un fetch : branches et compteurs à tirer ou à pousser restent à jour.',
     autoFetch: 'Fetch automatique',
     autoFetchDesc: 'Fetch des remotes à l’ouverture d’un dépôt puis à intervalle régulier.',
     backgroundFetch: 'Fetch des onglets en arrière-plan',
@@ -363,6 +386,20 @@ export const dialogs = {
     cloneDirDesc: 'Vide : ~/source ou ~/Projects s’il existe, sinon le dossier personnel.',
     cloneDirAuto: 'Automatique',
     terminal: 'Terminal',
+    mergeToolTitle: 'Conflits',
+    mergeTool: 'Outil de fusion externe',
+    mergeToolDesc:
+      'Pour résoudre un conflit dans WinMerge, Beyond Compare, Araxis Merge… : bouton « Ouvrir dans… » de l’assistant de conflits.',
+    mergeToolNone: 'Aucun (assistant de Gitsune)',
+    mergeToolCustom: 'Autre outil…',
+    mergeToolFound: 'trouvé',
+    mergeToolPath: 'Programme',
+    mergeToolPathPlaceholder: 'Chemin de l’exécutable',
+    mergeToolNotFound: 'Introuvable sur ce poste : indiquez le chemin du programme.',
+    mergeToolArgs: 'Arguments',
+    mergeToolArgsHelp:
+      'Variables : $BASE (ancêtre commun), $LOCAL (notre version), $REMOTE (leur version), $MERGED (fichier du dépôt, où l’outil enregistre le résultat).',
+    mergeToolReset: 'Arguments par défaut',
     terminalCommand: 'Commande du terminal',
     terminalCommandDesc:
       'Vide : celui du système. {path} est remplacé par le dossier du dépôt ; guillemets pour un chemin avec des espaces. Ex. "C:\\Program Files\\Git\\git-bash.exe" --cd={path}, open -a iTerm {path}, wezterm start --cwd {path}.',

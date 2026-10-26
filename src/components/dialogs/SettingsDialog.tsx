@@ -27,6 +27,8 @@ import {
   KeyRound,
   Layers,
   ListChecks,
+  Sparkles,
+  Wand2,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
@@ -35,8 +37,13 @@ import { backend } from '../../lib/backend';
 import { useWorkspaces } from '../../store/workspaces';
 import { SIDEBAR_SECTION_LABELS, SIDEBAR_SECTIONS } from '../../lib/sidebarSections';
 import { themeName } from '../../lib/themeName';
-import { THEMES, type ThemeInfo } from '../../lib/themes';
-import { useThemeKind } from '../../hooks/useTheme';
+import { isHighContrast, THEMES, type ThemeInfo } from '../../lib/themes';
+import {
+  useSystemContrast,
+  useSystemForcedColors,
+  useThemeKind,
+  useThemePalette,
+} from '../../hooks/useTheme';
 import { showSection } from '../repo/sidebarMenu';
 import {
   CODE_FONTS,
@@ -67,11 +74,17 @@ import { SpellSettings } from './SpellSettings';
 import { SpellCheck } from 'lucide-react';
 import { GlobalIdentitySettings } from './IdentityForm';
 import { RulesSettings } from './RulesSettings';
+import { AiSettings } from './AiSettings';
+import { MergeToolSettings } from './MergeToolSettings';
+import { SkillsSettings } from './SkillsSettings';
+import { useAiEnabled } from '../../store/assist';
 
 type Section =
   | 'appearance'
   | 'labels'
   | 'spelling'
+  | 'assist'
+  | 'skills'
   | 'accounts'
   | 'ssh'
   | 'git'
@@ -90,6 +103,8 @@ const GROUPS: { id: string; sections: { id: Section; icon: ReactNode }[] }[] = [
       { id: 'appearance', icon: <Palette size={16} /> },
       { id: 'labels', icon: <Tags size={16} /> },
       { id: 'spelling', icon: <SpellCheck size={16} /> },
+      { id: 'assist', icon: <Sparkles size={16} /> },
+      { id: 'skills', icon: <Wand2 size={16} /> },
     ],
   },
   {
@@ -121,6 +136,11 @@ const SECTIONS = GROUPS.flatMap((g) => g.sections);
 
 export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'>) {
   const t = useT();
+  // Fonctions IA désactivées : pas de section Skills (Réglages › IA reste, pour les rétablir).
+  const aiEnabled = useAiEnabled();
+  const groups = aiEnabled
+    ? GROUPS
+    : GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => s.id !== 'skills') }));
   const [section, setSection] = useState<Section>(() => {
     // « Comptes » ouvert sur l'onglet SSH (anciens liens) : la section Clés SSH.
     const wanted = dialog.section === 'accounts' && dialog.tab === 'ssh' ? 'ssh' : dialog.section;
@@ -144,7 +164,7 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
     >
       <div className="settings-layout">
         <nav className="settings-nav">
-          {GROUPS.map((group, gi) => (
+          {groups.map((group, gi) => (
             <div key={group.id} className="settings-nav-group" role="group">
               {gi > 0 && <span className="settings-nav-separator" aria-hidden />}
               <span className="settings-nav-title">
@@ -195,6 +215,8 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
                 </div>
               )}
               {section === 'spelling' && <SpellSettings />}
+              {section === 'assist' && <AiSettings />}
+              {section === 'skills' && aiEnabled && <SkillsSettings />}
               {section === 'stats' && <Stats />}
               {section === 'about' && <About />}
             </motion.div>
@@ -222,6 +244,9 @@ function Appearance() {
   const t = useT();
   const s = useSettings();
   const kind = useThemeKind();
+  const palette = useThemePalette(kind);
+  const systemContrast = useSystemContrast();
+  const systemForced = useSystemForcedColors();
   const dark = THEMES.filter((theme) => theme.kind === 'dark');
   const light = THEMES.filter((theme) => theme.kind === 'light');
 
@@ -300,7 +325,31 @@ function Appearance() {
         </div>
       </div>
 
-      <Setting title={t('dialogs.settings.accent')} desc={t('dialogs.settings.accentDesc')}>
+      <Setting
+        title={t('dialogs.settings.systemContrast')}
+        desc={t(
+          systemForced
+            ? 'dialogs.settings.systemContrastForced'
+            : systemContrast
+              ? 'dialogs.settings.systemContrastOn'
+              : 'dialogs.settings.systemContrastDesc',
+        )}
+      >
+        <Switch
+          label={t('dialogs.settings.systemContrast')}
+          on={s.systemContrast}
+          onChange={(systemContrast) => s.set({ systemContrast })}
+        />
+      </Setting>
+
+      <Setting
+        title={t('dialogs.settings.accent')}
+        desc={t(
+          isHighContrast(palette)
+            ? 'dialogs.settings.accentHighContrast'
+            : 'dialogs.settings.accentDesc',
+        )}
+      >
         <div className="accent-swatches">
           <button
             type="button"
@@ -534,6 +583,16 @@ function GitSettings({ onRules }: { onRules: (root: string) => void }) {
       <Setting title={t('dialogs.settings.pullRebase')} desc={t('dialogs.settings.pullRebaseDesc')}>
         <Switch on={s.pullRebase} onChange={(pullRebase) => s.set({ pullRebase })} />
       </Setting>
+      <Setting
+        title={t('dialogs.settings.fetchOnSync')}
+        desc={t('dialogs.settings.fetchOnSyncDesc')}
+      >
+        <Switch
+          label={t('dialogs.settings.fetchOnSync')}
+          on={s.fetchOnSync}
+          onChange={(fetchOnSync) => s.set({ fetchOnSync })}
+        />
+      </Setting>
       <Setting title={t('dialogs.settings.autoFetch')} desc={t('dialogs.settings.autoFetchDesc')}>
         <Segmented<string>
           value={String(s.autoFetchMinutes)}
@@ -629,6 +688,8 @@ function GitSettings({ onRules }: { onRules: (root: string) => void }) {
           )}
         />
       </div>
+      <h3>{t('dialogs.settings.mergeToolTitle')}</h3>
+      <MergeToolSettings />
       <h3>{t('workspaces.title')}</h3>
       <WorkspaceSettings onRules={onRules} />
     </div>

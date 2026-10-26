@@ -11,7 +11,6 @@ import {
   FolderSearch,
   Layers,
   MoreHorizontal,
-  Pin,
   RefreshCw,
   Search,
   Trash2,
@@ -35,7 +34,8 @@ import { notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { useWorkspaces, type Workspace } from '../../store/workspaces';
 import { openMenu, openMenuBelow, type MenuItem } from '../Menu';
-import { LabelChips, labelMenuItems } from '../RepoLabels';
+import { LabelChips } from '../RepoLabels';
+import { homeRepoMenu } from './repoMenu';
 import { Spinner } from '../ui';
 
 /** Choisit un dossier et l'ajoute comme espace de travail. */
@@ -126,13 +126,15 @@ function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: s
   // Filtre par étiquettes de l'accueil (en plus du texte).
   const labelFilter = useRepoLabels((s) => s.homeFilter);
   const assignments = useRepoLabels((s) => s.assignments);
+  // Le filtre trouve aussi un dépôt par le nom donné à son onglet.
+  const aliases = useTabs((s) => s.aliases);
   const filtering = !!filter.trim() || labelFilter.length > 0;
   const filtered = useMemo(
     () =>
-      filterWorkspaceRepos(repos, filter).filter((r) =>
+      filterWorkspaceRepos(repos, filter, aliases).filter((r) =>
         matchesLabels(assignments, r.path, labelFilter),
       ),
-    [repos, filter, assignments, labelFilter],
+    [repos, filter, aliases, assignments, labelFilter],
   );
   const tree = useMemo(() => buildWorkspaceTree(filtered), [filtered]);
   // Avec un filtre, tout est déplié pour montrer les résultats.
@@ -336,49 +338,39 @@ function RepoRow({
 }) {
   const t = useT();
   const opened = useTabs((s) => s.tabs.some((tab) => tab.path === repo.path));
+  // Nom donné en renommant l'onglet du dépôt, à la place de celui du dossier.
+  const alias = useTabs((s) => s.aliases[repo.path]);
   const problem = summary?.problem ?? (summary?.exists === false ? 'missing' : null);
   return (
     <div
       className="ws-row ws-repo"
       style={{ paddingLeft: 14 + depth * 18 + 17 }}
       onClick={() => void openRepo(repo.path)}
-      onContextMenu={(e) =>
-        openMenu(e, [
-          `#${repo.relative || name}`,
-          {
-            label: t('workspaces.open'),
-            icon: <FolderGit2 size={15} />,
-            onClick: () => void openRepo(repo.path),
-          },
-          {
-            label: t('workspaces.pin'),
-            icon: <Pin size={15} />,
-            onClick: () => {
-              const recent = useRecent.getState();
-              recent.touch(repo.path, name);
-              if (!recent.repos.find((r) => r.path === repo.path)?.pinned)
-                recent.togglePin(repo.path);
-            },
-          },
-          '-',
-          {
-            label: t('workspaces.openFolder'),
-            icon: <FolderOpen size={15} />,
-            onClick: () => void backend.openPath(repo.path),
-          },
-          {
-            label: t('workspaces.copyPath'),
-            icon: <Copy size={15} />,
-            onClick: () => copyPath(repo.path, t('workspaces.copied')),
-          },
-          '-',
-          ...labelMenuItems(repo.path),
-        ])
+      onContextMenu={(e) => {
+        const recent = useRecent.getState().repos.find((r) => r.path === repo.path);
+        openMenu(
+          e,
+          homeRepoMenu({
+            path: repo.path,
+            name: name || repo.relative,
+            branch: summary?.branch,
+            hosted: summary?.hosted,
+            missing: problem === 'missing' || problem === 'denied',
+            pinned: !!recent?.pinned,
+            inRecents: false,
+          }),
+        );
+      }}
+      title={
+        alias
+          ? `${repo.path}\n${t('app.tabs.realName', { name: name || repo.relative })}`
+          : repo.path
       }
-      title={repo.path}
     >
       <FolderGit2 size={15} className="ws-repo-icon" />
-      <span className="ws-name">{name || t('workspaces.rootRepo')}</span>
+      <span className={`ws-name${alias ? ' renamed' : ''}`}>
+        {alias ?? (name || t('workspaces.rootRepo'))}
+      </span>
       {opened && <span className="ws-open-dot" />}
       <LabelChips path={repo.path} />
       <span className="grow" />

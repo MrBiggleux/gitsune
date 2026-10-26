@@ -235,6 +235,15 @@ export const dialogs: Messages['dialogs'] = {
     importedBadge: 'dodat',
     forget: 'Ukloni sa liste (fajl ostaje na mestu)',
     forgetFailed: 'Uklanjanje ključa nije uspelo',
+    delete: 'Obriši ključ…',
+    deleteTitle: 'Obrisati ključ „{name}”?',
+    deleteMessage:
+      'Privatni i javni ključ se brišu sa diska ({path}): to je trajno. Ne zaboravite da ga uklonite i sa servisa na kojima je registrovan (GitHub, GitLab…).',
+    deleteUsedBy: 'Koriste ga: {accounts}. Ovi nalozi više neće imati pridružen ključ.',
+    deleteConfirm: 'Obriši trajno',
+    deleted: 'SSH ključ je obrisan',
+    deletedUnlinked: 'Uklonjen sa naloga: {accounts}',
+    deleteFailed: 'Brisanje ključa nije uspelo',
     importFile: 'Javni ključ (.pub)',
     importHelp:
       'Ključ ostaje na svom mestu: Gitsune pamti njegovu lokaciju. Privatni ključ (isto ime, bez .pub) koristi se za SSH operacije ako je pored njega.',
@@ -285,6 +294,8 @@ export const dialogs: Messages['dialogs'] = {
     },
     sections: {
       ssh: 'SSH ključevi',
+      skills: 'Skillovi',
+      assist: 'AI',
       accounts: 'Nalozi',
       sources: 'Deljeni izvori',
       hooks: 'Hookovi',
@@ -310,6 +321,15 @@ export const dialogs: Messages['dialogs'] = {
     shown: 'prikazano',
     accent: 'Boja naglaska',
     accentDesc: 'Dugmad, izbor, fokus.',
+    accentHighContrast:
+      'Tema visokog kontrasta zadržava sopstvenu boju naglaska, izabranu da ostane čitljiva.',
+    systemContrast: 'Sistemski visoki kontrast',
+    systemContrastDesc:
+      'Kada sistem traži visoki kontrast (macOS: Increase contrast; Windows: teme kontrasta), tema visokog kontrasta zamenjuje izabranu.',
+    systemContrastForced:
+      'Uključena je Windows tema kontrasta: Gitsune preuzima njene boje (pozadina, tekst, izbor) i prati njen svetli ili tamni režim. Kad je isključeno, Windows nameće svoje boje celom interfejsu, pa se mogu izgubiti boje razlika i grana.',
+    systemContrastOn:
+      'Sistem traži visoki kontrast: prikazuje se tema visokog kontrasta umesto izabrane.',
     accentTheme: 'Boja teme',
     accentCustom: 'Prilagođena boja',
     reset: 'Vrati podrazumevano',
@@ -347,6 +367,9 @@ export const dialogs: Messages['dialogs'] = {
     pullRebase: 'Pull sa rebase-om',
     pullRebaseDesc:
       'Ponovo primenjuje tvoje lokalne komitove na udaljenu granu umesto da pravi merge komit.',
+    fetchOnSync: 'Fetch uz pull i push',
+    fetchOnSyncDesc:
+      'Pull preuzima sve remote-ove, ne samo onaj od grane, a posle push-a sledi fetch: grane i brojači za povlačenje ili slanje ostaju ažurni.',
     autoFetch: 'Automatski fetch',
     autoFetchDesc: 'Fetch remote-ova pri otvaranju repozitorijuma, pa u redovnim intervalima.',
     backgroundFetch: 'Fetch kartica u pozadini',
@@ -362,6 +385,20 @@ export const dialogs: Messages['dialogs'] = {
     cloneDirDesc: 'Prazno: ~/source ili ~/Projects ako postoji, inače lična fascikla.',
     cloneDirAuto: 'Automatski',
     terminal: 'Terminal',
+    mergeToolTitle: 'Konflikti',
+    mergeTool: 'Spoljni alat za spajanje',
+    mergeToolDesc:
+      'Za razrešavanje konflikta u WinMerge-u, Beyond Compare-u, Araxis Merge-u…: dugme „Otvori u…“ u pomoćniku za konflikte.',
+    mergeToolNone: 'Nijedan (Gitsune pomoćnik)',
+    mergeToolCustom: 'Drugi alat…',
+    mergeToolFound: 'pronađen',
+    mergeToolPath: 'Program',
+    mergeToolPathPlaceholder: 'Putanja izvršnog fajla',
+    mergeToolNotFound: 'Nije pronađen na ovom računaru: unesite putanju programa.',
+    mergeToolArgs: 'Argumenti',
+    mergeToolArgsHelp:
+      'Promenljive: $BASE (zajednički predak), $LOCAL (naša verzija), $REMOTE (njihova verzija), $MERGED (fajl repozitorijuma, u koji alat upisuje rezultat).',
+    mergeToolReset: 'Podrazumevani argumenti',
     terminalCommand: 'Komanda terminala',
     terminalCommandDesc:
       'Prazno: sistemski terminal. {path} se zamenjuje folderom repozitorijuma; navodnici za putanju sa razmacima. Npr. "C:\\Program Files\\Git\\git-bash.exe" --cd={path}, open -a iTerm {path}, wezterm start --cwd {path}.',

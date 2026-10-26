@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { repoName } from './recent';
 import {
+  insertionIndex,
   moveGroup,
   moveTab,
   shiftTab,
@@ -87,16 +88,11 @@ export const useTabs = create<TabsState>()(
           return;
         }
         set((s) => {
+          // Hors groupe, après l'onglet actif ou son groupe (le glisser dans un groupe reste
+          // possible ensuite).
           const tab: RepoTab = { id: s.nextId, path };
-          // Nouvel onglet juste après l'onglet actif (hors groupe), sinon à la fin.
-          const active = s.tabs.findIndex((t) => t.id === s.activeId);
           const tabs = s.tabs.slice();
-          tabs.splice(active < 0 ? tabs.length : active + 1, 0, tab);
-          const neighbour = tabs[active];
-          const after = tabs[active + 2];
-          if (neighbour?.groupId && neighbour.groupId === after?.groupId) {
-            tab.groupId = neighbour.groupId;
-          }
+          tabs.splice(insertionIndex(tabs, s.activeId), 0, tab);
           return { tabs, activeId: tab.id, nextId: s.nextId + 1 };
         });
       },
@@ -224,7 +220,14 @@ export const useTabs = create<TabsState>()(
   ),
 );
 
-/** Nom affiché pour un dépôt : celui choisi pour son onglet, sinon le nom du dossier. */
-export function useTabName(path: string): string {
-  return useTabs((s) => s.aliases[path]) ?? repoName(path);
+/**
+ * Nom affiché pour un dépôt : celui choisi en renommant son onglet (partout : accueil,
+ * espaces de travail, palette, notifications…), sinon `fallback` ou le nom du dossier.
+ */
+export function useTabName(path: string, fallback?: string): string {
+  return useTabs((s) => s.aliases[path]) ?? (fallback || repoName(path));
 }
+
+/** Même nom hors d'un composant (textes ponctuels : infobulles, notifications…). */
+export const displayName = (path: string, fallback?: string) =>
+  useTabs.getState().aliases[path] ?? (fallback || repoName(path));

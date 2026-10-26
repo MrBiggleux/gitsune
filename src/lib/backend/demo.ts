@@ -8,7 +8,9 @@
  * erreur.
  */
 import type {
+  AgentTaskDetail,
   GlobalHooksInfo,
+  Registry,
   MergeState,
   IgnoreTarget,
   AttributesTarget,
@@ -29,6 +31,10 @@ import type {
   ProjectSummary,
   MergeOutcome,
   ProgressEvent,
+  AiChunk,
+  AiService,
+  PersonalSkill,
+  SkillTarget,
   RebaseOutcome,
   RefInfo,
   RemoteInfo,
@@ -56,6 +62,7 @@ import {
   addDemoItem,
   commentDemoIssue,
   createDemoIssue,
+  createDemoProject,
   demoIssueDetail,
   demoIssueStore,
   demoProjectBoard,
@@ -242,6 +249,158 @@ for (const repo of [
 let accounts: Account[] = initialAccounts();
 let sshKeys: SshKey[] = initialSshKeys();
 const progressListeners = new Set<(event: ProgressEvent) => void>();
+const aiListeners = new Set<(chunk: AiChunk) => void>();
+/** Démo : clés d'API « enregistrées » (rien n'est envoyé nulle part) et demandes annulées. */
+const demoAiKeys = new Set<string>();
+/** Démo : GitHub Copilot CLI présente, connectée après « Se connecter ». */
+let demoCopilotLogged = false;
+const AI_LABELS: Record<AiService, string> = {
+  anthropic: 'Claude',
+  openai: 'OpenAI',
+  gemini: 'Gemini',
+  copilot: 'GitHub Copilot',
+  local: 'modèle local',
+};
+/** Démo : serveurs locaux « démarrés » (LM Studio, Ollama) et leurs modèles téléchargés. */
+const DEMO_LOCAL_MODELS: Record<string, string[]> = {
+  '1234': ['google/gemma-3-12b', 'mistralai/devstral-small-2', 'qwen/qwen3-coder-30b'],
+  '11434': ['gpt-oss:20b', 'llama3.2:3b', 'qwen3:8b'],
+};
+function demoLocalModels(endpoint: string | undefined): string[] {
+  const url = endpoint?.trim() ?? '';
+  const port = /^https?:\/\/(?:localhost|127\.0\.0\.1):(\d+)\/v1\/?$/.exec(url)?.[1];
+  return (port && DEMO_LOCAL_MODELS[port]) || fail('aiServerUnreachable', url);
+}
+/** Démo : fournisseur prêt (clé enregistrée, ou Copilot connecté), sinon l'erreur du moteur. */
+function requireAi({
+  provider,
+  model,
+  endpoint,
+}: {
+  provider: AiService;
+  model: string;
+  endpoint?: string;
+}) {
+  if (provider === 'local') {
+    if (!demoLocalModels(endpoint).includes(model)) fail('aiModelMissing', model);
+  } else if (provider === 'copilot') {
+    if (!demoCopilotLogged) fail('copilotLogin');
+  } else if (!demoAiKeys.has(provider)) fail('aiKeyMissing', AI_LABELS[provider]);
+}
+const aiCancelled = new Set<string>();
+/** Démo : tâches de l'agent cloud de Copilot, par dépôt (celui de Gitsune en a déjà). */
+const demoAgents = new Map<string, AgentTaskDetail[]>();
+function demoAgentTasks(path: string): AgentTaskDetail[] {
+  const key = normalize(path);
+  let tasks = demoAgents.get(key);
+  if (!tasks) {
+    const ago = (h: number) => Math.floor(Date.now() / 1000) - h * 3600;
+    const session = (
+      id: string,
+      state: string,
+      prompt: string,
+      extra: Partial<AgentTaskDetail['sessions'][number]> = {},
+    ) => ({
+      id,
+      name: null,
+      state,
+      prompt,
+      model: 'claude-sonnet-4.6',
+      headRef: null,
+      baseRef: 'main',
+      createdAt: ago(3),
+      completedAt: null,
+      error: null,
+      usage: null,
+      ...extra,
+    });
+    tasks = key.endsWith('/gitsune')
+      ? [
+          {
+            id: '4103',
+            name: 'Pagination des issues au-delà de 100 résultats',
+            state: 'in_progress',
+            htmlUrl: 'https://github.com/MrBiggleux/gitsune/copilot/tasks/4103',
+            createdAt: ago(1),
+            updatedAt: ago(0.1),
+            sessionCount: 1,
+            branch: 'copilot/issues-pagination',
+            base: 'main',
+            hasPull: false,
+            sessions: [
+              session('4103-1', 'in_progress', 'Pagine la liste des issues au-delà de 100.', {
+                headRef: 'copilot/issues-pagination',
+              }),
+            ],
+          },
+          {
+            id: '4087',
+            name: 'Ajouter des tests au découpage des conflits diff3',
+            state: 'completed',
+            htmlUrl: 'https://github.com/MrBiggleux/gitsune/copilot/tasks/4087',
+            createdAt: ago(26),
+            updatedAt: ago(24),
+            sessionCount: 2,
+            branch: 'feature/onglets-groupes',
+            base: 'main',
+            hasPull: true,
+            sessions: [
+              session('4087-1', 'completed', 'Ajoute des tests à lib/conflict.ts (diff3).', {
+                createdAt: ago(26),
+                completedAt: ago(25),
+                usage: [1, 'premium_requests'],
+              }),
+              session('4087-2', 'completed', 'Couvre aussi les conflits imbriqués.', {
+                createdAt: ago(25),
+                completedAt: ago(24),
+                usage: [1, 'premium_requests'],
+              }),
+            ],
+          },
+          {
+            id: '4052',
+            name: 'Mettre à jour les dépendances Tauri',
+            state: 'failed',
+            htmlUrl: 'https://github.com/MrBiggleux/gitsune/copilot/tasks/4052',
+            createdAt: ago(72),
+            updatedAt: ago(71),
+            sessionCount: 1,
+            branch: null,
+            base: 'main',
+            hasPull: false,
+            sessions: [
+              session('4052-1', 'failed', 'Passe tauri et ses plugins à la dernière version.', {
+                createdAt: ago(72),
+                completedAt: ago(71),
+                error: 'Les tests du moteur échouent sous Windows après la mise à jour.',
+                usage: [1, 'premium_requests'],
+              }),
+            ],
+          },
+        ]
+      : [];
+    demoAgents.set(key, tasks);
+  }
+  return tasks;
+}
+/** Démo : registre des dépôts « enregistré » (en mémoire, le temps de la page). */
+let demoRegistry: Registry | null = null;
+/** Démo : serveur MCP activé dans les réglages. */
+let demoMcp = false;
+/**
+ * Démo : tags présents sur le serveur, par dépôt (au départ, ceux du dépôt simulé ; un tag
+ * créé ensuite n'y est qu'après « Push des tags »).
+ */
+const demoServerTags = new Map<string, Set<string>>();
+function serverTags(path: string) {
+  const key = normalize(path);
+  let tags = demoServerTags.get(key);
+  if (!tags) {
+    tags = new Set(repoAt(path).tags.keys());
+    demoServerTags.set(key, tags);
+  }
+  return tags;
+}
 const changeListeners = new Set<(path: string) => void>();
 
 const normalize = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
@@ -660,6 +819,121 @@ const summaryOf = (c: DemoCommit): CommitSummary => ({
 });
 
 /* ── Copie de travail ──────────────────────────────────────────────────────── */
+
+/** Démo : message de commit plausible d'après les fichiers indexés (sans modèle). */
+function demoCommitMessage(
+  files: string[],
+  convention: { types: string[]; scopes: string[] } | null,
+): string {
+  const docs = files.every((f) => /\.(md|txt)$/i.test(f));
+  const type = convention?.types.includes(docs ? 'docs' : 'feat') ? (docs ? 'docs' : 'feat') : null;
+  // Portée : le dossier du premier fichier, s'il fait partie des portées du dépôt.
+  const dir = files[0].split('/').slice(-2, -1)[0] ?? '';
+  const scopes = convention?.scopes ?? [];
+  const scope = type && dir && (!scopes.length || scopes.includes(dir)) ? `(${dir})` : '';
+  const what = files.length === 1 ? files[0].split('/').pop()! : `${files.length} fichiers`;
+  const summary = `${type ? `${type}${scope}: ` : ''}mettre à jour ${what}`;
+  const body = files.map((f) => `- ${f} : ajustements`).join('\n');
+  return files.length > 1 ? `${summary}\n\n${body}` : summary;
+}
+
+/** Démo : script de hook « rédigé » pour une demande (refus avec message, en sh portable). */
+function demoHookScript(hook: string, instruction: string): string {
+  const what = instruction.trim().split('\n')[0];
+  const check =
+    hook === 'commit-msg'
+      ? `if ! grep -qE '#[0-9]+|[A-Z]+-[0-9]+' "$1"; then
+  echo "commit-msg : ${what}" >&2
+  exit 1
+fi`
+      : `files=$(git diff --cached --name-only --diff-filter=ACM)
+[ -z "$files" ] && exit 0
+
+if echo "$files" | grep -qE '\\.(log|tmp)$'; then
+  echo "${hook} : ${what}" >&2
+  exit 1
+fi`;
+  return `#!/bin/sh
+# ${hook} : ${what}
+# (script de démonstration : le vrai est rédigé par Claude)
+
+${check}
+
+exit 0
+`;
+}
+
+/** Démo : skills personnelles de l'utilisateur (`~/.claude/skills`, `~/.copilot/skills`). */
+const demoSkills = new Map<string, string>([
+  [
+    'claude/revue-pr',
+    `---
+name: revue-pr
+description: Relit une pull request selon les conventions de l'équipe. À utiliser quand on demande une revue de code ou de PR.
+---
+
+# Revue de pull request
+
+1. Lire la description de la PR et les tickets liés.
+2. Vérifier les tests ajoutés ou modifiés.
+3. Signaler les problèmes par ordre de gravité, avec le fichier et la ligne.
+`,
+  ],
+  [
+    'copilot/notes-de-version',
+    `---
+name: notes-de-version
+description: Rédige les notes de version à partir des commits depuis le dernier tag.
+---
+
+Regrouper les commits par type (fonctionnalités, corrections), en phrases courtes.
+`,
+  ],
+]);
+const skillKey = (target: SkillTarget, name: string) => `${target}/${name}`;
+const HOME_DIRS: Record<SkillTarget, string> = {
+  claude: '/home/demo/.claude/skills',
+  copilot: '/home/demo/.copilot/skills',
+};
+
+/** Démo : fichier d'assistant « rédigé » d'après la demande (skill ou instructions). */
+function demoAssistantFile(kind: string, path: string, instruction: string): string {
+  const what = instruction.trim().split('\n')[0];
+  if (kind === 'skill') {
+    const name = path.split('/').slice(-2, -1)[0] || 'ma-skill';
+    return `---
+name: ${name}
+description: ${what.charAt(0).toUpperCase()}${what.slice(1)}. À utiliser quand la demande porte sur ce sujet.
+---
+
+# ${name}
+
+1. Comprendre la demande et le contexte du dépôt.
+2. ${what.charAt(0).toUpperCase()}${what.slice(1)}.
+3. Résumer ce qui a été fait et ce qui reste à vérifier.
+
+(Skill de démonstration : la vraie est rédigée par le modèle choisi.)
+`;
+  }
+  return `# Instructions
+
+- ${what.charAt(0).toUpperCase()}${what.slice(1)}.
+
+(Texte de démonstration : le vrai est rédigé par le modèle choisi.)
+`;
+}
+
+/** Démo : le texte arrive par morceaux, comme la réponse en flux du vrai service. */
+async function demoStream(opId: string, full: string, delay = 45) {
+  let text = '';
+  for (const word of full.match(/\S+\s*/g) ?? []) {
+    await sleep(delay);
+    if (aiCancelled.delete(opId)) return { text, cancelled: true };
+    text += word;
+    aiListeners.forEach((l) => l({ opId, text: word }));
+  }
+  return { text, cancelled: false };
+}
 
 function unresolved(repo: DemoRepo) {
   return repo.op ? repo.op.files.filter((f) => !repo.op!.resolved.has(f.path)) : [];
@@ -1087,6 +1361,40 @@ export const demoBackend: Backend = {
     };
     window.addEventListener('gitsune:link', onLink);
     return () => window.removeEventListener('gitsune:link', onLink);
+  },
+  onFileDrop(listener) {
+    // Démo : glisser-déposer HTML5 du navigateur, qui ne donne que le nom des éléments ;
+    // ils deviennent des dossiers de /home/demo/projets (« pas-un-depot… » : pas un dépôt).
+    let depth = 0;
+    const files = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+    const enter = (e: DragEvent) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      if (depth++ === 0) listener({ kind: 'enter', count: e.dataTransfer!.items.length });
+    };
+    const over = (e: DragEvent) => {
+      if (files(e)) e.preventDefault();
+    };
+    const leave = (e: DragEvent) => {
+      if (files(e) && depth > 0 && --depth === 0) listener({ kind: 'leave' });
+    };
+    const drop = (e: DragEvent) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      depth = 0;
+      const names = [...e.dataTransfer!.files].map((f) => f.name);
+      listener({ kind: 'drop', paths: names.map((name) => `/home/demo/projets/${name}`) });
+    };
+    window.addEventListener('dragenter', enter);
+    window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragenter', enter);
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('drop', drop);
+    };
   },
   async setLinkHandlers() {},
   async writeClipboard(text) {
@@ -1812,12 +2120,14 @@ export const demoBackend: Backend = {
     const repo = repoAt(path);
     if (!name || /\s/.test(name)) fail('invalidRefName', name);
     if (repo.tags.has(name)) fail('alreadyExists', name);
+    serverTags(path);
     repo.tags.set(name, { target: resolveRef(repo, target).id, message: message || null });
     changed(repo);
   },
   async deleteTag(path, name) {
     await write();
     const repo = repoAt(path);
+    serverTags(path);
     if (!repo.tags.delete(name.replace(/^refs\/tags\//, ''))) fail('refNotFound', name);
     changed(repo);
   },
@@ -1868,6 +2178,59 @@ export const demoBackend: Backend = {
     op.resolved.set(file, content);
     putWork(repo, resolvedWork(file, content));
     changed(repo);
+  },
+  async mergeTools() {
+    await sleep(120);
+    return [
+      {
+        id: 'winmerge',
+        name: 'WinMerge',
+        args: '-u -e -wl -wr -dl Local -dm Base -dr Remote -o "$MERGED" "$LOCAL" "$BASE" "$REMOTE"',
+        path: 'C:\\Program Files\\WinMerge\\WinMergeU.exe',
+      },
+      {
+        id: 'bc',
+        name: 'Beyond Compare',
+        args: '"$LOCAL" "$REMOTE" "$BASE" -mergeoutput="$MERGED"',
+        path: null,
+      },
+      {
+        id: 'araxis',
+        name: 'Araxis Merge',
+        args: '-wait -merge -3 -a1 "$BASE" "$LOCAL" "$REMOTE" "$MERGED"',
+        path: null,
+      },
+      {
+        id: 'kdiff3',
+        name: 'KDiff3',
+        args: '--auto --L1 Base --L2 Local --L3 Remote -o "$MERGED" "$BASE" "$LOCAL" "$REMOTE"',
+        path: null,
+      },
+      {
+        id: 'meld',
+        name: 'Meld',
+        args: '"$LOCAL" "$BASE" "$REMOTE" --output "$MERGED"',
+        path: '/usr/bin/meld',
+      },
+      {
+        id: 'vscode',
+        name: 'Visual Studio Code',
+        args: '--wait --merge "$REMOTE" "$LOCAL" "$BASE" "$MERGED"',
+        path: null,
+      },
+    ];
+  },
+  async runMergeTool(path, file, tool) {
+    // Démo : l'« outil » garde les deux côtés, comme si l'utilisateur avait fusionné.
+    await sleep(1500);
+    if (!tool.path.trim()) fail('commandFailed', 'outil de fusion');
+    const repo = repoAt(path);
+    const op = repo.op ?? fail('noOperation');
+    const conflict = op.files.find((f) => f.path === file) ?? fail('notConflicted', file);
+    const content = [
+      ...new Set([...(conflict.ours ?? '').split('\n'), ...(conflict.theirs ?? '').split('\n')]),
+    ].join('\n');
+    return { changed: true, markers: false, content };
   },
 
   async stashes(path) {
@@ -2094,7 +2457,7 @@ export const demoBackend: Backend = {
     const branch = repo.head.branch ?? fail('detachedHead');
     remoteNamed(repo, options.remote);
     await transfer(opId, 'fetch', networkDelay());
-    applyFetch(repo, options.remote);
+    applyFetch(repo, options.fetchAll ? undefined : options.remote);
     const upstream = upstreamOf(repo, branch) ?? fail('noUpstream', branch);
     const target: Resolved = {
       kind: 'remote',
@@ -2138,10 +2501,18 @@ export const demoBackend: Backend = {
     if (current && !ancestors(repo, [tip]).has(current) && !options.force) {
       fail('rejectedNonFastForward');
     }
+    serverTags(path);
     await transfer(opId, 'push', networkDelay());
     repo.remoteBranches.set(ref, tip);
+    if (options.tags) for (const tag of repo.tags.keys()) serverTags(path).add(tag);
     if (!repo.upstreams.has(branch)) repo.upstreams.set(branch, ref);
     changed(repo);
+  },
+  async deleteRemoteTag(path, remote, tag) {
+    remoteNamed(repoAt(path), remote);
+    const tags = serverTags(path);
+    await sleep(networkDelay());
+    return tags.delete(tag);
   },
   async deleteRemoteBranch(path, remote, branch) {
     const repo = repoAt(path);
@@ -2223,6 +2594,187 @@ export const demoBackend: Backend = {
   onProgress(listener) {
     progressListeners.add(listener);
     return () => void progressListeners.delete(listener);
+  },
+  async aiStatus() {
+    await sleep(80);
+    return {
+      anthropicKey: demoAiKeys.has('anthropic'),
+      openaiKey: demoAiKeys.has('openai'),
+      geminiKey: demoAiKeys.has('gemini'),
+    };
+  },
+  async setAiKey(provider, key) {
+    await write();
+    if (key?.trim()) demoAiKeys.add(provider);
+    else demoAiKeys.delete(provider);
+  },
+  async aiCheck(provider, key) {
+    await sleep(500);
+    const typed = key?.trim();
+    if (!typed && !demoAiKeys.has(provider)) fail('aiKeyMissing', AI_LABELS[provider]);
+    // Démo : une clé saisie trop courte est refusée, comme le ferait le service.
+    if (typed && typed.length < 8) fail('aiKeyRejected', AI_LABELS[provider]);
+  },
+  async aiLocalModels(endpoint) {
+    await sleep(300);
+    return demoLocalModels(endpoint);
+  },
+  async copilotStatus() {
+    await sleep(150);
+    return { installed: true, version: '1.0.103' };
+  },
+  async copilotLogin() {
+    await sleep(1200);
+    demoCopilotLogged = true;
+  },
+  async aiCommitMessage(request, opId) {
+    const repo = repoAt(request.path);
+    requireAi(request);
+    const staged = repo.work.filter((f) => f.hunks.some((h) => h.staged)).map((f) => f.path);
+    if (!staged.length) fail('nothingToCommit');
+    return {
+      ...(await demoStream(opId, demoCommitMessage(staged, request.convention))),
+      truncated: [],
+    };
+  },
+  async aiExplainCommit(request, opId) {
+    requireAi(request);
+    const repo = repoAt(request.path);
+    const c = repo.commits.get(resolveRef(repo, request.commit ?? 'HEAD').id)!;
+    const [subject] = c.message.split('\n');
+    const files = c.files.map(
+      (f) =>
+        `- \`${f.path}\` : ${f.status === 'added' ? 'ajouté' : f.status === 'deleted' ? 'supprimé' : `+${f.additions} −${f.deletions}`}`,
+    );
+    const text = `Ce commit apporte « ${subject.replace(/^\w+(\([^)]*\))?!?:\s*/, '')} » (explication de démonstration : la vraie est rédigée par Claude d'après le diff).\n\n${files.join('\n')}\n\n**À vérifier** : rien de particulier dans ce commit de démonstration.`;
+    return { ...(await demoStream(opId, text, 25)), truncated: [] };
+  },
+  async aiExplainBranch(request, opId) {
+    requireAi(request);
+    const branch = request.branch ?? 'HEAD';
+    const base = request.base ? ` par rapport à \`${request.base}\`` : '';
+    const text = `La branche \`${branch}\` regroupe des changements${base} autour d'un même sujet (explication de démonstration : la vraie est rédigée par le modèle choisi d'après les commits et le diff).\n\n### Principaux changements\n\n- Interface : nouveaux composants et styles.\n- Moteur : ajustements des calculs.\n\n### État\n\n- Quelques commits d'avance sur la base, dernière activité récente.\n\n**À vérifier avant la fusion** : les tests des parties modifiées.`;
+    return { ...(await demoStream(opId, text, 20)), truncated: [] };
+  },
+  async aiReview(request, opId) {
+    requireAi(request);
+    const repo = repoAt(request.path);
+    const staged = repo.work.filter((f) => f.hunks.some((h) => h.staged)).map((f) => f.path);
+    if (!staged.length) fail('nothingToCommit');
+    const text = [
+      `- **À vérifier** — \`${staged[0]}:12\` : la valeur de retour n'est pas contrôlée ; une erreur passerait inaperçue.`,
+      staged[1] &&
+        `- **Suggestion** — \`${staged[1]}\` : vérifiez que ce fichier doit bien faire partie de ce commit.`,
+      '',
+      "_Revue de démonstration : la vraie est rédigée par Claude d'après le diff indexé._",
+    ]
+      .filter((l): l is string => typeof l === 'string')
+      .join('\n');
+    return { ...(await demoStream(opId, text, 25)), truncated: [] };
+  },
+  async aiResolveConflicts(request, opId) {
+    requireAi(request);
+    // Démo : les deux côtés gardés (le nôtre d'abord), sans doublon de lignes.
+    const text = request.conflicts
+      .map((c) => {
+        const lines = [...new Set([...c.ours.split('\n'), ...c.theirs.split('\n')])].join('\n');
+        return `<conflict n="${c.index + 1}">\n<why>Les deux côtés ajoutent des lignes compatibles : elles sont toutes gardées (proposition de démonstration).</why>\n<result>\n${lines}\n</result>\n</conflict>`;
+      })
+      .join('\n');
+    return { ...(await demoStream(opId, text, 15)), omitted: 0 };
+  },
+  async aiAssistantFile(request, opId) {
+    requireAi(request);
+    return demoStream(opId, demoAssistantFile(request.kind, request.path, request.instruction), 12);
+  },
+  async registryLoad() {
+    await sleep(40);
+    return demoRegistry && structuredClone(demoRegistry);
+  },
+  async registrySave(registry) {
+    await sleep(40);
+    demoRegistry = structuredClone(registry);
+  },
+  async registryRelink() {
+    return [];
+  },
+  async mcpInfo() {
+    await sleep(60);
+    return {
+      enabled: demoMcp,
+      command: '/opt/Gitsune/gitsune',
+      args: ['--mcp'],
+      tools: [
+        'list_branches',
+        'list_labels',
+        'list_repositories',
+        'recent_commits',
+        'repository_status',
+      ],
+    };
+  },
+  async setMcpEnabled(enabled) {
+    await write();
+    demoMcp = enabled;
+  },
+  async personalSkills() {
+    await read();
+    const own: PersonalSkill[] = [...demoSkills].map(([key, text]) => {
+      const [target, name] = key.split('/') as [SkillTarget, string];
+      return {
+        name,
+        target,
+        path: `${HOME_DIRS[target]}/${name}/SKILL.md`,
+        description: /^description:\s*(.*)$/m.exec(text)?.[1] ?? null,
+        source: null,
+        extraFiles: 0,
+      };
+    });
+    const shared: PersonalSkill[] = demoGlobalSkills().flatMap((g) =>
+      g.targets.map((target) => ({
+        name: g.name,
+        target,
+        path: `${HOME_DIRS[target]}/${g.name}/SKILL.md`,
+        description: null,
+        source: g.source,
+        extraFiles: 0,
+      })),
+    );
+    return [...own, ...shared].sort(
+      (a, b) => a.name.localeCompare(b.name) || a.target.localeCompare(b.target),
+    );
+  },
+  async readPersonalSkill(target, name) {
+    await read();
+    const text = demoSkills.get(skillKey(target, name));
+    if (text !== undefined) return text;
+    if (demoGlobalSkills().some((g) => g.name === name && g.targets.includes(target)))
+      return `---\nname: ${name}\ndescription: Skill partagée par l'équipe.\n---\n\nContenu fourni par la source.\n`;
+    return fail('notFound', name);
+  },
+  async writePersonalSkill(target, name, content) {
+    await write();
+    if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$/.test(name)) fail('invalidSkillName', name);
+    const shared = demoGlobalSkills().find((g) => g.name === name && g.targets.includes(target));
+    if (shared) fail('sourceSkill', shared.source);
+    demoSkills.set(skillKey(target, name), content);
+  },
+  async deletePersonalSkill(target, name) {
+    await write();
+    const shared = demoGlobalSkills().find((g) => g.name === name && g.targets.includes(target));
+    if (shared) fail('sourceSkill', shared.source);
+    if (!demoSkills.delete(skillKey(target, name))) fail('notFound', name);
+  },
+  async aiHookScript(request, opId) {
+    requireAi(request);
+    return demoStream(opId, demoHookScript(request.hook, request.instruction), 12);
+  },
+  async aiCancel(opId) {
+    aiCancelled.add(opId);
+  },
+  onAiChunk(listener) {
+    aiListeners.add(listener);
+    return () => void aiListeners.delete(listener);
   },
   onRepoChanged(listener) {
     changeListeners.add(listener);
@@ -2503,6 +3055,100 @@ export const demoBackend: Backend = {
     const items = filter === 'open' ? open : filter === 'closed' ? closed : [...open, ...closed];
     return copy({ supported: true, hosted, accountId: account.id, items, error: null });
   },
+  async agentTasks(path, accountId) {
+    await sleep(250 + Math.floor(runtimeRng() * 300));
+    const repo = repoAt(path);
+    const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
+    const hosted = remote ? parseHosted(remote.url) : null;
+    const account =
+      hosted?.provider === 'github' ? accountFor(hosted.host, accountId ?? undefined) : null;
+    if (!hosted || !account)
+      return { supported: false, hosted, accountId: null, items: [], error: null };
+    const items = demoAgentTasks(path).map(({ sessions: _sessions, ...task }) => task);
+    return copy({ supported: true, hosted, accountId: account.id, items, error: null });
+  },
+  async agentTask(path, _accountId, id) {
+    await sleep(200);
+    const task = demoAgentTasks(path).find((t) => t.id === id) ?? fail('notFound', id);
+    return copy(task);
+  },
+  async startAgentTask(path, _accountId, task) {
+    await sleep(600);
+    if (!task.prompt.trim()) fail('emptyMessage');
+    const tasks = demoAgentTasks(path);
+    const id = String(4200 + tasks.length);
+    const created: AgentTaskDetail = {
+      id,
+      name: task.prompt.trim().split('\n')[0].slice(0, 80),
+      state: 'queued',
+      htmlUrl: `https://github.com/MrBiggleux/gitsune/copilot/tasks/${id}`,
+      createdAt: now(),
+      updatedAt: now(),
+      sessionCount: 1,
+      branch: null,
+      base: task.baseRef ?? 'main',
+      hasPull: false,
+      sessions: [
+        {
+          id: `${id}-1`,
+          name: null,
+          state: 'queued',
+          prompt: task.prompt,
+          model: task.model || 'claude-sonnet-4.6',
+          headRef: null,
+          baseRef: task.baseRef ?? 'main',
+          createdAt: now(),
+          completedAt: null,
+          error: null,
+          usage: null,
+        },
+      ],
+    };
+    tasks.unshift(created);
+    // Démo : la tâche démarre quelques secondes plus tard (vue rafraîchie toute seule).
+    setTimeout(() => {
+      created.state = 'in_progress';
+      created.sessions[0].state = 'in_progress';
+      created.branch = `copilot/${id}`;
+      created.updatedAt = now();
+    }, 4000);
+    const { sessions: _sessions, ...summary } = created;
+    return copy(summary);
+  },
+  async claudeStatus() {
+    await sleep(120);
+    return { installed: true, version: '2.1.310' };
+  },
+  async claudeSessions(path) {
+    await sleep(150);
+    if (!repoAt(path).path.endsWith('/gitsune')) return [];
+    const ago = (h: number) => now() - h * 3600;
+    return [
+      {
+        url: 'https://claude.ai/code/session_01JoL68mnMQcXwuahYL3VPsA',
+        title: 'feat(onglets): fetch, pull, push et ouvertures dans le menu d’un onglet',
+        commit: 'f643116a',
+        time: ago(5),
+        author: 'Claude',
+        commits: 9,
+        branches: ['origin/claude/jolly-turing-klsrc2'],
+      },
+      {
+        url: 'https://claude.ai/code/session_01MKzjtDnEruy7T4RVQFkEdk',
+        title: 'fix(espaces de travail): même chemin qu’à l’ouverture, étiquettes conservées',
+        commit: '4fd9964b',
+        time: ago(30),
+        author: 'Claude',
+        commits: 21,
+        branches: [],
+      },
+    ];
+  },
+  async startClaudeSession(path, prompt) {
+    await sleep(400);
+    repoAt(path);
+    if (!prompt.trim()) fail('emptyMessage');
+  },
   async issues(path, accountId, query) {
     await sleep(300 + Math.floor(runtimeRng() * 400));
     const { hosted, account } = issueTarget(path, accountId);
@@ -2641,6 +3287,14 @@ export const demoBackend: Backend = {
     if (lacksProjectScope(account.id)) fail('missingScope', 'project');
     return addDemoItem(store, projectId, contentId) ?? fail('providerNotFound', 'github.com');
   },
+  async createProject(path, title, accountId) {
+    await write();
+    const { store, account, hosted } = issueSession(path, accountId);
+    if (hosted.provider !== 'github') fail('unsupportedProvider', hosted.provider);
+    if (lacksProjectScope(account.id)) fail('missingScope', 'project');
+    if (!title.trim()) fail('nameRequired');
+    return copy(createDemoProject(store, hosted, title.trim()));
+  },
   async sshKeys() {
     await read();
     return copy(sshKeys);
@@ -2672,6 +3326,14 @@ export const demoBackend: Backend = {
   async forgetSshKey(path) {
     await sleep(100);
     sshKeys = sshKeys.filter((k) => !(k.imported && k.path === path));
+  },
+  async deleteSshKey(path) {
+    await write();
+    if (!sshKeys.some((k) => k.path === path)) fail('pathNotFound', `${path}.pub`);
+    sshKeys = sshKeys.filter((k) => k.path !== path);
+    const used = accounts.filter((a) => a.sshKeyPath === path);
+    accounts = accounts.map((a) => (a.sshKeyPath === path ? { ...a, sshKeyPath: null } : a));
+    return used.map((a) => a.label);
   },
   async pickPublicKey(title) {
     return window.prompt(title ?? 'Clé publique (démo)', '/home/demo/cles/id_ed25519_travail.pub');

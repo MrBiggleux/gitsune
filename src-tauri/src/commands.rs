@@ -25,7 +25,8 @@ use crate::accounts::{Account, AccountCheck, AccountInput, AccountStore};
 use crate::credentials::AppCredentials;
 use crate::providers::{
     self, Issue, IssueComment, IssueDetail, IssueList, IssueMeta, IssueQuery, IssueTitle,
-    IssueUpdate, NewIssue, ProjectBoard, ProjectItemMove, ProjectList, PullRequestList, RemoteRepo,
+    IssueUpdate, NewIssue, ProjectBoard, ProjectItemMove, ProjectList, ProjectSummary,
+    PullRequestList, RemoteRepo,
 };
 use crate::watch::Watchers;
 
@@ -37,11 +38,19 @@ pub struct AppState {
     pub sources: Arc<sources::SourcesStore>,
     pub runtime: GitRuntime,
     pub http: reqwest::Client,
+    /// Client sans proxy du modèle local (LM Studio, Ollama…).
+    pub local_http: reqwest::Client,
+    /// Registre des dépôts (`<config>/repositories.json`).
+    pub registry: std::path::PathBuf,
+    /// Réglages du serveur MCP (`<config>/mcp.json`).
+    pub mcp_settings: std::path::PathBuf,
     pub watchers: Watchers,
     /// Fichiers des règles des espaces de travail (`<config>/workspaces`).
     pub rules_dir: std::path::PathBuf,
     /// Fichier des règles communes (`<config>/common.gitconfig`).
     pub common_rules: std::path::PathBuf,
+    /// Demandes IA en cours (annulables).
+    pub ai: crate::ai::AiJobs,
 }
 
 /// Fichiers des niveaux de règles : configuration globale de Git (cherchée à chaque appel :
@@ -664,6 +673,23 @@ pub async fn resolve_with(path: String, file: String, side: String) -> CmdResult
     blocking(move || conflicts::resolve_with(&path, &file, &side)).await
 }
 
+/// Outils de fusion externes connus, avec ceux trouvés sur ce poste.
+#[tauri::command]
+pub async fn merge_tools() -> CmdResult<Vec<gitsune_core::merge_tool::MergeToolInfo>> {
+    blocking(|| Ok(gitsune_core::merge_tool::merge_tools())).await
+}
+
+/// Ouvre un fichier en conflit dans l'outil de fusion externe et attend sa fermeture.
+#[tauri::command]
+pub async fn run_merge_tool(
+    path: String,
+    file: String,
+    tool: gitsune_core::merge_tool::MergeTool,
+) -> CmdResult<gitsune_core::merge_tool::MergeToolResult> {
+    log::info!("outil de fusion : {} ({file})", tool.path);
+    blocking(move || gitsune_core::merge_tool::run_merge_tool(&path, &file, &tool)).await
+}
+
 /* ── Remises ──────────────────────────────────────────────────────────────── */
 
 #[tauri::command]
@@ -892,6 +918,20 @@ pub async fn delete_remote_branch(
         remote::delete_remote_branch(&path, &remote, &branch, &creds, &|_: Progress| {})
     })
     .await
+}
+
+/// Supprime un tag sur le serveur ; `false` s'il n'y était pas.
+#[tauri::command]
+pub async fn delete_remote_tag(
+    state: State<'_, AppState>,
+    path: String,
+    remote: String,
+    tag: String,
+    account_id: Option<String>,
+) -> CmdResult<bool> {
+    let creds = credentials(&state, account_id);
+    blocking(move || remote::delete_remote_tag(&path, &remote, &tag, &creds, &|_: Progress| {}))
+        .await
 }
 
 #[tauri::command]
@@ -1253,6 +1293,147 @@ pub async fn pull_requests(
     Ok(out)
 }
 
+/* ── Agents cloud (Copilot, Claude Code) ─────────────────────────────────── */
+
+/// Tâches de l'agent cloud de Copilot ; `supported` faux sans remote GitHub ni compte.
+#[derive(serde::Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentTaskList {
+    pub supported: bool,
+    pub hosted: Option<HostedRepo>,
+    pub account_id: Option<String>,
+    pub items: Vec<providers::AgentTask>,
+    pub error: Option<Error>,
+}
+
+/// Remote GitHub du dépôt (`origin`, sinon le premier) et son compte.
+async fn agent_target(
+    state: &AppState,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<(Option<HostedRepo>, Option<Account>)> {
+    let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
+    let github = |r: &&RemoteInfo| {
+        r.hosted
+            .as_ref()
+            .is_some_and(|h| h.provider == ProviderKind::Github)
+    };
+    let Some(remote) = remotes
+        .iter()
+        .filter(github)
+        .find(|r| r.name == "origin")
+        .or_else(|| remotes.iter().find(github))
+    else {
+        return Ok((None, None));
+    };
+    let account = credentials(state, account_id).account(&remote.url);
+    Ok((remote.hosted.clone(), account))
+}
+
+async fn agent_session(
+    state: &AppState,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<(HostedRepo, Account, String)> {
+    let (hosted, account) = agent_target(state, path, account_id).await?;
+    let hosted = hosted.ok_or_else(|| err!(NoRemote))?;
+    let account = account.ok_or_else(|| err!(AccountNotFound, hosted.host.clone()))?;
+    let (account, token) = account_and_token(state, &account.id).await?;
+    Ok((hosted, account, token))
+}
+
+#[tauri::command]
+pub async fn agent_tasks(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<AgentTaskList> {
+    let (hosted, account) = agent_target(&state, path, account_id).await?;
+    let mut out = AgentTaskList {
+        hosted: hosted.clone(),
+        ..Default::default()
+    };
+    let (Some(hosted), Some(account)) = (hosted, account) else {
+        return Ok(out);
+    };
+    out.supported = true;
+    out.account_id = Some(account.id.clone());
+    let result = match account_and_token(&state, &account.id).await {
+        Ok((account, token)) => {
+            providers::agent_tasks(&state.http, &account, &token, &hosted).await
+        }
+        Err(e) => Err(e),
+    };
+    match result {
+        Ok(items) => out.items = items,
+        Err(e) => out.error = Some(e),
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn agent_task(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    id: String,
+) -> CmdResult<providers::AgentTaskDetail> {
+    let (hosted, account, token) = agent_session(&state, path, account_id).await?;
+    providers::agent_task(&state.http, &account, &token, &hosted, &id).await
+}
+
+#[tauri::command]
+pub async fn start_agent_task(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    task: providers::NewAgentTask,
+) -> CmdResult<providers::AgentTask> {
+    if task.prompt.trim().is_empty() {
+        return Err(err!(EmptyMessage));
+    }
+    let (hosted, account, token) = agent_session(&state, path, account_id).await?;
+    providers::start_agent_task(&state.http, &account, &token, &hosted, &task).await
+}
+
+/// Claude Code (CLI) : installée ou non, et sa version.
+#[tauri::command]
+pub async fn claude_status() -> CmdResult<crate::copilot::CopilotStatus> {
+    Ok(
+        tauri::async_runtime::spawn_blocking(crate::claude_cli::status)
+            .await
+            .unwrap_or_default(),
+    )
+}
+
+/// Sessions Claude Code retrouvées dans les commits récents (pied `Claude-Session:`).
+#[tauri::command]
+pub async fn claude_sessions(
+    path: String,
+) -> CmdResult<Vec<gitsune_core::agent_sessions::AgentSessionTrace>> {
+    blocking(move || {
+        gitsune_core::agent_sessions::claude_sessions(
+            &path,
+            gitsune_core::agent_sessions::MAX_COMMITS,
+        )
+    })
+    .await
+}
+
+/// Démarre une session cloud de Claude Code sur le dépôt, dans un terminal ; `done` : texte
+/// affiché une fois la commande terminée.
+#[tauri::command]
+pub async fn start_claude_session(path: String, prompt: String, done: String) -> CmdResult<()> {
+    if prompt.trim().is_empty() {
+        return Err(err!(EmptyMessage));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::claude_cli::start_cloud(&path, &prompt, &done)
+    })
+    .await
+    .map_err(|e| err!(Task).detail(e.to_string()))?
+}
+
 /* ── Issues et projets ────────────────────────────────────────────────────── */
 
 /// Hébergeur du remote principal (`origin`, sinon le premier hébergé) et compte retenu
@@ -1488,6 +1669,21 @@ pub async fn add_to_project(
     .await
 }
 
+/// Crée un projet lié au dépôt (GitHub).
+#[tauri::command]
+pub async fn create_project(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    title: String,
+) -> CmdResult<ProjectSummary> {
+    if title.trim().is_empty() {
+        return Err(err!(NameRequired));
+    }
+    let (hosted, account, token) = issue_session(&state, path, account_id).await?;
+    providers::create_project(&state.http, &account, &token, &hosted, &title).await
+}
+
 #[tauri::command]
 pub async fn ssh_keys(
     imported: State<'_, crate::ssh_keys::ImportedKeys>,
@@ -1524,6 +1720,25 @@ pub async fn forget_ssh_key(
     imported
         .remove(Path::new(&path))
         .map_err(|e| err!(CommandFailed, "ssh-keys.json").detail(e.to_string()))
+}
+
+/// Supprime une clé SSH (clé privée et `.pub`) : retirée de la liste des clés ajoutées, des
+/// comptes qui l'utilisaient et du trousseau (phrase de passe). Rend les noms des comptes
+/// qui l'utilisaient.
+#[tauri::command]
+pub async fn delete_ssh_key(
+    state: State<'_, AppState>,
+    imported: State<'_, crate::ssh_keys::ImportedKeys>,
+    path: String,
+) -> CmdResult<Vec<String>> {
+    let file = std::path::PathBuf::from(&path);
+    blocking(move || ssh::delete_key(&file)).await?;
+    imported
+        .remove(Path::new(&path))
+        .map_err(|e| err!(CommandFailed, "ssh-keys.json").detail(e.to_string()))?;
+    let accounts = state.accounts.forget_ssh_key(&path)?;
+    log::info!("clé SSH supprimée : {path}");
+    Ok(accounts.into_iter().map(|a| a.label).collect())
 }
 
 #[tauri::command]
@@ -1873,6 +2088,121 @@ pub fn global_skills(state: State<'_, AppState>) -> Vec<sources::GlobalSkill> {
     state.sources.global_skills()
 }
 
+/* ── Registre des dépôts ──────────────────────────────────────────────────── */
+
+/// Registre des dépôts (`None` : pas encore créé).
+#[tauri::command]
+pub async fn registry_load(
+    state: State<'_, AppState>,
+) -> CmdResult<Option<gitsune_core::registry::Registry>> {
+    let file = state.registry.clone();
+    blocking(move || gitsune_core::registry::load(&file)).await
+}
+
+/// Enregistre le registre (identifiants attribués, copie dans chaque dépôt modifié).
+#[tauri::command]
+pub async fn registry_save(
+    state: State<'_, AppState>,
+    registry: gitsune_core::registry::Registry,
+) -> CmdResult<()> {
+    let file = state.registry.clone();
+    blocking(move || gitsune_core::registry::save(&file, registry).map(|_| ())).await
+}
+
+/// Dépôts déplacés ou à rétablir parmi `paths` (reconnus à leur identifiant).
+#[tauri::command]
+pub async fn registry_relink(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> CmdResult<Vec<gitsune_core::registry::Relink>> {
+    let file = state.registry.clone();
+    blocking(move || gitsune_core::registry::relink(&file, &paths)).await
+}
+
+/* ── Serveur MCP ─────────────────────────────────────────────────────────── */
+
+/// Serveur MCP : activé ou non, et commande qui le lance (à donner aux assistants).
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpInfo {
+    pub enabled: bool,
+    pub command: String,
+    pub args: Vec<String>,
+    pub tools: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn mcp_info(state: State<'_, AppState>) -> CmdResult<McpInfo> {
+    // AppImage : l'exécutable est dans un dossier monté le temps du lancement ; c'est le
+    // fichier .AppImage lui-même qu'il faut lancer.
+    let command = std::env::var("APPIMAGE")
+        .ok()
+        .filter(|p| !p.is_empty())
+        .or_else(|| {
+            std::env::current_exe()
+                .ok()
+                .map(|p| p.to_string_lossy().into_owned())
+        })
+        .unwrap_or_else(|| "gitsune".into());
+    Ok(McpInfo {
+        enabled: gitsune_core::mcp::settings(&state.mcp_settings).enabled,
+        command,
+        args: vec!["--mcp".into()],
+        tools: gitsune_core::mcp::tool_names().into_iter().collect(),
+    })
+}
+
+#[tauri::command]
+pub async fn set_mcp_enabled(state: State<'_, AppState>, enabled: bool) -> CmdResult<()> {
+    let file = state.mcp_settings.clone();
+    blocking(move || {
+        gitsune_core::mcp::save_settings(&file, gitsune_core::mcp::McpSettings { enabled })
+    })
+    .await
+}
+
+/* ── Skills personnelles (~/.claude/skills, ~/.copilot/skills) ───────────── */
+
+#[tauri::command]
+pub async fn personal_skills(
+    state: State<'_, AppState>,
+) -> CmdResult<Vec<gitsune_core::personal_skills::PersonalSkill>> {
+    let store = state.sources.clone();
+    blocking(move || Ok(gitsune_core::personal_skills::list_skills(&store))).await
+}
+
+#[tauri::command]
+pub async fn read_personal_skill(
+    state: State<'_, AppState>,
+    target: sources::SkillTarget,
+    name: String,
+) -> CmdResult<String> {
+    let store = state.sources.clone();
+    blocking(move || gitsune_core::personal_skills::read_skill(&store, target, &name)).await
+}
+
+#[tauri::command]
+pub async fn write_personal_skill(
+    state: State<'_, AppState>,
+    target: sources::SkillTarget,
+    name: String,
+    content: String,
+) -> CmdResult<()> {
+    let store = state.sources.clone();
+    blocking(move || gitsune_core::personal_skills::write_skill(&store, target, &name, &content))
+        .await
+}
+
+#[tauri::command]
+pub async fn delete_personal_skill(
+    state: State<'_, AppState>,
+    target: sources::SkillTarget,
+    name: String,
+) -> CmdResult<()> {
+    let store = state.sources.clone();
+    blocking(move || gitsune_core::personal_skills::delete_skill(&store, target, &name)).await
+}
+
 /* ── Sources partagées dans un dépôt (skills, hooks, blocs d'instructions) ── */
 
 /// Éléments de sources déployés dans le dépôt, et ce que les sources proposent.
@@ -1969,4 +2299,397 @@ pub async fn open_terminal(path: String, admin: bool, command: String) -> CmdRes
     tauri::async_runtime::spawn_blocking(move || crate::terminal::open(&path, admin, &command))
         .await
         .map_err(|e| err!(CommandFailed, "terminal").detail(e.to_string()))?
+}
+
+/* ── Aides IA ─────────────────────────────────────────────────────────────── */
+
+/// Événement des aides IA : morceau de texte reçu pour la demande `op_id`.
+pub const AI: &str = "gitsune://ai";
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AiChunk {
+    op_id: String,
+    text: String,
+}
+
+/// Fournisseurs configurés : clés présentes (sans jamais renvoyer les clés elles-mêmes).
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiStatus {
+    pub anthropic_key: bool,
+    pub openai_key: bool,
+    pub gemini_key: bool,
+}
+
+/// Clé d'API d'un fournisseur, dans le trousseau (`None` : absente, ou Copilot).
+async fn ai_key(state: &AppState, provider: crate::ai::Provider) -> CmdResult<Option<String>> {
+    let Some(name) = provider.key_name() else {
+        return Ok(None);
+    };
+    let secrets = state.accounts.secrets.clone();
+    let key = blocking(move || secrets.get(name)).await?;
+    Ok(key.filter(|k| !k.is_empty()))
+}
+
+#[tauri::command]
+pub async fn ai_status(state: State<'_, AppState>) -> CmdResult<AiStatus> {
+    use crate::ai::Provider;
+    Ok(AiStatus {
+        anthropic_key: ai_key(&state, Provider::Anthropic).await?.is_some(),
+        openai_key: ai_key(&state, Provider::Openai).await?.is_some(),
+        gemini_key: ai_key(&state, Provider::Gemini).await?.is_some(),
+    })
+}
+
+/// Enregistre la clé d'API d'un fournisseur dans le trousseau (vide ou `None` : la
+/// supprime).
+#[tauri::command]
+pub async fn set_ai_key(
+    state: State<'_, AppState>,
+    provider: crate::ai::Provider,
+    key: Option<String>,
+) -> CmdResult<()> {
+    let name = provider
+        .key_name()
+        .ok_or_else(|| err!(ProviderApi, provider.label()))?;
+    let secrets = state.accounts.secrets.clone();
+    let key = key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty());
+    blocking(move || match key {
+        Some(key) => secrets.set(name, &key),
+        None => secrets.delete(name),
+    })
+    .await
+}
+
+/// Vérifie la clé saisie (`key`) ou, à défaut, celle du trousseau.
+#[tauri::command]
+pub async fn ai_check(
+    state: State<'_, AppState>,
+    provider: crate::ai::Provider,
+    key: Option<String>,
+) -> CmdResult<()> {
+    let key = match key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
+        Some(key) => key,
+        None => ai_key(&state, provider)
+            .await?
+            .ok_or_else(|| err!(AiKeyMissing, provider.label()))?,
+    };
+    crate::ai::check_key(&state.http, provider, &key).await
+}
+
+/// Modèles du serveur local `endpoint` (sert aussi à vérifier qu'il répond).
+#[tauri::command]
+pub async fn ai_local_models(
+    state: State<'_, AppState>,
+    endpoint: String,
+) -> CmdResult<Vec<String>> {
+    let endpoint = crate::ai::local_endpoint(Some(&endpoint))?;
+    crate::ai::local_models(&state.local_http, &endpoint).await
+}
+
+/// Envoie une demande au modèle avec la clé du trousseau : le texte part en flux vers
+/// l'interface (`gitsune://ai`), la demande s'annule par `ai_cancel`.
+async fn ai_stream(
+    app: &AppHandle,
+    state: &AppState,
+    provider: crate::ai::Provider,
+    model: &str,
+    endpoint: Option<&str>,
+    prompt: &crate::ai::Prompt,
+    op_id: String,
+) -> CmdResult<crate::ai::AiText> {
+    let job = op_id.clone();
+    let emit = {
+        let app = app.clone();
+        move |text: &str| {
+            let _ = app.emit(
+                AI,
+                AiChunk {
+                    op_id: op_id.clone(),
+                    text: text.to_string(),
+                },
+            );
+        }
+    };
+    if provider == crate::ai::Provider::Copilot {
+        let model = model.to_string();
+        let prompt = prompt.clone();
+        return state
+            .ai
+            .run(&job, |cancel| async move {
+                tauri::async_runtime::spawn_blocking(move || {
+                    crate::copilot::complete(&model, &prompt, cancel, emit)
+                })
+                .await
+                .map_err(|e| err!(Task).detail(e.to_string()))?
+            })
+            .await;
+    }
+    if provider == crate::ai::Provider::Local {
+        let endpoint = crate::ai::local_endpoint(endpoint)?;
+        return state
+            .ai
+            .run(&job, |cancel| async move {
+                crate::ai::complete_local(
+                    &state.local_http,
+                    &endpoint,
+                    model,
+                    prompt,
+                    &cancel,
+                    emit,
+                )
+                .await
+            })
+            .await;
+    }
+    let key = ai_key(state, provider)
+        .await?
+        .ok_or_else(|| err!(AiKeyMissing, provider.label()))?;
+    let text = state
+        .ai
+        .run(&job, |cancel| async move {
+            crate::ai::complete(&state.http, provider, &key, model, prompt, &cancel, emit).await
+        })
+        .await?;
+    Ok(text)
+}
+
+/// Réponse portant sur un diff, et les fichiers de ce diff résumés faute de place.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiAnswer {
+    #[serde(flatten)]
+    pub text: crate::ai::AiText,
+    pub truncated: Vec<String>,
+}
+
+/// Rédige un message de commit pour les changements indexés ; le texte arrive en flux
+/// (`gitsune://ai`), la demande s'annule par `ai_cancel`.
+#[tauri::command]
+pub async fn ai_commit_message(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::CommitMessageRequest,
+    op_id: String,
+) -> CmdResult<AiAnswer> {
+    let path = request.path.clone();
+    let budget = request.provider.patch_budget();
+    let (patch, recent) = blocking(move || {
+        let patch = gitsune_core::assist::staged_patch(&path, budget)?;
+        let recent = gitsune_core::assist::recent_subjects(&path, 10)?;
+        Ok((patch, recent))
+    })
+    .await?;
+    if patch.files == 0 {
+        return Err(err!(NothingToCommit));
+    }
+    let prompt = crate::ai::commit_message_prompt(&request, &recent, &patch);
+    let text = ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        request.endpoint.as_deref(),
+        &prompt,
+        op_id,
+    )
+    .await?;
+    Ok(AiAnswer {
+        text,
+        truncated: patch.truncated,
+    })
+}
+
+/// Explique un commit (message et diff) ; le texte arrive en flux (`gitsune://ai`).
+#[tauri::command]
+pub async fn ai_explain_commit(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::RepoRequest,
+    op_id: String,
+) -> CmdResult<AiAnswer> {
+    let path = request.path.clone();
+    let budget = request.provider.patch_budget();
+    let id = request.commit.clone().unwrap_or_else(|| "HEAD".into());
+    let commit = blocking(move || gitsune_core::assist::commit_patch(&path, &id, budget)).await?;
+    let prompt = crate::ai::explain_commit_prompt(&request, &commit);
+    let text = ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        request.endpoint.as_deref(),
+        &prompt,
+        op_id,
+    )
+    .await?;
+    Ok(AiAnswer {
+        text,
+        truncated: commit.patch.truncated,
+    })
+}
+
+/// Explique une branche (commits propres, diff depuis l'ancêtre commun avec sa base) ; le
+/// texte arrive en flux (`gitsune://ai`).
+#[tauri::command]
+pub async fn ai_explain_branch(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::RepoRequest,
+    op_id: String,
+) -> CmdResult<AiAnswer> {
+    let path = request.path.clone();
+    let budget = request.provider.patch_budget();
+    let branch = request.branch.clone().unwrap_or_else(|| "HEAD".into());
+    let base = request.base.clone();
+    let context = blocking(move || {
+        gitsune_core::assist::branch_context(&path, &branch, base.as_deref(), budget)
+    })
+    .await?;
+    let prompt = crate::ai::explain_branch_prompt(&request, &context);
+    let text = ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        request.endpoint.as_deref(),
+        &prompt,
+        op_id,
+    )
+    .await?;
+    Ok(AiAnswer {
+        text,
+        truncated: context.patch.truncated,
+    })
+}
+
+/// Relit le diff indexé avant le commit ; le texte arrive en flux (`gitsune://ai`).
+#[tauri::command]
+pub async fn ai_review(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::RepoRequest,
+    op_id: String,
+) -> CmdResult<AiAnswer> {
+    let path = request.path.clone();
+    let budget = request.provider.patch_budget();
+    let patch = blocking(move || gitsune_core::assist::staged_patch(&path, budget)).await?;
+    if patch.files == 0 {
+        return Err(err!(NothingToCommit));
+    }
+    let prompt = crate::ai::review_prompt(&request, &patch);
+    let text = ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        request.endpoint.as_deref(),
+        &prompt,
+        op_id,
+    )
+    .await?;
+    Ok(AiAnswer {
+        text,
+        truncated: patch.truncated,
+    })
+}
+
+/// Propositions de résolution des conflits d'un fichier, et nombre de conflits omis faute
+/// de place.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiConflicts {
+    #[serde(flatten)]
+    pub text: crate::ai::AiText,
+    pub omitted: usize,
+}
+
+/// Propose une résolution pour chaque conflit d'un fichier (rien n'est écrit : l'interface
+/// les présente comme un choix de plus) ; le texte arrive en flux (`gitsune://ai`).
+#[tauri::command]
+pub async fn ai_resolve_conflicts(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::ConflictsRequest,
+    op_id: String,
+) -> CmdResult<AiConflicts> {
+    let (prompt, omitted) = crate::ai::conflicts_prompt(&request);
+    let text = ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        request.endpoint.as_deref(),
+        &prompt,
+        op_id,
+    )
+    .await?;
+    Ok(AiConflicts { text, omitted })
+}
+
+/// Script d'un hook global écrit (ou modifié) par l'IA d'après une description ; le texte
+/// arrive aussi par l'événement [`AI`]. Rien n'est enregistré : l'interface le propose.
+#[tauri::command]
+pub async fn ai_hook_script(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::HookScriptRequest,
+    op_id: String,
+) -> CmdResult<crate::ai::AiText> {
+    let prompt = crate::ai::hook_script_prompt(&request);
+    ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        request.endpoint.as_deref(),
+        &prompt,
+        op_id,
+    )
+    .await
+}
+
+/// Rédige (ou modifie) un fichier d'assistant (skill, instructions…) ; le texte arrive en
+/// flux (`gitsune://ai`). Rien n'est enregistré : l'interface le propose dans l'éditeur.
+#[tauri::command]
+pub async fn ai_assistant_file(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::AssistantFileRequest,
+    op_id: String,
+) -> CmdResult<crate::ai::AiText> {
+    let prompt = crate::ai::assistant_file_prompt(&request);
+    ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        request.endpoint.as_deref(),
+        &prompt,
+        op_id,
+    )
+    .await
+}
+
+/// GitHub Copilot CLI : installée ou non, et sa version.
+#[tauri::command]
+pub async fn copilot_status() -> CmdResult<crate::copilot::CopilotStatus> {
+    tauri::async_runtime::spawn_blocking(crate::copilot::status)
+        .await
+        .map_err(|e| err!(Task).detail(e.to_string()))
+}
+
+/// Connecte GitHub Copilot CLI au compte GitHub (autorisation dans le navigateur).
+#[tauri::command]
+pub async fn copilot_login() -> CmdResult<()> {
+    tauri::async_runtime::spawn_blocking(crate::copilot::login)
+        .await
+        .map_err(|e| err!(Task).detail(e.to_string()))?
+}
+
+/// Interrompt une demande IA en cours (le texte déjà reçu est gardé).
+#[tauri::command]
+pub fn ai_cancel(state: State<'_, AppState>, op_id: String) {
+    state.ai.cancel(&op_id);
 }

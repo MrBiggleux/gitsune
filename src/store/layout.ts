@@ -8,9 +8,9 @@ export const PANELS = {
   details: { initial: 380, min: 240, max: 10_000 },
   // Modifications en cours : hauteur de la liste « Unstaged » (le reste pour « Staged »).
   wipUnstaged: { initial: 300, min: 80, max: 10_000 },
-  // Détails d'un commit : hauteur maximale du haut (message, auteurs, issues), au-delà de
-  // laquelle il défile ; le reste pour les fichiers.
-  detailsHead: { initial: 440, min: 80, max: 10_000 },
+  // Détails d'un commit : hauteur du haut (message, auteurs, issues), fixe d'un commit à
+  // l'autre, au-delà de laquelle il défile ; le reste pour les fichiers.
+  detailsHead: { initial: 300, min: 48, max: 10_000 },
   // Zone de commit : hauteur de la description (séparateur au-dessus de la zone).
   wipMessage: { initial: 76, min: 40, max: 10_000 },
   conflictFiles: { initial: 230, min: 150, max: 480 },

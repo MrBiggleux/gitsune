@@ -81,6 +81,75 @@ export const hooks: Messages['hooks'] = {
     'No hooks in this folder: create one (“New hook”) or add scripts named pre-commit, commit-msg…',
   globalCliNote:
     'These hooks only apply to operations done in Gitsune: command-line git doesn’t know about them.',
+  templates: {
+    open: 'Templates',
+    title: 'Hook templates',
+    descNew: 'Pick a template: it sets the hook and its script, to adapt afterwards.',
+    descExisting: 'Templates for {hook}, added at the end of the script (each in its own block).',
+    none: 'No template for {hook}.',
+    close: 'Close the templates',
+    use: 'Use',
+    add: 'Add',
+    added: 'Template “{name}” added: review it, then save.',
+    exists: 'The {hook} hook already exists: open it to add this template.',
+    config: 'Configurable:',
+    categories: {
+      dotnet: '.NET',
+      messages: 'Commit messages',
+      quality: 'Quality and security',
+      push: 'Push and team',
+    },
+    items: {
+      sortUsings: {
+        name: 'Sort C# usings',
+        desc: 'Sorts the using directives of staged .cs files (global, System, others, static, aliases) and removes duplicates: fewer conflicts, and easier to resolve.',
+      },
+      sortCsproj: {
+        name: 'Sort .NET project items',
+        desc: 'Sorts PackageReference, ProjectReference, Compile… in ItemGroups (.csproj, .props, .targets) by type then name, duplicates removed; a group with multi-line items is left as is.',
+      },
+      dotnetFormat: {
+        name: 'Check formatting (dotnet format)',
+        desc: 'Refuses the commit if staged C# files don’t follow the .editorconfig. Without the .NET SDK, does nothing.',
+      },
+      ticketReference: {
+        name: 'Ticket reference first in the message',
+        desc: 'The message must start with a ticket reference: ABC-123 (Jira), AB#123 (Azure Boards) or #123 by default. Merges, reverts and fixup! accepted.',
+      },
+      ticketFromBranch: {
+        name: 'Ticket from the branch name',
+        desc: 'Adds the reference found in the branch name (feature/ABC-123-… → “ABC-123”) at the start of the message, unless already there.',
+      },
+      conventionalCommits: {
+        name: 'Conventional Commits',
+        desc: 'The summary follows “type(scope): description” (feat, fix, docs, refactor…).',
+      },
+      diffCheck: {
+        name: 'Whitespace and conflict markers',
+        desc: 'Refuses trailing whitespace and leftover conflict markers (git diff --check).',
+      },
+      largeFiles: {
+        name: 'Files too large',
+        desc: 'Refuses staged files over 5 MB, better tracked with Git LFS.',
+      },
+      secrets: {
+        name: 'Secrets in the code',
+        desc: 'Refuses obvious private keys and tokens (AWS, GitHub, Slack, Anthropic, OpenAI, Google) in added lines.',
+      },
+      protectBranches: {
+        name: 'No direct push to main',
+        desc: 'Refuses pushing to main or master: go through a pull request.',
+      },
+      runTests: {
+        name: 'Tests before pushing',
+        desc: 'Runs the tests (npm test, dotnet test, cargo test, or the configured command) and cancels the push if they fail.',
+      },
+      dependenciesChanged: {
+        name: 'Dependencies changed by a pull',
+        desc: 'After a merge or a pull, points out changed dependency files (npm, NuGet, Cargo…) to restore.',
+      },
+    },
+  },
   editor: {
     add: 'New hook',
     edit: 'Edit {name}',

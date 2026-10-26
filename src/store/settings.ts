@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { systemLanguage, type Language } from '../i18n/languages';
+import type { MergeToolConfig } from '../lib/types';
+import { DEFAULT_LOCAL_URL, DEFAULT_MODELS, type AiProvider, type AiService } from '../lib/assist';
 import type { IssueTracker } from '../lib/links';
 import type { TagSort } from '../lib/refSort';
 import type { SidebarSection } from '../lib/sidebarSections';
@@ -29,6 +31,11 @@ export interface SettingsState {
   lightTheme: string;
   /** Couleur d'accent personnalisée (vide : celle du thème). */
   accent: string;
+  /**
+   * Thème à contraste élevé quand le système en demande un (macOS « Augmenter le
+   * contraste », contraste élevé de Windows…), à la place du thème choisi.
+   */
+  systemContrast: boolean;
   density: Density;
   codeFont: CodeFont;
   codeSize: number;
@@ -38,6 +45,8 @@ export interface SettingsState {
   animations: boolean;
   /** Tirer en rebasant plutôt qu'en fusionnant. */
   pullRebase: boolean;
+  /** Pull et push récupèrent aussi tous les remotes : branches et badges toujours à jour. */
+  fetchOnSync: boolean;
   /** Récupérer les remotes à l'ouverture d'un dépôt et toutes les N minutes (0 : jamais). */
   autoFetchMinutes: number;
   /** Fetch automatique aussi pour les onglets en arrière-plan (badges « à tirer »). */
@@ -86,6 +95,24 @@ export interface SettingsState {
    * Désactivé par défaut : les compter oblige à lire les deux versions de chaque fichier.
    */
   lineCounts: boolean;
+  /** Outil de fusion externe pour les conflits (`null` : aucun). */
+  mergeTool: (MergeToolConfig & { id: string; name: string }) | null;
+  /**
+   * Fonctions IA affichées (aides, éditeurs des fichiers d'assistants), désactivées par défaut :
+   * tant qu'elles le sont, rien de ce qui touche à l'IA n'apparaît dans Gitsune.
+   */
+  aiEnabled: boolean;
+  /** Fournisseur des aides IA. */
+  aiProvider: AiProvider;
+  /** Modèle choisi pour chaque fournisseur (garde le choix en passant de l'un à l'autre). */
+  aiModels: Partial<Record<AiService, string>>;
+  /** Adresse de l'API du modèle local (LM Studio, Ollama…). */
+  aiLocalUrl: string;
+  /**
+   * Serveur MCP de Gitsune (`gitsune --mcp`) : les assistants de code consultent les dépôts
+   * connus, en lecture seule. Désactivé par défaut (et coupé avec les fonctions IA).
+   */
+  mcpServer: boolean;
   /** Vérification orthographique des messages de commit (dictionnaires embarqués). */
   spellCheck: boolean;
   /** Langues vérifiées : un mot est correct s'il l'est dans l'une d'elles. */
@@ -100,6 +127,7 @@ export const useSettings = create<SettingsState>()(
     (set) => ({
       language: systemLanguage(),
       theme: 'system',
+      systemContrast: true,
       darkTheme: DEFAULT_THEMES.dark,
       lightTheme: DEFAULT_THEMES.light,
       accent: '',
@@ -109,6 +137,7 @@ export const useSettings = create<SettingsState>()(
       tabBranches: true,
       animations: true,
       pullRebase: false,
+      fetchOnSync: false,
       autoFetchMinutes: 10,
       backgroundFetch: true,
       showStashesInGraph: true,
@@ -128,6 +157,12 @@ export const useSettings = create<SettingsState>()(
       fileIcons: true,
       graphIssues: true,
       lineCounts: false,
+      mergeTool: null,
+      aiEnabled: false,
+      aiProvider: 'anthropic',
+      aiModels: { ...DEFAULT_MODELS },
+      aiLocalUrl: DEFAULT_LOCAL_URL,
+      mcpServer: false,
       spellCheck: true,
       spellLanguages: defaultSpellLanguages(systemLanguage()),
       spellWords: [],
@@ -138,6 +173,16 @@ export const useSettings = create<SettingsState>()(
       gravatar: false,
       set: (patch) => set(patch),
     }),
-    { name: 'gitsune.settings', version: 1 },
+    {
+      name: 'gitsune.settings',
+      version: 2,
+      // v1 (versions de développement de la 0.4.0) : fournisseur « off » au lieu de
+      // l'interrupteur des fonctions IA.
+      migrate: (state, version) => {
+        const old = state as Record<string, unknown>;
+        if (version < 2 && old.aiProvider === 'off') old.aiProvider = 'anthropic';
+        return old as unknown as SettingsState;
+      },
+    },
   ),
 );

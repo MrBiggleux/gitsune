@@ -37,7 +37,7 @@ export const fr: HelpContent = {
         {
           type: 'steps',
           items: [
-            '**Ouvrir** un dépôt existant ({key:open}), en **cloner** un ({key:clone}) ou en **créer** un nouveau depuis le bouton **+** de la barre d’onglets.',
+            '**Ouvrir** un dépôt existant ({key:open}), en **cloner** un ({key:clone}) ou en **créer** un nouveau depuis le bouton **+** de la barre d’onglets. Ou **glissez** un ou plusieurs dossiers sur la fenêtre : un onglet par dépôt ; un dossier qui n’en est pas un peut en devenir un.',
             'Au clonage, l’onglet **Mes dépôts** liste les dépôts de vos comptes (voir [Comptes et hébergeurs](#accounts)) ; une URL copiée est reprise du presse-papier.',
             'Travaillez dans le dépôt : [graphe](#graph) au centre, branches à gauche ({key:sidebar}), détails et [modifications en cours](#changes) à droite ({key:details}, {key:changes}).',
           ],
@@ -60,7 +60,7 @@ export const fr: HelpContent = {
             '**Ouverture rapide** d’un dépôt connu : {key:quickOpen} ; onglet suivant : {key:next} ; n-ième onglet : {key:goto} ; fermer : {key:close}.',
             '**Clic droit** sur un onglet : le renommer, le placer dans un **groupe** (nom, couleur, repli), lui donner une **étiquette** (Perso, Travail…).',
             'Réordonner : glisser-déposer, ou {key:moveTab}.',
-            'Les badges d’un onglet signalent les commits à puller ou à pusher, les fichiers modifiés et les conflits, même en arrière-plan. **Clic droit sur un onglet** : fetch, pull et push de son dépôt (même s’il n’est pas affiché), ouvrir sur GitHub, le dossier ou un terminal. Le nom de la branche peut être masqué pour alléger la barre (clic droit sur la barre d’onglets, ou Réglages › Apparence) : il reste dans l’infobulle.',
+            'Les badges d’un onglet signalent les commits à puller ou à pusher, les fichiers modifiés et les conflits, même en arrière-plan. **Clic droit sur un onglet** : fetch, pull et push de son dépôt (même s’il n’est pas affiché), ouvrir sur GitHub, le dossier ou un terminal, groupe et étiquettes (sous-menus). Le même menu, sans les commandes réservées à un dépôt ouvert, s’obtient par clic droit sur un dépôt de l’accueil (récents, espaces de travail). Le nom de la branche peut être masqué pour alléger la barre (clic droit sur la barre d’onglets, ou Réglages › Apparence) : il reste dans l’infobulle.',
           ],
         },
         {
@@ -107,7 +107,7 @@ export const fr: HelpContent = {
       title: 'Modifications et commits',
       summary: 'Stager des fichiers ou des blocs, écrire le message, commiter et pusher.',
       keywords:
-        'stage unstage hunk bloc abandonner discard commit amend message résumé convention conventional commits correcteur orthographe modèle signature push',
+        'stage unstage hunk bloc abandonner discard commit amend message résumé convention conventional commits ia claude intelligence artificielle correcteur orthographe modèle signature push',
       blocks: [
         {
           type: 'p',
@@ -126,6 +126,7 @@ export const fr: HelpContent = {
           items: [
             '**Abandonner** une modification (fichier ou bloc) demande confirmation : elle est perdue.',
             '**Conventional Commits** : si le dépôt suit la convention (voir [paramètres du dépôt](#repoSettings)), le résumé est vérifié et Tab complète le type proposé.',
+            '**Message rédigé par l’IA** : le bouton ✦ du résumé fait rédiger le message d’après le diff indexé et le style des derniers commits (convention du dépôt comprise) ; un second clic l’arrête. Le bouton loupe, à côté d’Amend, fait **relire** les modifications indexées avant le commit. Voir [Aides IA](#assist).',
             '**Correcteur orthographique** : mots soulignés, clic droit pour les suggestions ou l’ajout au dictionnaire. Langues dans Réglages › Orthographe (ou par dépôt).',
             '**Signature** des commits (OpenPGP, SSH, X.509) : à activer dans les paramètres du dépôt, section Signature.',
             '**Stash** : mettez de côté les modifications (bouton Stash de la barre d’outils) et reprenez-les plus tard (Pop, ou double-clic dans la barre latérale).',
@@ -151,9 +152,9 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             '**Créer** une branche : bouton **Branche** de la barre d’outils, ou « Nouvelle branche ici… » sur un commit.',
-            '**Branche suivie** (upstream) : modifiable par « Branche suivie… » ; ses commits à puller ou à pusher s’affichent à côté du nom.',
+            '**Branche suivie** (upstream) : modifiable par « Branche suivie… » ; ses commits à puller ou à pusher s’affichent à côté du nom. En supprimant la branche locale, une case (décochée) supprime aussi sa branche suivie sur le serveur.',
             '**Merge** (aussi `--no-ff`) et **rebase** depuis le menu d’une branche ; un conflit ouvre l’[assistant de résolution](#conflicts).',
-            '**Tags** : « Nouveau tag ici… » sur un commit, puis « Push des tags ».',
+            '**Tags** : « Nouveau tag ici… » sur un commit, puis « Push des tags ». En supprimant un tag, une case (décochée) le supprime aussi sur le serveur.',
           ],
         },
         { type: 'h', text: 'Après la fusion d’une pull request' },
@@ -175,7 +176,7 @@ export const fr: HelpContent = {
       title: 'Résoudre les conflits',
       summary: 'Terminer un merge, un rebase ou un cherry-pick interrompu par des conflits.',
       keywords:
-        'conflit merge rebase cherry-pick revert continuer skip abort la nôtre la leur les deux origine diff3 résolution',
+        'conflit ia outil externe winmerge beyond compare araxis kdiff3 meld merge rebase cherry-pick revert continuer skip abort la nôtre la leur les deux origine diff3 résolution',
       blocks: [
         {
           type: 'p',
@@ -186,6 +187,8 @@ export const fr: HelpContent = {
           items: [
             '**Résoudre** ouvre l’assistant, fichier par fichier et conflit par conflit.',
             'Pour chaque conflit, choisissez **la nôtre** (branche courante), **la leur** (branche fusionnée), **les deux** (dans un ordre ou l’autre) ou l’**origine** ; le résultat reste modifiable à la main.',
+            '**Outil externe** : avec un outil de fusion choisi dans Réglages › Git (WinMerge, Beyond Compare, Araxis Merge, KDiff3, Meld, P4Merge, Sublime Merge, VS Code… ou un autre avec ses arguments), « Ouvrir dans… » y résout le fichier ; à sa fermeture, Gitsune relit le résultat et propose de le marquer comme résolu.',
+            '**Proposer avec l’IA** : une proposition par conflit, avec son explication, s’ajoute aux choix (bouton **IA**) ; « Garder les propositions de l’IA » les retient toutes, à relire dans le résultat ([Aides IA](#assist)).',
             'Un fichier résolu est stagé. Quand tout est résolu, **Continue** termine l’opération (le commit de merge, l’étape suivante du rebase…).',
           ],
         },
@@ -208,7 +211,7 @@ export const fr: HelpContent = {
             '**Fetch** récupère les nouveautés de tous les remotes (avec élagage des branches supprimées) ; **Pull** les intègre à la branche courante ; **Push** envoie vos commits.',
             '**Stratégie de pull** : merge, rebase ou avance rapide seulement. Globale dans Réglages › Git, ou propre au dépôt (menu du bouton Pull, ou [paramètres du dépôt](#repoSettings)).',
             '**Push forcé** : vérifie d’abord que la branche distante n’a pas bougé depuis votre dernier fetch, pour ne pas écraser le travail d’un autre.',
-            '**Fetch automatique** : toutes les N minutes, aussi pour les onglets en arrière-plan (leurs badges restent à jour) et quand la fenêtre est réduite. Réglages › Git, ou par dépôt. **Fetch de tous les onglets** : clic droit sur la barre d’onglets ou palette de commandes ({key:palette}) ; « Fetch des onglets du groupe » dans le menu d’un groupe.',
+            '**Fetch automatique** : toutes les N minutes, aussi pour les onglets en arrière-plan (leurs badges restent à jour) et quand la fenêtre est réduite. Réglages › Git, ou par dépôt. **Fetch de tous les onglets** : clic droit sur la barre d’onglets ou palette de commandes ({key:palette}) ; « Fetch des onglets du groupe » dans le menu d’un groupe. **Fetch avec pull et push** (Réglages › Git) : un pull récupère tous les remotes et un push est suivi d’un fetch ; dans la barre latérale, les commits à tirer (bleu) et à pousser (vert) de chaque branche restent à jour.',
             '**Remotes** : ajoutez-en depuis la barre latérale ; leur compte se choisit dans les paramètres du dépôt, section « Remotes et comptes ». **Ouvrir sur GitHub** (Azure DevOps, GitLab…) : bouton à droite de la barre d’outils (clic droit pour les autres remotes), menu d’un onglet ou palette de commandes.',
           ],
         },
@@ -232,7 +235,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             '**Plusieurs comptes** par hébergeur : le compte d’un dépôt se choisit dans ses paramètres ; à défaut, le premier compte de l’hôte est utilisé.',
-            '**Clés SSH** (Réglages › Clés SSH) : agent SSH, clé par compte, création d’une clé ed25519 (phrase de passe dans le trousseau) ou ajout d’une clé existante (`.pub`, laissée à sa place), copie de la clé publique dans le presse-papier, envoi à GitHub (portée « write:public_key » du jeton ; en cas d’échec, Gitsune propose d’ouvrir la page de GitHub avec la clé copiée). Organisation avec SSO (SAML) : autorisez la clé et le jeton pour l’organisation (« Configure SSO »).',
+            '**Clés SSH** (Réglages › Clés SSH) : agent SSH, clé par compte, création d’une clé ed25519 (phrase de passe dans le trousseau) ou ajout d’une clé existante (`.pub`, laissée à sa place), copie de la clé publique dans le presse-papier, envoi à GitHub (portée « write:public_key » du jeton ; en cas d’échec, Gitsune propose d’ouvrir la page de GitHub avec la clé copiée). Organisation avec SSO (SAML) : autorisez la clé et le jeton pour l’organisation (« Configure SSO »). La corbeille d’une clé la **supprime** du disque (clé privée et `.pub`, après confirmation), avec sa phrase de passe et son association aux comptes.',
             '**Identité Git** (nom et adresse des commits) : globale dans Réglages › Git, ou propre au dépôt.',
             'Une **portée** de jeton manquante (issues, projets…) est signalée par son nom, à ajouter chez l’hébergeur ; pour un jeton classique GitHub, « Vérifier » liste aussi celles qui manquent.',
           ],
@@ -251,7 +254,7 @@ export const fr: HelpContent = {
             '**Pull requests** (GitHub, Azure DevOps, GitLab) : bouton de la barre d’outils ou barre latérale. État de relecture, vérifications (CI) détaillées, checkout de la branche, PR fermées.',
             '**Piles** : les PR qui s’appuient les unes sur les autres sont regroupées.',
             '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket) : depuis la palette ({key:palette}, « Issues ») : filtres, détail et commentaires, création, fermeture, étiquettes, personnes assignées, branche pour une issue.',
-            '**Tableaux** : GitHub Projects, tableaux GitLab et Azure Boards, avec glisser-déposer des cartes.',
+            '**Tableaux** : GitHub Projects, tableaux GitLab et Azure Boards, avec glisser-déposer des cartes. Chez GitHub, **Nouveau projet** (bouton +) en crée un, lié au dépôt, avec les colonnes Todo, In Progress et Done (portée `project`).',
           ],
         },
         {
@@ -335,7 +338,7 @@ export const fr: HelpContent = {
       title: 'Hooks et sources partagées',
       summary: 'Scripts lancés par Git, partagés entre dépôts ou fournis par l’équipe.',
       keywords:
-        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath globaux sources partagées skills équipe mise à jour éditeur nouveau hook',
+        'hooks pre-commit commit-msg pre-push husky githooks core.hooksPath globaux sources partagées skills équipe mise à jour éditeur nouveau hook ia claude rédiger script modèles bibliothèque using csproj ticket',
       blocks: [
         {
           type: 'p',
@@ -347,6 +350,8 @@ export const fr: HelpContent = {
             '**Lier** un dossier de hooks (`core.hooksPath`) : ils suivent les mises à jour du dépôt. **Copier** dans `.git/hooks` : copie figée.',
             'Chaque hook s’active ou se désactive un par un.',
             '**Hooks globaux** (Réglages › Hooks) : pour tous les dépôts. Une fois le dossier choisi ou créé, **Nouveau hook** en ajoute un (prérempli, rendu exécutable) et le crayon ouvre l’éditeur : coloration, propositions ({key:editorComplete}) des arguments du hook (`$1`…), variables, commandes `git` et modèles (`if`, `while read`…), enregistrement ({key:editorSave}).',
+            '**Modèles** (éditeur d’un hook global) : une bibliothèque de hooks courants, prêts à l’emploi. .NET : trier les `using` des fichiers `.cs` et les éléments des `.csproj` / `.props` (moins de conflits, plus faciles à résoudre), vérifier `dotnet format`. Messages : référence de ticket obligatoire en tête (`ABC-123`, `AB#123`, `#123`), ticket repris du nom de la branche, Conventional Commits. Qualité : espaces et marqueurs de conflit, fichiers trop gros, secrets. Envoi : branches protégées, tests avant l’envoi ; et dépendances modifiées après un merge. Sur un nouveau hook, le modèle fixe le hook et son script ; sur un hook existant, il s’ajoute au script, dans une section à part. Les tris passent par l’index : seul ce qui est indexé est trié. Certains se règlent par `git config` (motif de ticket, taille maximale, branches protégées, commande de tests), indiqué sous le modèle.',
+            '**Rédiger avec l’IA** (éditeur d’un hook global) : décrivez ce que le hook doit faire, ou la modification voulue ; l’IA écrit le script en tenant compte des arguments du hook, et il arrive dans l’éditeur. Rien n’est enregistré : relisez, revenez au script précédent si besoin, puis enregistrez ([Aides IA](#assist)).',
             '**Sources partagées** (Réglages › Sources partagées) : un dépôt Git ou un dossier, même sur un partage réseau, qui fournit hooks et skills à l’équipe. Gitsune en garde une copie à jour ; les mises à jour qui apportent du code exécuté sont proposées avant d’être appliquées.',
           ],
         },
@@ -372,8 +377,61 @@ export const fr: HelpContent = {
             'Modifiez-les sans quitter Gitsune, ou créez-les depuis des modèles.',
             'Les listes en haut ne montrent que les fichiers d’un assistant (**Tout afficher** par défaut) ou d’un type (instructions, skills, prompts…) ; glissez le séparateur entre la liste et l’éditeur pour les redimensionner.',
             '**Source unique** : `CLAUDE.md` peut importer `AGENTS.md`, pour n’écrire les instructions qu’une fois.',
+            '**Correcteur et IA** : les fichiers Markdown sont vérifiés par le correcteur orthographique ; « Rédiger avec l’IA » écrit ou retouche une skill, des instructions, un prompt ou un agent ([Aides IA](#assist)).',
             'Depuis une [source partagée](#hooks) : skills, hooks et instructions déployés en local (exclus de Git) ou partagés (commités). Les instructions forment un **bloc géré**, mis à jour sans toucher au reste du fichier.',
           ],
+        },
+      ],
+    },
+    assist: {
+      title: 'Aides IA',
+      summary:
+        'Messages de commit, revue, explications, conflits et hooks rédigés par Claude, ChatGPT, Gemini, Copilot ou un modèle local.',
+      keywords:
+        'ia ai mcp serveur agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp hors ligne clé api modèle message commit revue relire expliquer conflit hook skill correcteur interrupteur',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Gitsune peut s’appuyer sur le modèle de votre choix pour rédiger et relire. Rien n’est envoyé tant que le fournisseur n’est pas configuré, ni sans votre demande, et seulement ce qui sert à la demande. Rien n’est jamais commité ni enregistré à votre place : relisez toujours la proposition. Ces fonctions sont désactivées par défaut : l’interrupteur **Fonctions IA** (Réglages › IA) les affiche ; éteint, il masque tout ce qui touche à l’IA.',
+        },
+        { type: 'h', text: 'Fournisseurs (Réglages › IA)' },
+        {
+          type: 'list',
+          items: [
+            '**Claude** (Anthropic), **ChatGPT** (OpenAI) et **Gemini** (Google) : avec une clé d’API, facturée à l’usage par le fournisseur et rangée dans le trousseau du système. Trois modèles chacun, du plus rapide au plus capable, avec leur prix.',
+            '**GitHub Copilot** : par GitHub Copilot CLI, à installer, puis **Se connecter** (navigateur) ou `copilot login` dans un terminal ; une session de GitHub CLI (`gh`) convient aussi. Les demandes comptent dans l’abonnement Copilot, personnel ou d’entreprise. Le modèle n’a accès à aucun outil : il ne lit ni ne modifie rien sur la machine.',
+            '**Modèle local** : un modèle qui tourne sur votre machine (ou votre réseau) avec **LM Studio**, **Ollama**, **Jan**, **llama.cpp** ou tout serveur compatible avec l’API d’OpenAI. Rien ne quitte la machine et aucune clé n’est nécessaire : choisissez le serveur (son adresse est remplie), démarrez-le, puis un modèle parmi ceux qu’il propose (**Tester** relit la liste). Plus lent et moins précis qu’un modèle en ligne : Gitsune lui envoie un diff plus court ; prévoyez une fenêtre de contexte d’au moins 8 000 jetons dans le serveur.',
+          ],
+        },
+        { type: 'h', text: 'Serveur MCP (assistants de code)' },
+        {
+          type: 'p',
+          text: 'Réglages › IA › **Serveur MCP de Gitsune** (désactivé par défaut) : Claude Code, GitHub Copilot, VS Code ou Cursor peuvent alors consulter les dépôts connus de Gitsune — récents et espaces de travail, sous les noms et étiquettes que vous leur avez donnés — ainsi que leur état, leurs branches et leurs derniers commits. En lecture seule, et seulement ces dépôts. La commande ou le fichier à copier pour chaque assistant est donné sous l’interrupteur ; désactiver les fonctions IA coupe aussi le serveur.',
+        },
+        { type: 'h', text: 'Agents cloud (bouton Agents de la barre d’outils)' },
+        {
+          type: 'list',
+          items: [
+            '**GitHub Copilot** : les tâches confiées à l’agent cloud sur ce dépôt (état, branche, pull request, sessions avec leur prompt, leur modèle et leur consommation), relues toutes les 30 s tant qu’une tâche avance. **Nouvelle tâche** la lui confie : prompt, branche de base, modèle, agent personnalisé (`.github/agents`), pull request à la fin. API GitHub en préversion : un jeton à granularité fine avec la permission « Agent tasks » peut être nécessaire.',
+            '**Claude Code** : les sessions cloud retrouvées dans les commits récents (ligne `Claude-Session:`), avec leur branche, leur PR et un lien vers claude.ai — aucune API ne les liste, leur état se suit sur claude.ai. **Nouvelle tâche** › Claude Code ouvre un terminal sur le dépôt et lance `claude --cloud` : la session part de la branche courante telle qu’elle est sur GitHub (poussez-la d’abord).',
+          ],
+        },
+        { type: 'h', text: 'Ce que l’IA peut faire' },
+        {
+          type: 'list',
+          items: [
+            '**Message de commit** : bouton ✦ du résumé, d’après le diff indexé et le style des derniers commits ([Modifications et commits](#changes)).',
+            '**Revue avant commit** : bouton loupe de la zone de commit ; les remarques (bugs, secrets, restes de débogage…) s’affichent dans une fenêtre, sans rien modifier.',
+            '**Expliquer un commit** : bouton ✦ des détails d’un commit, ou clic droit dans le graphe ; l’explication reste affichée pendant la session.',
+            '**Expliquer une branche** : clic droit sur une branche ; l’IA décrit son but, ses changements et son état par rapport à la branche principale, d’après ses commits et son diff depuis l’ancêtre commun.',
+            '**Conflits** : « Proposer avec l’IA » dans l’[assistant de conflits](#conflicts) ajoute un choix **IA** à chaque conflit, avec son explication.',
+            '**Hooks** : « Rédiger avec l’IA » dans l’éditeur d’un [hook global](#hooks).',
+            '**Skills** : Réglages › Skills pour vos skills personnelles (`~/.claude/skills`, `~/.copilot/skills`, valables dans tous les dépôts), paramètres du dépôt › [Assistants IA](#ai) pour celles d’un dépôt. Correcteur orthographique, aperçu Markdown et « Rédiger avec l’IA ».',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Un diff trop long n’est envoyé qu’en partie : les fichiers résumés (verrous, fichiers minifiés, au-delà de la limite) sont signalés.',
         },
       ],
     },
@@ -427,7 +485,7 @@ export const fr: HelpContent = {
       title: 'Réglages de l’application',
       summary: 'Thèmes, langue, densité, orthographe, notifications.',
       keywords:
-        'réglages thème sombre clair accent densité police langue orthographe notifications journal gravatar avatars animations règles communes espace de travail',
+        'réglages thème sombre clair contraste élevé accessibilité accent densité police langue orthographe ia claude clé api notifications journal gravatar avatars animations règles communes espace de travail',
       blocks: [
         {
           type: 'p',
@@ -436,9 +494,11 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), couleur d’accent (celle de l’icône dans les thèmes Gitsune, celle du thème ailleurs), densité, police du code, icônes de fichiers, animations.',
-            '**Étiquettes** : créez, renommez et colorez les étiquettes qui classent vos dépôts (accueil, ouverture rapide, onglets).',
+            '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), deux thèmes à **contraste élevé** pour l’accessibilité (texte très lisible, bordures et focus clavier marqués), pris automatiquement quand le système demande un contraste élevé (réglage **Contraste élevé du système**) ; avec un thème de contraste de Windows, Gitsune reprend ses couleurs (fond, texte, sélection) tout en gardant celles des différences, de la syntaxe et des branches, couleur d’accent (celle de l’icône dans les thèmes Gitsune, celle du thème ailleurs, imposée en contraste élevé), densité, police du code, icônes de fichiers, animations.',
+            '**Étiquettes** : créez, renommez et colorez les étiquettes qui classent vos dépôts (accueil, ouverture rapide, onglets). Étiquettes, noms donnés aux onglets et dépôts récents sont enregistrés dans un fichier de configuration et dans chaque dépôt (`.git/gitsune`) : ils suivent un dossier déplacé et survivent à une réinstallation.',
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
+            '**IA** : interrupteur **Fonctions IA** (tout masquer), fournisseur (Claude, ChatGPT, Gemini, GitHub Copilot ou modèle local), modèle et clé d’API (ou adresse du serveur local), rangée dans le trousseau du système ([Aides IA](#assist)).',
+            '**Skills** : vos skills personnelles, lues par Claude Code et GitHub Copilot dans tous les dépôts ; celles d’une source partagée sont en lecture seule.',
             '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail.',
             '**Règles communes** : branches protégées et masquées, convention des messages… pour tous les dépôts ou ceux d’un espace de travail ([Paramètres du dépôt](#repoSettings)).',
             '**Liens et tickets** : références cliquables vers Jira, Linear… ([Pull requests et issues](#pullRequests)).',

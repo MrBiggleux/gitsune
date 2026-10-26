@@ -60,7 +60,11 @@ export type Dialog =
   /** Règles à ajouter au .gitignore (motif personnalisé), avec aperçu. */
   | { kind: 'gitignore'; path: string; initial?: string }
   /** Nouvelle issue chez l'hébergeur du dépôt (GitHub). */
-  | { kind: 'new-issue'; path: string };
+  | { kind: 'new-issue'; path: string }
+  /** Revue du diff indexé par l'IA, avant le commit. */
+  | { kind: 'ai-review'; path: string }
+  /** Explication d'une branche par l'IA (comparée à `base`, la branche principale). */
+  | { kind: 'ai-branch'; path: string; branch: string; base: string | null };
 
 /** Demande de confirmation, affichée par-dessus le dialogue éventuellement ouvert. */
 export interface Confirmation {
@@ -70,7 +74,9 @@ export interface Confirmation {
   danger?: boolean;
   /** Case à cocher facultative (« Forcer », « Supprimer aussi sur le remote »…). */
   option?: string;
-  onConfirm: (option: boolean) => void | Promise<void>;
+  /** Seconde case facultative, décochée elle aussi. */
+  secondOption?: string;
+  onConfirm: (option: boolean, secondOption: boolean) => void | Promise<void>;
 }
 
 interface UiState {

@@ -86,6 +86,75 @@ export const hooks: Messages['hooks'] = {
     'U ovom folderu nema hookova: napravite jedan („Novi hook”) ili dodajte skripte nazvane pre-commit, commit-msg…',
   globalCliNote:
     'Ovi hookovi važe samo za operacije u Gitsune-u: git iz komandne linije ne zna za njih.',
+  templates: {
+    open: 'Šabloni',
+    title: 'Šabloni hookova',
+    descNew: 'Izaberite šablon: on određuje hook i njegovu skriptu, koje zatim prilagodite.',
+    descExisting: 'Šabloni za {hook}, dodaju se na kraj skripte (svaki u svom bloku).',
+    none: 'Nema šablona za {hook}.',
+    close: 'Zatvori šablone',
+    use: 'Koristi',
+    add: 'Dodaj',
+    added: 'Šablon „{name}” je dodat: pregledajte ga, pa sačuvajte.',
+    exists: 'Hook {hook} već postoji: otvorite ga da biste dodali ovaj šablon.',
+    config: 'Podesivo:',
+    categories: {
+      dotnet: '.NET',
+      messages: 'Poruke commit-a',
+      quality: 'Kvalitet i bezbednost',
+      push: 'Push i tim',
+    },
+    items: {
+      sortUsings: {
+        name: 'Sortiraj C# using',
+        desc: 'Sortira using direktive indeksiranih .cs fajlova (global, System, ostali, static, alias) i uklanja duplikate: manje konflikata, i lakše se razrešavaju.',
+      },
+      sortCsproj: {
+        name: 'Sortiraj elemente .NET projekata',
+        desc: 'Sortira PackageReference, ProjectReference, Compile… u ItemGroup-ovima (.csproj, .props, .targets) po tipu pa po imenu, bez duplikata; grupa sa elementima u više redova ostaje netaknuta.',
+      },
+      dotnetFormat: {
+        name: 'Proveri formatiranje (dotnet format)',
+        desc: 'Odbija commit ako indeksirani C# fajlovi ne poštuju .editorconfig. Bez .NET SDK-a ne radi ništa.',
+      },
+      ticketReference: {
+        name: 'Referenca tiketa na početku poruke',
+        desc: 'Poruka mora da počne referencom tiketa: podrazumevano ABC-123 (Jira), AB#123 (Azure Boards) ili #123. Merge, revert i fixup! su prihvaćeni.',
+      },
+      ticketFromBranch: {
+        name: 'Tiket iz imena grane',
+        desc: 'Dodaje na početak poruke referencu pronađenu u imenu grane (feature/ABC-123-… → „ABC-123”), ako je već nema.',
+      },
+      conventionalCommits: {
+        name: 'Conventional Commits',
+        desc: 'Rezime prati „tip(opseg): opis” (feat, fix, docs, refactor…).',
+      },
+      diffCheck: {
+        name: 'Razmaci i oznake konflikta',
+        desc: 'Odbija razmake na kraju reda i zaostale oznake konflikta (git diff --check).',
+      },
+      largeFiles: {
+        name: 'Preveliki fajlovi',
+        desc: 'Odbija indeksirane fajlove veće od 5 MB, bolje ih je pratiti preko Git LFS-a.',
+      },
+      secrets: {
+        name: 'Tajne u kodu',
+        desc: 'Odbija očigledne privatne ključeve i tokene (AWS, GitHub, Slack, Anthropic, OpenAI, Google) u dodatim redovima.',
+      },
+      protectBranches: {
+        name: 'Bez direktnog push-a na main',
+        desc: 'Odbija push na main ili master: koristite pull request.',
+      },
+      runTests: {
+        name: 'Testovi pre push-a',
+        desc: 'Pokreće testove (npm test, dotnet test, cargo test ili podešenu komandu) i otkazuje push ako ne prođu.',
+      },
+      dependenciesChanged: {
+        name: 'Zavisnosti izmenjene pull-om',
+        desc: 'Posle merge-a ili pull-a ukazuje na izmenjene fajlove zavisnosti (npm, NuGet, Cargo…) koje treba obnoviti.',
+      },
+    },
+  },
   editor: {
     add: 'Novi hook',
     edit: 'Izmeni {name}',

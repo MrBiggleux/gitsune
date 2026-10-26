@@ -130,6 +130,21 @@ pub fn generate_key(name: &str, comment: &str, passphrase: &str) -> Result<SshKe
     generate_key_in(&ssh_dir()?, name, comment, passphrase)
 }
 
+/// Supprime une clé : sa clé privée `private` et sa clé publique `private.pub`. Seule une
+/// vraie paire est touchée : le `.pub` doit exister et être une clé publique OpenSSH (un
+/// chemin quelconque n'est jamais supprimé).
+pub fn delete_key(private: &Path) -> Result<()> {
+    let public = PathBuf::from(format!("{}.pub", private.to_string_lossy()));
+    if PublicKey::read_openssh_file(&public).is_err() {
+        bail!(PathNotFound, public.to_string_lossy());
+    }
+    if private.is_file() {
+        std::fs::remove_file(private)?;
+    }
+    std::fs::remove_file(&public)?;
+    Ok(())
+}
+
 /// Clé publique (format OpenSSH) associée à une clé privée.
 pub fn public_key_of(private: &str) -> Result<String> {
     let public = Path::new(private).with_extension("pub");
@@ -146,6 +161,22 @@ pub fn public_key_of(private: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn suppression() {
+        let dir = tempfile::tempdir().unwrap();
+        let ssh = dir.path().join(".ssh");
+        let key = generate_key_in(&ssh, "id_jetable", "", "").unwrap();
+        // Un fichier qui n'est pas une clé n'est jamais supprimé.
+        std::fs::write(ssh.join("notes"), "x").unwrap();
+        assert!(delete_key(&ssh.join("notes")).is_err());
+        assert!(ssh.join("notes").exists());
+
+        delete_key(Path::new(&key.path)).unwrap();
+        assert!(!Path::new(&key.path).exists());
+        assert!(!ssh.join("id_jetable.pub").exists());
+        assert!(list_keys_in(&ssh).is_empty());
+    }
 
     #[test]
     fn creation_et_liste() {

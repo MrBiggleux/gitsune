@@ -98,7 +98,28 @@ export const errors: Messages['errors'] = {
     'Malformed managed block tags in “{subject}” (<!-- gitsune:begin … --> without an end…): fix them by hand.',
   hooksPathInUse:
     'core.hooksPath already points to “{subject}”: remove that setting (Repository settings › Hooks) or deploy the hooks in shared mode.',
+  invalidSkillName:
+    'Skill name refused: “{subject}” (lowercase letters, digits and hyphens, 64 characters at most).',
+  sourceSkill: 'This skill comes from the shared source “{subject}”: edit it in the source.',
   sourceHooks: 'These hooks come from the shared source “{subject}”: edit them in the source.',
+  aiKeyMissing: 'No API key for {subject}: add it in Settings › AI.',
+  aiKeyRejected: '{subject} rejected the API key: check it in Settings › AI.',
+  aiBusy: '{subject} is overloaded or the rate limit is reached: try again in a moment.',
+  aiRefused: 'The model declined to answer ({subject}).',
+  aiServerUnreachable:
+    'The local model server does not answer at “{subject}”: start it (LM Studio: Developer › Start Server; Ollama: open the app) or fix the address in Settings › AI.',
+  aiModelMissing:
+    'Model “{subject}” was not found on the local server: download or load it, or choose another one in Settings › AI.',
+  aiContextExceeded:
+    'The request exceeds the context window of {subject}: raise it in the local server (LM Studio: Context Length; Ollama: num_ctx) or send fewer changes.',
+  agentTasksDenied:
+    'GitHub denies access to Copilot agent tasks ({subject}): this needs a fine-grained (or GitHub App) token with the “Agent tasks” permission, a Copilot plan that includes the cloud agent, and the agent enabled for this repository.',
+  claudeMissing:
+    'Claude Code was not found: install the `claude` CLI (claude.ai/code), sign in with `claude auth login`, then try again.',
+  copilotMissing:
+    'GitHub Copilot CLI was not found: install it (see Settings › AI), then restart Gitsune.',
+  copilotLogin:
+    'GitHub Copilot CLI is not signed in: use “Sign in” in Settings › AI, or run `copilot login` in a terminal.',
   locked: 'The repository is locked by another program (.lock file).',
   alreadyExists: 'Already exists.',
   notFound: 'Not found.',

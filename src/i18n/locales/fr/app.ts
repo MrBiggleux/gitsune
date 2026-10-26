@@ -66,6 +66,23 @@ export const app = {
     pickTitle: 'Ouvrir un dépôt Git',
     createFailed: 'Création impossible',
   },
+  drop: {
+    title: {
+      one: 'Déposez le dossier pour ouvrir son dépôt',
+      other: 'Déposez les {count} dossiers : un onglet par dépôt',
+    },
+    hint: 'Un sous-dossier ou un fichier ouvre le dépôt qui le contient.',
+    initTitle: {
+      one: 'Créer un dépôt ici ?',
+      other: 'Créer {count} dépôts ?',
+    },
+    initMessage: {
+      one: '{folders} n’est pas un dépôt Git. Y créer un dépôt vide et l’ouvrir ?',
+      other:
+        'Ces dossiers ne sont pas des dépôts Git : {folders}. Y créer des dépôts vides et les ouvrir ?',
+    },
+    init: 'Créer',
+  },
   quickOpen: {
     placeholder: 'Ouvrir un dépôt connu…',
     home: 'Page d’accueil',

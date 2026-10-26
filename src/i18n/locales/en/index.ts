@@ -24,6 +24,8 @@ import { ai } from './ai';
 import { sources } from './sources';
 import { repoSettings } from './repoSettings';
 import { rules } from './rules';
+import { assist } from './assist';
+import { agents } from './agents';
 
 export const en: Messages = {
   common,
@@ -51,4 +53,6 @@ export const en: Messages = {
   sources,
   repoSettings,
   rules,
+  assist,
+  agents,
 };

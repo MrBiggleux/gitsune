@@ -10,6 +10,7 @@ export const loaders = {
   pullRequests: () => import('../components/repo/PullRequests'),
   issues: () => import('../components/repo/Issues'),
   stats: () => import('../components/repo/RepoStatsView'),
+  agents: () => import('../components/repo/AgentsView'),
   accounts: () => import('../components/dialogs/AccountsDialog'),
   settings: () => import('../components/dialogs/SettingsDialog'),
   clone: () => import('../components/dialogs/CloneDialog'),
@@ -20,6 +21,7 @@ export const loaders = {
   label: () => import('../components/dialogs/LabelDialog'),
   help: () => import('../components/help/HelpDialog'),
   hookEditor: () => import('../components/dialogs/HookEditor'),
+  aiAnswers: () => import('../components/dialogs/AiAnswerDialogs'),
 };
 
 /** Précharge tout, un module à la fois, quand le navigateur n'a rien d'autre à faire. */

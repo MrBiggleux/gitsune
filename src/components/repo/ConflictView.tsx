@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AppWindow,
   ArrowLeft,
   Check,
   ChevronsDownUp,
@@ -11,6 +12,7 @@ import {
   PencilLine,
   Pilcrow,
   Space,
+  Sparkles,
   Swords,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -35,11 +37,14 @@ import { useLayout } from '../../store/layout';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { attempt, errorText, notify } from '../../store/toasts';
-import { confirm } from '../../store/ui';
+import { confirm, useUi } from '../../store/ui';
 import { openMenu, type MenuItem } from '../Menu';
 import { Splitter } from '../Splitter';
 import { Empty, Spinner } from '../ui';
 import { Code, Toggle } from './CodeParts';
+import { useAiResolutions } from './conflictAi';
+import type { AiResolution } from '../../lib/assist';
+import { openAiSettings, useAiEnabled, useAiReady } from '../../store/assist';
 import { FileList, FileViewToggle, type TreeControls } from './FileList';
 
 /**
@@ -76,6 +81,39 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
   }, [path, version]);
 
   const back = () => useRepos.getState().setView(path, { kind: 'graph' });
+
+  // Outil de fusion externe (Réglages › Git) : fichier en cours de résolution dans l'outil.
+  const tool = useSettings((s) => s.mergeTool);
+  const [toolBusy, setToolBusy] = useState<string | null>(null);
+  const runTool = async (f: ConflictFile) => {
+    if (!tool || toolBusy) return;
+    setToolBusy(f.path);
+    const result = await attempt(t('repo.conflicts.toolFailed', { tool: tool.name }), () =>
+      backend.runMergeTool(path, f.path, { path: tool.path, args: tool.args }),
+    );
+    setToolBusy(null);
+    if (!result) return;
+    if (!result.changed) return notify.info(t('repo.conflicts.toolUnchanged', { tool: tool.name }));
+    // Le fichier a changé : la vue relit son contenu, qu'il soit résolu ou non.
+    setVersion((v) => v + 1);
+    if (result.markers) return notify.info(t('repo.conflicts.toolMarkers', { tool: tool.name }));
+    confirm({
+      title: t('repo.conflicts.toolResolvedTitle', { file: splitPath(f.path).file }),
+      message: t('repo.conflicts.toolResolvedMessage', { tool: tool.name }),
+      confirm: t('repo.conflicts.toolResolve'),
+      onConfirm: async () => {
+        if (result.content !== null) return apply(f, result.content);
+        // Binaire : le fichier écrit par l'outil est indexé tel quel.
+        const ok = await attempt(t('repo.conflicts.resolveFailed'), () =>
+          backend.stage(path, [f.path]).then(() => true),
+        );
+        if (!ok) return;
+        notify.success(t('repo.conflicts.resolvedFile', { file: splitPath(f.path).file }));
+        await useRepos.getState().refresh(path);
+        setVersion((v) => v + 1);
+      },
+    });
+  };
   const file = files?.find((f) => f.path === current) ?? null;
 
   const resolved = (content: string | 'ours' | 'theirs') =>
@@ -99,12 +137,15 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
   };
 
   const apply = async (file: ConflictFile, content: string | 'ours' | 'theirs') => {
+    // `attempt` rend `undefined` en cas d'échec : l'opération elle-même ne rend rien
+    // (`null` depuis Tauri, `undefined` en démo), d'où le `true` ajouté.
     const ok = await attempt(t('repo.conflicts.resolveFailed'), () =>
-      content === 'ours' || content === 'theirs'
+      (content === 'ours' || content === 'theirs'
         ? backend.resolveWith(path, file.path, content)
-        : backend.resolveConflict(path, file.path, content),
+        : backend.resolveConflict(path, file.path, content)
+      ).then(() => true),
     );
-    if (ok === undefined) return;
+    if (!ok) return;
     notify.success(t('repo.conflicts.resolvedFile', { file: splitPath(file.path).file }));
     await useRepos.getState().refresh(path);
     setVersion((v) => v + 1);
@@ -131,6 +172,18 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
 
   const fileMenu = (f: ConflictFile): MenuItem[] => [
     `#${f.path}`,
+    tool
+      ? {
+          label: t('repo.conflicts.openInTool', { tool: tool.name }),
+          icon: <AppWindow size={15} />,
+          disabled: !!toolBusy,
+          onClick: () => void runTool(f),
+        }
+      : {
+          label: t('repo.conflicts.chooseTool'),
+          icon: <AppWindow size={15} />,
+          onClick: () => useUi.getState().open({ kind: 'settings', section: 'git' }),
+        },
     {
       label: t('repo.menus.resolveFile'),
       icon: <Swords size={15} />,
@@ -244,7 +297,17 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
             </div>
           </div>
           <Splitter panel="conflictFiles" edge="end" />
-          {file && <Resolver key={file.path} file={file} onResolved={resolved} />}
+          {file && (
+            <Resolver
+              key={file.path}
+              path={path}
+              file={file}
+              onResolved={resolved}
+              toolName={tool?.name ?? null}
+              toolBusy={toolBusy === file.path}
+              onTool={() => void runTool(file)}
+            />
+          )}
         </div>
       )}
     </div>
@@ -338,10 +401,19 @@ function CodeLines({
 }
 
 function Resolver({
+  path,
   file,
   onResolved,
+  toolName,
+  toolBusy,
+  onTool,
 }: {
+  path: string;
   file: ConflictFile;
+  /** Outil de fusion externe choisi (`null` : aucun). */
+  toolName: string | null;
+  toolBusy: boolean;
+  onTool: () => void;
   onResolved: (content: string | 'ours' | 'theirs') => Promise<void>;
 }) {
   const resultHeight = useLayout((s) => s.sizes.resolverResult);
@@ -355,8 +427,48 @@ function Resolver({
   const [choices, setChoices] = useState<ConflictChoice[]>([]);
   const [edited, setEdited] = useState<string | null>(null);
   const [showBase, setShowBase] = useState(false);
-  const result = edited ?? buildResolution(parsed, choices);
-  const left = edited === null ? unresolvedCount(parsed, choices) : 0;
+  // Aide IA : propositions par conflit, et conflits où l'utilisateur garde la proposition.
+  const ai = useAiResolutions(path, file, parsed);
+  const aiReady = useAiReady();
+  const aiEnabled = useAiEnabled();
+  const [aiPicked, setAiPicked] = useState<ReadonlySet<number>>(new Set());
+  const custom = useMemo(() => {
+    const texts: (string | undefined)[] = [];
+    for (const index of aiPicked) {
+      const proposal = ai.proposals.get(index);
+      if (proposal) texts[index] = proposal.lines.join('\n');
+    }
+    return texts;
+  }, [aiPicked, ai.proposals]);
+  const result = edited ?? buildResolution(parsed, choices, custom);
+  const left = edited === null ? unresolvedCount(parsed, choices, custom) : 0;
+  const choose = (index: number, choice: ConflictChoice) => {
+    setChoices((c) => {
+      const next = c.slice();
+      next[index] = next[index] === choice ? 'none' : choice;
+      return next;
+    });
+    setAiPicked((picked) => {
+      const next = new Set(picked);
+      next.delete(index);
+      return next;
+    });
+  };
+  const pickAi = (indexes: number[], toggle: boolean) => {
+    setAiPicked((picked) => {
+      const next = new Set(picked);
+      for (const index of indexes) {
+        if (toggle && picked.has(index)) next.delete(index);
+        else next.add(index);
+      }
+      return next;
+    });
+    setChoices((c) => {
+      const next = c.slice();
+      for (const index of indexes) next[index] = 'none';
+      return next;
+    });
+  };
   const hasBase = parsed.chunks.some((c) => c.kind === 'conflict' && c.base);
 
   const language = syntaxHighlight ? languageOf(file.path) : null;
@@ -386,6 +498,14 @@ function Resolver({
         <Empty icon={<FileWarning size={36} />} title={t('repo.conflicts.binaryTitle')}>
           <p>{t('repo.conflicts.binaryBody')}</p>
           <div className="row-gap">
+            {toolName && (
+              <button type="button" className="btn" disabled={toolBusy} onClick={onTool}>
+                {toolBusy ? <Spinner size={13} /> : <AppWindow size={14} />}{' '}
+                {toolBusy
+                  ? t('repo.conflicts.toolWaiting', { tool: toolName })
+                  : t('repo.conflicts.openInTool', { tool: toolName })}
+              </button>
+            )}
             <button type="button" className="btn" onClick={() => void onResolved('ours')}>
               {t('repo.conflicts.keepOurs', { label: file.oursLabel })}
             </button>
@@ -415,6 +535,45 @@ function Resolver({
             onClick={() => setShowBase(!showBase)}
           >
             <ChevronsDownUp size={13} /> {t('repo.conflicts.showBase')}
+          </button>
+        )}
+        {toolName && (
+          <button
+            type="button"
+            className="btn small"
+            disabled={toolBusy}
+            title={t('repo.conflicts.openInToolHint', { tool: toolName })}
+            onClick={onTool}
+          >
+            {toolBusy ? <Spinner size={12} /> : <AppWindow size={13} />}{' '}
+            {toolBusy
+              ? t('repo.conflicts.toolWaiting', { tool: toolName })
+              : t('repo.conflicts.openInTool', { tool: toolName })}
+          </button>
+        )}
+        {!aiEnabled ? null : ai.running ? (
+          <button type="button" className="btn small" onClick={ai.stop}>
+            <Spinner size={12} /> {t('assist.conflicts.stop')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn small ghost conflicts-ai-btn"
+            title={t('assist.conflicts.actionTitle')}
+            disabled={edited !== null || parsed.count === 0}
+            onClick={() => (aiReady ? void ai.start() : openAiSettings())}
+          >
+            <Sparkles size={13} /> {t('assist.conflicts.action')}
+          </button>
+        )}
+        {aiEnabled && ai.proposals.size > 0 && !ai.running && (
+          <button
+            type="button"
+            className="btn small"
+            disabled={edited !== null}
+            onClick={() => pickAi([...ai.proposals.keys()], false)}
+          >
+            <Check size={13} /> {t('assist.conflicts.acceptAll')}
           </button>
         )}
         <button
@@ -502,13 +661,11 @@ function Resolver({
               showBase={showBase}
               choice={choices[chunk.index] ?? 'none'}
               disabled={edited !== null}
-              onChoose={(choice) =>
-                setChoices((c) => {
-                  const next = c.slice();
-                  next[chunk.index] = next[chunk.index] === choice ? 'none' : choice;
-                  return next;
-                })
-              }
+              onChoose={(choice) => choose(chunk.index, choice)}
+              language={language}
+              proposal={aiEnabled ? ai.proposals.get(chunk.index) : undefined}
+              aiPicked={aiPicked.has(chunk.index)}
+              onPickAi={() => pickAi([chunk.index], true)}
             />
           ),
         )}
@@ -611,6 +768,10 @@ function ConflictCard({
   showBase,
   disabled,
   onChoose,
+  language,
+  proposal,
+  aiPicked,
+  onPickAi,
 }: {
   chunk: ConflictChunk;
   tokens: ChunkTokens;
@@ -620,8 +781,20 @@ function ConflictCard({
   showBase: boolean;
   disabled: boolean;
   onChoose: (choice: ConflictChoice) => void;
+  language: string | null;
+  /** Proposition de l'IA pour ce conflit, et si l'utilisateur la garde. */
+  proposal?: AiResolution;
+  aiPicked: boolean;
+  onPickAi: () => void;
 }) {
   const t = useT();
+  const proposalTokens = useMemo(
+    () =>
+      proposal && language && proposal.lines.length <= MAX_HIGHLIGHT_LINES
+        ? highlightLines(proposal.lines, language)
+        : undefined,
+    [proposal, language],
+  );
   // Espaces ignorés : un conflit d'espaces seulement est replié (rien d'utile à comparer).
   const wsOnly = useMemo(() => whitespaceOnly(chunk), [chunk]);
   const folded = ignoreWhitespace && wsOnly;
@@ -632,11 +805,12 @@ function ConflictCard({
   );
   const picked = (side: 'ours' | 'theirs') =>
     choice === side || choice === 'ours-theirs' || choice === 'theirs-ours';
+  const decided = choice !== 'none' || aiPicked;
   const sideClass = (side: 'ours' | 'theirs') =>
-    `conflict-side ${side}${picked(side) ? ' picked' : ''}${choice !== 'none' && !picked(side) ? ' dropped' : ''}`;
+    `conflict-side ${side}${picked(side) ? ' picked' : ''}${decided && !picked(side) ? ' dropped' : ''}`;
   return (
     <motion.div
-      className={`conflict-card${choice !== 'none' ? ' done' : ''}${folded ? ' ws-only' : ''}`}
+      className={`conflict-card${decided ? ' done' : ''}${folded ? ' ws-only' : ''}`}
       layout
     >
       <div className="conflict-card-head">
@@ -675,6 +849,17 @@ function ConflictCard({
             onClick={() => onChoose('base')}
           >
             {t('repo.conflicts.choices.base')}
+          </button>
+        )}
+        {proposal && (
+          <button
+            type="button"
+            className={`btn small conflict-ai-choice${aiPicked ? ' primary' : ' ghost'}`}
+            title={t('assist.conflicts.choiceTitle')}
+            disabled={disabled}
+            onClick={onPickAi}
+          >
+            <Sparkles size={12} /> {t('assist.conflicts.choice')}
           </button>
         )}
       </div>
@@ -731,6 +916,30 @@ function ConflictCard({
               ' '
             )}
           </motion.pre>
+        )}
+      </AnimatePresence>
+      <AnimatePresence initial={false}>
+        {proposal && (
+          <motion.div
+            className={`conflict-ai${aiPicked ? ' picked' : ''}`}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+          >
+            <div className="conflict-ai-why">
+              <Sparkles size={12} />
+              <span>
+                <strong>{t('assist.conflicts.proposal')}</strong> — {proposal.why}
+              </span>
+            </div>
+            <pre className="conflict-side ai">
+              {proposal.lines.length ? (
+                <CodeLines lines={proposal.lines} tokens={proposalTokens} whitespace={whitespace} />
+              ) : (
+                ' '
+              )}
+            </pre>
+          </motion.div>
         )}
       </AnimatePresence>
     </motion.div>

@@ -615,15 +615,15 @@ function RefItem({
       {/* Branche suivie supprimée sur le serveur : avertissement bien visible. */}
       {ref.upstreamGone && <GoneMark path={path} refInfo={ref} />}
       {ref.ahead > 0 && (
-        <span className="side-track" title={t('repo.sidebar.toPush', { count: ref.ahead })}>
+        <span className="side-track ahead" title={t('repo.sidebar.toPush', { count: ref.ahead })}>
           <ArrowUp size={11} />
-          {ref.ahead}
+          <span className="badge-num">{ref.ahead}</span>
         </span>
       )}
       {ref.behind > 0 && (
-        <span className="side-track" title={t('repo.sidebar.toPull', { count: ref.behind })}>
+        <span className="side-track behind" title={t('repo.sidebar.toPull', { count: ref.behind })}>
           <ArrowDown size={11} />
-          {ref.behind}
+          <span className="badge-num">{ref.behind}</span>
         </span>
       )}
     </button>

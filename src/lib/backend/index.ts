@@ -1,7 +1,31 @@
 import type {
+  AgentSessionTrace,
+  AgentTask,
+  AgentTaskDetail,
+  AgentTaskList,
+  AiChunk,
+  McpInfo,
+  NewAgentTask,
+  Registry,
+  RegistryRelink,
+  AiAnswer,
+  AiAssistantFileRequest,
+  AiCommitMessageRequest,
+  AiConflicts,
+  AiConflictsRequest,
+  AiHookScriptRequest,
+  AiKeyedService,
+  AiRepoRequest,
+  AiStatus,
+  CopilotStatus,
+  AiText,
   BranchMergeState,
   GlobalSkill,
+  MergeToolConfig,
+  MergeToolInfo,
+  MergeToolResult,
   NewSource,
+  PersonalSkill,
   SkillTarget,
   SourceOptions,
   SourcesCheck,
@@ -44,12 +68,14 @@ import type {
   ProjectBoard,
   ProjectItemMove,
   ProjectList,
+  ProjectSummary,
   LfsInfo,
   LfsStatus,
   LogOptions,
   MergeOptions,
   MergeOutcome,
   PrFilter,
+  FileDropEvent,
   ProgressEvent,
   PullOptions,
   PullRequestList,
@@ -111,6 +137,8 @@ export interface Backend {
   takeLinks(): Promise<string[]>;
   /** Prévient qu'un lien est arrivé (le prendre avec `takeLinks`). */
   onLinks(listener: () => void): () => void;
+  /** Glisser-déposer de dossiers sur la fenêtre (dépôt de fichiers natif de Tauri). */
+  onFileDrop(listener: (event: FileDropEvent) => void): () => void;
   /** Associe (ou dissocie) les protocoles de clonage à Gitsune (Windows, Linux). */
   setLinkHandlers(enabled: boolean): Promise<void>;
   /** Texte du presse-papier, ou `null`. */
@@ -267,6 +295,10 @@ export interface Backend {
   /** Écrit le contenu résolu et marque le fichier comme résolu (indexé). */
   resolveConflict(path: string, file: string, content: string): Promise<void>;
   resolveWith(path: string, file: string, side: 'ours' | 'theirs'): Promise<void>;
+  /** Outils de fusion externes connus, avec ceux trouvés sur ce poste. */
+  mergeTools(): Promise<MergeToolInfo[]>;
+  /** Ouvre un fichier en conflit dans l'outil de fusion et attend sa fermeture. */
+  runMergeTool(path: string, file: string, tool: MergeToolConfig): Promise<MergeToolResult>;
 
   /* Remises */
   stashes(path: string): Promise<StashInfo[]>;
@@ -316,6 +348,8 @@ export interface Backend {
   fetch(path: string, options: FetchOptions, opId: string): Promise<void>;
   pull(path: string, options: PullOptions, opId: string): Promise<MergeOutcome>;
   push(path: string, options: PushOptions, opId: string): Promise<void>;
+  /** Supprime un tag sur le serveur ; `false` s'il n'y était pas (jamais poussé). */
+  deleteRemoteTag(path: string, remote: string, tag: string, accountId?: string): Promise<boolean>;
   deleteRemoteBranch(
     path: string,
     remote: string,
@@ -422,15 +456,88 @@ export interface Backend {
     contentId: string,
     accountId?: string,
   ): Promise<string>;
+  /** Crée un projet lié au dépôt (GitHub, portée `project`). */
+  createProject(path: string, title: string, accountId?: string): Promise<ProjectSummary>;
   sshKeys(): Promise<SshKey[]>;
   /** Crée une clé ed25519 dans ~/.ssh ; la phrase de passe est gardée dans le trousseau. */
   generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;
+  /* Skills personnelles (dossiers de l'utilisateur, tous les dépôts). */
+  /** Registre des dépôts (`null` : pas encore créé). */
+  registryLoad(): Promise<Registry | null>;
+  /** Enregistre le registre (et la copie de chaque dépôt, `.git/gitsune/repo.json`). */
+  registrySave(registry: Registry): Promise<void>;
+  /** Dépôts de `paths` déplacés ou à rétablir, reconnus à leur identifiant. */
+  registryRelink(paths: string[]): Promise<RegistryRelink[]>;
+  /* Agents cloud : Copilot (API « agent tasks » de GitHub), Claude Code (CLI). */
+  /** Tâches de l'agent cloud de Copilot sur le dépôt. */
+  agentTasks(path: string, accountId: string | null): Promise<AgentTaskList>;
+  /** Une tâche et ses sessions. */
+  agentTask(path: string, accountId: string | null, id: string): Promise<AgentTaskDetail>;
+  /** Confie une tâche à l'agent cloud de Copilot. */
+  startAgentTask(path: string, accountId: string | null, task: NewAgentTask): Promise<AgentTask>;
+  /** Claude Code (CLI `claude`) : installée ou non, et sa version. */
+  claudeStatus(): Promise<CopilotStatus>;
+  /** Sessions Claude Code retrouvées dans les commits récents. */
+  claudeSessions(path: string): Promise<AgentSessionTrace[]>;
+  /**
+   * Démarre une session cloud de Claude Code sur le dépôt, dans un terminal
+   * (`claude --cloud`) ; `done` : texte affiché une fois la commande terminée.
+   */
+  startClaudeSession(path: string, prompt: string, done: string): Promise<void>;
+  /** Serveur MCP : état, commande qui le lance et outils. */
+  mcpInfo(): Promise<McpInfo>;
+  /** Active ou désactive le serveur MCP (`<config>/mcp.json`, lu à son lancement). */
+  setMcpEnabled(enabled: boolean): Promise<void>;
+  personalSkills(): Promise<PersonalSkill[]>;
+  readPersonalSkill(target: SkillTarget, name: string): Promise<string>;
+  /** Écrit `SKILL.md` (crée le dossier d'une nouvelle skill). */
+  writePersonalSkill(target: SkillTarget, name: string, content: string): Promise<void>;
+  /** Supprime le dossier de la skill. */
+  deletePersonalSkill(target: SkillTarget, name: string): Promise<void>;
   /** GitHub : ajoute la clé publique au compte. */
   uploadSshKey(accountId: string, keyPath: string, title: string): Promise<void>;
+
+  /* Aides IA (Claude) : la clé d'API reste dans le trousseau. */
+  aiStatus(): Promise<AiStatus>;
+  /** Enregistre la clé d'API d'un fournisseur (`null` ou vide : la supprime). */
+  setAiKey(provider: AiKeyedService, key: string | null): Promise<void>;
+  /** Vérifie la clé saisie, ou à défaut celle enregistrée. */
+  aiCheck(provider: AiKeyedService, key: string | null): Promise<void>;
+  /**
+   * Modèles proposés par le serveur local `endpoint` (LM Studio, Ollama…) ; sert aussi de
+   * test de connexion.
+   */
+  aiLocalModels(endpoint: string): Promise<string[]>;
+  /** GitHub Copilot CLI : présente ou non, et sa version (sans requête facturée). */
+  copilotStatus(): Promise<CopilotStatus>;
+  /** Connecte GitHub Copilot CLI au compte GitHub (`copilot login`, dans le navigateur). */
+  copilotLogin(): Promise<void>;
+  /** Message de commit pour le diff indexé ; le texte arrive aussi par `onAiChunk`. */
+  aiCommitMessage(request: AiCommitMessageRequest, opId: string): Promise<AiAnswer>;
+  /** Explication d'un commit (`request.commit`), en Markdown. */
+  aiExplainCommit(request: AiRepoRequest, opId: string): Promise<AiAnswer>;
+  /** Explication d'une branche (`request.branch`, comparée à `request.base`), en Markdown. */
+  aiExplainBranch(request: AiRepoRequest, opId: string): Promise<AiAnswer>;
+  /** Revue du diff indexé avant le commit, en Markdown. */
+  aiReview(request: AiRepoRequest, opId: string): Promise<AiAnswer>;
+  /** Propositions de résolution des conflits d'un fichier (voir `parseAiResolutions`). */
+  aiResolveConflicts(request: AiConflictsRequest, opId: string): Promise<AiConflicts>;
+  /** Fichier d'assistant (skill, instructions…) écrit par l'IA, rien n'est enregistré. */
+  aiAssistantFile(request: AiAssistantFileRequest, opId: string): Promise<AiText>;
+  /** Script d'un hook (rien n'est enregistré) ; le texte arrive aussi par `onAiChunk`. */
+  aiHookScript(request: AiHookScriptRequest, opId: string): Promise<AiText>;
+  /** Interrompt une demande en cours (le texte reçu est gardé). */
+  aiCancel(opId: string): Promise<void>;
+  onAiChunk(listener: (chunk: AiChunk) => void): () => void;
   /** Ajoute une clé existante (son `.pub`) d'un autre dossier : l'emplacement est retenu. */
   importSshKey(path: string): Promise<SshKey>;
   /** Retire une clé ajoutée de la liste (ses fichiers restent en place). */
   forgetSshKey(path: string): Promise<void>;
+  /**
+   * Supprime une clé (clé privée et `.pub`), sa phrase de passe et son association aux
+   * comptes ; rend les noms des comptes qui l'utilisaient.
+   */
+  deleteSshKey(path: string): Promise<string[]>;
   /** Choisit un fichier de clé publique (`.pub`), en partant de ~/.ssh. */
   pickPublicKey(title?: string): Promise<string | null>;
 

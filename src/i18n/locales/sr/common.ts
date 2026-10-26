@@ -92,6 +92,8 @@ export const common: Messages['common'] = {
     'intellij-light': 'IntelliJ svetla',
     'github-light': 'GitHub svetla',
     'solarized-light': 'Solarized svetla',
+    'high-contrast-dark': 'Visokokontrastna tamna',
+    'high-contrast-light': 'Visokokontrastna svetla',
   },
   language: 'Jezik',
 };

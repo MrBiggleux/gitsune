@@ -1,16 +1,21 @@
-import { ArrowLeft, Lock, Save } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import { ArrowLeft, LibraryBig, Lock, Save, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useT, type MessageKey, type Translate } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { hookCompletions, type HookCompletionTexts } from '../../lib/hookCompletions';
 import { hookTemplate, KNOWN_HOOKS, RUN_BY_GITSUNE, scriptLanguage } from '../../lib/hooks';
+import { addTemplate, type HookTemplate } from '../../lib/hookTemplates';
+import { HookTemplatesPanel } from './HookTemplatesPanel';
 import { shortcutText } from '../../lib/shortcuts';
 import type { GlobalHooksInfo } from '../../lib/types';
 import { attempt, notify } from '../../store/toasts';
-import { confirm } from '../../store/ui';
+import { confirm, useUi } from '../../store/ui';
 import { CodeEditor } from '../CodeEditor';
 import { Select, type SelectItem } from '../Select';
 import { Spinner } from '../ui';
+import { AiWritePanel } from '../AiWritePanel';
+import { aiOptions, useAiEnabled } from '../../store/assist';
 
 /** Texte d'aide sur les paramètres d'un hook (`hooks.params.*`). */
 const paramsOf = (name: string, t: Translate) =>
@@ -77,6 +82,12 @@ export function HookEditor({
   );
   const [text, setText] = useState(original ?? '');
   const [saving, setSaving] = useState(false);
+  // Aide IA : panneau ouvert, et rédaction en cours (l'éditeur attend en lecture seule).
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiRunning, setAiRunning] = useState(false);
+  const aiEnabled = useAiEnabled();
+  // Bibliothèque de modèles : ouverte d'office pour un nouveau hook.
+  const [templatesOpen, setTemplatesOpen] = useState(!hook);
 
   useEffect(() => {
     if (!hook) return;
@@ -131,7 +142,7 @@ export function HookEditor({
   }, [existing, t]);
 
   const save = async () => {
-    if (readOnly || saving) return;
+    if (readOnly || saving || aiRunning) return;
     setSaving(true);
     const info = await attempt(t('hooks.failed'), () => backend.writeGlobalHook(name, text));
     setSaving(false);
@@ -142,14 +153,31 @@ export function HookEditor({
     onSaved(info);
   };
 
-  const leave = () => {
-    if (!dirty || readOnly) return onClose();
+  /**
+   * Modèle choisi : nouveau hook encore vierge, il en prend le nom et le script ; sinon le
+   * modèle est ajouté au script (voir `addTemplate`).
+   */
+  const pickTemplate = (template: HookTemplate) => {
+    const title = t(`hooks.templates.items.${template.id}.name`);
+    if (isNew && !dirty) {
+      if (template.hook !== name) rename(template.hook);
+      setText(template.script);
+    } else {
+      setText(addTemplate(text, template, title));
+    }
+    setTemplatesOpen(false);
+    notify.flash(t('hooks.templates.added', { name: title }));
+  };
+
+  /** Quitte l'éditeur (après confirmation s'il reste des modifications), puis `then`. */
+  const leave = (then: () => void = onClose) => {
+    if (!dirty || readOnly) return then();
     confirm({
       title: t('hooks.editor.discardTitle'),
       message: t('hooks.editor.discardMessage', { name }),
       confirm: t('hooks.editor.discard'),
       danger: true,
-      onConfirm: onClose,
+      onConfirm: then,
     });
   };
 
@@ -161,7 +189,7 @@ export function HookEditor({
           className="icon-btn small"
           title={t('hooks.editor.back')}
           aria-label={t('hooks.editor.back')}
-          onClick={leave}
+          onClick={() => leave()}
         >
           <ArrowLeft size={15} />
         </button>
@@ -176,6 +204,26 @@ export function HookEditor({
           />
         )}
         <span className="grow" />
+        {!readOnly && !templatesOpen && (
+          <button
+            type="button"
+            className="btn small ghost"
+            disabled={original === null || aiRunning}
+            onClick={() => setTemplatesOpen(true)}
+          >
+            <LibraryBig size={14} /> {t('hooks.templates.open')}
+          </button>
+        )}
+        {aiEnabled && !readOnly && !aiOpen && (
+          <button
+            type="button"
+            className="btn small ghost hook-ai-open"
+            disabled={original === null}
+            onClick={() => setAiOpen(true)}
+          >
+            <Sparkles size={14} /> {t('assist.hook.open')}
+          </button>
+        )}
         {readOnly ? (
           <span className="badge">
             <Lock size={11} /> {t('hooks.editor.readOnlyBadge')}
@@ -184,7 +232,7 @@ export function HookEditor({
           <button
             type="button"
             className="btn small primary"
-            disabled={saving || original === null || (!isNew && !dirty)}
+            disabled={saving || aiRunning || original === null || (!isNew && !dirty)}
             title={shortcutText('editorSave', t)}
             onClick={() => void save()}
           >
@@ -194,6 +242,44 @@ export function HookEditor({
       </div>
       <p className="faint hook-editor-params">{paramsOf(name, t)}</p>
       {readOnly && <p className="faint">{t('hooks.editor.readOnly')}</p>}
+      <AnimatePresence initial={false}>
+        {templatesOpen && !readOnly && (
+          <HookTemplatesPanel
+            key="templates"
+            hook={name}
+            isNew={isNew && !dirty}
+            existing={existing}
+            onPick={pickTemplate}
+            onClose={() => setTemplatesOpen(false)}
+          />
+        )}
+        {aiEnabled && aiOpen && !readOnly && (
+          <AiWritePanel
+            key="ai"
+            texts={{
+              title: t('assist.hook.title'),
+              placeholder: t('assist.hook.placeholder'),
+              desc: t('assist.hook.desc'),
+              proposed: t('assist.hook.proposed'),
+              undo: t('assist.hook.undo'),
+              failed: t('assist.hook.failed'),
+            }}
+            current={text}
+            write={(opId, instruction, script) =>
+              backend.aiHookScript(
+                { ...aiOptions(), hook: name, params: paramsOf(name, t), script, instruction },
+                opId,
+              )
+            }
+            onText={setText}
+            onRunning={setAiRunning}
+            onOpenSettings={() =>
+              leave(() => useUi.getState().open({ kind: 'settings', section: 'assist' }))
+            }
+            onClose={() => setAiOpen(false)}
+          />
+        )}
+      </AnimatePresence>
       <div className="hook-editor-body">
         {original === null ? (
           <div className="details-loading">
@@ -205,7 +291,7 @@ export function HookEditor({
             onChange={setText}
             language={language}
             completions={completions}
-            readOnly={readOnly}
+            readOnly={readOnly || aiRunning}
             onSave={() => void save()}
             aria-label={t('hooks.editor.label', { name })}
           />

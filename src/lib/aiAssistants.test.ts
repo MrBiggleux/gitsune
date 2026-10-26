@@ -7,6 +7,7 @@ import {
   matchCatalogue,
   parseFrontmatter,
   setFrontmatterField,
+  withBody,
   slugify,
 } from './aiAssistants';
 
@@ -45,6 +46,12 @@ describe('en-tête YAML', () => {
     expect(parseFrontmatter('---\r\nglobs: ["*.ts", "*.tsx"]\r\n---\r\n').fields.applyTo).toBe(
       '*.ts, *.tsx',
     );
+  });
+
+  it('remplace le corps et garde l’en-tête', () => {
+    const text = '---\nname: a\ndescription: b\n---\n# Titre\n';
+    expect(withBody(text, '# Autre\n')).toBe('---\nname: a\ndescription: b\n---\n# Autre\n');
+    expect(withBody('sans en-tête', 'corps')).toBe('corps');
   });
 
   it('modifie un champ sans toucher au reste', () => {

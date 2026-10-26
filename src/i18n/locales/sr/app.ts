@@ -87,6 +87,26 @@ export const app: Messages['app'] = {
     pickTitle: 'Otvori Git repozitorijum',
     createFailed: 'Kreiranje nije uspelo',
   },
+  drop: {
+    title: {
+      one: 'Spustite folder da otvorite njegov repozitorijum',
+      few: 'Spustite {count} foldera: jedna kartica po repozitorijumu',
+      other: 'Spustite {count} foldera: jedna kartica po repozitorijumu',
+    },
+    hint: 'Podfolder ili fajl otvara repozitorijum koji ga sadrži.',
+    initTitle: {
+      one: 'Napraviti repozitorijum ovde?',
+      few: 'Napraviti {count} repozitorijuma?',
+      other: 'Napraviti {count} repozitorijuma?',
+    },
+    initMessage: {
+      one: '{folders} nije Git repozitorijum. Napraviti prazan repozitorijum u njemu i otvoriti ga?',
+      few: 'Ovi folderi nisu Git repozitorijumi: {folders}. Napraviti prazne repozitorijume i otvoriti ih?',
+      other:
+        'Ovi folderi nisu Git repozitorijumi: {folders}. Napraviti prazne repozitorijume i otvoriti ih?',
+    },
+    init: 'Napravi',
+  },
   quickOpen: {
     placeholder: 'Otvori poznati repozitorijum…',
     home: 'Početna strana',

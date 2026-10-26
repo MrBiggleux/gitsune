@@ -313,6 +313,26 @@ impl AccountStore {
             .ok_or_else(|| err!(MissingToken, &account.label))
     }
 
+    /// Clé SSH supprimée : les comptes qui l'utilisaient n'en ont plus (Gitsune essaiera
+    /// l'agent et les clés usuelles), et sa phrase de passe quitte le trousseau. Rend les
+    /// comptes concernés.
+    pub fn forget_ssh_key(&self, path: &str) -> Result<Vec<Account>, Error> {
+        let mut accounts = self.accounts.lock().map_err(|e| err!(Task).detail(e))?;
+        let mut changed = Vec::new();
+        for a in accounts.iter_mut() {
+            if a.ssh_key_path.as_deref() == Some(path) {
+                a.ssh_key_path = None;
+                changed.push(a.clone());
+            }
+        }
+        if !changed.is_empty() {
+            self.persist(&accounts)?;
+        }
+        drop(accounts);
+        self.set_key_passphrase(Path::new(path), "")?;
+        Ok(changed)
+    }
+
     /// Mémorise la phrase de passe d'une clé SSH (hors compte).
     pub fn set_key_passphrase(&self, path: &Path, passphrase: &str) -> Result<(), Error> {
         let key = ssh_key_passphrase_key(&path.to_string_lossy());

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   afterGroup,
+  insertionIndex,
   dropGroup,
   moveGroup,
   moveTab,
@@ -72,5 +73,24 @@ describe('groupes d’onglets', () => {
     // Au bord de son groupe : il en sort d'abord, sans bouger.
     expect(ids(shiftTab(tabs, 3, 1))).toEqual(['1', '2a', '3', '4']);
     expect(ids(shiftTab(tabs, 1, -1))).toEqual(['1', '2a', '3a', '4']);
+  });
+});
+
+describe('place d’un nouvel onglet', () => {
+  const tabs: T[] = [{ id: 1 }, { id: 2, groupId: 'a' }, { id: 3, groupId: 'a' }, { id: 4 }];
+  it('après l’onglet actif hors groupe, sinon après son groupe, jamais dedans', () => {
+    expect(insertionIndex(tabs, 1)).toBe(1);
+    expect(insertionIndex(tabs, 2)).toBe(3);
+    expect(insertionIndex(tabs, 3)).toBe(3);
+    expect(insertionIndex(tabs, 4)).toBe(4);
+    expect(insertionIndex(tabs, null)).toBe(4);
+  });
+  it('tous les onglets dans des groupes : le nouveau reste à part', () => {
+    const grouped: T[] = [
+      { id: 1, groupId: 'a' },
+      { id: 2, groupId: 'b' },
+    ];
+    expect(insertionIndex(grouped, 1)).toBe(1);
+    expect(insertionIndex(grouped, 2)).toBe(2);
   });
 });

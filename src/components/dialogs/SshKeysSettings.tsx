@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Copy, FileKey, FolderOpen, KeyRound, Plus, Upload, X } from 'lucide-react';
+import { Check, Copy, FileKey, FolderOpen, KeyRound, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
@@ -133,7 +133,39 @@ function KeyRow({
   onForget: () => Promise<void>;
 }) {
   const t = useT();
-  const githubAccounts = useAccounts((s) => s.accounts).filter((a) => a.provider === 'github');
+  const accounts = useAccounts((s) => s.accounts);
+  const githubAccounts = accounts.filter((a) => a.provider === 'github');
+
+  // Suppression définitive (clé privée et `.pub`) : les comptes qui l'utilisent sont nommés
+  // dans la confirmation, et n'ont plus de clé associée ensuite.
+  const remove = () => {
+    const usedBy = accounts.filter((a) => a.sshKeyPath === key.path).map((a) => a.label);
+    confirm({
+      title: t('dialogs.ssh.deleteTitle', { name: keyName(key) }),
+      message: [
+        t('dialogs.ssh.deleteMessage', { path: key.path }),
+        usedBy.length > 0 && t('dialogs.ssh.deleteUsedBy', { accounts: usedBy.join(', ') }),
+      ]
+        .filter(Boolean)
+        .join(' '),
+      confirm: t('dialogs.ssh.deleteConfirm'),
+      danger: true,
+      onConfirm: async () => {
+        const unlinked = await attempt(t('dialogs.ssh.deleteFailed'), () =>
+          backend.deleteSshKey(key.path),
+        );
+        if (!unlinked) return;
+        notify.success(
+          t('dialogs.ssh.deleted'),
+          unlinked.length
+            ? t('dialogs.ssh.deletedUnlinked', { accounts: unlinked.join(', ') })
+            : keyName(key),
+        );
+        if (unlinked.length) await useAccounts.getState().load();
+        await onForget();
+      },
+    });
+  };
 
   // Ajout refusé (portée `write:public_key` absente du jeton, organisation…) : on propose
   // de le faire à la main sur GitHub, la clé publique déjà dans le presse-papier.
@@ -243,6 +275,15 @@ function KeyRow({
           <X size={14} />
         </button>
       )}
+      <button
+        type="button"
+        className="icon-btn small danger"
+        title={t('dialogs.ssh.delete')}
+        aria-label={t('dialogs.ssh.delete')}
+        onClick={remove}
+      >
+        <Trash2 size={14} />
+      </button>
     </div>
   );
 }

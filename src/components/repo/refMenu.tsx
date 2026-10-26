@@ -8,6 +8,7 @@ import {
   ListFilter,
   Pencil,
   RefreshCw,
+  Sparkles,
   Tag,
   Trash2,
   Unlink,
@@ -20,6 +21,8 @@ import { openLink } from '../../lib/openLink';
 import type { RefInfo } from '../../lib/types';
 import { ALL_BRANCHES, branchScope, scopeOf } from '../../store/graphScope';
 import { isMergedState, mainBranchOf, useMergeStates } from '../../store/mergeStates';
+import { useSettings } from '../../store/settings';
+import { withAi } from '../../store/assist';
 import { useRepos } from '../../store/repos';
 import { attempt, notify } from '../../store/toasts';
 import { confirm, useUi } from '../../store/ui';
@@ -128,6 +131,17 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
         onClick: () => void git.push(path),
       },
     { label: t('repo.refMenu.copyName'), icon: <Copy size={15} />, onClick: copy },
+    useSettings.getState().aiEnabled && {
+      label: t('assist.branch.action'),
+      icon: <Sparkles size={15} />,
+      onClick: () =>
+        void withAi(() => {
+          // Base : la branche principale (aucune pour la branche principale elle-même).
+          const isMain = mainBranchOf(path)?.name === ref.shorthand;
+          const base = isMain ? null : (mainBranchOf(path, ref.shorthand)?.name ?? null);
+          open({ kind: 'ai-branch', path, branch: ref.shorthand, base });
+        }),
+    },
     '-',
     scopedTo(path, ref)
       ? {
