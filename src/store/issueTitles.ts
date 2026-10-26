@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { repoAccount } from '../lib/actions';
+import { accountOf } from '../lib/actions';
 import { backend } from '../lib/backend';
 import type { Issue, IssueTitle } from '../lib/types';
 import { useIssues } from './issues';
@@ -88,7 +88,7 @@ export const useIssueTitles = create<IssueTitlesState>()((set, get) => {
     for (let i = 0; i < numbers.length; i += BATCH) {
       const batch = numbers.slice(i, i + BATCH);
       try {
-        const titles = await backend.issueTitles(path, batch, repoAccount(path));
+        const titles = await backend.issueTitles(path, batch, await accountOf(path));
         const found = new Set(titles.map((t) => t.number));
         merge(
           path,

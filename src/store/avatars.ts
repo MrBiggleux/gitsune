@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { repoAccount } from '../lib/actions';
+import { accountOf } from '../lib/actions';
 import { githubNoreplyAvatar, gravatarHash, gravatarUrl } from '../lib/avatars';
 import { backend } from '../lib/backend';
 import type { AvatarRequest } from '../lib/types';
@@ -49,7 +49,7 @@ export const useAvatars = create<AvatarsState>()(
         if (!queue?.size) return;
         const requests = [...queue].map(([email, sha]) => ({ email, sha }));
         try {
-          const results = await backend.avatars(path, requests, repoAccount(path));
+          const results = await backend.avatars(path, requests, await accountOf(path));
           const found = new Map(results.map((r) => [key(r.email), r.url]));
           const at = Date.now();
           set((s) => ({

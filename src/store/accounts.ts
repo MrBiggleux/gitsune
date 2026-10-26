@@ -18,6 +18,8 @@ interface AccountsState {
    */
   remoteAccounts: Record<string, Record<string, string>>;
   load: () => Promise<void>;
+  /** Comptes chargés (une seule lecture, même demandée plusieurs fois à la fois). */
+  ready: () => Promise<void>;
   save: (input: AccountInput) => Promise<Account>;
   remove: (id: string) => Promise<void>;
   /** Choisit le compte d'un dépôt pour l'hôte `host` (`null` : choix automatique). */
@@ -40,6 +42,9 @@ interface AccountsState {
   avatarStamps: Record<string, number>;
 }
 
+/** Lecture des comptes en cours (`ready`). */
+let loading: Promise<void> | null = null;
+
 export const useAccounts = create<AccountsState>()(
   persist(
     (set, get) => ({
@@ -50,6 +55,17 @@ export const useAccounts = create<AccountsState>()(
       async load() {
         const accounts = await backend.accounts();
         set({ accounts, loaded: true });
+      },
+      ready() {
+        if (get().loaded) return Promise.resolve();
+        // Échec de lecture : on continue sans compte (le moteur choisira, comme avant).
+        loading ??= get()
+          .load()
+          .catch(() => undefined)
+          .finally(() => {
+            loading = null;
+          });
+        return loading;
       },
       async save(input) {
         const account = await backend.saveAccount(input);

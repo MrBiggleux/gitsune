@@ -1,5 +1,6 @@
 import { Copy, ExternalLink, GitBranchPlus } from 'lucide-react';
 import type { Translate } from '../../i18n';
+import { mainRemote } from '../../lib/actions';
 import { openLink } from '../../lib/openLink';
 import { issueBranchName, issueFeatures, userName } from '../../lib/issues';
 import type { HostedRepo, Issue, IssueLabel, IssueUser } from '../../lib/types';
@@ -62,13 +63,13 @@ export function branchForIssue(
 /** Hébergeur du remote principal (`origin`, sinon le premier). */
 export function useHosted(path: string): HostedRepo | null {
   const remotes = useRepo(path)?.info?.remotes;
-  return remotes?.find((r) => r.name === 'origin')?.hosted ?? remotes?.[0]?.hosted ?? null;
+  return mainRemote(remotes ?? [])?.hosted ?? null;
 }
 
 /** Même chose hors d'un composant (menus, actions). */
 export function hostedOf(path: string): HostedRepo | null {
   const remotes = useRepos.getState().repos[path]?.info?.remotes;
-  return remotes?.find((r) => r.name === 'origin')?.hosted ?? remotes?.[0]?.hosted ?? null;
+  return mainRemote(remotes ?? [])?.hosted ?? null;
 }
 
 /** « Ouvrir sur GitHub », « Ouvrir sur GitLab »… */

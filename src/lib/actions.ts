@@ -5,7 +5,7 @@
  */
 import { t } from '../i18n';
 import { isEngineError, type EngineError } from '../i18n/errors';
-import { accountFor, remoteAccountsOf } from '../store/accounts';
+import { accountFor, remoteAccountsOf, useAccounts } from '../store/accounts';
 import { useRepos } from '../store/repos';
 import { protectionOf, pruneOf, pullStrategyOf } from '../store/repoSettings';
 import { repoName } from '../store/recent';
@@ -44,13 +44,33 @@ const infoOf = (path: string) => repo(path)?.info ?? useTabStatus.getState().inf
 const refresh = (path: string) =>
   repo(path) ? useRepos.getState().refresh(path) : refreshTab(path);
 
-/** Compte du dépôt pour un remote (par défaut `origin`, ou le premier). */
+/**
+ * Remote principal, celui des pull requests et des issues (comme le moteur) : `origin` s'il
+ * est hébergé, sinon le premier remote hébergé, sinon `origin` ou le premier.
+ */
+export function mainRemote<R extends { name: string; hosted: unknown }>(remotes: R[]) {
+  return (
+    remotes.find((r) => r.name === 'origin' && r.hosted) ??
+    remotes.find((r) => r.hosted) ??
+    remotes.find((r) => r.name === 'origin') ??
+    remotes[0]
+  );
+}
+
+/** Compte du dépôt pour un remote (par défaut le remote principal). */
 export function repoAccount(path: string, remoteName?: string) {
   const remotes = infoOf(path)?.remotes ?? [];
-  const remote =
-    remotes.find((r) => r.name === (remoteName ?? 'origin')) ??
-    (remoteName ? undefined : remotes[0]);
+  const remote = remoteName ? remotes.find((r) => r.name === remoteName) : mainRemote(remotes);
   return accountFor(path, remote ?? null);
+}
+
+/**
+ * Compte du remote principal, une fois les comptes chargés : au lancement, un onglet peut
+ * interroger l'hébergeur avant leur lecture (le moteur prendrait alors le compte par défaut).
+ */
+export async function accountOf(path: string) {
+  await useAccounts.getState().ready();
+  return repoAccount(path);
 }
 
 /** Compte de chaque remote du dépôt, pour une opération qui peut en toucher plusieurs. */

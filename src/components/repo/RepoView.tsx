@@ -11,7 +11,7 @@ import {
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useWidth } from '../../hooks/useWidth';
 import { useT } from '../../i18n';
-import { git, repoAccount } from '../../lib/actions';
+import { accountOf, git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { supportsIssues } from '../../lib/issues';
 import { formatShortcut } from '../../lib/shortcuts';
@@ -149,7 +149,7 @@ export function RepoView({ path }: { path: string }) {
         if (
           r?.info?.remotes.some((remote) => remote.hosted && remote.hosted.provider !== 'generic')
         ) {
-          void useRepos.getState().loadPullRequests(path, repoAccount(path));
+          void accountOf(path).then((id) => useRepos.getState().loadPullRequests(path, id));
         }
         // Issues ouvertes : compteur de la barre d'outils, barre latérale.
         if (r?.info?.remotes.some((remote) => supportsIssues(remote.hosted?.provider))) {

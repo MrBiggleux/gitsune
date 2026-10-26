@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useT, type MessageKey } from '../../i18n';
+import { useRepoAccount } from '../../hooks/useRepoAccount';
 import { describeError } from '../../i18n/errors';
 import { git, repoAccount } from '../../lib/actions';
 import { openLink } from '../../lib/openLink';
@@ -80,16 +81,15 @@ export function PullRequests({ path }: { path: string }) {
   const t = useT();
   const repo = useRepo(path);
   const accounts = useAccounts((s) => s.accounts);
-  const setRepoAccount = useAccounts((s) => s.setRepoAccount);
+  const setRemoteAccount = useAccounts((s) => s.setRemoteAccount);
   const [filter, setFilter] = useState('');
   const stateFilter = repo?.prFilter ?? 'open';
   const prs = stateFilter === 'open' ? repo?.prs : repo?.otherPrs;
   const loading = repo?.prsLoading;
 
-  const hosted =
-    repo?.info?.remotes.find((r) => r.name === 'origin')?.hosted ??
-    repo?.info?.remotes[0]?.hosted ??
-    null;
+  // Remote principal et son compte (choisi pour ce remote, sinon automatique).
+  const { remote, accountId } = useRepoAccount(path);
+  const hosted = remote?.hosted ?? null;
   const candidates = accountsFor(accounts, hosted);
   // Relecture dans Gitsune : GitHub, GitLab et Azure DevOps.
   const reviewable =
@@ -98,10 +98,19 @@ export function PullRequests({ path }: { path: string }) {
       hosted?.provider === 'azure') &&
     !!prs?.supported &&
     !prs.error;
-  const accountId = repoAccount(path);
-
+  // Compte demandé au dernier chargement : la liste est relue si le compte du remote change
+  // (choix modifié, ou comptes lus après un premier chargement), une seule fois par compte.
+  const requested = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!prs && !loading) void useRepos.getState().loadPullRequests(path, accountId, stateFilter);
+    if (loading) return;
+    const stale =
+      !!prs?.accountId &&
+      !!accountId &&
+      prs.accountId !== accountId &&
+      requested.current !== accountId;
+    if (prs && !stale) return;
+    requested.current = accountId;
+    void useRepos.getState().loadPullRequests(path, accountId, stateFilter);
   }, [path, prs, loading, accountId, stateFilter]);
 
   // Astuce React : deux `useMemo` en chaîne ; le regroupement ne dépend pas du filtre, il
@@ -160,7 +169,8 @@ export function PullRequests({ path }: { path: string }) {
             className="prs-account"
             value={accountId ?? candidates[0].id}
             onChange={(id) => {
-              setRepoAccount(path, hosted.host, id);
+              // Compte du remote principal : le même que pour ses fetch, pull et push.
+              if (remote) setRemoteAccount(path, remote.name, hosted.host, id);
               void useRepos.getState().loadPullRequests(path, id, stateFilter);
             }}
             options={candidates.map((a) => ({ value: a.id, label: `${a.label} (${a.username})` }))}
