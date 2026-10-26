@@ -1,4 +1,5 @@
 import {
+  CircleCheck,
   Check,
   CircleAlert,
   Download,
@@ -252,11 +253,23 @@ function CopilotSettings() {
     } catch (error) {
       notify.error(t('assist.copilot.loginFailed'), error);
     } finally {
+      // Compte connecté relu dans tous les cas (connexion faite dans le navigateur).
+      await loadCopilot();
       setLogging(false);
     }
   };
 
   const installed = !!copilot?.installed;
+  const auth = installed ? (copilot?.auth ?? null) : null;
+  const authDesc = !auth
+    ? `${t('assist.copilot.notConnected')} ${t('assist.copilot.loginDesc')}`
+    : auth.source === 'env'
+      ? t('assist.copilot.viaEnv', { variable: auth.detail ?? '' })
+      : auth.source === 'gh'
+        ? t('assist.copilot.viaGh', { login: auth.login ?? '' })
+        : auth.login
+          ? t('assist.copilot.viaLogin', { login: auth.login })
+          : t('assist.copilot.viaConfig');
   return (
     <>
       <Setting
@@ -289,16 +302,32 @@ function CopilotSettings() {
           </button>
         </div>
       </Setting>
-      <Setting title={t('assist.copilot.login')} desc={t('assist.copilot.loginDesc')}>
-        <button
-          type="button"
-          className="btn"
-          disabled={!installed || logging}
-          onClick={() => void login()}
-        >
-          {logging ? <Spinner /> : <LogIn size={14} />}{' '}
-          {logging ? t('assist.copilot.loggingIn') : t('assist.copilot.loginButton')}
-        </button>
+      <Setting title={t('assist.copilot.login')} desc={authDesc}>
+        <div className="ai-copilot-auth">
+          {installed && (
+            <span className={`badge ${auth ? 'ok' : 'warn'}`}>
+              {auth ? <CircleCheck size={12} /> : <CircleAlert size={12} />}{' '}
+              {auth
+                ? auth.login
+                  ? `@${auth.login}`
+                  : t('assist.copilot.connected')
+                : t('assist.copilot.disconnected')}
+            </span>
+          )}
+          <button
+            type="button"
+            className={`btn${auth ? ' ghost' : ''}`}
+            disabled={!installed || logging}
+            onClick={() => void login()}
+          >
+            {logging ? <Spinner /> : <LogIn size={14} />}{' '}
+            {logging
+              ? t('assist.copilot.loggingIn')
+              : auth
+                ? t('assist.copilot.switchAccount')
+                : t('assist.copilot.loginButton')}
+          </button>
+        </div>
       </Setting>
       <Setting title={t('assist.model')} desc={t('assist.copilot.modelDesc')}>
         <Combobox

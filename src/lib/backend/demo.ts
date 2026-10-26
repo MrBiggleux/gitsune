@@ -2664,7 +2664,13 @@ export const demoBackend: Backend = {
   },
   async copilotStatus() {
     await sleep(150);
-    return { installed: true, version: '1.0.103' };
+    return {
+      installed: true,
+      version: '1.0.103',
+      auth: demoCopilotLogged
+        ? { source: 'login' as const, login: 'MrBiggleux', detail: 'https://github.com' }
+        : null,
+    };
   },
   async copilotLogin() {
     await sleep(1200);

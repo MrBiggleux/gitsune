@@ -4092,3 +4092,14 @@
 .ok-text {
   color: var(--ok);
 }
+
+/* Réglages › IA › Copilot : état de la connexion et bouton, sur une ligne. */
+.ai-copilot-auth {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.ai-copilot-auth .badge {
+  white-space: nowrap;
+}

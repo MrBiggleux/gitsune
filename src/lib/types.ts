@@ -362,6 +362,19 @@ export interface AiStatus {
 export interface CopilotStatus {
   installed: boolean;
   version: string | null;
+  /**
+   * Identification que la CLI utilisera, lue sur la machine sans requête (`null` ou absente :
+   * aucune, connexion à faire). Ne dit pas si le jeton est encore accepté.
+   */
+  auth?: CopilotAuth | null;
+}
+
+export interface CopilotAuth {
+  /** Variable d'environnement, `copilot login` ou session de GitHub CLI. */
+  source: 'env' | 'login' | 'gh';
+  login: string | null;
+  /** Hôte, ou nom de la variable d'environnement. */
+  detail: string | null;
 }
 
 /** Morceau de texte reçu pour une demande IA en cours (flux). */

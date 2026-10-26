@@ -119,6 +119,16 @@ export const assist: Messages['assist'] = {
     loginDesc:
       'With your GitHub account and its Copilot subscription (personal or business): Gitsune never sees a token. A GitHub CLI (gh) session works too.',
     loginButton: 'Sign in',
+    switchAccount: 'Switch account',
+    connected: 'Signed in',
+    disconnected: 'Not signed in',
+    notConnected: 'No sign-in found.',
+    viaLogin:
+      'Signed in to GitHub as @{login} (copilot login); if the token has expired, Gitsune will tell you on the first request.',
+    viaConfig: 'Signed in to GitHub (token in the Copilot CLI configuration).',
+    viaGh: 'Signed in through the GitHub CLI (gh) session as @{login}.',
+    viaEnv:
+      'Identified by the {variable} environment variable, which takes precedence over any signed-in account.',
     loggingIn: 'Allow access in the browser…',
     loggedIn: 'GitHub Copilot CLI signed in',
     loginFailed: 'Could not sign in: run “copilot login” in a terminal',

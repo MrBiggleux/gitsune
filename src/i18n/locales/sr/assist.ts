@@ -122,6 +122,16 @@ export const assist: Messages['assist'] = {
     loginDesc:
       'Sa vašim GitHub nalogom i njegovom Copilot pretplatom (ličnom ili poslovnom): Gitsune ne vidi nijedan token. Sesija GitHub CLI-ja (gh) takođe radi.',
     loginButton: 'Prijavi se',
+    switchAccount: 'Promeni nalog',
+    connected: 'Prijavljena',
+    disconnected: 'Nije prijavljena',
+    notConnected: 'Prijava nije pronađena.',
+    viaLogin:
+      'Prijavljena na GitHub kao @{login} (copilot login); ako je token istekao, Gitsune će vam reći pri prvom zahtevu.',
+    viaConfig: 'Prijavljena na GitHub (token u konfiguraciji Copilot CLI-ja).',
+    viaGh: 'Prijavljena preko sesije GitHub CLI-ja (gh) kao @{login}.',
+    viaEnv:
+      'Identifikovana promenljivom okruženja {variable}, koja ima prednost nad prijavljenim nalogom.',
     loggingIn: 'Dozvolite pristup u pregledaču…',
     loggedIn: 'GitHub Copilot CLI je prijavljen',
     loginFailed: 'Prijava nije uspela: pokrenite „copilot login“ u terminalu',

@@ -91,12 +91,158 @@ fn command(program: &Path) -> Command {
     cmd
 }
 
-/// État de la CLI pour les réglages : installée ou non, et sa version.
+/// État de la CLI pour les réglages : installée ou non, sa version et sa connexion.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CopilotStatus {
     pub installed: bool,
     pub version: Option<String>,
+    /// Identification que la CLI utilisera (`None` : aucune trouvée, connexion à faire).
+    pub auth: Option<CopilotAuth>,
+}
+
+/// D'où la CLI tire son identification, dans son ordre de recherche.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CopilotAuthSource {
+    /// Variable d'environnement (`COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`).
+    Env,
+    /// Compte connecté par `copilot login` (jeton dans le trousseau du système).
+    Login,
+    /// Session de GitHub CLI (`gh auth login`).
+    Gh,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopilotAuth {
+    pub source: CopilotAuthSource,
+    /// Identifiant GitHub, s'il est connu.
+    pub login: Option<String>,
+    /// Hôte (`https://github.com`, GHE…) ou nom de la variable d'environnement.
+    pub detail: Option<String>,
+}
+
+/// Variables lues par la CLI avant tout (la première non vide l'emporte).
+const TOKEN_VARS: [&str; 3] = ["COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"];
+
+/// Compte retenu par `copilot login` d'après `config.json` : le dernier connecté s'il est
+/// toujours dans la liste des comptes, sinon le premier ; ou un jeton rangé dans le
+/// fichier faute de trousseau. Le jeton lui-même n'est jamais lu.
+fn login_from_config(text: &str) -> Option<CopilotAuth> {
+    // Le fichier peut commencer par des lignes de commentaire (`//`).
+    let json: String = text
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let value: serde_json::Value = serde_json::from_str(&json).ok()?;
+    let user = |v: &serde_json::Value| {
+        let login = v["login"].as_str().filter(|s| !s.trim().is_empty())?;
+        Some((login.to_string(), v["host"].as_str().map(str::to_string)))
+    };
+    let users: Option<Vec<(String, Option<String>)>> = value["logged_in_users"]
+        .as_array()
+        .map(|list| list.iter().filter_map(user).collect());
+    let last = user(&value["last_logged_in_user"]);
+    let chosen = match (&users, last) {
+        (Some(users), Some(last)) if users.iter().any(|u| u.0 == last.0) => Some(last),
+        (Some(users), _) => users.first().cloned(),
+        (None, last) => last,
+    };
+    if let Some((login, host)) = chosen {
+        return Some(CopilotAuth {
+            source: CopilotAuthSource::Login,
+            login: Some(login),
+            detail: host,
+        });
+    }
+    let has_tokens = match &value["copilot_tokens"] {
+        serde_json::Value::String(s) => !s.trim().is_empty(),
+        serde_json::Value::Object(o) => !o.is_empty(),
+        _ => false,
+    };
+    has_tokens.then_some(CopilotAuth {
+        source: CopilotAuthSource::Login,
+        login: None,
+        detail: None,
+    })
+}
+
+/// Compte de GitHub CLI pour github.com d'après `hosts.yml` (seule la ligne `user:` est
+/// lue : un éventuel jeton du fichier est ignoré).
+fn login_from_gh_hosts(text: &str) -> Option<CopilotAuth> {
+    let mut in_github = false;
+    for line in text.lines() {
+        if !line.starts_with(' ') && !line.starts_with('\t') {
+            in_github = line.trim_end() == "github.com:";
+            continue;
+        }
+        if in_github {
+            if let Some(user) = line.trim().strip_prefix("user:") {
+                let user = user.trim().trim_matches(['"', '\'']);
+                if !user.is_empty() {
+                    return Some(CopilotAuth {
+                        source: CopilotAuthSource::Gh,
+                        login: Some(user.to_string()),
+                        detail: Some("github.com".into()),
+                    });
+                }
+            }
+        }
+    }
+    None
+}
+
+fn home() -> Option<PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
+}
+
+/// Fichier de configuration de Copilot CLI (`COPILOT_HOME`, sinon `~/.copilot`).
+fn copilot_config() -> Option<PathBuf> {
+    let dir = std::env::var_os("COPILOT_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| home().map(|h| h.join(".copilot")))?;
+    Some(dir.join("config.json"))
+}
+
+/// `hosts.yml` de GitHub CLI (`GH_CONFIG_DIR`, sinon son dossier de configuration).
+fn gh_hosts() -> Option<PathBuf> {
+    let env = |name: &str| {
+        std::env::var_os(name)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    let dir = env("GH_CONFIG_DIR").or_else(|| {
+        if cfg!(windows) {
+            env("APPDATA").map(|d| d.join("GitHub CLI"))
+        } else {
+            env("XDG_CONFIG_HOME")
+                .map(|d| d.join("gh"))
+                .or_else(|| home().map(|h| h.join(".config").join("gh")))
+        }
+    })?;
+    Some(dir.join("hosts.yml"))
+}
+
+/// Identification que la CLI utilisera, dans son ordre de recherche ; locale, sans réseau
+/// ni requête facturée (elle ne dit pas si le jeton est encore accepté).
+pub fn auth() -> Option<CopilotAuth> {
+    if let Some(var) = TOKEN_VARS
+        .iter()
+        .find(|v| std::env::var_os(v).is_some_and(|x| !x.is_empty()))
+    {
+        return Some(CopilotAuth {
+            source: CopilotAuthSource::Env,
+            login: None,
+            detail: Some((*var).to_string()),
+        });
+    }
+    let read = |path: Option<PathBuf>| path.and_then(|p| std::fs::read_to_string(p).ok());
+    read(copilot_config())
+        .and_then(|text| login_from_config(&text))
+        .or_else(|| read(gh_hosts()).and_then(|text| login_from_gh_hosts(&text)))
 }
 
 /// Cherche la CLI et lit sa version (rapide, sans réseau ni requête facturée).
@@ -119,6 +265,7 @@ pub fn status() -> CopilotStatus {
     CopilotStatus {
         installed: true,
         version,
+        auth: auth(),
     }
 }
 
@@ -357,5 +504,44 @@ mod tests {
         });
         assert!(text.starts_with("<instructions>\nSois bref."));
         assert!(text.ends_with("<diff>\n+a\n</diff>\n"));
+    }
+
+    #[test]
+    fn compte_de_copilot_login() {
+        let config = r#"// Fichier de Copilot CLI
+{
+  "banner": "never",
+  "last_logged_in_user": { "host": "https://github.com", "login": "MrBiggleux" },
+  "logged_in_users": [
+    { "host": "https://github.com", "login": "autre" },
+    { "host": "https://github.com", "login": "MrBiggleux" }
+  ]
+}"#;
+        let auth = login_from_config(config).unwrap();
+        assert_eq!(auth.source, CopilotAuthSource::Login);
+        assert_eq!(auth.login.as_deref(), Some("MrBiggleux"));
+        // Déconnecté : le dernier compte n'est plus dans la liste.
+        let logged_out =
+            r#"{ "last_logged_in_user": { "login": "MrBiggleux" }, "logged_in_users": [] }"#;
+        assert_eq!(login_from_config(logged_out), None);
+        // Jeton rangé dans le fichier faute de trousseau.
+        let file_token = r#"{ "copilot_tokens": { "https://github.com:moi": "…" } }"#;
+        assert_eq!(login_from_config(file_token).unwrap().login, None);
+        assert_eq!(login_from_config(r#"{ "theme": "dark" }"#), None);
+        assert_eq!(login_from_config("pas du json"), None);
+    }
+
+    #[test]
+    fn session_de_github_cli() {
+        let hosts = "github.example.com:\n    user: pro\ngithub.com:\n    git_protocol: https\n    users:\n        moi:\n    user: moi\n";
+        let auth = login_from_gh_hosts(hosts).unwrap();
+        assert_eq!(
+            (auth.source, auth.login.as_deref()),
+            (CopilotAuthSource::Gh, Some("moi"))
+        );
+        assert_eq!(
+            login_from_gh_hosts("github.example.com:\n    user: pro\n"),
+            None
+        );
     }
 }

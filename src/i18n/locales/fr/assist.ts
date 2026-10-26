@@ -117,6 +117,16 @@ export const assist = {
     loginDesc:
       'Avec votre compte GitHub et son abonnement Copilot (personnel ou d’entreprise) : Gitsune ne voit aucun jeton. Une session de GitHub CLI (gh) convient aussi.',
     loginButton: 'Se connecter',
+    switchAccount: 'Changer de compte',
+    connected: 'Connectée',
+    disconnected: 'Non connectée',
+    notConnected: 'Aucune connexion trouvée.',
+    viaLogin:
+      'Connectée à GitHub en tant que @{login} (copilot login) ; en cas de jeton expiré, Gitsune vous le dira à la première demande.',
+    viaConfig: 'Connectée à GitHub (jeton dans la configuration de Copilot CLI).',
+    viaGh: 'Connectée par la session de GitHub CLI (gh) en tant que @{login}.',
+    viaEnv:
+      'Identifiée par la variable d’environnement {variable}, qui passe avant tout compte connecté.',
     loggingIn: 'Autorisez l’accès dans le navigateur…',
     loggedIn: 'GitHub Copilot CLI connectée',
     loginFailed: 'Connexion impossible : lancez « copilot login » dans un terminal',

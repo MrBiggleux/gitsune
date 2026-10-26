@@ -75,6 +75,7 @@ pub fn status() -> CopilotStatus {
     CopilotStatus {
         installed: true,
         version,
+        auth: None,
     }
 }
 
