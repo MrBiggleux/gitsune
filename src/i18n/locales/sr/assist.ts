@@ -132,9 +132,15 @@ export const assist: Messages['assist'] = {
     viaGh: 'Prijavljena preko sesije GitHub CLI-ja (gh) kao @{login}.',
     viaEnv:
       'Identifikovana promenljivom okruženja {variable}, koja ima prednost nad prijavljenim nalogom.',
-    loggingIn: 'Dozvolite pristup u pregledaču…',
+    loggingIn: 'Čeka se odobrenje…',
+    deviceTitle: 'Unesite ovaj kod na GitHub-u',
+    deviceHint:
+      'Kod je kopiran i GitHub stranica otvorena: nalepite ga, pa odobrite GitHub Copilot CLI. Gitsune se ažurira kada pristup bude odobren.',
+    copyCode: 'Kopiraj kod',
+    codeCopied: 'Kod je kopiran',
+    openDevice: 'Otvori GitHub',
     loggedIn: 'GitHub Copilot CLI je prijavljen',
-    loginFailed: 'Prijava nije uspela: pokrenite „copilot login“ u terminalu',
+    loginFailed: 'Prijava nije uspela: pokrenite „copilot login --device-code“ u terminalu',
     modelDesc:
       '„auto“ pušta Copilot da izabere; inače model iz vaše pretplate (komanda /model u CLI-ju ih navodi).',
     note: 'Svaki zahtev se računa u potrošnju vaše Copilot pretplate. Model nema nijedan alat: ništa ne čita i ne menja na vašem računaru.',

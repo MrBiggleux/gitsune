@@ -337,6 +337,7 @@ pub fn run() {
             commands::delete_personal_skill,
             commands::copilot_status,
             commands::copilot_login,
+            commands::copilot_login_cancel,
             commands::ai_cancel,
             commands::summaries,
             commands::activity,

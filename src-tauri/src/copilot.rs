@@ -269,19 +269,137 @@ pub fn status() -> CopilotStatus {
     }
 }
 
-/// Connexion de la CLI au compte GitHub : `copilot login` ouvre le navigateur et attend
-/// l'autorisation (au plus `TIMEOUT`).
-pub fn login() -> Result<(), Error> {
+/// Code à saisir sur GitHub pour connecter la CLI (flux « device code »).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceCode {
+    /// Code à usage unique (« 1234-ABCD »).
+    pub code: String,
+    /// Page où le saisir (`https://github.com/login/device`).
+    pub url: String,
+}
+
+/// Page de saisie du code si la CLI ne la donne pas (GitHub.com).
+const DEVICE_URL: &str = "https://github.com/login/device";
+
+/// Demande d'arrêt de la connexion en cours (bouton « Annuler »).
+static LOGIN_CANCEL: AtomicBool = AtomicBool::new(false);
+
+/// Arrête la connexion en cours, s'il y en a une.
+pub fn cancel_login() {
+    LOGIN_CANCEL.store(true, Ordering::SeqCst);
+}
+
+/// Sortie de la CLI sans séquences d'échappement ANSI (couleurs, styles).
+fn strip_ansi(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' {
+            if chars.peek() == Some(&'[') {
+                chars.next();
+                // Paramètres puis une lettre finale.
+                for c in chars.by_ref() {
+                    if c.is_ascii_alphabetic() {
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Code et page de saisie dans la sortie de `copilot login --device-code` : « To
+/// authenticate, visit https://github.com/login/device and enter code 1234-5678 ».
+fn device_code(output: &str) -> Option<DeviceCode> {
+    let text = strip_ansi(output);
+    let trim = |w: &str| {
+        w.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '/' && c != '-')
+            .to_string()
+    };
+    let words: Vec<String> = text.split_whitespace().map(trim).collect();
+    let code = words.iter().find(|w| {
+        let parts: Vec<&str> = w.split('-').collect();
+        parts.len() == 2
+            && parts.iter().all(|p| {
+                p.len() == 4
+                    && p.chars()
+                        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+            })
+    })?;
+    let url = text
+        .split_whitespace()
+        .find(|w| w.starts_with("http") && w.contains("/login/device"))
+        .map(|w| {
+            w.trim_end_matches(|c: char| ".,;:)\"'".contains(c))
+                .to_string()
+        })
+        .unwrap_or_else(|| DEVICE_URL.to_string());
+    Some(DeviceCode {
+        code: code.clone(),
+        url,
+    })
+}
+
+/// Lit un flux de la CLI au fil de l'eau et transmet chaque morceau (texte brut).
+fn forward(mut stream: impl Read + Send + 'static, tx: std::sync::mpsc::Sender<String>) {
+    std::thread::spawn(move || {
+        let mut buf = [0u8; 1024];
+        while let Ok(n) = stream.read(&mut buf) {
+            if n == 0
+                || tx
+                    .send(String::from_utf8_lossy(&buf[..n]).into_owned())
+                    .is_err()
+            {
+                break;
+            }
+        }
+    });
+}
+
+/// Connexion de la CLI au compte GitHub par code (`copilot login --device-code`) : la CLI
+/// affiche un code à usage unique, transmis à `on_code` pour que l'interface le montre ;
+/// l'utilisateur le saisit sur GitHub, et la CLI se termine une fois l'accès autorisé (au
+/// plus `TIMEOUT`). Le flux « navigateur » (`--web-flow`) finit parfois sur une erreur 500 de
+/// GitHub : il n'est plus utilisé.
+pub fn login(on_code: impl Fn(DeviceCode)) -> Result<(), Error> {
     let program = program().ok_or_else(|| err!(CopilotMissing))?;
+    LOGIN_CANCEL.store(false, Ordering::SeqCst);
     let mut child = command(&program)
-        .args(["login", "--web-flow"])
+        .args(["login", "--device-code"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| err!(CommandFailed, "copilot login").detail(e.to_string()))?;
+    // Le code peut arriver sur l'une ou l'autre sortie : les deux sont lues ensemble.
+    let (tx, rx) = std::sync::mpsc::channel();
+    if let Some(stdout) = child.stdout.take() {
+        forward(stdout, tx.clone());
+    }
+    if let Some(stderr) = child.stderr.take() {
+        forward(stderr, tx);
+    }
+    let mut output = String::new();
+    let mut shown = false;
     let started = Instant::now();
+    let stop = |child: &mut Child| {
+        let _ = child.kill();
+        let _ = child.wait();
+    };
     loop {
+        while let Ok(chunk) = rx.try_recv() {
+            output.push_str(&chunk);
+        }
+        if !shown {
+            if let Some(code) = device_code(&output) {
+                shown = true;
+                on_code(code);
+            }
+        }
         if let Some(status) = child
             .try_wait()
             .map_err(|e| err!(Io).detail(e.to_string()))?
@@ -289,18 +407,24 @@ pub fn login() -> Result<(), Error> {
             if status.success() {
                 return Ok(());
             }
-            let mut detail = String::new();
-            if let Some(mut stderr) = child.stderr.take() {
-                let _ = stderr.read_to_string(&mut detail);
+            // Dernière sortie (message d'erreur), le temps que les lecteurs la transmettent.
+            std::thread::sleep(Duration::from_millis(100));
+            while let Ok(chunk) = rx.try_recv() {
+                output.push_str(&chunk);
             }
-            return Err(err!(CommandFailed, "copilot login").detail(detail.trim().to_string()));
+            let detail = strip_ansi(&output).trim().to_string();
+            return Err(err!(CommandFailed, "copilot login").detail(detail));
+        }
+        if LOGIN_CANCEL.swap(false, Ordering::SeqCst) {
+            stop(&mut child);
+            // L'interface sait qu'elle a annulé : elle ne montre pas cette erreur.
+            return Err(err!(CommandFailed, "copilot login").detail("annulé"));
         }
         if started.elapsed() > TIMEOUT {
-            let _ = child.kill();
-            let _ = child.wait();
+            stop(&mut child);
             return Err(err!(CommandFailed, "copilot login").detail("délai dépassé"));
         }
-        std::thread::sleep(Duration::from_millis(250));
+        std::thread::sleep(Duration::from_millis(150));
     }
 }
 
@@ -504,6 +628,26 @@ mod tests {
         });
         assert!(text.starts_with("<instructions>\nSois bref."));
         assert!(text.ends_with("<diff>\n+a\n</diff>\n"));
+    }
+
+    #[test]
+    fn code_de_connexion() {
+        let out = "\u{1b}[1mTo authenticate, visit https://github.com/login/device and enter code \
+                   \u{1b}[33m1A2B-3C4D\u{1b}[0m.\nWaiting for authorization...";
+        assert_eq!(
+            device_code(out),
+            Some(DeviceCode {
+                code: "1A2B-3C4D".into(),
+                url: "https://github.com/login/device".into(),
+            })
+        );
+        // Code seul (autre hôte non indiqué) : page de GitHub.com.
+        assert_eq!(
+            device_code("enter code ABCD-1234").map(|c| c.url),
+            Some(DEVICE_URL.to_string())
+        );
+        assert_eq!(device_code("Waiting for authorization..."), None);
+        assert_eq!(device_code("version 1.0-beta"), None);
     }
 
     #[test]

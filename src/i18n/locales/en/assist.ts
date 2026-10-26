@@ -129,9 +129,15 @@ export const assist: Messages['assist'] = {
     viaGh: 'Signed in through the GitHub CLI (gh) session as @{login}.',
     viaEnv:
       'Identified by the {variable} environment variable, which takes precedence over any signed-in account.',
-    loggingIn: 'Allow access in the browser…',
+    loggingIn: 'Waiting for authorization…',
+    deviceTitle: 'Enter this code on GitHub',
+    deviceHint:
+      'Code copied and GitHub page opened: paste it, then authorize GitHub Copilot CLI. Gitsune updates once access is granted.',
+    copyCode: 'Copy the code',
+    codeCopied: 'Code copied',
+    openDevice: 'Open GitHub',
     loggedIn: 'GitHub Copilot CLI signed in',
-    loginFailed: 'Could not sign in: run “copilot login” in a terminal',
+    loginFailed: 'Could not sign in: run “copilot login --device-code” in a terminal',
     modelDesc:
       '“auto” lets Copilot choose; otherwise a model of your subscription (the CLI’s /model command lists them).',
     note: 'Each request counts toward your Copilot subscription usage. The model has no tools: it reads and changes nothing on your machine.',

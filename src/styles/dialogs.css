@@ -4103,3 +4103,40 @@
 .ai-copilot-auth .badge {
   white-space: nowrap;
 }
+/* Connexion de Copilot CLI par code : le code à saisir sur GitHub, bien visible. */
+.ai-device {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-elev));
+  animation: ai-device-in 0.2s var(--ease);
+}
+.ai-device .desc {
+  margin: 0;
+}
+.ai-device-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.ai-device .ai-device-code {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  font-family: var(--font-code);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  user-select: all;
+}
+@keyframes ai-device-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}

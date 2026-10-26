@@ -17,6 +17,7 @@ import type {
   AiKeyedService,
   AiRepoRequest,
   AiStatus,
+  CopilotDeviceCode,
   CopilotStatus,
   AiText,
   BranchMergeState,
@@ -570,8 +571,14 @@ export interface Backend {
   aiLocalModels(endpoint: string): Promise<string[]>;
   /** GitHub Copilot CLI : présente ou non, et sa version (sans requête facturée). */
   copilotStatus(): Promise<CopilotStatus>;
-  /** Connecte GitHub Copilot CLI au compte GitHub (`copilot login`, dans le navigateur). */
-  copilotLogin(): Promise<void>;
+  /**
+   * Connecte GitHub Copilot CLI au compte GitHub par code (`copilot login --device-code`) :
+   * `onCode` reçoit le code à saisir sur GitHub ; la promesse se résout une fois l'accès
+   * autorisé.
+   */
+  copilotLogin(onCode: (code: CopilotDeviceCode) => void): Promise<void>;
+  /** Annule la connexion en cours (la promesse de `copilotLogin` échoue). */
+  copilotLoginCancel(): Promise<void>;
   /** Message de commit pour le diff indexé ; le texte arrive aussi par `onAiChunk`. */
   aiCommitMessage(request: AiCommitMessageRequest, opId: string): Promise<AiAnswer>;
   /** Explication d'un commit (`request.commit`), en Markdown. */

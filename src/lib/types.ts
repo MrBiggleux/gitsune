@@ -358,6 +358,13 @@ export interface AiStatus {
   geminiKey: boolean;
 }
 
+/** Code à saisir sur GitHub pour connecter Copilot CLI (flux « device code »). */
+export interface CopilotDeviceCode {
+  code: string;
+  /** Page où le saisir (`https://github.com/login/device`). */
+  url: string;
+}
+
 /** GitHub Copilot CLI : installée (trouvée) ou non, et sa version. */
 export interface CopilotStatus {
   installed: boolean;

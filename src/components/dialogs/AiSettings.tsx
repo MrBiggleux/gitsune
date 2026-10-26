@@ -2,6 +2,7 @@ import {
   CircleCheck,
   Check,
   CircleAlert,
+  Copy,
   Download,
   ExternalLink,
   KeyRound,
@@ -26,6 +27,7 @@ import {
   type LocalServerId,
 } from '../../lib/assist';
 import { backend } from '../../lib/backend';
+import type { CopilotDeviceCode } from '../../lib/types';
 import { openLink } from '../../lib/openLink';
 import { hasKey, useAssist } from '../../store/assist';
 import { useSettings } from '../../store/settings';
@@ -234,6 +236,9 @@ function CopilotSettings() {
   const set = useSettings((s) => s.set);
   const [detecting, setDetecting] = useState(false);
   const [logging, setLogging] = useState(false);
+  // Code à saisir sur GitHub (flux « device code »), tant que la connexion est en attente.
+  const [device, setDevice] = useState<CopilotDeviceCode | null>(null);
+  const cancelled = useRef(false);
 
   const detect = async () => {
     setDetecting(true);
@@ -245,18 +250,33 @@ function CopilotSettings() {
     void loadCopilot();
   }, [loadCopilot]);
 
+  const copyCode = (code: string) => {
+    void navigator.clipboard.writeText(code);
+    notify.flash(t('assist.copilot.codeCopied'));
+  };
   const login = async () => {
     setLogging(true);
+    cancelled.current = false;
     try {
-      await backend.copilotLogin();
+      // Code reçu : copié et page de GitHub ouverte d'emblée, il ne reste qu'à le coller.
+      await backend.copilotLogin((code) => {
+        setDevice(code);
+        copyCode(code.code);
+        void openLink(code.url);
+      });
       notify.success(t('assist.copilot.loggedIn'));
     } catch (error) {
-      notify.error(t('assist.copilot.loginFailed'), error);
+      if (!cancelled.current) notify.error(t('assist.copilot.loginFailed'), error);
     } finally {
-      // Compte connecté relu dans tous les cas (connexion faite dans le navigateur).
+      // Compte connecté relu dans tous les cas (connexion faite sur GitHub).
+      setDevice(null);
       await loadCopilot();
       setLogging(false);
     }
+  };
+  const cancelLogin = () => {
+    cancelled.current = true;
+    void backend.copilotLoginCancel();
   };
 
   const installed = !!copilot?.installed;
@@ -329,6 +349,38 @@ function CopilotSettings() {
           </button>
         </div>
       </Setting>
+      {logging && (
+        <div className="ai-device" role="status" aria-live="polite">
+          {device ? (
+            <>
+              <div className="ai-device-head">
+                <strong>{t('assist.copilot.deviceTitle')}</strong>
+                <code className="ai-device-code">{device.code}</code>
+              </div>
+              <p className="desc faint">{t('assist.copilot.deviceHint')}</p>
+            </>
+          ) : (
+            <p className="desc faint">{t('assist.copilot.loggingIn')}</p>
+          )}
+          <div className="row-gap">
+            {device && (
+              <>
+                <button type="button" className="btn" onClick={() => copyCode(device.code)}>
+                  <Copy size={14} /> {t('assist.copilot.copyCode')}
+                </button>
+                <button type="button" className="btn" onClick={() => void openLink(device.url)}>
+                  <ExternalLink size={14} /> {t('assist.copilot.openDevice')}
+                </button>
+              </>
+            )}
+            <span className="grow" />
+            <Spinner />
+            <button type="button" className="btn ghost" onClick={cancelLogin}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        </div>
+      )}
       <Setting title={t('assist.model')} desc={t('assist.copilot.modelDesc')}>
         <Combobox
           className="input mono"

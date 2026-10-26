@@ -5,7 +5,13 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl } from '@tauri-apps/plugin-opener';
 import type { EngineError } from '../../i18n/errors';
-import { DEFAULT_DIFF_OPTIONS, type AiChunk, type LogLevel, type ProgressEvent } from '../types';
+import {
+  DEFAULT_DIFF_OPTIONS,
+  type AiChunk,
+  type CopilotDeviceCode,
+  type LogLevel,
+  type ProgressEvent,
+} from '../types';
 import type { Backend } from './index';
 
 /**
@@ -269,7 +275,18 @@ export const tauriBackend: Backend = {
   aiCheck: (provider, key) => call<void>('ai_check')({ provider, key }),
   aiLocalModels: (endpoint) => call<never>('ai_local_models')({ endpoint }),
   copilotStatus: () => call<never>('copilot_status')(),
-  copilotLogin: () => call<void>('copilot_login')(),
+  async copilotLogin(onCode) {
+    // Écoute posée avant de lancer la connexion : le code arrive pendant la commande.
+    const unlisten = await listen<CopilotDeviceCode>('gitsune://copilot-code', (e) =>
+      onCode(e.payload),
+    );
+    try {
+      await call<void>('copilot_login')();
+    } finally {
+      unlisten();
+    }
+  },
+  copilotLoginCancel: () => call<void>('copilot_login_cancel')(),
   aiCommitMessage: (request, opId) => call<never>('ai_commit_message')({ request, opId }),
   aiHookScript: (request, opId) => call<never>('ai_hook_script')({ request, opId }),
   aiAssistantFile: (request, opId) => call<never>('ai_assistant_file')({ request, opId }),

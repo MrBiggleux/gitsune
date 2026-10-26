@@ -267,6 +267,7 @@ const aiListeners = new Set<(chunk: AiChunk) => void>();
 const demoAiKeys = new Set<string>();
 /** Démo : GitHub Copilot CLI présente, connectée après « Se connecter ». */
 let demoCopilotLogged = false;
+let demoLoginCancelled = false;
 const AI_LABELS: Record<AiService, string> = {
   anthropic: 'Claude',
   openai: 'OpenAI',
@@ -2673,9 +2674,19 @@ export const demoBackend: Backend = {
         : null,
     };
   },
-  async copilotLogin() {
-    await sleep(1200);
+  async copilotLogin(onCode) {
+    demoLoginCancelled = false;
+    await sleep(600);
+    onCode({ code: 'D3M0-2026', url: 'https://github.com/login/device' });
+    // Saisie du code « sur GitHub » : quelques secondes, ou jusqu'à l'annulation.
+    for (let i = 0; i < 40; i++) {
+      await sleep(100);
+      if (demoLoginCancelled) fail('commandFailed', 'copilot login');
+    }
     demoCopilotLogged = true;
+  },
+  async copilotLoginCancel() {
+    demoLoginCancelled = true;
   },
   async aiCommitMessage(request, opId) {
     const repo = repoAt(request.path);
