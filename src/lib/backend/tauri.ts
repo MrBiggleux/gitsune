@@ -291,6 +291,7 @@ export const tauriBackend: Backend = {
   deletePersonalSkill: (target, name) => call<void>('delete_personal_skill')({ target, name }),
   aiExplainCommit: (request, opId) => call<never>('ai_explain_commit')({ request, opId }),
   aiReview: (request, opId) => call<never>('ai_review')({ request, opId }),
+  aiReviewPr: (request, opId) => call<never>('ai_review_pr')({ request, opId }),
   aiExplainBranch: (request, opId) => call<never>('ai_explain_branch')({ request, opId }),
   aiResolveConflicts: (request, opId) => call<never>('ai_resolve_conflicts')({ request, opId }),
   aiCancel: (opId) => call<void>('ai_cancel')({ opId }),
@@ -327,6 +328,15 @@ export const tauriBackend: Backend = {
   remoteRepos: (accountId) => call<never>('remote_repos')({ accountId }),
   pullRequests: (path, accountId, filter = 'open') =>
     call<never>('pull_requests')({ path, accountId, filter }),
+  prDetail: (path, number, accountId) => call<never>('pr_detail')({ path, accountId, number }),
+  prSubmitReview: (path, number, review, accountId) =>
+    call<void>('pr_submit_review')({ path, accountId, number, review }),
+  prReply: (path, threadId, body, accountId) =>
+    call<never>('pr_reply')({ path, accountId, threadId, body }),
+  prResolveThread: (path, threadId, resolved, accountId) =>
+    call<boolean>('pr_resolve_thread')({ path, accountId, threadId, resolved }),
+  prComment: (path, number, body, accountId) =>
+    call<never>('pr_comment')({ path, accountId, number, body }),
   issues: (path, accountId, query) => call<never>('issues')({ path, accountId, query }),
   issueDetail: (path, number, accountId) =>
     call<never>('issue_detail')({ path, accountId, number }),

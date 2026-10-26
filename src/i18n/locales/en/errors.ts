@@ -75,6 +75,9 @@ export const errors: Messages['errors'] = {
   missingToken: 'No token for account “{subject}”: add one.',
   accountLabelRequired: 'Give the account a name.',
   accountHostRequired: 'Enter the Git server host.',
+  emptyComment: 'The comment is empty.',
+  ownPullRequest:
+    'You cannot approve or request changes on your own pull request: comment on it instead.',
   azureOrganizationRequired: 'Enter the Azure DevOps organization.',
   azureOrganizationNotFound:
     'The Azure DevOps organization “{subject}” does not exist: check its name (the one in the dev.azure.com/… address).',

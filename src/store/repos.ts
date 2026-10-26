@@ -33,6 +33,8 @@ export type CenterView =
   | { kind: 'diff'; target: DiffTarget }
   | { kind: 'conflicts'; file: string | null }
   | { kind: 'prs' }
+  /** Relecture d'une pull request (fichiers, discussions, revue). */
+  | { kind: 'pr-review'; number: number }
   | { kind: 'issues' }
   | { kind: 'stats' }
   /** Agents cloud : tâches Copilot, sessions Claude Code. */

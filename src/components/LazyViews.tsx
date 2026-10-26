@@ -14,6 +14,7 @@ export const ConflictView = lazy(() =>
 export const PullRequests = lazy(() =>
   loaders.pullRequests().then((m) => ({ default: m.PullRequests })),
 );
+export const PrReview = lazy(() => loaders.prReview().then((m) => ({ default: m.PrReview })));
 export const IssuesView = lazy(() => loaders.issues().then((m) => ({ default: m.IssuesView })));
 export const RepoStatsView = lazy(() =>
   loaders.stats().then((m) => ({ default: m.RepoStatsView })),

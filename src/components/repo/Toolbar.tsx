@@ -282,7 +282,7 @@ export function Toolbar({
           <ToolButton
             icon={<GitPullRequest size={17} />}
             label={t('repo.toolbar.pullRequests')}
-            active={view === 'prs'}
+            active={view === 'prs' || view === 'pr-review'}
             count={repo.prs?.items.length ?? 0}
             neutralCount
             onClick={() =>

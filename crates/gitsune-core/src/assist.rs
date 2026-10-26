@@ -28,7 +28,7 @@ const SUMMARIZED: &[&str] = &[
     "packages.lock.json",
 ];
 
-fn summarized(path: &str) -> bool {
+pub fn summarized(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
     SUMMARIZED.contains(&name) || name.ends_with(".min.js") || name.ends_with(".map")
 }

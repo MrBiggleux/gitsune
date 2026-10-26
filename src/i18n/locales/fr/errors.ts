@@ -86,6 +86,9 @@ export const errors = {
   missingToken: 'Aucun jeton pour le compte « {subject} » : ajoutez-en un.',
   accountLabelRequired: 'Donnez un nom au compte.',
   accountHostRequired: 'Indiquez l’hôte du serveur Git.',
+  emptyComment: 'Le commentaire est vide.',
+  ownPullRequest:
+    'Vous ne pouvez ni approuver ni demander des changements sur votre propre pull request : commentez-la.',
   azureOrganizationRequired: 'Indiquez l’organisation Azure DevOps.',
   azureOrganizationNotFound:
     'L’organisation Azure DevOps « {subject} » n’existe pas : vérifiez son nom (celui de l’adresse dev.azure.com/…).',

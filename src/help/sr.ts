@@ -247,13 +247,15 @@ export const sr: HelpContent = {
       title: 'Pull requestovi i issues',
       summary: 'Pratite PR-ove, njihove preglede i provere, upravljajte issues i tablama.',
       keywords:
-        'pull request pr pregled review provere ci stek issues table projects boards azure boards gitlab bitbucket oznake',
+        'pull request pr pregled review komentar odobri traži izmene nit diskusija razreši ai provere ci stek issues table projects boards azure boards gitlab bitbucket oznake',
       blocks: [
         {
           type: 'list',
           items: [
             '**Pull requestovi** (GitHub, Azure DevOps, GitLab): dugme na traci alata ili bočna traka. Stanje pregleda, detaljne provere (CI), checkout grane, zatvoreni PR-ovi.',
             '**Stekovi**: PR-ovi koji se oslanjaju jedan na drugi su grupisani.',
+            '**Pregled PR-a** (GitHub): dugme **Pregledaj** na kartici, ili njen naslov. Kartica **Razgovor**: opis, komentari, pregledi i niti diskusije (odgovor, razrešavanje, „Prikaži u diffu”). Kartica **Fajlovi**: diff svih fajlova; **+** pri prelasku preko linije je komentariše (Shift+klik na drugi **+** za opseg). Komentari na linijama ostaju **na čekanju** do **Završi pregled**: sažetak, pa **Komentariši**, **Odobri** ili **Traži izmene** (sažetak obavezan); sve se šalje odjednom. Na sopstvenom PR-u moguć je samo komentar. „Otvorene niti” prikazuje samo nerazrešene niti.',
+            '**Pregledaj PR uz AI** (AI funkcije uključene): AI čita diff, naslov i opis, i predlaže primedbe (blokira, za proveru, predlog) na njihovoj liniji, sa sažetkom. **Dodaj u moj pregled** pretvara jednu u komentar na čekanju, koji se može menjati; sažetak može popuniti sažetak pregleda. Ništa se ne objavljuje bez vas ([AI pomoć](#assist)).',
             '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket): iz palete ({key:palette}, „Issues”): filteri, detalji i komentari, kreiranje, zatvaranje, oznake, zaduženi, grana za issue.',
             '**Table**: GitHub Projects, GitLab table i Azure Boards, sa prevlačenjem kartica. Na GitHubu, **Novi projekat** (dugme +) pravi jedan, povezan sa repozitorijumom, sa kolonama Todo, In Progress i Done (opseg `project`).',
           ],
@@ -420,6 +422,7 @@ export const sr: HelpContent = {
           items: [
             '**Poruka commit-a**: dugme ✦ u rezimeu, na osnovu indeksiranog diffa i stila poslednjih commit-ova ([Izmene i commit-ovi](#changes)).',
             '**Pregled pre commit-a**: dugme lupe u zoni commit-a; napomene (greške, tajne, ostaci otklanjanja grešaka…) prikazuju se u prozoru, bez ikakvih izmena.',
+            '**Pregled pull requesta**: „Pregledaj PR uz AI” u prikazu za pregled; primedbe na njihovoj liniji, za preuzimanje u svoj pregled ([Pull requestovi i issues](#pullRequests)).',
             '**Objasni commit**: dugme ✦ u detaljima commit-a, ili desni klik u grafu; objašnjenje ostaje tokom sesije.',
             '**Objasni granu**: desni klik na granu; AI opisuje njenu svrhu, izmene i stanje u odnosu na glavnu granu, na osnovu commit-ova i diffa od zajedničkog pretka.',
             '**Konflikti**: „Predloži uz AI“ u [pomoćniku za konflikte](#conflicts) dodaje izbor **AI** svakom konfliktu, sa objašnjenjem.',

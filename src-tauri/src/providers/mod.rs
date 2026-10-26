@@ -8,14 +8,17 @@ mod bitbucket_issues;
 mod github;
 mod github_agents;
 mod github_issues;
+mod github_review;
 mod gitlab;
 mod gitlab_issues;
 mod issues;
+mod review;
 
 pub use github_agents::{
     agent_task, agent_tasks, start_agent_task, AgentTask, AgentTaskDetail, NewAgentTask,
 };
 pub use issues::*;
+pub use review::*;
 
 use gitsune_core::types::{HostedRepo, ProviderKind, UnixTime};
 use gitsune_core::{err, Error};

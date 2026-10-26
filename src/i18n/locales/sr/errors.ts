@@ -76,6 +76,9 @@ export const errors: Messages['errors'] = {
   missingToken: 'Nalog „{subject}” nema token: dodajte ga.',
   accountLabelRequired: 'Dajte nalogu naziv.',
   accountHostRequired: 'Unesite adresu (host) Git servera.',
+  emptyComment: 'Komentar je prazan.',
+  ownPullRequest:
+    'Ne možete odobriti niti tražiti izmene na sopstvenom pull requestu: komentarišite ga.',
   azureOrganizationRequired: 'Unesite Azure DevOps organizaciju.',
   azureOrganizationNotFound:
     'Azure DevOps organizacija „{subject}” ne postoji: proverite njeno ime (ono iz adrese dev.azure.com/…).',

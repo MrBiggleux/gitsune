@@ -812,6 +812,121 @@ export interface PullRequestList {
   error: AppError | null;
 }
 
+/* ── Revue de pull requests ──────────────────────────────────────────────── */
+
+/** Côté du diff : ancienne version (ligne supprimée) ou nouvelle. */
+export type DiffSide = 'left' | 'right';
+
+/** Fichier modifié par une PR ; `patch` absent : binaire ou trop gros pour l'hébergeur. */
+export interface PrFile {
+  path: string;
+  previousPath: string | null;
+  status: string;
+  additions: number;
+  deletions: number;
+  patch: string | null;
+}
+
+export interface PrComment {
+  id: string;
+  author: string;
+  authorAvatar: string | null;
+  body: string;
+  createdAt: UnixTime;
+  url: string | null;
+}
+
+/** Fil de discussion d'une ligne (ou d'une plage) ; `line` nulle : fil obsolète. */
+export interface PrThread {
+  id: string;
+  path: string;
+  line: number | null;
+  startLine: number | null;
+  originalLine: number | null;
+  side: DiffSide;
+  outdated: boolean;
+  resolved: boolean;
+  canResolve: boolean;
+  canReply: boolean;
+  comments: PrComment[];
+}
+
+/** Événement de la conversation : commentaire général, ou revue avec sa décision. */
+export interface PrEvent {
+  id: string;
+  kind: 'comment' | 'review';
+  author: string;
+  authorAvatar: string | null;
+  body: string;
+  state: ReviewState | null;
+  createdAt: UnixTime;
+  url: string | null;
+}
+
+/** Actions de revue offertes par l'hébergeur (les autres sont masquées). */
+export interface ReviewFeatures {
+  lineComments: boolean;
+  approve: boolean;
+  requestChanges: boolean;
+  resolveThreads: boolean;
+}
+
+export interface PrDetail {
+  id: string;
+  number: number;
+  title: string;
+  body: string;
+  url: string;
+  author: string;
+  authorAvatar: string | null;
+  state: 'open' | 'merged' | 'closed';
+  draft: boolean;
+  sourceBranch: string;
+  targetBranch: string;
+  /** Commit relu : les commentaires de ligne s'y rattachent. */
+  headSha: string;
+  viewer: string;
+  viewerIsAuthor: boolean;
+  review: ReviewState;
+  reviewers: Reviewer[];
+  files: PrFile[];
+  /** Fichiers ou fils incomplets (très grosse PR). */
+  truncated: boolean;
+  events: PrEvent[];
+  threads: PrThread[];
+  features: ReviewFeatures;
+}
+
+/** Commentaire de ligne d'une revue en attente (`startLine` : début d'une plage). */
+export interface NewReviewComment {
+  path: string;
+  line: number;
+  startLine?: number | null;
+  side: DiffSide;
+  body: string;
+}
+
+export type ReviewEvent = 'comment' | 'approve' | 'request-changes';
+
+/** Revue envoyée d'un bloc : décision, synthèse et commentaires en attente. */
+export interface ReviewSubmission {
+  event: ReviewEvent;
+  body: string;
+  commitId: string;
+  comments: NewReviewComment[];
+}
+
+/** Revue d'une PR par l'IA : titre, description et patchs des fichiers. */
+export interface AiPrReviewRequest {
+  provider: AiService;
+  model: string;
+  endpoint?: string;
+  language: string;
+  title: string;
+  description: string;
+  files: { path: string; patch: string | null; additions: number; deletions: number }[];
+}
+
 /* ── Issues et projets (GitHub, GitLab, Azure Boards, Bitbucket) ──────────── */
 
 export interface IssueUser {

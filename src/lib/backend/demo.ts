@@ -71,6 +71,16 @@ import {
   updateDemoIssue,
 } from './demoIssues';
 import {
+  commentDemo,
+  demoAiPrReview,
+  demoPrDetail,
+  demoReviewOf,
+  demoThread,
+  replyDemo,
+  resolveDemo,
+  submitDemoReview,
+} from './demoReview';
+import {
   demoAiFiles,
   demoDeleteRepoFile,
   demoReadRepoFile,
@@ -1245,6 +1255,20 @@ function issueSession(path: string, accountId?: string) {
   if (!account) return fail('accountNotFound', hosted.host);
   if (!account.hasToken) return fail('missingToken', account.label);
   return { hosted, account, store: demoIssueStore(hosted) };
+}
+
+/** PR de démonstration d'un dépôt (GitHub seulement, comme le moteur) et compte qui relit. */
+function demoPr(path: string, number: number, accountId?: string) {
+  const repo = repoAt(path);
+  const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
+  const hosted = (remote && parseHosted(remote.url)) ?? fail('noRemote');
+  if (hosted.provider !== 'github') fail('unsupportedProvider', hosted.provider);
+  const account = accountFor(hosted.host, accountId) ?? fail('accountNotFound', hosted.host);
+  const open = pullRequestsFor(hosted);
+  const pr =
+    [...open, ...closedFrom(open)].find((p) => p.number === number) ??
+    fail('providerNotFound', hosted.host);
+  return { detail: demoPrDetail(repo.path, pr, account.username), viewer: account.username };
 }
 
 /** Démo : le compte « Travail » n'a pas la portée des projets (montre l'erreur dédiée). */
@@ -2672,6 +2696,11 @@ export const demoBackend: Backend = {
       .join('\n');
     return { ...(await demoStream(opId, text, 25)), truncated: [] };
   },
+  async aiReviewPr(request, opId) {
+    requireAi(request);
+    if (!request.files.length) fail('nothingToCommit');
+    return { ...(await demoStream(opId, demoAiPrReview(request.files), 12)), truncated: [] };
+  },
   async aiResolveConflicts(request, opId) {
     requireAi(request);
     // Démo : les deux côtés gardés (le nôtre d'abord), sans doublon de lignes.
@@ -3052,8 +3081,38 @@ export const demoBackend: Backend = {
         ? pullRequestsFor(hosted)
         : [];
     const closed = closedFrom(open);
-    const items = filter === 'open' ? open : filter === 'closed' ? closed : [...open, ...closed];
+    // Revues envoyées pendant la session : décision et relecteurs à jour.
+    const items = (
+      filter === 'open' ? open : filter === 'closed' ? closed : [...open, ...closed]
+    ).map((pr) => ({ ...pr, ...demoReviewOf(repo.path, pr.number) }));
     return copy({ supported: true, hosted, accountId: account.id, items, error: null });
+  },
+  async prDetail(path, number, accountId) {
+    await sleep(350 + Math.floor(runtimeRng() * 300));
+    return copy(demoPr(path, number, accountId).detail);
+  },
+  async prSubmitReview(path, number, review, accountId) {
+    await write();
+    const { detail, viewer } = demoPr(path, number, accountId);
+    const refused = submitDemoReview(detail, review, viewer);
+    if (refused) fail(refused);
+  },
+  async prReply(path, threadId, body, accountId) {
+    await write();
+    if (!body.trim()) fail('emptyComment');
+    const found = demoThread(threadId) ?? fail('providerNotFound', 'github.com');
+    const { viewer } = demoPr(path, found.detail.number, accountId);
+    return copy(replyDemo(threadId, body, viewer)!);
+  },
+  async prResolveThread(_path, threadId, resolved) {
+    await write();
+    return resolveDemo(threadId, resolved) ?? fail('providerNotFound', 'github.com');
+  },
+  async prComment(path, number, body, accountId) {
+    await write();
+    if (!body.trim()) fail('emptyComment');
+    const { detail, viewer } = demoPr(path, number, accountId);
+    return copy(commentDemo(detail, body, viewer));
   },
   async agentTasks(path, accountId) {
     await sleep(250 + Math.floor(runtimeRng() * 300));

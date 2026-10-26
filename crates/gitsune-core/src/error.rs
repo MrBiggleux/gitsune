@@ -93,6 +93,10 @@ pub enum ErrorCode {
     AzureOrganizationRequired,
     /// Organisation Azure DevOps inexistante (ou mal orthographiée).
     AzureOrganizationNotFound,
+    /// Commentaire de revue (ou réponse) vide.
+    EmptyComment,
+    /// Approbation ou demande de changements sur sa propre pull request.
+    OwnPullRequest,
     TokenRejected,
     Forbidden,
     ProviderNotFound,
@@ -342,6 +346,10 @@ impl fmt::Display for Error {
             ErrorCode::AccountLabelRequired => "nom du compte requis".into(),
             ErrorCode::AccountHostRequired => "hôte du serveur requis".into(),
             ErrorCode::AzureOrganizationRequired => "organisation Azure DevOps requise".into(),
+            ErrorCode::EmptyComment => "commentaire vide".into(),
+            ErrorCode::OwnPullRequest => {
+                "impossible d'approuver ou de refuser sa propre pull request".into()
+            }
             ErrorCode::AzureOrganizationNotFound => {
                 format!("organisation Azure DevOps « {s} » introuvable")
             }

@@ -14,6 +14,7 @@ import {
   GitPullRequestDraft,
   Layers,
   MessageSquare,
+  MessageSquareCode,
   RefreshCw,
   UserRoundPlus,
   X,
@@ -90,6 +91,8 @@ export function PullRequests({ path }: { path: string }) {
     repo?.info?.remotes[0]?.hosted ??
     null;
   const candidates = accountsFor(accounts, hosted);
+  // Relecture dans Gitsune : GitHub pour l'instant (GitLab et Azure DevOps à venir).
+  const reviewable = hosted?.provider === 'github' && !!prs?.supported && !prs.error;
   const accountId = repoAccount(path);
 
   useEffect(() => {
@@ -256,7 +259,7 @@ export function PullRequests({ path }: { path: string }) {
           >
             {visible.map((group) =>
               group.kind === 'single' ? (
-                <PrCard key={group.pr.id} pr={group.pr} path={path} />
+                <PrCard key={group.pr.id} pr={group.pr} path={path} reviewable={reviewable} />
               ) : (
                 <PrStack
                   key={`stack-${group.id}`}
@@ -264,6 +267,7 @@ export function PullRequests({ path }: { path: string }) {
                   entries={group.entries}
                   path={path}
                   query={query}
+                  reviewable={reviewable}
                 />
               ),
             )}
@@ -283,11 +287,13 @@ function PrStack({
   entries,
   path,
   query,
+  reviewable,
 }: {
   target: string;
   entries: StackEntry[];
   path: string;
   query: string;
+  reviewable: boolean;
 }) {
   const t = useT();
   const summary = stackSummary(entries);
@@ -341,6 +347,7 @@ function PrStack({
             <PrCard
               pr={entry.pr}
               path={path}
+              reviewable={reviewable}
               parent={entry.parent}
               dimmed={!matchesFilter(entry.pr, query)}
             />
@@ -354,11 +361,14 @@ function PrStack({
 function PrCard({
   pr,
   path,
+  reviewable,
   parent,
   dimmed,
 }: {
   pr: PullRequest;
   path: string;
+  /** Relecture dans Gitsune possible (GitHub). */
+  reviewable: boolean;
   /** PR sur laquelle celle-ci est empilée (`null` : base de sa pile ; absent : PR isolée). */
   parent?: PullRequest | null;
   /** Ne correspond pas au filtre (mais sa pile, si) : atténuée. */
@@ -394,6 +404,8 @@ function PrCard({
   const check = CHECK[pr.checks];
   const passed = pr.checkRuns.filter((c) => c.state === 'success').length;
   const stacked = parent !== undefined;
+  const openReview = () =>
+    useRepos.getState().setView(path, { kind: 'pr-review', number: pr.number });
 
   return (
     <motion.div
@@ -409,6 +421,11 @@ function PrCard({
         const branch = local ?? remote;
         openMenu(e, [
           `#${pr.number} · ${pr.title}`,
+          reviewable && {
+            label: t('review.open'),
+            icon: <MessageSquareCode size={15} />,
+            onClick: openReview,
+          },
           {
             label: t('repo.prs.openInBrowser'),
             icon: <ExternalLink size={15} />,
@@ -448,9 +465,20 @@ function PrCard({
         </span>
         <div className="pr-text">
           <div className="pr-title">
-            <span>
-              <LinkedText text={pr.title} rules={rules} />
-            </span>
+            {reviewable ? (
+              <button
+                type="button"
+                className="pr-title-link"
+                title={t('review.openTitle')}
+                onClick={openReview}
+              >
+                {pr.title}
+              </button>
+            ) : (
+              <span>
+                <LinkedText text={pr.title} rules={rules} />
+              </span>
+            )}
             <span className="faint">#{pr.number}</span>
             {pr.draft && pr.state === 'open' && (
               <span className="badge">{t('repo.prs.draft')}</span>
@@ -515,6 +543,16 @@ function PrCard({
                 </span>
               ))}
             </span>
+          )}
+          {reviewable && (
+            <button
+              type="button"
+              className="btn small pr-review-btn"
+              title={t('review.openTitle')}
+              onClick={openReview}
+            >
+              <MessageSquareCode size={13} /> {t('review.open')}
+            </button>
           )}
           {(local || remote) && (
             <button

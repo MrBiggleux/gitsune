@@ -246,13 +246,15 @@ export const fr: HelpContent = {
       title: 'Pull requests et issues',
       summary: 'Suivre les PR, leurs relectures et vérifications, gérer issues et tableaux.',
       keywords:
-        'pull request pr relecture review vérifications ci checks pile issues tableaux projects boards azure boards gitlab bitbucket étiquettes',
+        'pull request pr relecture review relire revue commenter approuver demander des changements fil discussion résoudre ia vérifications ci checks pile issues tableaux projects boards azure boards gitlab bitbucket étiquettes',
       blocks: [
         {
           type: 'list',
           items: [
             '**Pull requests** (GitHub, Azure DevOps, GitLab) : bouton de la barre d’outils ou barre latérale. État de relecture, vérifications (CI) détaillées, checkout de la branche, PR fermées.',
             '**Piles** : les PR qui s’appuient les unes sur les autres sont regroupées.',
+            '**Relire une PR** (GitHub) : bouton **Relire** d’une carte, ou son titre. Onglet **Conversation** : description, commentaires, revues et fils de discussion (répondre, résoudre, « Voir dans le diff »). Onglet **Fichiers** : diff de tous les fichiers ; le **+** au survol d’une ligne la commente (Maj+clic sur un autre **+** pour une plage). Les commentaires de ligne restent **en attente** jusqu’à **Terminer la revue** : synthèse, puis **Commenter**, **Approuver** ou **Demander des changements** (synthèse obligatoire) ; tout part d’un bloc. Sur sa propre PR, seul le commentaire est possible. « Fils ouverts » ne montre que les fils non résolus.',
+            '**Relire la PR avec l’IA** (fonctions IA activées) : l’IA lit le diff, le titre et la description, et propose des remarques (bloquant, à vérifier, suggestion) à leur ligne, avec une synthèse. **Ajouter à ma revue** en fait un commentaire en attente, modifiable ; la synthèse peut remplir celle de la revue. Rien n’est publié sans vous ([Aides IA](#assist)).',
             '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket) : depuis la palette ({key:palette}, « Issues ») : filtres, détail et commentaires, création, fermeture, étiquettes, personnes assignées, branche pour une issue.',
             '**Tableaux** : GitHub Projects, tableaux GitLab et Azure Boards, avec glisser-déposer des cartes. Chez GitHub, **Nouveau projet** (bouton +) en crée un, lié au dépôt, avec les colonnes Todo, In Progress et Done (portée `project`).',
           ],
@@ -422,6 +424,7 @@ export const fr: HelpContent = {
           items: [
             '**Message de commit** : bouton ✦ du résumé, d’après le diff indexé et le style des derniers commits ([Modifications et commits](#changes)).',
             '**Revue avant commit** : bouton loupe de la zone de commit ; les remarques (bugs, secrets, restes de débogage…) s’affichent dans une fenêtre, sans rien modifier.',
+            '**Revue d’une pull request** : « Relire la PR avec l’IA » dans la vue de relecture ; remarques à leur ligne, à reprendre dans sa revue ([Pull requests et issues](#pullRequests)).',
             '**Expliquer un commit** : bouton ✦ des détails d’un commit, ou clic droit dans le graphe ; l’explication reste affichée pendant la session.',
             '**Expliquer une branche** : clic droit sur une branche ; l’IA décrit son but, ses changements et son état par rapport à la branche principale, d’après ses commits et son diff depuis l’ancêtre commun.',
             '**Conflits** : « Proposer avec l’IA » dans l’[assistant de conflits](#conflicts) ajoute un choix **IA** à chaque conflit, avec son explication.',

@@ -172,6 +172,18 @@
   Une portée de jeton absente (`read:project`, `api`, « Work Items (Read) », `issue:write`…)
   donne l'erreur `missingScope`, qui nomme la portée à ajouter ; un suivi d'issues désactivé
   donne `issuesDisabled`.
+- **Revue de pull requests** (`providers/review.rs` : types communs et aiguillage ;
+  `github_review.rs`) : détail d'une PR lu en parallèle — GraphQL pour la conversation, les
+  revues et les fils (`reviewThreads`), REST pour les fichiers et leurs patchs (pages de 100,
+  1 000 fichiers au plus). La revue part d'un bloc (`POST /pulls/{n}/reviews` : décision,
+  synthèse, commentaires de ligne avec `line`/`side`, `start_line` pour une plage, rattachés au
+  `headSha` lu) ; réponses et résolution par mutations GraphQL. Interface : `PrReview`
+  (chargée à la demande), store `prReview.ts` (commentaires en attente gardés jusqu'à l'envoi,
+  revue de l'IA), `lib/prReview.ts` (patchs en blocs numérotés pour la coloration commune,
+  réponse JSON de l'IA). Diff de tous les fichiers virtualisé, fils et remarques insérés à
+  leur ligne. Revue IA (`ai_review_pr`) : patch annoté `R12 +` / `L7 -` pour des remarques bien
+  placées, réponse JSON `{ summary, findings[] }`, fichiers de verrou résumés, rien de publié.
+  GitHub seulement pour l'instant (GitLab et Azure DevOps : issue #34).
 - **Assistants IA** (`ai.rs`) : un catalogue décrit où chaque outil cherche ses fichiers
   (instructions, skills, prompts, agents, réglages ; un emplacement en plus = une ligne de
   `CATALOGUE`, et son miroir `lib/aiAssistants.ts` pour le moteur de démo et la création de

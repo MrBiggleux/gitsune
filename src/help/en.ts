@@ -246,13 +246,15 @@ export const en: HelpContent = {
       title: 'Pull requests and issues',
       summary: 'Follow PRs, their reviews and checks, manage issues and boards.',
       keywords:
-        'pull request pr review checks ci stack issues boards projects azure boards gitlab bitbucket labels',
+        'pull request pr review comment approve request changes thread discussion resolve ai checks ci stack issues boards projects azure boards gitlab bitbucket labels',
       blocks: [
         {
           type: 'list',
           items: [
             '**Pull requests** (GitHub, Azure DevOps, GitLab): toolbar button or sidebar. Review state, detailed checks (CI), branch checkout, closed PRs.',
             '**Stacks**: PRs built on top of each other are grouped.',
+            '**Review a PR** (GitHub): a card’s **Review** button, or its title. **Conversation** tab: description, comments, reviews and discussion threads (reply, resolve, “Show in the diff”). **Files** tab: diff of every file; the **+** shown when hovering a line comments on it (Shift+click another **+** for a range). Line comments stay **pending** until **Finish review**: a summary, then **Comment**, **Approve** or **Request changes** (summary required); everything is sent at once. On your own PR, only commenting is possible. “Open threads” shows only unresolved threads.',
+            '**Review the PR with AI** (AI features on): the AI reads the diff, the title and the description, and suggests remarks (blocking, to check, suggestion) on their line, with a summary. **Add to my review** turns one into a pending, editable comment; the summary can fill the review’s. Nothing is posted without you ([AI helpers](#assist)).',
             '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket): from the palette ({key:palette}, “Issues”): filters, details and comments, creation, closing, labels, assignees, branch for an issue.',
             '**Boards**: GitHub Projects, GitLab boards and Azure Boards, with drag and drop of cards. On GitHub, **New project** (+ button) creates one, linked to the repository, with Todo, In Progress and Done columns (`project` scope).',
           ],
@@ -419,6 +421,7 @@ export const en: HelpContent = {
           items: [
             '**Commit message**: the ✦ button of the summary, from the staged diff and the style of recent commits ([Changes and commits](#changes)).',
             '**Review before committing**: the magnifier button of the commit area; remarks (bugs, secrets, debug leftovers…) show in a window, without changing anything.',
+            '**Pull request review**: “Review the PR with AI” in the review view; remarks on their line, to take into your review ([Pull requests and issues](#pullRequests)).',
             '**Explain a commit**: the ✦ button of a commit’s details, or right-click in the graph; the explanation stays for the session.',
             '**Explain a branch**: right-click a branch; AI describes its purpose, its changes and its state compared to the main branch, from its commits and its diff since the common ancestor.',
             '**Conflicts**: “Suggest with AI” in the [conflict assistant](#conflicts) adds an **AI** choice to each conflict, with its explanation.',

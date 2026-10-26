@@ -107,6 +107,11 @@ import type {
   RepoSourcesSummary,
   RepoUpdateReport,
   SourceConflictFile,
+  AiPrReviewRequest,
+  PrComment,
+  PrDetail,
+  PrEvent,
+  ReviewSubmission,
 } from '../types';
 
 /**
@@ -421,6 +426,27 @@ export interface Backend {
   remoteRepos(accountId: string): Promise<RemoteRepo[]>;
   /** `filter` : ouvertes par défaut. */
   pullRequests(path: string, accountId?: string, filter?: PrFilter): Promise<PullRequestList>;
+  /* Revue d'une PR (GitHub) */
+  /** Détail pour relire : fichiers et patchs, conversation, fils de discussion. */
+  prDetail(path: string, number: number, accountId?: string): Promise<PrDetail>;
+  /** Envoie une revue (décision, synthèse, commentaires de ligne) d'un seul bloc. */
+  prSubmitReview(
+    path: string,
+    number: number,
+    review: ReviewSubmission,
+    accountId?: string,
+  ): Promise<void>;
+  /** Répond à un fil de discussion ; renvoie la réponse publiée. */
+  prReply(path: string, threadId: string, body: string, accountId?: string): Promise<PrComment>;
+  /** Résout ou rouvre un fil ; renvoie son nouvel état. */
+  prResolveThread(
+    path: string,
+    threadId: string,
+    resolved: boolean,
+    accountId?: string,
+  ): Promise<boolean>;
+  /** Commentaire général dans la conversation. */
+  prComment(path: string, number: number, body: string, accountId?: string): Promise<PrEvent>;
 
   /* Issues et projets (GitHub Issues, Projects v2 ; `supported: false` ailleurs) */
   /** Issues du remote principal (50 plus récemment modifiées). */
@@ -520,6 +546,8 @@ export interface Backend {
   aiExplainBranch(request: AiRepoRequest, opId: string): Promise<AiAnswer>;
   /** Revue du diff indexé avant le commit, en Markdown. */
   aiReview(request: AiRepoRequest, opId: string): Promise<AiAnswer>;
+  /** Revue d'une PR : JSON `{ summary, findings[] }` en flux ; rien n'est publié. */
+  aiReviewPr(request: AiPrReviewRequest, opId: string): Promise<AiAnswer>;
   /** Propositions de résolution des conflits d'un fichier (voir `parseAiResolutions`). */
   aiResolveConflicts(request: AiConflictsRequest, opId: string): Promise<AiConflicts>;
   /** Fichier d'assistant (skill, instructions…) écrit par l'IA, rien n'est enregistré. */

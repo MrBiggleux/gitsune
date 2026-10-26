@@ -864,6 +864,143 @@ pub fn review_prompt(request: &RepoRequest, patch: &gitsune_core::assist::PatchT
     }
 }
 
+/* ── Revue d'une pull request ────────────────────────────────────────────── */
+
+/// Fichier de la PR envoyé à l'IA : son patch unifié tel que l'hébergeur le donne.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrReviewFile {
+    pub path: String,
+    #[serde(default)]
+    pub patch: Option<String>,
+    #[serde(default)]
+    pub additions: u64,
+    #[serde(default)]
+    pub deletions: u64,
+}
+
+/// Revue d'une PR par l'IA : titre, description et fichiers modifiés.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrReviewRequest {
+    #[serde(default)]
+    pub provider: Provider,
+    pub model: String,
+    #[serde(default)]
+    pub endpoint: Option<String>,
+    pub language: String,
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    pub files: Vec<PrReviewFile>,
+}
+
+/// Patch annoté de ses numéros de ligne, pour que les remarques visent la bonne ligne :
+/// `R12 +` ligne ajoutée (nouvelle ligne 12), `L7 -` ligne supprimée (ancienne ligne 7),
+/// `R13  ` contexte (repéré dans la nouvelle version). Les en-têtes `@@` sont gardés.
+pub fn annotate_patch(patch: &str) -> String {
+    let mut out = String::with_capacity(patch.len() + patch.len() / 4);
+    let (mut old, mut new) = (0u64, 0u64);
+    for line in patch.lines() {
+        if let Some(rest) = line.strip_prefix("@@") {
+            // @@ -a,b +c,d @@
+            let mut parts = rest.split_whitespace();
+            let start = |p: Option<&str>, sign: char| {
+                p.and_then(|p| p.strip_prefix(sign))
+                    .and_then(|p| p.split(',').next())
+                    .and_then(|n| n.parse::<u64>().ok())
+                    .unwrap_or(1)
+            };
+            old = start(parts.next(), '-');
+            new = start(parts.next(), '+');
+            out.push_str(line);
+        } else if let Some(text) = line.strip_prefix('+') {
+            out.push_str(&format!("R{new} +{text}"));
+            new += 1;
+        } else if let Some(text) = line.strip_prefix('-') {
+            out.push_str(&format!("L{old} -{text}"));
+            old += 1;
+        } else if line.starts_with('\\') {
+            out.push_str(line);
+        } else {
+            let text = line.strip_prefix(' ').unwrap_or(line);
+            out.push_str(&format!("R{new}  {text}"));
+            old += 1;
+            new += 1;
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// Consigne et message de la revue d'une PR, et les fichiers résumés faute de place.
+pub fn pr_review_prompt(request: &PrReviewRequest) -> (Prompt, Vec<String>) {
+    let budget = request.provider.patch_budget();
+    let mut diff = String::new();
+    let mut truncated = Vec::new();
+    for file in &request.files {
+        let stats = format!(
+            "--- {} : +{} -{}\n",
+            file.path, file.additions, file.deletions
+        );
+        match &file.patch {
+            Some(patch) if !gitsune_core::assist::summarized(&file.path) => {
+                let annotated = annotate_patch(patch);
+                if diff.len() + annotated.len() > budget {
+                    truncated.push(file.path.clone());
+                    diff.push_str(&stats);
+                } else {
+                    diff.push_str(&format!("=== {}\n{annotated}", file.path));
+                }
+            }
+            _ => diff.push_str(&stats),
+        }
+    }
+    let system = format!(
+        "You review a pull request like a careful senior colleague, before it is merged.\n\
+         Rules:\n\
+         - Report only real problems, most serious first: bugs and logic errors, security \
+         issues (secrets, injections, unchecked input), missing error handling, race \
+         conditions, leftovers (debug output, commented-out code), inconsistencies with the \
+         surrounding code, missing tests for risky changes.\n\
+         - No praise, no style nitpicks a formatter would fix, no restating of the changes.\n\
+         - Each diff line starts with its number: `R12 +` added line 12 of the new file, \
+         `L7 -` removed line 7 of the old file, `R13  ` unchanged line 13. Point each finding \
+         at one of these lines (side \"right\" for R, \"left\" for L).\n\
+         - Lines `--- path : +N -M` only give a file's line counts: do not guess their content.\n\
+         - Answer with JSON only, no Markdown fence, exactly this shape:\n\
+         {{\"summary\": \"…\", \"findings\": [{{\"path\": \"src/a.ts\", \"line\": 12, \
+         \"side\": \"right\", \"severity\": \"blocking\", \"body\": \"…\"}}]}}\n\
+         - severity is one of \"blocking\", \"warning\", \"suggestion\".\n\
+         - body: the problem and the fix in one to three sentences, in {language}, Markdown \
+         allowed, addressed to the author.\n\
+         - summary: two or three sentences in {language} for the review's overall comment \
+         (what the PR does well enough to merge or not, and the main risks).\n\
+         - If nothing deserves attention, return an empty findings array.",
+        language = request.language,
+    );
+    let mut user = format!("Pull request title: {}\n", request.title);
+    if !request.description.trim().is_empty() {
+        user.push_str(&format!(
+            "Description:\n<description>\n{}\n</description>\n",
+            request.description.trim()
+        ));
+    }
+    user.push_str(&format!(
+        "Changed files ({}):\n<diff>\n{diff}</diff>",
+        request.files.len()
+    ));
+    (
+        Prompt {
+            system,
+            user,
+            max_tokens: 8000,
+            effort: "medium",
+        },
+        truncated,
+    )
+}
+
 /* ── Conflits ────────────────────────────────────────────────────────────── */
 
 /// Taille maximale des conflits envoyés (caractères) : au-delà, les suivants sont omis.
@@ -1111,6 +1248,73 @@ pub fn hook_script_prompt(request: &HookScriptRequest) -> Prompt {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn revue_de_pr_annotee() {
+        let patch = "@@ -10,4 +10,5 @@ fn main() {\n contexte\n-ancien\n+nouveau\n+ajout\n fin\n\\ No newline at end of file";
+        let annotated = annotate_patch(patch);
+        let lines: Vec<&str> = annotated.lines().collect();
+        assert_eq!(lines[0], "@@ -10,4 +10,5 @@ fn main() {");
+        assert_eq!(lines[1], "R10  contexte");
+        assert_eq!(lines[2], "L11 -ancien");
+        assert_eq!(lines[3], "R11 +nouveau");
+        assert_eq!(lines[4], "R12 +ajout");
+        assert_eq!(lines[5], "R13  fin");
+        assert_eq!(lines[6], "\\ No newline at end of file");
+
+        let request = PrReviewRequest {
+            provider: Provider::Anthropic,
+            model: "m".into(),
+            endpoint: None,
+            language: "French".into(),
+            title: "Pagination".into(),
+            description: "Ajoute la pagination.".into(),
+            files: vec![
+                PrReviewFile {
+                    path: "src/a.ts".into(),
+                    patch: Some(patch.into()),
+                    additions: 2,
+                    deletions: 1,
+                },
+                PrReviewFile {
+                    path: "package-lock.json".into(),
+                    patch: Some("@@ -1 +1 @@\n-a\n+b".into()),
+                    additions: 1,
+                    deletions: 1,
+                },
+                PrReviewFile {
+                    path: "image.png".into(),
+                    patch: None,
+                    additions: 0,
+                    deletions: 0,
+                },
+            ],
+        };
+        let (prompt, truncated) = pr_review_prompt(&request);
+        assert!(truncated.is_empty());
+        assert!(prompt.user.contains("=== src/a.ts\n@@ -10,4"));
+        assert!(prompt.user.contains("R11 +nouveau"));
+        // Verrou et binaire : statistiques seulement.
+        assert!(prompt.user.contains("--- package-lock.json : +1 -1"));
+        assert!(!prompt.user.contains("-a\n+b"));
+        assert!(prompt.user.contains("--- image.png : +0 -0"));
+        assert!(prompt.user.contains("<description>\nAjoute la pagination."));
+        assert!(prompt.system.contains("in French"));
+
+        // Au-delà du budget : fichier résumé et signalé.
+        let big = PrReviewRequest {
+            files: vec![PrReviewFile {
+                path: "gros.ts".into(),
+                patch: Some(format!("@@ -1 +1,9000 @@\n{}", "+x\n".repeat(90_000))),
+                additions: 90_000,
+                deletions: 0,
+            }],
+            ..request
+        };
+        let (prompt, truncated) = pr_review_prompt(&big);
+        assert_eq!(truncated, ["gros.ts"]);
+        assert!(prompt.user.contains("--- gros.ts : +90000 -0"));
+    }
 
     fn text(event: Event) -> Option<String> {
         match event {

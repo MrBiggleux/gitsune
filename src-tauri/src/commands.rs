@@ -1293,6 +1293,106 @@ pub async fn pull_requests(
     Ok(out)
 }
 
+/* ── Revue de pull requests ──────────────────────────────────────────────── */
+
+/// Hébergeur, compte et jeton pour relire une PR (remote `origin`, sinon le premier
+/// hébergé) ; erreur si l'hébergeur ne le permet pas encore ou si aucun compte ne convient.
+async fn review_session(
+    state: &AppState,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<(HostedRepo, Account, String)> {
+    let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
+    let remote = remotes
+        .iter()
+        .find(|r| r.name == "origin" && r.hosted.is_some())
+        .or_else(|| remotes.iter().find(|r| r.hosted.is_some()))
+        .ok_or_else(|| err!(NoRemote))?;
+    let hosted = remote.hosted.clone().ok_or_else(|| err!(NoRemote))?;
+    if !providers::supports_review(hosted.provider) {
+        return Err(providers::unsupported(hosted.provider));
+    }
+    let account = credentials(state, account_id)
+        .account(&remote.url)
+        .ok_or_else(|| err!(AccountNotFound, hosted.host.clone()))?;
+    let (account, token) = account_and_token(state, &account.id).await?;
+    Ok((hosted, account, token))
+}
+
+/// Détail d'une PR pour la relire : fichiers et patchs, conversation, fils de discussion.
+#[tauri::command]
+pub async fn pr_detail(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    number: u64,
+) -> CmdResult<providers::PrDetail> {
+    let (hosted, account, token) = review_session(&state, path, account_id).await?;
+    providers::pr_detail(&state.http, &account, &token, &hosted, number).await
+}
+
+/// Envoie une revue : décision (commenter, approuver, demander des changements), synthèse
+/// et commentaires de ligne en attente, d'un seul bloc.
+#[tauri::command]
+pub async fn pr_submit_review(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    number: u64,
+    review: providers::ReviewSubmission,
+) -> CmdResult<()> {
+    if review.event == providers::ReviewEvent::RequestChanges && review.body.trim().is_empty() {
+        return Err(err!(EmptyComment));
+    }
+    let (hosted, account, token) = review_session(&state, path, account_id).await?;
+    providers::submit_review(&state.http, &account, &token, &hosted, number, &review).await
+}
+
+/// Répond à un fil de discussion ; renvoie la réponse publiée.
+#[tauri::command]
+pub async fn pr_reply(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    thread_id: String,
+    body: String,
+) -> CmdResult<providers::PrComment> {
+    if body.trim().is_empty() {
+        return Err(err!(EmptyComment));
+    }
+    let (hosted, account, token) = review_session(&state, path, account_id).await?;
+    providers::reply_thread(&state.http, &account, &token, &hosted, &thread_id, &body).await
+}
+
+/// Résout (ou rouvre) un fil de discussion ; renvoie son nouvel état.
+#[tauri::command]
+pub async fn pr_resolve_thread(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    thread_id: String,
+    resolved: bool,
+) -> CmdResult<bool> {
+    let (hosted, account, token) = review_session(&state, path, account_id).await?;
+    providers::resolve_thread(&state.http, &account, &token, &hosted, &thread_id, resolved).await
+}
+
+/// Commentaire général dans la conversation d'une PR.
+#[tauri::command]
+pub async fn pr_comment(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    number: u64,
+    body: String,
+) -> CmdResult<providers::PrEvent> {
+    if body.trim().is_empty() {
+        return Err(err!(EmptyComment));
+    }
+    let (hosted, account, token) = review_session(&state, path, account_id).await?;
+    providers::comment_pr(&state.http, &account, &token, &hosted, number, &body).await
+}
+
 /* ── Agents cloud (Copilot, Claude Code) ─────────────────────────────────── */
 
 /// Tâches de l'agent cloud de Copilot ; `supported` faux sans remote GitHub ni compte.
@@ -2593,6 +2693,32 @@ pub async fn ai_review(
         text,
         truncated: patch.truncated,
     })
+}
+
+/// Relit une pull request : remarques localisées et synthèse, en JSON (voir
+/// `pr_review_prompt`) ; le texte arrive en flux (`gitsune://ai`). Rien n'est publié.
+#[tauri::command]
+pub async fn ai_review_pr(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::PrReviewRequest,
+    op_id: String,
+) -> CmdResult<AiAnswer> {
+    if request.files.is_empty() {
+        return Err(err!(NothingToCommit));
+    }
+    let (prompt, truncated) = crate::ai::pr_review_prompt(&request);
+    let text = ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        request.endpoint.as_deref(),
+        &prompt,
+        op_id,
+    )
+    .await?;
+    Ok(AiAnswer { text, truncated })
 }
 
 /// Propositions de résolution des conflits d'un fichier, et nombre de conflits omis faute

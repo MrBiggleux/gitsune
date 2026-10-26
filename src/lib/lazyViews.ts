@@ -8,6 +8,7 @@ import { loadHighlighter } from './highlight/lazy';
 export const loaders = {
   conflicts: () => import('../components/repo/ConflictView'),
   pullRequests: () => import('../components/repo/PullRequests'),
+  prReview: () => import('../components/repo/review/PrReview'),
   issues: () => import('../components/repo/Issues'),
   stats: () => import('../components/repo/RepoStatsView'),
   agents: () => import('../components/repo/AgentsView'),
