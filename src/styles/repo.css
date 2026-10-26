@@ -202,6 +202,9 @@
   position: absolute;
   top: -6px;
   right: -12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-width: 16px;
   height: 15px;
   padding: 0 4px;
@@ -210,8 +213,6 @@
   color: var(--on-accent);
   font-size: 9.5px;
   font-weight: 700;
-  line-height: 15px;
-  text-align: center;
 }
 .tool-count.neutral {
   background: var(--bg-elev-2);
@@ -450,11 +451,28 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Commits à pousser / à tirer : mêmes couleurs que les badges des onglets. */
 .side-track {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 16px;
+  margin-left: 3px;
+  padding: 0 4.5px 0 3.5px;
+  border-radius: 8px;
   font-size: 10.5px;
-  color: var(--text-faint);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.side-track.behind {
+  background: color-mix(in srgb, var(--info) 18%, transparent);
+  color: var(--info);
+}
+.side-track.ahead {
+  background: color-mix(in srgb, var(--ok) 18%, transparent);
+  color: var(--ok);
 }
 .pr-dot {
   width: 8px;

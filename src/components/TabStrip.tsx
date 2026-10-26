@@ -612,7 +612,7 @@ function TabSync({ info }: { info: RepoInfo | undefined }) {
       content: (
         <>
           <ArrowDown size={10} strokeWidth={2.6} />
-          {behind}
+          <span className="badge-num">{behind}</span>
         </>
       ),
     },
@@ -623,7 +623,7 @@ function TabSync({ info }: { info: RepoInfo | undefined }) {
       content: (
         <>
           <ArrowUp size={10} strokeWidth={2.6} />
-          {ahead}
+          <span className="badge-num">{ahead}</span>
         </>
       ),
     },
@@ -631,14 +631,14 @@ function TabSync({ info }: { info: RepoInfo | undefined }) {
       key: 'conflicts',
       className: 'tab-badge conflicts',
       title: t('app.tabs.conflicts', { count: info.conflicts }),
-      content: info.conflicts,
+      content: <span className="badge-num">{info.conflicts}</span>,
     },
     info.conflicts === 0 &&
       info.changes > 0 && {
         key: 'changes',
         className: 'tab-badge',
         title: t('app.tabs.changes', { count: info.changes }),
-        content: info.changes,
+        content: <span className="badge-num">{info.changes}</span>,
       },
   ].filter((b) => !!b);
   return (

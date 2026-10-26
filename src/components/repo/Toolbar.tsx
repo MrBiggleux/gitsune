@@ -431,7 +431,7 @@ function ToolButton({
           {icon}
           {count > 0 && (
             <span className={`tool-count${neutralCount ? ' neutral' : ''}`}>
-              {count > 99 ? '99+' : count}
+              <span className="badge-num">{count > 99 ? '99+' : count}</span>
             </span>
           )}
         </span>

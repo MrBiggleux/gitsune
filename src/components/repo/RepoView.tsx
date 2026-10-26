@@ -305,7 +305,9 @@ export function RepoView({ path }: { path: string }) {
               <GitCommitVertical size={17} />
               {!!repo?.info?.changes && (
                 <span className="tool-count neutral">
-                  {repo.info.changes > 99 ? '99+' : repo.info.changes}
+                  <span className="badge-num">
+                    {repo.info.changes > 99 ? '99+' : repo.info.changes}
+                  </span>
                 </span>
               )}
             </button>

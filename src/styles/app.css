@@ -575,13 +575,22 @@ textarea {
 .tab-branch.busy {
   color: var(--warn);
 }
+/*
+ * Chiffre d'un badge centré sur son tracé (hauteur des chiffres) et non sur sa ligne de
+ * texte, plus haute en bas (jambages) : sans cela, il paraît plus haut que la flèche.
+ */
+.badge-num {
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}
 /* Commits à tirer / à pousser (badges d'onglet). */
 .tab-sync {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 1px;
   height: 17px;
-  padding: 0 5px 0 3px;
+  padding: 0 4.5px 0 3.5px;
   border-radius: 9px;
   font-size: 10.5px;
   font-weight: 650;
