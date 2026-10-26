@@ -476,6 +476,22 @@ fn remises() {
     assert_eq!(page.commits[0].id, list[0].id);
     assert_eq!(page.commits[0].parents.len(), 1);
 
+    // Détail de la remise : fichier modifié et fichier non suivi (troisième parent).
+    let detail = diff::commit_detail(r.p(), &list[0].id, true).unwrap();
+    let mut files: Vec<_> = detail.files.iter().map(|f| f.path.as_str()).collect();
+    files.sort();
+    assert_eq!(files, ["a.txt", "neuf.txt"]);
+    let neuf = diff::diff(
+        r.p(),
+        &DiffTarget::Commit {
+            id: list[0].id.clone(),
+            path: "neuf.txt".into(),
+        },
+        &DiffOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(neuf.status, ChangeStatus::Added);
+
     assert_eq!(
         stash::stash_apply(r.p(), 0, true).unwrap(),
         MergeOutcome::Merged

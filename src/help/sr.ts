@@ -130,7 +130,7 @@ export const sr: HelpContent = {
             '**Poruka koju piše AI**: dugme ✦ u rezimeu piše poruku na osnovu indeksiranog diffa i stila poslednjih commit-ova (uključujući konvenciju repozitorijuma); drugi klik je zaustavlja. Dugme lupe, pored Amend, **pregleda** indeksirane izmene pre commit-a. Vidi [AI pomoć](#assist).',
             '**Provera pravopisa**: podvučene reči, desni klik za predloge ili dodavanje u rečnik. Jezici u Podešavanja › Pravopis (ili po repozitorijumu).',
             '**Potpisivanje** commitova (OpenPGP, SSH, X.509): uključuje se u podešavanjima repozitorijuma, odeljak Potpisivanje.',
-            '**Stash**: sklonite izmene (dugme Stash na traci alata) i vratite ih kasnije (Pop, ili dvoklik na bočnoj traci).',
+            '**Stash**: sklonite izmene (dugme Stash na traci alata) i vratite ih kasnije (Pop, ili dvoklik na bočnoj traci). **Klik** na stash (bočna traka ili graf) prikazuje njegove izmene, uključujući nepraćene fajlove, i diff svakog fajla; Apply, Pop i Drop su iznad liste.',
           ],
         },
         {

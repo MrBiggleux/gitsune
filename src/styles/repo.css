@@ -1027,6 +1027,13 @@
   align-items: center;
   gap: 2px;
 }
+/* Actions d'un stash sélectionné. */
+.details-stash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 10px;
+}
 .details-title {
   margin: 8px 0 6px;
   font-size: 15px;

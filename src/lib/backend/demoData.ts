@@ -1063,6 +1063,8 @@ export function buildGitsune(): DemoRepo {
   stash('develop', 'WIP on develop: essai animation des onglets', [
     workFile('stash0', 'src/styles/app.css', 'modified', 18, 2, false),
     workFile('stash0', 'src/components/TabStrip.tsx', 'modified', 6, 6, false),
+    // Fichier non suivi, mis de côté avec `-u`.
+    workFile('stash0', 'src/styles/tabs-anim.css', 'added', 24, 0, false),
   ]);
 
   b.finish(300);

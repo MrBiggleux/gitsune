@@ -119,7 +119,7 @@ export const repo = {
     hideSection: 'Masquer « {name} »',
     shownSections: 'Sections affichées',
     doubleClickCheckout: 'Double-clic : checkout',
-    doubleClickApply: 'Double-clic : apply',
+    doubleClickApply: 'Clic : voir ses changements · double-clic : apply',
     toPush: { one: '{count} commit à pusher', other: '{count} commits à pusher' },
     toPull: { one: '{count} commit à puller', other: '{count} commits à puller' },
     stashApply: 'Apply',
@@ -199,6 +199,8 @@ export const repo = {
     copyMessage: 'Copier le message',
   },
   details: {
+    stash: 'Stash',
+    stashTitle: 'Changements mis de côté ({ref}), comparés au commit de départ',
     mailTo: 'Écrire à {email}',
     profile:
       'Ouvrir le profil de {login} sur {host} (adresse « noreply », qui ne reçoit pas de courriel)',

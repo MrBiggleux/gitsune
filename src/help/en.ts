@@ -129,7 +129,7 @@ export const en: HelpContent = {
             '**AI-written message**: the ✦ button of the summary writes the message from the staged diff and the style of recent commits (including the repository convention); click again to stop. The magnifier button, next to Amend, **reviews** the staged changes before committing. See [AI helpers](#assist).',
             '**Spell checker**: underlined words, right-click for suggestions or to add to the dictionary. Languages in Settings › Spelling (or per repository).',
             '**Signing** commits (OpenPGP, SSH, X.509): turn it on in the repository settings, Signing section.',
-            '**Stash**: put changes aside (Stash button of the toolbar) and get them back later (Pop, or double-click in the sidebar).',
+            '**Stash**: put changes aside (Stash button of the toolbar) and get them back later (Pop, or double-click in the sidebar). A **click** on a stash (sidebar or graph) shows its changes, untracked files included, and each file’s diff; Apply, Pop and Drop are above the list.',
           ],
         },
         {

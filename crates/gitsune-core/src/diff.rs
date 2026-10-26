@@ -103,7 +103,30 @@ fn commit_diff<'r>(
     let mut opts = git_options(view);
     let mut diff = repo.diff_tree_to_tree(parent_tree.as_ref(), Some(&tree), Some(&mut opts))?;
     find_renames(&mut diff)?;
+    // Stash enregistré avec les fichiers non suivis (`-u`) : ils sont dans le troisième
+    // parent, ajoutés à la liste (sinon le détail du stash les tairait).
+    if let Some(untracked) = stash_untracked(repo, commit) {
+        let extra =
+            repo.diff_tree_to_tree(None, Some(&untracked.tree()?), Some(&mut git_options(view)))?;
+        diff.merge(&extra)?;
+    }
     Ok(diff)
+}
+
+/// Commit des fichiers non suivis d'un stash (`stash@{n}^3`), si `commit` en est un.
+fn stash_untracked<'r>(
+    repo: &'r Repository,
+    commit: &git2::Commit<'r>,
+) -> Option<git2::Commit<'r>> {
+    if commit.parent_count() != 3 {
+        return None;
+    }
+    // Liste des stashs (petite) : un commit de fusion à trois parents n'est pas forcément un stash.
+    let reflog = repo.reflog("refs/stash").ok()?;
+    if !reflog.iter().any(|entry| entry.id_new() == commit.id()) {
+        return None;
+    }
+    commit.parent(2).ok()
 }
 
 /// Détail d'un commit ; sans `line_stats`, les lignes ajoutées et supprimées ne sont pas

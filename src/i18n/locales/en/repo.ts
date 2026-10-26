@@ -120,7 +120,7 @@ export const repo: Messages['repo'] = {
     hideSection: 'Hide “{name}”',
     shownSections: 'Shown sections',
     doubleClickCheckout: 'Double-click: checkout',
-    doubleClickApply: 'Double-click: apply',
+    doubleClickApply: 'Click: show its changes · double-click: apply',
     toPush: { one: '{count} commit to push', other: '{count} commits to push' },
     toPull: { one: '{count} commit to pull', other: '{count} commits to pull' },
     stashApply: 'Apply',
@@ -200,6 +200,8 @@ export const repo: Messages['repo'] = {
     copyMessage: 'Copy message',
   },
   details: {
+    stash: 'Stash',
+    stashTitle: 'Changes set aside ({ref}), compared with the starting commit',
     mailTo: 'Email {email}',
     profile: 'Open the profile of {login} on {host} (“noreply” address, which receives no email)',
     signed: 'Signed',

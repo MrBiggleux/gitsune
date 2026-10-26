@@ -121,7 +121,7 @@ export const repo: Messages['repo'] = {
     hideSection: 'Sakrij „{name}”',
     shownSections: 'Prikazane sekcije',
     doubleClickCheckout: 'Dvoklik: checkout',
-    doubleClickApply: 'Dvoklik: apply',
+    doubleClickApply: 'Klik: prikaži izmene · dvoklik: apply',
     toPush: {
       one: '{count} komit za push',
       few: '{count} komita za push',
@@ -213,6 +213,8 @@ export const repo: Messages['repo'] = {
     copyMessage: 'Kopiraj poruku',
   },
   details: {
+    stash: 'Stash',
+    stashTitle: 'Izmene sklonjene u stranu ({ref}), u poređenju sa polaznim komitom',
     mailTo: 'Pošalji mejl na {email}',
     profile: 'Otvori profil korisnika {login} na {host} („noreply” adresa, ne prima mejlove)',
     signed: 'Potpisan',
