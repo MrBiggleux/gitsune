@@ -4063,3 +4063,32 @@
   min-width: 0;
   font-size: 12.5px;
 }
+
+/* Dialogue d'un remote : vérification de l'accès. */
+.remote-verify {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 2px;
+}
+.remote-verify > .btn {
+  flex: none;
+}
+.remote-verify-result {
+  min-width: 0;
+  padding-top: 4px;
+  font-size: 12.5px;
+}
+.remote-verify-result > span {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.remote-verify-result svg {
+  flex: none;
+  margin-top: 1px;
+}
+.ok-text {
+  color: var(--ok);
+}

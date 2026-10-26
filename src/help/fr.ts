@@ -234,7 +234,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Plusieurs comptes** par hébergeur : le compte d’un dépôt se choisit dans ses paramètres ; à défaut, le premier compte de l’hôte est utilisé.',
+            '**Plusieurs comptes** par hébergeur : le compte de chaque remote se choisit dans les paramètres du dépôt (Remotes), si bien que deux remotes d’un même hôte peuvent utiliser chacun le leur ; à défaut, le premier compte de l’hôte est utilisé. **Vérifier l’accès**, dans l’édition d’un remote, teste l’URL et le compte sans rien récupérer.',
             '**Clés SSH** (Réglages › Clés SSH) : agent SSH, clé par compte, création d’une clé ed25519 (phrase de passe dans le trousseau) ou ajout d’une clé existante (`.pub`, laissée à sa place), copie de la clé publique dans le presse-papier, envoi à GitHub (portée « write:public_key » du jeton ; en cas d’échec, Gitsune propose d’ouvrir la page de GitHub avec la clé copiée). Organisation avec SSO (SAML) : autorisez la clé et le jeton pour l’organisation (« Configure SSO »). La corbeille d’une clé la **supprime** du disque (clé privée et `.pub`, après confirmation), avec sa phrase de passe et son association aux comptes.',
             '**Identité Git** (nom et adresse des commits) : globale dans Réglages › Git, ou propre au dépôt.',
             'Une **portée** de jeton manquante (issues, projets…) est signalée par son nom, à ajouter chez l’hébergeur ; pour un jeton classique GitHub, « Vérifier » liste aussi celles qui manquent. « Vérifier » (GitHub, GitLab, Azure DevOps, Bitbucket) teste le jeton avant l’enregistrement, complète l’identifiant et propose l’adresse publique du compte ; pour Bitbucket, saisissez d’abord votre nom d’utilisateur (mot de passe d’application) ou l’adresse du compte (jeton d’API).',
@@ -262,7 +262,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Les références `#12`, `!34`, `AB#12` des messages de commit deviennent des liens ; ajoutez vos propres règles (Jira, Linear…) dans Réglages › Liens et tickets.',
+          text: 'Les références `#12`, `!34`, `AB#12` des messages de commit deviennent des liens, comme les adresses web et électroniques (ouvertes dans la messagerie) ; ajoutez vos propres règles (Jira, Linear…) dans Réglages › Liens et tickets.',
         },
       ],
     },

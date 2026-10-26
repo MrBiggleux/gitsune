@@ -325,6 +325,10 @@ pub struct PullOptions {
     #[serde(default)]
     pub ff_only: bool,
     pub account_id: Option<String>,
+    /// Compte choisi pour chaque remote (nom → identifiant) : une opération sur plusieurs
+    /// remotes identifie chacun avec le sien (`account_id` : à défaut).
+    #[serde(default)]
+    pub remote_accounts: std::collections::BTreeMap<String, String>,
     /// Comme `--no-verify` : hooks de fusion ou `pre-rebase` sautés.
     #[serde(default)]
     pub no_verify: bool,
@@ -346,6 +350,10 @@ pub struct PushOptions {
     #[serde(default)]
     pub tags: bool,
     pub account_id: Option<String>,
+    /// Compte choisi pour chaque remote (nom → identifiant) : une opération sur plusieurs
+    /// remotes identifie chacun avec le sien (`account_id` : à défaut).
+    #[serde(default)]
+    pub remote_accounts: std::collections::BTreeMap<String, String>,
     /// Comme `git push --no-verify` : le hook `pre-push` ne s'exécute pas.
     #[serde(default)]
     pub no_verify: bool,
@@ -358,6 +366,19 @@ pub struct FetchOptions {
     #[serde(default)]
     pub prune: bool,
     pub account_id: Option<String>,
+    /// Compte choisi pour chaque remote (nom → identifiant) : une opération sur plusieurs
+    /// remotes identifie chacun avec le sien (`account_id` : à défaut).
+    #[serde(default)]
+    pub remote_accounts: std::collections::BTreeMap<String, String>,
+}
+
+/// Accès à un remote vérifié : ce qu'il annonce, sans rien récupérer.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteCheck {
+    pub branches: usize,
+    pub tags: usize,
+    pub default_branch: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

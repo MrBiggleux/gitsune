@@ -93,6 +93,8 @@ export interface SettingsFile {
     accounts: ExportedAccount[];
     /** Comptes choisis par dépôt (chemin → identifiants de `accounts`). */
     repoAccounts: Record<string, string[]>;
+    /** Compte choisi pour un remote précis (chemin → remote → compte). */
+    remoteAccounts?: Record<string, Record<string, string>>;
   };
   workspace?: {
     /** Récents, noms d'onglet, étiquettes et espaces de travail (comme le registre). */
@@ -290,6 +292,8 @@ export function remapFile(file: SettingsFile, mappings: PathMapping[]): Settings
       sshKeyPath: mapOptional(a.sshKeyPath),
     }));
     out.accounts.repoAccounts = mapKeys(out.accounts.repoAccounts);
+    if (out.accounts.remoteAccounts)
+      out.accounts.remoteAccounts = mapKeys(out.accounts.remoteAccounts);
   }
   if (out.workspace) {
     const w = out.workspace;

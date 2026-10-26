@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { appLog, errorForLog } from '../lib/appLog';
 import { backend } from '../lib/backend';
 import type { RepoInfo } from '../lib/types';
-import { accountFor } from './accounts';
+import { accountFor, remoteAccountsOf } from './accounts';
 import { autoFetchMinutesOf, pruneOf, useRepoSettings } from './repoSettings';
 import { useRepos } from './repos';
 import { useSettings } from './settings';
@@ -110,7 +110,11 @@ async function fetchQuietly(path: string) {
   try {
     await backend.fetch(
       path,
-      { prune: pruneOf(path), accountId: accountFor(path, origin) },
+      {
+        prune: pruneOf(path),
+        accountId: accountFor(path, origin),
+        remoteAccounts: remoteAccountsOf(path, info.remotes),
+      },
       `auto-bg-${Date.now()}`,
     );
     mark(path, false, true);
@@ -147,7 +151,11 @@ export async function fetchTab(path: string, opId: string): Promise<boolean> {
     try {
       await backend.fetch(
         path,
-        { prune: pruneOf(path), accountId: accountFor(path, origin) },
+        {
+          prune: pruneOf(path),
+          accountId: accountFor(path, origin),
+          remoteAccounts: remoteAccountsOf(path, info.remotes),
+        },
         opId,
       );
     } catch (error) {

@@ -2330,6 +2330,19 @@ export const demoBackend: Backend = {
     repo.remotes.push({ name, url });
     changed(repo);
   },
+  async verifyRemote(path, url, accountId) {
+    await sleep(networkDelay());
+    repoAt(path);
+    const hosted = parseHosted(url.trim()) ?? fail('notFound', url);
+    const ssh = !/^https?:/i.test(url.trim());
+    // Démo : en HTTPS, un compte avec jeton pour l'hôte est nécessaire ; SSH passe par l'agent.
+    const account = accountFor(hosted.host, accountId);
+    if (!ssh && !account?.hasToken) fail('authFailed', hosted.host);
+    // Branches du dépôt de démo qui a ce remote, sinon quelques-unes.
+    const known = [...repos.values()].find((r) => r.remotes.some((x) => x.url === url.trim()));
+    const branches = known ? [...known.branches.keys()].length : 3 + Math.floor(runtimeRng() * 8);
+    return { branches, tags: known ? known.tags.size : 2, defaultBranch: 'main' };
+  },
   async updateRemote(path, name, newName, url, pushUrl) {
     await write();
     const repo = repoAt(path);

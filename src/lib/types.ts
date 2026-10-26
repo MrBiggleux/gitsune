@@ -252,6 +252,8 @@ export interface PullOptions {
   /** Avance rapide seulement (`pull.ff=only`) : erreur `notFastForward` sinon. */
   ffOnly?: boolean;
   accountId?: string;
+  /** Compte de chaque remote (nom → compte) : prime sur `accountId`. */
+  remoteAccounts?: Record<string, string>;
   /** Comme `--no-verify` : hooks de fusion ou `pre-rebase` sautés. */
   noVerify?: boolean;
   /** Récupérer tous les remotes (élagués si `prune`), pas seulement celui de la branche. */
@@ -268,6 +270,8 @@ export interface PushOptions {
   /** Pousser aussi les tags. */
   tags: boolean;
   accountId?: string;
+  /** Compte de chaque remote (nom → compte) : prime sur `accountId`. */
+  remoteAccounts?: Record<string, string>;
   /** Comme `git push --no-verify` : le hook `pre-push` ne s'exécute pas. */
   noVerify?: boolean;
 }
@@ -277,6 +281,15 @@ export interface FetchOptions {
   remote?: string;
   prune: boolean;
   accountId?: string;
+  /** Compte de chaque remote (nom → compte) : prime sur `accountId`. */
+  remoteAccounts?: Record<string, string>;
+}
+
+/** Accès à un remote vérifié (`verifyRemote`) : ce qu'il annonce. */
+export interface RemoteCheck {
+  branches: number;
+  tags: number;
+  defaultBranch: string | null;
 }
 
 export interface CloneOptions {

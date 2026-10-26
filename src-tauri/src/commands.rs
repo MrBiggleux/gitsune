@@ -131,6 +131,22 @@ fn credentials(state: &AppState, account_id: Option<String>) -> AppCredentials {
     AppCredentials::new(state.accounts.clone(), account_id)
 }
 
+/// Identifiants d'une opération sur les remotes d'un dépôt : chaque remote avec le compte
+/// choisi pour lui (un fetch de tous les remotes ne prête pas le compte de l'un à l'autre).
+fn repo_credentials(
+    state: &AppState,
+    path: &str,
+    account_id: Option<String>,
+    chosen: &std::collections::BTreeMap<String, String>,
+) -> AppCredentials {
+    let creds = credentials(state, account_id);
+    if chosen.is_empty() {
+        return creds;
+    }
+    let remotes = remote::remote_urls(path).unwrap_or_default();
+    creds.with_remotes(&remotes, chosen)
+}
+
 /* ── Système ──────────────────────────────────────────────────────────────── */
 
 /// Entrée du journal de l'application envoyée par l'interface (erreurs des commandes,
@@ -850,6 +866,18 @@ pub async fn untrack(path: String, files: Vec<String>) -> CmdResult<()> {
     blocking(move || gitignore::untrack(&path, &files)).await
 }
 
+/// Vérifie l'accès à un remote (URL et compte du dialogue d'édition), sans rien récupérer.
+#[tauri::command]
+pub async fn verify_remote(
+    state: State<'_, AppState>,
+    path: String,
+    url: String,
+    account_id: Option<String>,
+) -> CmdResult<gitsune_core::types::RemoteCheck> {
+    let creds = credentials(&state, account_id);
+    blocking(move || remote::verify_remote(&path, &url, &creds, &|_| {})).await
+}
+
 #[tauri::command]
 pub async fn fetch(
     app: AppHandle,
@@ -858,7 +886,12 @@ pub async fn fetch(
     options: FetchOptions,
     op_id: String,
 ) -> CmdResult<()> {
-    let creds = credentials(&state, options.account_id.clone());
+    let creds = repo_credentials(
+        &state,
+        &path,
+        options.account_id.clone(),
+        &options.remote_accounts,
+    );
     let report = reporter(app, op_id);
     with_ref_hooks(&state, true, path.clone(), move || {
         remote::fetch(&path, &options, &creds, &report)
@@ -874,7 +907,12 @@ pub async fn pull(
     options: PullOptions,
     op_id: String,
 ) -> CmdResult<MergeOutcome> {
-    let creds = credentials(&state, options.account_id.clone());
+    let creds = repo_credentials(
+        &state,
+        &path,
+        options.account_id.clone(),
+        &options.remote_accounts,
+    );
     let report = reporter(app, op_id);
     let verify = !options.no_verify;
     with_ref_hooks(&state, verify, path.clone(), move || {
@@ -891,7 +929,12 @@ pub async fn push(
     options: PushOptions,
     op_id: String,
 ) -> CmdResult<()> {
-    let creds = credentials(&state, options.account_id.clone());
+    let creds = repo_credentials(
+        &state,
+        &path,
+        options.account_id.clone(),
+        &options.remote_accounts,
+    );
     let report = reporter(app, op_id);
     let runtime = state.runtime.clone();
     let verify = !options.no_verify;

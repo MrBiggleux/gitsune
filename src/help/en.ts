@@ -234,7 +234,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Several accounts** per host: a repository’s account is chosen in its settings; otherwise the first account of the host is used.',
+            '**Several accounts** per host: each remote’s account is chosen in the repository settings (Remotes), so two remotes on the same host can each use their own; otherwise the first account of the host is used. **Verify access**, when editing a remote, tests the URL and the account without fetching anything.',
             '**SSH keys** (Settings › SSH keys): SSH agent, key per account, ed25519 key creation (passphrase in the keychain) or adding an existing key (`.pub`, left where it is), copying the public key to the clipboard, sending it to GitHub (token scope “write:public_key”; if it fails, Gitsune offers to open GitHub’s page with the key copied). Organization with SSO (SAML): authorize the key and the token for the organization (“Configure SSO”). A key’s bin icon **deletes** it from disk (private key and `.pub`, after confirmation), with its passphrase and its link to accounts.',
             '**Git identity** (name and email of commits): global in Settings › Git, or per repository.',
             'A missing token **scope** (issues, projects…) is reported by name, to add at the host; for a classic GitHub token, “Verify” also lists the missing ones. “Verify” (GitHub, GitLab, Azure DevOps, Bitbucket) tests the token before saving, fills in the username and offers the account’s public address; for Bitbucket, first enter your username (app password) or the account address (API token).',
@@ -262,7 +262,7 @@ export const en: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'References like `#12`, `!34`, `AB#12` in commit messages become links; add your own rules (Jira, Linear…) in Settings › Links and issues.',
+          text: 'References like `#12`, `!34`, `AB#12` in commit messages become links, like web and e-mail addresses (opened in the mail app); add your own rules (Jira, Linear…) in Settings › Links and issues.',
         },
       ],
     },

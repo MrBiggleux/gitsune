@@ -86,6 +86,7 @@ export async function collectSettings(sections: TransferSection[]): Promise<Sett
         isDefault: a.isDefault,
       })),
       repoAccounts: useAccounts.getState().repoAccounts,
+      remoteAccounts: useAccounts.getState().remoteAccounts,
     };
   }
 
@@ -260,7 +261,20 @@ async function importAccounts(file: SettingsFile, report: ImportReport) {
       list.flatMap((id) => (ids.has(id) ? [ids.get(id)!] : [])),
     ]),
   );
-  useAccounts.setState((s) => ({ repoAccounts: { ...s.repoAccounts, ...repoAccounts } }));
+  const remoteAccounts = Object.fromEntries(
+    Object.entries(exported.remoteAccounts ?? {}).map(([path, byRemote]) => [
+      path,
+      Object.fromEntries(
+        Object.entries(byRemote).flatMap(([remote, id]) =>
+          ids.has(id) ? [[remote, ids.get(id)!]] : [],
+        ),
+      ),
+    ]),
+  );
+  useAccounts.setState((s) => ({
+    repoAccounts: { ...s.repoAccounts, ...repoAccounts },
+    remoteAccounts: { ...s.remoteAccounts, ...remoteAccounts },
+  }));
   await useAccounts.getState().load();
   return ids;
 }

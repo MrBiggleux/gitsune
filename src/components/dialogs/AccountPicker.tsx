@@ -55,10 +55,15 @@ export function AccountPicker({
   );
 }
 
-/** Compte choisi pour un dépôt et un hôte (`''` : automatique). */
-export const useChosenAccount = (path: string, host: string | null) =>
+/**
+ * Compte choisi pour un dépôt et un hôte (`''` : automatique) ; avec `remote`, celui choisi
+ * pour ce remote d'abord.
+ */
+export const useChosenAccount = (path: string, host: string | null, remote?: string) =>
   useAccounts((s) => {
     if (!host) return '';
     const hostIds = new Set(accountsForHost(s.accounts, host).map((a) => a.id));
+    const own = remote ? s.remoteAccounts[path]?.[remote] : undefined;
+    if (own && hostIds.has(own)) return own;
     return (s.repoAccounts[path] ?? []).find((id) => hostIds.has(id)) ?? '';
   });

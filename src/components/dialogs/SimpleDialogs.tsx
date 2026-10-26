@@ -2,12 +2,15 @@ import {
   Archive,
   Check,
   CircleAlert,
+  CircleCheck,
   FolderOpen,
   FolderPlus,
   GitBranch,
   GitBranchPlus,
   Globe,
+  Loader2,
   PenLine,
+  PlugZap,
   Tag,
   TriangleAlert,
 } from 'lucide-react';
@@ -20,9 +23,10 @@ import { useRepos } from '../../store/repos';
 import { accountsForHost, remoteTarget, useAccounts } from '../../store/accounts';
 import { AccountPicker, useChosenAccount } from './AccountPicker';
 import { useUi, type Confirmation } from '../../store/ui';
-import { attempt, notify } from '../../store/toasts';
+import { attempt, errorText, notify } from '../../store/toasts';
 import { Field, Modal } from '../ui';
 import type { DialogProps } from './Dialogs';
+import type { RemoteCheck } from '../../lib/types';
 import { refNameError } from './refName';
 
 /** Formulaire de dialogue : Entrée valide, bouton principal désactivé tant que `valid` est faux. */
@@ -328,6 +332,12 @@ export function StashDialog({ dialog, open, onClose }: DialogProps<'stash'>) {
   );
 }
 
+/** Vérification de l'accès à un remote, pour l'URL et le compte de `key`. */
+type RemoteCheckState =
+  | { key: string; status: 'checking' }
+  | { key: string; status: 'ok'; result: RemoteCheck }
+  | { key: string; status: 'error'; message: string };
+
 /** Ajout ou modification d'un remote : nom, URL (fetch et push) et compte utilisé. */
 export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
   const t = useT();
@@ -345,11 +355,26 @@ export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
 
   // Compte : d'après l'hôte de l'URL saisie (l'hébergeur reconnu tant qu'elle ne change pas).
   const target = remoteTarget(url, url === existing?.url ? existing.hosted : null);
-  const chosen = useChosenAccount(dialog.path, target.host);
+  const chosen = useChosenAccount(dialog.path, target.host, dialog.name);
   // Astuce React : `null` = « pas encore touché » ; on suit alors le choix enregistré, qui
   // dépend de l'URL saisie, sans effet pour recopier l'état.
   const [picked, setPicked] = useState<string | null>(null);
   const accountId = picked ?? chosen;
+  // Vérification de l'accès : liée à l'URL et au compte vérifiés (changer l'un ou l'autre
+  // l'efface d'elle-même, sans effet).
+  const [check, setCheck] = useState<RemoteCheckState | null>(null);
+  const checkKey = `${url.trim()}\n${accountId}`;
+  const shown = check?.key === checkKey ? check : null;
+  const verify = async () => {
+    const key = checkKey;
+    setCheck({ key, status: 'checking' });
+    try {
+      const result = await backend.verifyRemote(dialog.path, url.trim(), accountId || undefined);
+      setCheck({ key, status: 'ok', result });
+    } catch (error) {
+      setCheck({ key, status: 'error', message: errorText(error) });
+    }
+  };
 
   return (
     <FormModal
@@ -385,9 +410,11 @@ export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
         );
         if (ok && target.host) {
           // Un compte choisi avant de changer d'hôte dans l'URL ne s'applique plus.
-          const { accounts, setRepoAccount } = useAccounts.getState();
+          const { accounts, setRemoteAccount, moveRemoteAccount } = useAccounts.getState();
           const valid = accountsForHost(accounts, target.host).some((a) => a.id === accountId);
-          setRepoAccount(dialog.path, target.host, valid ? accountId : null);
+          if (dialog.name && dialog.name !== name)
+            moveRemoteAccount(dialog.path, dialog.name, null);
+          setRemoteAccount(dialog.path, name, target.host, valid ? accountId : null);
         }
         await useRepos.getState().refresh(dialog.path);
       }}
@@ -463,6 +490,43 @@ export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
       >
         <AccountPicker target={target} value={accountId} onChange={setPicked} />
       </Field>
+      <div className="remote-verify">
+        <button
+          type="button"
+          className="btn small"
+          disabled={!url.trim() || shown?.status === 'checking'}
+          onClick={() => void verify()}
+        >
+          {shown?.status === 'checking' ? (
+            <Loader2 size={14} className="spinning" />
+          ) : (
+            <PlugZap size={14} />
+          )}
+          {t('dialogs.remote.verify')}
+        </button>
+        <span className="remote-verify-result" aria-live="polite">
+          {shown?.status === 'checking' && (
+            <span className="faint">{t('dialogs.remote.verifying')}</span>
+          )}
+          {shown?.status === 'ok' && (
+            <span className="ok-text">
+              <CircleCheck size={14} />
+              {t('dialogs.remote.verified', {
+                branches: t('dialogs.remote.branchCount', { count: shown.result.branches }),
+                tags: t('dialogs.remote.tagCount', { count: shown.result.tags }),
+              })}
+              {shown.result.defaultBranch &&
+                ` · ${t('dialogs.remote.defaultBranch', { branch: shown.result.defaultBranch })}`}
+            </span>
+          )}
+          {shown?.status === 'error' && (
+            <span className="error-text">
+              <CircleAlert size={14} />
+              {shown.message}
+            </span>
+          )}
+        </span>
+      </div>
     </FormModal>
   );
 }

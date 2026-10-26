@@ -87,6 +87,7 @@ import type {
   RepoSettings,
   RepoSettingsInfo,
   RepoSnapshot,
+  RemoteCheck,
   SigningKey,
   HooksInfo,
   RepoInfo,
@@ -314,6 +315,8 @@ export interface Backend {
 
   /* Remotes et réseau */
   addRemote(path: string, name: string, url: string): Promise<void>;
+  /** Vérifie l'accès à `url` avec ce compte (connexion et identification, rien de récupéré). */
+  verifyRemote(path: string, url: string, accountId?: string): Promise<RemoteCheck>;
   removeRemote(path: string, name: string): Promise<void>;
   /** Renomme un remote et change ses URL (`pushUrl` vide ou `null` : la même que `url`). */
   updateRemote(

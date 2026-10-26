@@ -12,11 +12,23 @@ interface AccountsState {
    * aux remotes de son hôte (origin sur GitHub, upstream sur GitLab…).
    */
   repoAccounts: Record<string, string[]>;
+  /**
+   * Compte choisi pour un remote précis (chemin → nom du remote → compte) : prime sur le
+   * choix de l'hôte, pour que deux remotes d'un même hôte aient chacun le leur.
+   */
+  remoteAccounts: Record<string, Record<string, string>>;
   load: () => Promise<void>;
   save: (input: AccountInput) => Promise<Account>;
   remove: (id: string) => Promise<void>;
   /** Choisit le compte d'un dépôt pour l'hôte `host` (`null` : choix automatique). */
   setRepoAccount: (path: string, host: string, accountId: string | null) => void;
+  /**
+   * Choisit le compte d'un remote (`null` : choix automatique). Celui d'`origin` vaut aussi
+   * pour son hôte (pull requests, issues).
+   */
+  setRemoteAccount: (path: string, remote: string, host: string, accountId: string | null) => void;
+  /** Remote renommé (`to`) ou supprimé (`to` nul) : son choix suit, ou disparaît. */
+  moveRemoteAccount: (path: string, from: string, to: string | null) => void;
   /** Compte par défaut de son hôte (ou retrait de ce rôle). */
   setDefault: (id: string, isDefault: boolean) => Promise<void>;
   /**
@@ -34,6 +46,7 @@ export const useAccounts = create<AccountsState>()(
       accounts: [],
       loaded: false,
       repoAccounts: {},
+      remoteAccounts: {},
       async load() {
         const accounts = await backend.accounts();
         set({ accounts, loaded: true });
@@ -67,6 +80,26 @@ export const useAccounts = create<AccountsState>()(
           if (ids.length) repoAccounts[path] = ids;
           else delete repoAccounts[path];
           return { repoAccounts };
+        }),
+      setRemoteAccount(path, remote, host, accountId) {
+        set((s) => {
+          const own = { ...s.remoteAccounts[path] };
+          if (accountId) own[remote] = accountId;
+          else delete own[remote];
+          const remoteAccounts = { ...s.remoteAccounts, [path]: own };
+          if (!Object.keys(own).length) delete remoteAccounts[path];
+          return { remoteAccounts };
+        });
+        if (remote === 'origin') get().setRepoAccount(path, host, accountId);
+      },
+      moveRemoteAccount: (path, from, to) =>
+        set((s) => {
+          const own = { ...s.remoteAccounts[path] };
+          const id = own[from];
+          if (!id) return s;
+          delete own[from];
+          if (to) own[to] = id;
+          return { remoteAccounts: { ...s.remoteAccounts, [path]: own } };
         }),
       async setDefault(id, isDefault) {
         await backend.setDefaultAccount(id, isDefault);
@@ -102,7 +135,7 @@ export const useAccounts = create<AccountsState>()(
     {
       name: 'gitsune.accounts',
       version: 2,
-      partialize: ({ repoAccounts }) => ({ repoAccounts }),
+      partialize: ({ repoAccounts, remoteAccounts }) => ({ repoAccounts, remoteAccounts }),
       // Version 1 : un seul compte par dépôt.
       migrate: (saved, version) => {
         const state = (saved ?? {}) as { repoAccounts?: Record<string, string | string[]> };
@@ -217,12 +250,31 @@ export function resolveAccount(
 /** Compte à utiliser pour un remote du dépôt `path` (identifiant transmis au moteur). */
 export function accountFor(
   path: string,
-  remote: { url: string; hosted: HostedRepo | null } | null,
+  remote: { name?: string; url: string; hosted: HostedRepo | null } | null,
 ): string | undefined {
   if (!remote) return undefined;
-  const { accounts, repoAccounts } = useAccounts.getState();
-  return resolveAccount(accounts, remoteTarget(remote.url, remote.hosted), repoAccounts[path])
-    ?.account.id;
+  const { accounts, repoAccounts, remoteAccounts } = useAccounts.getState();
+  const target = remoteTarget(remote.url, remote.hosted);
+  // Choix propre au remote, s'il désigne bien un compte de son hôte.
+  const own = remote.name ? remoteAccounts[path]?.[remote.name] : undefined;
+  if (own && accountsForHost(accounts, target.host).some((a) => a.id === own)) return own;
+  return resolveAccount(accounts, target, repoAccounts[path])?.account.id;
+}
+
+/**
+ * Compte de chaque remote (nom → compte), transmis au moteur avec une opération réseau :
+ * un fetch de tous les remotes identifie chacun avec le sien.
+ */
+export function remoteAccountsOf(
+  path: string,
+  remotes: { name: string; url: string; hosted: HostedRepo | null }[],
+): Record<string, string> {
+  return Object.fromEntries(
+    remotes.flatMap((remote) => {
+      const id = accountFor(path, remote);
+      return id ? [[remote.name, id]] : [];
+    }),
+  );
 }
 
 /** Hébergeurs : hôte par défaut. Noms et aides : `common.providers.*`, `common.tokenHelp.*`. */

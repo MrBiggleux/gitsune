@@ -734,7 +734,7 @@ fn clonage_poussee_recuperation_tirage() {
         &FetchOptions {
             remote: None,
             prune: true,
-            account_id: None,
+            ..Default::default()
         },
         &NoCredentials,
         &progress,
@@ -750,7 +750,7 @@ fn clonage_poussee_recuperation_tirage() {
         &FetchOptions {
             remote: None,
             prune: true,
-            account_id: None,
+            ..Default::default()
         },
         &NoCredentials,
         &progress,
@@ -3571,4 +3571,43 @@ fn instantane_des_depots_pour_l_export() {
 
     assert_eq!(found[1].path, missing);
     assert!(!found[1].exists && found[1].remotes.is_empty());
+}
+
+#[test]
+fn verification_d_un_remote_sans_rien_recuperer() {
+    let (_server, url) = bare_server();
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    ops::create_tag(a.p(), "v1.0.0", "HEAD", None).unwrap();
+    remote::add_remote(a.p(), "origin", &url).unwrap();
+    let progress = no_progress();
+    let options = PushOptions {
+        tags: true,
+        ..Default::default()
+    };
+    remote::push(a.p(), &options, &NoCredentials, &progress).unwrap();
+
+    let b = Repo::new();
+    let check = remote::verify_remote(b.p(), &url, &NoCredentials, &progress).unwrap();
+    assert_eq!(
+        check,
+        RemoteCheck {
+            branches: 1,
+            tags: 1,
+            default_branch: Some("main".into()),
+        }
+    );
+    // Rien d'écrit dans le dépôt qui vérifie : ni remote, ni référence, ni objet.
+    let git = git2::Repository::open(b.p()).unwrap();
+    assert!(repo::strings(&git.remotes().unwrap()).is_empty());
+    assert!(git.find_reference("FETCH_HEAD").is_err());
+    let head = git.refname_to_id("refs/heads/main").ok();
+    let remote_head = git2::Repository::open(&url)
+        .unwrap()
+        .refname_to_id("refs/heads/main")
+        .unwrap();
+    assert!(head != Some(remote_head) && git.find_commit(remote_head).is_err());
+
+    let missing = format!("{url}-absent");
+    assert!(remote::verify_remote(b.p(), &missing, &NoCredentials, &progress).is_err());
 }

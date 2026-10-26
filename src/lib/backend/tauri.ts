@@ -225,6 +225,8 @@ export const tauriBackend: Backend = {
   stashDrop: (path, index) => call<void>('stash_drop')({ path, index }),
 
   addRemote: (path, name, url) => call<void>('add_remote')({ path, name, url }),
+  verifyRemote: (path, url, accountId) =>
+    call<never>('verify_remote')({ path, url, accountId: accountId ?? null }),
   removeRemote: (path, name) => call<void>('remove_remote')({ path, name }),
   updateRemote: (path, name, newName, url, pushUrl) =>
     call<void>('update_remote')({ path, name, newName, url, pushUrl }),

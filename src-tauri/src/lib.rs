@@ -307,6 +307,7 @@ pub fn run() {
             commands::set_ai_key,
             commands::ai_check,
             commands::ai_local_models,
+            commands::verify_remote,
             commands::repo_snapshots,
             commands::write_settings_file,
             commands::read_settings_file,

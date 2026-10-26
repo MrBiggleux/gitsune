@@ -5,7 +5,7 @@
  */
 import { t } from '../i18n';
 import { isEngineError, type EngineError } from '../i18n/errors';
-import { accountFor } from '../store/accounts';
+import { accountFor, remoteAccountsOf } from '../store/accounts';
 import { useRepos } from '../store/repos';
 import { protectionOf, pruneOf, pullStrategyOf } from '../store/repoSettings';
 import { repoName } from '../store/recent';
@@ -52,6 +52,9 @@ export function repoAccount(path: string, remoteName?: string) {
     (remoteName ? undefined : remotes[0]);
   return accountFor(path, remote ?? null);
 }
+
+/** Compte de chaque remote du dépôt, pour une opération qui peut en toucher plusieurs. */
+const remoteAccounts = (path: string) => remoteAccountsOf(path, infoOf(path)?.remotes ?? []);
 
 /** Après une fusion, un rebase… : message, et vue des conflits s'il y en a. */
 function outcome(path: string, result: MergeOutcome | RebaseOutcome | undefined, what: string) {
@@ -160,7 +163,11 @@ async function run<T>(path: string, title: string, action: () => Promise<T>) {
 export const git = {
   async fetch(path: string, quiet = false) {
     // `fetch.prune` du dépôt (sinon de la configuration globale, sinon activé).
-    const options = { prune: pruneOf(path), accountId: repoAccount(path) };
+    const options = {
+      prune: pruneOf(path),
+      accountId: repoAccount(path),
+      remoteAccounts: remoteAccounts(path),
+    };
     const result = quiet
       ? await backend.fetch(path, options, `auto-${Date.now()}`).then(
           () => true,
@@ -290,6 +297,7 @@ export const git = {
               rebase,
               ffOnly,
               accountId: repoAccount(path, tracked),
+              remoteAccounts: remoteAccounts(path),
               noVerify,
               fetchAll,
               prune: pruneOf(path),
@@ -339,7 +347,13 @@ export const git = {
           backend
             .push(
               path,
-              { force: forced, tags: false, accountId: repoAccount(path), noVerify },
+              {
+                force: forced,
+                tags: false,
+                accountId: repoAccount(path),
+                remoteAccounts: remoteAccounts(path),
+                noVerify,
+              },
               opId,
             )
             .then(() => true)
@@ -406,7 +420,16 @@ export const git = {
       t('repo.actions.pushingTags'),
       t('repo.actions.tagsPushed'),
       (opId) =>
-        backend.push(path, { force: false, tags: true, accountId: repoAccount(path) }, opId),
+        backend.push(
+          path,
+          {
+            force: false,
+            tags: true,
+            accountId: repoAccount(path),
+            remoteAccounts: remoteAccounts(path),
+          },
+          opId,
+        ),
       { path },
     );
     await refresh(path);
