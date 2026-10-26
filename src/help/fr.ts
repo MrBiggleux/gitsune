@@ -162,7 +162,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             'Quand la **branche suivie a été supprimée** sur le serveur, un bandeau propose de passer sur la branche principale et de la mettre à jour, puis de supprimer l’ancienne branche.',
-            'Gitsune détecte les fusions **par squash** et **par rebase** : la branche est marquée « fusionnée », et le menu propose « Supprimer (fusionnée dans main) ».',
+            'Gitsune détecte les fusions **par squash** et **par rebase** : la branche est marquée « fusionnée », et le menu propose « Supprimer (fusionnée dans main) ». Option **Branches distantes fusionnées** (Réglages › Apparence, désactivée par défaut car plus coûteuse) : la même icône sur les branches distantes déjà fusionnées dans la branche principale de leur remote, à supprimer du serveur.',
             'Les **branches protégées** (paramètres du dépôt, ou [règles communes](#repoSettings) à tous les dépôts ou à un espace de travail) portent un cadenas : Gitsune demande confirmation avant de les supprimer ou d’y pousser en force.',
           ],
         },
@@ -546,6 +546,7 @@ export const fr: HelpContent = {
     installed: 'Installée',
     isNew: 'Nouveau',
     note: '',
+    untranslated: '',
     empty: 'Pas encore de notes de version.',
     sections: {
       '✨': 'Nouveautés',

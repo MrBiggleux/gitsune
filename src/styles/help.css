@@ -424,3 +424,7 @@
   align-items: stretch;
   gap: 6px;
 }
+.release-untranslated {
+  margin: -2px 0 6px;
+  font-size: 12px;
+}

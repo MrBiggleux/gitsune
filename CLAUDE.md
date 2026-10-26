@@ -29,7 +29,9 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
   (`src/help/fr.ts`, `en.ts`, `sr.ts`, mêmes sujets et mêmes blocs ; `{key:palette}` pour un
   raccourci nommé de `src/lib/shortcuts.ts` (`SHORTCUTS`), jamais « Ctrl+… » en dur). Notes de
   version lues dans `CHANGELOG.md` (tenu par release-please : ne pas le modifier à la main) et
-  affichées après une mise à jour (`store/onboarding.ts`). Nouvelle fonction visible : mettre
+  affichées après une mise à jour (`store/onboarding.ts`) ; traduites dans
+  `src/help/changelog/en.md` et `sr.md` (mêmes versions, sections et éléments, vérifié par
+  `releaseNotes.test.ts`) : à compléter à chaque version, sinon elle s'affiche en français. Nouvelle fonction visible : mettre
   à jour le sujet d'aide concerné.
 - Textes de l'interface, commentaires et docs en français. Quelques « astuce React : … » en
   commentaire sont bienvenus (l'auteur apprend React).

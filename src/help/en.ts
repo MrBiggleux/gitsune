@@ -162,7 +162,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             'When the **tracked branch was deleted** on the server, a banner offers to switch to the main branch and update it, then to delete the old branch.',
-            'Gitsune detects merges **by squash** and **by rebase**: the branch is marked “merged”, and its menu offers “Delete (merged into main)”.',
+            'Gitsune detects merges **by squash** and **by rebase**: the branch is marked “merged”, and its menu offers “Delete (merged into main)”. **Merged remote branches** option (Settings › Appearance, off by default as it costs more): the same icon on remote branches already merged into their remote’s main branch, to delete from the server.',
             '**Protected branches** (repository settings, or [common rules](#repoSettings) for all repositories or a workspace) show a padlock: Gitsune asks for confirmation before deleting them or force pushing to them.',
           ],
         },
@@ -540,7 +540,8 @@ export const en: HelpContent = {
   releases: {
     installed: 'Installed',
     isNew: 'New',
-    note: 'Release notes are written in French.',
+    note: '',
+    untranslated: 'Not translated yet: original text in French.',
     empty: 'No release notes yet.',
     sections: {
       '✨': 'New features',

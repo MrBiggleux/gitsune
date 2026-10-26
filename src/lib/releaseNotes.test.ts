@@ -4,7 +4,10 @@ import {
   cleanItem,
   compareVersions,
   parseChangelog,
+  RELEASES,
+  releasesIn,
   releasesSince,
+  TRANSLATED_RELEASES,
   startupNotice,
   type StartupState,
 } from './releaseNotes';
@@ -54,6 +57,40 @@ describe('notes de version', () => {
       for (const item of release.sections.flatMap((s) => s.items))
         expect(item).not.toMatch(/\]\(|https?:/);
     }
+  });
+
+  it('traductions fidèles au changelog : mêmes sections, autant d’éléments', () => {
+    const emoji = (title: string) => [...title][0];
+    const latest = RELEASES[0]?.version ?? '0.0.0';
+    for (const [language, list] of Object.entries(TRANSLATED_RELEASES)) {
+      for (const release of list) {
+        const original = RELEASES.find((r) => r.version === release.version);
+        if (!original) {
+          // Traduite d'avance : seulement une version à venir.
+          expect(
+            compareVersions(release.version, latest),
+            `${language} ${release.version}`,
+          ).toBeGreaterThan(0);
+          continue;
+        }
+        const shape = (r: typeof release) =>
+          r.sections.map((s) => [emoji(s.title), s.items.length]);
+        expect(shape(release), `${language} ${release.version}`).toEqual(shape(original));
+      }
+    }
+  });
+
+  it('montre la traduction, sinon l’original', () => {
+    const original = parseChangelog(sample);
+    const en = parseChangelog(
+      '## 0.3.0\n\n### ✨ New\n\n* built-in help\n* **tabs:** groups',
+      ': ',
+    );
+    const shown = releasesIn('en', original, { en });
+    expect(shown[0]).toMatchObject({ version: '0.3.0', date: '2026-11-02' });
+    expect(shown[0].sections[0].items).toEqual(['built-in help', 'tabs: groups']);
+    expect(shown[1]).toMatchObject({ version: '0.2.0', untranslated: true });
+    expect(releasesIn('fr', original, { en })).toBe(original);
   });
 
   it('compare les versions', () => {

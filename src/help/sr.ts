@@ -163,7 +163,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             'Kada je **praćena grana obrisana** na serveru, traka nudi prelazak na glavnu granu i njeno ažuriranje, a zatim brisanje stare grane.',
-            'Gitsune prepoznaje spajanja **squash-om** i **rebase-om**: grana je označena kao „spojena”, a njen meni nudi „Obriši (spojena u main)”.',
+            'Gitsune prepoznaje spajanja **squash-om** i **rebase-om**: grana je označena kao „spojena”, a njen meni nudi „Obriši (spojena u main)”. Opcija **Spojene udaljene grane** (Podešavanja › Izgled, podrazumevano isključena jer je skuplja): ista ikona na udaljenim granama već spojenim u glavnu granu njihovog remote-a, za brisanje sa servera.',
             '**Zaštićene grane** (podešavanja repozitorijuma, ili [zajednička pravila](#repoSettings) za sve repozitorijume ili radni prostor) imaju katanac: Gitsune traži potvrdu pre njihovog brisanja ili force push-a.',
           ],
         },
@@ -542,7 +542,8 @@ export const sr: HelpContent = {
   releases: {
     installed: 'Instalirana',
     isNew: 'Novo',
-    note: 'Beleške o izdanjima su napisane na francuskom.',
+    note: '',
+    untranslated: 'Još nije prevedeno: originalni tekst na francuskom.',
     empty: 'Još nema beležaka o izdanjima.',
     sections: {
       '✨': 'Novosti',
