@@ -384,12 +384,13 @@ function AccountForm({
     !!input.host.trim() &&
     !!input.username.trim() &&
     (input.provider !== 'azure' || !!input.organization?.trim());
-  // L'utilisateur vient de la vérification ; on peut aussi le saisir.
+  // L'utilisateur vient de la vérification ; on peut aussi le saisir. Bitbucket l'exige
+  // (ou l'adresse du compte, pour un jeton d'API) : il sert à s'identifier.
   const canVerify =
     input.provider !== 'generic' &&
-    input.provider !== 'bitbucket' &&
     (!!token.trim() || !!account?.hasToken) &&
-    (input.provider !== 'azure' || !!input.organization?.trim());
+    (input.provider !== 'azure' || !!input.organization?.trim()) &&
+    (input.provider !== 'bitbucket' || !!input.username.trim() || !!input.email?.trim());
 
   const payload = (removeToken = false): AccountInput => ({
     ...input,
@@ -423,7 +424,16 @@ function AccountForm({
       const result = await backend.checkAccountInput({ ...payload(), token: token || undefined });
       setCheck(result);
       if (result.ok) {
-        setInput((i) => ({ ...i, username: i.username.trim() || result.username || '' }));
+        // Adresse publique du compte : proposée (options avancées ouvertes pour la montrer)
+        // si aucune n'est saisie et qu'elle diffère de celle de l'auteur global.
+        const email = result.email?.trim();
+        const fill = !input.email?.trim() && !!email && email !== globalIdentity?.email;
+        setInput((i) => ({
+          ...i,
+          username: i.username.trim() || result.username || '',
+          ...(fill ? { email } : {}),
+        }));
+        if (fill) setAdvanced(true);
       }
     } catch (e) {
       setCheck({
@@ -528,7 +538,7 @@ function AccountForm({
             spellCheck={false}
             autoFocus={!account}
           />
-          {input.provider !== 'generic' && input.provider !== 'bitbucket' && (
+          {input.provider !== 'generic' && (
             <button
               type="button"
               className="btn"

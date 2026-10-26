@@ -35,15 +35,22 @@ pub async fn check(
     token: &str,
 ) -> Result<AccountCheck, Error> {
     let user = get(client, &format!("{}/user", api(account)), token).await?;
-    Ok(AccountCheck {
+    Ok(parse_user(&user))
+}
+
+/// Profil de `GET /user`. L'adresse publique est une chaîne vide quand elle n'est pas
+/// renseignée : on prend alors l'adresse du compte (renvoyée à son propriétaire).
+pub(crate) fn parse_user(user: &Value) -> AccountCheck {
+    let filled = |key: &str| text(&user[key]).filter(|v| !v.trim().is_empty());
+    AccountCheck {
         ok: true,
-        username: text(&user["username"]),
-        name: text(&user["name"]),
-        avatar_url: text(&user["avatar_url"]),
-        email: text(&user["public_email"]).or_else(|| text(&user["email"])),
+        username: filled("username"),
+        name: filled("name"),
+        avatar_url: filled("avatar_url"),
+        email: filled("public_email").or_else(|| filled("email")),
         error: None,
         missing_scopes: Vec::new(),
-    })
+    }
 }
 
 pub async fn repos(
@@ -285,6 +292,23 @@ pub async fn upload_key(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `GET /user` : adresse publique vide quand elle n'est pas renseignée (adresse du compte
+    /// alors), ou renseignée.
+    #[test]
+    fn verification_du_compte() {
+        let private = parse_user(&json!({
+            "username": "sylvain", "name": "Sylvain", "public_email": "",
+            "email": "compte@exemple.fr", "avatar_url": "https://gitlab.com/a.png"
+        }));
+        assert_eq!(private.username.as_deref(), Some("sylvain"));
+        assert_eq!(private.email.as_deref(), Some("compte@exemple.fr"));
+        let public = parse_user(&json!({
+            "username": "sylvain", "public_email": "public@exemple.fr", "email": "c@exemple.fr"
+        }));
+        assert_eq!(public.email.as_deref(), Some("public@exemple.fr"));
+        assert_eq!(public.name, None);
+    }
 
     #[test]
     fn etats() {

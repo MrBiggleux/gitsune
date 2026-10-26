@@ -76,6 +76,8 @@ export const errors: Messages['errors'] = {
   accountLabelRequired: 'Give the account a name.',
   accountHostRequired: 'Enter the Git server host.',
   azureOrganizationRequired: 'Enter the Azure DevOps organization.',
+  azureOrganizationNotFound:
+    'The Azure DevOps organization “{subject}” does not exist: check its name (the one in the dev.azure.com/… address).',
   tokenRejected: 'Token rejected by {subject}: it is invalid or expired.',
   forbidden: 'Access denied by {subject}: the token lacks permissions.',
   providerNotFound: 'Not found on {subject}: check the host, organization or token permissions.',

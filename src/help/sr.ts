@@ -238,7 +238,7 @@ export const sr: HelpContent = {
             '**Više naloga** po hostu: nalog repozitorijuma se bira u njegovim podešavanjima; inače se koristi prvi nalog tog hosta.',
             '**SSH ključevi** (Podešavanja › SSH ključevi): SSH agent, ključ po nalogu, pravljenje ed25519 ključa (lozinka u privesku ključeva) ili dodavanje postojećeg ključa (`.pub`, ostaje na svom mestu), kopiranje javnog ključa u privremenu memoriju, slanje na GitHub (dozvola tokena „write:public_key”; ako ne uspe, Gitsune nudi da otvori stranicu GitHub-a sa kopiranim ključem). Organizacija sa SSO (SAML): odobrite ključ i token za organizaciju („Configure SSO”). Ikona korpe **briše** ključ sa diska (privatni ključ i `.pub`, posle potvrde), sa lozinkom i vezom sa nalozima.',
             '**Git identitet** (ime i adresa commitova): globalno u Podešavanja › Git, ili po repozitorijumu.',
-            'Nedostajući **opseg** tokena (issues, projekti…) prijavljuje se po imenu, da ga dodate kod hosta; za klasični GitHub token, „Proveri” navodi i one koji nedostaju.',
+            'Nedostajući **opseg** tokena (issues, projekti…) prijavljuje se po imenu, da ga dodate kod hosta; za klasični GitHub token, „Proveri” navodi i one koji nedostaju. „Proveri” (GitHub, GitLab, Azure DevOps, Bitbucket) testira token pre čuvanja, popunjava korisničko ime i predlaže javnu adresu naloga; za Bitbucket prvo unesite korisničko ime (lozinka aplikacije) ili adresu naloga (API token).',
           ],
         },
       ],

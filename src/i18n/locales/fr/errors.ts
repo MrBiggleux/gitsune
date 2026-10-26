@@ -87,6 +87,8 @@ export const errors = {
   accountLabelRequired: 'Donnez un nom au compte.',
   accountHostRequired: 'Indiquez l’hôte du serveur Git.',
   azureOrganizationRequired: 'Indiquez l’organisation Azure DevOps.',
+  azureOrganizationNotFound:
+    'L’organisation Azure DevOps « {subject} » n’existe pas : vérifiez son nom (celui de l’adresse dev.azure.com/…).',
   tokenRejected: 'Jeton refusé par {subject} : il est invalide ou expiré.',
   forbidden: 'Accès refusé par {subject} : les droits du jeton sont insuffisants.',
   providerNotFound:

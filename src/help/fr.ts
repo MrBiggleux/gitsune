@@ -237,7 +237,7 @@ export const fr: HelpContent = {
             '**Plusieurs comptes** par hébergeur : le compte d’un dépôt se choisit dans ses paramètres ; à défaut, le premier compte de l’hôte est utilisé.',
             '**Clés SSH** (Réglages › Clés SSH) : agent SSH, clé par compte, création d’une clé ed25519 (phrase de passe dans le trousseau) ou ajout d’une clé existante (`.pub`, laissée à sa place), copie de la clé publique dans le presse-papier, envoi à GitHub (portée « write:public_key » du jeton ; en cas d’échec, Gitsune propose d’ouvrir la page de GitHub avec la clé copiée). Organisation avec SSO (SAML) : autorisez la clé et le jeton pour l’organisation (« Configure SSO »). La corbeille d’une clé la **supprime** du disque (clé privée et `.pub`, après confirmation), avec sa phrase de passe et son association aux comptes.',
             '**Identité Git** (nom et adresse des commits) : globale dans Réglages › Git, ou propre au dépôt.',
-            'Une **portée** de jeton manquante (issues, projets…) est signalée par son nom, à ajouter chez l’hébergeur ; pour un jeton classique GitHub, « Vérifier » liste aussi celles qui manquent.',
+            'Une **portée** de jeton manquante (issues, projets…) est signalée par son nom, à ajouter chez l’hébergeur ; pour un jeton classique GitHub, « Vérifier » liste aussi celles qui manquent. « Vérifier » (GitHub, GitLab, Azure DevOps, Bitbucket) teste le jeton avant l’enregistrement, complète l’identifiant et propose l’adresse publique du compte ; pour Bitbucket, saisissez d’abord votre nom d’utilisateur (mot de passe d’application) ou l’adresse du compte (jeton d’API).',
           ],
         },
       ],

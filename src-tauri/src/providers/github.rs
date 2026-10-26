@@ -96,22 +96,30 @@ pub async fn check(
     let response = check_status(response).await?;
     // Jeton classique (ou OAuth) seulement : un jeton à granularité fine n'envoie pas
     // l'en-tête, ses droits ne se lisent pas ici.
-    let missing = response
+    let scopes = response
         .headers()
         .get("x-oauth-scopes")
         .and_then(|v| v.to_str().ok())
-        .map(|granted| missing_scopes(granted, &SCOPES))
-        .unwrap_or_default();
+        .map(str::to_string);
     let user: Value = response.json().await.map_err(net_error)?;
-    Ok(AccountCheck {
+    Ok(parse_user(&user, scopes.as_deref()))
+}
+
+/// Profil de `GET /user` et portées du jeton classique (`X-OAuth-Scopes`, absent pour un
+/// jeton à granularité fine). `email` : l'adresse publique du profil, `null` si elle est
+/// privée.
+pub(crate) fn parse_user(user: &Value, scopes: Option<&str>) -> AccountCheck {
+    AccountCheck {
         ok: true,
         username: text(&user["login"]),
-        name: text(&user["name"]),
+        name: text(&user["name"]).filter(|n| !n.is_empty()),
         avatar_url: text(&user["avatar_url"]),
-        email: text(&user["email"]),
+        email: text(&user["email"]).filter(|e| !e.is_empty()),
         error: None,
-        missing_scopes: missing,
-    })
+        missing_scopes: scopes
+            .map(|granted| missing_scopes(granted, &SCOPES))
+            .unwrap_or_default(),
+    }
 }
 
 pub async fn repos(
@@ -420,6 +428,30 @@ pub async fn upload_key(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Formes réelles de `GET /user` : jeton classique (en-tête des portées) avec une adresse
+    /// publique, puis jeton à granularité fine (sans en-tête) au profil privé.
+    #[test]
+    fn verification_du_compte() {
+        let classic = parse_user(
+            &json!({
+                "login": "MrBiggleux", "name": "Sylvain", "email": "moi@exemple.fr",
+                "avatar_url": "https://avatars.githubusercontent.com/u/25501848?v=4"
+            }),
+            Some("repo, read:org, workflow"),
+        );
+        assert!(classic.ok);
+        assert_eq!(classic.username.as_deref(), Some("MrBiggleux"));
+        assert_eq!(classic.email.as_deref(), Some("moi@exemple.fr"));
+        assert_eq!(classic.missing_scopes, ["read:project", "write:public_key"]);
+        let fine = parse_user(
+            &json!({ "login": "MrBiggleux", "name": null, "email": null, "avatar_url": "a" }),
+            None,
+        );
+        assert_eq!(fine.name, None);
+        assert_eq!(fine.email, None);
+        assert!(fine.missing_scopes.is_empty());
+    }
 
     #[test]
     fn scopes() {

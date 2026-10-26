@@ -182,6 +182,7 @@ pub async fn check_account(
         ProviderKind::Github => github::check(client, account, token).await,
         ProviderKind::Azure => azure::check(client, account, token).await,
         ProviderKind::Gitlab => gitlab::check(client, account, token).await,
+        ProviderKind::Bitbucket => bitbucket_issues::check(client, account, token).await,
         other => Err(unsupported(other)),
     };
     result.unwrap_or_else(|error| AccountCheck {

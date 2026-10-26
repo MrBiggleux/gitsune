@@ -91,6 +91,8 @@ pub enum ErrorCode {
     AccountLabelRequired,
     AccountHostRequired,
     AzureOrganizationRequired,
+    /// Organisation Azure DevOps inexistante (ou mal orthographiée).
+    AzureOrganizationNotFound,
     TokenRejected,
     Forbidden,
     ProviderNotFound,
@@ -340,6 +342,9 @@ impl fmt::Display for Error {
             ErrorCode::AccountLabelRequired => "nom du compte requis".into(),
             ErrorCode::AccountHostRequired => "hôte du serveur requis".into(),
             ErrorCode::AzureOrganizationRequired => "organisation Azure DevOps requise".into(),
+            ErrorCode::AzureOrganizationNotFound => {
+                format!("organisation Azure DevOps « {s} » introuvable")
+            }
             ErrorCode::TokenRejected => format!("jeton refusé par « {s} »"),
             ErrorCode::Forbidden => format!("accès refusé par « {s} »"),
             ErrorCode::ProviderNotFound => format!("introuvable chez « {s} »"),

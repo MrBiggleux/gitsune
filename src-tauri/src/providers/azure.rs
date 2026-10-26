@@ -58,6 +58,16 @@ async fn get(client: &reqwest::Client, url: &str, token: &str) -> Result<Value, 
         .map_err(|e| err!(ProviderApi, "dev.azure.com").detail(e))
 }
 
+/// Organisation inexistante : `dev.azure.com/<org>` répond 404 (« The resource cannot be
+/// found »), avant même de regarder le jeton (refusé : redirection vers la connexion, 203).
+fn organization_error(error: Error, org: &str) -> Error {
+    if error.code == gitsune_core::ErrorCode::ProviderNotFound {
+        err!(AzureOrganizationNotFound, org)
+    } else {
+        error
+    }
+}
+
 pub async fn check(
     client: &reqwest::Client,
     account: &Account,
@@ -69,10 +79,17 @@ pub async fn check(
         &format!("{}/_apis/connectionData?api-version=7.1-preview", base(org)),
         token,
     )
-    .await?;
+    .await
+    .map_err(|error| organization_error(error, org))?;
+    Ok(parse_connection(&data))
+}
+
+/// Utilisateur de `_apis/connectionData` : son adresse (propriété `Account`) sert aussi
+/// d'identifiant pour Git en HTTPS.
+pub(crate) fn parse_connection(data: &Value) -> AccountCheck {
     let user = &data["authenticatedUser"];
-    let email = text(&user["properties"]["Account"]["$value"]);
-    Ok(AccountCheck {
+    let email = text(&user["properties"]["Account"]["$value"]).filter(|e| !e.is_empty());
+    AccountCheck {
         ok: true,
         username: email.clone().or_else(|| text(&user["providerDisplayName"])),
         name: text(&user["providerDisplayName"]),
@@ -80,7 +97,7 @@ pub async fn check(
         email,
         error: None,
         missing_scopes: Vec::new(),
-    })
+    }
 }
 
 pub async fn repos(
@@ -296,6 +313,29 @@ pub async fn pull_requests(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `_apis/connectionData` et erreurs relevées sur le vrai service : organisation
+    /// inexistante (404) signalée comme telle, jeton refusé (203 après redirection) inchangé.
+    #[test]
+    fn verification_du_compte() {
+        let check = parse_connection(&serde_json::json!({
+            "authenticatedUser": {
+                "providerDisplayName": "Sylvain Fournier",
+                "properties": { "Account": { "$type": "System.String", "$value": "moi@exemple.fr" } }
+            }
+        }));
+        assert_eq!(check.username.as_deref(), Some("moi@exemple.fr"));
+        assert_eq!(check.email.as_deref(), Some("moi@exemple.fr"));
+        assert_eq!(check.name.as_deref(), Some("Sylvain Fournier"));
+        let missing = organization_error(err!(ProviderNotFound, "dev.azure.com"), "contoso");
+        assert_eq!(
+            missing.code,
+            gitsune_core::ErrorCode::AzureOrganizationNotFound
+        );
+        assert_eq!(missing.subject.as_deref(), Some("contoso"));
+        let rejected = organization_error(err!(TokenRejected, "dev.azure.com"), "contoso");
+        assert_eq!(rejected.code, gitsune_core::ErrorCode::TokenRejected);
+    }
     use serde_json::json;
 
     #[test]

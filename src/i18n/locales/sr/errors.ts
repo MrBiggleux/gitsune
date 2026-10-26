@@ -77,6 +77,8 @@ export const errors: Messages['errors'] = {
   accountLabelRequired: 'Dajte nalogu naziv.',
   accountHostRequired: 'Unesite adresu (host) Git servera.',
   azureOrganizationRequired: 'Unesite Azure DevOps organizaciju.',
+  azureOrganizationNotFound:
+    'Azure DevOps organizacija „{subject}” ne postoji: proverite njeno ime (ono iz adrese dev.azure.com/…).',
   tokenRejected: '{subject} je odbio token: neispravan je ili je istekao.',
   forbidden: '{subject} je odbio pristup: token nema dovoljno dozvola.',
   providerNotFound: 'Nije pronađeno na {subject}: proverite host, organizaciju ili dozvole tokena.',
