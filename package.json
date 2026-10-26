@@ -1,7 +1,7 @@
 {
   "name": "gitsune",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Client Git de bureau élégant et rapide, multi-comptes et multi-hébergeurs",
   "license": "MIT",
   "type": "module",
