@@ -613,7 +613,7 @@ function RefItem({
         </span>
       )}
       {/* Branche suivie supprimée sur le serveur : avertissement bien visible. */}
-      {ref.upstreamGone && <GoneMark path={path} refInfo={ref} />}
+      {ref.upstreamGone && <GoneMark path={path} branch={ref.shorthand} upstream={ref.upstream} />}
       {ref.ahead > 0 && (
         <span className="side-track ahead" title={t('repo.sidebar.toPush', { count: ref.ahead })}>
           <ArrowUp size={11} />

@@ -3627,6 +3627,11 @@ body.dragging-card * {
   color: var(--ok);
   animation: none;
 }
+/* Dans un onglet : même marque, un peu plus petite, alignée sur le nom de la branche. */
+.side-gone.tab-gone svg {
+  width: 12px;
+  height: 12px;
+}
 
 /* ── Paramètres du dépôt dans la vue : branches masquées, protégées, convention ── */
 
