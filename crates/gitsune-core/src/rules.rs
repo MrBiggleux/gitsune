@@ -1131,13 +1131,18 @@ mod tests {
     fn git_suit_l_include_if() {
         crate::isolate_test_config();
         let dir = tempfile::tempdir().unwrap();
-        let files = files(dir.path());
+        // Sous Windows, le dossier temporaire peut être en nom court 8.3 (`RUNNER~1`) : Git
+        // compare l'`includeIf` au chemin réel du dépôt, en noms longs. On part donc de
+        // celui-ci (sans le préfixe `\\?\` de `canonicalize`).
+        let base = std::fs::canonicalize(dir.path()).unwrap();
+        let base = PathBuf::from(base.to_string_lossy().trim_start_matches(r"\\?\"));
+        let files = files(&base);
         // Un `[` dans le dossier de l'espace : échappé dans la condition.
-        let root = dir.path().join("projets [1]");
+        let root = base.join("projets [1]");
         let repo_dir = root.join("app");
         std::fs::create_dir_all(&repo_dir).unwrap();
         git2::Repository::init(&repo_dir).unwrap();
-        let outside = dir.path().join("ailleurs");
+        let outside = base.join("ailleurs");
         std::fs::create_dir_all(&outside).unwrap();
         git2::Repository::init(&outside).unwrap();
         set_workspace_rules(
