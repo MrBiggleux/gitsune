@@ -318,6 +318,32 @@ export const repo: Messages['repo'] = {
     noContentTitle: 'Nema razlika u sadržaju',
     noContentBody: 'Promenjeni su samo režim ili ime fajla.',
     discard: 'Odbaci',
+    lines: {
+      pickHint: 'Izaberi ovu liniju (Shift: opseg, prevlačenje: više njih)',
+      selected: {
+        one: '{count} izabrana linija',
+        few: '{count} izabrane linije',
+        other: '{count} izabranih linija',
+      },
+      stage: { one: 'Stage linije', few: 'Stage {count} linije', other: 'Stage {count} linija' },
+      unstage: {
+        one: 'Unstage linije',
+        few: 'Unstage {count} linije',
+        other: 'Unstage {count} linija',
+      },
+      discard: {
+        one: 'Odbaci liniju',
+        few: 'Odbaci {count} linije',
+        other: 'Odbaci {count} linija',
+      },
+      discardTitle: {
+        one: 'Odbaciti ovu liniju?',
+        few: 'Odbaciti ove {count} linije?',
+        other: 'Odbaciti ovih {count} linija?',
+      },
+      discardMessage: 'Ove izmene radne kopije biće izgubljene; ostale ostaju.',
+      clear: 'Poništi izbor (Esc)',
+    },
     stageHunk: 'Stage hunk',
     unstageHunk: 'Unstage hunk',
     discardHunkTitle: 'Odbaciti ovaj blok?',

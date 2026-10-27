@@ -297,6 +297,17 @@ export const repo = {
     noContentTitle: 'Aucune différence de contenu',
     noContentBody: 'Seuls le mode ou le nom du fichier ont changé.',
     discard: 'Abandonner',
+    lines: {
+      pickHint: 'Choisir cette ligne (Maj : une plage, glisser : plusieurs)',
+      selected: { one: '{count} ligne choisie', other: '{count} lignes choisies' },
+      stage: { one: 'Stage la ligne', other: 'Stage les {count} lignes' },
+      unstage: { one: 'Unstage la ligne', other: 'Unstage les {count} lignes' },
+      discard: { one: 'Abandonner la ligne', other: 'Abandonner les {count} lignes' },
+      discardTitle: { one: 'Abandonner cette ligne ?', other: 'Abandonner ces {count} lignes ?' },
+      discardMessage:
+        'Ces modifications de la copie de travail seront perdues ; les autres restent.',
+      clear: 'Vider le choix (Échap)',
+    },
     stageHunk: 'Stage hunk',
     unstageHunk: 'Unstage hunk',
     discardHunkTitle: 'Abandonner ce bloc ?',

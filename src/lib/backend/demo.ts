@@ -27,7 +27,9 @@ import type {
   FlowConfig,
   FlowKind,
   Identity,
+  DiffOptions,
   Hunk,
+  LineRef,
   Issue,
   ProjectSummary,
   MergeOutcome,
@@ -59,7 +61,7 @@ import {
   workspaceOf,
 } from '../ruleLevels';
 import { DEFAULT_DIFF_OPTIONS } from '../types';
-import { coveredHunks, rehunk } from './demoHunks';
+import { coveredHunks, originsOfLines, rehunk, splitHunk } from './demoHunks';
 import {
   addDemoItem,
   commentDemoIssue,
@@ -1000,6 +1002,45 @@ const prune = (repo: DemoRepo) => {
   repo.work = repo.work.filter((f) => f.hunks.length > 0);
 };
 
+/**
+ * Indexation d'une sélection de lignes (démo) : chaque bloc simulé concerné est séparé en
+ * deux, les lignes choisies (passées à `onPicked`) et le reste, qui garde son côté.
+ */
+function splitLines(
+  work: WorkFile,
+  staged: boolean,
+  lines: LineRef[],
+  options: DiffOptions,
+  onPicked: (picked: WorkFile['hunks'][number]) => void,
+) {
+  const side = work.hunks.filter((h) => h.staged === staged);
+  const origins = originsOfLines(
+    side.map((h) => h.hunk),
+    options.contextLines,
+    lines,
+    hashString(work.path),
+  );
+  const byHunk = new Map<number, Set<number>>();
+  for (const o of origins) {
+    const kind = side[o.hunk].hunk.lines[o.line]?.kind;
+    if (kind !== 'add' && kind !== 'del') continue;
+    if (!byHunk.has(o.hunk)) byHunk.set(o.hunk, new Set());
+    byHunk.get(o.hunk)!.add(o.line);
+  }
+  if (!byHunk.size) fail('noLinesSelected');
+  for (const [index, ranks] of byHunk) {
+    const original = side[index];
+    const { picked, rest } = splitHunk(original.hunk, ranks);
+    const at = work.hunks.indexOf(original);
+    const parts = [
+      ...(rest ? [{ hunk: rest, staged }] : []),
+      ...(picked ? [{ hunk: picked, staged }] : []),
+    ];
+    work.hunks.splice(at, 1, ...parts);
+    if (picked) onPicked(parts[parts.length - 1]);
+  }
+}
+
 /** Ajoute un fichier à la copie de travail (remplace une éventuelle version précédente). */
 function putWork(repo: DemoRepo, file: WorkFile) {
   repo.work = [...repo.work.filter((f) => f.path !== file.path), file];
@@ -1721,6 +1762,25 @@ export const demoBackend: Backend = {
     );
     if (!covered.length) fail('hunkNotFound', String(hunk));
     for (const i of covered) side[i].staged = !staged;
+    changed(repo);
+  },
+  async stageLines(path, file, staged, lines, options = DEFAULT_DIFF_OPTIONS) {
+    await write();
+    const repo = repoAt(path);
+    const work = findWork(repo, file);
+    if (work.binary || work.status === 'deleted') fail('linesUnsupported', file);
+    splitLines(work, staged, lines, options, (picked) => (picked.staged = !staged));
+    changed(repo);
+  },
+  async discardLines(path, file, lines, options = DEFAULT_DIFF_OPTIONS) {
+    await write();
+    const repo = repoAt(path);
+    const work = findWork(repo, file);
+    if (work.binary || work.status === 'deleted') fail('linesUnsupported', file);
+    splitLines(work, false, lines, options, (picked) => {
+      work.hunks = work.hunks.filter((h) => h !== picked);
+    });
+    prune(repo);
     changed(repo);
   },
   async discardHunk(path, file, hunk, options = DEFAULT_DIFF_OPTIONS) {

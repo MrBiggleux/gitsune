@@ -220,6 +220,15 @@ pub struct DiffLine {
     pub text: String,
 }
 
+/// Ligne d'un diff affiché : rang du bloc, puis rang de la ligne dans ce bloc (tels que
+/// rendus par `diff`, avec les mêmes réglages d'affichage).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "camelCase")]
+pub struct LineRef {
+    pub hunk: usize,
+    pub line: usize,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Hunk {

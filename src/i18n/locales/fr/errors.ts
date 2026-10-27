@@ -23,6 +23,9 @@ export const errors = {
     'Identité Git manquante : renseignez votre nom et votre adresse (user.name, user.email).',
   hunkNotFound: 'Bloc introuvable : le fichier a changé, rafraîchissez l’affichage.',
   hunkWithIgnoredWhitespace: 'Impossible de stage un hunk quand les espaces sont ignorés.',
+  noLinesSelected: 'Aucune ligne modifiée choisie.',
+  linesUnsupported:
+    '« {subject} » ne s’indexe pas ligne par ligne (fichier binaire, supprimé ou trop gros) : indexez-le en entier.',
   fileNotInCommit: '« {subject} » n’est pas modifié par ce commit.',
   missingCommits: 'Commits de la pull request absents de votre copie : faites un fetch.',
   nothingToStash: 'Aucune modification à stasher.',

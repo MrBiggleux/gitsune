@@ -107,7 +107,7 @@ export const en: HelpContent = {
       title: 'Changes and commits',
       summary: 'Stage files or hunks, write the message, commit and push.',
       keywords:
-        'stage unstage hunk discard commit amend message summary convention conventional commits ai claude artificial intelligence spell checker template signing push',
+        'stage unstage hunk line lines pick selection partial discard commit amend message summary convention conventional commits ai claude artificial intelligence spell checker template signing push',
       blocks: [
         {
           type: 'p',
@@ -117,6 +117,7 @@ export const en: HelpContent = {
           type: 'steps',
           items: [
             '**Stage** a file (hover button or right-click), everything at once (“Stage all”), or only some **hunks** from the file diff (“Stage hunk”).',
+            '**Line by line**: in the diff of a changed file, click the margin (line numbers) of the added or removed lines to take; **Shift+click** picks a range, **dragging** takes several. The bar at the bottom then offers “Stage lines”, “Unstage lines” on the staged side, or “Discard lines”; right-click a line for that line only. Esc clears the selection.',
             '**Write the summary** of the commit, then an optional description (Markdown allowed). The commit area shows the target branch; a padlock marks a protected branch.',
             '**Commit** ({key:commit}), or “Commit and push” in one go. “Amend” replaces the last commit.',
           ],
@@ -124,7 +125,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Discarding** a change (file or hunk) asks for confirmation: it is lost.',
+            '**Discarding** a change (file, hunk or lines) asks for confirmation: it is lost.',
             '**Conventional Commits**: if the repository follows the convention (see [repository settings](#repoSettings)), the summary is checked and Tab completes the suggested type.',
             '**AI-written message**: the ✦ button of the summary writes the message from the staged diff and the style of recent commits (including the repository convention); click again to stop. The magnifier button, next to Amend, **reviews** the staged changes before committing. See [AI helpers](#assist).',
             '**Spell checker**: underlined words, right-click for suggestions or to add to the dictionary. Languages in Settings › Spelling (or per repository).',

@@ -20,6 +20,9 @@ export const errors: Messages['errors'] = {
   noIdentity: 'Nedostaje Git identitet: unesite ime i adresu (user.name, user.email).',
   hunkNotFound: 'Blok nije pronađen: fajl se promenio, osvežite prikaz.',
   hunkWithIgnoredWhitespace: 'Stage hunka nije moguć dok se razmaci ignorišu.',
+  noLinesSelected: 'Nijedna izmenjena linija nije izabrana.',
+  linesUnsupported:
+    '„{subject}” se ne može stage-ovati liniju po liniju (binarni, obrisani ili prevelik fajl): stage-ujte ga ceo.',
   fileNotInCommit: '„{subject}” nije izmenjen ovim komitom.',
   missingCommits: 'Komitovi pull request-a nedostaju u vašoj kopiji: uradite fetch.',
   nothingToStash: 'Nema izmena za stash.',

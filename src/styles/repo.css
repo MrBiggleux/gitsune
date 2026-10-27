@@ -1370,6 +1370,48 @@
     color-mix(in srgb, var(--border) 50%, transparent) 5px 6px
   );
 }
+.diff-gutter {
+  display: flex;
+  flex: none;
+}
+/* Ligne modifiée de la copie de travail : la marge sert à la choisir. */
+.diff-gutter[title] {
+  cursor: pointer;
+}
+.diff-gutter[title]:hover .ln,
+.diff-gutter[title]:hover .sign {
+  color: var(--text);
+}
+.diff-line.selected .ln,
+.diff-line.selected .sign {
+  background: var(--accent);
+  color: var(--on-accent);
+  opacity: 1;
+}
+.diff-line.selected .code {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.diff-selection-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elev-2);
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+  translate: -50% 0;
+}
+.diff-selection-count {
+  margin-right: 4px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
 .diff-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1826,6 +1868,7 @@
 /* ── Options du diff ─────────────────────────────────────────────────────── */
 
 .diff {
+  position: relative;
   container-type: inline-size;
 }
 /* Recherche dans un diff (Ctrl+F) : barre sous les options, correspondances surlignées. */

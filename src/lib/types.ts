@@ -190,6 +190,12 @@ export interface DiffLine {
   text: string;
 }
 
+/** Ligne d'un diff affiché : rang du bloc, puis rang de la ligne dans ce bloc. */
+export interface LineRef {
+  hunk: number;
+  line: number;
+}
+
 export interface Hunk {
   header: string;
   oldStart: number;

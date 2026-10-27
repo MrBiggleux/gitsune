@@ -174,6 +174,8 @@ pub fn run() {
             commands::discard,
             commands::stage_hunk,
             commands::discard_hunk,
+            commands::stage_lines,
+            commands::discard_lines,
             commands::commit,
             commands::hooks_info,
             commands::link_hooks,

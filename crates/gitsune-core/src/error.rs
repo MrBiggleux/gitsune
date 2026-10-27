@@ -30,6 +30,8 @@ pub enum ErrorCode {
     NoIdentity,
     HunkNotFound,
     HunkWithIgnoredWhitespace,
+    NoLinesSelected,
+    LinesUnsupported,
     FileNotInCommit,
     /// Commits d'une pull request absents de la copie (un fetch les apporte).
     MissingCommits,
@@ -292,6 +294,10 @@ impl fmt::Display for Error {
             ErrorCode::HunkNotFound => "bloc introuvable, le fichier a changé".into(),
             ErrorCode::HunkWithIgnoredWhitespace => {
                 "indexation d'un bloc impossible quand les espaces sont ignorés".into()
+            }
+            ErrorCode::NoLinesSelected => "aucune ligne modifiée choisie".into(),
+            ErrorCode::LinesUnsupported => {
+                format!("« {s} » ne s'indexe pas ligne par ligne (binaire, supprimé ou trop gros)")
             }
             ErrorCode::FileNotInCommit => format!("« {s} » n'est pas modifié par ce commit"),
             ErrorCode::MissingCommits => {

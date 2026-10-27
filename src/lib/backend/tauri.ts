@@ -153,6 +153,10 @@ export const tauriBackend: Backend = {
     call<void>('stage_hunk')({ path, file, hunk, staged, options }),
   discardHunk: (path, file, hunk, options = DEFAULT_DIFF_OPTIONS) =>
     call<void>('discard_hunk')({ path, file, hunk, options }),
+  stageLines: (path, file, staged, lines, options = DEFAULT_DIFF_OPTIONS) =>
+    call<void>('stage_lines')({ path, file, staged, lines, options }),
+  discardLines: (path, file, lines, options = DEFAULT_DIFF_OPTIONS) =>
+    call<void>('discard_lines')({ path, file, lines, options }),
   commit: (path, message, amend, noVerify) =>
     call<string>('commit')({ path, message, amend, noVerify: noVerify ?? false }),
   hooksInfo: (path) => call<never>('hooks_info')({ path }),

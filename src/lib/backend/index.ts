@@ -51,6 +51,7 @@ import type {
   CommitPage,
   ConflictFile,
   DiffOptions,
+  LineRef,
   DiffTarget,
   FetchOptions,
   FileBlob,
@@ -197,6 +198,16 @@ export interface Backend {
     options?: DiffOptions,
   ): Promise<void>;
   discardHunk(path: string, file: string, hunk: number, options?: DiffOptions): Promise<void>;
+  /** Indexe (ou désindexe si `staged`) seulement des lignes choisies du diff affiché. */
+  stageLines(
+    path: string,
+    file: string,
+    staged: boolean,
+    lines: LineRef[],
+    options?: DiffOptions,
+  ): Promise<void>;
+  /** Abandonne seulement des lignes choisies des modifications non indexées. */
+  discardLines(path: string, file: string, lines: LineRef[], options?: DiffOptions): Promise<void>;
   /** Commit ; les hooks pre-commit, commit-msg et post-commit s'exécutent sauf `noVerify`. */
   commit(path: string, message: string, amend: boolean, noVerify?: boolean): Promise<string>;
   /** Hooks actifs et dossiers de hooks fournis par le dépôt. */

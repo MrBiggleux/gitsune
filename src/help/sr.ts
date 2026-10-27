@@ -108,7 +108,7 @@ export const sr: HelpContent = {
       title: 'Izmene i commitovi',
       summary: 'Stage-ujte fajlove ili blokove, napišite poruku, commit i push.',
       keywords:
-        'stage unstage hunk blok odbaci commit amend poruka rezime konvencija conventional commits ai claude veštačka inteligencija pravopis šablon potpis push',
+        'stage unstage hunk blok linija linije izbor delimično odbaci commit amend poruka rezime konvencija conventional commits ai claude veštačka inteligencija pravopis šablon potpis push',
       blocks: [
         {
           type: 'p',
@@ -118,6 +118,7 @@ export const sr: HelpContent = {
           type: 'steps',
           items: [
             '**Stage-ujte** fajl (dugme pri prelasku mišem ili desni klik), sve odjednom („Stage all”), ili samo neke **blokove** iz diff-a fajla („Stage hunk”).',
+            '**Liniju po liniju**: u diff-u izmenjenog fajla kliknite u marginu (brojevi linija) dodatih ili obrisanih linija koje uzimate; **Shift+klik** bira opseg, **prevlačenje** uzima više njih. Traka na dnu tada nudi „Stage linija”, „Unstage linija” na staged strani, ili „Odbaci linije”; desni klik na liniju za samo tu liniju. Esc poništava izbor.',
             '**Napišite rezime** commita, pa opcioni opis (Markdown je dozvoljen). Zona commita prikazuje ciljnu granu; katanac označava zaštićenu granu.',
             '**Commit** ({key:commit}), ili „Commit, pa push” odjednom. „Amend” zamenjuje poslednji commit.',
           ],
@@ -125,7 +126,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Odbacivanje** izmene (fajla ili bloka) traži potvrdu: ona se gubi.',
+            '**Odbacivanje** izmene (fajla, bloka ili linija) traži potvrdu: ona se gubi.',
             '**Conventional Commits**: ako repozitorijum prati konvenciju (vidi [podešavanja repozitorijuma](#repoSettings)), rezime se proverava, a Tab dovršava predloženi tip.',
             '**Poruka koju piše AI**: dugme ✦ u rezimeu piše poruku na osnovu indeksiranog diffa i stila poslednjih commit-ova (uključujući konvenciju repozitorijuma); drugi klik je zaustavlja. Dugme lupe, pored Amend, **pregleda** indeksirane izmene pre commit-a. Vidi [AI pomoć](#assist).',
             '**Provera pravopisa**: podvučene reči, desni klik za predloge ili dodavanje u rečnik. Jezici u Podešavanja › Pravopis (ili po repozitorijumu).',

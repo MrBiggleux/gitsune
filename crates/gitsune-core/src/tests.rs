@@ -3771,3 +3771,95 @@ fn ecritures_sans_suivre_les_liens_symboliques() {
     assert!(!link.symlink_metadata().unwrap().file_type().is_symlink());
     assert_eq!(std::fs::read_to_string(&outside).unwrap(), "intact\n");
 }
+
+/// Contenu d'un fichier dans l'index.
+fn index_text(r: &Repo, file: &str) -> String {
+    let repo = git2::Repository::open(&r.path).unwrap();
+    let index = repo.index().unwrap();
+    let entry = index.get_path(std::path::Path::new(file), 0).unwrap();
+    let blob = repo.find_blob(entry.id).unwrap();
+    String::from_utf8(blob.content().to_vec()).unwrap()
+}
+
+/// Lignes d'un diff affiché (bloc, rang) dont le texte est l'un de ceux donnés.
+fn pick(d: &FileDiff, texts: &[&str]) -> Vec<LineRef> {
+    let mut out = Vec::new();
+    for (h, hunk) in d.hunks.iter().enumerate() {
+        for (l, line) in hunk.lines.iter().enumerate() {
+            if line.kind != DiffLineKind::Context && texts.contains(&line.text.as_str()) {
+                out.push(LineRef { hunk: h, line: l });
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn indexation_ligne_par_ligne() {
+    let r = Repo::new();
+    r.commit("f.txt", "a\nb\nc\nd\n", "init");
+    // b → B, ajout de x et y après d.
+    r.write("f.txt", "a\nB\nc\nd\nx\ny\n");
+    let target = |staged| DiffTarget::Workdir {
+        path: "f.txt".into(),
+        staged,
+    };
+    let d = diff::diff(r.p(), &target(false), &D).unwrap();
+
+    // Seulement l'ajout de « x » : ni le remplacement de b, ni « y ».
+    index::stage_lines(r.p(), "f.txt", false, &pick(&d, &["x"]), &D).unwrap();
+    assert_eq!(index_text(&r, "f.txt"), "a\nb\nc\nd\nx\n");
+    assert_eq!(r.read("f.txt"), "a\nB\nc\nd\nx\ny\n");
+
+    // La suppression de « b » seule (sans l'ajout de « B ») : b disparaît de l'index.
+    let d = diff::diff(r.p(), &target(false), &D).unwrap();
+    index::stage_lines(r.p(), "f.txt", false, &pick(&d, &["b"]), &D).unwrap();
+    assert_eq!(index_text(&r, "f.txt"), "a\nc\nd\nx\n");
+
+    // Désindexer « x » : l'index le perd, la suppression de b reste indexée.
+    let staged = diff::diff(r.p(), &target(true), &D).unwrap();
+    index::stage_lines(r.p(), "f.txt", true, &pick(&staged, &["x"]), &D).unwrap();
+    assert_eq!(index_text(&r, "f.txt"), "a\nc\nd\n");
+    // Désindexer la suppression de b : l'index revient à HEAD.
+    let staged = diff::diff(r.p(), &target(true), &D).unwrap();
+    index::stage_lines(r.p(), "f.txt", true, &pick(&staged, &["b"]), &D).unwrap();
+    assert_eq!(index_text(&r, "f.txt"), "a\nb\nc\nd\n");
+
+    // Abandonner « y » dans la copie de travail ; le reste ne bouge pas.
+    let d = diff::diff(r.p(), &target(false), &D).unwrap();
+    index::discard_lines(r.p(), "f.txt", &pick(&d, &["y"]), &D).unwrap();
+    assert_eq!(r.read("f.txt"), "a\nB\nc\nd\nx\n");
+    // Abandonner l'ajout de « B » seul : b supprimé reste supprimé.
+    let d = diff::diff(r.p(), &target(false), &D).unwrap();
+    index::discard_lines(r.p(), "f.txt", &pick(&d, &["B"]), &D).unwrap();
+    assert_eq!(r.read("f.txt"), "a\nc\nd\nx\n");
+
+    // Aucune ligne modifiée choisie.
+    let d = diff::diff(r.p(), &target(false), &D).unwrap();
+    let err = index::stage_lines(r.p(), "f.txt", false, &[], &D).unwrap_err();
+    assert_eq!(err.code, ErrorCode::NoLinesSelected);
+    assert!(!d.hunks.is_empty());
+}
+
+#[test]
+fn indexation_ligne_par_ligne_fichier_nouveau_et_chemin_avec_espaces() {
+    let r = Repo::new();
+    r.commit("base.txt", "base\n", "init");
+    r.write("dossier é/mon fichier.txt", "un\ndeux\ntrois");
+    let target = DiffTarget::Workdir {
+        path: "dossier é/mon fichier.txt".into(),
+        staged: false,
+    };
+    let d = diff::diff(r.p(), &target, &D).unwrap();
+    // Fichier non suivi : seules « un » et « trois » (sans retour à la ligne final).
+    index::stage_lines(
+        r.p(),
+        "dossier é/mon fichier.txt",
+        false,
+        &pick(&d, &["un", "trois"]),
+        &D,
+    )
+    .unwrap();
+    assert_eq!(index_text(&r, "dossier é/mon fichier.txt"), "un\ntrois");
+    assert_eq!(r.read("dossier é/mon fichier.txt"), "un\ndeux\ntrois");
+}

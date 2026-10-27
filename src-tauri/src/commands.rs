@@ -302,6 +302,41 @@ pub async fn stage_hunk(
     .await
 }
 
+/// Indexe ou désindexe seulement des lignes choisies d'un fichier.
+#[tauri::command]
+pub async fn stage_lines(
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+    staged: bool,
+    lines: Vec<LineRef>,
+    options: DiffOptions,
+) -> CmdResult<()> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        index::stage_lines(&path, &file, staged, &lines, &options)?;
+        hooks::after_index_change(&path, false);
+        Ok(())
+    })
+    .await
+}
+
+/// Abandonne seulement des lignes choisies des modifications non indexées.
+#[tauri::command]
+pub async fn discard_lines(
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+    lines: Vec<LineRef>,
+    options: DiffOptions,
+) -> CmdResult<()> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        index::discard_lines(&path, &file, &lines, &options)?;
+        hooks::after_index_change(&path, true);
+        Ok(())
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn discard_hunk(
     state: State<'_, AppState>,

@@ -107,7 +107,7 @@ export const fr: HelpContent = {
       title: 'Modifications et commits',
       summary: 'Stager des fichiers ou des blocs, écrire le message, commiter et pusher.',
       keywords:
-        'stage unstage hunk bloc abandonner discard commit amend message résumé convention conventional commits ia claude intelligence artificielle correcteur orthographe modèle signature push',
+        'stage unstage hunk bloc ligne lignes choisir sélection partiel abandonner discard commit amend message résumé convention conventional commits ia claude intelligence artificielle correcteur orthographe modèle signature push',
       blocks: [
         {
           type: 'p',
@@ -117,6 +117,7 @@ export const fr: HelpContent = {
           type: 'steps',
           items: [
             '**Stagez** un fichier (bouton au survol ou clic droit), tout d’un coup (« Stage all »), ou seulement certains **blocs** depuis le diff du fichier (« Stage hunk »).',
+            '**Ligne par ligne** : dans le diff d’un fichier modifié, cliquez dans la marge (numéros de ligne) des lignes ajoutées ou supprimées à prendre ; **Maj+clic** choisit une plage, **glisser** en prend plusieurs. La barre en bas propose alors « Stage les lignes », « Unstage les lignes » côté staged, ou « Abandonner les lignes » ; clic droit sur une ligne pour la seule ligne. Échap vide le choix.',
             '**Écrivez le résumé** du commit, puis une description facultative (Markdown accepté). La zone indique la branche visée ; un cadenas signale une branche protégée.',
             '**Commitez** ({key:commit}), ou « Commit puis push » en une fois. « Amend » remplace le dernier commit.',
           ],
@@ -124,7 +125,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Abandonner** une modification (fichier ou bloc) demande confirmation : elle est perdue.',
+            '**Abandonner** une modification (fichier, bloc ou lignes) demande confirmation : elle est perdue.',
             '**Conventional Commits** : si le dépôt suit la convention (voir [paramètres du dépôt](#repoSettings)), le résumé est vérifié et Tab complète le type proposé.',
             '**Message rédigé par l’IA** : le bouton ✦ du résumé fait rédiger le message d’après le diff indexé et le style des derniers commits (convention du dépôt comprise) ; un second clic l’arrête. Le bouton loupe, à côté d’Amend, fait **relire** les modifications indexées avant le commit. Voir [Aides IA](#assist).',
             '**Correcteur orthographique** : mots soulignés, clic droit pour les suggestions ou l’ajout au dictionnaire. Langues dans Réglages › Orthographe (ou par dépôt).',
