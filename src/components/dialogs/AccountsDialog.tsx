@@ -1,10 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  Building2,
   Check,
   CircleAlert,
   Copy,
   ExternalLink,
   KeyRound,
+  LogIn,
+  MonitorCheck,
   Plus,
   ChevronRight,
   ShieldCheck,
@@ -13,12 +16,20 @@ import {
   RefreshCw,
   TriangleAlert,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t as translate, useT } from '../../i18n';
 import { isEngineError } from '../../i18n/errors';
 import { backend } from '../../lib/backend';
 import { openLink } from '../../lib/openLink';
-import type { Account, AccountCheck, AccountInput, ProviderKind, SshKey } from '../../lib/types';
+import type {
+  Account,
+  AccountAuth,
+  AccountCheck,
+  AccountInput,
+  DeviceCode,
+  ProviderKind,
+  SshKey,
+} from '../../lib/types';
 import {
   accountInput,
   PROVIDERS,
@@ -32,7 +43,7 @@ import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { openMenu } from '../Menu';
 import { Select } from '../Select';
-import { Avatar, Field, Setting, Spinner, Switch } from '../ui';
+import { Avatar, Field, Segmented, Setting, Spinner, Switch } from '../ui';
 import { AccountAvatar, ProviderMark } from './common';
 import { SshKeysSettings } from './SshKeysSettings';
 
@@ -153,6 +164,7 @@ const blankInput = (provider: ProviderKind = 'github'): AccountInput => ({
   username: '',
   email: null,
   organization: null,
+  repoFilter: null,
   sshKeyPath: null,
 });
 
@@ -178,6 +190,17 @@ function tokenUrl(input: AccountInput): string | null {
   }
   return tokenSettingsUrl(input.provider, input.host, input.organization);
 }
+
+/** Résultat de vérification pour une erreur (moteur ou JavaScript). */
+const failedCheck = (e: unknown): AccountCheck => ({
+  ok: false,
+  username: null,
+  name: null,
+  avatarUrl: null,
+  email: null,
+  error: isEngineError(e) ? e : { code: 'unknown', detail: errorText(e) },
+  missingScopes: [],
+});
 
 /** GitHub : création d'un jeton à granularité fine (droits à choisir à la main). */
 function fineTokenUrl(input: AccountInput): string | null {
@@ -294,8 +317,30 @@ function AccountsTab({ initial, keys }: { initial?: string; keys: SshKey[] }) {
                   </Star>
                 )}
                 {a.hasToken && (
-                  <span className="badge ok" title={t('dialogs.accounts.tokenBadgeTitle')}>
-                    <KeyRound size={10} /> {t('dialogs.accounts.tokenBadge')}
+                  <span
+                    className="badge ok"
+                    title={t(
+                      a.auth === 'entra'
+                        ? 'dialogs.accounts.entraBadgeTitle'
+                        : a.auth === 'windows'
+                          ? 'dialogs.accounts.windowsBadgeTitle'
+                          : 'dialogs.accounts.tokenBadgeTitle',
+                    )}
+                  >
+                    {a.auth === 'entra' ? (
+                      <LogIn size={10} />
+                    ) : a.auth === 'windows' ? (
+                      <MonitorCheck size={10} />
+                    ) : (
+                      <KeyRound size={10} />
+                    )}{' '}
+                    {t(
+                      a.auth === 'entra'
+                        ? 'dialogs.accounts.auth.entraShort'
+                        : a.auth === 'windows'
+                          ? 'dialogs.accounts.auth.windowsShort'
+                          : 'dialogs.accounts.tokenBadge',
+                    )}
                   </span>
                 )}
               </span>
@@ -361,6 +406,16 @@ function AccountForm({
   const [token, setToken] = useState('');
   const [saving, setSaving] = useState(false);
   const [check, setCheck] = useState<AccountCheck | 'checking' | null>(null);
+  // Connexion Microsoft : code affiché, puis connexion terminée (à enregistrer).
+  const [flow, setFlow] = useState<{ code: DeviceCode; done: boolean } | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+  // Connexion abandonnée (dialogue fermé sans enregistrer) : oubliée par le moteur.
+  const pendingFlow = useRef<string | null>(null);
+  useEffect(() => {
+    return () => {
+      if (pendingFlow.current) void backend.entraCancel(pendingFlow.current);
+    };
+  }, []);
   // Options avancées (serveur auto-hébergé, adresse, clé SSH) : ouvertes si déjà utilisées.
   const [advanced, setAdvanced] = useState(
     () =>
@@ -380,16 +435,27 @@ function AccountForm({
   // Page des jetons existants : ajouter une portée manquante au jeton déjà créé.
   const editTokenLink = tokenSettingsUrl(input.provider, input.host, input.organization);
   const selfHosted = input.provider === 'generic';
+  // Azure DevOps : jeton, connexion Microsoft (dev.azure.com) ou compte Windows (serveur).
+  const auth: AccountAuth = input.provider === 'azure' ? (input.auth ?? 'token') : 'token';
+  const onServer = input.host.trim() !== '' && input.host.trim() !== PROVIDERS.azure.host;
+  const signedIn = !!flow?.done || (account?.auth === 'entra' && account.hasToken);
   const valid =
     !!input.host.trim() &&
     !!input.username.trim() &&
-    (input.provider !== 'azure' || !!input.organization?.trim());
-  // L'utilisateur vient de la vérification ; on peut aussi le saisir.
+    (input.provider !== 'azure' || !!input.organization?.trim()) &&
+    (auth !== 'entra' || signedIn) &&
+    (auth !== 'windows' || onServer);
+  // L'utilisateur vient de la vérification ; on peut aussi le saisir. Bitbucket l'exige
+  // (ou l'adresse du compte, pour un jeton d'API) : il sert à s'identifier.
   const canVerify =
     input.provider !== 'generic' &&
-    input.provider !== 'bitbucket' &&
-    (!!token.trim() || !!account?.hasToken) &&
-    (input.provider !== 'azure' || !!input.organization?.trim());
+    (auth === 'windows'
+      ? onServer
+      : auth === 'entra'
+        ? signedIn
+        : !!token.trim() || !!account?.hasToken) &&
+    (input.provider !== 'azure' || !!input.organization?.trim()) &&
+    (input.provider !== 'bitbucket' || !!input.username.trim() || !!input.email?.trim());
 
   const payload = (removeToken = false): AccountInput => ({
     ...input,
@@ -399,7 +465,10 @@ function AccountForm({
     // Sans adresse propre au compte : celle de l'auteur global.
     email: input.email?.trim() || null,
     organization: input.organization?.trim() || null,
-    ...(removeToken ? { token: '' } : token ? { token } : {}),
+    repoFilter: input.repoFilter?.trim() || null,
+    auth,
+    entraFlow: auth === 'entra' && flow?.done ? flow.code.flowId : null,
+    ...(auth !== 'token' ? {} : removeToken ? { token: '' } : token ? { token } : {}),
   });
 
   const submit = async (removeToken = false) => {
@@ -407,6 +476,9 @@ function AccountForm({
     try {
       const saved = await save(payload(removeToken));
       setToken('');
+      // Connexion Microsoft enregistrée : plus rien à annuler.
+      pendingFlow.current = null;
+      setFlow(null);
       notify.success(t(account ? 'dialogs.accounts.saved' : 'dialogs.accounts.added'), saved.label);
       onSaved(saved);
     } catch (e) {
@@ -416,31 +488,81 @@ function AccountForm({
     }
   };
 
+  // Vérification réussie : complète l'utilisateur et propose l'adresse du compte.
+  const fillFrom = (result: AccountCheck) => {
+    // Adresse publique du compte : proposée (options avancées ouvertes pour la montrer)
+    // si aucune n'est saisie et qu'elle diffère de celle de l'auteur global.
+    const email = result.email?.trim();
+    const fill = !input.email?.trim() && !!email && email !== globalIdentity?.email;
+    setInput((i) => ({
+      ...i,
+      username: i.username.trim() || result.username || '',
+      ...(fill ? { email } : {}),
+    }));
+    if (fill) setAdvanced(true);
+  };
+
+  // Connexion Microsoft : code copié et page de connexion ouverte ; le moteur attend la
+  // saisie du code, puis vérifie le compte dans l'organisation.
+  const signIn = async () => {
+    const organization = input.organization?.trim() ?? '';
+    setCheck(null);
+    setSigningIn(true);
+    try {
+      if (pendingFlow.current) void backend.entraCancel(pendingFlow.current);
+      const code = await backend.entraStart(organization);
+      pendingFlow.current = code.flowId;
+      setFlow({ code, done: false });
+      void navigator.clipboard.writeText(code.userCode).catch(() => undefined);
+      void openLink(code.verificationUri);
+      const result = await backend.entraWait(code.flowId, organization);
+      setFlow({ code, done: true });
+      setCheck(result);
+      if (result.ok) fillFrom(result);
+    } catch (e) {
+      pendingFlow.current = null;
+      setFlow(null);
+      setCheck(failedCheck(e));
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const cancelSignIn = () => {
+    if (pendingFlow.current) void backend.entraCancel(pendingFlow.current);
+    pendingFlow.current = null;
+    setFlow(null);
+  };
+
+  const changeAuth = (mode: AccountAuth) => {
+    cancelSignIn();
+    setCheck(null);
+    set({
+      auth: mode,
+      // Entra : dev.azure.com seulement ; Windows : un serveur à indiquer.
+      host:
+        mode === 'entra' ? PROVIDERS.azure.host : mode === 'windows' && !onServer ? '' : input.host,
+    });
+    if (mode === 'windows') setAdvanced(false);
+  };
+
   // Vérifie le jeton (même avant l'enregistrement) et complète l'utilisateur.
   const verify = async () => {
     setCheck('checking');
     try {
       const result = await backend.checkAccountInput({ ...payload(), token: token || undefined });
       setCheck(result);
-      if (result.ok) {
-        setInput((i) => ({ ...i, username: i.username.trim() || result.username || '' }));
-      }
+      if (result.ok) fillFrom(result);
     } catch (e) {
-      setCheck({
-        ok: false,
-        username: null,
-        name: null,
-        avatarUrl: null,
-        email: null,
-        error: isEngineError(e) ? e : { code: 'unknown', detail: errorText(e) },
-        missingScopes: [],
-      });
+      setCheck(failedCheck(e));
     }
   };
 
   const changeProvider = (provider: ProviderKind) => {
     setCheck(null);
+    cancelSignIn();
     set({
+      auth: 'token',
       provider,
       host:
         !input.host || input.host === PROVIDERS[input.provider].host
@@ -457,14 +579,19 @@ function AccountForm({
         </Field>
         {input.provider === 'azure' ? (
           <Field
-            label={t('dialogs.accounts.organization')}
-            help={t('dialogs.accounts.organizationHelp')}
+            label={t(onServer ? 'dialogs.accounts.collection' : 'dialogs.accounts.organization')}
+            help={t(
+              onServer ? 'dialogs.accounts.collectionHelp' : 'dialogs.accounts.organizationHelp',
+            )}
           >
             <input
               className="input mono"
               value={input.organization ?? ''}
-              onChange={(e) => set({ organization: e.target.value })}
-              placeholder="contoso"
+              onChange={(e) => {
+                set({ organization: e.target.value });
+                if (auth === 'entra') cancelSignIn();
+              }}
+              placeholder={onServer ? 'tfs/DefaultCollection' : 'contoso'}
               spellCheck={false}
             />
           </Field>
@@ -483,52 +610,36 @@ function AccountForm({
         )}
       </div>
 
-      <Field
-        label={t('dialogs.accounts.token')}
-        help={
-          <>
-            {tokenHelp(input.provider)}{' '}
-            {link && (
-              <button
-                type="button"
-                className="link-btn"
-                title={fineLink ? t('dialogs.accounts.createTokenScoped') : undefined}
-                onClick={() => void openLink(link)}
-              >
-                {t('dialogs.accounts.createToken')} <ExternalLink size={11} />
-              </button>
-            )}
-            {fineLink && (
-              <>
-                {' · '}
-                <button type="button" className="link-btn" onClick={() => void openLink(fineLink)}>
-                  {t('dialogs.accounts.createFineToken')} <ExternalLink size={11} />
-                </button>
-              </>
-            )}
-          </>
-        }
-      >
-        <div className="input-row">
-          <input
-            className="input mono"
-            type="password"
-            value={token}
-            onChange={(e) => {
-              setToken(e.target.value);
-              setCheck(null);
-            }}
-            onKeyDown={(e) => e.key === 'Enter' && canVerify && void verify()}
-            placeholder={t(
-              account?.hasToken
-                ? 'dialogs.accounts.tokenSaved'
-                : 'dialogs.accounts.tokenPlaceholder',
-            )}
-            autoComplete="off"
-            spellCheck={false}
-            autoFocus={!account}
+      {input.provider === 'azure' && (
+        <Field
+          label={t('dialogs.accounts.auth.label')}
+          help={t(`dialogs.accounts.auth.${auth}Help`)}
+        >
+          <Segmented<AccountAuth>
+            value={auth}
+            onChange={changeAuth}
+            options={[
+              { value: 'token', label: t('dialogs.accounts.auth.token') },
+              { value: 'entra', label: t('dialogs.accounts.auth.entra') },
+              { value: 'windows', label: t('dialogs.accounts.auth.windows') },
+            ]}
           />
-          {input.provider !== 'generic' && input.provider !== 'bitbucket' && (
+        </Field>
+      )}
+
+      {auth === 'windows' && (
+        <Field label={t('dialogs.accounts.server')} help={t('dialogs.accounts.auth.serverHelp')}>
+          <div className="input-row">
+            <input
+              className="input mono"
+              value={onServer ? input.host : ''}
+              onChange={(e) => {
+                set({ host: e.target.value });
+                setCheck(null);
+              }}
+              placeholder="devops.contoso.local"
+              spellCheck={false}
+            />
             <button
               type="button"
               className="btn"
@@ -536,33 +647,171 @@ function AccountForm({
               disabled={!canVerify || check === 'checking'}
               title={t('dialogs.accounts.verifyHint')}
             >
-              {check === 'checking' ? <Spinner size={13} /> : <ShieldCheck size={15} />}
+              {check === 'checking' ? <Spinner size={13} /> : <MonitorCheck size={15} />}
               {t('dialogs.accounts.verify')}
             </button>
-          )}
-          {account?.hasToken && (
-            <button
-              type="button"
-              className="icon-btn"
-              disabled={saving}
-              onClick={() =>
-                confirm({
-                  title: t('dialogs.accounts.removeTokenConfirmTitle', {
-                    name: account.label || account.username,
-                  }),
-                  message: t('dialogs.accounts.removeTokenConfirmMessage'),
-                  confirm: t('common.remove'),
-                  danger: true,
-                  onConfirm: () => submit(true),
-                })
-              }
-              title={t('dialogs.accounts.removeTokenTitle')}
+          </div>
+        </Field>
+      )}
+
+      {auth === 'entra' && (
+        <Field label={t('dialogs.accounts.entra.title')} help={t('dialogs.accounts.entra.help')}>
+          {flow && !flow.done ? (
+            <motion.div
+              className="entra-code"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
             >
-              <Trash2 size={15} />
-            </button>
+              <span className="faint">{t('dialogs.accounts.entra.enterCode')}</span>
+              <code className="entra-code-value">{flow.code.userCode}</code>
+              <button
+                type="button"
+                className="icon-btn"
+                title={t('common.copy')}
+                onClick={() => {
+                  void navigator.clipboard.writeText(flow.code.userCode);
+                  notify.flash(t('repo.menus.copied'));
+                }}
+              >
+                <Copy size={14} />
+              </button>
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => void openLink(flow.code.verificationUri)}
+              >
+                {t('dialogs.accounts.entra.openPage')} <ExternalLink size={12} />
+              </button>
+              <span className="grow" />
+              <span className="entra-waiting faint">
+                <Spinner size={12} /> {t('dialogs.accounts.entra.waiting')}
+              </span>
+              <button type="button" className="btn small ghost" onClick={cancelSignIn}>
+                {t('common.cancel')}
+              </button>
+            </motion.div>
+          ) : (
+            <div className="input-row">
+              <button
+                type="button"
+                className="btn primary"
+                disabled={!input.organization?.trim() || signingIn}
+                onClick={() => void signIn()}
+              >
+                {signingIn ? <Spinner size={13} /> : <LogIn size={15} />}
+                {t(signedIn ? 'dialogs.accounts.entra.again' : 'dialogs.accounts.entra.signIn')}
+              </button>
+              <span className={`entra-state${signedIn ? ' ok' : ''}`}>
+                {signedIn ? <Check size={14} /> : <Building2 size={14} />}
+                {t(
+                  signedIn
+                    ? 'dialogs.accounts.entra.signedIn'
+                    : 'dialogs.accounts.entra.notSignedIn',
+                )}
+              </span>
+              {account?.auth === 'entra' && account.hasToken && !flow && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void verify()}
+                  disabled={check === 'checking'}
+                  title={t('dialogs.accounts.verifyHint')}
+                >
+                  {check === 'checking' ? <Spinner size={13} /> : <ShieldCheck size={15} />}
+                  {t('dialogs.accounts.verify')}
+                </button>
+              )}
+            </div>
           )}
-        </div>
-      </Field>
+        </Field>
+      )}
+
+      {auth === 'token' && (
+        <Field
+          label={t('dialogs.accounts.token')}
+          help={
+            <>
+              {tokenHelp(input.provider)}{' '}
+              {link && (
+                <button
+                  type="button"
+                  className="link-btn"
+                  title={fineLink ? t('dialogs.accounts.createTokenScoped') : undefined}
+                  onClick={() => void openLink(link)}
+                >
+                  {t('dialogs.accounts.createToken')} <ExternalLink size={11} />
+                </button>
+              )}
+              {fineLink && (
+                <>
+                  {' · '}
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => void openLink(fineLink)}
+                  >
+                    {t('dialogs.accounts.createFineToken')} <ExternalLink size={11} />
+                  </button>
+                </>
+              )}
+            </>
+          }
+        >
+          <div className="input-row">
+            <input
+              className="input mono"
+              type="password"
+              value={token}
+              onChange={(e) => {
+                setToken(e.target.value);
+                setCheck(null);
+              }}
+              onKeyDown={(e) => e.key === 'Enter' && canVerify && void verify()}
+              placeholder={t(
+                account?.hasToken
+                  ? 'dialogs.accounts.tokenSaved'
+                  : 'dialogs.accounts.tokenPlaceholder',
+              )}
+              autoComplete="off"
+              spellCheck={false}
+              autoFocus={!account}
+            />
+            {input.provider !== 'generic' && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void verify()}
+                disabled={!canVerify || check === 'checking'}
+                title={t('dialogs.accounts.verifyHint')}
+              >
+                {check === 'checking' ? <Spinner size={13} /> : <ShieldCheck size={15} />}
+                {t('dialogs.accounts.verify')}
+              </button>
+            )}
+            {account?.hasToken && (
+              <button
+                type="button"
+                className="icon-btn"
+                disabled={saving}
+                onClick={() =>
+                  confirm({
+                    title: t('dialogs.accounts.removeTokenConfirmTitle', {
+                      name: account.label || account.username,
+                    }),
+                    message: t('dialogs.accounts.removeTokenConfirmMessage'),
+                    confirm: t('common.remove'),
+                    danger: true,
+                    onConfirm: () => submit(true),
+                  })
+                }
+                title={t('dialogs.accounts.removeTokenTitle')}
+              >
+                <Trash2 size={15} />
+              </button>
+            )}
+          </div>
+        </Field>
+      )}
 
       <AnimatePresence>
         {check && check !== 'checking' && (
@@ -646,6 +895,17 @@ function AccountForm({
           />
         </Field>
       </div>
+      {input.provider !== 'generic' && (
+        <Field label={t('dialogs.accounts.repoFilter')} help={t('dialogs.accounts.repoFilterHelp')}>
+          <input
+            className="input mono"
+            value={input.repoFilter ?? ''}
+            onChange={(e) => set({ repoFilter: e.target.value })}
+            placeholder={t('dialogs.accounts.repoFilterPlaceholder')}
+            spellCheck={false}
+          />
+        </Field>
+      )}
 
       {account && (
         <Setting
@@ -683,7 +943,7 @@ function AccountForm({
             transition={{ duration: 0.18 }}
           >
             <div className="form-grid">
-              {!selfHosted && (
+              {!selfHosted && auth === 'token' && (
                 <Field
                   label={t('dialogs.accounts.server')}
                   help={t('dialogs.accounts.selfHostedHelp', {

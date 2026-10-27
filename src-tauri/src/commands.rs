@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use gitsune_core::ai;
 use gitsune_core::attributes;
+use gitsune_core::blame::{FileBlame, FileHistoryPage, LineChange};
 use gitsune_core::gitignore;
 use gitsune_core::hooks;
 use gitsune_core::ownership;
@@ -15,13 +16,14 @@ use gitsune_core::sources::{
     self, NewSource, SkillTarget, SourceOptions, SourcesCheck, SourcesInfo,
 };
 use gitsune_core::types::*;
+use gitsune_core::worktree::{self, NewWorktree, WorktreeInfo};
 use gitsune_core::{
     conflicts, diff, err, flow, index, lfs, ops, remote, repo, ssh, stash, stats, Error,
     GitRuntime, Progress,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::accounts::{Account, AccountCheck, AccountInput, AccountStore};
+use crate::accounts::{Account, AccountAuth, AccountCheck, AccountInput, AccountStore};
 use crate::credentials::AppCredentials;
 use crate::providers::{
     self, Issue, IssueComment, IssueDetail, IssueList, IssueMeta, IssueQuery, IssueTitle,
@@ -51,6 +53,8 @@ pub struct AppState {
     pub common_rules: std::path::PathBuf,
     /// Demandes IA en cours (annulables).
     pub ai: crate::ai::AiJobs,
+    /// Programmes approuvés (terminal, outil de fusion), `<config>/programs.json`.
+    pub programs: Arc<crate::programs::ProgramsStore>,
 }
 
 /// Fichiers des niveaux de règles : configuration globale de Git (cherchée à chaque appel :
@@ -129,6 +133,22 @@ fn reporter(app: AppHandle, op_id: String) -> impl Fn(Progress) + Sync + Send + 
 
 fn credentials(state: &AppState, account_id: Option<String>) -> AppCredentials {
     AppCredentials::new(state.accounts.clone(), account_id)
+}
+
+/// Identifiants d'une opération sur les remotes d'un dépôt : chaque remote avec le compte
+/// choisi pour lui (un fetch de tous les remotes ne prête pas le compte de l'un à l'autre).
+fn repo_credentials(
+    state: &AppState,
+    path: &str,
+    account_id: Option<String>,
+    chosen: &std::collections::BTreeMap<String, String>,
+) -> AppCredentials {
+    let creds = credentials(state, account_id);
+    if chosen.is_empty() {
+        return creds;
+    }
+    let remotes = remote::remote_urls(path).unwrap_or_default();
+    creds.with_remotes(&remotes, chosen)
 }
 
 /* ── Système ──────────────────────────────────────────────────────────────── */
@@ -286,6 +306,41 @@ pub async fn stage_hunk(
     .await
 }
 
+/// Indexe ou désindexe seulement des lignes choisies d'un fichier.
+#[tauri::command]
+pub async fn stage_lines(
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+    staged: bool,
+    lines: Vec<LineRef>,
+    options: DiffOptions,
+) -> CmdResult<()> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        index::stage_lines(&path, &file, staged, &lines, &options)?;
+        hooks::after_index_change(&path, false);
+        Ok(())
+    })
+    .await
+}
+
+/// Abandonne seulement des lignes choisies des modifications non indexées.
+#[tauri::command]
+pub async fn discard_lines(
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+    lines: Vec<LineRef>,
+    options: DiffOptions,
+) -> CmdResult<()> {
+    with_ref_hooks(&state, true, path.clone(), move || {
+        index::discard_lines(&path, &file, &lines, &options)?;
+        hooks::after_index_change(&path, true);
+        Ok(())
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn discard_hunk(
     state: State<'_, AppState>,
@@ -327,13 +382,15 @@ pub async fn hooks_info(state: State<'_, AppState>, path: String) -> CmdResult<H
     blocking(move || hooks::hooks_info(&path, &global)).await
 }
 
-#[tauri::command]
-pub fn global_hooks_info(state: State<'_, AppState>) -> GlobalHooksInfo {
-    hooks::global_hooks_info(&state.global_hooks.get())
+// `async` : commande lancée hors du fil principal (lecture de dossiers), l'interface ne
+// se fige pas sur un disque lent ou un partage réseau.
+#[tauri::command(async)]
+pub fn global_hooks_info(state: State<'_, AppState>) -> CmdResult<GlobalHooksInfo> {
+    Ok(hooks::global_hooks_info(&state.global_hooks.get()))
 }
 
 /// Dossier des hooks globaux (`None` : aucun hook global).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_global_hooks_dir(
     state: State<'_, AppState>,
     dir: Option<String>,
@@ -352,7 +409,7 @@ pub fn set_global_hooks_dir(
 }
 
 /// Crée (si besoin) le dossier proposé par défaut et en fait le dossier global.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn default_global_hooks_dir(state: State<'_, AppState>) -> CmdResult<GlobalHooksInfo> {
     let dir = state.global_hooks.default_dir();
     std::fs::create_dir_all(&dir)?;
@@ -364,7 +421,7 @@ pub fn default_global_hooks_dir(state: State<'_, AppState>) -> CmdResult<GlobalH
     Ok(hooks::global_hooks_info(&global))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_global_hook_enabled(
     state: State<'_, AppState>,
     name: String,
@@ -682,10 +739,16 @@ pub async fn merge_tools() -> CmdResult<Vec<gitsune_core::merge_tool::MergeToolI
 /// Ouvre un fichier en conflit dans l'outil de fusion externe et attend sa fermeture.
 #[tauri::command]
 pub async fn run_merge_tool(
+    state: State<'_, AppState>,
     path: String,
     file: String,
-    tool: gitsune_core::merge_tool::MergeTool,
 ) -> CmdResult<gitsune_core::merge_tool::MergeToolResult> {
+    // Outil approuvé côté moteur (confirmation native), jamais fourni par l'interface.
+    let tool = state
+        .programs
+        .get()
+        .merge_tool
+        .ok_or_else(|| err!(MergeToolNotSet))?;
     log::info!("outil de fusion : {} ({file})", tool.path);
     blocking(move || gitsune_core::merge_tool::run_merge_tool(&path, &file, &tool)).await
 }
@@ -721,6 +784,18 @@ pub async fn stash_apply(
         stash::stash_apply(&path, index, pop)
     })
     .await
+}
+
+/// Références qui désignent un objet absent de la copie (dépôt abîmé, fetch interrompu).
+#[tauri::command]
+pub async fn broken_refs(path: String) -> CmdResult<Vec<gitsune_core::repair::BrokenRef>> {
+    blocking(move || gitsune_core::repair::broken_refs(&path)).await
+}
+
+/// Retire des références cassées (jamais la branche courante) ; renvoie celles retirées.
+#[tauri::command]
+pub async fn remove_broken_refs(path: String, names: Vec<String>) -> CmdResult<Vec<String>> {
+    blocking(move || gitsune_core::repair::remove_broken_refs(&path, &names)).await
 }
 
 #[tauri::command]
@@ -850,6 +925,18 @@ pub async fn untrack(path: String, files: Vec<String>) -> CmdResult<()> {
     blocking(move || gitignore::untrack(&path, &files)).await
 }
 
+/// Vérifie l'accès à un remote (URL et compte du dialogue d'édition), sans rien récupérer.
+#[tauri::command]
+pub async fn verify_remote(
+    state: State<'_, AppState>,
+    path: String,
+    url: String,
+    account_id: Option<String>,
+) -> CmdResult<gitsune_core::types::RemoteCheck> {
+    let creds = credentials(&state, account_id);
+    blocking(move || remote::verify_remote(&path, &url, &creds, &|_| {})).await
+}
+
 #[tauri::command]
 pub async fn fetch(
     app: AppHandle,
@@ -858,7 +945,12 @@ pub async fn fetch(
     options: FetchOptions,
     op_id: String,
 ) -> CmdResult<()> {
-    let creds = credentials(&state, options.account_id.clone());
+    let creds = repo_credentials(
+        &state,
+        &path,
+        options.account_id.clone(),
+        &options.remote_accounts,
+    );
     let report = reporter(app, op_id);
     with_ref_hooks(&state, true, path.clone(), move || {
         remote::fetch(&path, &options, &creds, &report)
@@ -874,7 +966,12 @@ pub async fn pull(
     options: PullOptions,
     op_id: String,
 ) -> CmdResult<MergeOutcome> {
-    let creds = credentials(&state, options.account_id.clone());
+    let creds = repo_credentials(
+        &state,
+        &path,
+        options.account_id.clone(),
+        &options.remote_accounts,
+    );
     let report = reporter(app, op_id);
     let verify = !options.no_verify;
     with_ref_hooks(&state, verify, path.clone(), move || {
@@ -891,7 +988,12 @@ pub async fn push(
     options: PushOptions,
     op_id: String,
 ) -> CmdResult<()> {
-    let creds = credentials(&state, options.account_id.clone());
+    let creds = repo_credentials(
+        &state,
+        &path,
+        options.account_id.clone(),
+        &options.remote_accounts,
+    );
     let report = reporter(app, op_id);
     let runtime = state.runtime.clone();
     let verify = !options.no_verify;
@@ -1133,7 +1235,10 @@ pub async fn lfs_pull(
                     .or(remotes.first())
                     .map(|r| r.url.clone())
             })
-            .and_then(|url| gitsune_core::CredentialProvider::https(&creds, &url));
+            .and_then(|url| {
+                let (user, token) = gitsune_core::CredentialProvider::https(&creds, &url)?;
+                Some(lfs::LfsAuth { url, user, token })
+            });
         lfs::lfs_pull(&path, &runtime, auth)
     })
     .await
@@ -1147,19 +1252,85 @@ pub fn accounts(state: State<'_, AppState>) -> Vec<Account> {
 }
 
 #[tauri::command]
-pub async fn save_account(state: State<'_, AppState>, input: AccountInput) -> CmdResult<Account> {
+pub async fn save_account(
+    state: State<'_, AppState>,
+    mut input: AccountInput,
+) -> CmdResult<Account> {
+    // Connexion Microsoft terminée : son jeton d'actualisation va au trousseau sans passer
+    // par l'interface (qui ne connaît que l'identifiant de la connexion).
+    input.tenant = None;
+    let mut access = None;
+    if input.auth == AccountAuth::Entra {
+        input.token = None;
+        if let Some(flow) = input.entra_flow.take() {
+            let (refresh, tenant, token, expires) = crate::entra::take(&flow)?;
+            input.token = Some(refresh);
+            input.tenant = Some(tenant);
+            access = Some((token, expires));
+        }
+    }
     let store = state.accounts.clone();
-    tauri::async_runtime::spawn_blocking(move || store.save(input))
+    let account = tauri::async_runtime::spawn_blocking(move || store.save(input))
         .await
-        .map_err(|e| err!(Task).detail(e))?
+        .map_err(|e| err!(Task).detail(e))??;
+    crate::entra::forget(&account.id);
+    if let Some((token, expires)) = access {
+        crate::entra::remember(&account.id, token, expires);
+    }
+    Ok(account)
 }
 
 #[tauri::command]
 pub async fn delete_account(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    crate::entra::forget(&id);
     let store = state.accounts.clone();
     tauri::async_runtime::spawn_blocking(move || store.delete(&id))
         .await
         .map_err(|e| err!(Task).detail(e))?
+}
+
+/// Connexion Microsoft Entra ID (Azure DevOps) : code à saisir dans le navigateur.
+#[tauri::command]
+pub async fn entra_start(
+    state: State<'_, AppState>,
+    organization: String,
+) -> CmdResult<crate::entra::DeviceCode> {
+    crate::entra::start(&state.http, &organization).await
+}
+
+/// Attend la fin de la connexion Microsoft, puis vérifie le compte dans l'organisation
+/// (nom, adresse) ; le jeton reste dans le moteur jusqu'à l'enregistrement du compte.
+#[tauri::command]
+pub async fn entra_wait(
+    state: State<'_, AppState>,
+    flow_id: String,
+    organization: String,
+) -> CmdResult<AccountCheck> {
+    let token = crate::entra::wait(&state.http, &flow_id).await?;
+    let account = Account {
+        id: String::new(),
+        provider: gitsune_core::types::ProviderKind::Azure,
+        label: String::new(),
+        host: providers::azure::CLOUD.into(),
+        username: String::new(),
+        email: None,
+        organization: Some(organization.trim().to_string()),
+        auth: AccountAuth::Entra,
+        tenant: None,
+        repo_filter: None,
+        ssh_key_path: None,
+        avatar_url: None,
+        has_token: true,
+        has_ssh_passphrase: false,
+        is_default: false,
+    };
+    Ok(providers::check_account(&state.http, &account, &token).await)
+}
+
+/// Abandonne une connexion Microsoft (dialogue fermé, code expiré).
+#[tauri::command]
+pub fn entra_cancel(flow_id: String) {
+    crate::entra::cancel(&flow_id);
 }
 
 #[tauri::command]
@@ -1174,17 +1345,37 @@ pub async fn set_default_account(
         .map_err(|e| err!(Task).detail(e))?
 }
 
-/// Compte et jeton (lu dans le trousseau hors du fil principal).
+/// Filtre des noms de dépôts d'un compte (panneau des pull requests de l'organisation).
+#[tauri::command]
+pub async fn set_account_repo_filter(
+    state: State<'_, AppState>,
+    id: String,
+    filter: String,
+) -> CmdResult<Account> {
+    let store = state.accounts.clone();
+    tauri::async_runtime::spawn_blocking(move || store.set_repo_filter(&id, &filter))
+        .await
+        .map_err(|e| err!(Task).detail(e))?
+}
+
+/// Compte et jeton (lu dans le trousseau hors du fil principal). Compte Entra : jeton
+/// d'accès (en mémoire, renouvelé au besoin) ; compte Windows : `WINDOWS_AUTH`.
 async fn account_and_token(state: &AppState, id: &str) -> CmdResult<(Account, String)> {
     let store = state.accounts.clone();
     let id = id.to_string();
-    tauri::async_runtime::spawn_blocking(move || {
+    let (account, secret) = tauri::async_runtime::spawn_blocking(move || {
         let account = store.get(&id)?;
         let token = store.require_token(&account)?;
-        Ok((account, token))
+        Ok::<_, gitsune_core::Error>((account, token))
     })
     .await
-    .map_err(|e| err!(Task).detail(e))?
+    .map_err(|e| err!(Task).detail(e))??;
+    if account.auth == AccountAuth::Entra {
+        let token =
+            crate::entra::access_token(&state.http, &state.accounts, &account, &secret).await?;
+        return Ok((account, token));
+    }
+    Ok((account, secret))
 }
 
 #[tauri::command]
@@ -1213,9 +1404,35 @@ pub async fn check_account_input(
     input: AccountInput,
 ) -> CmdResult<AccountCheck> {
     let store = state.accounts.clone();
-    let preview = tauri::async_runtime::spawn_blocking(move || store.preview(&input))
-        .await
-        .map_err(|e| err!(Task).detail(e))?;
+    let http = state.http.clone();
+    let preview = tauri::async_runtime::spawn_blocking(move || {
+        // Connexion Microsoft : jeton d'accès de la connexion en cours, sinon celui du compte.
+        let pending = input
+            .entra_flow
+            .as_deref()
+            .and_then(crate::entra::pending_access);
+        let mut input = input;
+        if input.auth == AccountAuth::Entra {
+            input.token = pending;
+        }
+        store
+            .preview(&input)
+            .map(|(account, token)| (account, token, store))
+    })
+    .await
+    .map_err(|e| err!(Task).detail(e))?;
+    let preview = match preview {
+        Ok((account, token, store))
+            if account.auth == AccountAuth::Entra && !providers::azure::is_bearer(&token) =>
+        {
+            // Jeton d'actualisation d'un compte existant : échangé contre un jeton d'accès.
+            let saved = store.get(&account.id)?;
+            crate::entra::access_token(&http, &store, &saved, &token)
+                .await
+                .map(|t| (account, t))
+        }
+        other => other.map(|(account, token, _)| (account, token)),
+    };
     Ok(match preview {
         Ok((account, token)) => providers::check_account(&state.http, &account, &token).await,
         Err(error) => AccountCheck {
@@ -1227,12 +1444,215 @@ pub async fn check_account_input(
 }
 
 #[tauri::command]
+/// Dépôts d'un compte, limités au filtre de noms du compte sauf `all`.
 pub async fn remote_repos(
     state: State<'_, AppState>,
     account_id: String,
+    all: Option<bool>,
 ) -> CmdResult<Vec<RemoteRepo>> {
     let (account, token) = account_and_token(&state, &account_id).await?;
-    providers::remote_repos(&state.http, &account, &token).await
+    providers::remote_repos(&state.http, &account, &token, all.unwrap_or(false)).await
+}
+
+/// Compte du panneau des pull requests d'une organisation (GitHub, GitLab, Azure DevOps).
+async fn org_account(state: &AppState, account_id: &str) -> CmdResult<(Account, String)> {
+    let (account, token) = account_and_token(state, account_id).await?;
+    if !providers::org::supported(account.provider) {
+        return Err(providers::unsupported(account.provider));
+    }
+    Ok((account, token))
+}
+
+/// Organisations d'un compte GitHub (puis le compte lui-même), groupes GitLab ou projets
+/// Azure DevOps.
+#[tauri::command]
+pub async fn org_owners(state: State<'_, AppState>, account_id: String) -> CmdResult<Vec<String>> {
+    let (account, token) = org_account(&state, &account_id).await?;
+    providers::org::owners(&state.http, &account, &token).await
+}
+
+/// Dépôts d'une organisation, avec leur nombre de pull requests ouvertes.
+#[tauri::command]
+pub async fn org_repos(
+    state: State<'_, AppState>,
+    account_id: String,
+    owner: String,
+) -> CmdResult<providers::github_org::OrgRepos> {
+    let (account, token) = org_account(&state, &account_id).await?;
+    providers::org::repos(&state.http, &account, &token, &owner).await
+}
+
+/// Pull requests ouvertes des dépôts choisis d'une organisation (requêtes groupées).
+#[tauri::command]
+pub async fn org_pull_requests(
+    state: State<'_, AppState>,
+    account_id: String,
+    owner: String,
+    repos: Vec<String>,
+) -> CmdResult<providers::github_org::OrgPullRequests> {
+    let (account, token) = org_account(&state, &account_id).await?;
+    providers::org::pull_requests(&state.http, &account, &token, &owner, &repos).await
+}
+
+/// Version de Gitsune plus récente sur le site des téléchargements (`None` : à jour).
+#[tauri::command]
+pub async fn check_update(
+    state: State<'_, AppState>,
+    prerelease: bool,
+) -> CmdResult<Option<crate::updater::UpdateInfo>> {
+    crate::updater::check(&state.http, prerelease).await
+}
+
+/// Télécharge et vérifie l'installateur de `version` (progression : `op_id`).
+#[tauri::command]
+pub async fn download_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    version: String,
+    op_id: String,
+) -> CmdResult<()> {
+    let report = reporter(app, op_id);
+    crate::updater::download(&state.http, &version, |received, total| {
+        report(Progress {
+            phase: gitsune_core::types::ProgressPhase::Downloading,
+            current: received as usize,
+            total: total as usize,
+            bytes: received as usize,
+        })
+    })
+    .await
+}
+
+/// Lance l'installateur téléchargé (Gitsune se ferme puis redémarre), ou l'ouvre.
+#[tauri::command]
+pub fn install_update(app: AppHandle) -> CmdResult<crate::updater::InstallOutcome> {
+    crate::updater::install(&app)
+}
+
+/// Clone local d'un dépôt hébergé parmi les dépôts connus (récents, espaces de travail) :
+/// où relire une pull request de l'organisation.
+#[tauri::command]
+pub async fn find_clone(
+    paths: Vec<String>,
+    target: gitsune_core::types::HostedRepo,
+) -> CmdResult<Option<String>> {
+    blocking(move || Ok(gitsune_core::hosted::find_clone(&paths, &target))).await
+}
+
+/// « Mon travail » : branches à pousser et remises des dépôts donnés (sans réseau).
+#[tauri::command]
+pub async fn my_work(
+    paths: Vec<String>,
+    emails: Vec<String>,
+) -> CmdResult<Vec<gitsune_core::my_work::RepoWork>> {
+    blocking(move || Ok(gitsune_core::my_work::my_work(&paths, &emails))).await
+}
+
+/// « Mon travail » : vos pull requests ouvertes et celles à relire, pour chaque compte
+/// GitHub, GitLab et Azure DevOps qui a un jeton (quelques requêtes par compte).
+#[tauri::command]
+pub async fn my_pull_requests(
+    state: State<'_, AppState>,
+) -> CmdResult<Vec<providers::my_prs::MyPullRequests>> {
+    let mut accounts = Vec::new();
+    for account in state.accounts.list() {
+        if !account.has_token || !providers::my_prs::supported(account.provider) {
+            continue;
+        }
+        if let Ok(pair) = account_and_token(&state, &account.id).await {
+            accounts.push(pair);
+        }
+    }
+    Ok(providers::my_prs::for_accounts(&state.http, &accounts).await)
+}
+
+/// Copie principale et worktrees liés du dépôt.
+#[tauri::command]
+pub async fn worktrees(path: String) -> CmdResult<Vec<WorktreeInfo>> {
+    blocking(move || worktree::list(&path)).await
+}
+
+#[tauri::command]
+pub async fn add_worktree(path: String, worktree: NewWorktree) -> CmdResult<WorktreeInfo> {
+    blocking(move || worktree::add(&path, &worktree)).await
+}
+
+/// Supprime un worktree (dossier et entrée) ; `force` : même avec des modifications.
+#[tauri::command]
+pub async fn remove_worktree(path: String, name: String, force: bool) -> CmdResult<()> {
+    blocking(move || worktree::remove(&path, &name, force)).await
+}
+
+#[tauri::command]
+pub async fn lock_worktree(
+    path: String,
+    name: String,
+    locked: bool,
+    reason: Option<String>,
+) -> CmdResult<()> {
+    blocking(move || worktree::set_locked(&path, &name, locked, reason.as_deref())).await
+}
+
+/// Nettoie les worktrees dont le dossier a disparu ; renvoie leur nombre.
+#[tauri::command]
+pub async fn prune_worktrees(path: String) -> CmdResult<usize> {
+    blocking(move || worktree::prune(&path)).await
+}
+
+/// Blame d'un fichier : copie de travail (`rev` vide) ou version d'un commit.
+#[tauri::command]
+pub async fn blame(path: String, file: String, rev: Option<String>) -> CmdResult<FileBlame> {
+    blocking(move || gitsune_core::blame::blame(&path, &file, rev.as_deref())).await
+}
+
+/// Commits de la branche courante qui modifient un fichier, par pages.
+#[tauri::command]
+pub async fn file_history(
+    path: String,
+    file: String,
+    from: usize,
+    limit: usize,
+    follow: bool,
+) -> CmdResult<FileHistoryPage> {
+    blocking(move || gitsune_core::blame::file_history(&path, &file, from, limit, follow)).await
+}
+
+/// Versions successives d'une ligne, de la plus récente à sa création.
+#[tauri::command]
+pub async fn line_history(
+    path: String,
+    file: String,
+    line: usize,
+    rev: Option<String>,
+) -> CmdResult<Vec<LineChange>> {
+    blocking(move || gitsune_core::blame::line_history(&path, &file, line, rev.as_deref())).await
+}
+
+/// Pull request d'où vient un commit, chez l'hébergeur du remote principal (GitHub,
+/// GitLab). `None` sans hébergeur pris en charge, sans compte ou sans PR.
+#[tauri::command]
+pub async fn commit_pull_request(
+    state: State<'_, AppState>,
+    path: String,
+    sha: String,
+    account_id: Option<String>,
+) -> CmdResult<Option<providers::CommitPullRequest>> {
+    let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
+    let Some(remote) = remotes
+        .iter()
+        .find(|r| r.name == "origin" && r.hosted.is_some())
+        .or_else(|| remotes.iter().find(|r| r.hosted.is_some()))
+    else {
+        return Ok(None);
+    };
+    let Some(hosted) = remote.hosted.clone() else {
+        return Ok(None);
+    };
+    let Some(account) = credentials(&state, account_id).account(&remote.url) else {
+        return Ok(None);
+    };
+    let (account, token) = account_and_token(&state, &account.id).await?;
+    providers::commit_pull_request(&state.http, &account, &token, &hosted, &sha).await
 }
 
 #[tauri::command]
@@ -1291,6 +1711,184 @@ pub async fn pull_requests(
         Err(e) => out.error = Some(e),
     }
     Ok(out)
+}
+
+/* ── Revue de pull requests ──────────────────────────────────────────────── */
+
+/// Hébergeur, compte et jeton pour relire une PR (remote `origin`, sinon le premier
+/// hébergé) ; erreur si l'hébergeur ne le permet pas encore ou si aucun compte ne convient.
+async fn review_session(
+    state: &AppState,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<(HostedRepo, Account, String)> {
+    let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
+    let remote = remotes
+        .iter()
+        .find(|r| r.name == "origin" && r.hosted.is_some())
+        .or_else(|| remotes.iter().find(|r| r.hosted.is_some()))
+        .ok_or_else(|| err!(NoRemote))?;
+    let hosted = remote.hosted.clone().ok_or_else(|| err!(NoRemote))?;
+    if !providers::supports_review(hosted.provider) {
+        return Err(providers::unsupported(hosted.provider));
+    }
+    let account = credentials(state, account_id)
+        .account(&remote.url)
+        .ok_or_else(|| err!(AccountNotFound, hosted.host.clone()))?;
+    let (account, token) = account_and_token(state, &account.id).await?;
+    Ok((hosted, account, token))
+}
+
+/// Détail d'une PR pour la relire : fichiers et patchs, conversation, fils de discussion.
+#[tauri::command]
+pub async fn pr_detail(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    number: u64,
+) -> CmdResult<providers::PrDetail> {
+    let (hosted, account, token) = review_session(&state, path.clone(), account_id).await?;
+    let mut detail = providers::pr_detail(&state.http, &account, &token, &hosted, number).await?;
+    // Hébergeur sans patch (Azure DevOps) : diff calculé dans la copie, d'après les commits
+    // de la PR ; absents (pas encore récupérés), la liste des fichiers reste sans diff.
+    if let Some((target, head)) = detail.local_diff.take() {
+        match blocking(move || gitsune_core::pr_diff::range_patches(&path, &target, &head)).await? {
+            Some(files) => {
+                detail.files = files
+                    .into_iter()
+                    .map(|f| providers::PrFile {
+                        path: f.path,
+                        previous_path: f.old_path,
+                        status: f.status,
+                        additions: f.additions,
+                        deletions: f.deletions,
+                        patch: f.patch,
+                        viewed: None,
+                    })
+                    .collect();
+            }
+            None => detail.missing_commits = true,
+        }
+    }
+    Ok(detail)
+}
+
+/// Diff complet d'un fichier d'une PR, calculé dans la copie (l'hébergeur ne le donne pas :
+/// trop gros) ; `None` : fichier binaire. Aucun réseau.
+#[tauri::command]
+pub async fn pr_file_patch(
+    path: String,
+    base: String,
+    head: String,
+    file: String,
+) -> CmdResult<Option<String>> {
+    blocking(move || gitsune_core::pr_diff::range_file_patch(&path, &base, &head, &file)).await
+}
+
+/// Envoie une revue : décision (commenter, approuver, demander des changements), synthèse
+/// et commentaires de ligne en attente, d'un seul bloc.
+#[tauri::command]
+pub async fn pr_submit_review(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    number: u64,
+    review: providers::ReviewSubmission,
+) -> CmdResult<()> {
+    if review.event == providers::ReviewEvent::RequestChanges && review.body.trim().is_empty() {
+        return Err(err!(EmptyComment));
+    }
+    let (hosted, account, token) = review_session(&state, path, account_id).await?;
+    providers::submit_review(&state.http, &account, &token, &hosted, number, &review).await
+}
+
+/// Répond à un fil de discussion ; renvoie la réponse publiée.
+#[tauri::command]
+pub async fn pr_reply(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    number: u64,
+    thread_id: String,
+    body: String,
+) -> CmdResult<providers::PrComment> {
+    if body.trim().is_empty() {
+        return Err(err!(EmptyComment));
+    }
+    let (hosted, account, token) = review_session(&state, path, account_id).await?;
+    providers::reply_thread(
+        &state.http,
+        &account,
+        &token,
+        &hosted,
+        number,
+        &thread_id,
+        &body,
+    )
+    .await
+}
+
+/// Résout (ou rouvre) un fil de discussion ; renvoie son nouvel état.
+/// Marque un fichier d'une PR « vu » chez l'hébergeur (GitHub ; `pr_id` : identifiant
+/// GraphQL de la PR).
+#[tauri::command]
+pub async fn pr_set_file_viewed(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    pr_id: String,
+    file: String,
+    viewed: bool,
+) -> CmdResult<()> {
+    let (hosted, account, token) = review_session(&state, path, account_id).await?;
+    providers::set_file_viewed(
+        &state.http,
+        &account,
+        &token,
+        &hosted,
+        &pr_id,
+        &file,
+        viewed,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn pr_resolve_thread(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    number: u64,
+    thread_id: String,
+    resolved: bool,
+) -> CmdResult<bool> {
+    let (hosted, account, token) = review_session(&state, path, account_id).await?;
+    providers::resolve_thread(
+        &state.http,
+        &account,
+        &token,
+        &hosted,
+        number,
+        &thread_id,
+        resolved,
+    )
+    .await
+}
+
+/// Commentaire général dans la conversation d'une PR.
+#[tauri::command]
+pub async fn pr_comment(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    number: u64,
+    body: String,
+) -> CmdResult<providers::PrEvent> {
+    if body.trim().is_empty() {
+        return Err(err!(EmptyComment));
+    }
+    let (hosted, account, token) = review_session(&state, path, account_id).await?;
+    providers::comment_pr(&state.http, &account, &token, &hosted, number, &body).await
 }
 
 /* ── Agents cloud (Copilot, Claude Code) ─────────────────────────────────── */
@@ -1993,6 +2591,14 @@ pub async fn set_source_options(
     id: String,
     options: SourceOptions,
 ) -> CmdResult<SourcesInfo> {
+    // Source qui ne sert plus aux hooks : ses hooks ne sont plus les hooks globaux.
+    let no_hooks = options.scope.is_some_and(|scope| !scope.hooks());
+    if no_hooks && state.global_hooks.get().source.as_deref() == Some(id.as_str()) {
+        state.global_hooks.update(|g| {
+            g.dir = None;
+            g.source = None;
+        })?;
+    }
     let store = state.sources.clone();
     blocking(move || store.set_options(&id, &options)).await
 }
@@ -2052,14 +2658,14 @@ pub async fn resolve_source_skill(
     blocking(move || store.resolve(&id, &skill, target, keep)).await
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_sources_check_hours(state: State<'_, AppState>, hours: u32) -> CmdResult<SourcesInfo> {
     state.sources.set_check_hours(hours)
 }
 
 /// Hooks globaux fournis par une source (`None` : plus de source). Le dossier global
 /// pointe vers la copie locale : mettre la source à jour met les hooks à jour.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn use_source_hooks(
     state: State<'_, AppState>,
     id: Option<String>,
@@ -2067,6 +2673,18 @@ pub fn use_source_hooks(
     let global = match id {
         Some(id) => {
             let dir = state.sources.hooks_dir(&id)?;
+            // Code exécuté à chaque commit de tous les dépôts : ses mises à jour sont
+            // proposées, jamais appliquées d'office (une source ajoutée sans hooks était en
+            // « automatique »). L'utilisateur peut y revenir dans ses options.
+            if state.sources.source(&id)?.policy == sources::UpdatePolicy::Auto {
+                state.sources.set_options(
+                    &id,
+                    &sources::SourceOptions {
+                        policy: Some(sources::UpdatePolicy::Prompt),
+                        ..Default::default()
+                    },
+                )?;
+            }
             state.global_hooks.update(|g| {
                 g.dir = Some(dir.to_string_lossy().into_owned());
                 g.source = Some(id);
@@ -2083,12 +2701,98 @@ pub fn use_source_hooks(
 }
 
 /// Skills déployées dans les dossiers de l'utilisateur (valables dans tous les dépôts).
-#[tauri::command]
-pub fn global_skills(state: State<'_, AppState>) -> Vec<sources::GlobalSkill> {
-    state.sources.global_skills()
+#[tauri::command(async)]
+pub fn global_skills(state: State<'_, AppState>) -> CmdResult<Vec<sources::GlobalSkill>> {
+    Ok(state.sources.global_skills())
 }
 
 /* ── Registre des dépôts ──────────────────────────────────────────────────── */
+
+/* ── Transfert des réglages (export et import, voir src/lib/settingsTransfer.ts) ── */
+
+/// Remotes, branche et paramètres propres de chaque dépôt, lus en parallèle.
+#[tauri::command]
+pub async fn repo_snapshots(
+    paths: Vec<String>,
+) -> CmdResult<Vec<gitsune_core::transfer::RepoSnapshot>> {
+    blocking(move || Ok(gitsune_core::transfer::snapshots(&paths))).await
+}
+
+/// Exporte les réglages : emplacement choisi dans le dialogue natif d'enregistrement
+/// (`None` : annulé) ; l'interface ne donne jamais de chemin.
+#[tauri::command]
+pub async fn save_settings_file(
+    app: AppHandle,
+    content: String,
+    file_name: String,
+    title: String,
+    filter: String,
+) -> CmdResult<Option<String>> {
+    blocking(move || {
+        crate::programs::save_settings_file(&app, &content, &file_name, &title, &filter)
+    })
+    .await
+}
+
+/// Fichier de réglages à importer, choisi dans le dialogue natif d'ouverture.
+#[derive(serde::Serialize)]
+pub struct SettingsFile {
+    pub path: String,
+    pub content: String,
+}
+
+#[tauri::command]
+pub async fn open_settings_file(
+    app: AppHandle,
+    title: String,
+    filter: String,
+) -> CmdResult<Option<SettingsFile>> {
+    blocking(move || {
+        Ok(crate::programs::open_settings_file(&app, &title, &filter)?
+            .map(|(path, content)| SettingsFile { path, content }))
+    })
+    .await
+}
+
+/// Programmes approuvés (affichage dans les Réglages).
+#[tauri::command]
+pub fn programs(state: State<'_, AppState>) -> crate::programs::Programs {
+    state.programs.get()
+}
+
+/// Nouvelle commande du terminal : confirmée dans un dialogue natif (`false` : refusée).
+#[tauri::command]
+pub async fn set_terminal_command(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    command: String,
+) -> CmdResult<bool> {
+    let store = state.programs.clone();
+    blocking(move || store.set_terminal(&app, &command)).await
+}
+
+/// Nouvel outil de fusion : confirmé dans un dialogue natif (`false` : refusé).
+#[tauri::command]
+pub async fn set_merge_tool(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    tool: Option<gitsune_core::merge_tool::MergeTool>,
+) -> CmdResult<bool> {
+    let store = state.programs.clone();
+    blocking(move || store.set_merge_tool(&app, tool)).await
+}
+
+/// Ouvre un fichier ou un dossier avec le système ; jamais un exécutable.
+#[tauri::command]
+pub async fn open_path(path: String) -> CmdResult<()> {
+    blocking(move || crate::programs::open_path(&path)).await
+}
+
+/// Montre un fichier dans le gestionnaire de fichiers.
+#[tauri::command]
+pub async fn reveal_path(path: String) -> CmdResult<()> {
+    blocking(move || crate::programs::reveal_path(&path)).await
+}
 
 /// Registre des dépôts (`None` : pas encore créé).
 #[tauri::command]
@@ -2295,7 +2999,9 @@ pub async fn refresh_repos_sources(
 /// Ouvre un terminal dans le dossier du dépôt (`admin` : élevé, Windows seulement) ;
 /// `command` : commande des réglages (vide : terminal du système).
 #[tauri::command]
-pub async fn open_terminal(path: String, admin: bool, command: String) -> CmdResult<()> {
+pub async fn open_terminal(state: State<'_, AppState>, path: String, admin: bool) -> CmdResult<()> {
+    // Commande approuvée côté moteur (confirmation native), jamais fournie par l'interface.
+    let command = state.programs.get().terminal.unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || crate::terminal::open(&path, admin, &command))
         .await
         .map_err(|e| err!(CommandFailed, "terminal").detail(e.to_string()))?
@@ -2595,6 +3301,32 @@ pub async fn ai_review(
     })
 }
 
+/// Relit une pull request : remarques localisées et synthèse, en JSON (voir
+/// `pr_review_prompt`) ; le texte arrive en flux (`gitsune://ai`). Rien n'est publié.
+#[tauri::command]
+pub async fn ai_review_pr(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: crate::ai::PrReviewRequest,
+    op_id: String,
+) -> CmdResult<AiAnswer> {
+    if request.files.is_empty() {
+        return Err(err!(NothingToCommit));
+    }
+    let (prompt, truncated) = crate::ai::pr_review_prompt(&request);
+    let text = ai_stream(
+        &app,
+        &state,
+        request.provider,
+        &request.model,
+        request.endpoint.as_deref(),
+        &prompt,
+        op_id,
+    )
+    .await?;
+    Ok(AiAnswer { text, truncated })
+}
+
 /// Propositions de résolution des conflits d'un fichier, et nombre de conflits omis faute
 /// de place.
 #[derive(serde::Serialize)]
@@ -2680,12 +3412,26 @@ pub async fn copilot_status() -> CmdResult<crate::copilot::CopilotStatus> {
         .map_err(|e| err!(Task).detail(e.to_string()))
 }
 
-/// Connecte GitHub Copilot CLI au compte GitHub (autorisation dans le navigateur).
+/// Événement : code à saisir sur GitHub pour connecter Copilot CLI.
+const COPILOT_CODE: &str = "gitsune://copilot-code";
+
+/// Connecte GitHub Copilot CLI au compte GitHub par code : le code affiché par la CLI est
+/// transmis à l'interface (événement `COPILOT_CODE`), qui le montre avec la page où le saisir.
 #[tauri::command]
-pub async fn copilot_login() -> CmdResult<()> {
-    tauri::async_runtime::spawn_blocking(crate::copilot::login)
-        .await
-        .map_err(|e| err!(Task).detail(e.to_string()))?
+pub async fn copilot_login(app: AppHandle) -> CmdResult<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::copilot::login(|code| {
+            let _ = app.emit(COPILOT_CODE, code);
+        })
+    })
+    .await
+    .map_err(|e| err!(Task).detail(e.to_string()))?
+}
+
+/// Annule la connexion de Copilot CLI en cours.
+#[tauri::command]
+pub fn copilot_login_cancel() {
+    crate::copilot::cancel_login();
 }
 
 /// Interrompt une demande IA en cours (le texte déjà reçu est gardé).

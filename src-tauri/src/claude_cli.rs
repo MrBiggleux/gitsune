@@ -8,7 +8,6 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use gitsune_core::{err, Error};
 
@@ -75,6 +74,7 @@ pub fn status() -> CopilotStatus {
     CopilotStatus {
         installed: true,
         version,
+        auth: None,
     }
 }
 
@@ -114,13 +114,17 @@ pub(crate) fn windows_command(claude: &Path, repo: &str, prompt_file: &Path) -> 
     )
 }
 
-fn temp_file(extension: &str) -> PathBuf {
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    std::env::temp_dir().join(format!(
-        "gitsune-claude-{}-{}.{extension}",
-        std::process::id(),
-        COUNTER.fetch_add(1, Ordering::Relaxed)
-    ))
+/// Fichier temporaire au nom imprévisible, lisible de l'utilisateur seul (0600) : la
+/// demande et le script ne peuvent être ni lus ni préparés d'avance par un autre compte.
+/// Le script le supprime après l'avoir lu.
+fn temp_file(extension: &str) -> Result<PathBuf, Error> {
+    let (_, path) = tempfile::Builder::new()
+        .prefix("gitsune-claude-")
+        .suffix(&format!(".{extension}"))
+        .tempfile()?
+        .keep()
+        .map_err(|e| e.error)?;
+    Ok(path)
 }
 
 /// Ouvre un terminal dans `repo` qui lance `claude --cloud` avec `prompt`.
@@ -129,12 +133,12 @@ pub fn start_cloud(repo: &str, prompt: &str, done: &str) -> Result<(), Error> {
     if !Path::new(repo).is_dir() {
         return Err(err!(PathNotFound, repo));
     }
-    let prompt_file = temp_file("txt");
+    let prompt_file = temp_file("txt")?;
     std::fs::write(&prompt_file, prompt.trim())?;
     let script = match terminal::current_os() {
         Os::Windows => Script::PowerShell(windows_command(&claude, repo, &prompt_file)),
         os => {
-            let file = temp_file(if os == Os::Mac { "command" } else { "sh" });
+            let file = temp_file(if os == Os::Mac { "command" } else { "sh" })?;
             std::fs::write(&file, unix_script(&claude, repo, &prompt_file, done))?;
             #[cfg(unix)]
             {

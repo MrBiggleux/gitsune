@@ -13,6 +13,8 @@ import { gitflow } from './gitflow';
 import { identity } from './identity';
 import { workspaces } from './workspaces';
 import { submodules } from './submodules';
+import { worktrees } from './worktrees';
+import { updates } from './updates';
 import { spell } from './spell';
 import { stats } from './stats';
 import { hooks } from './hooks';
@@ -25,6 +27,8 @@ import { repoSettings } from './repoSettings';
 import { rules } from './rules';
 import { assist } from './assist';
 import { agents } from './agents';
+import { review } from './review';
+import { transfer } from './transfer';
 
 /** Référence des traductions : son type définit les clés (voir i18n/index.ts). */
 export const fr = {
@@ -43,6 +47,8 @@ export const fr = {
   gitflow,
   identity,
   submodules,
+  worktrees,
+  updates,
   spell,
   stats,
   hooks,
@@ -55,4 +61,6 @@ export const fr = {
   rules,
   assist,
   agents,
+  review,
+  transfer,
 };

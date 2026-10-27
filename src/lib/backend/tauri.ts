@@ -3,9 +3,15 @@ import { listen } from '@tauri-apps/api/event';
 import { homeDir, join } from '@tauri-apps/api/path';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
-import { openPath, openUrl } from '@tauri-apps/plugin-opener';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import type { EngineError } from '../../i18n/errors';
-import { DEFAULT_DIFF_OPTIONS, type AiChunk, type LogLevel, type ProgressEvent } from '../types';
+import {
+  DEFAULT_DIFF_OPTIONS,
+  type AiChunk,
+  type CopilotDeviceCode,
+  type LogLevel,
+  type ProgressEvent,
+} from '../types';
 import type { Backend } from './index';
 
 /**
@@ -91,8 +97,12 @@ export const tauriBackend: Backend = {
     const result = await open({ directory: true, multiple: false, title });
     return typeof result === 'string' ? result : null;
   },
-  openPath: (path) => openPath(path),
-  openTerminal: (path, admin, command) => call<void>('open_terminal')({ path, admin, command }),
+  openPath: (path) => call<void>('open_path')({ path }),
+  revealPath: (path) => call<void>('reveal_path')({ path }),
+  openTerminal: (path, admin) => call<void>('open_terminal')({ path, admin }),
+  programs: () => call<never>('programs')(),
+  setTerminalCommand: (command) => call<boolean>('set_terminal_command')({ command }),
+  setMergeTool: (tool) => call<boolean>('set_merge_tool')({ tool }),
   openUrl: (url) => openUrl(url),
   defaultCloneDir: () => call<string>('default_clone_dir')(),
   takeLinks: () => call<string[]>('take_links')(),
@@ -147,6 +157,24 @@ export const tauriBackend: Backend = {
     call<void>('stage_hunk')({ path, file, hunk, staged, options }),
   discardHunk: (path, file, hunk, options = DEFAULT_DIFF_OPTIONS) =>
     call<void>('discard_hunk')({ path, file, hunk, options }),
+  stageLines: (path, file, staged, lines, options = DEFAULT_DIFF_OPTIONS) =>
+    call<void>('stage_lines')({ path, file, staged, lines, options }),
+  discardLines: (path, file, lines, options = DEFAULT_DIFF_OPTIONS) =>
+    call<void>('discard_lines')({ path, file, lines, options }),
+  myWork: (paths, emails) => call<never>('my_work')({ paths, emails }),
+  myPullRequests: () => call<never>('my_pull_requests')(),
+  worktrees: (path) => call<never>('worktrees')({ path }),
+  addWorktree: (path, worktree) => call<never>('add_worktree')({ path, worktree }),
+  removeWorktree: (path, name, force) => call<void>('remove_worktree')({ path, name, force }),
+  lockWorktree: (path, name, locked, reason) =>
+    call<void>('lock_worktree')({ path, name, locked, reason }),
+  pruneWorktrees: (path) => call<never>('prune_worktrees')({ path }),
+  blame: (path, file, rev) => call<never>('blame')({ path, file, rev }),
+  fileHistory: (path, file, from, limit, follow) =>
+    call<never>('file_history')({ path, file, from, limit, follow }),
+  lineHistory: (path, file, line, rev) => call<never>('line_history')({ path, file, line, rev }),
+  commitPullRequest: (path, sha, accountId) =>
+    call<never>('commit_pull_request')({ path, sha, accountId }),
   commit: (path, message, amend, noVerify) =>
     call<string>('commit')({ path, message, amend, noVerify: noVerify ?? false }),
   hooksInfo: (path) => call<never>('hooks_info')({ path }),
@@ -216,15 +244,19 @@ export const tauriBackend: Backend = {
   resolveConflict: (path, file, content) => call<void>('resolve_conflict')({ path, file, content }),
   resolveWith: (path, file, side) => call<void>('resolve_with')({ path, file, side }),
   mergeTools: () => call<never>('merge_tools')(),
-  runMergeTool: (path, file, tool) => call<never>('run_merge_tool')({ path, file, tool }),
+  runMergeTool: (path, file) => call<never>('run_merge_tool')({ path, file }),
 
   stashes: (path) => call<never>('stashes')({ path }),
   stashSave: (path, message, includeUntracked) =>
     call<void>('stash_save')({ path, message, includeUntracked }),
   stashApply: (path, index, pop) => call<never>('stash_apply')({ path, index, pop }),
   stashDrop: (path, index) => call<void>('stash_drop')({ path, index }),
+  brokenRefs: (path) => call<never>('broken_refs')({ path }),
+  removeBrokenRefs: (path, names) => call<never>('remove_broken_refs')({ path, names }),
 
   addRemote: (path, name, url) => call<void>('add_remote')({ path, name, url }),
+  verifyRemote: (path, url, accountId) =>
+    call<never>('verify_remote')({ path, url, accountId: accountId ?? null }),
   removeRemote: (path, name) => call<void>('remove_remote')({ path, name }),
   updateRemote: (path, name, newName, url, pushUrl) =>
     call<void>('update_remote')({ path, name, newName, url, pushUrl }),
@@ -267,10 +299,33 @@ export const tauriBackend: Backend = {
   aiCheck: (provider, key) => call<void>('ai_check')({ provider, key }),
   aiLocalModels: (endpoint) => call<never>('ai_local_models')({ endpoint }),
   copilotStatus: () => call<never>('copilot_status')(),
-  copilotLogin: () => call<void>('copilot_login')(),
+  async copilotLogin(onCode) {
+    // Écoute posée avant de lancer la connexion : le code arrive pendant la commande.
+    const unlisten = await listen<CopilotDeviceCode>('gitsune://copilot-code', (e) =>
+      onCode(e.payload),
+    );
+    try {
+      await call<void>('copilot_login')();
+    } finally {
+      unlisten();
+    }
+  },
+  copilotLoginCancel: () => call<void>('copilot_login_cancel')(),
   aiCommitMessage: (request, opId) => call<never>('ai_commit_message')({ request, opId }),
   aiHookScript: (request, opId) => call<never>('ai_hook_script')({ request, opId }),
   aiAssistantFile: (request, opId) => call<never>('ai_assistant_file')({ request, opId }),
+  repoSnapshots: (paths) => call<never>('repo_snapshots')({ paths }),
+  homeDir: () => homeDir(),
+  // Dialogues ouverts par le moteur : l'interface ne choisit jamais le chemin écrit ou lu.
+  saveSettingsFile: (content, fileName, title) =>
+    call<never>('save_settings_file')({
+      content,
+      fileName,
+      title: title ?? '',
+      filter: 'Réglages de Gitsune',
+    }),
+  openSettingsFile: (title) =>
+    call<never>('open_settings_file')({ title: title ?? '', filter: 'Réglages de Gitsune' }),
   registryLoad: () => call<never>('registry_load')(),
   registrySave: (registry) => call<void>('registry_save')({ registry }),
   registryRelink: (paths) => call<never>('registry_relink')({ paths }),
@@ -291,6 +346,7 @@ export const tauriBackend: Backend = {
   deletePersonalSkill: (target, name) => call<void>('delete_personal_skill')({ target, name }),
   aiExplainCommit: (request, opId) => call<never>('ai_explain_commit')({ request, opId }),
   aiReview: (request, opId) => call<never>('ai_review')({ request, opId }),
+  aiReviewPr: (request, opId) => call<never>('ai_review_pr')({ request, opId }),
   aiExplainBranch: (request, opId) => call<never>('ai_explain_branch')({ request, opId }),
   aiResolveConflicts: (request, opId) => call<never>('ai_resolve_conflicts')({ request, opId }),
   aiCancel: (opId) => call<void>('ai_cancel')({ opId }),
@@ -324,9 +380,34 @@ export const tauriBackend: Backend = {
   setDefaultAccount: (id, isDefault) => call<void>('set_default_account')({ id, isDefault }),
   checkAccount: (id) => call<never>('check_account')({ id }),
   checkAccountInput: (input) => call<never>('check_account_input')({ input }),
-  remoteRepos: (accountId) => call<never>('remote_repos')({ accountId }),
+  checkUpdate: (prerelease) => call<never>('check_update')({ prerelease }),
+  downloadUpdate: (version, opId) => call<void>('download_update')({ version, opId }),
+  installUpdate: () => call<never>('install_update')(),
+  entraStart: (organization) => call<never>('entra_start')({ organization }),
+  entraWait: (flowId, organization) => call<never>('entra_wait')({ flowId, organization }),
+  entraCancel: (flowId) => call<void>('entra_cancel')({ flowId }),
+  remoteRepos: (accountId, all) => call<never>('remote_repos')({ accountId, all: !!all }),
+  setAccountRepoFilter: (id, filter) => call<never>('set_account_repo_filter')({ id, filter }),
+  findClone: (paths, target) => call<never>('find_clone')({ paths, target }),
+  orgOwners: (accountId) => call<never>('org_owners')({ accountId }),
+  orgRepos: (accountId, owner) => call<never>('org_repos')({ accountId, owner }),
+  orgPullRequests: (accountId, owner, repos) =>
+    call<never>('org_pull_requests')({ accountId, owner, repos }),
   pullRequests: (path, accountId, filter = 'open') =>
     call<never>('pull_requests')({ path, accountId, filter }),
+  prDetail: (path, number, accountId) => call<never>('pr_detail')({ path, accountId, number }),
+  prSubmitReview: (path, number, review, accountId) =>
+    call<void>('pr_submit_review')({ path, accountId, number, review }),
+  prReply: (path, number, threadId, body, accountId) =>
+    call<never>('pr_reply')({ path, accountId, number, threadId, body }),
+  prFilePatch: (path, base, head, file) =>
+    call<string | null>('pr_file_patch')({ path, base, head, file }),
+  prSetFileViewed: (path, prId, file, viewed, accountId) =>
+    call<void>('pr_set_file_viewed')({ path, prId, file, viewed, accountId }),
+  prResolveThread: (path, number, threadId, resolved, accountId) =>
+    call<boolean>('pr_resolve_thread')({ path, accountId, number, threadId, resolved }),
+  prComment: (path, number, body, accountId) =>
+    call<never>('pr_comment')({ path, accountId, number, body }),
   issues: (path, accountId, query) => call<never>('issues')({ path, accountId, query }),
   issueDetail: (path, number, accountId) =>
     call<never>('issue_detail')({ path, accountId, number }),

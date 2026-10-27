@@ -75,10 +75,18 @@ function announce(results: SourceCheck[], silent: boolean) {
         .slice(0, 5)
         .map((c) => `• ${c.summary}`)
         .join('\n');
-      notify.info(
-        t('sources.notify.available', { name: r.name, version: r.available }),
-        detail || undefined,
-      );
+      // Mise à jour automatique retenue (droits élargis) : signalée comme telle.
+      if (r.review?.length) {
+        notify.error(
+          t('sources.notify.review', { name: r.name, version: r.available }),
+          r.review.map((line) => `• ${line}`).join('\n'),
+        );
+      } else {
+        notify.info(
+          t('sources.notify.available', { name: r.name, version: r.available }),
+          detail || undefined,
+        );
+      }
     } else if (r.error && !silent) {
       notify.error(t('sources.failed.check', { name: r.name }), r.error);
     }

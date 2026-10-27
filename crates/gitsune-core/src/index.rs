@@ -8,7 +8,7 @@ use crate::diff::workdir_diff;
 use crate::error::Result;
 use crate::lfs::{self, GitRuntime};
 use crate::repo::{self, open};
-use crate::types::DiffOptions;
+use crate::types::{DiffOptions, LineRef};
 
 pub fn stage(path: &str, files: &[String]) -> Result<()> {
     stage_with(path, files, &GitRuntime::default())
@@ -159,6 +159,187 @@ pub fn discard_hunk(path: &str, file: &str, hunk: usize, view: &DiffOptions) -> 
     let repo = open(path)?;
     let diff = workdir_diff(&repo, file, false, true, view)?;
     apply_hunk(&repo, &diff, hunk, ApplyLocation::WorkDir)
+}
+
+/// Indexe (`staged` faux) ou désindexe (`staged` vrai) seulement les lignes choisies du
+/// fichier, telles qu'affichées par `diff(Workdir { staged }, view)` : les autres
+/// modifications restent où elles sont.
+pub fn stage_lines(
+    path: &str,
+    file: &str,
+    staged: bool,
+    lines: &[LineRef],
+    view: &DiffOptions,
+) -> Result<()> {
+    if view.ignore_whitespace {
+        bail!(HunkWithIgnoredWhitespace);
+    }
+    let repo = open(path)?;
+    let diff = workdir_diff(&repo, file, staged, false, view)?;
+    // Désindexer : les lignes choisies sont retirées de l'index (patch inverse).
+    let patch = partial_patch(&diff, file, lines, staged)?;
+    let patch = git2::Diff::from_buffer(&patch)?;
+    repo.apply(&patch, ApplyLocation::Index, None)?;
+    Ok(())
+}
+
+/// Abandonne seulement les lignes choisies des modifications non indexées.
+pub fn discard_lines(path: &str, file: &str, lines: &[LineRef], view: &DiffOptions) -> Result<()> {
+    if view.ignore_whitespace {
+        bail!(HunkWithIgnoredWhitespace);
+    }
+    let repo = open(path)?;
+    let diff = workdir_diff(&repo, file, false, false, view)?;
+    let patch = partial_patch(&diff, file, lines, true)?;
+    let patch = git2::Diff::from_buffer(&patch)?;
+    repo.apply(&patch, ApplyLocation::WorkDir, None)?;
+    Ok(())
+}
+
+/// Chemin d'un en-tête de patch, entre guillemets à la façon de Git s'il le faut
+/// (espaces, guillemets, caractères non ASCII en octal).
+fn patch_path(prefix: &str, path: &str) -> String {
+    let full = format!("{prefix}{path}");
+    let plain = full
+        .bytes()
+        .all(|b| b.is_ascii_graphic() && b != b'"' && b != b'\\');
+    if plain {
+        return full;
+    }
+    let mut out = String::from("\"");
+    for b in full.bytes() {
+        match b {
+            b'"' => out.push_str("\\\""),
+            b'\\' => out.push_str("\\\\"),
+            b'\t' => out.push_str("\\t"),
+            b'\n' => out.push_str("\\n"),
+            0x20..=0x7e => out.push(b as char),
+            _ => out.push_str(&format!("\\{b:03o}")),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Patch qui n'applique que les lignes choisies du diff (un seul fichier).
+///
+/// Sens direct (indexer) : une suppression non choisie redevient du contexte, un ajout non
+/// choisi disparaît. Sens inverse (`reverse` : désindexer, abandonner), sur le contenu
+/// d'arrivée : un ajout choisi est retiré, un ajout non choisi devient du contexte, une
+/// suppression choisie est rétablie, une suppression non choisie disparaît.
+fn partial_patch(
+    diff: &git2::Diff<'_>,
+    file: &str,
+    lines: &[LineRef],
+    reverse: bool,
+) -> Result<Vec<u8>> {
+    use std::collections::HashSet;
+    use std::fmt::Write;
+    let chosen: HashSet<(usize, usize)> = lines.iter().map(|l| (l.hunk, l.line)).collect();
+    let Some(patch) = git2::Patch::from_diff(diff, 0)? else {
+        bail!(HunkNotFound);
+    };
+    let delta = patch.delta();
+    if delta.flags().is_binary() || delta.status() == git2::Delta::Deleted {
+        bail!(LinesUnsupported, file);
+    }
+    let created = !reverse && matches!(delta.status(), git2::Delta::Added | git2::Delta::Untracked);
+    let path = delta
+        .new_file()
+        .path()
+        .or(delta.old_file().path())
+        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_else(|| file.to_string());
+
+    // Octets bruts : un fichier qui n'est pas en UTF-8 reste intact.
+    let mut body: Vec<u8> = Vec::new();
+    let mut changed = 0usize;
+    // Décalage des débuts de blocs côté arrivée (lignes ajoutées moins retirées avant).
+    let mut offset: i64 = 0;
+    for h in 0..patch.num_hunks() {
+        let (hunk, count) = patch.hunk(h)?;
+        let mut out: Vec<(u8, &[u8])> = Vec::new();
+        let (mut old, mut new, mut picked) = (0u32, 0u32, 0usize);
+        for l in 0..count {
+            let line = patch.line_in_hunk(h, l)?;
+            let selected = chosen.contains(&(h, l));
+            let origin = match (line.origin(), reverse) {
+                (' ', _) => b' ',
+                ('-', false) if selected => b'-',
+                ('-', false) => b' ',
+                ('+', false) if selected => b'+',
+                ('+', false) => continue,
+                ('+', true) if selected => b'-',
+                ('+', true) => b' ',
+                ('-', true) if selected => b'+',
+                ('-', true) => continue,
+                // « Pas de retour à la ligne en fin de fichier » : rendu avec sa ligne.
+                _ => continue,
+            };
+            if origin != b' ' {
+                picked += 1;
+            }
+            match origin {
+                b' ' => {
+                    old += 1;
+                    new += 1;
+                }
+                b'-' => old += 1,
+                _ => new += 1,
+            }
+            out.push((origin, line.content()));
+        }
+        if picked == 0 {
+            continue;
+        }
+        changed += picked;
+        let old_start = if reverse {
+            hunk.new_start()
+        } else {
+            hunk.old_start()
+        };
+        // Un bloc sans ligne de départ (fichier vide) commence à 0, sinon à 1 au moins.
+        let start_of = |start: u32, lines: u32| if lines == 0 { start } else { start.max(1) };
+        let new_start = (i64::from(old_start) + offset).max(0) as u32;
+        body.extend_from_slice(
+            format!(
+                "@@ -{},{old} +{},{new} @@\n",
+                start_of(old_start, old),
+                start_of(new_start, new)
+            )
+            .as_bytes(),
+        );
+        for (origin, text) in out {
+            body.push(origin);
+            body.extend_from_slice(text);
+            if !text.ends_with(b"\n") {
+                body.extend_from_slice(b"\n\\ No newline at end of file\n");
+            }
+        }
+        offset += i64::from(new) - i64::from(old);
+    }
+    if changed == 0 {
+        bail!(NoLinesSelected);
+    }
+    let mut head = format!(
+        "diff --git {} {}\n",
+        patch_path("a/", &path),
+        patch_path("b/", &path)
+    );
+    if created {
+        let _ = writeln!(
+            head,
+            "new file mode {:o}",
+            u32::from(delta.new_file().mode())
+        );
+        let _ = writeln!(head, "--- /dev/null");
+    } else {
+        let _ = writeln!(head, "--- {}", patch_path("a/", &path));
+    }
+    let _ = writeln!(head, "+++ {}", patch_path("b/", &path));
+    let mut out = head.into_bytes();
+    out.extend(body);
+    Ok(out)
 }
 
 /// Commits à donner comme parents en plus de HEAD (fusion en cours).

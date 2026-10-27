@@ -22,7 +22,7 @@ const WRITE_PROJECT: &str = "project";
 
 /// Requête GraphQL ; les erreurs de l'API deviennent des erreurs structurées. `scope` :
 /// portée à signaler si GitHub refuse l'accès sans la nommer (projets).
-async fn query(
+pub(crate) async fn query(
     client: &reqwest::Client,
     account: &Account,
     token: &str,

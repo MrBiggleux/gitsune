@@ -1027,6 +1027,13 @@
   align-items: center;
   gap: 2px;
 }
+/* Actions d'un stash sélectionné. */
+.details-stash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 10px;
+}
 .details-title {
   margin: 8px 0 6px;
   font-size: 15px;
@@ -1362,6 +1369,48 @@
     transparent 0 5px,
     color-mix(in srgb, var(--border) 50%, transparent) 5px 6px
   );
+}
+.diff-gutter {
+  display: flex;
+  flex: none;
+}
+/* Ligne modifiée de la copie de travail : la marge sert à la choisir. */
+.diff-gutter[title] {
+  cursor: pointer;
+}
+.diff-gutter[title]:hover .ln,
+.diff-gutter[title]:hover .sign {
+  color: var(--text);
+}
+.diff-line.selected .ln,
+.diff-line.selected .sign {
+  background: var(--accent);
+  color: var(--on-accent);
+  opacity: 1;
+}
+.diff-line.selected .code {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.diff-selection-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elev-2);
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+  translate: -50% 0;
+}
+.diff-selection-count {
+  margin-right: 4px;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 .diff-pair {
   display: grid;
@@ -1819,7 +1868,61 @@
 /* ── Options du diff ─────────────────────────────────────────────────────── */
 
 .diff {
+  position: relative;
   container-type: inline-size;
+}
+/* Recherche dans un diff (Ctrl+F) : barre sous les options, correspondances surlignées. */
+.diff-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 4px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  animation: diff-search-in 0.16s var(--ease);
+}
+.diff-search input {
+  flex: 1;
+  min-width: 80px;
+  max-width: 420px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  outline: none;
+  background: var(--bg);
+  color: var(--text);
+  font: 12.5px var(--font-code);
+}
+.diff-search input.no-match {
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 8%, var(--bg));
+}
+.diff-search-count {
+  min-width: 72px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.diff-search .icon-btn.on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+@keyframes diff-search-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+mark.diff-match {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--warn) 38%, transparent);
+  color: inherit;
+}
+mark.diff-match.current {
+  background: color-mix(in srgb, var(--warn) 75%, transparent);
+  box-shadow: 0 0 0 1px var(--warn);
 }
 .diff-options {
   display: flex;
@@ -3627,6 +3730,11 @@ body.dragging-card * {
   color: var(--ok);
   animation: none;
 }
+/* Dans un onglet : même marque, un peu plus petite, alignée sur le nom de la branche. */
+.side-gone.tab-gone svg {
+  width: 12px;
+  height: 12px;
+}
 
 /* ── Paramètres du dépôt dans la vue : branches masquées, protégées, convention ── */
 
@@ -3981,4 +4089,371 @@ body.dragging-card * {
 }
 .agent-form-note {
   margin: 0;
+}
+
+/* Références cassées (objets absents de la copie) : bandeau de réparation. */
+.repair-banner-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+}
+.repair-banner .rotated {
+  transform: rotate(180deg);
+}
+.repair-list {
+  margin: -2px 14px 8px 37px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+/* ── Blame et historique d'un fichier ────────────────────────────────────── */
+
+.blame-hint {
+  font-size: 12px;
+}
+.blame-body,
+.file-history-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.blame-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  font: var(--code-size) / 20px var(--font-code);
+}
+.blame-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 100%;
+}
+.blame-line {
+  display: flex;
+  min-height: 20px;
+  white-space: pre;
+  cursor: pointer;
+}
+.blame-line.first {
+  box-shadow: inset 0 1px 0 var(--border);
+}
+.blame-line:hover .blame-annot,
+.blame-line.selected .blame-annot {
+  background: var(--accent-soft);
+}
+.blame-line.selected .code {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.blame-annot {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  width: 280px;
+  padding: 0 8px;
+  overflow: hidden;
+  background: var(--bg-elev);
+  border-right: 1px solid var(--border);
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+.blame-author {
+  flex: none;
+  max-width: 96px;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+}
+.blame-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.blame-date,
+.blame-uncommitted {
+  flex: none;
+  color: var(--text-faint);
+}
+.blame-uncommitted {
+  font-style: italic;
+}
+/* Âge de la ligne : plus la barre est franche, plus la modification est récente. */
+.blame-age {
+  flex: none;
+  width: 3px;
+  background: var(--accent);
+}
+.blame-line .ln {
+  width: 52px;
+  flex: none;
+  padding-right: 8px;
+  text-align: right;
+  color: var(--text-faint);
+  user-select: none;
+}
+.blame-line .code {
+  flex: 1;
+  padding: 0 16px 0 8px;
+}
+.blame-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 12px;
+  width: 320px;
+  padding: 12px;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.blame-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.blame-side-head h4 {
+  margin: 0;
+  font-size: 13px;
+}
+.line-history-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.line-step {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.line-step:hover {
+  background: var(--bg-hover);
+}
+.line-step.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.line-step-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.line-step-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.line-step-text {
+  overflow: hidden;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.line-step-meta {
+  font-size: 11.5px;
+}
+.history-card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev-2);
+  font-size: 12.5px;
+}
+.history-card-title {
+  font-weight: 600;
+  line-height: 1.35;
+}
+.history-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.history-card-author {
+  font-weight: 500;
+}
+.history-card-pr {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12px;
+}
+button.history-card-pr {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+button.history-card-pr.merged {
+  background: color-mix(in srgb, var(--lane-5) 18%, transparent);
+  color: var(--lane-5);
+}
+.history-card-pr-num {
+  flex: none;
+  white-space: nowrap;
+}
+.history-card-pr-title {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.file-history-list {
+  position: relative;
+  flex: none;
+  width: 380px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+.history-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+.history-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.history-row:hover {
+  background: var(--bg-hover);
+}
+.history-row.active {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.history-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.history-row-summary {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-row-meta,
+.history-row-rename {
+  overflow: hidden;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-row-rename {
+  color: var(--info);
+}
+.history-more {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--bg-elev);
+  font-size: 12px;
+}
+.file-history-diff {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 8px;
+}
+.file-history-diff > .history-card {
+  margin: 0 12px;
+}
+.file-history-diff > .diff {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+/* ── Worktrees (barre latérale) ──────────────────────────────────────────── */
+
+.worktree-item .side-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.worktree-folder {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+}
+.worktree-item.current .side-icon {
+  color: var(--accent);
+}
+.worktree-item.missing {
+  opacity: 0.6;
+}
+.worktree-item.missing .side-icon {
+  color: var(--warn);
+}
+.worktree-lock {
+  flex: none;
+}
+/* Copie ouverte dans cet onglet : point d'accent. */
+.worktree-here {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+/* Branche extraite dans un autre worktree. */
+.side-worktree {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--info);
 }

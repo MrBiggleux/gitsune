@@ -101,6 +101,19 @@ pub fn parse_remote_url(url: &str) -> Option<HostedRepo> {
         return Some(azure(&org, &project, repo));
     }
 
+    // Azure DevOps Server : https://serveur/tfs/DefaultCollection/Projet/_git/Dépôt (le
+    // chemin de la collection tient lieu d'organisation), ou ssh://serveur:22/….
+    if let Some(git) = segments.iter().position(|s| *s == "_git") {
+        let repo = segments.get(git + 1)?;
+        let (collection, project) = match &segments[..git] {
+            [] => return None,
+            [collection] => (collection.to_string(), repo.to_string()),
+            [collection @ .., project] => (collection.join("/"), project.to_string()),
+        };
+        let authority = web_authority(url).unwrap_or_else(|| host.clone());
+        return Some(azure_server(&host, &authority, &collection, &project, repo));
+    }
+
     if segments.len() < 2 {
         return None;
     }
@@ -133,6 +146,79 @@ pub fn parse_remote_url(url: &str) -> Option<HostedRepo> {
         name,
         project: None,
     })
+}
+
+/// Hôte et port d'une URL HTTPS (`serveur:8443`), pour l'adresse web d'un serveur ; `None`
+/// pour SSH (le port y est celui de SSH).
+fn web_authority(url: &str) -> Option<String> {
+    let (scheme, rest) = url.trim().split_once("://")?;
+    if !scheme.eq_ignore_ascii_case("https") {
+        return None;
+    }
+    let authority = rest.split('/').next()?;
+    Some(
+        authority
+            .rsplit('@')
+            .next()
+            .unwrap_or(authority)
+            .to_ascii_lowercase(),
+    )
+}
+
+fn azure_server(
+    host: &str,
+    authority: &str,
+    collection: &str,
+    project: &str,
+    repo: &str,
+) -> HostedRepo {
+    let (collection, project, repo) = (decode(collection), decode(project), decode(repo));
+    HostedRepo {
+        provider: ProviderKind::Azure,
+        host: host.to_string(),
+        web_url: format!(
+            "https://{authority}/{}/{}/_git/{}",
+            encode_segment(&collection),
+            encode_segment(&project),
+            encode_segment(&repo)
+        ),
+        owner: collection,
+        name: repo,
+        project: Some(project),
+    }
+}
+
+/// Même dépôt hébergé (hôte sans port, propriétaire, projet et nom, casse ignorée).
+pub fn same_repo(a: &HostedRepo, b: &HostedRepo) -> bool {
+    let host = |h: &str| h.split(':').next().unwrap_or(h).to_ascii_lowercase();
+    let eq = |x: &str, y: &str| x.eq_ignore_ascii_case(y);
+    a.provider == b.provider
+        && host(&a.host) == host(&b.host)
+        && eq(&a.owner, &b.owner)
+        && eq(&a.name, &b.name)
+        && match (&a.project, &b.project) {
+            (Some(x), Some(y)) => eq(x, y),
+            _ => true,
+        }
+}
+
+/// Premier dépôt local (parmi `paths`, dans cet ordre) dont un remote désigne `target` :
+/// clone où relire une pull request. Seule la configuration de chaque dépôt est lue, en
+/// parallèle ; un chemin illisible est ignoré.
+pub fn find_clone(paths: &[String], target: &HostedRepo) -> Option<String> {
+    let found = crate::stats::in_parallel(paths, |path| {
+        let repo = git2::Repository::open(path).ok()?;
+        let names = crate::repo::strings(&repo.remotes().ok()?);
+        let matches = names.iter().any(|name| {
+            repo.find_remote(name)
+                .ok()
+                .and_then(|r| r.url().ok().map(str::to_string))
+                .and_then(|url| parse_remote_url(&url))
+                .is_some_and(|h| same_repo(&h, target))
+        });
+        matches.then(|| path.to_string())
+    });
+    found.into_iter().flatten().next()
 }
 
 fn generic(host: &str, path: &str) -> Option<HostedRepo> {
@@ -241,5 +327,45 @@ mod tests {
             url_host("https://u@Dev.Azure.com/o/p/_git/r").as_deref(),
             Some("dev.azure.com")
         );
+    }
+
+    #[test]
+    fn azure_devops_server() {
+        let h = parse_remote_url("https://tfs.contoso.local/tfs/DefaultCollection/Paie/_git/api")
+            .unwrap();
+        assert_eq!(h.provider, ProviderKind::Azure);
+        assert_eq!(h.host, "tfs.contoso.local");
+        assert_eq!(h.owner, "tfs/DefaultCollection");
+        assert_eq!(h.project.as_deref(), Some("Paie"));
+        assert_eq!(h.name, "api");
+        assert_eq!(
+            h.web_url,
+            "https://tfs.contoso.local/tfs/DefaultCollection/Paie/_git/api"
+        );
+        let port =
+            parse_remote_url("https://moi@devops.local:8443/Coll/Mon%20Projet/_git/web").unwrap();
+        assert_eq!(port.host, "devops.local");
+        assert_eq!(port.owner, "Coll");
+        assert_eq!(port.project.as_deref(), Some("Mon Projet"));
+        assert_eq!(
+            port.web_url,
+            "https://devops.local:8443/Coll/Mon%20Projet/_git/web"
+        );
+        let ssh = parse_remote_url("ssh://devops.local:22/Coll/Projet/_git/web").unwrap();
+        assert_eq!(ssh.web_url, "https://devops.local/Coll/Projet/_git/web");
+    }
+
+    #[test]
+    fn meme_depot_heberge() {
+        let a = parse_remote_url("https://github.com/Contoso/Paie-API.git").unwrap();
+        let b = parse_remote_url("git@github.com:contoso/paie-api.git").unwrap();
+        assert!(same_repo(&a, &b));
+        let other = parse_remote_url("https://github.com/contoso/paie-web").unwrap();
+        assert!(!same_repo(&a, &other));
+        let azure = parse_remote_url("https://contoso.visualstudio.com/Paie/_git/api").unwrap();
+        let cloud = parse_remote_url("https://dev.azure.com/contoso/Paie/_git/api").unwrap();
+        assert!(same_repo(&azure, &cloud));
+        let projet = parse_remote_url("https://dev.azure.com/contoso/Autre/_git/api").unwrap();
+        assert!(!same_repo(&projet, &cloud));
     }
 }

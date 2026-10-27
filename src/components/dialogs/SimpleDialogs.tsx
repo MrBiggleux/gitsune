@@ -2,12 +2,16 @@ import {
   Archive,
   Check,
   CircleAlert,
+  CircleCheck,
   FolderOpen,
   FolderPlus,
+  FolderTree,
   GitBranch,
   GitBranchPlus,
   Globe,
+  Loader2,
   PenLine,
+  PlugZap,
   Tag,
   TriangleAlert,
 } from 'lucide-react';
@@ -20,10 +24,13 @@ import { useRepos } from '../../store/repos';
 import { accountsForHost, remoteTarget, useAccounts } from '../../store/accounts';
 import { AccountPicker, useChosenAccount } from './AccountPicker';
 import { useUi, type Confirmation } from '../../store/ui';
-import { attempt, notify } from '../../store/toasts';
-import { Field, Modal } from '../ui';
+import { attempt, errorText, notify } from '../../store/toasts';
+import { Field, Modal, Segmented } from '../ui';
 import type { DialogProps } from './Dialogs';
+import type { RemoteCheck } from '../../lib/types';
 import { refNameError } from './refName';
+import { useWorktrees } from '../../store/worktrees';
+import { Combobox } from '../Select';
 
 /** Formulaire de dialogue : Entrée valide, bouton principal désactivé tant que `valid` est faux. */
 function FormModal({
@@ -197,6 +204,148 @@ export function BranchDialog({ dialog, open, onClose }: DialogProps<'branch'>) {
   );
 }
 
+/** Nom de dossier tiré d'une branche (`feature/palette` → `feature-palette`). */
+const folderOf = (branch: string) =>
+  branch
+    .replace(/^[^/]+\/(?=.)/, (prefix) => (/^(origin|upstream)\//.test(prefix) ? '' : prefix))
+    .replace(/[^\w.-]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'worktree';
+
+/**
+ * Nouveau worktree : branche existante (locale, ou distante : une branche locale qui la suit
+ * est créée) ou nouvelle branche depuis un point de départ, dans un dossier proposé à côté
+ * du dépôt (`<dépôt>.worktrees/<branche>`), ouvert ensuite dans un onglet.
+ */
+export function WorktreeDialog({ dialog, open, onClose }: DialogProps<'worktree'>) {
+  const t = useT();
+  const refs = useRepos((s) => s.repos[dialog.path]?.refs);
+  const head = useRepos((s) => s.repos[dialog.path]?.info?.head.branch ?? null);
+  const taken = useWorktrees((s) => s.lists[dialog.path]);
+  const [mode, setMode] = useState<'existing' | 'new'>(dialog.branch ? 'existing' : 'new');
+  const [branch, setBranch] = useState(dialog.branch ?? '');
+  const [name, setName] = useState('');
+  const [base, setBase] = useState(head ?? 'HEAD');
+  const [folder, setFolder] = useState<string | null>(null);
+  const [openTab, setOpenTab] = useState(true);
+
+  const { locals, remotes } = useMemo(() => {
+    const busy = new Set((taken ?? []).map((w) => w.branch).filter(Boolean));
+    const local = (refs ?? []).filter((r) => r.kind === 'local').map((r) => r.shorthand);
+    const remote = (refs ?? [])
+      .filter((r) => r.kind === 'remote' && !r.shorthand.endsWith('/HEAD'))
+      .map((r) => r.shorthand);
+    return { locals: local.filter((b) => !busy.has(b)), remotes: remote, all: local };
+  }, [refs, taken]);
+
+  // Branche distante choisie : une branche locale du même nom la suivra (sauf si elle existe).
+  const isRemote = mode === 'existing' && remotes.includes(branch) && !locals.includes(branch);
+  const localName =
+    mode === 'new' ? name.trim() : isRemote ? branch.split('/').slice(1).join('/') : branch;
+  const localExists = (refs ?? []).some((r) => r.kind === 'local' && r.shorthand === localName);
+  const nameError = mode === 'new' && name ? refNameError(name) : null;
+  const sep = dialog.path.includes('\\') && !dialog.path.includes('/') ? '\\' : '/';
+  const parent = dialog.path.replace(/[\\/]+$/, '');
+  const suggested = `${parent}.worktrees${sep}${folderOf(localName || 'worktree')}`;
+  const target = folder ?? suggested;
+  const busyBranch = mode === 'existing' && !isRemote && !locals.includes(branch);
+  const valid =
+    !!localName &&
+    !!target.trim() &&
+    !nameError &&
+    (mode === 'new' ? !localExists && !!base.trim() : !busyBranch && !(isRemote && localExists));
+
+  return (
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={t('worktrees.dialog.title')}
+      icon={<FolderTree size={18} />}
+      submit={t('worktrees.dialog.create')}
+      valid={valid}
+      width={520}
+      onSubmit={async () => {
+        onClose();
+        await git.addWorktree(
+          dialog.path,
+          {
+            path: target.trim(),
+            branch: localName,
+            base: mode === 'new' ? base.trim() : isRemote ? branch : null,
+          },
+          openTab,
+        );
+      }}
+    >
+      <p className="dialog-lead">{t('worktrees.dialog.lead')}</p>
+      <Segmented<'existing' | 'new'>
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'existing', label: t('worktrees.dialog.existing') },
+          { value: 'new', label: t('worktrees.dialog.new') },
+        ]}
+      />
+      {mode === 'existing' ? (
+        <Field
+          label={t('worktrees.dialog.branch')}
+          help={
+            busyBranch && branch
+              ? t('worktrees.dialog.busy')
+              : isRemote
+                ? t(localExists ? 'worktrees.dialog.localExists' : 'worktrees.dialog.tracking', {
+                    name: localName,
+                  })
+                : t('worktrees.dialog.branchHelp')
+          }
+        >
+          <Combobox
+            autoFocus
+            className={`input mono${busyBranch && branch ? ' invalid' : ''}`}
+            value={branch}
+            onChange={setBranch}
+            suggestions={[...locals, ...remotes]}
+            spellCheck={false}
+          />
+        </Field>
+      ) : (
+        <>
+          <Field
+            label={t('worktrees.dialog.name')}
+            help={t(
+              nameError ?? (localExists ? 'dialogs.branch.exists' : 'dialogs.branch.example'),
+            )}
+          >
+            <input
+              autoFocus
+              className={`input mono${nameError || localExists ? ' invalid' : ''}`}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              spellCheck={false}
+              placeholder={t('dialogs.branch.placeholder')}
+            />
+          </Field>
+          <Field label={t('worktrees.dialog.base')} help={t('worktrees.dialog.baseHelp')}>
+            <Combobox
+              className="input mono"
+              value={base}
+              onChange={setBase}
+              suggestions={['HEAD', ...locals.concat(remotes)]}
+              spellCheck={false}
+            />
+          </Field>
+        </>
+      )}
+      <Field label={t('worktrees.dialog.folder')} help={t('worktrees.dialog.folderHelp')}>
+        <FolderInput value={target} onChange={setFolder} title={t('worktrees.dialog.pickFolder')} />
+      </Field>
+      <label className="check">
+        <input type="checkbox" checked={openTab} onChange={(e) => setOpenTab(e.target.checked)} />
+        {t('worktrees.dialog.openTab')}
+      </label>
+    </FormModal>
+  );
+}
+
 export function RenameBranchDialog({ dialog, open, onClose }: DialogProps<'rename-branch'>) {
   const t = useT();
   const [name, setName] = useState(dialog.branch);
@@ -328,6 +477,12 @@ export function StashDialog({ dialog, open, onClose }: DialogProps<'stash'>) {
   );
 }
 
+/** Vérification de l'accès à un remote, pour l'URL et le compte de `key`. */
+type RemoteCheckState =
+  | { key: string; status: 'checking' }
+  | { key: string; status: 'ok'; result: RemoteCheck }
+  | { key: string; status: 'error'; message: string };
+
 /** Ajout ou modification d'un remote : nom, URL (fetch et push) et compte utilisé. */
 export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
   const t = useT();
@@ -345,11 +500,26 @@ export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
 
   // Compte : d'après l'hôte de l'URL saisie (l'hébergeur reconnu tant qu'elle ne change pas).
   const target = remoteTarget(url, url === existing?.url ? existing.hosted : null);
-  const chosen = useChosenAccount(dialog.path, target.host);
+  const chosen = useChosenAccount(dialog.path, target.host, dialog.name);
   // Astuce React : `null` = « pas encore touché » ; on suit alors le choix enregistré, qui
   // dépend de l'URL saisie, sans effet pour recopier l'état.
   const [picked, setPicked] = useState<string | null>(null);
   const accountId = picked ?? chosen;
+  // Vérification de l'accès : liée à l'URL et au compte vérifiés (changer l'un ou l'autre
+  // l'efface d'elle-même, sans effet).
+  const [check, setCheck] = useState<RemoteCheckState | null>(null);
+  const checkKey = `${url.trim()}\n${accountId}`;
+  const shown = check?.key === checkKey ? check : null;
+  const verify = async () => {
+    const key = checkKey;
+    setCheck({ key, status: 'checking' });
+    try {
+      const result = await backend.verifyRemote(dialog.path, url.trim(), accountId || undefined);
+      setCheck({ key, status: 'ok', result });
+    } catch (error) {
+      setCheck({ key, status: 'error', message: errorText(error) });
+    }
+  };
 
   return (
     <FormModal
@@ -385,9 +555,11 @@ export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
         );
         if (ok && target.host) {
           // Un compte choisi avant de changer d'hôte dans l'URL ne s'applique plus.
-          const { accounts, setRepoAccount } = useAccounts.getState();
+          const { accounts, setRemoteAccount, moveRemoteAccount } = useAccounts.getState();
           const valid = accountsForHost(accounts, target.host).some((a) => a.id === accountId);
-          setRepoAccount(dialog.path, target.host, valid ? accountId : null);
+          if (dialog.name && dialog.name !== name)
+            moveRemoteAccount(dialog.path, dialog.name, null);
+          setRemoteAccount(dialog.path, name, target.host, valid ? accountId : null);
         }
         await useRepos.getState().refresh(dialog.path);
       }}
@@ -463,6 +635,43 @@ export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
       >
         <AccountPicker target={target} value={accountId} onChange={setPicked} />
       </Field>
+      <div className="remote-verify">
+        <button
+          type="button"
+          className="btn small"
+          disabled={!url.trim() || shown?.status === 'checking'}
+          onClick={() => void verify()}
+        >
+          {shown?.status === 'checking' ? (
+            <Loader2 size={14} className="spinning" />
+          ) : (
+            <PlugZap size={14} />
+          )}
+          {t('dialogs.remote.verify')}
+        </button>
+        <span className="remote-verify-result" aria-live="polite">
+          {shown?.status === 'checking' && (
+            <span className="faint">{t('dialogs.remote.verifying')}</span>
+          )}
+          {shown?.status === 'ok' && (
+            <span className="ok-text">
+              <CircleCheck size={14} />
+              {t('dialogs.remote.verified', {
+                branches: t('dialogs.remote.branchCount', { count: shown.result.branches }),
+                tags: t('dialogs.remote.tagCount', { count: shown.result.tags }),
+              })}
+              {shown.result.defaultBranch &&
+                ` · ${t('dialogs.remote.defaultBranch', { branch: shown.result.defaultBranch })}`}
+            </span>
+          )}
+          {shown?.status === 'error' && (
+            <span className="error-text">
+              <CircleAlert size={14} />
+              {shown.message}
+            </span>
+          )}
+        </span>
+      </div>
     </FormModal>
   );
 }

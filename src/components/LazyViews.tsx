@@ -14,11 +14,20 @@ export const ConflictView = lazy(() =>
 export const PullRequests = lazy(() =>
   loaders.pullRequests().then((m) => ({ default: m.PullRequests })),
 );
+export const PrReview = lazy(() => loaders.prReview().then((m) => ({ default: m.PrReview })));
 export const IssuesView = lazy(() => loaders.issues().then((m) => ({ default: m.IssuesView })));
 export const RepoStatsView = lazy(() =>
   loaders.stats().then((m) => ({ default: m.RepoStatsView })),
 );
 export const AgentsView = lazy(() => loaders.agents().then((m) => ({ default: m.AgentsView })));
+export const BlameView = lazy(() => loaders.fileHistory().then((m) => ({ default: m.BlameView })));
+export const FileHistoryView = lazy(() =>
+  loaders.fileHistory().then((m) => ({ default: m.FileHistoryView })),
+);
+export const OrgPullRequests = lazy(() =>
+  loaders.orgPrs().then((m) => ({ default: m.OrgPullRequests })),
+);
+export const MyWork = lazy(() => loaders.myWork().then((m) => ({ default: m.MyWork })));
 export const SettingsDialog = lazy(() =>
   loaders.settings().then((m) => ({ default: m.SettingsDialog })),
 );

@@ -3,7 +3,7 @@
 use git2::{StashApplyOptions, StashFlags};
 
 use crate::error::Result;
-use crate::ops::safe_checkout;
+use crate::ops::{overwritten, strict_checkout};
 use crate::repo::{self, open};
 use crate::types::{MergeOutcome, StashInfo};
 
@@ -50,12 +50,17 @@ pub fn stash_save(path: &str, message: &str, include_untracked: bool) -> Result<
     }
 }
 
-/// Applique (et retire si `pop`) une remise. En cas de conflit, la remise est gardée.
+/// Applique (et retire si `pop`) une remise. En cas de conflit, la remise est gardée. Un
+/// fichier modifié localement que la remise toucherait fait tout refuser (extraction
+/// stricte) : sinon libgit2 le sauterait en silence, et `pop` perdrait ce changement.
 pub fn stash_apply(path: &str, index: usize, pop: bool) -> Result<MergeOutcome> {
     let mut repo = open(path)?;
+    let conflicts = std::cell::RefCell::new(Vec::new());
     let mut opts = StashApplyOptions::new();
-    opts.checkout_options(safe_checkout());
-    repo.stash_apply(index, Some(&mut opts))?;
+    opts.checkout_options(strict_checkout(&conflicts));
+    let result = repo.stash_apply(index, Some(&mut opts));
+    drop(opts);
+    result.map_err(|e| overwritten(e, &conflicts))?;
     if repo.index()?.has_conflicts() {
         return Ok(MergeOutcome::Conflicts);
     }

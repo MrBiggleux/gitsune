@@ -442,6 +442,72 @@ fn cherry_pick_revert_reset_tags() {
 }
 
 #[test]
+fn commits_recents_bornes() {
+    let r = Repo::new();
+    let ids: Vec<String> = (0..5)
+        .map(|i| r.commit("a.txt", &format!("{i}\n"), &format!("c{i}")))
+        .collect();
+    let git = git2::Repository::open(r.p()).unwrap();
+    let head = git2::Oid::from_str(&ids[4]).unwrap();
+    // Les plus récents d'abord, au plus `limit`.
+    let got: Vec<String> = history::recent_commits(&git, [head], None, 3)
+        .iter()
+        .map(|c| c.id().to_string())
+        .collect();
+    assert_eq!(got, [ids[4].clone(), ids[3].clone(), ids[2].clone()]);
+    // Rien d'antérieur à `since` (ici : après tous les commits).
+    let later = git.find_commit(head).unwrap().time().seconds() + 1;
+    assert!(history::recent_commits(&git, [head], Some(later), 10).is_empty());
+    // Sommets en double : chaque commit une fois.
+    assert_eq!(
+        history::recent_commits(&git, [head, head], None, 100).len(),
+        5
+    );
+}
+
+#[test]
+fn reference_vers_un_objet_absent() {
+    // Dépôt abîmé, clone partiel, fetch interrompu : une branche distante désigne un commit
+    // absent de la copie. Le dépôt s'ouvre quand même (branche ignorée), comme avec Git.
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "base");
+    let ghost = r.path.join(".git/refs/remotes/origin/fantome");
+    std::fs::create_dir_all(ghost.parent().unwrap()).unwrap();
+    std::fs::write(&ghost, "0123456789abcdef0123456789abcdef01234567\n").unwrap();
+    let page = repo::log(
+        r.p(),
+        &LogOptions {
+            skip: 0,
+            limit: 100,
+            include_stashes: true,
+            branch: None,
+            hidden: Vec::new(),
+        },
+    )
+    .unwrap();
+    assert_eq!(page.commits.len(), 1);
+    repo::refs(r.p()).unwrap();
+    repo::info(r.p()).unwrap();
+    diff::status(r.p(), false).unwrap();
+    // Repérée puis retirée à la demande (la branche courante, elle, ne l'est jamais).
+    let broken = repair::broken_refs(r.p()).unwrap();
+    assert_eq!(broken.len(), 1);
+    assert_eq!(broken[0].name, "refs/remotes/origin/fantome");
+    assert_eq!(broken[0].kind, repair::BrokenKind::Remote);
+    assert!(!broken[0].current);
+    let removed = repair::remove_broken_refs(
+        r.p(),
+        &[
+            "refs/remotes/origin/fantome".into(),
+            "refs/heads/main".into(),
+        ],
+    )
+    .unwrap();
+    assert_eq!(removed, ["refs/remotes/origin/fantome"]);
+    assert!(repair::broken_refs(r.p()).unwrap().is_empty());
+}
+
+#[test]
 fn remises() {
     let r = Repo::new();
     r.commit("a.txt", "a\n", "base");
@@ -475,6 +541,22 @@ fn remises() {
     );
     assert_eq!(page.commits[0].id, list[0].id);
     assert_eq!(page.commits[0].parents.len(), 1);
+
+    // Détail de la remise : fichier modifié et fichier non suivi (troisième parent).
+    let detail = diff::commit_detail(r.p(), &list[0].id, true).unwrap();
+    let mut files: Vec<_> = detail.files.iter().map(|f| f.path.as_str()).collect();
+    files.sort();
+    assert_eq!(files, ["a.txt", "neuf.txt"]);
+    let neuf = diff::diff(
+        r.p(),
+        &DiffTarget::Commit {
+            id: list[0].id.clone(),
+            path: "neuf.txt".into(),
+        },
+        &DiffOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(neuf.status, ChangeStatus::Added);
 
     assert_eq!(
         stash::stash_apply(r.p(), 0, true).unwrap(),
@@ -734,7 +816,7 @@ fn clonage_poussee_recuperation_tirage() {
         &FetchOptions {
             remote: None,
             prune: true,
-            account_id: None,
+            ..Default::default()
         },
         &NoCredentials,
         &progress,
@@ -750,7 +832,7 @@ fn clonage_poussee_recuperation_tirage() {
         &FetchOptions {
             remote: None,
             prune: true,
-            account_id: None,
+            ..Default::default()
         },
         &NoCredentials,
         &progress,
@@ -1861,6 +1943,33 @@ fn dossier_de_confiance() {
         values.push(entry.value().unwrap().to_string());
     }
     assert_eq!(values, vec!["/srv/depot", "/srv/autre"]);
+}
+
+#[test]
+fn confiance_selon_les_regles_de_git() {
+    let entries = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    // Dossier exact, barre finale ou non ; `dossier/*` pour ce qu'il contient seulement.
+    assert!(ownership::git_trusts(
+        &entries(&["/srv/depot/"]),
+        "/srv/depot"
+    ));
+    assert!(ownership::git_trusts(&entries(&["/srv/*"]), "/srv/depot"));
+    assert!(!ownership::git_trusts(&entries(&["/srv/*"]), "/srv"));
+    assert!(!ownership::git_trusts(
+        &entries(&["/srv/dep"]),
+        "/srv/depot"
+    ));
+    // `*` pour tout ; une valeur vide efface ce qui précède.
+    assert!(ownership::git_trusts(&entries(&["*"]), "/n/importe/quoi"));
+    assert!(!ownership::git_trusts(
+        &entries(&["/srv/depot", ""]),
+        "/srv/depot"
+    ));
+    // La casse compte hors de Windows seulement (comme Git).
+    assert_eq!(
+        ownership::git_trusts(&entries(&["c:/users/moi/depot"]), "C:\\Users\\moi\\depot"),
+        cfg!(windows)
+    );
 }
 
 #[test]
@@ -3499,4 +3608,697 @@ fn contexte_ia_diff_indexe() {
     assert!(!second.patch.text.contains("+un"));
     let first = assist::commit_patch(r.p(), "HEAD~1", assist::DEFAULT_BUDGET).unwrap();
     assert!(first.patch.text.contains("+un"));
+}
+
+#[test]
+fn diff_local_d_une_pull_request() {
+    let r = Repo::new();
+    r.commit("a.txt", "un\ndeux\ntrois\n", "base");
+    ops::create_branch(r.p(), "feature", "HEAD", true).unwrap();
+    r.commit("a.txt", "un\nDEUX\ntrois\n", "modifie a");
+    r.commit("b.txt", "nouveau\n", "ajoute b");
+    std::fs::write(r.path.join("image.bin"), [0u8, 159, 146, 150, 0, 1]).unwrap();
+    index::stage(r.p(), &["image.bin".into()]).unwrap();
+    let head = index::commit(r.p(), "binaire", false).unwrap();
+    ops::checkout(r.p(), "main").unwrap();
+    // Avancée de la branche visée après la divergence : absente du diff de la PR.
+    let base = r.commit("c.txt", "c\n", "sur main");
+
+    let files = gitsune_core_pr(&r, &base, &head).expect("commits présents");
+    let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(paths, ["a.txt", "b.txt", "image.bin"]);
+    let a = &files[0];
+    assert_eq!(
+        (a.status.as_str(), a.additions, a.deletions),
+        ("modified", 1, 1)
+    );
+    let patch = a.patch.as_deref().unwrap();
+    assert!(patch.starts_with("@@ -1,3 +1,3 @@"), "{patch}");
+    assert!(patch.contains("\n-deux\n+DEUX\n"));
+    assert_eq!(files[1].status, "added");
+    assert_eq!(files[2].patch, None, "binaire : pas de patch");
+
+    // Commit inconnu de la copie : rien (un fetch l'apporterait).
+    let unknown = "0123456789abcdef0123456789abcdef01234567";
+    assert!(pr_diff::range_patches(r.p(), &base, unknown)
+        .unwrap()
+        .is_none());
+
+    // Diff d'un seul fichier (sans limite de taille) : le même patch.
+    let one = pr_diff::range_file_patch(r.p(), &base, &head, "a.txt").unwrap();
+    assert_eq!(one.as_deref(), Some(patch));
+    assert_eq!(
+        pr_diff::range_file_patch(r.p(), &base, &head, "image.bin").unwrap(),
+        None
+    );
+    assert_eq!(
+        pr_diff::range_file_patch(r.p(), &base, unknown, "a.txt")
+            .unwrap_err()
+            .code,
+        ErrorCode::MissingCommits
+    );
+    assert_eq!(
+        pr_diff::range_file_patch(r.p(), &base, &head, "c.txt")
+            .unwrap_err()
+            .code,
+        ErrorCode::FileNotInCommit
+    );
+}
+
+fn gitsune_core_pr(r: &Repo, base: &str, head: &str) -> Option<Vec<pr_diff::RangeFile>> {
+    pr_diff::range_patches(r.p(), base, head).unwrap()
+}
+
+#[test]
+fn instantane_des_depots_pour_l_export() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "premier");
+    let git = git2::Repository::open(r.p()).unwrap();
+    git.remote("upstream", "https://example.com/amont/depot.git")
+        .unwrap();
+    git.remote("origin", "git@example.com:moi/depot.git")
+        .unwrap();
+    let mut config = git
+        .config()
+        .unwrap()
+        .open_level(git2::ConfigLevel::Local)
+        .unwrap();
+    config.set_str("gitsune.mainBranch", "trunk").unwrap();
+    config.set_bool("gitsune.inherit", false).unwrap();
+
+    let missing = r.path.join("absent").to_str().unwrap().to_string();
+    let found = transfer::snapshots(&[r.p().to_string(), missing.clone()]);
+    assert_eq!(found.len(), 2);
+    let snap = &found[0];
+    assert!(snap.exists);
+    let remotes: Vec<&str> = snap.remotes.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(remotes, ["origin", "upstream"], "origin d'abord");
+    assert_eq!(snap.branch.as_deref(), Some("main"));
+    let settings = snap.settings.as_ref().unwrap();
+    assert_eq!(settings.main_branch.as_deref(), Some("trunk"));
+    assert!(!snap.inherit);
+
+    assert_eq!(found[1].path, missing);
+    assert!(!found[1].exists && found[1].remotes.is_empty());
+}
+
+#[test]
+fn verification_d_un_remote_sans_rien_recuperer() {
+    let (_server, url) = bare_server();
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    ops::create_tag(a.p(), "v1.0.0", "HEAD", None).unwrap();
+    remote::add_remote(a.p(), "origin", &url).unwrap();
+    let progress = no_progress();
+    let options = PushOptions {
+        tags: true,
+        ..Default::default()
+    };
+    remote::push(a.p(), &options, &NoCredentials, &progress).unwrap();
+
+    let b = Repo::new();
+    let check = remote::verify_remote(b.p(), &url, &NoCredentials, &progress).unwrap();
+    assert_eq!(
+        check,
+        RemoteCheck {
+            branches: 1,
+            tags: 1,
+            default_branch: Some("main".into()),
+        }
+    );
+    // Rien d'écrit dans le dépôt qui vérifie : ni remote, ni référence, ni objet.
+    let git = git2::Repository::open(b.p()).unwrap();
+    assert!(repo::strings(&git.remotes().unwrap()).is_empty());
+    assert!(git.find_reference("FETCH_HEAD").is_err());
+    let head = git.refname_to_id("refs/heads/main").ok();
+    let remote_head = git2::Repository::open(&url)
+        .unwrap()
+        .refname_to_id("refs/heads/main")
+        .unwrap();
+    assert!(head != Some(remote_head) && git.find_commit(remote_head).is_err());
+
+    let missing = format!("{url}-absent");
+    assert!(remote::verify_remote(b.p(), &missing, &NoCredentials, &progress).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn ecritures_sans_suivre_les_liens_symboliques() {
+    let r = Repo::new();
+    let outside = r._dir.path().join("dehors.txt");
+    std::fs::write(&outside, "intact\n").unwrap();
+    // `.gitignore` versionné comme lien vers un fichier hors du dépôt.
+    std::os::unix::fs::symlink(&outside, r.path.join(".gitignore")).unwrap();
+    assert_eq!(
+        gitignore::read_ignore(r.p(), IgnoreTarget::Gitignore).unwrap(),
+        ""
+    );
+    let err = gitignore::append_ignore(r.p(), IgnoreTarget::Gitignore, &["$(id)".into()]);
+    assert_eq!(err.unwrap_err().code, ErrorCode::UnsafePath);
+    assert_eq!(std::fs::read_to_string(&outside).unwrap(), "intact\n");
+
+    // Dossier parent en lien symbolique : refusé ; lien en fin de chemin : remplacé.
+    std::os::unix::fs::symlink(r._dir.path(), r.path.join("lien")).unwrap();
+    assert_eq!(
+        repo::worktree_path(&r.path, "lien/dehors.txt")
+            .unwrap_err()
+            .code,
+        ErrorCode::UnsafePath
+    );
+    assert!(repo::worktree_path(&r.path, "../dehors.txt").is_err());
+    let link = repo::worktree_path(&r.path, ".gitignore").unwrap();
+    repo::write_no_follow(&link, b"cible\n", true).unwrap();
+    assert!(!link.symlink_metadata().unwrap().file_type().is_symlink());
+    assert_eq!(std::fs::read_to_string(&outside).unwrap(), "intact\n");
+}
+
+/// Contenu d'un fichier dans l'index.
+fn index_text(r: &Repo, file: &str) -> String {
+    let repo = git2::Repository::open(&r.path).unwrap();
+    let index = repo.index().unwrap();
+    let entry = index.get_path(std::path::Path::new(file), 0).unwrap();
+    let blob = repo.find_blob(entry.id).unwrap();
+    String::from_utf8(blob.content().to_vec()).unwrap()
+}
+
+/// Lignes d'un diff affiché (bloc, rang) dont le texte est l'un de ceux donnés.
+fn pick(d: &FileDiff, texts: &[&str]) -> Vec<LineRef> {
+    let mut out = Vec::new();
+    for (h, hunk) in d.hunks.iter().enumerate() {
+        for (l, line) in hunk.lines.iter().enumerate() {
+            if line.kind != DiffLineKind::Context && texts.contains(&line.text.as_str()) {
+                out.push(LineRef { hunk: h, line: l });
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn indexation_ligne_par_ligne() {
+    let r = Repo::new();
+    r.commit("f.txt", "a\nb\nc\nd\n", "init");
+    // b → B, ajout de x et y après d.
+    r.write("f.txt", "a\nB\nc\nd\nx\ny\n");
+    let target = |staged| DiffTarget::Workdir {
+        path: "f.txt".into(),
+        staged,
+    };
+    let d = diff::diff(r.p(), &target(false), &D).unwrap();
+
+    // Seulement l'ajout de « x » : ni le remplacement de b, ni « y ».
+    index::stage_lines(r.p(), "f.txt", false, &pick(&d, &["x"]), &D).unwrap();
+    assert_eq!(index_text(&r, "f.txt"), "a\nb\nc\nd\nx\n");
+    assert_eq!(r.read("f.txt"), "a\nB\nc\nd\nx\ny\n");
+
+    // La suppression de « b » seule (sans l'ajout de « B ») : b disparaît de l'index.
+    let d = diff::diff(r.p(), &target(false), &D).unwrap();
+    index::stage_lines(r.p(), "f.txt", false, &pick(&d, &["b"]), &D).unwrap();
+    assert_eq!(index_text(&r, "f.txt"), "a\nc\nd\nx\n");
+
+    // Désindexer « x » : l'index le perd, la suppression de b reste indexée.
+    let staged = diff::diff(r.p(), &target(true), &D).unwrap();
+    index::stage_lines(r.p(), "f.txt", true, &pick(&staged, &["x"]), &D).unwrap();
+    assert_eq!(index_text(&r, "f.txt"), "a\nc\nd\n");
+    // Désindexer la suppression de b : l'index revient à HEAD.
+    let staged = diff::diff(r.p(), &target(true), &D).unwrap();
+    index::stage_lines(r.p(), "f.txt", true, &pick(&staged, &["b"]), &D).unwrap();
+    assert_eq!(index_text(&r, "f.txt"), "a\nb\nc\nd\n");
+
+    // Abandonner « y » dans la copie de travail ; le reste ne bouge pas.
+    let d = diff::diff(r.p(), &target(false), &D).unwrap();
+    index::discard_lines(r.p(), "f.txt", &pick(&d, &["y"]), &D).unwrap();
+    assert_eq!(r.read("f.txt"), "a\nB\nc\nd\nx\n");
+    // Abandonner l'ajout de « B » seul : b supprimé reste supprimé.
+    let d = diff::diff(r.p(), &target(false), &D).unwrap();
+    index::discard_lines(r.p(), "f.txt", &pick(&d, &["B"]), &D).unwrap();
+    assert_eq!(r.read("f.txt"), "a\nc\nd\nx\n");
+
+    // Aucune ligne modifiée choisie.
+    let d = diff::diff(r.p(), &target(false), &D).unwrap();
+    let err = index::stage_lines(r.p(), "f.txt", false, &[], &D).unwrap_err();
+    assert_eq!(err.code, ErrorCode::NoLinesSelected);
+    assert!(!d.hunks.is_empty());
+}
+
+#[test]
+fn indexation_ligne_par_ligne_fichier_nouveau_et_chemin_avec_espaces() {
+    let r = Repo::new();
+    r.commit("base.txt", "base\n", "init");
+    r.write("dossier é/mon fichier.txt", "un\ndeux\ntrois");
+    let target = DiffTarget::Workdir {
+        path: "dossier é/mon fichier.txt".into(),
+        staged: false,
+    };
+    let d = diff::diff(r.p(), &target, &D).unwrap();
+    // Fichier non suivi : seules « un » et « trois » (sans retour à la ligne final).
+    index::stage_lines(
+        r.p(),
+        "dossier é/mon fichier.txt",
+        false,
+        &pick(&d, &["un", "trois"]),
+        &D,
+    )
+    .unwrap();
+    assert_eq!(index_text(&r, "dossier é/mon fichier.txt"), "un\ntrois");
+    assert_eq!(r.read("dossier é/mon fichier.txt"), "un\ndeux\ntrois");
+}
+
+#[test]
+fn blame_copie_de_travail_et_commit() {
+    let r = Repo::new();
+    let c1 = r.commit("f.txt", "a\nb\nc\n", "premier");
+    let c2 = r.commit("f.txt", "a\nB\nc\n", "second (#12)");
+    r.write("f.txt", "a\nB\nc\nd\n");
+
+    let b = blame::blame(r.p(), "f.txt", None).unwrap();
+    assert_eq!(b.lines, ["a", "B", "c", "d"]);
+    // Ligne par ligne : commit du bloc qui la couvre.
+    let at = |b: &blame::FileBlame, line: usize| {
+        b.hunks
+            .iter()
+            .find(|h| line >= h.start && line < h.start + h.lines)
+            .and_then(|h| h.commit.clone())
+    };
+    assert_eq!(at(&b, 1).as_deref(), Some(c1.as_str()));
+    assert_eq!(at(&b, 2).as_deref(), Some(c2.as_str()));
+    assert_eq!(at(&b, 4), None, "ligne non commitée");
+    assert!(b
+        .commits
+        .iter()
+        .any(|c| c.id == c2 && c.summary == "second (#12)"));
+
+    // Version d'un commit : celle d'avant la modification de b.
+    let old = blame::blame(r.p(), "f.txt", Some(&c1)).unwrap();
+    assert_eq!(old.lines, ["a", "b", "c"]);
+    assert!(old
+        .hunks
+        .iter()
+        .all(|h| h.commit.as_deref() == Some(c1.as_str())));
+
+    // Fichier jamais commité : tout est à venir.
+    r.write("neuf.txt", "x\ny\n");
+    let n = blame::blame(r.p(), "neuf.txt", None).unwrap();
+    assert_eq!(n.hunks.len(), 1);
+    assert_eq!((n.hunks[0].commit.clone(), n.hunks[0].lines), (None, 2));
+}
+
+#[test]
+fn historique_d_un_fichier_avec_renommage() {
+    let r = Repo::new();
+    let c1 = r.commit("ancien.txt", "un\ndeux\ntrois\nquatre\ncinq\n", "création");
+    r.commit("autre.txt", "x\n", "sans rapport");
+    let c3 = r.commit(
+        "ancien.txt",
+        "un\ndeux\ntrois\nquatre\ncinq\nsix\n",
+        "ajout",
+    );
+    // Renommage (même contenu) : retiré puis ajouté sous le nouveau nom.
+    std::fs::rename(r.path.join("ancien.txt"), r.path.join("nouveau.txt")).unwrap();
+    index::stage(r.p(), &["ancien.txt".into(), "nouveau.txt".into()]).unwrap();
+    let c4 = index::commit(r.p(), "renommage", false).unwrap();
+    let c5 = r.commit(
+        "nouveau.txt",
+        "un\ndeux\ntrois\nquatre\ncinq\nsix\nsept\n",
+        "suite",
+    );
+
+    let page = blame::file_history(r.p(), "nouveau.txt", 0, 50, true).unwrap();
+    let ids: Vec<&str> = page.entries.iter().map(|e| e.commit.id.as_str()).collect();
+    assert_eq!(ids, [c5.as_str(), c4.as_str(), c3.as_str(), c1.as_str()]);
+    assert_eq!(page.entries[1].status, ChangeStatus::Renamed);
+    assert_eq!(page.entries[1].old_path.as_deref(), Some("ancien.txt"));
+    assert_eq!(page.entries[2].path, "ancien.txt");
+    assert_eq!(page.entries[3].status, ChangeStatus::Added);
+    assert_eq!(page.next, None);
+
+    // Sans suivi : l'historique s'arrête à la création sous le nouveau nom.
+    let plain = blame::file_history(r.p(), "nouveau.txt", 0, 50, false).unwrap();
+    assert_eq!(plain.entries.len(), 2);
+
+    // Pagination : deux par page, la suite reprend avec l'ancien chemin.
+    let first = blame::file_history(r.p(), "nouveau.txt", 0, 2, true).unwrap();
+    assert_eq!(first.entries.len(), 2);
+    assert_eq!(first.next_path, "ancien.txt");
+    let rest = blame::file_history(r.p(), &first.next_path, first.next.unwrap(), 2, true).unwrap();
+    let ids: Vec<&str> = rest.entries.iter().map(|e| e.commit.id.as_str()).collect();
+    assert_eq!(ids, [c3.as_str(), c1.as_str()]);
+}
+
+#[test]
+fn historique_d_une_ligne() {
+    let r = Repo::new();
+    let c1 = r.commit("f.txt", "a\nprix = 1\nc\n", "création");
+    r.commit(
+        "f.txt",
+        "début\na\nprix = 1\nc\n",
+        "ligne ajoutée au-dessus",
+    );
+    let c3 = r.commit("f.txt", "début\na\nprix = 2\nc\n", "prix à 2");
+    // Renommage puis nouvelle modification de la ligne.
+    std::fs::rename(r.path.join("f.txt"), r.path.join("g.txt")).unwrap();
+    index::stage(r.p(), &["f.txt".into(), "g.txt".into()]).unwrap();
+    index::commit(r.p(), "renommage", false).unwrap();
+    let c5 = r.commit("g.txt", "début\na\nprix = 3\nc\n", "prix à 3");
+
+    let steps = blame::line_history(r.p(), "g.txt", 3, None).unwrap();
+    let seen: Vec<(&str, &str, usize, &str)> = steps
+        .iter()
+        .map(|s| {
+            (
+                s.commit.id.as_str(),
+                s.path.as_str(),
+                s.line,
+                s.text.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            (c5.as_str(), "g.txt", 3, "prix = 3"),
+            (c3.as_str(), "f.txt", 3, "prix = 2"),
+            (c1.as_str(), "f.txt", 2, "prix = 1"),
+        ]
+    );
+    assert!(steps[2].created && !steps[0].created);
+}
+
+#[test]
+fn worktrees_cycle_complet() {
+    let r = Repo::new();
+    r.commit("f.txt", "un\n", "init");
+    let main_branch = repo::info(r.p()).unwrap().head.branch.unwrap();
+    let parent = r._dir.path();
+    let wt_path = parent.join("depot.worktrees").join("revue pr");
+
+    // Nouvelle branche depuis HEAD, dans un dossier aux espaces.
+    let added = worktree::add(
+        r.p(),
+        &worktree::NewWorktree {
+            path: wt_path.to_string_lossy().into(),
+            branch: "revue/pr-12".into(),
+            base: Some("HEAD".into()),
+        },
+    )
+    .unwrap();
+    assert_eq!(added.branch.as_deref(), Some("revue/pr-12"));
+    assert!(wt_path.join("f.txt").is_file());
+
+    let list = worktree::list(r.p()).unwrap();
+    assert_eq!(list.len(), 2);
+    assert!(list[0].main && list[0].current);
+    assert_eq!(list[0].branch.as_deref(), Some(main_branch.as_str()));
+    assert_eq!(list[1].name, "revue-pr");
+    assert!(!list[1].current && !list[1].missing);
+    // Vu depuis le worktree : même liste, lui courant.
+    let from_wt = worktree::list(&wt_path.to_string_lossy()).unwrap();
+    assert!(from_wt[1].current && !from_wt[0].current);
+
+    // Branche déjà extraite ailleurs : refusé.
+    let err = worktree::add(
+        r.p(),
+        &worktree::NewWorktree {
+            path: parent.join("autre").to_string_lossy().into(),
+            branch: main_branch.clone(),
+            base: None,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(err.code, ErrorCode::BranchCheckedOut);
+
+    // Verrouillé : pas de suppression ; modifications : pas sans forcer.
+    worktree::set_locked(r.p(), "revue-pr", true, Some("relecture")).unwrap();
+    let locked = worktree::list(r.p()).unwrap();
+    assert_eq!(locked[1].lock_reason.as_deref(), Some("relecture"));
+    assert_eq!(
+        worktree::remove(r.p(), "revue-pr", true).unwrap_err().code,
+        ErrorCode::WorktreeLocked
+    );
+    worktree::set_locked(r.p(), "revue-pr", false, None).unwrap();
+    std::fs::write(wt_path.join("brouillon.txt"), "x").unwrap();
+    assert_eq!(
+        worktree::remove(r.p(), "revue-pr", false).unwrap_err().code,
+        ErrorCode::WorktreeHasChanges
+    );
+    worktree::remove(r.p(), "revue-pr", true).unwrap();
+    assert!(!wt_path.exists());
+    assert_eq!(worktree::list(r.p()).unwrap().len(), 1);
+
+    // Dossier supprimé à la main : signalé, puis nettoyé.
+    let gone = parent.join("disparu");
+    worktree::add(
+        r.p(),
+        &worktree::NewWorktree {
+            path: gone.to_string_lossy().into(),
+            branch: "revue/pr-12".into(),
+            base: None,
+        },
+    )
+    .unwrap();
+    std::fs::remove_dir_all(&gone).unwrap();
+    assert!(worktree::list(r.p()).unwrap()[1].missing);
+    assert_eq!(worktree::prune(r.p()).unwrap(), 1);
+    assert_eq!(worktree::list(r.p()).unwrap().len(), 1);
+}
+
+#[test]
+fn mon_travail_branches_a_pousser_et_jamais_poussees() {
+    let progress = no_progress();
+    let (_origin, origin) = bare_server();
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "premier");
+    remote::add_remote(r.p(), "origin", &origin).unwrap();
+    remote::push(r.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    let main = repo::info(r.p()).unwrap().head.branch.unwrap();
+    // Deux commits à pousser sur la branche principale.
+    r.commit("a.txt", "a\nb\n", "deux");
+    r.commit("a.txt", "a\nb\nc\n", "trois");
+    // Branche à moi jamais poussée ; une autre déjà fusionnée (même commit que main).
+    ops::create_branch(r.p(), "feature/neuve", "HEAD", true).unwrap();
+    r.commit("n.txt", "n\n", "travail en cours");
+    ops::create_branch(r.p(), "ancienne", &format!("origin/{main}"), false).unwrap();
+
+    let emails = vec!["TESTEUR@exemple.fr".to_string()];
+    let work = my_work::my_work(&[r.p().to_string(), "/nulle/part".to_string()], &emails);
+    assert_eq!(work.len(), 2);
+    assert!(work[1].missing);
+    let names: Vec<&str> = work[0].branches.iter().map(|b| b.name.as_str()).collect();
+    assert!(names.contains(&main.as_str()), "{names:?}");
+    assert!(names.contains(&"feature/neuve"), "{names:?}");
+    // Jamais poussée mais déjà dans origin/main : rien à faire.
+    assert!(!names.contains(&"ancienne"), "{names:?}");
+    let pending = work[0].branches.iter().find(|b| b.name == main).unwrap();
+    assert_eq!((pending.ahead, pending.behind), (2, 0));
+    assert_eq!(
+        pending.upstream.as_deref(),
+        Some(format!("origin/{main}").as_str())
+    );
+    let neuve = work[0]
+        .branches
+        .iter()
+        .find(|b| b.name == "feature/neuve")
+        .unwrap();
+    assert!(neuve.current && neuve.upstream.is_none());
+    assert_eq!(
+        work[0].branches[0].name, "feature/neuve",
+        "branche courante d'abord"
+    );
+
+    // Autre auteur : sa branche jamais poussée ne me concerne pas.
+    let others = my_work::my_work(&[r.p().to_string()], &["autre@example.com".to_string()]);
+    assert!(!others[0].branches.iter().any(|b| b.name == "feature/neuve"));
+}
+
+/* ── Modifications locales qu'une opération écraserait ─────────────────────── */
+
+/// État complet d'un dépôt : HEAD, entrées de l'index et contenu de la copie de travail.
+type Snapshot = (Option<String>, Vec<(String, String)>, Vec<(String, String)>);
+
+fn snapshot(r: &Repo) -> Snapshot {
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let head = repo
+        .head()
+        .ok()
+        .and_then(|h| h.target())
+        .map(|o| o.to_string());
+    let index = repo
+        .index()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            (
+                String::from_utf8_lossy(&e.path).into_owned(),
+                e.id.to_string(),
+            )
+        })
+        .collect();
+    let mut files: Vec<(String, String)> = std::fs::read_dir(&r.path)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+        .map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            (name.clone(), r.read(&name))
+        })
+        .collect();
+    files.sort();
+    (head, index, files)
+}
+
+/// Refus attendu : modifications locales listées, rien de touché.
+fn refused(r: &Repo, before: &Snapshot, result: Result<impl std::fmt::Debug>) {
+    let err = result.expect_err("l'opération aurait dû être refusée");
+    assert_eq!(err.code, ErrorCode::LocalChangesWouldBeOverwritten, "{err}");
+    assert_eq!(err.subject.as_deref(), Some("a.txt"));
+    assert_eq!(&snapshot(r), before, "rien ne doit changer");
+    assert_eq!(r.info().state, RepoState::Clean);
+}
+
+#[test]
+fn pull_en_avance_rapide_avec_modification_locale() {
+    let (_server, url) = bare_server();
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", &url).unwrap();
+    let progress = no_progress();
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    let parent = tempfile::tempdir().unwrap();
+    let cloned = remote::clone(
+        &CloneOptions {
+            url: url.clone(),
+            parent: parent.path().to_string_lossy().into_owned(),
+            name: Some("b".into()),
+            account_id: None,
+            submodules: false,
+            branch: None,
+        },
+        &NoCredentials,
+        &progress,
+    )
+    .unwrap();
+    configure(Path::new(&cloned));
+    let b = Repo {
+        _dir: tempfile::tempdir().unwrap(),
+        path: PathBuf::from(&cloned),
+    };
+    a.commit("a.txt", "a2\n", "second");
+    a.commit("c.txt", "c\n", "troisième");
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    b.write("a.txt", "local\n");
+    let before = snapshot(&b);
+    let result = remote::pull(b.p(), &PullOptions::default(), &NoCredentials, &progress);
+    refused(&b, &before, result);
+    assert!(!b.path.join("c.txt").exists());
+    assert_eq!(b.read("a.txt"), "local\n");
+    // Modification sans rapport avec le distant : le pull passe et la garde.
+    ops::reset(b.p(), "HEAD", ResetMode::Hard).unwrap();
+    b.write("autre.txt", "x\n");
+    index::stage(b.p(), &["autre.txt".to_string()]).unwrap();
+    b.write("autre.txt", "y\n");
+    let outcome = remote::pull(b.p(), &PullOptions::default(), &NoCredentials, &progress).unwrap();
+    assert_eq!(outcome, MergeOutcome::FastForward);
+    assert_eq!(b.read("a.txt"), "a2\n");
+    assert_eq!(b.read("autre.txt"), "y\n");
+}
+
+/// `main` (a.txt = base) et `autre` (a.txt modifié), copie de travail sur `main` avec
+/// a.txt modifié localement.
+fn local_change_on_main() -> (Repo, String) {
+    let r = Repo::new();
+    r.commit("a.txt", "base\n", "base");
+    ops::create_branch(r.p(), "autre", "main", true).unwrap();
+    let other = r.commit("a.txt", "autre\n", "autre");
+    r.commit("c.txt", "c\n", "c");
+    ops::checkout(r.p(), "main").unwrap();
+    r.write("a.txt", "local\n");
+    (r, other)
+}
+
+#[test]
+fn fusion_et_extraction_avec_modification_locale() {
+    // Fusion en avance rapide.
+    let (r, other) = local_change_on_main();
+    let before = snapshot(&r);
+    refused(
+        &r,
+        &before,
+        ops::merge(r.p(), "autre", &MergeOptions::default()),
+    );
+    // Fusion avec commit (avance rapide refusée).
+    let no_ff = MergeOptions {
+        no_fast_forward: true,
+        ..Default::default()
+    };
+    refused(&r, &before, ops::merge(r.p(), "autre", &no_ff));
+    // Changement de branche, extraction d'un commit (HEAD détachée).
+    refused(&r, &before, ops::checkout(r.p(), "autre"));
+    refused(&r, &before, ops::checkout_commit(r.p(), &other));
+    // Nouvelle branche extraite depuis `autre` : la branche est créée, l'extraction refusée.
+    let err = ops::create_branch(r.p(), "nouvelle", "autre", true).unwrap_err();
+    assert_eq!(err.code, ErrorCode::LocalChangesWouldBeOverwritten, "{err}");
+    assert_eq!(r.info().head.branch.as_deref(), Some("main"));
+    assert_eq!(r.read("a.txt"), "local\n");
+}
+
+#[test]
+fn fusion_divergente_avec_modification_locale() {
+    let (r, _) = local_change_on_main();
+    // Historique divergent : la fusion produirait un commit.
+    r.write("a.txt", "base\n");
+    r.commit("m.txt", "m\n", "main");
+    r.write("a.txt", "local\n");
+    let before = snapshot(&r);
+    refused(
+        &r,
+        &before,
+        ops::merge(r.p(), "autre", &MergeOptions::default()),
+    );
+}
+
+#[test]
+fn cherry_pick_revert_rebase_avec_modification_locale() {
+    let (r, other) = local_change_on_main();
+    let before = snapshot(&r);
+    refused(&r, &before, ops::cherry_pick(r.p(), &other));
+    // Revert d'un commit qui touche a.txt.
+    r.write("a.txt", "base\n");
+    let change = r.commit("a.txt", "deux\n", "deux");
+    r.write("a.txt", "local\n");
+    let before = snapshot(&r);
+    refused(&r, &before, ops::revert(r.p(), &change));
+    // Rebase de main sur autre.
+    refused(&r, &before, ops::rebase(r.p(), "autre"));
+}
+
+#[test]
+fn remise_avec_modification_locale() {
+    let r = Repo::new();
+    r.commit("a.txt", "base\n", "base");
+    r.write("a.txt", "remise\n");
+    stash::stash_save(r.p(), "remise", false).unwrap();
+    r.write("a.txt", "local\n");
+    let before = snapshot(&r);
+    refused(&r, &before, stash::stash_apply(r.p(), 0, true));
+    assert_eq!(stash::stashes(r.p()).unwrap().len(), 1, "remise gardée");
+}
+
+#[test]
+fn clone_local_d_un_depot_heberge() {
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", "https://github.com/contoso/paie-api.git").unwrap();
+    let b = Repo::new();
+    remote::add_remote(b.p(), "upstream", "git@gitlab.com:equipe/paie/web.git").unwrap();
+    let paths = vec![
+        "/chemin/introuvable".to_string(),
+        a.p().to_string(),
+        b.p().to_string(),
+    ];
+    let target = hosted::parse_remote_url("https://github.com/Contoso/Paie-API").unwrap();
+    assert_eq!(hosted::find_clone(&paths, &target).as_deref(), Some(a.p()));
+    let gitlab = hosted::parse_remote_url("https://gitlab.com/equipe/paie/web").unwrap();
+    assert_eq!(hosted::find_clone(&paths, &gitlab).as_deref(), Some(b.p()));
+    let absent = hosted::parse_remote_url("https://github.com/contoso/autre").unwrap();
+    assert_eq!(hosted::find_clone(&paths, &absent), None);
 }

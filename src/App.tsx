@@ -24,6 +24,8 @@ import { useSourcesSchedule } from './store/sources';
 import { useTabs } from './store/tabs';
 import { initMcpSync } from './store/mcp';
 import { initRegistry } from './store/registry';
+import { startReviewWatch } from './store/reviewWatch';
+import { startUpdateChecks } from './store/updates';
 import { useWorkspaces } from './store/workspaces';
 
 export function App() {
@@ -63,9 +65,13 @@ export function App() {
     return backend.onRepoChanged((path) => void useRepos.getState().refresh(path));
   }, []);
 
-  // Après une mise à jour : les notes de version, une fois (voir store/onboarding.ts).
+  // Après une mise à jour : les notes de version, une fois (voir store/onboarding.ts) ;
+  // puis recherche des versions plus récentes (site Bestiaire, voir store/updates.ts).
   useEffect(() => {
     greetAfterUpdate();
+    startUpdateChecks();
+    // Relectures demandées : badge de « Mon travail » et notification (store/reviewWatch.ts).
+    startReviewWatch();
   }, []);
 
   return (

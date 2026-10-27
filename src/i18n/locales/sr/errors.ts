@@ -20,9 +20,18 @@ export const errors: Messages['errors'] = {
   noIdentity: 'Nedostaje Git identitet: unesite ime i adresu (user.name, user.email).',
   hunkNotFound: 'Blok nije pronađen: fajl se promenio, osvežite prikaz.',
   hunkWithIgnoredWhitespace: 'Stage hunka nije moguć dok se razmaci ignorišu.',
+  branchCheckedOut: 'Grana je već izvučena u drugoj radnoj kopiji ({subject}).',
+  worktreeLocked: 'Worktree „{subject}” je zaključan: prvo ga otključajte.',
+  worktreeHasChanges: 'Worktree „{subject}” ima izmene koje nisu commit-ovane.',
+  noLinesSelected: 'Nijedna izmenjena linija nije izabrana.',
+  linesUnsupported:
+    '„{subject}” se ne može stage-ovati liniju po liniju (binarni, obrisani ili prevelik fajl): stage-ujte ga ceo.',
   fileNotInCommit: '„{subject}” nije izmenjen ovim komitom.',
+  missingCommits: 'Komitovi pull request-a nedostaju u vašoj kopiji: uradite fetch.',
   nothingToStash: 'Nema izmena za stash.',
   conflicts: 'Još ima konflikata za razrešavanje.',
+  localChangesWouldBeOverwritten:
+    'Vaše lokalne izmene bi bile prepisane: {subject}. Uradite commit ili stash.',
   dirtyWorktree: 'Lokalne izmene bi bile prepisane: prvo uradite commit ili stash.',
   operationInProgress: 'Operacija je već u toku: završite je ili je prekinite.',
   noOperation: 'Nijedna operacija nije u toku.',
@@ -76,7 +85,32 @@ export const errors: Messages['errors'] = {
   missingToken: 'Nalog „{subject}” nema token: dodajte ga.',
   accountLabelRequired: 'Dajte nalogu naziv.',
   accountHostRequired: 'Unesite adresu (host) Git servera.',
+  emptyComment: 'Komentar je prazan.',
+  ownPullRequest:
+    'Ne možete odobriti niti tražiti izmene na sopstvenom pull requestu: komentarišite ga.',
   azureOrganizationRequired: 'Unesite Azure DevOps organizaciju.',
+  azureOrganizationNotFound:
+    'Azure DevOps organizacija „{subject}” ne postoji: proverite njeno ime (ono iz adrese dev.azure.com/…).',
+  authModeUnsupported:
+    'Ovaj način prijave ovde nije moguć: Microsoft Entra ID za dev.azure.com, Windows nalog za Azure DevOps Server.',
+  windowsAuthUnsupported:
+    'Integrisani Windows nalog je dostupan samo na Windowsu: na ovom sistemu koristite lični token (PAT).',
+  windowsAuthRejected:
+    '{subject} odbija vaš Windows nalog: proverite prava na serveru ili koristite lični token (PAT).',
+  insecureUrl:
+    'Nešifrovana adresa je odbijena ({subject}): serveru se mora pristupiti preko HTTPS-a.',
+  signInExpired:
+    'Microsoft prijava je istekla za „{subject}”: ponovo prijavite nalog (Nalozi › Prijava preko Microsofta).',
+  signInDenied: 'Microsoft prijava je odbijena (od vas ili od administratora tenanta).',
+  signInFailed: 'Microsoft prijava nije uspela.',
+  updateFailed: 'Ažuriranje nije uspelo.',
+  updateChecksum: 'Preuzeta datoteka ({subject}) ne odgovara objavljenoj: nije instalirana.',
+  updateSignature: 'Potpis ažuriranja nedostaje ili nije ispravan: nije instalirano.',
+  executableFile:
+    '„{subject}” je program: Gitsune ga ne otvara, može samo da ga prikaže u fascikli.',
+  mergeToolNotSet: 'Nije izabran alat za spajanje: Podešavanja › Git.',
+  programNotApproved:
+    'Program nije dozvoljen ({subject}): prihvatite ga u sistemskoj potvrdi ili ga promenite u Podešavanjima.',
   tokenRejected: '{subject} je odbio token: neispravan je ili je istekao.',
   forbidden: '{subject} je odbio pristup: token nema dovoljno dozvola.',
   providerNotFound: 'Nije pronađeno na {subject}: proverite host, organizaciju ili dozvole tokena.',

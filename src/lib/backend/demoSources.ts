@@ -46,6 +46,18 @@ const skill = (dir: string, description: string, files = 1) => ({
   files,
 });
 
+/** Contenu utilisé d'une source, selon les ressources qu'elle fournit (comme le moteur). */
+function scoped(s: DemoSource): SourceContent {
+  const { scope } = s.source;
+  return {
+    ...s.content,
+    hooks: scope === 'skills' ? [] : s.content.hooks,
+    skills: scope === 'hooks' ? [] : s.content.skills,
+    instructions: scope === 'hooks' ? 0 : s.content.instructions,
+    instructionItems: scope === 'hooks' ? [] : s.content.instructionItems,
+  };
+}
+
 function initial(): DemoSource[] {
   const team: Source = {
     id: 'equipe-skills-1a2b3c',
@@ -86,6 +98,7 @@ function initial(): DemoSource[] {
     lastError: null,
     targets: ['claude', 'copilot'],
     excluded: [],
+    scope: 'all',
   };
   const content: SourceContent = {
     pack: { name: 'Skills de l’équipe', description: 'Hooks et skills partagés', version: '1.3.0' },
@@ -134,7 +147,7 @@ const find = (id: string) => sources.find((s) => s.source.id === id) ?? fail('no
 function deployments(s: DemoSource): DeploymentView[] {
   const out: DeploymentView[] = [];
   for (const target of s.source.targets) {
-    for (const k of s.content.skills) {
+    for (const k of scoped(s).skills) {
       if (s.source.excluded.includes(k.dir)) continue;
       const status = s.states.get(`${k.dir}|${target}`) ?? 'ok';
       out.push({
@@ -163,9 +176,9 @@ function view(s: DemoSource): SourceView {
   return {
     ...structuredClone(s.source),
     status,
-    content: structuredClone(s.content),
+    content: structuredClone(scoped(s)),
     deployments: deployed,
-    hooksDir: s.content.hooks.length ? `${CACHE}/${s.source.id}/hooks` : null,
+    hooksDir: scoped(s).hooks.length ? `${CACHE}/${s.source.id}/hooks` : null,
     canRollback: !!s.source.previous,
   };
 }
@@ -223,11 +236,15 @@ export function demoAddSource(input: NewSource): SourcesInfo {
       lastError: null,
       targets: [],
       excluded: [],
+      scope: input.scope ?? 'all',
     },
     content: {
       pack: null,
-      hooks: [],
-      skills: [skill('documentation', 'Rédige la documentation d’une fonctionnalité')],
+      hooks: input.scope === 'hooks' ? ['pre-commit', 'commit-msg'] : [],
+      skills:
+        input.scope === 'hooks'
+          ? []
+          : [skill('documentation', 'Rédige la documentation d’une fonctionnalité')],
       instructions: 0,
       instructionItems: [],
     },
@@ -252,6 +269,7 @@ export function demoSetSourceOptions(id: string, options: SourceOptions): Source
   if (options.accountId !== undefined) src.accountId = options.accountId || null;
   if (options.targets) src.targets = TARGETS.filter((t) => options.targets!.includes(t));
   if (options.excluded) src.excluded = [...options.excluded];
+  if (options.scope) src.scope = options.scope;
   return demoSourcesInfo();
 }
 
@@ -339,8 +357,9 @@ export function demoSetSourcesCheckHours(hours: number): SourcesInfo {
 /** Hooks d'une source (pour les hooks globaux de la démo). */
 export function demoSourceHooks(id: string): { dir: string; hooks: string[] } {
   const s = find(id);
-  if (!s.content.hooks.length) fail('noHooks', s.source.name);
-  return { dir: `${CACHE}/${id}/hooks`, hooks: [...s.content.hooks] };
+  const { hooks } = scoped(s);
+  if (!hooks.length) fail('noHooks', s.source.name);
+  return { dir: `${CACHE}/${id}/hooks`, hooks: [...hooks] };
 }
 
 export function demoGlobalSkills(): GlobalSkill[] {
@@ -359,13 +378,13 @@ export function demoGlobalSkills(): GlobalSkill[] {
 /** Source et contenu de sa version installée (déploiements dans les dépôts de la démo). */
 export function demoSourceSnapshot(id: string): { source: Source; content: SourceContent } | null {
   const s = sources.find((x) => x.source.id === id);
-  return s ? { source: structuredClone(s.source), content: structuredClone(s.content) } : null;
+  return s ? { source: structuredClone(s.source), content: structuredClone(scoped(s)) } : null;
 }
 
 /** Sources installées (pour proposer leurs éléments dans un dépôt). */
 export function demoSourceSnapshots(): { source: Source; content: SourceContent }[] {
   return sources.map((s) => ({
     source: structuredClone(s.source),
-    content: structuredClone(s.content),
+    content: structuredClone(scoped(s)),
   }));
 }

@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import { repoAccount } from '../../lib/actions';
 import { backend } from '../../lib/backend';
-import { openRepo } from '../../lib/open';
+import { openInSystem, openRepo } from '../../lib/open';
 import type { SubmoduleInfo, SubmoduleStatus } from '../../lib/types';
 import { useRepos } from '../../store/repos';
 import { useSubmodules } from '../../store/submodules';
@@ -175,7 +175,7 @@ function SubmoduleItem({ path, sub }: { path: string; sub: SubmoduleInfo }) {
       openable && {
         label: t('submodules.menu.openFolder'),
         icon: <FolderOpen size={15} />,
-        onClick: () => void backend.openPath(full),
+        onClick: () => void openInSystem(full),
       },
       '-',
       {

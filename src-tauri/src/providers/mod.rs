@@ -2,20 +2,28 @@
 //! issues et projets (voir `issues.rs`).
 //! Les jetons restent côté Rust : l'interface ne les voit jamais.
 
-mod azure;
+pub(crate) mod azure;
 mod azure_issues;
+mod azure_review;
 mod bitbucket_issues;
 mod github;
 mod github_agents;
 mod github_issues;
+pub mod github_org;
+mod github_review;
 mod gitlab;
 mod gitlab_issues;
+mod gitlab_review;
 mod issues;
+pub mod my_prs;
+pub mod org;
+mod review;
 
 pub use github_agents::{
     agent_task, agent_tasks, start_agent_task, AgentTask, AgentTaskDetail, NewAgentTask,
 };
 pub use issues::*;
+pub use review::*;
 
 use gitsune_core::types::{HostedRepo, ProviderKind, UnixTime};
 use gitsune_core::{err, Error};
@@ -182,6 +190,7 @@ pub async fn check_account(
         ProviderKind::Github => github::check(client, account, token).await,
         ProviderKind::Azure => azure::check(client, account, token).await,
         ProviderKind::Gitlab => gitlab::check(client, account, token).await,
+        ProviderKind::Bitbucket => bitbucket_issues::check(client, account, token).await,
         other => Err(unsupported(other)),
     };
     result.unwrap_or_else(|error| AccountCheck {
@@ -191,17 +200,26 @@ pub async fn check_account(
     })
 }
 
+/// Dépôts d'un compte, limités à son filtre de noms sauf `all` (le filtre réduit ce que
+/// l'interface reçoit et affiche ; l'hébergeur ne sait pas filtrer par motif).
 pub async fn remote_repos(
     client: &reqwest::Client,
     account: &Account,
     token: &str,
+    all: bool,
 ) -> Result<Vec<RemoteRepo>, Error> {
-    match account.provider {
+    let mut repos = match account.provider {
         ProviderKind::Github => github::repos(client, account, token).await,
         ProviderKind::Azure => azure::repos(client, account, token).await,
         ProviderKind::Gitlab => gitlab::repos(client, account, token).await,
         other => Err(unsupported(other)),
+    }?;
+    let filter =
+        crate::repo_filter::RepoFilter::parse(account.repo_filter.as_deref().unwrap_or(""));
+    if !all && !filter.is_empty() {
+        repos.retain(|r| filter.matches(&r.name));
     }
+    Ok(repos)
 }
 
 /// PR à lister : ouvertes, fermées (fusionnées ou abandonnées) ou toutes.
@@ -249,6 +267,78 @@ pub async fn pull_requests(
         .into_iter()
         .filter(|pr| filter.keeps(&pr.state))
         .collect())
+}
+
+/// Pull request d'où vient un commit (blame, historique d'un fichier).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitPullRequest {
+    pub number: u64,
+    pub title: String,
+    pub url: String,
+    /// `open`, `merged` ou `closed`.
+    pub state: String,
+}
+
+/// Pull request qui a apporté `sha`, chez GitHub ou GitLab (une requête, pour le seul commit
+/// consulté). `None` : aucune, ou hébergeur sans cette recherche.
+pub async fn commit_pull_request(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    sha: &str,
+) -> Result<Option<CommitPullRequest>, Error> {
+    match hosted.provider {
+        ProviderKind::Github => {
+            let url = format!(
+                "{}/repos/{}/{}/commits/{sha}/pulls",
+                github::api(account),
+                hosted.owner,
+                hosted.name
+            );
+            let list = github::get(client, &url, token).await?;
+            let items = list.as_array().cloned().unwrap_or_default();
+            // Celle qui a été fusionnée d'abord, sinon la première.
+            let pick = items
+                .iter()
+                .find(|p| !p["merged_at"].is_null())
+                .or(items.first());
+            Ok(pick.map(|p| CommitPullRequest {
+                number: p["number"].as_u64().unwrap_or_default(),
+                title: p["title"].as_str().unwrap_or_default().to_string(),
+                url: p["html_url"].as_str().unwrap_or_default().to_string(),
+                state: if !p["merged_at"].is_null() {
+                    "merged".into()
+                } else {
+                    p["state"].as_str().unwrap_or("open").to_string()
+                },
+            }))
+        }
+        ProviderKind::Gitlab => {
+            let url = format!(
+                "{}/projects/{}/repository/commits/{sha}/merge_requests",
+                gitlab::api(account),
+                gitlab::encode_project(&format!("{}/{}", hosted.owner, hosted.name))
+            );
+            let list = gitlab::get(client, &url, token).await?;
+            let items = list.as_array().cloned().unwrap_or_default();
+            let pick = items
+                .iter()
+                .find(|p| p["state"] == "merged")
+                .or(items.first());
+            Ok(pick.map(|p| CommitPullRequest {
+                number: p["iid"].as_u64().unwrap_or_default(),
+                title: p["title"].as_str().unwrap_or_default().to_string(),
+                url: p["web_url"].as_str().unwrap_or_default().to_string(),
+                state: match p["state"].as_str().unwrap_or("opened") {
+                    "opened" => "open".into(),
+                    other => other.to_string(),
+                },
+            }))
+        }
+        _ => Ok(None),
+    }
 }
 
 /// Avatar demandé : l'adresse d'un auteur et un de ses commits (GitHub retrouve le compte

@@ -117,9 +117,25 @@ export const assist = {
     loginDesc:
       'Avec votre compte GitHub et son abonnement Copilot (personnel ou d’entreprise) : Gitsune ne voit aucun jeton. Une session de GitHub CLI (gh) convient aussi.',
     loginButton: 'Se connecter',
-    loggingIn: 'Autorisez l’accès dans le navigateur…',
+    switchAccount: 'Changer de compte',
+    connected: 'Connectée',
+    disconnected: 'Non connectée',
+    notConnected: 'Aucune connexion trouvée.',
+    viaLogin:
+      'Connectée à GitHub en tant que @{login} (copilot login) ; en cas de jeton expiré, Gitsune vous le dira à la première demande.',
+    viaConfig: 'Connectée à GitHub (jeton dans la configuration de Copilot CLI).',
+    viaGh: 'Connectée par la session de GitHub CLI (gh) en tant que @{login}.',
+    viaEnv:
+      'Identifiée par la variable d’environnement {variable}, qui passe avant tout compte connecté.',
+    loggingIn: 'En attente de l’autorisation…',
+    deviceTitle: 'Saisissez ce code sur GitHub',
+    deviceHint:
+      'Code copié et page de GitHub ouverte : collez-le, puis autorisez GitHub Copilot CLI. Gitsune se met à jour une fois l’accès accordé.',
+    copyCode: 'Copier le code',
+    codeCopied: 'Code copié',
+    openDevice: 'Ouvrir GitHub',
     loggedIn: 'GitHub Copilot CLI connectée',
-    loginFailed: 'Connexion impossible : lancez « copilot login » dans un terminal',
+    loginFailed: 'Connexion impossible : lancez « copilot login --device-code » dans un terminal',
     modelDesc:
       '« auto » laisse Copilot choisir ; sinon, un modèle de votre abonnement (la commande /model de la CLI les liste).',
     note: 'Chaque demande compte dans l’usage de votre abonnement Copilot. Le modèle n’a accès à aucun outil : il ne lit ni ne modifie rien sur votre machine.',

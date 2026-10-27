@@ -8,6 +8,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+tempfile.workspace = true
 # libgit2 et libssh2 compilés avec l'application : rien à installer chez l'utilisateur.
 # Windows : HTTPS par WinHTTP et SSH par CNG ; ailleurs, OpenSSL compilé aussi (vendored).
 git2 = { version = "0.21", features = ["vendored-libgit2", "https", "ssh"] }
@@ -35,5 +36,4 @@ git2 = { version = "0.21", features = ["vendored-libgit2", "vendored-openssl", "
 libssh2-sys = { version = "0.3", features = ["openssl-on-win32", "vendored-openssl"] }
 
 [dev-dependencies]
-tempfile.workspace = true
 libssh2-sys = "0.3"

@@ -49,7 +49,7 @@ export const sr: HelpContent = {
           items: [
             '**Nedavni i zakačeni repozitorijumi**: grana, izmenjeni fajlovi, commitovi ispred ili iza, poslednji commit.',
             '**Radni prostori**: dodajte folder u kome čuvate repozitorijume; Gitsune ih pronalazi i prikazuje po strukturi foldera (i u paleti).',
-            'Nečitljiv repozitorijum to i kaže: **Folder nije pronađen**, **Pristup odbijen** (direktorijum drugog korisnika na deljenom serveru) ili **Pripada drugom korisniku** (Git ga odbija; otvorite ga da biste mu verovali).',
+            'Nečitljiv repozitorijum to i kaže: **Folder nije pronađen**, **Pristup odbijen** (direktorijum drugog korisnika na deljenom serveru) ili **Pripada drugom korisniku** (Git ga odbija; otvorite ga da biste mu verovali). Na Windowsu folder napravljen kao administrator pripada grupi Administratori: van administratorske sesije Git ga prihvata samo ako je u `safe.directory`; unos koji Git prepoznaje, a ugrađeni mehanizam ignoriše (druga veličina slova, `folder/*`), prepisuje se u tačnom obliku, bez pitanja.',
             '**Statistika**: commitovi za 7 i 30 dana, niz dana, mapa aktivnosti. Vaše adrese se podešavaju u Podešavanja › Statistika.',
             'Povratak na početnu: {key:home}.',
           ],
@@ -94,7 +94,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Izaberite** commit: poruka, autor, roditelji, značka „Potpisan” i izmenjeni fajlovi pojavljuju se desno. Opis se prikazuje kao **Markdown** (liste, `code`, linkovi…); klik na adresu šalje mejl autoru (ili otvara njegov GitHub profil za „noreply” adresu). Prevucite razdelnik ispod poruke da podelite prostor sa listom fajlova.',
-            '**Kliknite na fajl** da vidite njegov diff, objedinjen ili uporedo, sa bojenjem sintakse, linijama konteksta i nevidljivim simbolima. {key:diffChange}: sledeća izmena; {key:diffFile}: sledeći fajl; {key:diffBack}: povratak na graf.',
+            '**Kliknite na fajl** da vidite njegov diff, objedinjen ili uporedo, sa bojenjem sintakse, linijama konteksta i nevidljivim simbolima. {key:diffChange}: sledeća izmena; {key:diffFile}: sledeći fajl; {key:diffBack}: povratak na graf. {key:find}: **pretraga diffa**, uključujući sve linije (ne samo prikazane); {key:findNext} ili Enter / Shift+Enter za prelazak sa rezultata na rezultat, „Aa” za razlikovanje velikih i malih slova, Esc za zatvaranje.',
             '**Desni klik** na commit: checkout, nova grana ili tag ovde, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), kopiranje SHA ili poruke.',
           ],
         },
@@ -108,7 +108,7 @@ export const sr: HelpContent = {
       title: 'Izmene i commitovi',
       summary: 'Stage-ujte fajlove ili blokove, napišite poruku, commit i push.',
       keywords:
-        'stage unstage hunk blok odbaci commit amend poruka rezime konvencija conventional commits ai claude veštačka inteligencija pravopis šablon potpis push',
+        'stage unstage hunk blok linija linije izbor delimično odbaci commit amend poruka rezime konvencija conventional commits ai claude veštačka inteligencija pravopis šablon potpis push',
       blocks: [
         {
           type: 'p',
@@ -118,6 +118,7 @@ export const sr: HelpContent = {
           type: 'steps',
           items: [
             '**Stage-ujte** fajl (dugme pri prelasku mišem ili desni klik), sve odjednom („Stage all”), ili samo neke **blokove** iz diff-a fajla („Stage hunk”).',
+            '**Liniju po liniju**: u diff-u izmenjenog fajla kliknite u marginu (brojevi linija) dodatih ili obrisanih linija koje uzimate; **Shift+klik** bira opseg, **prevlačenje** uzima više njih. Traka na dnu tada nudi „Stage linija”, „Unstage linija” na staged strani, ili „Odbaci linije”; desni klik na liniju za samo tu liniju. Esc poništava izbor.',
             '**Napišite rezime** commita, pa opcioni opis (Markdown je dozvoljen). Zona commita prikazuje ciljnu granu; katanac označava zaštićenu granu.',
             '**Commit** ({key:commit}), ili „Commit, pa push” odjednom. „Amend” zamenjuje poslednji commit.',
           ],
@@ -125,12 +126,13 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Odbacivanje** izmene (fajla ili bloka) traži potvrdu: ona se gubi.',
+            '**Odbacivanje** izmene (fajla, bloka ili linija) traži potvrdu: ona se gubi.',
             '**Conventional Commits**: ako repozitorijum prati konvenciju (vidi [podešavanja repozitorijuma](#repoSettings)), rezime se proverava, a Tab dovršava predloženi tip.',
             '**Poruka koju piše AI**: dugme ✦ u rezimeu piše poruku na osnovu indeksiranog diffa i stila poslednjih commit-ova (uključujući konvenciju repozitorijuma); drugi klik je zaustavlja. Dugme lupe, pored Amend, **pregleda** indeksirane izmene pre commit-a. Vidi [AI pomoć](#assist).',
             '**Provera pravopisa**: podvučene reči, desni klik za predloge ili dodavanje u rečnik. Jezici u Podešavanja › Pravopis (ili po repozitorijumu).',
             '**Potpisivanje** commitova (OpenPGP, SSH, X.509): uključuje se u podešavanjima repozitorijuma, odeljak Potpisivanje.',
-            '**Stash**: sklonite izmene (dugme Stash na traci alata) i vratite ih kasnije (Pop, ili dvoklik na bočnoj traci).',
+            '**Pokvarene reference**: grana (često udaljena) ili tag koji pokazuje na komit koji nedostaje u kopiji (prekinut fetch, delimičan klon, nedostajući folder `alternates`, oštećen repozitorijum) više ne sprečava otvaranje repozitorijuma; baner to javlja, a **Popravi** je uklanja pa radi fetch (udaljene grane se vraćaju). Paleta nudi i „Proveri repozitorijum”. Pokvarena trenutna grana ne može se ukloniti: promenite granu, pa fetch, ili ponovo klonirajte.',
+            '**Stash**: sklonite izmene (dugme Stash na traci alata) i vratite ih kasnije (Pop, ili dvoklik na bočnoj traci). **Klik** na stash (bočna traka ili graf) prikazuje njegove izmene, uključujući nepraćene fajlove, i diff svakog fajla; Apply, Pop i Drop su iznad liste.',
           ],
         },
         {
@@ -143,11 +145,11 @@ export const sr: HelpContent = {
       title: 'Grane i tagovi',
       summary: 'Kreirajte, pratite, spajajte, rebase-ujte i čistite grane.',
       keywords:
-        'grana checkout kreiraj preimenuj obriši praćena upstream praćenje merge rebase squash spojena zaštićena tag stash čišćenje glavna',
+        'grana checkout kreiraj preimenuj obriši praćena upstream praćenje merge rebase squash spojena zaštićena tag stash čišćenje glavna worktree radna kopija agent',
       blocks: [
         {
           type: 'p',
-          text: 'Bočna traka ({key:sidebar}) prikazuje lokalne grane, remote-ove, pull requestove, issues, podmodule, tagove i stash-eve. **Dvoklik** na granu za checkout; **desni klik** za sve radnje. **Desni klik na naslov sekcije** je sakriva (ili ponovo prikazuje neku); prikazane sekcije su i u [Podešavanja › Izgled](#settings).',
+          text: 'Bočna traka ({key:sidebar}) prikazuje lokalne grane, remote-ove, pull requestove, issues, podmodule, tagove i stash-eve. **Dvoklik** na granu za checkout; **desni klik** za sve radnje, uključujući **Otvori na GitHub** (ili GitLab, Azure DevOps, Bitbucket): stranica grane kod hosta njenog remote-a (samo objavljena grana). **Desni klik na naslov sekcije** je sakriva (ili ponovo prikazuje neku); prikazane sekcije su i u [Podešavanja › Izgled](#settings).',
         },
         {
           type: 'list',
@@ -163,8 +165,19 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             'Kada je **praćena grana obrisana** na serveru, traka nudi prelazak na glavnu granu i njeno ažuriranje, a zatim brisanje stare grane.',
-            'Gitsune prepoznaje spajanja **squash-om** i **rebase-om**: grana je označena kao „spojena”, a njen meni nudi „Obriši (spojena u main)”.',
+            'Gitsune prepoznaje spajanja **squash-om** i **rebase-om**: grana je označena kao „spojena”, a njen meni nudi „Obriši (spojena u main)”. Opcija **Spojene udaljene grane** (Podešavanja › Izgled, podrazumevano isključena jer je skuplja): ista ikona na udaljenim granama već spojenim u glavnu granu njihovog remote-a, za brisanje sa servera.',
             '**Zaštićene grane** (podešavanja repozitorijuma, ili [zajednička pravila](#repoSettings) za sve repozitorijume ili radni prostor) imaju katanac: Gitsune traži potvrdu pre njihovog brisanja ili force push-a.',
+          ],
+        },
+        { type: 'h', text: 'Worktree-ovi' },
+        {
+          type: 'list',
+          items: [
+            '**Worktree** je druga radna kopija istog repozitorijuma, na sopstvenoj grani: pregledajte PR, ispravite hitnu grešku ili pustite AI agenta da radi, bez napuštanja svoje grane i bez stash-ovanja izmena.',
+            'Odeljak **Worktree-ovi** u bočnoj traci ih prikazuje sa granom: glavna kopija, worktree-ovi koje je napravio agent (Claude Code, Codex…: ikonica robota), fascikla koja nije pronađena (za čišćenje). **Dvostruki klik**: otvori u kartici; **desni klik**: fascikla, terminal, zaključavanje, brisanje.',
+            '**Pravljenje**: dugme **+** odeljka, „Novi worktree na ovoj grani…” u meniju grane, ili „Pregledaj u worktree-u…” na pull request-u. Udaljena grana daje lokalnu granu koja je prati; fascikla se predlaže pored repozitorijuma (`<repozitorijum>.worktrees/<grana>`).',
+            '**Brisanje** uklanja fasciklu, ne granu; ako ostanu izmene koje nisu commit-ovane, druga potvrda to jasno kaže. **Zaključan** worktree se ne briše niti čisti.',
+            'Grana izvučena u drugom worktree-u ima malu ikonicu: Git ne dozvoljava da se izvuče dva puta.',
           ],
         },
         {
@@ -199,6 +212,31 @@ export const sr: HelpContent = {
         },
       ],
     },
+    history: {
+      title: 'Blame i istorija',
+      summary: 'Ko je napisao svaku liniju, commit-ovi fajla i verzije jedne linije.',
+      keywords:
+        'blame anotacija autor linija istorija fajl log follow preimenovanje pull request pr poreklo prethodna verzija',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Iz **desnog klika** na fajl (tekuće izmene ili detalj commit-a), ili dugmadi u zaglavlju njegovog diff-a: **Blame** i **Istorija fajla**.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Blame**: za svaki blok linija autor, commit i datum; obojena traka je jača što je izmena novija. Linije koje još nisu commit-ovane su označene. Klik otvara karticu commit-a: poruka, autor, **pull request porekla** (traži se na GitHub-u ili GitLab-u samo za taj commit), „Prikaži u grafu”, „Diff fajla”.',
+            '**Blame pre ovog commit-a**: anotira prethodnu verziju (prateći preimenovanje), da se korak po korak vraća u prošlost.',
+            '**Istorija ove linije** (desni klik na liniju): njene uzastopne verzije, od najnovije do one koja ju je stvorila, i kroz umetanja iznad nje ili preimenovanje fajla.',
+            '**Istorija fajla**: commit-ovi tekuće grane koji ga menjaju, sa diff-om svakog; „Prati preimenovanja” nastavlja pod prethodnim imenom. Lista se učitava stranicu po stranicu pri pomeranju naniže.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Reference `#123` u poruci commit-a su klikabilne: pull request spojen sa „squash” se tu često pominje.',
+        },
+      ],
+    },
     remotes: {
       title: 'Fetch, pull i push',
       summary: 'Preuzimajte i šaljite commitove, podesite strategiju pull-a i automatski fetch.',
@@ -210,6 +248,7 @@ export const sr: HelpContent = {
           items: [
             '**Fetch** preuzima novosti sa svih remote-ova (uz uklanjanje obrisanih grana); **Pull** ih unosi u trenutnu granu; **Push** šalje vaše commitove.',
             '**Strategija pull-a**: merge, rebase ili samo unapred. Globalno u Podešavanja › Git, ili po repozitorijumu (meni dugmeta Pull, ili [podešavanja repozitorijuma](#repoSettings)).',
+            '**Zaštićene lokalne izmene**: pull, merge, checkout (grane ili commita), rebase, cherry-pick, revert ili apply stasha koji bi prepisao lokalno izmenjenu datoteku odbija se bez ikakve izmene, uz spisak datoteka. **Stash i pokušaj ponovo** ih sklanja, ponovo pokreće operaciju, pa ih vraća (pop); u slučaju konflikta stash se čuva.',
             '**Force push**: prvo proverava da se udaljena grana nije pomerila od vašeg poslednjeg fetch-a, da ne biste prepisali tuđi rad.',
             '**Automatski fetch**: na svakih N minuta, i za kartice u pozadini (njihove značke ostaju ažurne) i kad je prozor umanjen. Podešavanja › Git, ili po repozitorijumu. **Fetch svih kartica**: desni klik na traku kartica ili paleta komandi ({key:palette}); „Fetch kartica iz grupe” u meniju grupe. **Fetch uz pull i push** (Podešavanja › Git): pull preuzima sve remote-ove, a posle push-a sledi fetch; u bočnoj traci commitovi za povlačenje (plavo) i za slanje (zeleno) svake grane ostaju ažurni.',
             '**Remote-ovi**: dodajte ih sa bočne trake; njihov nalog se bira u podešavanjima repozitorijuma, odeljak „Remote-ovi i nalozi”. **Otvori na GitHub-u** (Azure DevOps, GitLab…): dugme desno na traci sa alatkama (desni klik za ostale remote-ove), meni kartice ili paleta komandi.',
@@ -235,10 +274,11 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Više naloga** po hostu: nalog repozitorijuma se bira u njegovim podešavanjima; inače se koristi prvi nalog tog hosta.',
+            '**Više naloga** po hostu: nalog svakog remote-a bira se u podešavanjima repozitorijuma (Remote-ovi), pa dva remote-a na istom hostu mogu koristiti svaki svoj; inače se koristi prvi nalog tog hosta. **Proveri pristup**, pri izmeni remote-a, testira URL i nalog bez preuzimanja.',
             '**SSH ključevi** (Podešavanja › SSH ključevi): SSH agent, ključ po nalogu, pravljenje ed25519 ključa (lozinka u privesku ključeva) ili dodavanje postojećeg ključa (`.pub`, ostaje na svom mestu), kopiranje javnog ključa u privremenu memoriju, slanje na GitHub (dozvola tokena „write:public_key”; ako ne uspe, Gitsune nudi da otvori stranicu GitHub-a sa kopiranim ključem). Organizacija sa SSO (SAML): odobrite ključ i token za organizaciju („Configure SSO”). Ikona korpe **briše** ključ sa diska (privatni ključ i `.pub`, posle potvrde), sa lozinkom i vezom sa nalozima.',
+            '**Azure DevOps**: tri načina prijave. **Token (PAT)**; **Microsoft (SSO)** za dev.azure.com: „Prijava preko Microsofta” kopira kod i otvara stranicu za prijavu, gde se prijavljujete poslovnim nalogom (MFA, uslovni pristup); sesija se čuva u privesku ključeva i sama se obnavlja. **Windows nalog** za Azure DevOps Server: adresa servera i putanja kolekcije (`tfs/DefaultCollection`), zatim se koristi vaša Windows sesija (Kerberos ili NTLM), bez lozinke i tokena — samo na Windowsu, preko HTTPS-a.',
             '**Git identitet** (ime i adresa commitova): globalno u Podešavanja › Git, ili po repozitorijumu.',
-            'Nedostajući **opseg** tokena (issues, projekti…) prijavljuje se po imenu, da ga dodate kod hosta; za klasični GitHub token, „Proveri” navodi i one koji nedostaju.',
+            'Nedostajući **opseg** tokena (issues, projekti…) prijavljuje se po imenu, da ga dodate kod hosta; za klasični GitHub token, „Proveri” navodi i one koji nedostaju. „Proveri” (GitHub, GitLab, Azure DevOps, Bitbucket) testira token pre čuvanja, popunjava korisničko ime i predlaže javnu adresu naloga; za Bitbucket prvo unesite korisničko ime (lozinka aplikacije) ili adresu naloga (API token).',
           ],
         },
       ],
@@ -247,20 +287,25 @@ export const sr: HelpContent = {
       title: 'Pull requestovi i issues',
       summary: 'Pratite PR-ove, njihove preglede i provere, upravljajte issues i tablama.',
       keywords:
-        'pull request pr pregled review provere ci stek issues table projects boards azure boards gitlab bitbucket oznake',
+        'pull request pr pregled review komentar odobri traži izmene nit diskusija razreši ai provere ci stek issues table projects boards azure boards gitlab bitbucket oznake',
       blocks: [
         {
           type: 'list',
           items: [
             '**Pull requestovi** (GitHub, Azure DevOps, GitLab): dugme na traci alata ili bočna traka. Stanje pregleda, detaljne provere (CI), checkout grane, zatvoreni PR-ovi.',
             '**Stekovi**: PR-ovi koji se oslanjaju jedan na drugi su grupisani.',
+            '**Moj rad**: akcija početne strane. Levo, grane vaših skorašnjih repozitorijuma koje čekaju push (commit-ovi unapred) ili nikada nisu push-ovane (vaše, još nespojene), i stash-ovi na čekanju; **Push** na tekućoj grani, dvostruki klik otvara repozitorijum. Desno, **vaši otvoreni pull request-ovi** i **zahtevi za pregled**, na svim vašim GitHub, GitLab i Azure DevOps nalozima (nekoliko zahteva po nalogu, čuvaju se 5 minuta; **Osveži** ih ponovo čita). PR se otvara za pregled u Gitsune-u: u svom lokalnom klonu, pronađenom među nedavnim repozitorijumima i radnim prostorima prema njihovim remote-ovima; inače Gitsune nudi da ga klonira (sa pravim nalogom) pa otvara pregled. **Zatraženi pregledi** se proveravaju na svakih 10 minuta: njihov broj se prikazuje kao oznaka na akciji „Moj rad”, a svaki novi zahtev daje obaveštenje (Podešavanja › Git, „Prati zatražene preglede”).',
+            '**Pull requestovi organizacije** (GitHub, GitLab, Azure DevOps): radnja **Pull requestovi** na početnoj strani, ili paleta. Izaberite nalog i organizaciju (GitLab **grupu**, sa podgrupama, ili Azure DevOps **projekat**), pa filtrirajte repozitorijume po nazivu (filter se čuva u nalogu, može se menjati i u Nalozima, i primenjuje se na listu repozitorijuma za kloniranje, uz **Prikaži sve** da se zanemari): sadržani tekst ili šablon sa `*` (`tim-*`, `*-api`), više šablona razdvojenih razmakom, `!šablon` za isključivanje. Svi otvoreni pull requestovi zadržanih repozitorijuma prikazuju se u jednoj listi: **Čekaju moj pregled** (označeni narandžastom trakom), **Moji**, nacrti se mogu sakriti, pretraga i sortiranje; klik otvara njegov **pregled u Gitsune-u**, kao u Mom radu (kloniranje se nudi ako ga nema); desni klik za pregledač. Upituju se samo repozitorijumi sa otvorenim PR-ovima, u grupama; lista repozitorijuma se čuva 30 minuta (**Osveži** je ponovo čita). Bez filtera, vrlo velika organizacija se ne čita automatski.',
+            '**Pregled PR-a** (GitHub, GitLab, Azure DevOps): dugme **Pregledaj** na kartici, ili njen naslov. Kartica **Razgovor**: opis, komentari, pregledi i niti diskusije (odgovor, razrešavanje, „Prikaži u diffu”). Kartica **Fajlovi**: diff svih fajlova, ravna lista ili **stablo** (isto podešavanje kao ostale liste), ignorisanje razmaka i nevidljivi simboli iznad liste, širina liste podesiva razdelnikom; {key:find} pretražuje sve fajlove i otvara fajl rezultata ako je bio skupljen; polje **Pregledano** fajla ga skuplja i posivi, za nastavak pregleda kasnije (napredak „pregledano / ukupno” iznad liste): čuva ga GitHub, a za GitLab i Azure DevOps pamti se na ovom računaru; fajl izmenjen u međuvremenu označen je sa **Izmenjeno u međuvremenu**; fajl prevelik za host (bez diffa) prikazuje se dugmetom **Prikaži diff**, izračunat u vašoj kopiji (komitovi PR-a preuzeti fetch-om); **+** pri prelasku preko linije je komentariše (Shift+klik na drugi **+** za opseg). Komentari na linijama ostaju **na čekanju** do **Završi pregled**: sažetak, pa **Komentariši**, **Odobri** ili **Traži izmene** (sažetak obavezan); sve se šalje odjednom. Na sopstvenom PR-u moguć je samo komentar. „Otvorene niti” prikazuje samo nerazrešene niti.',
+            '**GitLab**: komentari se šalju kao nacrti objavljeni odjednom, zatim odobrenje; nema „Traži izmene” (nema ga u GitLab API-ju). **Azure DevOps**: „Traži izmene” glasa „Čeka se autor”; diff se računa u lokalnom repozitorijumu: uradite **fetch** ako Gitsune prijavi da nedostaju komitovi.',
+            '**Pregledaj PR uz AI** (AI funkcije uključene): AI čita diff, naslov i opis, i predlaže primedbe (blokira, za proveru, predlog) na njihovoj liniji, sa sažetkom. **Dodaj u moj pregled** pretvara jednu u komentar na čekanju, koji se može menjati; sažetak može popuniti sažetak pregleda. Ništa se ne objavljuje bez vas ([AI pomoć](#assist)).',
             '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket): iz palete ({key:palette}, „Issues”): filteri, detalji i komentari, kreiranje, zatvaranje, oznake, zaduženi, grana za issue.',
             '**Table**: GitHub Projects, GitLab table i Azure Boards, sa prevlačenjem kartica. Na GitHubu, **Novi projekat** (dugme +) pravi jedan, povezan sa repozitorijumom, sa kolonama Todo, In Progress i Done (opseg `project`).',
           ],
         },
         {
           type: 'tip',
-          text: 'Reference `#12`, `!34`, `AB#12` u porukama commitova postaju linkovi; dodajte svoja pravila (Jira, Linear…) u Podešavanja › Linkovi i tiketi.',
+          text: 'Reference `#12`, `!34`, `AB#12` u porukama commitova postaju linkovi, kao i veb i imejl adrese (otvaraju se u programu za poštu); dodajte svoja pravila (Jira, Linear…) u Podešavanja › Linkovi i tiketi.',
         },
       ],
     },
@@ -350,7 +395,7 @@ export const sr: HelpContent = {
             '**Globalni hookovi** (Podešavanja › Hookovi): za sve repozitorijume. Kad je folder izabran ili napravljen, **Novi hook** dodaje jedan (unapred popunjen, izvršni), a olovka otvara editor: bojenje sintakse, predlozi ({key:editorComplete}) za argumente hooka (`$1`…), promenljive, `git` komande i šablone (`if`, `while read`…), čuvanje ({key:editorSave}).',
             '**Šabloni** (editor globalnog hooka): biblioteka čestih hookova, spremnih za upotrebu. .NET: sortiranje `using` direktiva u `.cs` fajlovima i stavki u `.csproj` / `.props` fajlovima (manje konflikata, lakše razrešavanje), provera `dotnet format`. Poruke: obavezna referenca tiketa na početku (`ABC-123`, `AB#123`, `#123`), tiket preuzet iz imena grane, Conventional Commits. Kvalitet: razmaci i markeri konflikta, preveliki fajlovi, tajne. Slanje: zaštićene grane, testovi pre slanja; i izmenjene zavisnosti posle merge-a. Na novom hooku šablon određuje hook i njegovu skriptu; na postojećem se dodaje skripti, u posebnom odeljku. Sortiranje ide preko indeksa: sortira se samo ono što je indeksirano. Neki se podešavaju preko `git config` (obrazac tiketa, najveća veličina, zaštićene grane, komanda testova), navedeno ispod šablona.',
             '**Napiši uz AI** (editor globalnog hooka): opišite šta hook treba da radi ili željenu izmenu; AI piše skriptu vodeći računa o argumentima hooka, i ona stiže u editor. Ništa se ne čuva: pregledajte je, po potrebi vratite prethodnu skriptu, pa sačuvajte ([AI pomoć](#assist)).',
-            '**Deljeni izvori** (Podešavanja › Deljeni izvori): Git repozitorijum ili folder, čak i na mrežnom deljenju, koji timu daje hookove i skills. Gitsune čuva ažurnu kopiju; ažuriranja koja donose izvršni kod predlažu se pre primene.',
+            '**Deljeni izvori** (na vrhu kartica Podešavanja › **Hooks** i Podešavanja › **Skills**): Git repozitorijum ili folder, čak i na mrežnom deljenju, koji timu daje hookove i skillove — zajednički repozitorijum, ili po jedan repozitorijum za svaku vrstu resursa (podešavanje **Korišćeni sadržaj**: hookovi, skillovi ili oba). Namenski repozitorijum može čuvati skillove (`<naziv>/SKILL.md`) ili hookove u korenu. Svaka kartica prikazuje izvore svoje vrste, zatim korisnikove stavke (globalni hookovi, lični skillovi). Gitsune čuva ažurnu kopiju. Ažuriranja se podrazumevano **predlažu**; u režimu „Automatska” (izričit izbor), verzija koja dodaje hookove, skill-ove, dozvoljene alate (`allowed-tools`) ili izvršne datoteke ipak se predlaže, sa detaljima za proveru.',
           ],
         },
         {
@@ -397,7 +442,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Claude** (Anthropic), **ChatGPT** (OpenAI) i **Gemini** (Google): uz API ključ, koji dobavljač naplaćuje po upotrebi, a čuva se u sistemskom privesku ključeva. Po tri modela, od najbržeg do najsposobnijeg, sa cenom.',
-            '**GitHub Copilot**: preko GitHub Copilot CLI-ja, koji treba instalirati, pa **Prijavi se** (pregledač) ili `copilot login` u terminalu; sesija GitHub CLI-ja (`gh`) takođe radi. Zahtevi se računaju u Copilot pretplatu, ličnu ili poslovnu. Model nema nijedan alat: ništa ne čita i ne menja na računaru.',
+            '**GitHub Copilot**: preko GitHub Copilot CLI-ja, koji treba instalirati, pa **Prijavi se**: Gitsune prikazuje jednokratni kod, već kopiran, i otvara GitHub stranicu gde ga treba nalepiti (`copilot login --device-code` u terminalu radi isto); sesija GitHub CLI-ja (`gh`) takođe radi. Podešavanje **Prijava** pokazuje nalog koji će CLI koristiti (`@korisnik`, sesija `gh` ili promenljiva okruženja `GH_TOKEN`…), pročitan na računaru bez zahteva; **Promeni nalog** ponovo pokreće prijavu. Zahtevi se računaju u Copilot pretplatu, ličnu ili poslovnu. Model nema nijedan alat: ništa ne čita i ne menja na računaru.',
             '**Lokalni model**: model koji radi na vašem računaru (ili mreži) uz **LM Studio**, **Ollama**, **Jan**, **llama.cpp** ili bilo koji server kompatibilan sa OpenAI API-jem. Ništa ne napušta računar i ključ nije potreban: izaberite server (adresa se popunjava), pokrenite ga, pa izaberite jedan od modela koje nudi (**Testiraj** ponovo učitava listu). Sporiji je i manje precizan od modela na mreži: Gitsune mu šalje kraći diff; podesite u serveru kontekst od najmanje 8.000 tokena.',
           ],
         },
@@ -420,6 +465,7 @@ export const sr: HelpContent = {
           items: [
             '**Poruka commit-a**: dugme ✦ u rezimeu, na osnovu indeksiranog diffa i stila poslednjih commit-ova ([Izmene i commit-ovi](#changes)).',
             '**Pregled pre commit-a**: dugme lupe u zoni commit-a; napomene (greške, tajne, ostaci otklanjanja grešaka…) prikazuju se u prozoru, bez ikakvih izmena.',
+            '**Pregled pull requesta**: „Pregledaj PR uz AI” u prikazu za pregled; primedbe na njihovoj liniji, za preuzimanje u svoj pregled ([Pull requestovi i issues](#pullRequests)).',
             '**Objasni commit**: dugme ✦ u detaljima commit-a, ili desni klik u grafu; objašnjenje ostaje tokom sesije.',
             '**Objasni granu**: desni klik na granu; AI opisuje njenu svrhu, izmene i stanje u odnosu na glavnu granu, na osnovu commit-ova i diffa od zajedničkog pretka.',
             '**Konflikti**: „Predloži uz AI“ u [pomoćniku za konflikte](#conflicts) dodaje izbor **AI** svakom konfliktu, sa objašnjenjem.',
@@ -481,9 +527,9 @@ export const sr: HelpContent = {
     },
     settings: {
       title: 'Podešavanja aplikacije',
-      summary: 'Teme, jezik, gustina, pravopis, obaveštenja.',
+      summary: 'Teme, jezik, gustina, pravopis, obaveštenja, prenos na drugi računar.',
       keywords:
-        'podešavanja tema tamna svetla visoki kontrast pristupačnost akcenat gustina font jezik pravopis ai claude api ključ obaveštenja dnevnik gravatar avatari animacije zajednička pravila radni prostor',
+        'podešavanja tema tamna svetla visoki kontrast pristupačnost akcenat gustina font jezik pravopis ai claude api ključ obaveštenja dnevnik gravatar avatari animacije zajednička pravila radni prostor prenos izvoz uvoz rezervna kopija novi računar',
       blocks: [
         {
           type: 'p',
@@ -497,10 +543,11 @@ export const sr: HelpContent = {
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
             '**AI**: prekidač **AI funkcije** (sakrij sve), dobavljač (Claude, ChatGPT, Gemini, GitHub Copilot ili lokalni model), model i API ključ (ili adresa lokalnog servera), čuva se u sistemskom privesku ključeva ([AI pomoć](#assist)).',
             '**Skillovi**: vaši lični skillovi, koje Claude Code i GitHub Copilot čitaju u svim repozitorijumima; oni iz deljenog izvora su samo za čitanje.',
-            '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori.',
+            '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori. Nova komanda terminala ili novi alat za spajanje potvrđuje se u sistemskom prozoru (Gitsune pokreće samo tako dozvoljene programe). „Otvori datoteku” nikada ne pokreće program ili skriptu iz repozitorijuma: Gitsune nudi da je prikaže u fascikli.',
             '**Zajednička pravila**: zaštićene i skrivene grane, konvencija poruka… za sve repozitorijume ili za one iz jednog radnog prostora ([Podešavanja repozitorijuma](#repoSettings)).',
             '**Linkovi i tiketi**: klikabilne reference ka Jira, Linear… ([Pull requestovi i issues](#pullRequests)).',
-            '**O programu**: verzija, dnevnik aplikacije, prečice i opcija „Prikaži novosti posle ažuriranja”.',
+            '**Prenos**: za prelazak na drugi računar, **Izvezi…** čuva fajl sa označenim delovima (postavke, nalozi, radni prostor, podešavanja repozitorijuma, hook-ovi i izvori), bez ijedne tajne: tokeni, lozinke ključeva i API ključevi ostaju u privesku ključeva. Na drugom računaru, **Izaberi fajl…** prikazuje sadržaj i **fascikle** koje treba upariti (lična fascikla, radni prostori…), koje se mogu menjati; uvoz dodaje naloge, repozitorijume, oznake i radne prostore postojećim, zamenjuje postavke i podešavanja, pa nudi da **ponovo klonira** repozitorijume koji nedostaju, koji dobijaju svoja podešavanja i kartice. Alat za spajanje i komanda terminala izostaju pri prelasku na drugi sistem; zatim unesite tokene dodatih naloga. Sve što pokreće kod (globalni hook-ovi, deljeni izvori, terminal, alat za spajanje, program za potpisivanje, adresa udaljenog lokalnog AI-ja) navedeno je pod **Proverite pre uvoza** i čeka vašu potvrdu; uvezeni izvori nude ažuriranja bez automatske primene. Akreditivi u adresi remote-a (`https://ja:token@…`) se nikada ne izvoze.',
+            '**O programu**: verzija i **ažuriranja**, dnevnik aplikacije, prečice i opcija „Prikaži novosti posle ažuriranja”.',
           ],
         },
         {
@@ -530,6 +577,10 @@ export const sr: HelpContent = {
           type: 'p',
           text: 'Posle ažuriranja, Gitsune jednom otvara ove beleške. **Zatvori** ih čuva za sledeće ažuriranje; **Zatvori i ne prikazuj više** ih isključuje: ponovo ih uključite u Podešavanja › O programu, „Prikaži novosti posle ažuriranja”.',
         },
+        {
+          type: 'p',
+          text: '**Ažuriranja**: pri pokretanju, pa na svakih 6 sati, Gitsune proverava da li je na sajtu Bestiaire objavljena novija verzija; tada se u traci kartica pojavljuje oznaka „Verzija x.y.z”. Ona otvara beleške verzije i **Instaliraj i ponovo pokreni**: instalater se preuzima, proverava (SHA-256 otisak i potpis Gitsune-a), pa pokreće, i Gitsune se ponovo pokreće (na macOS-u i za Linux paket, datoteka se otvara da biste je instalirali). **Preskoči ovu verziju** je više ne nudi. Ručna provera, automatska provera i probne verzije: Podešavanja › O programu. Instalirana probna verzija (`0.5.0-beta.1`) uvek dobija sledeće probne verzije iste verzije, a zatim konačnu verziju.',
+        },
         { type: 'releases' },
       ],
     },
@@ -537,7 +588,8 @@ export const sr: HelpContent = {
   releases: {
     installed: 'Instalirana',
     isNew: 'Novo',
-    note: 'Beleške o izdanjima su napisane na francuskom.',
+    note: '',
+    untranslated: 'Još nije prevedeno: originalni tekst na francuskom.',
     empty: 'Još nema beležaka o izdanjima.',
     sections: {
       '✨': 'Novosti',

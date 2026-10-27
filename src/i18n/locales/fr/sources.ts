@@ -1,8 +1,13 @@
 /** Sources partagées : hooks et skills d'équipe (dépôt Git ou dossier). */
 export const sources = {
   section: 'Sources partagées',
-  intro:
-    'Un dépôt Git ou un dossier (partage réseau compris) qui fournit des hooks et des skills à toute l’équipe. Gitsune en garde une copie locale et la tient à jour.',
+  title: 'Sources partagées',
+  intro: {
+    hooks:
+      'Un dépôt Git ou un dossier (partage réseau compris) qui fournit des hooks à toute l’équipe : un dépôt dédié aux hooks, ou un dépôt commun hooks et skills. Gitsune en garde une copie locale et la tient à jour.',
+    skills:
+      'Un dépôt Git ou un dossier (partage réseau compris) qui fournit des skills à toute l’équipe : un dépôt dédié aux skills, ou un dépôt commun hooks et skills. Gitsune en garde une copie locale, la tient à jour et déploie ses skills ci-dessous.',
+  },
   add: 'Ajouter une source',
   checkAll: 'Tout vérifier',
   checking: 'Vérification…',
@@ -17,20 +22,36 @@ export const sources = {
     '24': 'Une fois par jour',
   },
   emptyTitle: 'Aucune source partagée',
-  emptyBody:
-    'Ajoutez le dépôt ou le dossier où votre équipe range ses hooks et ses skills. Organisation attendue :',
-  emptyTree: `equipe-skills/
-├─ gitsune-pack.json        (facultatif : nom, version)
-├─ hooks/
-│  ├─ commit-msg
-│  └─ pre-push
-├─ skills/
-│  └─ revue-de-code/
-│     └─ SKILL.md
-└─ instructions/
-   └─ conventions.md        (bloc géré dans AGENTS.md…)`,
+  emptyBody: {
+    hooks:
+      'Ajoutez le dépôt ou le dossier où votre équipe range ses hooks. Organisation attendue (hooks à la racine, ou dans hooks/) :',
+    skills:
+      'Ajoutez le dépôt ou le dossier où votre équipe range ses skills. Organisation attendue (skills à la racine, ou dans skills/) :',
+  },
+  emptyTree: {
+    hooks: `equipe-hooks/
+├─ commit-msg
+├─ pre-push
+└─ lib/                     (scripts d’appoint : dans hooks/ seulement)`,
+    skills: `equipe-skills/
+├─ revue-de-code/
+│  └─ SKILL.md
+└─ release/
+   ├─ SKILL.md
+   └─ modele.md`,
+  },
   kind: { git: 'Dépôt Git', folder: 'Dossier' },
+  scope: {
+    all: 'Hooks et skills (dépôt commun)',
+    hooks: 'Hooks seulement (dépôt dédié)',
+    skills: 'Skills seulement (dépôt dédié)',
+    allShort: 'Hooks et skills',
+  },
+  scopeAllHint:
+    'Dépôt commun : ses hooks sont dans l’onglet Hooks, ses skills dans l’onglet Skills.',
+  scopeDesc: 'Le reste du contenu de la source est ignoré : ni proposé aux dépôts, ni déployé.',
   form: {
+    scope: 'Contenu utilisé',
     from: 'Dépôt',
     fromAccounts: 'Depuis mes comptes',
     fromUrl: 'Par son URL',
@@ -51,7 +72,7 @@ export const sources = {
     branch: 'Branche (vide : branche par défaut)',
     account: 'Compte',
     policy: 'Mises à jour',
-    policyDefault: 'Selon le contenu (proposer s’il y a des hooks)',
+    policyDefault: 'Proposées (par défaut)',
     submit: 'Ajouter',
     adding: 'Installation…',
     cancel: 'Annuler',
@@ -62,10 +83,15 @@ export const sources = {
     stableShort: 'stable',
     continuousShort: 'continu',
   },
+  review: {
+    title: 'Cette version élargit ce que la source peut faire',
+    hint: 'Elle n’a pas été appliquée d’office : relisez ces changements avant « Mettre à jour ».',
+  },
   policy: {
     auto: 'Automatiques',
     prompt: 'Proposées',
-    autoDesc: 'Appliquées dès qu’elles sont trouvées.',
+    autoDesc:
+      'Appliquées dès qu’elles sont trouvées, sauf si elles ajoutent des hooks, des skills, des outils autorisés ou des exécutables : proposées alors, avec le détail.',
     promptDesc: 'Signalées : vous relisez le journal puis « Mettre à jour ».',
   },
   signedTags: 'Exiger des tags signés',
@@ -132,6 +158,7 @@ export const sources = {
     action: 'Action sur la source impossible',
   },
   notify: {
+    review: '« {name} » : {version} à valider (droits élargis)',
     available: '« {name} » : {version} disponible',
     applied: '« {name} » mise à jour vers {version}',
     upToDate: 'Sources partagées à jour',

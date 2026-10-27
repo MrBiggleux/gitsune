@@ -20,9 +20,18 @@ export const errors: Messages['errors'] = {
   noIdentity: 'Missing Git identity: set your name and email (user.name, user.email).',
   hunkNotFound: 'Hunk not found: the file has changed, refresh the view.',
   hunkWithIgnoredWhitespace: 'Cannot stage a hunk while whitespace is ignored.',
+  branchCheckedOut: 'Branch already checked out in another working copy ({subject}).',
+  worktreeLocked: 'Worktree “{subject}” is locked: unlock it first.',
+  worktreeHasChanges: 'Worktree “{subject}” has uncommitted changes.',
+  noLinesSelected: 'No changed line selected.',
+  linesUnsupported:
+    '“{subject}” cannot be staged line by line (binary, deleted or too large file): stage it as a whole.',
   fileNotInCommit: '“{subject}” is not changed by this commit.',
+  missingCommits: 'The pull request’s commits are missing from your copy: fetch first.',
   nothingToStash: 'No changes to stash.',
   conflicts: 'Conflicts remain to be resolved.',
+  localChangesWouldBeOverwritten:
+    'Your local changes would be overwritten: {subject}. Commit or stash them.',
   dirtyWorktree: 'Local changes would be overwritten: commit or stash them first.',
   operationInProgress: 'An operation is already in progress: finish or abort it.',
   noOperation: 'No operation in progress.',
@@ -75,7 +84,32 @@ export const errors: Messages['errors'] = {
   missingToken: 'No token for account “{subject}”: add one.',
   accountLabelRequired: 'Give the account a name.',
   accountHostRequired: 'Enter the Git server host.',
+  emptyComment: 'The comment is empty.',
+  ownPullRequest:
+    'You cannot approve or request changes on your own pull request: comment on it instead.',
   azureOrganizationRequired: 'Enter the Azure DevOps organization.',
+  azureOrganizationNotFound:
+    'The Azure DevOps organization “{subject}” does not exist: check its name (the one in the dev.azure.com/… address).',
+  authModeUnsupported:
+    'This sign-in mode is not possible here: Microsoft Entra ID for dev.azure.com, Windows account for an Azure DevOps Server.',
+  windowsAuthUnsupported:
+    'The integrated Windows account is only available on Windows: use a personal access token (PAT) on this system.',
+  windowsAuthRejected:
+    '{subject} rejects your Windows account: check your rights on the server, or use a personal access token (PAT).',
+  insecureUrl: 'Unencrypted address refused ({subject}): the server must be reached over HTTPS.',
+  signInExpired:
+    'Microsoft sign-in expired for “{subject}”: sign the account in again (Accounts › Sign in with Microsoft).',
+  signInDenied: 'Microsoft sign-in denied (by you or by the tenant administrator).',
+  signInFailed: 'Microsoft sign-in failed.',
+  updateFailed: 'The update failed.',
+  updateChecksum:
+    'The downloaded file ({subject}) does not match the published one: it was not installed.',
+  updateSignature: 'The update’s signature is missing or invalid: it was not installed.',
+  executableFile:
+    '“{subject}” is a program: Gitsune does not open it, it can only show it in its folder.',
+  mergeToolNotSet: 'No merge tool chosen: Settings › Git.',
+  programNotApproved:
+    'Program not allowed ({subject}): accept it in the system confirmation, or change it in Settings.',
   tokenRejected: 'Token rejected by {subject}: it is invalid or expired.',
   forbidden: 'Access denied by {subject}: the token lacks permissions.',
   providerNotFound: 'Not found on {subject}: check the host, organization or token permissions.',

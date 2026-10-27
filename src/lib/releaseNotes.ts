@@ -1,6 +1,9 @@
-// Notes de version : le CHANGELOG.md tenu par release-please, lu au build (`?raw`) et
-// découpé par version. Fonctions pures, testées à part (`releaseNotes.test.ts`).
+// Notes de version : le CHANGELOG.md tenu par release-please (en français), lu au build
+// (`?raw`) et découpé par version, et ses traductions (`help/changelog/<langue>.md`, mêmes
+// versions et mêmes éléments). Fonctions pures, testées à part (`releaseNotes.test.ts`).
 import changelog from '../../CHANGELOG.md?raw';
+import changelogEn from '../help/changelog/en.md?raw';
+import changelogSr from '../help/changelog/sr.md?raw';
 
 export interface ReleaseSection {
   /** Titre de la section (« ✨ Nouveautés », « 🐛 Corrections »…). */
@@ -13,6 +16,8 @@ export interface Release {
   /** Date de publication (AAAA-MM-JJ), si indiquée. */
   date: string | null;
   sections: ReleaseSection[];
+  /** Texte d'origine (français) faute de traduction de cette version. */
+  untranslated?: boolean;
 }
 
 /** Version de l'application (package.json), posée par Vite au build (vite.config.ts). */
@@ -22,7 +27,7 @@ export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_V
  * Versions du changelog, de la plus récente à la plus ancienne. Les liens de release-please
  * (commits, issues, comparaison) sont retirés : il reste le texte des éléments.
  */
-export function parseChangelog(markdown: string): Release[] {
+export function parseChangelog(markdown: string, scopeSeparator = ' : '): Release[] {
   const releases: Release[] = [];
   let section: ReleaseSection | null = null;
   for (const line of markdown.split(/\r?\n/)) {
@@ -44,30 +49,47 @@ export function parseChangelog(markdown: string): Release[] {
       continue;
     }
     const item = /^\s*[*-]\s+(.+?)\s*$/.exec(line);
-    if (item && section) section.items.push(cleanItem(item[1]));
+    if (item && section) section.items.push(cleanItem(item[1], scopeSeparator));
   }
   return releases.filter((r) => r.sections.some((s) => s.items.length > 0));
 }
 
 /** Texte d'un élément sans ses références : `([#22](…))`, `([61d4a4a](…))`, `**portée:**`. */
-export function cleanItem(text: string): string {
+export function cleanItem(text: string, scopeSeparator = ' : '): string {
   return text
     .replace(/\s*\(\[[^\]]*\]\([^)]*\)\)/g, '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/^\*\*([^*]+):\*\*\s*/, '$1 : ')
+    .replace(/^\*\*([^*]+):\*\*\s*/, `$1${scopeSeparator}`)
     .trim();
 }
 
-/** Comparaison de versions `x.y.z` (les suffixes de préversion sont ignorés). */
+/**
+ * Comparaison de versions selon SemVer : `x.y.z`, puis une préversion (`0.5.0-beta.1`)
+ * passe avant la version finale et les préversions se suivent (`beta.1` < `beta.2` <
+ * `beta.10`). Les métadonnées de build (`+…`) sont ignorées.
+ */
 export function compareVersions(a: string, b: string): number {
-  const parts = (v: string) =>
-    v
-      .split(/[.-]/)
-      .slice(0, 3)
-      .map((n) => Number.parseInt(n, 10) || 0);
-  const [x, y] = [parts(a), parts(b)];
-  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
-  return 0;
+  const split = (v: string) => {
+    const [core, ...pre] = v.replace(/^v/, '').split('+')[0].split('-');
+    const numbers = core.split('.').map((n) => Number.parseInt(n, 10) || 0);
+    return { numbers, pre: pre.join('-').split('.').filter(Boolean) };
+  };
+  const [x, y] = [split(a), split(b)];
+  for (let i = 0; i < 3; i++) {
+    const delta = (x.numbers[i] ?? 0) - (y.numbers[i] ?? 0);
+    if (delta) return delta;
+  }
+  // Sans préversion : version finale, après toutes ses préversions.
+  if (!x.pre.length || !y.pre.length) return y.pre.length - x.pre.length;
+  for (let i = 0; i < Math.min(x.pre.length, y.pre.length); i++) {
+    const [p, q] = [x.pre[i], y.pre[i]];
+    const [m, n] = [/^\d+$/.test(p), /^\d+$/.test(q)];
+    if (m && n && Number(p) !== Number(q)) return Number(p) - Number(q);
+    // Un identifiant numérique passe avant un identifiant alphanumérique.
+    if (m !== n) return m ? -1 : 1;
+    if (!m && p !== q) return p < q ? -1 : 1;
+  }
+  return x.pre.length - y.pre.length;
 }
 
 /** Versions publiées après `seen` (exclue) et jusqu'à `current` (incluse). */
@@ -111,3 +133,27 @@ export function startupNotice({
 
 /** Notes de version de l'application (CHANGELOG.md, lu au build). */
 export const RELEASES = parseChangelog(changelog);
+
+/** Traductions du changelog (le français est l'original). */
+export const TRANSLATED_RELEASES: Record<string, Release[]> = {
+  en: parseChangelog(changelogEn, ': '),
+  sr: parseChangelog(changelogSr, ': '),
+};
+
+/**
+ * Notes dans une langue : chaque version de l'original, traduite si sa traduction existe,
+ * sinon en français (`untranslated`). Les versions traduites d'avance (pas encore publiées)
+ * attendent l'original.
+ */
+export function releasesIn(
+  language: string,
+  original: Release[] = RELEASES,
+  translated: Record<string, Release[]> = TRANSLATED_RELEASES,
+): Release[] {
+  const list = translated[language];
+  if (!list) return original;
+  return original.map((release) => {
+    const found = list.find((r) => r.version === release.version);
+    return found ? { ...found, date: release.date } : { ...release, untranslated: true };
+  });
+}

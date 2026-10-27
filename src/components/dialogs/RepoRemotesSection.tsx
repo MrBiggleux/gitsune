@@ -44,7 +44,7 @@ export function RepoRemotesSection({ path }: { path: string }) {
 function RemoteCard({ path, remote }: { path: string; remote: RemoteInfo }) {
   const t = useT();
   const target = remoteTarget(remote.url, remote.hosted);
-  const chosen = useChosenAccount(path, target.host);
+  const chosen = useChosenAccount(path, target.host, remote.name);
   const remove = () =>
     confirm({
       title: t('repo.menus.removeRemoteTitle', { name: remote.name }),
@@ -52,7 +52,11 @@ function RemoteCard({ path, remote }: { path: string; remote: RemoteInfo }) {
       confirm: t('common.delete'),
       danger: true,
       onConfirm: async () => {
-        await attempt(t('repo.menus.removeRemote'), () => backend.removeRemote(path, remote.name));
+        const removed = await attempt(t('repo.menus.removeRemote'), async () => {
+          await backend.removeRemote(path, remote.name);
+          return true;
+        });
+        if (removed) useAccounts.getState().moveRemoteAccount(path, remote.name, null);
         await useRepos.getState().refresh(path);
       },
     });
@@ -99,7 +103,9 @@ function RemoteCard({ path, remote }: { path: string; remote: RemoteInfo }) {
           <AccountPicker
             target={target}
             value={chosen}
-            onChange={(id) => useAccounts.getState().setRepoAccount(path, target.host!, id || null)}
+            onChange={(id) =>
+              useAccounts.getState().setRemoteAccount(path, remote.name, target.host!, id || null)
+            }
           />
         </label>
       ) : (

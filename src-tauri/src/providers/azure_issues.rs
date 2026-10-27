@@ -12,9 +12,9 @@ use gitsune_core::types::HostedRepo;
 use gitsune_core::{bail, err, Error};
 use serde_json::{json, Value};
 
-use super::azure::{base, encode, API};
+use super::azure::{encode, hosted_base, API};
 use super::issues::*;
-use super::{check_status, net_error, parse_time, text, PrFilter};
+use super::{check_status, parse_time, text, PrFilter};
 use crate::accounts::Account;
 
 const READ_SCOPE: &str = "Work Items (Read)";
@@ -61,7 +61,7 @@ const HIDDEN_CATEGORIES: &[&str] = &[
 
 /* ── Requêtes ─────────────────────────────────────────────────────────────── */
 
-/// Requête à l'API (authentification Basic avec le PAT). Un refus (403, ou 401 qui cite une
+/// Requête à l'API (authentification du compte : PAT, Entra ou Windows). Un refus (403, ou 401 qui cite une
 /// permission) devient `MissingScope` avec la permission attendue.
 async fn request(
     client: &reqwest::Client,
@@ -71,16 +71,13 @@ async fn request(
     body: Option<(Value, &str)>,
     scope: &str,
 ) -> Result<Value, Error> {
-    let mut builder = client
-        .request(method, url)
-        .basic_auth("", Some(token))
-        .header("Accept", "application/json");
+    let mut builder = client.request(method, url);
     if let Some((body, content_type)) = body {
         builder = builder
             .header("Content-Type", content_type)
             .body(body.to_string());
     }
-    let response = builder.send().await.map_err(net_error)?;
+    let response = super::azure::execute(client, builder, token).await?;
     // Un PAT refusé renvoie souvent 203 + page de connexion HTML.
     if response.status().as_u16() == 203 {
         bail!(TokenRejected, HOST);
@@ -168,7 +165,7 @@ fn ctx(hosted: &HostedRepo) -> Ctx {
         .project
         .clone()
         .unwrap_or_else(|| hosted.name.clone());
-    let org = base(&hosted.owner);
+    let org = hosted_base(hosted);
     Ctx {
         project: format!("{org}/{}", encode(&project_name)),
         org,

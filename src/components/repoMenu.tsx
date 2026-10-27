@@ -9,9 +9,8 @@ import {
 } from 'lucide-react';
 import { t } from '../i18n';
 import { git } from '../lib/actions';
-import { backend } from '../lib/backend';
 import { openLink } from '../lib/openLink';
-import { openTerminal } from '../lib/open';
+import { openInSystem, openTerminal } from '../lib/open';
 import type { HostedRepo, RepoInfo } from '../lib/types';
 import { useRepoSettings } from '../store/repoSettings';
 import { useRepos } from '../store/repos';
@@ -96,7 +95,7 @@ export function placeMenuItems(path: string, hosted?: HostedRepo | null): MenuIt
     {
       label: t('repo.toolbar.openFolder'),
       icon: <FolderOpen size={15} />,
-      onClick: () => void backend.openPath(path),
+      onClick: () => void openInSystem(path),
     },
     {
       label: t('repo.toolbar.terminal'),

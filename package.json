@@ -18,7 +18,8 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "publication": "node scripts/publication.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

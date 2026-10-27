@@ -3,25 +3,24 @@ import {
   FilePlus,
   FolderOpen,
   FolderPlus,
-  FolderTree,
   Globe,
   Pencil,
   Trash2,
   TriangleAlert,
   X,
 } from 'lucide-react';
+import { openInSystem } from '../../lib/open';
 import { Suspense, useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { RUN_BY_GITSUNE } from '../../lib/hooks';
 import type { GlobalHooksInfo } from '../../lib/types';
 import { useHooks } from '../../store/hooks';
-import { useSources } from '../../store/sources';
 import { attempt, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { HookEditor } from '../LazyViews';
-import { Select } from '../Select';
 import { Spinner, Switch } from '../ui';
+import { SourcesSettings } from './SourcesSettings';
 
 /**
  * Réglages → Hooks : dossier de hooks globaux de Gitsune, appliqués à tous les dépôts.
@@ -104,6 +103,14 @@ export function GlobalHooksSettings() {
 
   return (
     <div className="hooks-section">
+      {/* Sources partagées qui fournissent des hooks (dépôt dédié ou commun) : l'une
+          d'elles peut servir de hooks globaux. */}
+      <SourcesSettings use="hooks" global={info} onGlobal={(next) => void refresh(next)} />
+      <div className="hooks-list-head hooks-global-head">
+        <h3>
+          <Globe size={15} /> {t('hooks.globalTitle')}
+        </h3>
+      </div>
       <p className="faint">{t('hooks.globalIntro')}</p>
       <div className="hooks-mode">
         <Globe size={15} />
@@ -116,7 +123,7 @@ export function GlobalHooksSettings() {
               type="button"
               className="icon-btn small"
               title={t('hooks.globalOpen')}
-              onClick={() => void backend.openPath(info.dir!)}
+              onClick={() => void openInSystem(info.dir!)}
             >
               <FolderOpen size={14} />
             </button>
@@ -131,10 +138,6 @@ export function GlobalHooksSettings() {
           </>
         )}
       </div>
-      <SourceHooksPicker
-        current={info.source ?? null}
-        onChange={(id) => void apply(() => backend.useSourceHooks(id))}
-      />
       <div className="row-gap hooks-global-actions">
         <button type="button" className="btn small" onClick={() => void pick()}>
           <FolderOpen size={14} /> {t('hooks.globalPick')}
@@ -227,46 +230,6 @@ export function GlobalHooksSettings() {
           <p className="faint hooks-hint">{t('hooks.globalCliNote')}</p>
         </>
       )}
-    </div>
-  );
-}
-
-/**
- * Hooks globaux fournis par une source partagée : le dossier global pointe vers sa copie
- * locale, mise à jour avec la source (aucune copie).
- */
-function SourceHooksPicker({
-  current,
-  onChange,
-}: {
-  current: string | null;
-  onChange: (id: string | null) => void;
-}) {
-  const t = useT();
-  const info = useSources((s) => s.info);
-  useEffect(() => {
-    void useSources.getState().load();
-  }, []);
-  const withHooks = info?.sources.filter((s) => s.content.hooks.length > 0) ?? [];
-  if (!withHooks.length && !current) return null;
-  return (
-    <div className="hooks-source">
-      <label className="hooks-source-row">
-        <FolderTree size={15} />
-        <span className="grow">{t('sources.hooksFromSource')}</span>
-        <Select
-          value={current ?? ''}
-          onChange={(id) => onChange(id || null)}
-          options={[
-            { value: '', label: withHooks.length ? '—' : t('sources.hooksFromSourceNone') },
-            ...withHooks.map((s) => ({
-              value: s.id,
-              label: `${s.name} (${s.content.hooks.join(', ')})`,
-            })),
-          ]}
-        />
-      </label>
-      <p className="faint">{t('sources.hooksFromSourceHint')}</p>
     </div>
   );
 }

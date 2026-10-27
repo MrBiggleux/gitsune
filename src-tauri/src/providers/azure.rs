@@ -1,4 +1,6 @@
-//! Azure DevOps : jeton d'accès personnel (PAT) en authentification Basic.
+//! Azure DevOps (dev.azure.com) et Azure DevOps Server : jeton d'accès personnel (PAT) en
+//! authentification Basic, jeton Microsoft Entra ID (SSO) en Bearer, ou compte Windows de la
+//! session (NTLM / Kerberos, serveur local) par WinHTTP.
 
 use futures::future::join_all;
 use gitsune_core::types::{HostedRepo, ProviderKind};
@@ -21,12 +23,99 @@ fn organization(account: &Account) -> Result<&str, Error> {
         .ok_or_else(|| err!(AzureOrganizationRequired))
 }
 
-pub(super) fn base(org: &str) -> String {
-    format!("https://dev.azure.com/{}", encode(org))
+/// Hôte d'Azure DevOps Services ; tout autre hôte est un Azure DevOps Server.
+pub(crate) const CLOUD: &str = "dev.azure.com";
+
+/// Version d'API demandée à un Azure DevOps Server (2020 et suivants) : la 7.1 n'existe
+/// que sur le service en ligne.
+const SERVER_API: &str = "6.0";
+
+/// Adresse d'une organisation (`https://dev.azure.com/{org}`) ou, sur un serveur, d'une
+/// collection (`https://{hôte}/tfs/DefaultCollection`, chemin donné en « organisation »).
+pub(crate) fn base(host: &str, org: &str) -> String {
+    if host.is_empty() || host == CLOUD {
+        return format!("https://{CLOUD}/{}", encode(org));
+    }
+    let path: Vec<String> = org
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .map(encode)
+        .collect();
+    format!("https://{host}/{}", path.join("/"))
+}
+
+/// Adresse de l'organisation (ou de la collection) d'un dépôt : l'hôte de son adresse web,
+/// avec son port éventuel (serveur sur `:8443`).
+pub(crate) fn hosted_base(hosted: &HostedRepo) -> String {
+    let authority = hosted
+        .web_url
+        .strip_prefix("https://")
+        .and_then(|rest| rest.split('/').next())
+        .filter(|a| !a.is_empty())
+        .unwrap_or(&hosted.host);
+    base(authority, &hosted.owner)
+}
+
+/// Adresse de l'organisation (ou de la collection) d'un compte.
+pub(crate) fn account_base(account: &Account) -> Result<String, Error> {
+    Ok(base(&account.host, organization(account)?))
+}
+
+/// Jeton Microsoft Entra ID (JWT : trois parties en base64url, la première `{"…` → `eyJ`).
+/// Un PAT n'a jamais de point.
+pub(crate) fn is_bearer(token: &str) -> bool {
+    token.starts_with("eyJ") && token.matches('.').count() == 2
+}
+
+/// Envoie une requête avec l'authentification du compte : PAT (Basic), jeton Entra
+/// (Bearer) ou compte Windows (`WINDOWS_AUTH` : NTLM / Kerberos par WinHTTP, sous Windows
+/// seulement). Sur un serveur, la version d'API est ramenée à celle qu'il connaît.
+pub(crate) async fn execute(
+    client: &reqwest::Client,
+    builder: reqwest::RequestBuilder,
+    token: &str,
+) -> Result<reqwest::Response, Error> {
+    let builder = builder.header("Accept", "application/json");
+    let builder = if token == crate::accounts::WINDOWS_AUTH {
+        builder
+    } else if is_bearer(token) {
+        builder.bearer_auth(token)
+    } else {
+        builder.basic_auth("", Some(token))
+    };
+    let mut request = builder.build().map_err(net_error)?;
+    if request.url().host_str() != Some(CLOUD) {
+        server_api_version(request.url_mut());
+    }
+    if token == crate::accounts::WINDOWS_AUTH {
+        return crate::winauth::send(request).await;
+    }
+    client.execute(request).await.map_err(net_error)
+}
+
+/// `api-version=7.1…` → `6.0…` (le suffixe `-preview` est gardé).
+fn server_api_version(url: &mut reqwest::Url) {
+    let pairs: Vec<(String, String)> = url
+        .query_pairs()
+        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+        .collect();
+    if !pairs.iter().any(|(k, _)| k == "api-version") {
+        return;
+    }
+    let mut query = url.query_pairs_mut();
+    query.clear();
+    for (key, value) in pairs {
+        if key == "api-version" {
+            let preview = value.find("-preview").map(|i| &value[i..]).unwrap_or("");
+            query.append_pair(&key, &format!("{SERVER_API}{preview}"));
+        } else {
+            query.append_pair(&key, &value);
+        }
+    }
 }
 
 /// Encodage d'un segment d'URL (projets avec espaces…).
-pub(super) fn encode(segment: &str) -> String {
+pub(crate) fn encode(segment: &str) -> String {
     let mut out = String::new();
     for b in segment.bytes() {
         match b {
@@ -39,14 +128,8 @@ pub(super) fn encode(segment: &str) -> String {
     out
 }
 
-async fn get(client: &reqwest::Client, url: &str, token: &str) -> Result<Value, Error> {
-    let response = client
-        .get(url)
-        .basic_auth("", Some(token))
-        .header("Accept", "application/json")
-        .send()
-        .await
-        .map_err(net_error)?;
+pub(super) async fn get(client: &reqwest::Client, url: &str, token: &str) -> Result<Value, Error> {
+    let response = execute(client, client.get(url), token).await?;
     // Un PAT refusé renvoie souvent 203 + page de connexion HTML.
     if response.status().as_u16() == 203 {
         bail!(TokenRejected, "dev.azure.com");
@@ -58,6 +141,16 @@ async fn get(client: &reqwest::Client, url: &str, token: &str) -> Result<Value, 
         .map_err(|e| err!(ProviderApi, "dev.azure.com").detail(e))
 }
 
+/// Organisation inexistante : `dev.azure.com/<org>` répond 404 (« The resource cannot be
+/// found »), avant même de regarder le jeton (refusé : redirection vers la connexion, 203).
+fn organization_error(error: Error, org: &str) -> Error {
+    if error.code == gitsune_core::ErrorCode::ProviderNotFound {
+        err!(AzureOrganizationNotFound, org)
+    } else {
+        error
+    }
+}
+
 pub async fn check(
     client: &reqwest::Client,
     account: &Account,
@@ -66,13 +159,23 @@ pub async fn check(
     let org = organization(account)?;
     let data = get(
         client,
-        &format!("{}/_apis/connectionData?api-version=7.1-preview", base(org)),
+        &format!(
+            "{}/_apis/connectionData?api-version=7.1-preview",
+            account_base(account)?
+        ),
         token,
     )
-    .await?;
+    .await
+    .map_err(|error| organization_error(error, org))?;
+    Ok(parse_connection(&data))
+}
+
+/// Utilisateur de `_apis/connectionData` : son adresse (propriété `Account`) sert aussi
+/// d'identifiant pour Git en HTTPS.
+pub(crate) fn parse_connection(data: &Value) -> AccountCheck {
     let user = &data["authenticatedUser"];
-    let email = text(&user["properties"]["Account"]["$value"]);
-    Ok(AccountCheck {
+    let email = text(&user["properties"]["Account"]["$value"]).filter(|e| !e.is_empty());
+    AccountCheck {
         ok: true,
         username: email.clone().or_else(|| text(&user["providerDisplayName"])),
         name: text(&user["providerDisplayName"]),
@@ -80,7 +183,7 @@ pub async fn check(
         email,
         error: None,
         missing_scopes: Vec::new(),
-    })
+    }
 }
 
 pub async fn repos(
@@ -88,10 +191,9 @@ pub async fn repos(
     account: &Account,
     token: &str,
 ) -> Result<Vec<RemoteRepo>, Error> {
-    let org = organization(account)?;
     let data = get(
         client,
-        &format!("{}/_apis/git/repositories?{API}", base(org)),
+        &format!("{}/_apis/git/repositories?{API}", account_base(account)?),
         token,
     )
     .await?;
@@ -215,7 +317,7 @@ pub async fn pull_requests(
         .unwrap_or_else(|| hosted.name.clone());
     let repo_api = format!(
         "{}/{}/_apis/git/repositories/{}",
-        base(&hosted.owner),
+        hosted_base(hosted),
         encode(&project),
         encode(&hosted.name)
     );
@@ -241,61 +343,91 @@ pub async fn pull_requests(
     Ok(items
         .iter()
         .zip(statuses)
-        .map(|(pr, statuses)| {
-            let number = pr["pullRequestId"].as_u64().unwrap_or(0);
-            let reviewers_raw: Vec<Value> = pr["reviewers"].as_array().cloned().unwrap_or_default();
-            let (checks, check_runs) = statuses
-                .and_then(|s| s["value"].as_array().cloned())
-                .map(|s| summarize_statuses(&s))
-                .unwrap_or((CheckState::None, Vec::new()));
-            let created = parse_time(&pr["creationDate"]);
-            PullRequest {
-                id: number.to_string(),
-                number,
-                title: text(&pr["title"]).unwrap_or_default(),
-                author: text(&pr["createdBy"]["displayName"]).unwrap_or_default(),
-                // Les avatars Azure exigent une authentification : non affichables tels quels.
-                author_avatar: None,
-                source_branch: text(&pr["sourceRefName"])
-                    .unwrap_or_default()
-                    .trim_start_matches("refs/heads/")
-                    .to_string(),
-                target_branch: text(&pr["targetRefName"])
-                    .unwrap_or_default()
-                    .trim_start_matches("refs/heads/")
-                    .to_string(),
-                url: format!("{}/pullrequest/{number}", hosted.web_url),
-                draft: pr["isDraft"].as_bool().unwrap_or(false),
-                state: match pr["status"].as_str() {
-                    Some("completed") => "merged",
-                    Some("abandoned") => "closed",
-                    _ => "open",
-                }
-                .into(),
-                review: decision(&reviewers_raw),
-                reviewers: reviewers_raw
-                    .iter()
-                    .map(|r| Reviewer {
-                        name: text(&r["displayName"]).unwrap_or_default(),
-                        avatar_url: None,
-                        state: vote_state(r["vote"].as_i64().unwrap_or(0)),
-                    })
-                    .collect(),
-                checks,
-                check_runs,
-                comments: 0,
-                additions: None,
-                deletions: None,
-                created_at: created,
-                updated_at: created,
-            }
-        })
+        .map(|(pr, statuses)| parse_pull_request(pr, statuses.as_ref(), hosted))
         .collect())
+}
+
+/// Pull request de l'API, avec ses statuts (lus à part ; absents : pas de vérifications).
+pub(crate) fn parse_pull_request(
+    pr: &Value,
+    statuses: Option<&Value>,
+    hosted: &HostedRepo,
+) -> PullRequest {
+    let number = pr["pullRequestId"].as_u64().unwrap_or(0);
+    let reviewers_raw: Vec<Value> = pr["reviewers"].as_array().cloned().unwrap_or_default();
+    let (checks, check_runs) = statuses
+        .and_then(|s| s["value"].as_array().cloned())
+        .map(|s| summarize_statuses(&s))
+        .unwrap_or((CheckState::None, Vec::new()));
+    let created = parse_time(&pr["creationDate"]);
+    PullRequest {
+        id: number.to_string(),
+        number,
+        title: text(&pr["title"]).unwrap_or_default(),
+        author: text(&pr["createdBy"]["displayName"]).unwrap_or_default(),
+        // Les avatars Azure exigent une authentification : non affichables tels quels.
+        author_avatar: None,
+        source_branch: text(&pr["sourceRefName"])
+            .unwrap_or_default()
+            .trim_start_matches("refs/heads/")
+            .to_string(),
+        target_branch: text(&pr["targetRefName"])
+            .unwrap_or_default()
+            .trim_start_matches("refs/heads/")
+            .to_string(),
+        url: format!("{}/pullrequest/{number}", hosted.web_url),
+        draft: pr["isDraft"].as_bool().unwrap_or(false),
+        state: match pr["status"].as_str() {
+            Some("completed") => "merged",
+            Some("abandoned") => "closed",
+            _ => "open",
+        }
+        .into(),
+        review: decision(&reviewers_raw),
+        reviewers: reviewers_raw
+            .iter()
+            .map(|r| Reviewer {
+                name: text(&r["displayName"]).unwrap_or_default(),
+                avatar_url: None,
+                state: vote_state(r["vote"].as_i64().unwrap_or(0)),
+            })
+            .collect(),
+        checks,
+        check_runs,
+        comments: 0,
+        additions: None,
+        deletions: None,
+        created_at: created,
+        updated_at: created,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `_apis/connectionData` et erreurs relevées sur le vrai service : organisation
+    /// inexistante (404) signalée comme telle, jeton refusé (203 après redirection) inchangé.
+    #[test]
+    fn verification_du_compte() {
+        let check = parse_connection(&serde_json::json!({
+            "authenticatedUser": {
+                "providerDisplayName": "Sylvain Fournier",
+                "properties": { "Account": { "$type": "System.String", "$value": "moi@exemple.fr" } }
+            }
+        }));
+        assert_eq!(check.username.as_deref(), Some("moi@exemple.fr"));
+        assert_eq!(check.email.as_deref(), Some("moi@exemple.fr"));
+        assert_eq!(check.name.as_deref(), Some("Sylvain Fournier"));
+        let missing = organization_error(err!(ProviderNotFound, "dev.azure.com"), "contoso");
+        assert_eq!(
+            missing.code,
+            gitsune_core::ErrorCode::AzureOrganizationNotFound
+        );
+        assert_eq!(missing.subject.as_deref(), Some("contoso"));
+        let rejected = organization_error(err!(TokenRejected, "dev.azure.com"), "contoso");
+        assert_eq!(rejected.code, gitsune_core::ErrorCode::TokenRejected);
+    }
     use serde_json::json;
 
     #[test]
@@ -323,5 +455,24 @@ mod tests {
         assert_eq!(runs[0].state, CheckState::Success);
         assert_eq!(state, CheckState::Failure);
         assert_eq!(encode("Mon Projet"), "Mon%20Projet");
+    }
+
+    #[test]
+    fn serveur_et_jetons() {
+        assert_eq!(base(CLOUD, "Mon Org"), "https://dev.azure.com/Mon%20Org");
+        assert_eq!(
+            base("devops.local:8443", "tfs/DefaultCollection"),
+            "https://devops.local:8443/tfs/DefaultCollection"
+        );
+        let mut url = reqwest::Url::parse(
+            "https://devops.local/c/_apis/connectionData?api-version=7.1-preview&x=1",
+        )
+        .unwrap();
+        server_api_version(&mut url);
+        assert_eq!(url.query(), Some("api-version=6.0-preview&x=1"));
+        assert!(is_bearer("eyJhbGciOi.eyJzdWIiOi.c2lnbmF0dXJl"));
+        assert!(!is_bearer(
+            "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnop"
+        ));
     }
 }

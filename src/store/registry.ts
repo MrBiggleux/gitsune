@@ -100,7 +100,8 @@ export function moveRecent(recents: RecentRepo[], from: string, to: string): Rec
 
 /* ── Lecture et écriture ───────────────────────────────────────────────────── */
 
-const source = (): RegistrySource => ({
+/** Contenu actuel des stores (aussi pour l'export des réglages). */
+export const registrySource = (): RegistrySource => ({
   recents: useRecent.getState().repos,
   aliases: useTabs.getState().aliases,
   labels: useRepoLabels.getState().labels,
@@ -124,7 +125,7 @@ function readSavedAt() {
 }
 
 async function save() {
-  const registry = toRegistry(source(), Date.now());
+  const registry = toRegistry(registrySource(), Date.now());
   const sig = signature(registry);
   if (sig === lastSaved) return;
   lastSaved = sig;
@@ -170,7 +171,7 @@ function apply(registry: Registry) {
   } finally {
     applying = false;
   }
-  lastSaved = signature(toRegistry(source(), 0));
+  lastSaved = signature(toRegistry(registrySource(), 0));
 }
 
 /**

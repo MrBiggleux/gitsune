@@ -119,9 +119,25 @@ export const assist: Messages['assist'] = {
     loginDesc:
       'With your GitHub account and its Copilot subscription (personal or business): Gitsune never sees a token. A GitHub CLI (gh) session works too.',
     loginButton: 'Sign in',
-    loggingIn: 'Allow access in the browser…',
+    switchAccount: 'Switch account',
+    connected: 'Signed in',
+    disconnected: 'Not signed in',
+    notConnected: 'No sign-in found.',
+    viaLogin:
+      'Signed in to GitHub as @{login} (copilot login); if the token has expired, Gitsune will tell you on the first request.',
+    viaConfig: 'Signed in to GitHub (token in the Copilot CLI configuration).',
+    viaGh: 'Signed in through the GitHub CLI (gh) session as @{login}.',
+    viaEnv:
+      'Identified by the {variable} environment variable, which takes precedence over any signed-in account.',
+    loggingIn: 'Waiting for authorization…',
+    deviceTitle: 'Enter this code on GitHub',
+    deviceHint:
+      'Code copied and GitHub page opened: paste it, then authorize GitHub Copilot CLI. Gitsune updates once access is granted.',
+    copyCode: 'Copy the code',
+    codeCopied: 'Code copied',
+    openDevice: 'Open GitHub',
     loggedIn: 'GitHub Copilot CLI signed in',
-    loginFailed: 'Could not sign in: run “copilot login” in a terminal',
+    loginFailed: 'Could not sign in: run “copilot login --device-code” in a terminal',
     modelDesc:
       '“auto” lets Copilot choose; otherwise a model of your subscription (the CLI’s /model command lists them).',
     note: 'Each request counts toward your Copilot subscription usage. The model has no tools: it reads and changes nothing on your machine.',

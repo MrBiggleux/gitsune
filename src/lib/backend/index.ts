@@ -17,6 +17,10 @@ import type {
   AiKeyedService,
   AiRepoRequest,
   AiStatus,
+  BrokenRef,
+  CopilotDeviceCode,
+  OrgPullRequests,
+  OrgRepos,
   CopilotStatus,
   AiText,
   BranchMergeState,
@@ -38,6 +42,11 @@ import type {
   AiFiles,
   IgnoreTarget,
   AccountCheck,
+  Programs,
+  InstallOutcome,
+  UpdateInfo,
+  HostedRepo,
+  DeviceCode,
   AccountInput,
   ActivityStats,
   AvatarRequest,
@@ -46,7 +55,16 @@ import type {
   CommitDetail,
   CommitPage,
   ConflictFile,
+  CommitPullRequest,
   DiffOptions,
+  FileBlame,
+  FileHistoryPage,
+  LineChange,
+  LineRef,
+  MyPullRequests,
+  NewWorktree,
+  RepoWork,
+  WorktreeInfo,
   DiffTarget,
   FetchOptions,
   FileBlob,
@@ -86,6 +104,8 @@ import type {
   RepoIdentity,
   RepoSettings,
   RepoSettingsInfo,
+  RepoSnapshot,
+  RemoteCheck,
   SigningKey,
   HooksInfo,
   RepoInfo,
@@ -107,6 +127,11 @@ import type {
   RepoSourcesSummary,
   RepoUpdateReport,
   SourceConflictFile,
+  AiPrReviewRequest,
+  PrComment,
+  PrDetail,
+  PrEvent,
+  ReviewSubmission,
 } from '../types';
 
 /**
@@ -123,12 +148,27 @@ export interface Backend {
 
   /* Fichiers et système */
   pickFolder(title?: string): Promise<string | null>;
-  openPath(path: string): Promise<void>;
   /**
-   * Ouvre un terminal dans le dossier `path` ; `admin` : élevé (Windows) ; `command` :
-   * commande des réglages (`{path}` remplacé), vide pour le terminal du système.
+   * Ouvre un fichier ou un dossier avec le système ; un exécutable est refusé
+   * (`executableFile`) : le montrer alors avec `revealPath`.
    */
-  openTerminal(path: string, admin: boolean, command: string): Promise<void>;
+  openPath(path: string): Promise<void>;
+  /** Montre un fichier dans le gestionnaire de fichiers, sans l'ouvrir. */
+  revealPath(path: string): Promise<void>;
+  /**
+   * Ouvre un terminal dans le dossier `path` ; `admin` : élevé (Windows). La commande est
+   * celle approuvée côté moteur (`setTerminalCommand`), jamais passée ici.
+   */
+  openTerminal(path: string, admin: boolean): Promise<void>;
+  /** Programmes approuvés côté moteur : commande du terminal, outil de fusion. */
+  programs(): Promise<Programs>;
+  /**
+   * Fait approuver une commande du terminal (vide : celui du système) dans une confirmation
+   * native ; `false` : refusée.
+   */
+  setTerminalCommand(command: string): Promise<boolean>;
+  /** Fait approuver l'outil de fusion (`null` : aucun) ; `false` : refusé. */
+  setMergeTool(tool: MergeToolConfig | null): Promise<boolean>;
   openUrl(url: string): Promise<void>;
   /** Dossier où cloner par défaut (~/source ou ~/Projects s'il existe, sinon ~). */
   defaultCloneDir(): Promise<string>;
@@ -186,6 +226,49 @@ export interface Backend {
     options?: DiffOptions,
   ): Promise<void>;
   discardHunk(path: string, file: string, hunk: number, options?: DiffOptions): Promise<void>;
+  /** Indexe (ou désindexe si `staged`) seulement des lignes choisies du diff affiché. */
+  stageLines(
+    path: string,
+    file: string,
+    staged: boolean,
+    lines: LineRef[],
+    options?: DiffOptions,
+  ): Promise<void>;
+  /** Abandonne seulement des lignes choisies des modifications non indexées. */
+  discardLines(path: string, file: string, lines: LineRef[], options?: DiffOptions): Promise<void>;
+  /** « Mon travail » : branches à pousser et remises des dépôts donnés (sans réseau). */
+  myWork(paths: string[], emails: string[]): Promise<RepoWork[]>;
+  /** « Mon travail » : vos PR ouvertes et celles à relire, pour chaque compte. */
+  myPullRequests(): Promise<MyPullRequests[]>;
+  /** Copie principale puis worktrees liés du dépôt. */
+  worktrees(path: string): Promise<WorktreeInfo[]>;
+  addWorktree(path: string, worktree: NewWorktree): Promise<WorktreeInfo>;
+  /** Supprime un worktree (dossier et entrée) ; `force` : même avec des modifications. */
+  removeWorktree(path: string, name: string, force: boolean): Promise<void>;
+  lockWorktree(path: string, name: string, locked: boolean, reason: string | null): Promise<void>;
+  /** Nettoie les worktrees dont le dossier a disparu ; renvoie leur nombre. */
+  pruneWorktrees(path: string): Promise<number>;
+  /** Blame d'un fichier : copie de travail (`rev` nul) ou version d'un commit. */
+  blame(path: string, file: string, rev: string | null): Promise<FileBlame>;
+  /**
+   * Commits de la branche courante qui modifient `file`, à partir du rang `from` ;
+   * `follow` suit les renommages (la page suivante porte sur `nextPath`).
+   */
+  fileHistory(
+    path: string,
+    file: string,
+    from: number,
+    limit: number,
+    follow: boolean,
+  ): Promise<FileHistoryPage>;
+  /** Versions successives d'une ligne (à partir de 1), de la plus récente à sa création. */
+  lineHistory(path: string, file: string, line: number, rev: string | null): Promise<LineChange[]>;
+  /** Pull request d'où vient un commit (GitHub, GitLab), ou `null`. */
+  commitPullRequest(
+    path: string,
+    sha: string,
+    accountId: string | null,
+  ): Promise<CommitPullRequest | null>;
   /** Commit ; les hooks pre-commit, commit-msg et post-commit s'exécutent sauf `noVerify`. */
   commit(path: string, message: string, amend: boolean, noVerify?: boolean): Promise<string>;
   /** Hooks actifs et dossiers de hooks fournis par le dépôt. */
@@ -298,16 +381,23 @@ export interface Backend {
   /** Outils de fusion externes connus, avec ceux trouvés sur ce poste. */
   mergeTools(): Promise<MergeToolInfo[]>;
   /** Ouvre un fichier en conflit dans l'outil de fusion et attend sa fermeture. */
-  runMergeTool(path: string, file: string, tool: MergeToolConfig): Promise<MergeToolResult>;
+  /** Lance l'outil de fusion approuvé (`setMergeTool`) sur un fichier en conflit. */
+  runMergeTool(path: string, file: string): Promise<MergeToolResult>;
 
   /* Remises */
   stashes(path: string): Promise<StashInfo[]>;
   stashSave(path: string, message: string, includeUntracked: boolean): Promise<void>;
   stashApply(path: string, index: number, pop: boolean): Promise<MergeOutcome>;
   stashDrop(path: string, index: number): Promise<void>;
+  /** Références qui désignent un objet absent de la copie (rapide, sans réseau). */
+  brokenRefs(path: string): Promise<BrokenRef[]>;
+  /** Retire des références cassées (jamais la branche courante) ; renvoie celles retirées. */
+  removeBrokenRefs(path: string, names: string[]): Promise<string[]>;
 
   /* Remotes et réseau */
   addRemote(path: string, name: string, url: string): Promise<void>;
+  /** Vérifie l'accès à `url` avec ce compte (connexion et identification, rien de récupéré). */
+  verifyRemote(path: string, url: string, accountId?: string): Promise<RemoteCheck>;
   removeRemote(path: string, name: string): Promise<void>;
   /** Renomme un remote et change ses URL (`pushUrl` vide ou `null` : la même que `url`). */
   updateRemote(
@@ -418,9 +508,79 @@ export interface Backend {
   checkAccount(id: string): Promise<AccountCheck>;
   /** Vérifie un compte avant de l'enregistrer (jeton saisi, sinon celui du trousseau). */
   checkAccountInput(input: AccountInput): Promise<AccountCheck>;
-  remoteRepos(accountId: string): Promise<RemoteRepo[]>;
+  /** Version plus récente de Gitsune (`null` : à jour) ; préversions si `prerelease`. */
+  checkUpdate(prerelease: boolean): Promise<UpdateInfo | null>;
+  /** Télécharge et vérifie (empreinte, signature) l'installateur de `version`. */
+  downloadUpdate(version: string, opId: string): Promise<void>;
+  /** Lance l'installateur téléchargé (Gitsune se ferme), ou l'ouvre. */
+  installUpdate(): Promise<InstallOutcome>;
+  /** Connexion Microsoft Entra ID (Azure DevOps) : code à saisir dans le navigateur. */
+  entraStart(organization: string): Promise<DeviceCode>;
+  /** Attend la saisie du code, puis vérifie le compte dans l'organisation. */
+  entraWait(flowId: string, organization: string): Promise<AccountCheck>;
+  entraCancel(flowId: string): Promise<void>;
+  /** Dépôts d'un compte, limités à son filtre de noms sauf `all`. */
+  remoteRepos(accountId: string, all?: boolean): Promise<RemoteRepo[]>;
+  /** Filtre des noms de dépôts d'un compte ; renvoie le compte modifié. */
+  setAccountRepoFilter(id: string, filter: string): Promise<Account>;
+  /**
+   * Organisations d'un compte GitHub (puis le compte lui-même), groupes GitLab ou projets
+   * Azure DevOps.
+   */
+  orgOwners(accountId: string): Promise<string[]>;
+  /**
+   * Clone local de `target` parmi `paths` (dans cet ordre), d'après les remotes : où relire
+   * une pull request de l'organisation ; `null` s'il n'est pas cloné.
+   */
+  findClone(paths: string[], target: HostedRepo): Promise<string | null>;
+  /** Dépôts d'une organisation, avec leur nombre de pull requests ouvertes. */
+  orgRepos(accountId: string, owner: string): Promise<OrgRepos>;
+  /** Pull requests ouvertes des dépôts choisis (requêtes groupées). */
+  orgPullRequests(accountId: string, owner: string, repos: string[]): Promise<OrgPullRequests>;
   /** `filter` : ouvertes par défaut. */
   pullRequests(path: string, accountId?: string, filter?: PrFilter): Promise<PullRequestList>;
+  /* Revue d'une PR (GitHub) */
+  /** Détail pour relire : fichiers et patchs, conversation, fils de discussion. */
+  prDetail(path: string, number: number, accountId?: string): Promise<PrDetail>;
+  /** Envoie une revue (décision, synthèse, commentaires de ligne) d'un seul bloc. */
+  prSubmitReview(
+    path: string,
+    number: number,
+    review: ReviewSubmission,
+    accountId?: string,
+  ): Promise<void>;
+  /** Répond à un fil de discussion ; renvoie la réponse publiée. */
+  prReply(
+    path: string,
+    number: number,
+    threadId: string,
+    body: string,
+    accountId?: string,
+  ): Promise<PrComment>;
+  /**
+   * Diff complet d'un fichier d'une PR que l'hébergeur ne donne pas (trop gros), calculé dans
+   * la copie entre `base` et `head` ; `null` : fichier binaire. Erreur `missingCommits` si
+   * les commits ne sont pas dans la copie (un fetch les apporte).
+   */
+  prFilePatch(path: string, base: string, head: string, file: string): Promise<string | null>;
+  /** Marque un fichier « vu » (ou plus) chez l'hébergeur (GitHub ; `prId` : son id GraphQL). */
+  prSetFileViewed(
+    path: string,
+    prId: string,
+    file: string,
+    viewed: boolean,
+    accountId?: string,
+  ): Promise<void>;
+  /** Résout ou rouvre un fil ; renvoie son nouvel état. */
+  prResolveThread(
+    path: string,
+    number: number,
+    threadId: string,
+    resolved: boolean,
+    accountId?: string,
+  ): Promise<boolean>;
+  /** Commentaire général dans la conversation. */
+  prComment(path: string, number: number, body: string, accountId?: string): Promise<PrEvent>;
 
   /* Issues et projets (GitHub Issues, Projects v2 ; `supported: false` ailleurs) */
   /** Issues du remote principal (50 plus récemment modifiées). */
@@ -462,6 +622,18 @@ export interface Backend {
   /** Crée une clé ed25519 dans ~/.ssh ; la phrase de passe est gardée dans le trousseau. */
   generateSshKey(name: string, comment: string, passphrase: string): Promise<SshKey>;
   /* Skills personnelles (dossiers de l'utilisateur, tous les dépôts). */
+  /* Transfert des réglages vers une autre machine (voir lib/settingsTransfer.ts). */
+  /** Remotes, branche et paramètres propres des dépôts (lus en parallèle). */
+  repoSnapshots(paths: string[]): Promise<RepoSnapshot[]>;
+  /** Dossier personnel de l'utilisateur (réécriture des chemins d'une autre machine). */
+  homeDir(): Promise<string>;
+  /**
+   * Enregistre `content` où l'utilisateur le choisit (dialogue natif ouvert par le moteur) ;
+   * `null` : dialogue annulé.
+   */
+  saveSettingsFile(content: string, fileName: string, title?: string): Promise<string | null>;
+  /** Fichier de réglages choisi par l'utilisateur ; `null` : dialogue annulé. */
+  openSettingsFile(title?: string): Promise<{ path: string; content: string } | null>;
   /** Registre des dépôts (`null` : pas encore créé). */
   registryLoad(): Promise<Registry | null>;
   /** Enregistre le registre (et la copie de chaque dépôt, `.git/gitsune/repo.json`). */
@@ -510,8 +682,14 @@ export interface Backend {
   aiLocalModels(endpoint: string): Promise<string[]>;
   /** GitHub Copilot CLI : présente ou non, et sa version (sans requête facturée). */
   copilotStatus(): Promise<CopilotStatus>;
-  /** Connecte GitHub Copilot CLI au compte GitHub (`copilot login`, dans le navigateur). */
-  copilotLogin(): Promise<void>;
+  /**
+   * Connecte GitHub Copilot CLI au compte GitHub par code (`copilot login --device-code`) :
+   * `onCode` reçoit le code à saisir sur GitHub ; la promesse se résout une fois l'accès
+   * autorisé.
+   */
+  copilotLogin(onCode: (code: CopilotDeviceCode) => void): Promise<void>;
+  /** Annule la connexion en cours (la promesse de `copilotLogin` échoue). */
+  copilotLoginCancel(): Promise<void>;
   /** Message de commit pour le diff indexé ; le texte arrive aussi par `onAiChunk`. */
   aiCommitMessage(request: AiCommitMessageRequest, opId: string): Promise<AiAnswer>;
   /** Explication d'un commit (`request.commit`), en Markdown. */
@@ -520,6 +698,8 @@ export interface Backend {
   aiExplainBranch(request: AiRepoRequest, opId: string): Promise<AiAnswer>;
   /** Revue du diff indexé avant le commit, en Markdown. */
   aiReview(request: AiRepoRequest, opId: string): Promise<AiAnswer>;
+  /** Revue d'une PR : JSON `{ summary, findings[] }` en flux ; rien n'est publié. */
+  aiReviewPr(request: AiPrReviewRequest, opId: string): Promise<AiAnswer>;
   /** Propositions de résolution des conflits d'un fichier (voir `parseAiResolutions`). */
   aiResolveConflicts(request: AiConflictsRequest, opId: string): Promise<AiConflicts>;
   /** Fichier d'assistant (skill, instructions…) écrit par l'IA, rien n'est enregistré. */

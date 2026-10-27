@@ -2,7 +2,7 @@
 // Fonctions pures, testées à part (`help.test.ts`). Chargée avec la fenêtre d'aide
 // (`React.lazy`) : les textes ne pèsent pas sur le démarrage.
 import type { Language } from '../i18n/languages';
-import { RELEASES } from '../lib/releaseNotes';
+import { releasesIn } from '../lib/releaseNotes';
 import { en } from './en';
 import { fr } from './fr';
 import { sr } from './sr';
@@ -30,8 +30,8 @@ export const helpContent = (language: string) => CONTENT[language as Language] ?
 export const fill = (text: string, shortcut: (name: string) => string | undefined) =>
   text.replace(/\{key:(\w+)\}/g, (all, name: string) => shortcut(name) ?? all);
 
-/** Texte brut d'un bloc, pour la recherche. */
-function blockText(block: HelpBlock): string {
+/** Texte brut d'un bloc, pour la recherche (notes de version dans `language`). */
+function blockText(block: HelpBlock, language: string): string {
   switch (block.type) {
     case 'p':
     case 'h':
@@ -45,7 +45,9 @@ function blockText(block: HelpBlock): string {
     case 'table':
       return [...block.head, ...block.rows.flat()].join(' ');
     case 'releases':
-      return RELEASES.flatMap((r) => [r.version, ...r.sections.flatMap((s) => s.items)]).join(' ');
+      return releasesIn(language)
+        .flatMap((r) => [r.version, ...r.sections.flatMap((s) => s.items)])
+        .join(' ');
     case 'shortcuts':
       return '';
   }
@@ -65,11 +67,17 @@ export const normalize = (text: string) =>
 export function searchTopics(content: HelpContent, query: string): HelpTopicId[] {
   const words = normalize(query).split(/\s+/).filter(Boolean);
   if (!words.length) return [...HELP_TOPICS];
+  const language = Object.entries(CONTENT).find(([, c]) => c === content)?.[0] ?? 'fr';
   const scored = HELP_TOPICS.flatMap((id) => {
     const topic = content.topics[id];
     const title = normalize(topic.title);
     const all = normalize(
-      [topic.title, topic.summary, topic.keywords ?? '', ...topic.blocks.map(blockText)].join(' '),
+      [
+        topic.title,
+        topic.summary,
+        topic.keywords ?? '',
+        ...topic.blocks.map((b) => blockText(b, language)),
+      ].join(' '),
     );
     if (!words.every((w) => all.includes(w))) return [];
     return [{ id, inTitle: words.some((w) => title.includes(w)) }];

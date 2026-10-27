@@ -8,6 +8,7 @@
  * erreur.
  */
 import type {
+  BrokenRef,
   AgentTaskDetail,
   GlobalHooksInfo,
   Registry,
@@ -16,6 +17,9 @@ import type {
   AttributesTarget,
   HookFolder,
   Account,
+  AccountInput,
+  Programs,
+  HostedRepo,
   PullRequest,
   AppError,
   ChangeStatus,
@@ -26,7 +30,14 @@ import type {
   FlowConfig,
   FlowKind,
   Identity,
+  BlameHunk,
+  DiffOptions,
+  FileCommit,
   Hunk,
+  LineRef,
+  MyPullRequests,
+  RepoWork,
+  BranchWork,
   Issue,
   ProjectSummary,
   MergeOutcome,
@@ -41,6 +52,7 @@ import type {
   RepoInfo,
   RepoSettings,
   RepoSettingsInfo,
+  RepoSnapshot,
   RepoSummary,
   SigningKey,
   SshKey,
@@ -57,7 +69,7 @@ import {
   workspaceOf,
 } from '../ruleLevels';
 import { DEFAULT_DIFF_OPTIONS } from '../types';
-import { coveredHunks, rehunk } from './demoHunks';
+import { coveredHunks, originsOfLines, rehunk, splitHunk } from './demoHunks';
 import {
   addDemoItem,
   commentDemoIssue,
@@ -70,6 +82,28 @@ import {
   moveDemoItem,
   updateDemoIssue,
 } from './demoIssues';
+import {
+  commentDemo,
+  demoAiPrReview,
+  demoPrDetail,
+  demoReviewOf,
+  demoThread,
+  replyDemo,
+  resolveDemo,
+  setDemoViewed,
+  demoFilePatch,
+  submitDemoReview,
+} from './demoReview';
+import {
+  DEMO_ORG,
+  DEMO_VIEWER,
+  demoGroupOwners,
+  demoOrgOwners,
+  demoOrgPullRequests,
+  demoOrgRepos,
+  type DemoOrgHost,
+} from './demoOrg';
+import { matchesRepo, parseRepoPattern } from '../repoPattern';
 import {
   demoAiFiles,
   demoDeleteRepoFile,
@@ -246,6 +280,82 @@ for (const repo of [
   ),
 ])
   repos.set(repo.path, repo);
+/* ── Worktrees (démo) ─────────────────────────────────────────────────────── */
+
+/** Worktree lié d'un dépôt de démo ; `missing` : dossier supprimé à la main. */
+interface DemoWorktree {
+  name: string;
+  path: string;
+  locked: boolean;
+  reason: string | null;
+  missing: boolean;
+}
+/** Dépôt principal → ses worktrees ; chemin d'un worktree → son dépôt principal. */
+const demoWorktrees = new Map<string, DemoWorktree[]>();
+const worktreeMain = new Map<string, string>();
+
+/**
+ * Copie de travail d'un worktree : commits, branches, tags, remotes et remises partagés avec
+ * le dépôt principal (mêmes objets), HEAD et modifications à elle.
+ */
+function worktreeRepo(main: DemoRepo, path: string, branch: string): DemoRepo {
+  const repo: DemoRepo = {
+    ...main,
+    path,
+    name: path.split('/').pop() ?? path,
+    head: { branch, commit: main.branches.get(branch) ?? null },
+    work: [],
+    op: null,
+  };
+  // Le compteur de création reste celui du dépôt principal (ordre des commits partagé).
+  Object.defineProperty(repo, 'seq', {
+    get: () => main.seq,
+    set: (value: number) => (main.seq = value),
+  });
+  return repo;
+}
+
+function addDemoWorktree(
+  main: DemoRepo,
+  path: string,
+  branch: string,
+  extra?: Partial<DemoWorktree>,
+) {
+  const name = path
+    .split('/')
+    .pop()!
+    .replace(/[^\w.-]+/g, '-');
+  const list = demoWorktrees.get(main.path) ?? [];
+  list.push({ name, path, locked: false, reason: null, missing: false, ...extra });
+  demoWorktrees.set(main.path, list);
+  if (!extra?.missing) {
+    repos.set(path, worktreeRepo(main, path, branch));
+    worktreeMain.set(path, main.path);
+  }
+  return name;
+}
+
+{
+  // Gitsune : un worktree pour une fonction en cours, un autre créé par un agent (Claude
+  // Code), et un dont le dossier a été supprimé à la main.
+  const gitsune = repos.get(`${DEMO_ROOT}/gitsune`)!;
+  addDemoWorktree(
+    gitsune,
+    `${DEMO_ROOT}/gitsune.worktrees/palette-commandes`,
+    'feature/palette-commandes',
+  );
+  addDemoWorktree(
+    gitsune,
+    `${DEMO_ROOT}/gitsune/.claude/worktrees/conflict-demo`,
+    'experiment/conflict-demo',
+    {
+      locked: true,
+      reason: 'claude agent',
+    },
+  );
+  addDemoWorktree(gitsune, `${DEMO_ROOT}/gitsune-ancien`, 'main', { missing: true });
+}
+
 let accounts: Account[] = initialAccounts();
 let sshKeys: SshKey[] = initialSshKeys();
 const progressListeners = new Set<(event: ProgressEvent) => void>();
@@ -254,6 +364,71 @@ const aiListeners = new Set<(chunk: AiChunk) => void>();
 const demoAiKeys = new Set<string>();
 /** Démo : GitHub Copilot CLI présente, connectée après « Se connecter ». */
 let demoCopilotLogged = false;
+/** Démo : programmes « approuvés » (le moteur les garde et les fait confirmer). */
+const demoPrograms: Programs = { terminal: null, mergeTool: null };
+
+/** Démo : notes de la version « publiée » sur le site des téléchargements. */
+const DEMO_UPDATE_NOTES = `### ✨ Nouveautés
+
+* **pr:** relire dans Gitsune une pull request de l'organisation (clone proposé)
+* **azure:** connexion Microsoft Entra ID et compte Windows
+* **app:** mises à jour automatiques depuis le site Bestiaire
+
+### 🐛 Corrections
+
+* **moteur:** un pull qui écraserait des modifications locales est refusé`;
+
+/** Démo : connexions Microsoft en cours ou terminées (pas encore enregistrées). */
+const demoEntraFlows = new Map<string, 'pending' | 'done'>();
+
+/** Secret du compte après enregistrement (comme `AccountStore::save`). */
+function demoHasToken(input: AccountInput, existing: Account | undefined) {
+  if (input.auth === 'windows') return true;
+  if (input.auth === 'entra') {
+    if (input.entraFlow && demoEntraFlows.get(input.entraFlow) === 'done') {
+      demoEntraFlows.delete(input.entraFlow);
+      return true;
+    }
+    return existing?.auth === 'entra' && existing.hasToken;
+  }
+  return input.token === undefined ? (existing?.hasToken ?? false) : input.token !== '';
+}
+
+/** Adresse des pull requests et nom du compte connecté, pour le panneau d'organisation. */
+function demoOrgHost(account: Account): DemoOrgHost | undefined {
+  if (account.provider === 'gitlab')
+    return {
+      viewer: account.username,
+      url: (owner, repo, number) =>
+        `https://${account.host}/${owner}/${repo}/-/merge_requests/${number}`,
+    };
+  if (account.provider === 'azure')
+    return {
+      viewer: 'Sylvain Fournier',
+      displayNames: true,
+      url: (owner, repo, number) =>
+        `https://${account.host}/${account.organization ?? ''}/${owner}/_git/${repo}/pullrequest/${number}`,
+    };
+  return undefined;
+}
+let demoLoginCancelled = false;
+/**
+ * Références cassées de la démo : `kitsune-themes` a une branche distante qui désigne un
+ * commit absent (fetch interrompu), pour montrer le bandeau de réparation.
+ */
+const demoBroken = new Map<string, BrokenRef[]>([
+  [
+    '/home/demo/projets/kitsune-themes',
+    [
+      {
+        name: 'refs/remotes/origin/feature/contraste',
+        kind: 'remote',
+        target: '3f9c1e0b7a2d4c6e8f1a3b5c7d9e0f2a4b6c8d0e',
+        current: false,
+      },
+    ],
+  ],
+]);
 const AI_LABELS: Record<AiService, string> = {
   anthropic: 'Claude',
   openai: 'OpenAI',
@@ -665,6 +840,22 @@ function requireClean(repo: DemoRepo) {
   if (repo.op) fail('operationInProgress');
 }
 
+/**
+ * Comme le moteur : refus d'aller sur `target` si un fichier modifié localement est touché
+ * par les commits à intégrer (ceux de `target` absents de HEAD), sans rien modifier.
+ */
+function requireUntouched(repo: DemoRepo, target: string) {
+  const head = headCommit(repo);
+  const mine = head ? ancestors(repo, [head]) : new Set<string>();
+  const touched = new Set<string>();
+  for (const id of ancestors(repo, [target])) {
+    if (mine.has(id)) continue;
+    for (const f of repo.commits.get(id)?.files ?? []) touched.add(f.path);
+  }
+  const files = repo.work.map((f) => f.path).filter((p) => touched.has(p));
+  if (files.length) fail('localChangesWouldBeOverwritten', [...new Set(files)].sort().join(', '));
+}
+
 /* ── Commits ───────────────────────────────────────────────────────────────── */
 
 /* Identité Git : globale, et surcharges par dépôt (comme `.git/config`). */
@@ -966,6 +1157,45 @@ const prune = (repo: DemoRepo) => {
   repo.work = repo.work.filter((f) => f.hunks.length > 0);
 };
 
+/**
+ * Indexation d'une sélection de lignes (démo) : chaque bloc simulé concerné est séparé en
+ * deux, les lignes choisies (passées à `onPicked`) et le reste, qui garde son côté.
+ */
+function splitLines(
+  work: WorkFile,
+  staged: boolean,
+  lines: LineRef[],
+  options: DiffOptions,
+  onPicked: (picked: WorkFile['hunks'][number]) => void,
+) {
+  const side = work.hunks.filter((h) => h.staged === staged);
+  const origins = originsOfLines(
+    side.map((h) => h.hunk),
+    options.contextLines,
+    lines,
+    hashString(work.path),
+  );
+  const byHunk = new Map<number, Set<number>>();
+  for (const o of origins) {
+    const kind = side[o.hunk].hunk.lines[o.line]?.kind;
+    if (kind !== 'add' && kind !== 'del') continue;
+    if (!byHunk.has(o.hunk)) byHunk.set(o.hunk, new Set());
+    byHunk.get(o.hunk)!.add(o.line);
+  }
+  if (!byHunk.size) fail('noLinesSelected');
+  for (const [index, ranks] of byHunk) {
+    const original = side[index];
+    const { picked, rest } = splitHunk(original.hunk, ranks);
+    const at = work.hunks.indexOf(original);
+    const parts = [
+      ...(rest ? [{ hunk: rest, staged }] : []),
+      ...(picked ? [{ hunk: picked, staged }] : []),
+    ];
+    work.hunks.splice(at, 1, ...parts);
+    if (picked) onPicked(parts[parts.length - 1]);
+  }
+}
+
 /** Ajoute un fichier à la copie de travail (remplace une éventuelle version précédente). */
 function putWork(repo: DemoRepo, file: WorkFile) {
   repo.work = [...repo.work.filter((f) => f.path !== file.path), file];
@@ -1047,6 +1277,7 @@ function mergeInto(
   const defaultMessage = `Merge ${theirs.kind === 'remote' ? 'remote-tracking ' : ''}branch '${label}'${
     repo.head.branch && repo.head.branch !== 'main' ? ` into ${repo.head.branch}` : ''
   }`;
+  requireUntouched(repo, theirs.id);
   if (theirs.name.includes('conflict')) {
     return enterConflict(repo, 'merge', theirs.id, label, message ?? defaultMessage);
   }
@@ -1247,6 +1478,30 @@ function issueSession(path: string, accountId?: string) {
   return { hosted, account, store: demoIssueStore(hosted) };
 }
 
+/** Hébergeurs dont le moteur sait relire les PR (comme `supports_review`). */
+const REVIEW_HOSTS = ['github', 'gitlab', 'azure'];
+
+/** PR de démonstration d'un dépôt et compte qui relit. */
+function demoPr(path: string, number: number, accountId?: string) {
+  const repo = repoAt(path);
+  const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
+  const hosted = (remote && parseHosted(remote.url)) ?? fail('noRemote');
+  if (!REVIEW_HOSTS.includes(hosted.provider)) fail('unsupportedProvider', hosted.provider);
+  const account = accountFor(hosted.host, accountId) ?? fail('accountNotFound', hosted.host);
+  const open = pullRequestsFor(hosted);
+  // Dépôt de l'organisation de démonstration cloné pour relire une de ses PR (panneau de
+  // l'organisation) : ses PR sont celles du panneau.
+  const pr =
+    [...open, ...closedFrom(open)].find((p) => p.number === number) ??
+    demoOrgPullRequests(hosted.owner, [hosted.name], demoOrgHost(account)).items.find(
+      (p) => p.number === number,
+    ) ??
+    fail('providerNotFound', hosted.host);
+  // Azure désigne les personnes par leur nom affiché, pas par l'identifiant du compte.
+  const viewer = hosted.provider === 'azure' ? 'MrBiggleux' : account.username;
+  return { detail: demoPrDetail(repo.path, pr, viewer, hosted.provider), viewer };
+}
+
 /** Démo : le compte « Travail » n'a pas la portée des projets (montre l'erreur dédiée). */
 const lacksProjectScope = (accountId: string) => accountId === 'acc-travail';
 
@@ -1345,7 +1600,25 @@ export const demoBackend: Backend = {
     console.info(`[démo] terminal${admin ? ' (administrateur)' : ''} dans ${path}`);
   },
   async openPath(path) {
+    // Comme le moteur : un exécutable n'est jamais ouvert.
+    if (/\.(exe|bat|cmd|ps1|sh|lnk|app|desktop|msi|vbs|command)$/i.test(path))
+      fail('executableFile', path);
     console.info('[démo] ouverture de', path);
+  },
+  async revealPath(path) {
+    console.info('[démo] affichage dans le dossier de', path);
+  },
+  async programs() {
+    return copy(demoPrograms);
+  },
+  async setTerminalCommand(command) {
+    // Démo : la confirmation native est acceptée d'office.
+    demoPrograms.terminal = command.trim() || null;
+    return true;
+  },
+  async setMergeTool(tool) {
+    demoPrograms.mergeTool = tool?.path.trim() ? { path: tool.path, args: tool.args } : null;
+    return true;
   },
   async openUrl(url) {
     window.open(url, '_blank', 'noopener');
@@ -1670,6 +1943,365 @@ export const demoBackend: Backend = {
     for (const i of covered) side[i].staged = !staged;
     changed(repo);
   },
+  async stageLines(path, file, staged, lines, options = DEFAULT_DIFF_OPTIONS) {
+    await write();
+    const repo = repoAt(path);
+    const work = findWork(repo, file);
+    if (work.binary || work.status === 'deleted') fail('linesUnsupported', file);
+    splitLines(work, staged, lines, options, (picked) => (picked.staged = !staged));
+    changed(repo);
+  },
+  async discardLines(path, file, lines, options = DEFAULT_DIFF_OPTIONS) {
+    await write();
+    const repo = repoAt(path);
+    const work = findWork(repo, file);
+    if (work.binary || work.status === 'deleted') fail('linesUnsupported', file);
+    splitLines(work, false, lines, options, (picked) => {
+      work.hunks = work.hunks.filter((h) => h !== picked);
+    });
+    prune(repo);
+    changed(repo);
+  },
+  async myWork(paths, emails) {
+    await read();
+    const mine = new Set((emails.length ? emails : [ME.email]).map((e) => e.toLowerCase()));
+    return copy(
+      paths.map((path): RepoWork => {
+        const repo = repos.get(normalize(path));
+        const name = path.split('/').pop() ?? path;
+        if (!repo)
+          return {
+            path,
+            name,
+            missing: true,
+            branch: null,
+            hosted: null,
+            branches: [],
+            stashes: 0,
+          };
+        const main =
+          repo.remoteBranches.get('origin/main') ?? repo.remoteBranches.get('origin/develop');
+        const merged = main ? ancestors(repo, [main]) : new Set<string>();
+        const origin = repo.remotes.find((r) => r.name === 'origin');
+        const branches = [...repo.branches]
+          .flatMap(([branch, tip]): BranchWork[] => {
+            const upstream = upstreamOf(repo, branch);
+            const { ahead, behind } = aheadBehind(
+              repo,
+              tip,
+              upstream ? repo.remoteBranches.get(upstream)! : null,
+            );
+            const commit = repo.commits.get(tip);
+            const unpushed =
+              !upstream &&
+              !['main', 'master', 'develop'].includes(branch) &&
+              !!commit &&
+              mine.has(commit.author.email.toLowerCase()) &&
+              !merged.has(tip);
+            if (!(ahead > 0) && !unpushed) return [];
+            return [
+              {
+                name: branch,
+                upstream,
+                gone: !upstream && !!trackedOf(repo, branch),
+                ahead,
+                behind,
+                current: repo.head.branch === branch,
+                lastCommit: commit
+                  ? {
+                      summary: commit.summary,
+                      time: commit.author.time,
+                      author: commit.author.name,
+                    }
+                  : null,
+              },
+            ];
+          })
+          .sort(
+            (a, b) =>
+              Number(b.current) - Number(a.current) ||
+              (b.lastCommit?.time ?? 0) - (a.lastCommit?.time ?? 0),
+          );
+        return {
+          path: repo.path,
+          name: repo.name,
+          missing: false,
+          branch: repo.head.branch,
+          hosted: origin ? parseHosted(origin.url) : null,
+          branches,
+          stashes: repo.stashes.length,
+        };
+      }),
+    );
+  },
+  async myPullRequests() {
+    await sleep(500 + Math.floor(runtimeRng() * 400));
+    const out: MyPullRequests[] = [];
+    for (const account of accounts.filter((a) => a.hasToken)) {
+      const asOrg = (repo: string, items: PullRequest[]) => items.map((pr) => ({ ...pr, repo }));
+      if (account.id === 'acc-perso') {
+        // Dépôt gitsune : les PR de l'auteur, et celles où il est relecteur.
+        const hosted = parseHosted('https://github.com/MrBiggleux/gitsune.git')!;
+        const prs = pullRequestsFor(hosted);
+        out.push({
+          accountId: account.id,
+          provider: account.provider,
+          authored: asOrg(
+            'MrBiggleux/gitsune',
+            prs.filter((p) => p.author === account.username),
+          ),
+          reviewRequested: asOrg(
+            'MrBiggleux/gitsune',
+            prs.filter((p) => p.author !== account.username).slice(0, 2),
+          ),
+          error: null,
+        });
+      } else if (account.id === 'acc-travail') {
+        // Organisation commune : les dépôts de l'équipe paie.
+        const names = (demoOrgRepos(DEMO_ORG)?.repos ?? [])
+          .filter((r) => r.name.startsWith('equipe-paie') && r.openPrs > 0)
+          .map((r) => r.name);
+        const items = demoOrgPullRequests(DEMO_ORG, names).items.map((p) => ({
+          ...p,
+          repo: `${DEMO_ORG}/${p.repo}`,
+        }));
+        out.push({
+          accountId: account.id,
+          provider: account.provider,
+          authored: items.filter((p) => p.author === DEMO_VIEWER),
+          reviewRequested: items.filter(
+            (p) => p.author !== DEMO_VIEWER && p.reviewers.some((r) => r.name === DEMO_VIEWER),
+          ),
+          error: null,
+        });
+      }
+    }
+    return copy(out);
+  },
+  async worktrees(path) {
+    await read();
+    const here = normalize(path);
+    repoAt(here);
+    const main = repos.get(worktreeMain.get(here) ?? here)!;
+    const entry = (repo: DemoRepo) => ({
+      branch: repo.head.branch,
+      head: repo.head.branch ? (repo.branches.get(repo.head.branch) ?? null) : repo.head.commit,
+    });
+    return copy([
+      {
+        name: '',
+        path: main.path,
+        ...entry(main),
+        main: true,
+        current: main.path === here,
+        locked: false,
+        lockReason: null,
+        missing: false,
+      },
+      ...(demoWorktrees.get(main.path) ?? [])
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((w) => ({
+          name: w.name,
+          path: w.path,
+          ...(w.missing ? { branch: null, head: null } : entry(repos.get(w.path)!)),
+          main: false,
+          current: w.path === here,
+          locked: w.locked,
+          lockReason: w.reason,
+          missing: w.missing,
+        })),
+    ]);
+  },
+  async addWorktree(path, worktree) {
+    await write();
+    const here = normalize(path);
+    repoAt(here);
+    const main = repos.get(worktreeMain.get(here) ?? here)!;
+    const target = normalize(worktree.path.trim());
+    const branch = worktree.branch.trim();
+    if (!branch) fail('nameRequired');
+    if (repos.has(target)) fail('alreadyExists', target);
+    if (worktree.base) {
+      if (main.branches.has(branch)) fail('branchExists', branch);
+      main.branches.set(branch, resolveRef(main, worktree.base).id);
+      if (main.remoteBranches.has(worktree.base)) main.upstreams.set(branch, worktree.base);
+    } else {
+      if (!main.branches.has(branch)) fail('branchNotFound', branch);
+      const holder = [main, ...(demoWorktrees.get(main.path) ?? []).map((w) => repos.get(w.path))]
+        .filter((r) => r !== undefined)
+        .find((r) => r.head.branch === branch);
+      if (holder) fail('branchCheckedOut', `${branch} → ${holder.path}`);
+    }
+    const name = addDemoWorktree(main, target, branch);
+    changed(main);
+    return (await demoBackend.worktrees(target)).find((w) => w.name === name)!;
+  },
+  async removeWorktree(path, name, force) {
+    await write();
+    const here = normalize(path);
+    const main = repos.get(worktreeMain.get(here) ?? here) ?? fail('notARepo', path);
+    const list = demoWorktrees.get(main.path) ?? [];
+    const wt = list.find((w) => w.name === name) ?? fail('notFound', name);
+    if (wt.locked) fail('worktreeLocked', name);
+    if (!force && !wt.missing && repos.get(wt.path)!.work.length) fail('worktreeHasChanges', name);
+    demoWorktrees.set(
+      main.path,
+      list.filter((w) => w !== wt),
+    );
+    repos.delete(wt.path);
+    worktreeMain.delete(wt.path);
+    changed(main);
+  },
+  async lockWorktree(path, name, locked, reason) {
+    await write();
+    const here = normalize(path);
+    const main = repos.get(worktreeMain.get(here) ?? here) ?? fail('notARepo', path);
+    const wt =
+      (demoWorktrees.get(main.path) ?? []).find((w) => w.name === name) ?? fail('notFound', name);
+    wt.locked = locked;
+    wt.reason = locked ? reason || null : null;
+  },
+  async pruneWorktrees(path) {
+    await write();
+    const here = normalize(path);
+    const main = repos.get(worktreeMain.get(here) ?? here) ?? fail('notARepo', path);
+    const list = demoWorktrees.get(main.path) ?? [];
+    const kept = list.filter((w) => !w.missing || w.locked);
+    demoWorktrees.set(main.path, kept);
+    return list.length - kept.length;
+  },
+  async blame(path, file, rev) {
+    await sleep(120 + Math.floor(runtimeRng() * 200));
+    const repo = repoAt(path);
+    const tip = rev ? resolveRef(repo, rev).id : headCommit(repo);
+    // Contenu reconstitué : les blocs de chaque commit du fichier, du plus ancien au plus
+    // récent, appliqués à leur place (puis ceux de la copie de travail, sans commit).
+    const lines: { text: string; commit: string | null }[] = [];
+    const apply = (hunks: Hunk[], commit: string | null) => {
+      let shift = 0;
+      for (const hunk of hunks) {
+        let at = Math.min(Math.max(0, hunk.newStart - 1 + shift), lines.length);
+        for (const line of hunk.lines) {
+          if (line.kind === 'del') {
+            if (at < lines.length) lines.splice(at, 1);
+            shift--;
+          } else if (line.kind === 'add') {
+            lines.splice(at++, 0, { text: line.text, commit });
+            shift++;
+          } else if (line.kind === 'context') at = Math.min(at + 1, lines.length);
+        }
+      }
+    };
+    const history = tip
+      ? [...ancestors(repo, [tip])]
+          .map((id) => repo.commits.get(id)!)
+          .filter((c) => !c.stash && c.files.some((f) => f.path === file && !f.binary))
+          .sort((a, b) => a.seq - b.seq)
+      : [];
+    for (const c of history) {
+      const f = c.files.find((x) => x.path === file)!;
+      if (f.status === 'deleted') lines.length = 0;
+      else
+        apply(c.hunks?.[file] ?? makeHunks(c.id, file, f.status, f.additions, f.deletions), c.id);
+    }
+    const work = rev ? undefined : repo.work.find((w) => w.path === file);
+    if (work?.binary)
+      return { path: file, rev, lines: [], hunks: [], commits: [], binary: true, tooLarge: false };
+    if (work)
+      apply(
+        work.hunks.map((h) => h.hunk),
+        null,
+      );
+    if (!history.length && !work) fail('pathNotFound', file);
+    const hunks: BlameHunk[] = [];
+    lines.forEach((line, i) => {
+      const last = hunks[hunks.length - 1];
+      if (last && last.commit === line.commit) last.lines++;
+      else
+        hunks.push({
+          commit: line.commit,
+          start: i + 1,
+          lines: 1,
+          origPath: file,
+          origStart: i + 1,
+        });
+    });
+    const ids = new Set(hunks.map((h) => h.commit).filter((c) => c !== null));
+    return copy({
+      path: file,
+      rev: rev ? tip : null,
+      lines: lines.map((l) => l.text),
+      hunks,
+      commits: [...ids].map((id) => summaryOf(repo.commits.get(id)!)),
+      binary: false,
+      tooLarge: false,
+    });
+  },
+  async fileHistory(path, file, from, limit, follow) {
+    await read();
+    const repo = repoAt(path);
+    const head = headCommit(repo);
+    const ordered = head
+      ? [...ancestors(repo, [head])]
+          .map((id) => repo.commits.get(id)!)
+          .filter((c) => !c.stash)
+          .sort((a, b) => b.seq - a.seq)
+      : [];
+    const entries: FileCommit[] = [];
+    let current = file;
+    let next: number | null = null;
+    for (let rank = from; rank < ordered.length; rank++) {
+      if (entries.length >= limit) {
+        next = rank;
+        break;
+      }
+      const c = ordered[rank];
+      const f = c.files.find((x) => x.path === current);
+      if (!f) continue;
+      entries.push({ commit: summaryOf(c), path: current, oldPath: f.oldPath, status: f.status });
+      if (follow && f.status === 'renamed' && f.oldPath) current = f.oldPath;
+    }
+    return copy({ entries, next, nextPath: current });
+  },
+  async lineHistory(path, file, line, rev) {
+    // Démo : la ligne d'après le blame, puis les commits plus anciens du fichier, l'un
+    // après l'autre, chacun avec une version un peu différente du texte.
+    const blamed = await demoBackend.blame(path, file, rev);
+    const text = blamed.lines[line - 1] ?? '';
+    const hunk = blamed.hunks.find((h) => line >= h.start && line < h.start + h.lines);
+    if (!hunk?.commit) return [];
+    const history = await demoBackend.fileHistory(path, file, 0, 200, true);
+    const at = history.entries.findIndex((e) => e.commit.id === hunk.commit);
+    const chain = history.entries.slice(Math.max(0, at), Math.max(0, at) + 4);
+    return copy(
+      chain.map((e, i) => ({
+        commit: e.commit,
+        path: e.path,
+        line: Math.max(1, line - i),
+        text:
+          i === 0 ? text : text.replace(/\d+/, (n) => String(Math.max(0, Number(n) - i))) || text,
+        created: i === chain.length - 1,
+      })),
+    );
+  },
+  async commitPullRequest(path, sha) {
+    await sleep(250);
+    const repo = repoAt(path);
+    const c = repo.commits.get(resolveRef(repo, sha).id);
+    const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
+    const hosted = remote ? parseHosted(remote.url) : null;
+    if (!c || !hosted || !['github', 'gitlab'].includes(hosted.provider)) return null;
+    // Démo : un commit sur deux vient d'une PR fusionnée (numéro tiré de son identifiant).
+    const seed = hashString(c.id);
+    if (seed % 2) return null;
+    const number = 20 + (seed % 40);
+    const url =
+      hosted.provider === 'gitlab'
+        ? `${hosted.webUrl}/-/merge_requests/${number}`
+        : `${hosted.webUrl}/pull/${number}`;
+    return { number, title: c.summary, url, state: 'merged' };
+  },
   async discardHunk(path, file, hunk, options = DEFAULT_DIFF_OPTIONS) {
     await write();
     const repo = repoAt(path);
@@ -1946,6 +2578,7 @@ export const demoBackend: Backend = {
     const repo = repoAt(path);
     requireClean(repo);
     const target = resolveRef(repo, ref);
+    requireUntouched(repo, target.id);
     if (target.kind === 'local') {
       repo.head = { branch: target.name, commit: null };
     } else if (target.kind === 'remote') {
@@ -1965,7 +2598,9 @@ export const demoBackend: Backend = {
     await write();
     const repo = repoAt(path);
     requireClean(repo);
-    repo.head = { branch: null, commit: resolveRef(repo, id).id };
+    const target = resolveRef(repo, id).id;
+    requireUntouched(repo, target);
+    repo.head = { branch: null, commit: target };
     changed(repo);
   },
   async createBranch(path, name, from, checkout) {
@@ -1977,6 +2612,7 @@ export const demoBackend: Backend = {
     repo.branches.set(name, target.id);
     if (checkout) {
       requireClean(repo);
+      requireUntouched(repo, target.id);
       repo.head = { branch: name, commit: null };
     }
     changed(repo);
@@ -2030,12 +2666,11 @@ export const demoBackend: Backend = {
     const repo = repoAt(path);
     const target = resolveRef(repo, into).id;
     return copy(
-      branches
-        .filter((b) => repo.branches.has(b))
-        .map((branch) => ({
-          branch,
-          state: demoMergeState(repo, repo.branches.get(branch)!, target),
-        })),
+      branches.flatMap((branch) => {
+        // Branche locale, ou distante (« origin/feature/… »).
+        const tip = repo.branches.get(branch) ?? repo.remoteBranches.get(branch);
+        return tip ? [{ branch, state: demoMergeState(repo, tip, target) }] : [];
+      }),
     );
   },
   async merge(path, ref, options) {
@@ -2220,10 +2855,10 @@ export const demoBackend: Backend = {
       },
     ];
   },
-  async runMergeTool(path, file, tool) {
+  async runMergeTool(path, file) {
     // Démo : l'« outil » garde les deux côtés, comme si l'utilisateur avait fusionné.
     await sleep(1500);
-    if (!tool.path.trim()) fail('commandFailed', 'outil de fusion');
+    if (!demoPrograms.mergeTool) fail('mergeToolNotSet');
     const repo = repoAt(path);
     const op = repo.op ?? fail('noOperation');
     const conflict = op.files.find((f) => f.path === file) ?? fail('notConflicted', file);
@@ -2284,6 +2919,20 @@ export const demoBackend: Backend = {
     changed(repo);
     return 'merged';
   },
+  async brokenRefs(path) {
+    await read();
+    return copy(demoBroken.get(path) ?? []);
+  },
+  async removeBrokenRefs(path, names) {
+    await write();
+    const broken = demoBroken.get(path) ?? [];
+    const removed = broken.filter((b) => names.includes(b.name) && !b.current).map((b) => b.name);
+    demoBroken.set(
+      path,
+      broken.filter((b) => !removed.includes(b.name)),
+    );
+    return removed;
+  },
   async stashDrop(path, index) {
     await write();
     const repo = repoAt(path);
@@ -2299,6 +2948,19 @@ export const demoBackend: Backend = {
     if (repo.remotes.some((r) => r.name === name)) fail('alreadyExists', name);
     repo.remotes.push({ name, url });
     changed(repo);
+  },
+  async verifyRemote(path, url, accountId) {
+    await sleep(networkDelay());
+    repoAt(path);
+    const hosted = parseHosted(url.trim()) ?? fail('notFound', url);
+    const ssh = !/^https?:/i.test(url.trim());
+    // Démo : en HTTPS, un compte avec jeton pour l'hôte est nécessaire ; SSH passe par l'agent.
+    const account = accountFor(hosted.host, accountId);
+    if (!ssh && !account?.hasToken) fail('authFailed', hosted.host);
+    // Branches du dépôt de démo qui a ce remote, sinon quelques-unes.
+    const known = [...repos.values()].find((r) => r.remotes.some((x) => x.url === url.trim()));
+    const branches = known ? [...known.branches.keys()].length : 3 + Math.floor(runtimeRng() * 8);
+    return { branches, tags: known ? known.tags.size : 2, defaultBranch: 'main' };
   },
   async updateRemote(path, name, newName, url, pushUrl) {
     await write();
@@ -2621,11 +3283,27 @@ export const demoBackend: Backend = {
   },
   async copilotStatus() {
     await sleep(150);
-    return { installed: true, version: '1.0.103' };
+    return {
+      installed: true,
+      version: '1.0.103',
+      auth: demoCopilotLogged
+        ? { source: 'login' as const, login: 'MrBiggleux', detail: 'https://github.com' }
+        : null,
+    };
   },
-  async copilotLogin() {
-    await sleep(1200);
+  async copilotLogin(onCode) {
+    demoLoginCancelled = false;
+    await sleep(600);
+    onCode({ code: 'D3M0-2026', url: 'https://github.com/login/device' });
+    // Saisie du code « sur GitHub » : quelques secondes, ou jusqu'à l'annulation.
+    for (let i = 0; i < 40; i++) {
+      await sleep(100);
+      if (demoLoginCancelled) fail('commandFailed', 'copilot login');
+    }
     demoCopilotLogged = true;
+  },
+  async copilotLoginCancel() {
+    demoLoginCancelled = true;
   },
   async aiCommitMessage(request, opId) {
     const repo = repoAt(request.path);
@@ -2672,6 +3350,11 @@ export const demoBackend: Backend = {
       .join('\n');
     return { ...(await demoStream(opId, text, 25)), truncated: [] };
   },
+  async aiReviewPr(request, opId) {
+    requireAi(request);
+    if (!request.files.length) fail('nothingToCommit');
+    return { ...(await demoStream(opId, demoAiPrReview(request.files), 12)), truncated: [] };
+  },
   async aiResolveConflicts(request, opId) {
     requireAi(request);
     // Démo : les deux côtés gardés (le nôtre d'abord), sans doublon de lignes.
@@ -2686,6 +3369,52 @@ export const demoBackend: Backend = {
   async aiAssistantFile(request, opId) {
     requireAi(request);
     return demoStream(opId, demoAssistantFile(request.kind, request.path, request.instruction), 12);
+  },
+  async repoSnapshots(paths) {
+    await read();
+    return paths.map((path): RepoSnapshot => {
+      const repo = repos.get(normalize(path));
+      if (!repo)
+        return { path, exists: false, remotes: [], branch: null, settings: null, inherit: true };
+      const remotes = repo.remotes
+        .map(({ name, url }) => ({ name, url }))
+        .sort((a, b) => Number(a.name !== 'origin') - Number(b.name !== 'origin'));
+      return {
+        path,
+        exists: true,
+        remotes,
+        branch: repo.head.branch,
+        settings: copy(settingsOf(path)),
+        inherit: !notInheriting.has(normalize(path)),
+      };
+    });
+  },
+  async homeDir() {
+    return '/home/demo';
+  },
+  async saveSettingsFile(content, fileName) {
+    // Démo : téléchargement du navigateur à la place du dialogue d'enregistrement.
+    const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: fileName });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return fileName;
+  },
+  openSettingsFile() {
+    // Démo : sélecteur de fichier du navigateur.
+    return new Promise((resolve, reject) => {
+      const input = Object.assign(document.createElement('input'), {
+        type: 'file',
+        accept: '.json,application/json',
+      });
+      input.addEventListener('cancel', () => resolve(null));
+      input.addEventListener('change', () => {
+        const file = input.files?.[0];
+        if (!file) return resolve(null);
+        file.text().then((content) => resolve({ path: file.name, content }), reject);
+      });
+      input.click();
+    });
   },
   async registryLoad() {
     await sleep(40);
@@ -2945,6 +3674,10 @@ export const demoBackend: Backend = {
   },
   async saveAccount(input) {
     await write();
+    if (input.auth === 'entra' && input.host.trim() !== 'dev.azure.com')
+      fail('authModeUnsupported', 'Microsoft Entra ID');
+    if (input.auth === 'windows' && input.host.trim() === 'dev.azure.com')
+      fail('authModeUnsupported', 'Windows');
     const existing = input.id ? accounts.find((a) => a.id === input.id) : undefined;
     if (input.id && !existing) fail('accountNotFound', input.id);
     if (!input.label.trim()) fail('accountLabelRequired');
@@ -2956,9 +3689,11 @@ export const demoBackend: Backend = {
       username: input.username.trim(),
       email: input.email,
       organization: input.organization,
+      auth: input.auth ?? 'token',
+      repoFilter: input.repoFilter?.trim() || null,
       sshKeyPath: input.sshKeyPath,
       avatarUrl: existing?.avatarUrl ?? null,
-      hasToken: input.token === undefined ? (existing?.hasToken ?? false) : input.token !== '',
+      hasToken: demoHasToken(input, existing),
       hasSshPassphrase:
         input.sshPassphrase === undefined
           ? (existing?.hasSshPassphrase ?? false)
@@ -2969,6 +3704,13 @@ export const demoBackend: Backend = {
       ? accounts.map((a) => (a.id === account.id ? account : a))
       : [...accounts, account];
     return copy(account);
+  },
+  async setAccountRepoFilter(id, filter) {
+    await write();
+    const account = accounts.find((a) => a.id === id) ?? fail('accountNotFound', id);
+    const next = { ...account, repoFilter: filter.trim() || null };
+    accounts = accounts.map((a) => (a.id === id ? next : a));
+    return copy(next);
   },
   async deleteAccount(id) {
     await write();
@@ -2998,7 +3740,12 @@ export const demoBackend: Backend = {
       error,
       missingScopes: [],
     });
-    if (!token && !existing?.hasToken) {
+    if (input.auth === 'windows') {
+      // Démo : comme hors de Windows, le compte de la session n'est pas disponible.
+      return failed({ code: 'windowsAuthUnsupported' });
+    }
+    const signedIn = !!input.entraFlow && demoEntraFlows.get(input.entraFlow) === 'done';
+    if (!token && !existing?.hasToken && !signedIn) {
       return failed({ code: 'missingToken', subject: input.label || input.username });
     }
     // Démo : un jeton saisi trop court est refusé, comme le ferait l'hébergeur.
@@ -3018,11 +3765,119 @@ export const demoBackend: Backend = {
       missingScopes: existing?.id === DEMO_NO_KEY_SCOPE ? ['write:public_key'] : [],
     };
   },
-  async remoteRepos(accountId) {
+  async remoteRepos(accountId, all) {
     await sleep(400 + Math.floor(runtimeRng() * 500));
     const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
     if (!account.hasToken) fail('missingToken', account.label);
-    return copy(remoteReposFor(account));
+    // Filtre du compte appliqué par le moteur (comme src-tauri/src/repo_filter.rs).
+    const pattern = parseRepoPattern(all ? '' : (account.repoFilter ?? ''));
+    return copy(remoteReposFor(account).filter((r) => matchesRepo(pattern, r.name)));
+  },
+  async findClone(paths, target) {
+    await sleep(150);
+    const same = (h: HostedRepo | null) =>
+      !!h &&
+      h.provider === target.provider &&
+      h.host.toLowerCase() === target.host.toLowerCase() &&
+      h.owner.toLowerCase() === target.owner.toLowerCase() &&
+      h.name.toLowerCase() === target.name.toLowerCase();
+    return (
+      paths.find((p) => {
+        const repo = repos.get(normalize(p));
+        return !!repo?.remotes.some((r) => same(parseHosted(r.url)));
+      }) ?? null
+    );
+  },
+  async orgOwners(accountId) {
+    await sleep(300);
+    const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
+    if (!account.hasToken) fail('missingToken', account.label);
+    if (account.provider === 'github') return demoOrgOwners(account.username);
+    if (account.provider === 'gitlab' || account.provider === 'azure')
+      return demoGroupOwners(account.provider);
+    return fail('unsupportedProvider', account.provider);
+  },
+  async orgRepos(accountId, owner) {
+    // 13 pages de 100 dépôts : un peu plus long qu'une requête.
+    await sleep(700 + Math.floor(runtimeRng() * 500));
+    const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
+    const host = demoOrgHost(account);
+    return (
+      demoOrgRepos(owner, host?.viewer) ?? {
+        owner,
+        viewer: account.username,
+        repos: [],
+        truncated: false,
+      }
+    );
+  },
+  async orgPullRequests(accountId, owner, repos) {
+    await sleep(400 + Math.min(1200, repos.length * 15));
+    const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
+    return demoOrgPullRequests(owner, repos, demoOrgHost(account));
+  },
+  async checkUpdate(prerelease) {
+    await sleep(700);
+    // Démo : une version plus récente est toujours publiée (préversion en plus si demandé).
+    const version = prerelease ? '0.6.0-beta.1' : '0.5.0';
+    return {
+      current: __APP_VERSION__,
+      version,
+      date: '2026-11-03',
+      notes: DEMO_UPDATE_NOTES,
+      prerelease,
+      file: { name: `Gitsune_${version}_x64-setup.exe`, size: 43_120_512 },
+      signed: true,
+      installs: true,
+      pageUrl: 'https://bestiaire-apps.runasp.net/#/',
+    };
+  },
+  async downloadUpdate(_version, opId) {
+    const total = 43_120_512;
+    for (let i = 1; i <= 20; i++) {
+      await sleep(120);
+      const current = Math.round((total * i) / 20);
+      progressListeners.forEach((l) =>
+        l({ opId, phase: 'downloading', current, total, bytes: current }),
+      );
+    }
+  },
+  async installUpdate() {
+    // Démo : rien n'est installé ; une vraie installation fermerait Gitsune.
+    await sleep(400);
+    return 'opened';
+  },
+  async entraStart(organization) {
+    await sleep(500);
+    if (!organization.trim()) fail('azureOrganizationRequired');
+    const flowId = `flow-${hexId(runtimeRng, 8)}`;
+    demoEntraFlows.set(flowId, 'pending');
+    return {
+      flowId,
+      userCode: 'GTS4K7QXM',
+      verificationUri: 'https://microsoft.com/devicelogin',
+      expiresIn: 900,
+    };
+  },
+  async entraWait(flowId, organization) {
+    // Démo : la saisie du code dans le navigateur prend quelques secondes.
+    for (let i = 0; i < 16; i++) {
+      await sleep(250);
+      if (!demoEntraFlows.has(flowId)) fail('signInExpired', 'Microsoft');
+    }
+    demoEntraFlows.set(flowId, 'done');
+    return {
+      ok: true,
+      username: `s.fournier@${organization.trim() || 'contoso'}.example`,
+      name: 'Sylvain Fournier',
+      avatarUrl: null,
+      email: `s.fournier@${organization.trim() || 'contoso'}.example`,
+      error: null,
+      missingScopes: [],
+    };
+  },
+  async entraCancel(flowId) {
+    demoEntraFlows.delete(flowId);
   },
   async pullRequests(path, accountId, filter = 'open') {
     await sleep(300 + Math.floor(runtimeRng() * 400));
@@ -3047,13 +3902,53 @@ export const demoBackend: Backend = {
     const account = accountFor(hosted.host, accountId);
     // Sans compte pour cet hôte : l'interface propose d'en ajouter un.
     if (!account) return none(null);
-    const open =
-      repo.path.endsWith('/gitsune') || repo.path.endsWith('/notylus-web')
-        ? pullRequestsFor(hosted)
-        : [];
+    const open = ['/gitsune', '/notylus-web', '/kitsune-themes'].some((name) =>
+      repo.path.endsWith(name),
+    )
+      ? pullRequestsFor(hosted)
+      : [];
     const closed = closedFrom(open);
-    const items = filter === 'open' ? open : filter === 'closed' ? closed : [...open, ...closed];
+    // Revues envoyées pendant la session : décision et relecteurs à jour.
+    const items = (
+      filter === 'open' ? open : filter === 'closed' ? closed : [...open, ...closed]
+    ).map((pr) => ({ ...pr, ...demoReviewOf(repo.path, pr.number) }));
     return copy({ supported: true, hosted, accountId: account.id, items, error: null });
+  },
+  async prDetail(path, number, accountId) {
+    await sleep(350 + Math.floor(runtimeRng() * 300));
+    return copy(demoPr(path, number, accountId).detail);
+  },
+  async prSubmitReview(path, number, review, accountId) {
+    await write();
+    const { detail, viewer } = demoPr(path, number, accountId);
+    const refused = submitDemoReview(detail, review, viewer);
+    if (refused) fail(refused);
+  },
+  async prReply(path, _number, threadId, body, accountId) {
+    await write();
+    if (!body.trim()) fail('emptyComment');
+    const found = demoThread(threadId) ?? fail('providerNotFound', 'github.com');
+    const { viewer } = demoPr(path, found.detail.number, accountId);
+    return copy(replyDemo(threadId, body, viewer)!);
+  },
+  async prFilePatch(_path, base, head, file) {
+    await read();
+    const patch = demoFilePatch(base, head, file);
+    return patch === undefined ? fail('missingCommits') : patch;
+  },
+  async prSetFileViewed(_path, prId, file, viewed) {
+    await write();
+    if (!setDemoViewed(prId, file, viewed)) fail('providerNotFound', 'github.com');
+  },
+  async prResolveThread(_path, _number, threadId, resolved) {
+    await write();
+    return resolveDemo(threadId, resolved) ?? fail('providerNotFound', 'github.com');
+  },
+  async prComment(path, number, body, accountId) {
+    await write();
+    if (!body.trim()) fail('emptyComment');
+    const { detail, viewer } = demoPr(path, number, accountId);
+    return copy(commentDemo(detail, body, viewer));
   },
   async agentTasks(path, accountId) {
     await sleep(250 + Math.floor(runtimeRng() * 300));

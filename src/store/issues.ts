@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { t } from '../i18n';
 import { isEngineError, type EngineError } from '../i18n/errors';
-import { repoAccount } from '../lib/actions';
+import { accountOf, repoAccount } from '../lib/actions';
 import { backend } from '../lib/backend';
 import { DEFAULT_ISSUE_QUERY, isDefaultQuery } from '../lib/issues';
 import type {
@@ -171,7 +171,7 @@ export const useIssues = create<IssuesState>()((set, get) => {
 
     async loadOpen(path) {
       try {
-        const list = await backend.issues(path, repoAccount(path), DEFAULT_ISSUE_QUERY);
+        const list = await backend.issues(path, await accountOf(path), DEFAULT_ISSUE_QUERY);
         patch(path, (d) => ({ open: list, list: isDefaultQuery(d.query) ? list : d.list }));
       } catch (error) {
         patch(path, { open: failedList(error) });
@@ -184,7 +184,7 @@ export const useIssues = create<IssuesState>()((set, get) => {
       const query = data(path).query;
       patch(path, { loading: true });
       try {
-        const list = await backend.issues(path, repoAccount(path), query);
+        const list = await backend.issues(path, await accountOf(path), query);
         if (generations.get(path) !== generation) return;
         patch(path, {
           list,
@@ -209,7 +209,7 @@ export const useIssues = create<IssuesState>()((set, get) => {
 
     async loadDetail(path, number) {
       try {
-        const detail = await backend.issueDetail(path, number, repoAccount(path));
+        const detail = await backend.issueDetail(path, number, await accountOf(path));
         patch(path, (d) => ({ details: { ...d.details, [number]: detail }, detailError: null }));
       } catch (error) {
         patch(path, (d) => (d.selected === number ? { detailError: asError(error) } : {}));
@@ -220,7 +220,7 @@ export const useIssues = create<IssuesState>()((set, get) => {
       const current = data(path).meta;
       if (current) return current;
       try {
-        const meta = await backend.issueMeta(path, repoAccount(path));
+        const meta = await backend.issueMeta(path, await accountOf(path));
         patch(path, { meta });
         return meta;
       } catch (error) {
@@ -304,7 +304,7 @@ export const useIssues = create<IssuesState>()((set, get) => {
     async loadProjects(path) {
       patch(path, { projectsLoading: true });
       try {
-        const projects = await backend.projects(path, repoAccount(path));
+        const projects = await backend.projects(path, await accountOf(path));
         patch(path, { projects, projectsLoading: false });
         const d = data(path);
         const first = projects.items.find((p) => !p.closed) ?? projects.items[0];
@@ -327,7 +327,7 @@ export const useIssues = create<IssuesState>()((set, get) => {
     async openProject(path, projectId) {
       patch(path, { projectId, boardLoading: true, boardError: null });
       try {
-        const board = await backend.projectBoard(path, projectId, repoAccount(path));
+        const board = await backend.projectBoard(path, projectId, await accountOf(path));
         patch(path, (d) => (d.projectId === projectId ? { board, boardLoading: false } : {}));
       } catch (error) {
         patch(path, (d) =>

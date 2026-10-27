@@ -11,7 +11,7 @@ import {
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useWidth } from '../../hooks/useWidth';
 import { useT } from '../../i18n';
-import { git, repoAccount } from '../../lib/actions';
+import { accountOf, git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { supportsIssues } from '../../lib/issues';
 import { formatShortcut } from '../../lib/shortcuts';
@@ -31,8 +31,18 @@ import { OperationBanner } from './OperationBanner';
 import { HooksBanner } from './HooksBanner';
 import { SourcesBanner } from './SourcesBanner';
 import { UpstreamGoneBanner } from './UpstreamGoneBanner';
+import { RepairBanner } from './RepairBanner';
 // Vues lourdes ou rares : chargées à la demande.
-import { AgentsView, ConflictView, IssuesView, PullRequests, RepoStatsView } from '../LazyViews';
+import {
+  AgentsView,
+  BlameView,
+  FileHistoryView,
+  ConflictView,
+  IssuesView,
+  PrReview,
+  PullRequests,
+  RepoStatsView,
+} from '../LazyViews';
 import { useIssues } from '../../store/issues';
 import { useIssueTitles } from '../../store/issueTitles';
 import { Sidebar } from './Sidebar';
@@ -142,7 +152,7 @@ export function RepoView({ path }: { path: string }) {
         if (
           r?.info?.remotes.some((remote) => remote.hosted && remote.hosted.provider !== 'generic')
         ) {
-          void useRepos.getState().loadPullRequests(path, repoAccount(path));
+          void accountOf(path).then((id) => useRepos.getState().loadPullRequests(path, id));
         }
         // Issues ouvertes : compteur de la barre d'outils, barre latérale.
         if (r?.info?.remotes.some((remote) => supportsIssues(remote.hosted?.provider))) {
@@ -260,12 +270,24 @@ export function RepoView({ path }: { path: string }) {
       <ConflictView path={path} initialFile={view.file} />
     ) : view.kind === 'prs' ? (
       <PullRequests path={path} />
+    ) : view.kind === 'pr-review' ? (
+      <PrReview key={view.number} path={path} number={view.number} />
     ) : view.kind === 'issues' ? (
       <IssuesView path={path} />
     ) : view.kind === 'stats' ? (
       <RepoStatsView path={path} />
     ) : view.kind === 'agents' ? (
       <AgentsView path={path} />
+    ) : view.kind === 'blame' ? (
+      <BlameView
+        key={`${view.file}@${view.rev ?? ''}`}
+        path={path}
+        file={view.file}
+        rev={view.rev}
+        line={view.line}
+      />
+    ) : view.kind === 'history' ? (
+      <FileHistoryView key={view.file} path={path} file={view.file} />
     ) : null;
   const center = lazyView ? (
     <Suspense fallback={null}>{lazyView}</Suspense>
@@ -328,6 +350,7 @@ export function RepoView({ path }: { path: string }) {
         }
       />
       <OperationBanner path={path} />
+      <RepairBanner path={path} />
       <UpstreamGoneBanner path={path} />
       <HooksBanner path={path} />
       <SourcesBanner path={path} />

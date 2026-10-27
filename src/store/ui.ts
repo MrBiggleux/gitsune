@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { CenterView } from './repos';
 import type { FlowKind } from '../lib/types';
 
 /** Sections des paramètres d'un dépôt. */
@@ -25,8 +26,14 @@ export type Dialog =
       branch?: string;
       /** Ouvert par un lien d'application (navigateur) ou le presse-papier. */
       origin?: 'link' | 'clipboard';
+      /** Compte à utiliser pour l'URL donnée (sinon : d'après son hôte). */
+      accountId?: string;
+      /** Vue ouverte dans le dépôt une fois cloné (relecture d'une pull request…). */
+      then?: CenterView;
     }
   | { kind: 'init' }
+  /** Nouvelle version de Gitsune : notes et installation. */
+  | { kind: 'update' }
   | { kind: 'accounts'; accountId?: string; tab?: 'accounts' | 'ssh' }
   /**
    * `section` : section ouverte d'emblée (« accounts » : compte `accountId`, onglet `tab` ;
@@ -48,6 +55,8 @@ export type Dialog =
   | { kind: 'stash'; path: string }
   | { kind: 'remote'; path: string; /** Remote à modifier (sinon : ajout). */ name?: string }
   | { kind: 'submodule'; path: string }
+  /** Nouveau worktree ; `branch` : branche proposée (locale, ou distante `origin/…`). */
+  | { kind: 'worktree'; path: string; branch?: string }
   /** Étiquette de dépôt : création (ajoutée à `assignTo`) ou modification (`id`). */
   | { kind: 'label'; id?: string; assignTo?: string }
   | {

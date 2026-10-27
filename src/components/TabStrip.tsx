@@ -39,6 +39,8 @@ import { useSettings } from '../store/settings';
 import { useUi } from '../store/ui';
 import { openMenu, type MenuItem } from './Menu';
 import { NotificationCenter } from './NotificationCenter';
+import { UpdateBadge } from './UpdateBadge';
+import { GoneMark } from './repo/GoneMark';
 import { labelSubmenu } from './RepoLabels';
 import { gitMenuItems, openRepoInfo, placeMenuItems, tabGroupMenuItems } from './repoMenu';
 import { closeGroupEditor, openGroupEditor, useGroupEditor } from '../store/groupEditor';
@@ -364,6 +366,7 @@ export function TabStrip() {
           <span>{t('app.tabs.search')}</span>
           <kbd className="kbd">{formatShortcut({ mod: true, key: 'K' }, t)}</kbd>
         </button>
+        <UpdateBadge />
         <NotificationCenter />
         <button
           type="button"
@@ -478,6 +481,10 @@ function RepoTabButton({
       )}
       {fetching && (
         <RefreshCw size={11} className="tab-fetching" aria-label={t('app.tabs.fetching')} />
+      )}
+      {/* Branche courante supprimée sur le serveur : même marque que dans la barre latérale. */}
+      {info?.head.upstreamGone && info.head.branch && (
+        <GoneMark path={tab.path} branch={info.head.branch} upstream={info.head.upstream} tab />
       )}
       <TabSync info={info} />
       <button

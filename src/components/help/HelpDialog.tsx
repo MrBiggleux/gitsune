@@ -25,6 +25,7 @@ import {
   Webhook,
   Workflow,
   type LucideIcon,
+  FileClock,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useT } from '../../i18n';
@@ -54,6 +55,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   changes: GitCommitVertical,
   branches: GitBranch,
   conflicts: GitMerge,
+  history: FileClock,
   remotes: ArrowDownUp,
   accounts: UserRound,
   pullRequests: GitPullRequest,

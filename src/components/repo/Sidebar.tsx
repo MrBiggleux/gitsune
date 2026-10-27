@@ -20,15 +20,16 @@ import {
   Trash2,
   GitCommitVertical,
   Lock,
+  FolderTree,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import type { SidebarSection } from '../../lib/sidebarSections';
-import { git } from '../../lib/actions';
+import { git, mainRemote } from '../../lib/actions';
 import { groupStacks } from '../../lib/prStacks';
 import { sortTags, type TagSort } from '../../lib/refSort';
 import type { RefInfo, StashInfo } from '../../lib/types';
-import { useIssues, useRepoIssues } from '../../store/issues';
+import { useIssues } from '../../store/issues';
 import { formatShortcut } from '../../lib/shortcuts';
 import { requestTogglePanel } from '../../store/layout';
 import { useRepos } from '../../store/repos';
@@ -39,9 +40,11 @@ import { useUi } from '../../store/ui';
 import { openMenu, openMenuBelow } from '../Menu';
 import { refMenu, remoteMenu } from './refMenu';
 import { SubmodulesSection } from './SubmodulesSection';
+import { WorktreesSection } from './WorktreesSection';
+import { useBranchWorktree } from '../../store/worktrees';
 import { sectionMenu } from './sidebarMenu';
-import { GoneMark } from './GoneMark';
-import { refreshMergeStates } from '../../store/mergeStates';
+import { GoneMark, RemoteMergedMark } from './GoneMark';
+import { refreshMergeStates, refreshRemoteMergeStates } from '../../store/mergeStates';
 import {
   useHiddenCount,
   useProtected,
@@ -56,20 +59,29 @@ interface TreeNode {
   children: TreeNode[];
 }
 
+const collator = new Intl.Collator();
+
 /** Arbre des branches d'après les « / » de leur nom (feature/x, feature/y → dossier feature). */
 function buildTree(refs: RefInfo[], strip = 0): TreeNode[] {
   const root: TreeNode = { name: '', key: '', children: [] };
+  // Dossiers par nœud et par nom : pas de recherche linéaire dans les enfants (des milliers
+  // de branches à plat).
+  const folders = new Map<TreeNode, Map<string, TreeNode>>();
   for (const ref of refs) {
     const parts = ref.shorthand.split('/').slice(strip);
     let node = root;
     parts.forEach((part, i) => {
-      const key = parts.slice(0, i + 1).join('/');
       const leaf = i === parts.length - 1;
-      let child = node.children.find(
-        (c) => c.name === part && !!c.ref === leaf && (leaf || !c.ref),
-      );
+      if (leaf) {
+        node.children.push({ name: part, key: parts.join('/'), children: [], ref });
+        return;
+      }
+      let byName = folders.get(node);
+      if (!byName) folders.set(node, (byName = new Map()));
+      let child = byName.get(part);
       if (!child) {
-        child = { name: part, key, children: [], ref: leaf ? ref : undefined };
+        child = { name: part, key: parts.slice(0, i + 1).join('/'), children: [] };
+        byName.set(part, child);
         node.children.push(child);
       }
       node = child;
@@ -77,7 +89,7 @@ function buildTree(refs: RefInfo[], strip = 0): TreeNode[] {
   }
   const sort = (nodes: TreeNode[]): TreeNode[] =>
     nodes
-      .sort((a, b) => Number(!!a.ref) - Number(!!b.ref) || a.name.localeCompare(b.name))
+      .sort((a, b) => Number(!!a.ref) - Number(!!b.ref) || collator.compare(a.name, b.name))
       .map((n) => ({ ...n, children: sort(n.children) }));
   return sort(root.children);
 }
@@ -146,25 +158,50 @@ export const Sidebar = memo(function Sidebar({
     () => (showPrs ? groupStacks(repo?.prs?.items ?? []) : []),
     [repo?.prs, showPrs],
   );
-  const openIssues = useRepoIssues(path).open;
+  const openIssues = useIssues((s) => s.repos[path]?.open);
   // Branches masquées (paramètres du dépôt › Graphe) : retirées, sauf si on les montre.
   const visible = useVisibleRefs(path, repo?.refs);
   const hiddenCount = useHiddenCount(path, repo?.refs);
   const showHidden = useRepoSettings((s) => !!s.showHidden[path]);
+  // Astuce React : filtre « en retard » (`useDeferredValue`) : la saisie reste fluide, la
+  // liste suit quand React a le temps (des milliers de branches et de tags).
+  const deferredFilter = useDeferredValue(filter);
   const refs = useMemo(() => {
-    const q = filter.trim().toLowerCase();
+    const q = deferredFilter.trim().toLowerCase();
     return visible.filter((r) => !q || r.shorthand.toLowerCase().includes(q));
-  }, [visible, filter]);
+  }, [visible, deferredFilter]);
   const tagSort = useSettings((s) => s.tagSort);
+  // Arbres et tri des tags : recalculés seulement quand les références changent (pas à
+  // chaque rendu de la barre latérale, sections repliées comprises).
+  const remoteNames = repo?.info?.remotes;
+  const trees = useMemo(() => {
+    const locals = refs.filter((r) => r.kind === 'local');
+    const remoteRefs = refs.filter((r) => r.kind === 'remote' && !r.shorthand.endsWith('/HEAD'));
+    const tags = refs.filter((r) => r.kind === 'tag');
+    const byRemote = new Map(
+      (remoteNames ?? []).map((r) => [
+        r.name,
+        buildTree(
+          remoteRefs.filter((ref) => ref.shorthand.startsWith(`${r.name}/`)),
+          1,
+        ),
+      ]),
+    );
+    return { locals, localTree: buildTree(locals), remoteRefs, byRemote, tags };
+  }, [refs, remoteNames]);
+  const sortedTags = useMemo(() => sortTags(trees.tags, tagSort), [trees.tags, tagSort]);
   // Branches dont la branche suivie a disparu : fusionnées (squash, rebase…) ou non ?
   useEffect(() => {
     void refreshMergeStates(path);
   }, [path, repo?.refs]);
+  // Option « Branches distantes fusionnées » : analyse des branches distantes (par lots).
+  const remoteMergeMarks = useSettings((s) => s.remoteMergeMarks);
+  useEffect(() => {
+    if (remoteMergeMarks) void refreshRemoteMergeStates(path);
+  }, [path, repo?.refs, remoteMergeMarks]);
   if (!repo?.info) return null;
 
-  const locals = refs.filter((r) => r.kind === 'local');
-  const remoteRefs = refs.filter((r) => r.kind === 'remote' && !r.shorthand.endsWith('/HEAD'));
-  const tags = refs.filter((r) => r.kind === 'tag');
+  const { locals, remoteRefs, tags } = trees;
   const remotes = repo.info.remotes.map((r) => r.name);
   const prs = repo.prs?.items ?? [];
   // PR empilées : la base, puis celles posées dessus, indentées sous elle.
@@ -238,7 +275,7 @@ export const Sidebar = memo(function Sidebar({
                 }),
             }}
           >
-            <Tree nodes={buildTree(locals)} path={path} onSelect={select} forced={forced} />
+            <Tree nodes={trees.localTree} path={path} onSelect={select} forced={forced} />
           </Section>
         )}
 
@@ -267,10 +304,7 @@ export const Sidebar = memo(function Sidebar({
                 onContextMenu={(e) => openMenu(e, remoteMenu(path, remote))}
               >
                 <Tree
-                  nodes={buildTree(
-                    remoteRefs.filter((r) => r.shorthand.startsWith(`${remote}/`)),
-                    1,
-                  )}
+                  nodes={trees.byRemote.get(remote) ?? []}
                   path={path}
                   onSelect={select}
                   depth={1}
@@ -280,6 +314,8 @@ export const Sidebar = memo(function Sidebar({
             ))}
           </Section>
         )}
+
+        {shows('worktrees') && <WorktreesSection path={path} />}
 
         {showPrs && prs.length > 0 && (
           <Section
@@ -372,7 +408,7 @@ export const Sidebar = memo(function Sidebar({
                 ]),
             }}
           >
-            {sortTags(tags, tagSort).map((ref) => (
+            {sortedTags.map((ref) => (
               <RefItem
                 key={ref.name}
                 refInfo={ref}
@@ -587,6 +623,15 @@ function RefItem({
   });
   // Branche protégée (paramètres du dépôt › Branches) : cadenas.
   const locked = useProtected(path, ref.kind === 'tag' ? null : ref.name);
+  // Branche extraite dans un autre worktree : on ne peut pas l'y extraire ici.
+  const elsewhere = useBranchWorktree(path, ref.kind === 'local' ? ref.shorthand : '');
+  // Branche distante fusionnée (option) ; PR de l'hébergeur pour celles du remote principal.
+  const remoteMarks = useSettings((s) => s.remoteMergeMarks) && ref.kind === 'remote';
+  const main = useRepos((s) => mainRemote(s.repos[path]?.info?.remotes ?? [])?.name);
+  const prBranch =
+    remoteMarks && main && ref.shorthand.startsWith(`${main}/`)
+      ? ref.shorthand.slice(main.length + 1)
+      : null;
   const icon =
     ref.kind === 'tag' ? (
       <Tag size={13} />
@@ -612,8 +657,14 @@ function RefItem({
           <Lock size={11} />
         </span>
       )}
+      {elsewhere && (
+        <span className="side-worktree" title={t('worktrees.elsewhere', { path: elsewhere })}>
+          <FolderTree size={11} />
+        </span>
+      )}
       {/* Branche suivie supprimée sur le serveur : avertissement bien visible. */}
-      {ref.upstreamGone && <GoneMark path={path} refInfo={ref} />}
+      {ref.upstreamGone && <GoneMark path={path} branch={ref.shorthand} upstream={ref.upstream} />}
+      {remoteMarks && <RemoteMergedMark path={path} branch={ref.shorthand} prBranch={prBranch} />}
       {ref.ahead > 0 && (
         <span className="side-track ahead" title={t('repo.sidebar.toPush', { count: ref.ahead })}>
           <ArrowUp size={11} />

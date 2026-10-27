@@ -11,6 +11,8 @@ import {
   Swords,
   Undo2,
 } from 'lucide-react';
+import { openInSystem } from '../../lib/open';
+import { historyMenuItems } from './historyMenu';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
@@ -188,6 +190,8 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
         onClick: () => git.discard(path, [file.path]),
       },
       '-',
+      ...(file.directory ? [] : historyMenuItems(path, file.path, null, file.status === 'deleted')),
+      !file.directory && '-',
       file.status !== 'deleted' &&
         ignoreMenuEntry(path, file.directory ? { dir: file.path, files: [file] } : { file }),
       file.status !== 'deleted' && '-',
@@ -203,13 +207,12 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
       file.status !== 'deleted' && {
         label: t('repo.wip.openFile'),
         icon: <FileText size={15} />,
-        onClick: () => void backend.openPath(`${path}/${file.path}`),
+        onClick: () => void openInSystem(`${path}/${file.path}`),
       },
       {
         label: t('repo.menus.openFolder'),
         icon: <FolderOpen size={15} />,
-        onClick: () =>
-          void backend.openPath(`${path}/${file.path.split('/').slice(0, -1).join('/')}`),
+        onClick: () => void openInSystem(`${path}/${file.path.split('/').slice(0, -1).join('/')}`),
       },
     ]);
 
@@ -246,7 +249,7 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
       {
         label: t('repo.menus.openFolder'),
         icon: <FolderOpen size={15} />,
-        onClick: () => void backend.openPath(`${path}/${dir.path}`),
+        onClick: () => void openInSystem(`${path}/${dir.path}`),
       },
       '-',
       { label: t('repo.menus.expandAll'), onClick: tree.expandAll },

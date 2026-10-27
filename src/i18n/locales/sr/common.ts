@@ -81,6 +81,7 @@ export const common: Messages['common'] = {
     resolving: 'Razrešavanje delti…',
     checkout: 'Izdvajanje fajlova…',
     pushing: 'Slanje objekata…',
+    downloading: 'Preuzimanje…',
     done: 'Gotovo',
     failed: '{title}: neuspeh',
   },

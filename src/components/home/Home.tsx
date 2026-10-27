@@ -1,8 +1,9 @@
 import { motion } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useAnimations } from '../../hooks/useTheme';
 import { backend } from '../../lib/backend';
 import type { ActivityStats, RepoSummary } from '../../lib/types';
+import { useOrgPulls } from '../../store/orgPulls';
 import { sortRecent, useRecent } from '../../store/recent';
 import { useSettings } from '../../store/settings';
 import { ActivityCard } from './ActivityCard';
@@ -13,6 +14,9 @@ import { RecentRepos } from './RecentRepos';
 import { ACTIVITY_DAYS, rise, stagger } from './shared';
 import { StatsCards } from './StatsCards';
 import { Workspaces } from './Workspaces';
+import { MyWork, OrgPullRequests } from '../LazyViews';
+import { useMyWork } from '../../store/myWork';
+import { Spinner } from '../ui';
 
 /**
  * Accueil : salutation et actions rapides, statistiques personnelles, carte d'activité et
@@ -45,8 +49,13 @@ export function Home() {
   }, []);
 
   useEffect(() => {
+    // Au plus un rechargement par minute : `focus` et `visibilitychange` arrivent souvent
+    // ensemble, et passer d'une fenêtre à l'autre ne doit pas relire tous les dépôts.
+    let last = Date.now();
     const onVisible = () => {
-      if (document.visibilityState === 'visible') setTick((t) => t + 1);
+      if (document.visibilityState !== 'visible' || Date.now() - last < 60_000) return;
+      last = Date.now();
+      setTick((t) => t + 1);
     };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
@@ -89,6 +98,46 @@ export function Home() {
   }, [pathsKey, emailsKey, identity, tick]);
 
   const empty = recents.length === 0;
+  // Pull requests de l'organisation : à la place de la vue d'ensemble.
+  const orgPrs = useOrgPulls((s) => s.open);
+  // « Mon travail » : de même, à la place de la vue d'ensemble.
+  const myWork = useMyWork((s) => s.open);
+
+  if (myWork) {
+    return (
+      <div className="home">
+        <div className="home-inner home-org-prs">
+          <Suspense
+            fallback={
+              <div className="details-loading">
+                <Spinner />
+              </div>
+            }
+          >
+            <MyWork />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
+  if (orgPrs) {
+    return (
+      <div className="home">
+        <div className="home-inner home-org-prs">
+          <Suspense
+            fallback={
+              <div className="details-loading">
+                <Spinner />
+              </div>
+            }
+          >
+            <OrgPullRequests />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="home">

@@ -4,6 +4,7 @@
  * Tout est déterministe : mêmes données à chaque chargement (seules les dates suivent
  * « maintenant »).
  */
+import { DEMO_ORG, demoOrgRepos } from './demoOrg';
 import type {
   Account,
   ChangeStatus,
@@ -895,7 +896,12 @@ export function buildGitsune(): DemoRepo {
   }
   // Fin de l'historique : on termine les branches en cours, puis l'état « vivant ».
   for (const a of active.splice(0)) {
-    if (a.commits) b.merge('develop', a.branch);
+    if (a.commits) {
+      b.merge('develop', a.branch);
+      // Fusionnées, mais jamais supprimées sur le serveur : à nettoyer (option « Branches
+      // distantes fusionnées »).
+      repo.remoteBranches.set(`origin/${a.branch}`, b.tip(a.branch));
+    }
     repo.branches.delete(a.branch);
   }
 
@@ -1058,6 +1064,8 @@ export function buildGitsune(): DemoRepo {
   stash('develop', 'WIP on develop: essai animation des onglets', [
     workFile('stash0', 'src/styles/app.css', 'modified', 18, 2, false),
     workFile('stash0', 'src/components/TabStrip.tsx', 'modified', 6, 6, false),
+    // Fichier non suivi, mis de côté avec `-u`.
+    workFile('stash0', 'src/styles/tabs-anim.css', 'added', 24, 0, false),
   ]);
 
   b.finish(300);
@@ -1518,6 +1526,22 @@ export function initialAccounts(): Account[] {
       username: 's.fournier@contoso.example',
       email: 's.fournier@contoso.example',
       organization: 'contoso',
+      auth: 'entra',
+      sshKeyPath: null,
+      avatarUrl: null,
+      hasToken: true,
+      hasSshPassphrase: false,
+      isDefault: false,
+    },
+    {
+      id: 'acc-tfs',
+      provider: 'azure',
+      label: 'Serveur interne',
+      host: 'devops.contoso.local',
+      username: 'CONTOSO\\sfournier',
+      email: 's.fournier@contoso.example',
+      organization: 'tfs/DefaultCollection',
+      auth: 'windows',
       sshKeyPath: null,
       avatarUrl: null,
       hasToken: true,
@@ -1605,8 +1629,17 @@ export function remoteReposFor(account: Account): RemoteRepo[] {
     updatedAt: ago(i),
   });
   if (account.id === 'acc-perso') return PERSO_REPOS.map((r, i) => github('MrBiggleux', r, i));
-  if (account.id === 'acc-travail')
-    return TRAVAIL_REPOS.map(([owner, ...r], i) => github(owner, r, i));
+  if (account.id === 'acc-travail') {
+    // Plus les 1 300 dépôts de l'organisation commune (filtre du compte, liste virtualisée).
+    const team = TRAVAIL_REPOS.map(([owner, ...r], i) => github(owner, r, i));
+    const known = new Set(team.map((r) => r.name));
+    const org = (demoOrgRepos(DEMO_ORG)?.repos ?? [])
+      .filter((r) => !known.has(r.name))
+      .map((r, i) =>
+        github(DEMO_ORG, [r.name, '', null, r.private], team.length + Math.floor(i / 20)),
+      );
+    return [...team, ...org];
+  }
   if (account.provider === 'azure') {
     const org = account.organization ?? 'contoso';
     return AZURE_REPOS.map(([project, name, description], i) => ({
@@ -1885,6 +1918,54 @@ export function pullRequestsFor(hosted: HostedRepo): PullRequest[] {
         deletions: null,
         createdAt: now - 26 * h,
         updatedAt: now - 7 * h,
+      },
+    ];
+  }
+  if (hosted.provider === 'gitlab') {
+    const base = `${hosted.webUrl}/-/merge_requests/`;
+    const pipeline = (state: CheckState) => [run('Pipeline (lint, aperçus)', state)];
+    return [
+      {
+        id: 'MR_9',
+        number: 9,
+        title: 'fix(nord): contraste des commentaires',
+        author: 'julien.dupont',
+        authorAvatar: null,
+        sourceBranch: 'fix/nord-commentaires',
+        targetBranch: 'main',
+        url: `${base}9`,
+        draft: false,
+        state: 'open',
+        review: 'review-required',
+        reviewers: [reviewer('MrBiggleux', 'review-required')],
+        checks: 'success',
+        checkRuns: pipeline('success'),
+        comments: 3,
+        additions: 14,
+        deletions: 6,
+        createdAt: now - 2 * 24 * h,
+        updatedAt: now - 4 * h,
+      },
+      {
+        id: 'MR_8',
+        number: 8,
+        title: 'feat(export): thèmes VS Code',
+        author: 'camille.rousseau',
+        authorAvatar: null,
+        sourceBranch: 'feature/export-vscode',
+        targetBranch: 'main',
+        url: `${base}8`,
+        draft: true,
+        state: 'open',
+        review: 'none',
+        reviewers: [],
+        checks: 'pending',
+        checkRuns: pipeline('pending'),
+        comments: 0,
+        additions: 128,
+        deletions: 2,
+        createdAt: now - 5 * 24 * h,
+        updatedAt: now - 30 * h,
       },
     ];
   }

@@ -12,10 +12,10 @@ import {
   UserRoundPlus,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocale, useT } from '../../i18n';
+import { useRepoAccount } from '../../hooks/useRepoAccount';
 import { describeError, type EngineError } from '../../i18n/errors';
-import { repoAccount } from '../../lib/actions';
 import { formatTime } from '../../lib/format';
 import { issueFeatures, supportsIssues, userName } from '../../lib/issues';
 import type { HostedRepo, Issue, PrFilter } from '../../lib/types';
@@ -48,19 +48,32 @@ export function IssuesView({ path }: { path: string }) {
   const t = useT();
   const data = useRepoIssues(path);
   const accounts = useAccounts((s) => s.accounts);
-  const setRepoAccount = useAccounts((s) => s.setRepoAccount);
+  const setRemoteAccount = useAccounts((s) => s.setRemoteAccount);
   const hosted = useHosted(path);
   const candidates = accountsFor(accounts, hosted);
-  const accountId = repoAccount(path);
+  // Remote principal et son compte (choisi pour ce remote, sinon automatique).
+  const { remote, accountId } = useRepoAccount(path);
   const store = useIssues.getState();
   const list = data.list;
   const features = issueFeatures(hosted?.provider);
   // Pas de tableaux chez cet hébergeur : l'onglet mémorisé retombe sur la liste.
   const tab = features.boards ? data.tab : 'issues';
 
+  // Compte demandé au dernier chargement : tout est relu si le compte du remote change
+  // (choix modifié, ou comptes lus après un premier chargement), une seule fois par compte.
+  const requested = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!list && !data.loading) void useIssues.getState().load(path);
-  }, [path, list, data.loading]);
+    if (data.loading) return;
+    const stale =
+      !!list?.accountId &&
+      !!accountId &&
+      list.accountId !== accountId &&
+      requested.current !== accountId;
+    if (list && !stale) return;
+    requested.current = accountId;
+    void useIssues.getState().load(path);
+    if (stale) void useIssues.getState().loadOpen(path);
+  }, [path, list, data.loading, accountId]);
 
   const reload = () => {
     if (tab === 'projects') {
@@ -119,7 +132,8 @@ export function IssuesView({ path }: { path: string }) {
             className="prs-account"
             value={accountId ?? candidates[0].id}
             onChange={(id) => {
-              setRepoAccount(path, hosted.host, id);
+              // Compte du remote principal : le même que pour ses fetch, pull et push.
+              if (remote) setRemoteAccount(path, remote.name, hosted.host, id);
               // Autre compte : autres droits, autre « moi » ; tout est rechargé.
               useIssues.getState().forget(path);
               useIssues.getState().patch(path, { tab });

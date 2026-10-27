@@ -48,7 +48,7 @@ export const en: HelpContent = {
           items: [
             '**Recent and pinned repositories**: branch, changed files, commits ahead or behind, last commit.',
             '**Workspaces**: add the folder where you keep your repositories; Gitsune finds them and shows them as a tree (also in the palette).',
-            'An unreadable repository says why: **Folder not found**, **Access denied** (another user’s directory on a shared server) or **Owned by another user** (Git refuses it; open it to trust it).',
+            'An unreadable repository says why: **Folder not found**, **Access denied** (another user’s directory on a shared server) or **Owned by another user** (Git refuses it; open it to trust it). On Windows, a folder created as administrator belongs to the Administrators group: outside an administrator session, Git accepts it only if it is in `safe.directory`; an entry Git recognizes but the embedded engine ignores (different case, `folder/*`) is copied in its exact form, without asking.',
             '**Statistics**: commits over 7 and 30 days, streak, activity map. Your addresses are set in Settings › Statistics.',
             'Back to home: {key:home}.',
           ],
@@ -93,7 +93,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Select** a commit: message, author, parents, “Signed” badge and changed files appear on the right. The description is rendered as **Markdown** (lists, `code`, links…); clicking an address emails the author (or opens their GitHub profile for a “noreply” address). Drag the separator below the message to share the space with the file list.',
-            '**Click a file** to see its diff, unified or side by side, with syntax highlighting, context lines and whitespace symbols. {key:diffChange}: next change; {key:diffFile}: next file; {key:diffBack}: back to the graph.',
+            '**Click a file** to see its diff, unified or side by side, with syntax highlighting, context lines and whitespace symbols. {key:diffChange}: next change; {key:diffFile}: next file; {key:diffBack}: back to the graph. {key:find}: **search the diff**, every line included (not only the displayed ones); {key:findNext} or Enter / Shift+Enter to move between results, “Aa” to match case, Esc to close.',
             '**Right-click** a commit: checkout, new branch or tag here, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copy the SHA or the message.',
           ],
         },
@@ -107,7 +107,7 @@ export const en: HelpContent = {
       title: 'Changes and commits',
       summary: 'Stage files or hunks, write the message, commit and push.',
       keywords:
-        'stage unstage hunk discard commit amend message summary convention conventional commits ai claude artificial intelligence spell checker template signing push',
+        'stage unstage hunk line lines pick selection partial discard commit amend message summary convention conventional commits ai claude artificial intelligence spell checker template signing push',
       blocks: [
         {
           type: 'p',
@@ -117,6 +117,7 @@ export const en: HelpContent = {
           type: 'steps',
           items: [
             '**Stage** a file (hover button or right-click), everything at once (“Stage all”), or only some **hunks** from the file diff (“Stage hunk”).',
+            '**Line by line**: in the diff of a changed file, click the margin (line numbers) of the added or removed lines to take; **Shift+click** picks a range, **dragging** takes several. The bar at the bottom then offers “Stage lines”, “Unstage lines” on the staged side, or “Discard lines”; right-click a line for that line only. Esc clears the selection.',
             '**Write the summary** of the commit, then an optional description (Markdown allowed). The commit area shows the target branch; a padlock marks a protected branch.',
             '**Commit** ({key:commit}), or “Commit and push” in one go. “Amend” replaces the last commit.',
           ],
@@ -124,12 +125,13 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Discarding** a change (file or hunk) asks for confirmation: it is lost.',
+            '**Discarding** a change (file, hunk or lines) asks for confirmation: it is lost.',
             '**Conventional Commits**: if the repository follows the convention (see [repository settings](#repoSettings)), the summary is checked and Tab completes the suggested type.',
             '**AI-written message**: the ✦ button of the summary writes the message from the staged diff and the style of recent commits (including the repository convention); click again to stop. The magnifier button, next to Amend, **reviews** the staged changes before committing. See [AI helpers](#assist).',
             '**Spell checker**: underlined words, right-click for suggestions or to add to the dictionary. Languages in Settings › Spelling (or per repository).',
             '**Signing** commits (OpenPGP, SSH, X.509): turn it on in the repository settings, Signing section.',
-            '**Stash**: put changes aside (Stash button of the toolbar) and get them back later (Pop, or double-click in the sidebar).',
+            '**Broken references**: a branch (often a remote one) or a tag pointing to a commit missing from the copy (interrupted fetch, partial clone, missing `alternates` folder, damaged repository) no longer prevents opening the repository; a banner reports it, and **Repair** removes it then fetches (remote branches come back). The palette also offers “Check the repository”. A broken current branch cannot be removed: switch branches, then fetch, or clone again.',
+            '**Stash**: put changes aside (Stash button of the toolbar) and get them back later (Pop, or double-click in the sidebar). A **click** on a stash (sidebar or graph) shows its changes, untracked files included, and each file’s diff; Apply, Pop and Drop are above the list.',
           ],
         },
         {
@@ -142,11 +144,11 @@ export const en: HelpContent = {
       title: 'Branches and tags',
       summary: 'Create, track, merge, rebase and clean up branches.',
       keywords:
-        'branch checkout create rename delete tracked upstream tracking merge rebase squash merged protected tag stash cleanup main',
+        'branch checkout create rename delete tracked upstream tracking merge rebase squash merged protected tag stash cleanup main worktree worktrees working copy agent',
       blocks: [
         {
           type: 'p',
-          text: 'The sidebar ({key:sidebar}) lists local branches, remotes, pull requests, issues, submodules, tags and stashes. **Double-click** a branch to check it out; **right-click** for every action. **Right-click a section title** to hide it (or show one again); the shown sections are also listed in [Settings › Appearance](#settings).',
+          text: 'The sidebar ({key:sidebar}) lists local branches, remotes, pull requests, issues, submodules, tags and stashes. **Double-click** a branch to check it out; **right-click** for every action, including **Open on GitHub** (or GitLab, Azure DevOps, Bitbucket): the branch’s page on its remote’s host (published branches only). **Right-click a section title** to hide it (or show one again); the shown sections are also listed in [Settings › Appearance](#settings).',
         },
         {
           type: 'list',
@@ -162,8 +164,19 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             'When the **tracked branch was deleted** on the server, a banner offers to switch to the main branch and update it, then to delete the old branch.',
-            'Gitsune detects merges **by squash** and **by rebase**: the branch is marked “merged”, and its menu offers “Delete (merged into main)”.',
+            'Gitsune detects merges **by squash** and **by rebase**: the branch is marked “merged”, and its menu offers “Delete (merged into main)”. **Merged remote branches** option (Settings › Appearance, off by default as it costs more): the same icon on remote branches already merged into their remote’s main branch, to delete from the server.',
             '**Protected branches** (repository settings, or [common rules](#repoSettings) for all repositories or a workspace) show a padlock: Gitsune asks for confirmation before deleting them or force pushing to them.',
+          ],
+        },
+        { type: 'h', text: 'Worktrees' },
+        {
+          type: 'list',
+          items: [
+            'A **worktree** is another working copy of the same repository, on its own branch: review a PR, fix an urgent bug or let an AI agent work, without leaving your branch or stashing your changes.',
+            'The **Worktrees** section of the sidebar lists them with their branch: main copy, worktrees created by an agent (Claude Code, Codex…: robot icon), missing folder (to clean up). **Double-click**: open it in a tab; **right-click**: folder, terminal, lock, delete.',
+            '**Create**: the section’s **+** button, “New worktree on this branch…” in a branch menu, or “Review in a worktree…” on a pull request. A remote branch gives a local branch tracking it; the folder is suggested next to the repository (`<repository>.worktrees/<branch>`).',
+            '**Delete** removes the folder, not the branch; if uncommitted changes remain, a second confirmation says so clearly. A **locked** worktree is neither deleted nor cleaned up.',
+            'A branch checked out in another worktree has a small icon: Git does not allow checking it out twice.',
           ],
         },
         {
@@ -198,6 +211,31 @@ export const en: HelpContent = {
         },
       ],
     },
+    history: {
+      title: 'Blame and history',
+      summary: 'Who wrote each line, the commits of a file and the versions of a line.',
+      keywords:
+        'blame annotate annotation author line history file log follow rename pull request pr origin previous version',
+      blocks: [
+        {
+          type: 'p',
+          text: 'From the **right-click** menu of a file (current changes or commit detail), or the buttons in its diff header: **Blame** and **File history**.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Blame**: for each block of lines, the author, the commit and its date; the colored bar is stronger for recent changes. Lines not committed yet are marked. A click opens the commit card: message, author, **originating pull request** (looked up on GitHub or GitLab for that commit only), “Show in graph”, “File diff”.',
+            '**Blame before this commit**: annotates the previous version (renames followed), to go back in time step by step.',
+            '**History of this line** (right-click a line): its successive versions, from the most recent one to the one that created it, even across insertions above it or a file rename.',
+            '**File history**: the commits of the current branch that change it, with the diff of each; “Follow renames” continues under the previous name. The list loads page by page as you scroll down.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'The `#123` references of a commit message are clickable: a pull request merged with “squash” is often mentioned there.',
+        },
+      ],
+    },
     remotes: {
       title: 'Fetch, pull and push',
       summary: 'Get and send commits, set the pull strategy and automatic fetch.',
@@ -209,6 +247,7 @@ export const en: HelpContent = {
           items: [
             '**Fetch** gets the news from every remote (pruning deleted branches); **Pull** brings them into the current branch; **Push** sends your commits.',
             '**Pull strategy**: merge, rebase or fast-forward only. Global in Settings › Git, or per repository (Pull button menu, or [repository settings](#repoSettings)).',
+            '**Local changes protected**: a pull, merge, checkout (branch or commit), rebase, cherry-pick, revert or stash apply that would overwrite a locally modified file is refused without touching anything, listing the files involved. **Stash and retry** sets them aside, runs the operation again, then reapplies them (pop); on conflicts, the stash is kept.',
             '**Force push**: first checks that the remote branch has not moved since your last fetch, so you do not overwrite someone else’s work.',
             '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date) and while the window is minimized. Settings › Git, or per repository. **Fetch all tabs**: right-click the tab bar or use the command palette ({key:palette}); “Fetch the group’s tabs” in a group’s menu. **Fetch with pull and push** (Settings › Git): a pull fetches every remote and a push is followed by a fetch; in the sidebar, each branch’s commits to pull (blue) and to push (green) stay up to date.',
             '**Remotes**: add them from the sidebar; their account is chosen in the repository settings, “Remotes and accounts” section. **Open on GitHub** (Azure DevOps, GitLab…): button on the right of the toolbar (right-click for the other remotes), a tab’s menu or the command palette.',
@@ -234,10 +273,11 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Several accounts** per host: a repository’s account is chosen in its settings; otherwise the first account of the host is used.',
+            '**Several accounts** per host: each remote’s account is chosen in the repository settings (Remotes), so two remotes on the same host can each use their own; otherwise the first account of the host is used. **Verify access**, when editing a remote, tests the URL and the account without fetching anything.',
             '**SSH keys** (Settings › SSH keys): SSH agent, key per account, ed25519 key creation (passphrase in the keychain) or adding an existing key (`.pub`, left where it is), copying the public key to the clipboard, sending it to GitHub (token scope “write:public_key”; if it fails, Gitsune offers to open GitHub’s page with the key copied). Organization with SSO (SAML): authorize the key and the token for the organization (“Configure SSO”). A key’s bin icon **deletes** it from disk (private key and `.pub`, after confirmation), with its passphrase and its link to accounts.',
+            '**Azure DevOps**: three ways to sign in. **Token (PAT)**; **Microsoft (SSO)** for dev.azure.com: “Sign in with Microsoft” copies a code and opens the sign-in page, where you sign in with your work account (MFA, conditional access); the session is kept in the keychain and renewed on its own. **Windows account** for an Azure DevOps Server: server address and collection path (`tfs/DefaultCollection`), then your Windows session (Kerberos or NTLM) is used, with no password or token — Windows only, over HTTPS.',
             '**Git identity** (name and email of commits): global in Settings › Git, or per repository.',
-            'A missing token **scope** (issues, projects…) is reported by name, to add at the host; for a classic GitHub token, “Verify” also lists the missing ones.',
+            'A missing token **scope** (issues, projects…) is reported by name, to add at the host; for a classic GitHub token, “Verify” also lists the missing ones. “Verify” (GitHub, GitLab, Azure DevOps, Bitbucket) tests the token before saving, fills in the username and offers the account’s public address; for Bitbucket, first enter your username (app password) or the account address (API token).',
           ],
         },
       ],
@@ -246,20 +286,25 @@ export const en: HelpContent = {
       title: 'Pull requests and issues',
       summary: 'Follow PRs, their reviews and checks, manage issues and boards.',
       keywords:
-        'pull request pr review checks ci stack issues boards projects azure boards gitlab bitbucket labels',
+        'pull request pr review comment approve request changes thread discussion resolve ai checks ci stack issues boards projects azure boards gitlab bitbucket labels',
       blocks: [
         {
           type: 'list',
           items: [
             '**Pull requests** (GitHub, Azure DevOps, GitLab): toolbar button or sidebar. Review state, detailed checks (CI), branch checkout, closed PRs.',
             '**Stacks**: PRs built on top of each other are grouped.',
+            '**My work**: a home action. On the left, the branches of your recent repositories waiting for a push (commits ahead) or never pushed (yours, not merged yet), and pending stashes; **Push** on the current branch, double-click to open the repository. On the right, **your open pull requests** and **review requests**, across all your GitHub, GitLab and Azure DevOps accounts (a few requests per account, kept 5 minutes; **Refresh** reloads them). A PR opens for review in Gitsune: in its local clone, found among recent repositories and workspaces from their remotes; otherwise Gitsune offers to clone it (with the right account) and then opens the review. **Requested reviews** are checked every 10 minutes: their number shows as a badge on the My work action, and each new request gives a notification (Settings › Git, “Watch requested reviews”).',
+            '**Organization pull requests** (GitHub, GitLab, Azure DevOps): the home page’s **Pull requests** action, or the palette. Choose the account and the organization (a GitLab **group**, subgroups included, or an Azure DevOps **project**), then filter repositories by name (filter saved in the account, also editable in Accounts, and applied to the clone repository list, with **Show all** to ignore it): contained text or a pattern with `*` (`team-*`, `*-api`), several patterns separated by spaces, `!pattern` to exclude. All open pull requests of the kept repositories show in a single list: **Review requested** (flagged with an orange bar), **Mine**, drafts can be hidden, search and sort; a click opens its **review in Gitsune**, as in My work (clone offered if there is none); right-click for the browser. Only repositories with open PRs are queried, in batches; the repository list is kept 30 minutes (**Refresh** reads it again). Without a filter, a very large organization is not read automatically.',
+            '**Review a PR** (GitHub, GitLab, Azure DevOps): a card’s **Review** button, or its title. **Conversation** tab: description, comments, reviews and discussion threads (reply, resolve, “Show in the diff”). **Files** tab: diff of every file, flat list or **tree** (same setting as the other lists), whitespace ignored and invisible symbols above the list, list width adjustable with the splitter; {key:find} searches every file, and expands the result’s file if it was collapsed; a file’s **Viewed** box collapses and dims it, to resume the review later (“viewed / total” progress above the list): kept by GitHub, remembered on this computer for GitLab and Azure DevOps; a file changed since is flagged **Changed since**; a file too large for the host (no diff) can be shown with **Show the diff**, computed in your copy (PR commits fetched); the **+** shown when hovering a line comments on it (Shift+click another **+** for a range). Line comments stay **pending** until **Finish review**: a summary, then **Comment**, **Approve** or **Request changes** (summary required); everything is sent at once. On your own PR, only commenting is possible. “Open threads” shows only unresolved threads.',
+            '**GitLab**: comments are sent as drafts published at once, then the approval; no “Request changes” (missing from GitLab’s API). **Azure DevOps**: “Request changes” votes “Waiting for author”; the diff is computed in the local repository: **fetch** if Gitsune reports missing commits.',
+            '**Review the PR with AI** (AI features on): the AI reads the diff, the title and the description, and suggests remarks (blocking, to check, suggestion) on their line, with a summary. **Add to my review** turns one into a pending, editable comment; the summary can fill the review’s. Nothing is posted without you ([AI helpers](#assist)).',
             '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket): from the palette ({key:palette}, “Issues”): filters, details and comments, creation, closing, labels, assignees, branch for an issue.',
             '**Boards**: GitHub Projects, GitLab boards and Azure Boards, with drag and drop of cards. On GitHub, **New project** (+ button) creates one, linked to the repository, with Todo, In Progress and Done columns (`project` scope).',
           ],
         },
         {
           type: 'tip',
-          text: 'References like `#12`, `!34`, `AB#12` in commit messages become links; add your own rules (Jira, Linear…) in Settings › Links and issues.',
+          text: 'References like `#12`, `!34`, `AB#12` in commit messages become links, like web and e-mail addresses (opened in the mail app); add your own rules (Jira, Linear…) in Settings › Links and issues.',
         },
       ],
     },
@@ -349,7 +394,7 @@ export const en: HelpContent = {
             '**Global hooks** (Settings › Hooks): for every repository. Once the folder is chosen or created, **New hook** adds one (prefilled, made executable) and the pencil opens the editor: syntax highlighting, suggestions ({key:editorComplete}) for the hook’s arguments (`$1`…), variables, `git` commands and templates (`if`, `while read`…), saving ({key:editorSave}).',
             '**Templates** (global hook editor): a library of common, ready-to-use hooks. .NET: sort the `using` directives of `.cs` files and the items of `.csproj` / `.props` files (fewer conflicts, easier to resolve), check `dotnet format`. Messages: a ticket reference required at the start (`ABC-123`, `AB#123`, `#123`), ticket taken from the branch name, Conventional Commits. Quality: whitespace and conflict markers, files too large, secrets. Push: protected branches, tests before pushing; and changed dependencies after a merge. On a new hook, the template sets the hook and its script; on an existing hook, it is added to the script, in its own section. Sorting goes through the index: only what is staged is sorted. Some are set with `git config` (ticket pattern, maximum size, protected branches, test command), shown under the template.',
             '**Write with AI** (global hook editor): describe what the hook should do, or the change you want; AI writes the script, taking the hook’s arguments into account, and it appears in the editor. Nothing is saved: review it, go back to the previous script if needed, then save ([AI helpers](#assist)).',
-            '**Shared sources** (Settings › Shared sources): a Git repository or a folder, even on a network share, that provides hooks and skills to the team. Gitsune keeps an up-to-date copy; updates that bring executed code are offered before being applied.',
+            '**Shared sources** (at the top of the Settings › **Hooks** and Settings › **Skills** tabs): a Git repository or a folder, even on a network share, that provides hooks and skills to the team — a common repository, or one repository per type of resource (**Content used** setting: hooks, skills, or both). A dedicated repository can keep its skills (`<name>/SKILL.md`) or its hooks at the root. Each tab shows the sources of its type, then the user’s own items (global hooks, personal skills). Gitsune keeps an up-to-date copy. Updates are **prompted** by default; when set to “Automatic” (explicit choice), a version that adds hooks, skills, allowed tools (`allowed-tools`) or executable files is still prompted, with the details to review.',
           ],
         },
         {
@@ -396,7 +441,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Claude** (Anthropic), **ChatGPT** (OpenAI) and **Gemini** (Google): with an API key, billed per use by the provider and stored in the system keychain. Three models each, from fastest to most capable, with their price.',
-            '**GitHub Copilot**: through GitHub Copilot CLI, to install, then **Sign in** (browser) or `copilot login` in a terminal; a GitHub CLI (`gh`) session works too. Requests count toward the Copilot subscription, personal or business. The model has no tools: it reads and changes nothing on the machine.',
+            '**GitHub Copilot**: through GitHub Copilot CLI, to install, then **Sign in**: Gitsune shows a one-time code, already copied, and opens the GitHub page where to paste it (`copilot login --device-code` in a terminal does the same); a GitHub CLI (`gh`) session works too. The **Sign-in** setting shows the account the CLI will use (`@username`, `gh` session or a `GH_TOKEN`… environment variable), read on the machine without any request; **Switch account** signs in again. Requests count toward the Copilot subscription, personal or business. The model has no tools: it reads and changes nothing on the machine.',
             '**Local model**: a model running on your machine (or your network) with **LM Studio**, **Ollama**, **Jan**, **llama.cpp** or any server compatible with the OpenAI API. Nothing leaves the machine and no key is needed: choose the server (its address is filled in), start it, then pick one of the models it offers (**Test** reloads the list). Slower and less accurate than an online model: Gitsune sends it a shorter diff; set a context window of at least 8,000 tokens in the server.',
           ],
         },
@@ -419,6 +464,7 @@ export const en: HelpContent = {
           items: [
             '**Commit message**: the ✦ button of the summary, from the staged diff and the style of recent commits ([Changes and commits](#changes)).',
             '**Review before committing**: the magnifier button of the commit area; remarks (bugs, secrets, debug leftovers…) show in a window, without changing anything.',
+            '**Pull request review**: “Review the PR with AI” in the review view; remarks on their line, to take into your review ([Pull requests and issues](#pullRequests)).',
             '**Explain a commit**: the ✦ button of a commit’s details, or right-click in the graph; the explanation stays for the session.',
             '**Explain a branch**: right-click a branch; AI describes its purpose, its changes and its state compared to the main branch, from its commits and its diff since the common ancestor.',
             '**Conflicts**: “Suggest with AI” in the [conflict assistant](#conflicts) adds an **AI** choice to each conflict, with its explanation.',
@@ -479,9 +525,9 @@ export const en: HelpContent = {
     },
     settings: {
       title: 'Application settings',
-      summary: 'Themes, language, density, spelling, notifications.',
+      summary: 'Themes, language, density, spelling, notifications, moving to another machine.',
       keywords:
-        'settings theme dark light high contrast accessibility accent density font language spelling ai claude api key notifications log gravatar avatars animations common rules workspace',
+        'settings theme dark light high contrast accessibility accent density font language spelling ai claude api key notifications log gravatar avatars animations common rules workspace transfer export import backup new machine migrate',
       blocks: [
         {
           type: 'p',
@@ -495,10 +541,11 @@ export const en: HelpContent = {
             '**Spelling**: languages checked in commit messages, personal dictionary.',
             '**AI**: **AI features** switch (hide everything), provider (Claude, ChatGPT, Gemini, GitHub Copilot or local model), model and API key (or local server address), stored in the system keychain ([AI helpers](#assist)).',
             '**Skills**: your personal skills, read by Claude Code and GitHub Copilot in every repository; those from a shared source are read-only.',
-            '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces.',
+            '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces. A new terminal command or merge tool is confirmed in a system window (Gitsune only starts programs allowed this way). “Open file” never runs a program or script from the repository: Gitsune offers to show it in its folder.',
             '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',
             '**Links and issues**: clickable references to Jira, Linear… ([Pull requests and issues](#pullRequests)).',
-            '**About**: version, application log, shortcuts, and the “Show what’s new after an update” option.',
+            '**Transfer**: to move to another machine, **Export…** saves a file with the checked parts (preferences, accounts, workspace, repository settings, hooks and sources), without any secret: tokens, passphrases and API keys stay in the keychain. On the other machine, **Choose a file…** shows its content and the **folders** to match (home folder, workspaces…), which you can edit; the import adds accounts, repositories, labels and workspaces to the existing ones, replaces preferences and settings, then offers to **clone again** the missing repositories, which get back their settings and tabs. The merge tool and terminal command stay behind from one system to another; then enter the tokens of the added accounts. Whatever runs code (global hooks, shared sources, terminal, merge tool, signing program, the address of a remote local AI) is listed under **Check before importing** and waits for your confirmation; imported sources offer their updates without applying them automatically. Credentials included in a remote address (`https://me:token@…`) are never exported.',
+            '**About**: version and **updates**, application log, shortcuts, and the “Show what’s new after an update” option.',
           ],
         },
         {
@@ -522,11 +569,16 @@ export const en: HelpContent = {
     releases: {
       title: 'Release notes',
       summary: 'The changes of each Gitsune version.',
-      keywords: 'release notes what’s new changelog update fixes',
+      keywords:
+        'release notes what’s new changelog update fixes install download bestiaire signature pre-release',
       blocks: [
         {
           type: 'p',
           text: 'After an update, Gitsune opens these notes once. **Close** keeps them for the next update; **Close and don’t show again** turns them off: turn them back on in Settings › About, “Show what’s new after an update”.',
+        },
+        {
+          type: 'p',
+          text: '**Updates**: at startup and then every 6 hours, Gitsune checks whether a newer version is published on the Bestiaire site; a “Version x.y.z” badge then appears in the tab bar. It opens the version’s notes and **Install and restart**: the installer is downloaded, verified (SHA-256 checksum and Gitsune’s signature), then started, and Gitsune restarts (on macOS and for a Linux package, the file is opened for you to install). **Skip this version** stops offering it. Manual check, automatic check and pre-releases: Settings › About. An installed pre-release (`0.5.0-beta.1`) always receives the following ones of the same version, then the final version.',
         },
         { type: 'releases' },
       ],
@@ -535,7 +587,8 @@ export const en: HelpContent = {
   releases: {
     installed: 'Installed',
     isNew: 'New',
-    note: 'Release notes are written in French.',
+    note: '',
+    untranslated: 'Not translated yet: original text in French.',
     empty: 'No release notes yet.',
     sections: {
       '✨': 'New features',

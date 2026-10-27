@@ -77,6 +77,7 @@ export const common: Messages['common'] = {
     resolving: 'Resolving deltas…',
     checkout: 'Checking out files…',
     pushing: 'Sending objects…',
+    downloading: 'Downloading…',
     done: 'Done',
     failed: '{title}: failed',
   },

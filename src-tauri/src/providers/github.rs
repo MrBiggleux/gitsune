@@ -96,58 +96,86 @@ pub async fn check(
     let response = check_status(response).await?;
     // Jeton classique (ou OAuth) seulement : un jeton à granularité fine n'envoie pas
     // l'en-tête, ses droits ne se lisent pas ici.
-    let missing = response
+    let scopes = response
         .headers()
         .get("x-oauth-scopes")
         .and_then(|v| v.to_str().ok())
-        .map(|granted| missing_scopes(granted, &SCOPES))
-        .unwrap_or_default();
+        .map(str::to_string);
     let user: Value = response.json().await.map_err(net_error)?;
-    Ok(AccountCheck {
-        ok: true,
-        username: text(&user["login"]),
-        name: text(&user["name"]),
-        avatar_url: text(&user["avatar_url"]),
-        email: text(&user["email"]),
-        error: None,
-        missing_scopes: missing,
-    })
+    Ok(parse_user(&user, scopes.as_deref()))
 }
 
+/// Profil de `GET /user` et portées du jeton classique (`X-OAuth-Scopes`, absent pour un
+/// jeton à granularité fine). `email` : l'adresse publique du profil, `null` si elle est
+/// privée.
+pub(crate) fn parse_user(user: &Value, scopes: Option<&str>) -> AccountCheck {
+    AccountCheck {
+        ok: true,
+        username: text(&user["login"]),
+        name: text(&user["name"]).filter(|n| !n.is_empty()),
+        avatar_url: text(&user["avatar_url"]),
+        email: text(&user["email"]).filter(|e| !e.is_empty()),
+        error: None,
+        missing_scopes: scopes
+            .map(|granted| missing_scopes(granted, &SCOPES))
+            .unwrap_or_default(),
+    }
+}
+
+/// Pages de 100 dépôts lues au plus (5 000 dépôts : grandes organisations comprises).
+const REPO_PAGES: u32 = 50;
+/// Pages lues en parallèle.
+const REPO_PARALLEL: u32 = 4;
+
+fn remote_repo(account: &Account, r: &Value) -> RemoteRepo {
+    RemoteRepo {
+        account_id: account.id.clone(),
+        provider: ProviderKind::Github,
+        full_name: text(&r["full_name"]).unwrap_or_default(),
+        name: text(&r["name"]).unwrap_or_default(),
+        owner: text(&r["owner"]["login"]).unwrap_or_default(),
+        description: text(&r["description"]),
+        https_url: text(&r["clone_url"]).unwrap_or_default(),
+        ssh_url: text(&r["ssh_url"]),
+        web_url: text(&r["html_url"]).unwrap_or_default(),
+        private: r["private"].as_bool().unwrap_or(false),
+        fork: r["fork"].as_bool().unwrap_or(false),
+        default_branch: text(&r["default_branch"]),
+        language: text(&r["language"]),
+        updated_at: Some(parse_time(&r["pushed_at"])).filter(|t| *t > 0),
+    }
+}
+
+/// Dépôts accessibles au compte (les siens, ceux de ses organisations), par pages de 100
+/// lues `REPO_PARALLEL` à la fois : une organisation de 1 300 dépôts se lit en 4 vagues
+/// au lieu de 14 requêtes l'une après l'autre.
 pub async fn repos(
     client: &reqwest::Client,
     account: &Account,
     token: &str,
 ) -> Result<Vec<RemoteRepo>, Error> {
-    let mut out = Vec::new();
-    for page in 1..=10 {
+    let page = |n: u32| async move {
         let url = format!(
-            "{}/user/repos?per_page=100&sort=updated&page={page}",
+            "{}/user/repos?per_page=100&sort=updated&page={n}",
             api(account)
         );
-        let items = get(client, &url, token).await?;
-        let Some(items) = items.as_array() else {
-            break;
-        };
-        for r in items {
-            out.push(RemoteRepo {
-                account_id: account.id.clone(),
-                provider: ProviderKind::Github,
-                full_name: text(&r["full_name"]).unwrap_or_default(),
-                name: text(&r["name"]).unwrap_or_default(),
-                owner: text(&r["owner"]["login"]).unwrap_or_default(),
-                description: text(&r["description"]),
-                https_url: text(&r["clone_url"]).unwrap_or_default(),
-                ssh_url: text(&r["ssh_url"]),
-                web_url: text(&r["html_url"]).unwrap_or_default(),
-                private: r["private"].as_bool().unwrap_or(false),
-                fork: r["fork"].as_bool().unwrap_or(false),
-                default_branch: text(&r["default_branch"]),
-                language: text(&r["language"]),
-                updated_at: Some(parse_time(&r["pushed_at"])).filter(|t| *t > 0),
-            });
+        get(client, &url, token).await
+    };
+    let mut out = Vec::new();
+    let mut next = 1;
+    while next <= REPO_PAGES {
+        let wave: Vec<u32> = (next..(next + REPO_PARALLEL).min(REPO_PAGES + 1)).collect();
+        next += REPO_PARALLEL;
+        // Pages d'une vague dans l'ordre (tri « mis à jour récemment » conservé).
+        let pages = futures::future::join_all(wave.iter().map(|n| page(*n))).await;
+        let mut last = false;
+        for items in pages {
+            let items = items?;
+            let items = items.as_array().map(Vec::as_slice).unwrap_or_default();
+            out.extend(items.iter().map(|r| remote_repo(account, r)));
+            last |= items.len() < 100;
         }
-        if items.len() < 100 {
+        if last {
             break;
         }
     }
@@ -420,6 +448,30 @@ pub async fn upload_key(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Formes réelles de `GET /user` : jeton classique (en-tête des portées) avec une adresse
+    /// publique, puis jeton à granularité fine (sans en-tête) au profil privé.
+    #[test]
+    fn verification_du_compte() {
+        let classic = parse_user(
+            &json!({
+                "login": "MrBiggleux", "name": "Sylvain", "email": "moi@exemple.fr",
+                "avatar_url": "https://avatars.githubusercontent.com/u/25501848?v=4"
+            }),
+            Some("repo, read:org, workflow"),
+        );
+        assert!(classic.ok);
+        assert_eq!(classic.username.as_deref(), Some("MrBiggleux"));
+        assert_eq!(classic.email.as_deref(), Some("moi@exemple.fr"));
+        assert_eq!(classic.missing_scopes, ["read:project", "write:public_key"]);
+        let fine = parse_user(
+            &json!({ "login": "MrBiggleux", "name": null, "email": null, "avatar_url": "a" }),
+            None,
+        );
+        assert_eq!(fine.name, None);
+        assert_eq!(fine.email, None);
+        assert!(fine.missing_scopes.is_empty());
+    }
 
     #[test]
     fn scopes() {

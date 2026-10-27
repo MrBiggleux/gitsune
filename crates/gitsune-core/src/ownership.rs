@@ -97,6 +97,88 @@ pub fn safe_directory_value(path: &str) -> String {
     path.trim_end_matches('/').to_string()
 }
 
+/// Git fait-il confiance à `dir` d'après ces entrées `safe.directory` (dans l'ordre) ? Règle
+/// de Git, plus large que celle de libgit2 : casse ignorée sous Windows, `dossier/*` pour
+/// tout ce qu'il contient, barres inverses ou finales indifférentes ; `*` fait confiance à
+/// tout, une valeur vide efface les entrées précédentes.
+pub fn git_trusts(entries: &[String], dir: &str) -> bool {
+    let norm = |p: &str| {
+        let p = p.trim();
+        let p = safe_directory_value(p.strip_prefix("%(prefix)/").unwrap_or(p));
+        if cfg!(windows) {
+            p.to_lowercase()
+        } else {
+            p
+        }
+    };
+    let target = norm(dir);
+    let mut trusted = false;
+    for entry in entries {
+        let entry = entry.trim();
+        if entry.is_empty() {
+            trusted = false;
+        } else if entry == "*" {
+            trusted = true;
+        } else {
+            let value = norm(entry);
+            let matches = match value.strip_suffix("/*") {
+                Some(prefix) => target.starts_with(&format!("{prefix}/")),
+                None => value == target,
+            };
+            trusted |= matches;
+        }
+    }
+    trusted
+}
+
+/// Entrées `safe.directory` de toutes les configurations (système, globale…), dans l'ordre.
+fn safe_directories() -> Vec<String> {
+    let Ok(config) = Config::open_default() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    if let Ok(mut entries) = config.multivar("safe.directory", None) {
+        while let Some(Ok(entry)) = entries.next() {
+            out.push(entry.value().unwrap_or_default().to_string());
+        }
+    }
+    out
+}
+
+/// Dépôt refusé par libgit2 mais auquel Git fait confiance (entrée d'une autre casse, ou
+/// `dossier/*`, que libgit2 ignore) : la même confiance est écrite sous la forme exacte
+/// qu'il attend. Vrai si c'est fait (l'ouverture peut être retentée).
+pub fn repair_trust(start: &Path) -> bool {
+    let Ok(gitdir) = git2::Repository::discover_path(start, [] as [&str; 0]) else {
+        return false;
+    };
+    // Dépôt ordinaire seulement (`<dossier>/.git`) : c'est ce dossier que libgit2 vérifie.
+    let Some(workdir) = gitdir
+        .file_name()
+        .filter(|n| *n == ".git")
+        .and_then(|_| gitdir.parent())
+    else {
+        return false;
+    };
+    let dir = workdir.to_string_lossy().into_owned();
+    let entries = safe_directories();
+    let exact = safe_directory_value(&dir);
+    // Déjà là sous sa forme exacte : le refus a une autre cause.
+    if !git_trusts(&entries, &dir) || entries.iter().any(|e| safe_directory_value(e) == exact) {
+        return false;
+    }
+    match trust(&dir) {
+        Ok(()) => {
+            log::info!("{dir} : confiance de Git (safe.directory) recopiée pour libgit2");
+            true
+        }
+        Err(e) => {
+            log::warn!("{dir} : safe.directory non écrit : {e}");
+            false
+        }
+    }
+}
+
 /// Ajoute le dossier aux dossiers de confiance de Git (`git config --global --add
 /// safe.directory …`), s'il n'y est pas déjà.
 pub fn trust(path: &str) -> Result<()> {

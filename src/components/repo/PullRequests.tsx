@@ -3,8 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  CircleDashed,
-  CircleDot,
   Copy,
   CornerDownRight,
   ExternalLink,
@@ -14,12 +12,15 @@ import {
   GitPullRequestDraft,
   Layers,
   MessageSquare,
+  MessageSquareCode,
   RefreshCw,
   UserRoundPlus,
   X,
+  FolderTree,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useT, type MessageKey } from '../../i18n';
+import { useRepoAccount } from '../../hooks/useRepoAccount';
 import { describeError } from '../../i18n/errors';
 import { git, repoAccount } from '../../lib/actions';
 import { openLink } from '../../lib/openLink';
@@ -35,6 +36,7 @@ import { LinkedText, useLinkRules } from '../LinkedText';
 import { openMenu } from '../Menu';
 import { Select } from '../Select';
 import { Avatar, Empty, Segmented, Spinner } from '../ui';
+import { CheckIcon } from './CheckIcon';
 
 const REVIEW: Record<ReviewState, { key: MessageKey; tone: string }> = {
   approved: { key: 'repo.prs.review.approved', tone: 'ok' },
@@ -52,17 +54,6 @@ const CHECK: Record<CheckState, { key: MessageKey; tone: string }> = {
   none: { key: 'repo.prs.checks.none', tone: '' },
 };
 
-export const CheckIcon = ({ state, size = 14 }: { state: CheckState; size?: number }) =>
-  state === 'success' ? (
-    <Check size={size} className="tone-ok" strokeWidth={3} />
-  ) : state === 'failure' ? (
-    <X size={size} className="tone-error" strokeWidth={3} />
-  ) : state === 'pending' ? (
-    <CircleDot size={size} className="tone-warn pulse" />
-  ) : (
-    <CircleDashed size={size} className="faint" />
-  );
-
 /** Une PR correspond-elle au filtre (titre, auteur, branche, numéro) ? */
 const matchesFilter = (pr: PullRequest, query: string) =>
   !query ||
@@ -79,21 +70,36 @@ export function PullRequests({ path }: { path: string }) {
   const t = useT();
   const repo = useRepo(path);
   const accounts = useAccounts((s) => s.accounts);
-  const setRepoAccount = useAccounts((s) => s.setRepoAccount);
+  const setRemoteAccount = useAccounts((s) => s.setRemoteAccount);
   const [filter, setFilter] = useState('');
   const stateFilter = repo?.prFilter ?? 'open';
   const prs = stateFilter === 'open' ? repo?.prs : repo?.otherPrs;
   const loading = repo?.prsLoading;
 
-  const hosted =
-    repo?.info?.remotes.find((r) => r.name === 'origin')?.hosted ??
-    repo?.info?.remotes[0]?.hosted ??
-    null;
+  // Remote principal et son compte (choisi pour ce remote, sinon automatique).
+  const { remote, accountId } = useRepoAccount(path);
+  const hosted = remote?.hosted ?? null;
   const candidates = accountsFor(accounts, hosted);
-  const accountId = repoAccount(path);
-
+  // Relecture dans Gitsune : GitHub, GitLab et Azure DevOps.
+  const reviewable =
+    (hosted?.provider === 'github' ||
+      hosted?.provider === 'gitlab' ||
+      hosted?.provider === 'azure') &&
+    !!prs?.supported &&
+    !prs.error;
+  // Compte demandé au dernier chargement : la liste est relue si le compte du remote change
+  // (choix modifié, ou comptes lus après un premier chargement), une seule fois par compte.
+  const requested = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!prs && !loading) void useRepos.getState().loadPullRequests(path, accountId, stateFilter);
+    if (loading) return;
+    const stale =
+      !!prs?.accountId &&
+      !!accountId &&
+      prs.accountId !== accountId &&
+      requested.current !== accountId;
+    if (prs && !stale) return;
+    requested.current = accountId;
+    void useRepos.getState().loadPullRequests(path, accountId, stateFilter);
   }, [path, prs, loading, accountId, stateFilter]);
 
   // Astuce React : deux `useMemo` en chaîne ; le regroupement ne dépend pas du filtre, il
@@ -152,7 +158,8 @@ export function PullRequests({ path }: { path: string }) {
             className="prs-account"
             value={accountId ?? candidates[0].id}
             onChange={(id) => {
-              setRepoAccount(path, hosted.host, id);
+              // Compte du remote principal : le même que pour ses fetch, pull et push.
+              if (remote) setRemoteAccount(path, remote.name, hosted.host, id);
               void useRepos.getState().loadPullRequests(path, id, stateFilter);
             }}
             options={candidates.map((a) => ({ value: a.id, label: `${a.label} (${a.username})` }))}
@@ -256,7 +263,7 @@ export function PullRequests({ path }: { path: string }) {
           >
             {visible.map((group) =>
               group.kind === 'single' ? (
-                <PrCard key={group.pr.id} pr={group.pr} path={path} />
+                <PrCard key={group.pr.id} pr={group.pr} path={path} reviewable={reviewable} />
               ) : (
                 <PrStack
                   key={`stack-${group.id}`}
@@ -264,6 +271,7 @@ export function PullRequests({ path }: { path: string }) {
                   entries={group.entries}
                   path={path}
                   query={query}
+                  reviewable={reviewable}
                 />
               ),
             )}
@@ -283,11 +291,13 @@ function PrStack({
   entries,
   path,
   query,
+  reviewable,
 }: {
   target: string;
   entries: StackEntry[];
   path: string;
   query: string;
+  reviewable: boolean;
 }) {
   const t = useT();
   const summary = stackSummary(entries);
@@ -341,6 +351,7 @@ function PrStack({
             <PrCard
               pr={entry.pr}
               path={path}
+              reviewable={reviewable}
               parent={entry.parent}
               dimmed={!matchesFilter(entry.pr, query)}
             />
@@ -354,11 +365,14 @@ function PrStack({
 function PrCard({
   pr,
   path,
+  reviewable,
   parent,
   dimmed,
 }: {
   pr: PullRequest;
   path: string;
+  /** Relecture dans Gitsune possible (GitHub). */
+  reviewable: boolean;
   /** PR sur laquelle celle-ci est empilée (`null` : base de sa pile ; absent : PR isolée). */
   parent?: PullRequest | null;
   /** Ne correspond pas au filtre (mais sa pile, si) : atténuée. */
@@ -394,6 +408,8 @@ function PrCard({
   const check = CHECK[pr.checks];
   const passed = pr.checkRuns.filter((c) => c.state === 'success').length;
   const stacked = parent !== undefined;
+  const openReview = () =>
+    useRepos.getState().setView(path, { kind: 'pr-review', number: pr.number });
 
   return (
     <motion.div
@@ -409,6 +425,11 @@ function PrCard({
         const branch = local ?? remote;
         openMenu(e, [
           `#${pr.number} · ${pr.title}`,
+          reviewable && {
+            label: t('review.open'),
+            icon: <MessageSquareCode size={15} />,
+            onClick: openReview,
+          },
           {
             label: t('repo.prs.openInBrowser'),
             icon: <ExternalLink size={15} />,
@@ -417,6 +438,13 @@ function PrCard({
           branch && {
             label: t('repo.prs.checkoutTitle', { branch: pr.sourceBranch }),
             onClick: () => void git.checkoutRef(path, branch),
+          },
+          // Relire sans quitter sa branche : la branche de la PR dans un worktree à part.
+          branch && {
+            label: t('worktrees.reviewInWorktree'),
+            icon: <FolderTree size={15} />,
+            onClick: () =>
+              useUi.getState().open({ kind: 'worktree', path, branch: branch.shorthand }),
           },
           '-',
           {
@@ -448,9 +476,20 @@ function PrCard({
         </span>
         <div className="pr-text">
           <div className="pr-title">
-            <span>
-              <LinkedText text={pr.title} rules={rules} />
-            </span>
+            {reviewable ? (
+              <button
+                type="button"
+                className="pr-title-link"
+                title={t('review.openTitle')}
+                onClick={openReview}
+              >
+                {pr.title}
+              </button>
+            ) : (
+              <span>
+                <LinkedText text={pr.title} rules={rules} />
+              </span>
+            )}
             <span className="faint">#{pr.number}</span>
             {pr.draft && pr.state === 'open' && (
               <span className="badge">{t('repo.prs.draft')}</span>
@@ -515,6 +554,16 @@ function PrCard({
                 </span>
               ))}
             </span>
+          )}
+          {reviewable && (
+            <button
+              type="button"
+              className="btn small pr-review-btn"
+              title={t('review.openTitle')}
+              onClick={openReview}
+            >
+              <MessageSquareCode size={13} /> {t('review.open')}
+            </button>
           )}
           {(local || remote) && (
             <button

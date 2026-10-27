@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { appLog, errorForLog } from '../lib/appLog';
 import { backend } from '../lib/backend';
 import type { RepoInfo } from '../lib/types';
-import { accountFor } from './accounts';
+import { accountFor, remoteAccountsOf } from './accounts';
 import { autoFetchMinutesOf, pruneOf, useRepoSettings } from './repoSettings';
 import { useRepos } from './repos';
 import { useSettings } from './settings';
@@ -25,8 +25,15 @@ export const useTabStatus = create<TabStatusState>()((set) => ({
   infos: {},
   fetching: {},
   fetchedAt: {},
-  set: (path, info) => set((s) => ({ infos: { ...s.infos, [path]: info } })),
+  // Relecture identique (le cas courant, toutes les minutes) : le store n'est pas réécrit,
+  // les badges des onglets ne se redessinent pas.
+  set: (path, info) =>
+    set((s) => (sameInfo(s.infos[path], info) ? s : { infos: { ...s.infos, [path]: info } })),
 }));
+
+/** Même état de dépôt (petit objet : branche, compteurs, remotes) d'une relecture à l'autre. */
+const sameInfo = (a: RepoInfo | undefined, b: RepoInfo) =>
+  a === b || (!!a && JSON.stringify(a) === JSON.stringify(b));
 
 // Les infos du dépôt chargé (onglet actif : pull, commit, checkout…) sont recopiées ici dès
 // qu'elles changent : en quittant l'onglet, son badge part de l'état le plus récent et non
@@ -110,7 +117,11 @@ async function fetchQuietly(path: string) {
   try {
     await backend.fetch(
       path,
-      { prune: pruneOf(path), accountId: accountFor(path, origin) },
+      {
+        prune: pruneOf(path),
+        accountId: accountFor(path, origin),
+        remoteAccounts: remoteAccountsOf(path, info.remotes),
+      },
       `auto-bg-${Date.now()}`,
     );
     mark(path, false, true);
@@ -147,7 +158,11 @@ export async function fetchTab(path: string, opId: string): Promise<boolean> {
     try {
       await backend.fetch(
         path,
-        { prune: pruneOf(path), accountId: accountFor(path, origin) },
+        {
+          prune: pruneOf(path),
+          accountId: accountFor(path, origin),
+          remoteAccounts: remoteAccountsOf(path, info.remotes),
+        },
         opId,
       );
     } catch (error) {
@@ -174,11 +189,19 @@ export function useTabMonitor(paths: string[], activePath: string | null) {
   useEffect(() => {
     let alive = true;
     const background = key ? key.split('\n').filter((p) => p !== activePath) : [];
+    // Un tour à la fois : `focus` et `visibilitychange` arrivent souvent ensemble.
+    let running = false;
     const tick = async (withFetch: boolean) => {
-      for (const path of background) {
-        if (!alive) return;
-        await refresh(path);
-        if (withFetch && alive) await fetchQuietly(path);
+      if (running) return;
+      running = true;
+      try {
+        for (const path of background) {
+          if (!alive) return;
+          await refresh(path);
+          if (withFetch && alive) await fetchQuietly(path);
+        }
+      } finally {
+        running = false;
       }
     };
     void tick(true);

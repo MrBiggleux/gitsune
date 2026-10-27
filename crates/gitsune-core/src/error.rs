@@ -30,13 +30,23 @@ pub enum ErrorCode {
     NoIdentity,
     HunkNotFound,
     HunkWithIgnoredWhitespace,
+    NoLinesSelected,
+    BranchCheckedOut,
+    WorktreeLocked,
+    WorktreeHasChanges,
+    LinesUnsupported,
     FileNotInCommit,
+    /// Commits d'une pull request absents de la copie (un fetch les apporte).
+    MissingCommits,
     NothingToStash,
     /// Signature du commit impossible (gpg, ssh-keygen) ; `subject` : le programme,
     /// `detail` : sa sortie d'erreur.
     SigningFailed,
     /* Opérations et conflits */
     Conflicts,
+    /// Modifications locales (index ou copie de travail) que l'opération écraserait : rien
+    /// n'est fait ; `subject` : les fichiers concernés, séparés par des virgules.
+    LocalChangesWouldBeOverwritten,
     DirtyWorktree,
     DubiousOwnership,
     OperationInProgress,
@@ -91,6 +101,42 @@ pub enum ErrorCode {
     AccountLabelRequired,
     AccountHostRequired,
     AzureOrganizationRequired,
+    /// Organisation Azure DevOps inexistante (ou mal orthographiée).
+    AzureOrganizationNotFound,
+    /// Mode de connexion impossible pour cet hôte (Entra ID sur un serveur local, compte
+    /// Windows sur dev.azure.com) ; `subject` : le mode.
+    AuthModeUnsupported,
+    /// Compte Windows intégré demandé ailleurs que sous Windows.
+    WindowsAuthUnsupported,
+    /// Le serveur refuse le compte Windows de la session ; `subject` : l'hôte.
+    WindowsAuthRejected,
+    /// Adresse en clair (HTTP) refusée pour s'authentifier ; `subject` : l'adresse.
+    InsecureUrl,
+    /// Fichier exécutable (programme, script, raccourci) : jamais ouvert depuis Gitsune,
+    /// seulement montré dans son dossier ; `subject` : le chemin.
+    ExecutableFile,
+    /// Aucun outil de fusion choisi (Réglages › Git).
+    MergeToolNotSet,
+    /// Programme non autorisé dans la confirmation du système ; `subject` : le programme.
+    ProgramNotApproved,
+    /// Mise à jour impossible (manifeste illisible, téléchargement, lancement) ; `detail`.
+    UpdateFailed,
+    /// Installateur téléchargé dont la taille ou l'empreinte SHA-256 ne correspond pas au
+    /// manifeste ; `subject` : le fichier.
+    UpdateChecksum,
+    /// Signature de l'installateur absente ou invalide (clé publique de Gitsune).
+    UpdateSignature,
+    /// Connexion Microsoft expirée (code non saisi à temps, session révoquée) : se
+    /// reconnecter ; `subject` : le compte.
+    SignInExpired,
+    /// Connexion Microsoft refusée par l'utilisateur ou l'administrateur.
+    SignInDenied,
+    /// Échec de la connexion Microsoft ; `detail` : la réponse du service.
+    SignInFailed,
+    /// Commentaire de revue (ou réponse) vide.
+    EmptyComment,
+    /// Approbation ou demande de changements sur sa propre pull request.
+    OwnPullRequest,
     TokenRejected,
     Forbidden,
     ProviderNotFound,
@@ -285,11 +331,26 @@ impl fmt::Display for Error {
             ErrorCode::HunkWithIgnoredWhitespace => {
                 "indexation d'un bloc impossible quand les espaces sont ignorés".into()
             }
+            ErrorCode::NoLinesSelected => "aucune ligne modifiée choisie".into(),
+            ErrorCode::BranchCheckedOut => format!("branche déjà extraite dans un worktree ({s})"),
+            ErrorCode::WorktreeLocked => format!("le worktree « {s} » est verrouillé"),
+            ErrorCode::WorktreeHasChanges => {
+                format!("le worktree « {s} » a des modifications non commitées")
+            }
+            ErrorCode::LinesUnsupported => {
+                format!("« {s} » ne s'indexe pas ligne par ligne (binaire, supprimé ou trop gros)")
+            }
             ErrorCode::FileNotInCommit => format!("« {s} » n'est pas modifié par ce commit"),
+            ErrorCode::MissingCommits => {
+                "commits de la pull request absents de la copie (fetch nécessaire)".into()
+            }
             ErrorCode::NothingToStash => "aucune modification à remiser".into(),
             ErrorCode::SigningFailed => format!("signature du commit impossible avec « {s} »"),
             ErrorCode::Conflicts => "des conflits restent à résoudre".into(),
             ErrorCode::DirtyWorktree => "des modifications locales seraient écrasées".into(),
+            ErrorCode::LocalChangesWouldBeOverwritten => {
+                format!("vos modifications locales seraient écrasées : {s}")
+            }
             ErrorCode::OperationInProgress => "une opération est déjà en cours".into(),
             ErrorCode::NoOperation => "aucune opération en cours".into(),
             ErrorCode::UnsupportedOperation => {
@@ -340,6 +401,34 @@ impl fmt::Display for Error {
             ErrorCode::AccountLabelRequired => "nom du compte requis".into(),
             ErrorCode::AccountHostRequired => "hôte du serveur requis".into(),
             ErrorCode::AzureOrganizationRequired => "organisation Azure DevOps requise".into(),
+            ErrorCode::EmptyComment => "commentaire vide".into(),
+            ErrorCode::OwnPullRequest => {
+                "impossible d'approuver ou de refuser sa propre pull request".into()
+            }
+            ErrorCode::AzureOrganizationNotFound => {
+                format!("organisation Azure DevOps « {s} » introuvable")
+            }
+            ErrorCode::AuthModeUnsupported => {
+                format!("mode de connexion « {s} » impossible pour ce serveur")
+            }
+            ErrorCode::WindowsAuthUnsupported => {
+                "le compte Windows intégré n'est disponible que sous Windows".into()
+            }
+            ErrorCode::WindowsAuthRejected => {
+                format!("compte Windows de la session refusé par « {s} »")
+            }
+            ErrorCode::InsecureUrl => format!("adresse non chiffrée refusée « {s} »"),
+            ErrorCode::SignInExpired => {
+                format!("connexion Microsoft expirée pour « {s} » : reconnectez-vous")
+            }
+            ErrorCode::SignInDenied => "connexion Microsoft refusée".into(),
+            ErrorCode::UpdateFailed => "mise à jour impossible".into(),
+            ErrorCode::ExecutableFile => format!("« {s} » est un programme : non ouvert"),
+            ErrorCode::MergeToolNotSet => "aucun outil de fusion choisi".into(),
+            ErrorCode::ProgramNotApproved => format!("programme non autorisé « {s} »"),
+            ErrorCode::UpdateChecksum => format!("empreinte incorrecte pour « {s} »"),
+            ErrorCode::UpdateSignature => "signature de la mise à jour invalide".into(),
+            ErrorCode::SignInFailed => "échec de la connexion Microsoft".into(),
             ErrorCode::TokenRejected => format!("jeton refusé par « {s} »"),
             ErrorCode::Forbidden => format!("accès refusé par « {s} »"),
             ErrorCode::ProviderNotFound => format!("introuvable chez « {s} »"),

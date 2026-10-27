@@ -3,8 +3,13 @@ import type { Messages } from '../../index';
 /** Shared sources: team hooks and skills (Git repository or folder). */
 export const sources: Messages['sources'] = {
   section: 'Shared sources',
-  intro:
-    'A Git repository or a folder (network share included) that provides hooks and skills to the whole team. Gitsune keeps a local copy and keeps it up to date.',
+  title: 'Shared sources',
+  intro: {
+    hooks:
+      'A Git repository or a folder (network share included) that provides hooks to the whole team: a repository dedicated to hooks, or a common hooks and skills repository. Gitsune keeps a local copy and keeps it up to date.',
+    skills:
+      'A Git repository or a folder (network share included) that provides skills to the whole team: a repository dedicated to skills, or a common hooks and skills repository. Gitsune keeps a local copy, keeps it up to date and deploys its skills below.',
+  },
   add: 'Add a source',
   checkAll: 'Check all',
   checking: 'Checking…',
@@ -19,20 +24,36 @@ export const sources: Messages['sources'] = {
     '24': 'Once a day',
   },
   emptyTitle: 'No shared source',
-  emptyBody:
-    'Add the repository or folder where your team keeps its hooks and skills. Expected layout:',
-  emptyTree: `team-skills/
-├─ gitsune-pack.json        (optional: name, version)
-├─ hooks/
-│  ├─ commit-msg
-│  └─ pre-push
-├─ skills/
-│  └─ code-review/
-│     └─ SKILL.md
-└─ instructions/
-   └─ conventions.md        (managed block in AGENTS.md…)`,
+  emptyBody: {
+    hooks:
+      'Add the repository or folder where your team keeps its hooks. Expected layout (hooks at the root, or in hooks/):',
+    skills:
+      'Add the repository or folder where your team keeps its skills. Expected layout (skills at the root, or in skills/):',
+  },
+  emptyTree: {
+    hooks: `team-hooks/
+├─ commit-msg
+├─ pre-push
+└─ lib/                     (helper scripts: in hooks/ only)`,
+    skills: `team-skills/
+├─ code-review/
+│  └─ SKILL.md
+└─ release/
+   ├─ SKILL.md
+   └─ template.md`,
+  },
   kind: { git: 'Git repository', folder: 'Folder' },
+  scope: {
+    all: 'Hooks and skills (common repository)',
+    hooks: 'Hooks only (dedicated repository)',
+    skills: 'Skills only (dedicated repository)',
+    allShort: 'Hooks and skills',
+  },
+  scopeAllHint: 'Common repository: its hooks are in the Hooks tab, its skills in the Skills tab.',
+  scopeDesc:
+    'The rest of the source’s content is ignored: neither offered to repositories nor deployed.',
   form: {
+    scope: 'Content used',
     from: 'Repository',
     fromAccounts: 'From my accounts',
     fromUrl: 'By URL',
@@ -53,7 +74,7 @@ export const sources: Messages['sources'] = {
     branch: 'Branch (empty: default branch)',
     account: 'Account',
     policy: 'Updates',
-    policyDefault: 'Depends on content (prompt if there are hooks)',
+    policyDefault: 'Prompted (default)',
     submit: 'Add',
     adding: 'Installing…',
     cancel: 'Cancel',
@@ -64,10 +85,15 @@ export const sources: Messages['sources'] = {
     stableShort: 'stable',
     continuousShort: 'continuous',
   },
+  review: {
+    title: 'This version widens what the source can do',
+    hint: 'It was not applied automatically: review these changes before “Update”.',
+  },
   policy: {
     auto: 'Automatic',
     prompt: 'Prompted',
-    autoDesc: 'Applied as soon as they are found.',
+    autoDesc:
+      'Applied as soon as they are found, unless they add hooks, skills, allowed tools or executables: then prompted, with the details.',
     promptDesc: 'Reported: you read the changelog, then “Update”.',
   },
   signedTags: 'Require signed tags',
@@ -133,6 +159,7 @@ export const sources: Messages['sources'] = {
     action: 'Source action failed',
   },
   notify: {
+    review: '“{name}”: {version} needs review (wider rights)',
     available: '“{name}”: {version} available',
     applied: '“{name}” updated to {version}',
     upToDate: 'Shared sources are up to date',

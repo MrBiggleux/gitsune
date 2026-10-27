@@ -190,6 +190,98 @@ export interface DiffLine {
   text: string;
 }
 
+/** Copie de travail d'un dépôt : la principale ou un worktree lié. */
+export interface WorktreeInfo {
+  /** Nom interne (`.git/worktrees/<nom>`) ; vide pour la copie principale. */
+  name: string;
+  path: string;
+  /** Branche extraite ; `null` : HEAD détachée ou worktree introuvable. */
+  branch: string | null;
+  head: string | null;
+  main: boolean;
+  /** Copie ouverte (celle du chemin demandé). */
+  current: boolean;
+  locked: boolean;
+  lockReason: string | null;
+  /** Dossier introuvable : à nettoyer. */
+  missing: boolean;
+}
+
+/** Nouveau worktree : dossier à créer, branche à y extraire (créée si `base` est donné). */
+export interface NewWorktree {
+  path: string;
+  branch: string;
+  /** Départ d'une nouvelle branche (commit, branche, `origin/…` suivie) ; `null` : existante. */
+  base: string | null;
+}
+
+/** Suite de lignes venues du même commit (blame). */
+export interface BlameHunk {
+  /** `null` : lignes pas encore commitées (copie de travail). */
+  commit: string | null;
+  /** Première ligne (à partir de 1) dans la version affichée. */
+  start: number;
+  lines: number;
+  /** Chemin et première ligne dans ce commit (renommé depuis, peut-être). */
+  origPath: string;
+  origStart: number;
+}
+
+export interface FileBlame {
+  path: string;
+  /** Version annotée : un commit, ou `null` pour la copie de travail. */
+  rev: string | null;
+  lines: string[];
+  hunks: BlameHunk[];
+  /** Commits cités par les blocs, une fois chacun. */
+  commits: CommitSummary[];
+  binary: boolean;
+  tooLarge: boolean;
+}
+
+/** Commit qui modifie un fichier (historique du fichier). */
+export interface FileCommit {
+  commit: CommitSummary;
+  /** Chemin du fichier dans ce commit. */
+  path: string;
+  /** Chemin avant ce commit quand il le renomme. */
+  oldPath: string | null;
+  status: ChangeStatus;
+}
+
+export interface FileHistoryPage {
+  entries: FileCommit[];
+  /** Où reprendre (rang dans l'historique) ; `null` : tout a été parcouru. */
+  next: number | null;
+  /** Chemin à suivre pour la page suivante (renommage rencontré). */
+  nextPath: string;
+}
+
+/** Version d'une ligne : le commit qui l'a écrite ainsi, et son texte à ce moment. */
+export interface LineChange {
+  commit: CommitSummary;
+  /** Chemin du fichier et numéro de la ligne (à partir de 1) dans ce commit. */
+  path: string;
+  line: number;
+  text: string;
+  /** La ligne apparaît dans ce commit. */
+  created: boolean;
+}
+
+/** Pull request d'où vient un commit. */
+export interface CommitPullRequest {
+  number: number;
+  title: string;
+  url: string;
+  state: 'open' | 'merged' | 'closed';
+}
+
+/** Ligne d'un diff affiché : rang du bloc, puis rang de la ligne dans ce bloc. */
+export interface LineRef {
+  hunk: number;
+  line: number;
+}
+
 export interface Hunk {
   header: string;
   oldStart: number;
@@ -252,6 +344,8 @@ export interface PullOptions {
   /** Avance rapide seulement (`pull.ff=only`) : erreur `notFastForward` sinon. */
   ffOnly?: boolean;
   accountId?: string;
+  /** Compte de chaque remote (nom → compte) : prime sur `accountId`. */
+  remoteAccounts?: Record<string, string>;
   /** Comme `--no-verify` : hooks de fusion ou `pre-rebase` sautés. */
   noVerify?: boolean;
   /** Récupérer tous les remotes (élagués si `prune`), pas seulement celui de la branche. */
@@ -268,6 +362,8 @@ export interface PushOptions {
   /** Pousser aussi les tags. */
   tags: boolean;
   accountId?: string;
+  /** Compte de chaque remote (nom → compte) : prime sur `accountId`. */
+  remoteAccounts?: Record<string, string>;
   /** Comme `git push --no-verify` : le hook `pre-push` ne s'exécute pas. */
   noVerify?: boolean;
 }
@@ -277,6 +373,15 @@ export interface FetchOptions {
   remote?: string;
   prune: boolean;
   accountId?: string;
+  /** Compte de chaque remote (nom → compte) : prime sur `accountId`. */
+  remoteAccounts?: Record<string, string>;
+}
+
+/** Accès à un remote vérifié (`verifyRemote`) : ce qu'il annonce. */
+export interface RemoteCheck {
+  branches: number;
+  tags: number;
+  defaultBranch: string | null;
 }
 
 export interface CloneOptions {
@@ -323,7 +428,7 @@ export type FileDropEvent =
 
 export interface ProgressEvent {
   opId: string;
-  phase: 'counting' | 'receiving' | 'resolving' | 'checkout' | 'pushing' | 'done';
+  phase: 'counting' | 'receiving' | 'resolving' | 'checkout' | 'pushing' | 'downloading' | 'done';
   current: number;
   total: number;
   bytes: number;
@@ -345,10 +450,30 @@ export interface AiStatus {
   geminiKey: boolean;
 }
 
+/** Code à saisir sur GitHub pour connecter Copilot CLI (flux « device code »). */
+export interface CopilotDeviceCode {
+  code: string;
+  /** Page où le saisir (`https://github.com/login/device`). */
+  url: string;
+}
+
 /** GitHub Copilot CLI : installée (trouvée) ou non, et sa version. */
 export interface CopilotStatus {
   installed: boolean;
   version: string | null;
+  /**
+   * Identification que la CLI utilisera, lue sur la machine sans requête (`null` ou absente :
+   * aucune, connexion à faire). Ne dit pas si le jeton est encore accepté.
+   */
+  auth?: CopilotAuth | null;
+}
+
+export interface CopilotAuth {
+  /** Variable d'environnement, `copilot login` ou session de GitHub CLI. */
+  source: 'env' | 'login' | 'gh';
+  login: string | null;
+  /** Hôte, ou nom de la variable d'environnement. */
+  detail: string | null;
 }
 
 /** Morceau de texte reçu pour une demande IA en cours (flux). */
@@ -597,6 +722,13 @@ export interface MergeToolConfig {
   args: string;
 }
 
+/** Programmes approuvés côté moteur (confirmation native) : seuls ceux-là sont lancés. */
+export interface Programs {
+  /** Commande du terminal (`null` : celui du système). */
+  terminal: string | null;
+  mergeTool: MergeToolConfig | null;
+}
+
 /** Fichier après le passage de l'outil de fusion. */
 export interface MergeToolResult {
   changed: boolean;
@@ -701,8 +833,18 @@ export interface Account {
   username: string;
   /** Adresse utilisée pour signer les commits avec ce compte (optionnel). */
   email: string | null;
-  /** Azure DevOps : organisation. */
+  /**
+   * Azure DevOps : organisation (dev.azure.com) ou chemin de la collection sur un Azure
+   * DevOps Server (`tfs/DefaultCollection`).
+   */
   organization: string | null;
+  /** Façon de s'authentifier (jeton par défaut). */
+  auth?: AccountAuth;
+  /**
+   * Filtre des noms de dépôts (`equipe-*  !*-legacy`, `lib/repoPattern.ts`) : dépôts
+   * proposés au clone, pull requests de l'organisation.
+   */
+  repoFilter?: string | null;
   /** Clé SSH propre au compte (sinon : agent SSH puis clés usuelles de ~/.ssh). */
   sshKeyPath: string | null;
   avatarUrl: string | null;
@@ -716,6 +858,21 @@ export interface Account {
   isDefault: boolean;
 }
 
+/**
+ * Authentification d'un compte : jeton (PAT), connexion Microsoft Entra ID (Azure DevOps
+ * Services, SSO) ou compte Windows de la session (Azure DevOps Server, Kerberos / NTLM).
+ */
+export type AccountAuth = 'token' | 'entra' | 'windows';
+
+/** Code de connexion Microsoft à saisir dans le navigateur. */
+export interface DeviceCode {
+  flowId: string;
+  userCode: string;
+  verificationUri: string;
+  /** Validité du code (secondes). */
+  expiresIn: number;
+}
+
 export interface AccountInput {
   id?: string;
   provider: ProviderKind;
@@ -724,6 +881,10 @@ export interface AccountInput {
   username: string;
   email: string | null;
   organization: string | null;
+  auth?: AccountAuth;
+  /** Connexion Microsoft terminée à enregistrer (son jeton reste dans le moteur). */
+  entraFlow?: string | null;
+  repoFilter?: string | null;
   sshKeyPath: string | null;
   /** `undefined` : inchangé ; chaîne vide : supprimé. */
   token?: string;
@@ -800,8 +961,83 @@ export interface PullRequest {
   updatedAt: UnixTime;
 }
 
+/** Référence qui désigne un objet absent de la copie (dépôt abîmé, fetch interrompu). */
+export interface BrokenRef {
+  /** Nom complet (`refs/remotes/origin/feature`). */
+  name: string;
+  kind: 'remote' | 'local' | 'tag' | 'other';
+  /** Objet absent. */
+  target: string;
+  /** Branche courante : ne peut pas être retirée. */
+  current: boolean;
+}
+
+/** Dépôt d'une organisation (archivés exclus), pour le panneau de ses pull requests. */
+export interface OrgRepo {
+  name: string;
+  private: boolean;
+  /** Pull requests ouvertes : les dépôts sans PR ne sont pas interrogés. */
+  openPrs: number;
+  pushedAt: UnixTime;
+}
+
+export interface OrgRepos {
+  owner: string;
+  /** Compte connecté (filtre « à relire par moi »). */
+  viewer: string;
+  repos: OrgRepo[];
+  truncated: boolean;
+}
+
+/** Pull request ouverte d'une organisation, avec son dépôt. */
+export interface OrgPullRequest extends PullRequest {
+  repo: string;
+}
+
+export interface OrgPullRequests {
+  items: OrgPullRequest[];
+  /** Dépôts illisibles (droits, dépôt renommé…) et l'erreur. */
+  failed: [string, string][];
+}
+
 /** PR à lister : ouvertes, fermées (fusionnées ou abandonnées) ou toutes. */
 export type PrFilter = 'open' | 'closed' | 'all';
+
+/** « Mon travail » : vos pull requests et celles à relire, pour un compte. */
+export interface MyPullRequests {
+  accountId: string;
+  provider: ProviderKind;
+  /** Vos pull requests ouvertes (`repo` : `propriétaire/dépôt`). */
+  authored: OrgPullRequest[];
+  reviewRequested: OrgPullRequest[];
+  /** Lecture en échec pour ce compte. */
+  error: AppError | null;
+}
+
+/** Branche locale qui attend quelque chose de vous (« Mon travail »). */
+export interface BranchWork {
+  name: string;
+  /** Branche suivie ; `null` : jamais poussée. */
+  upstream: string | null;
+  /** Branche suivie supprimée sur le serveur. */
+  gone: boolean;
+  ahead: number;
+  behind: number;
+  current: boolean;
+  lastCommit: { summary: string; time: UnixTime; author: string } | null;
+}
+
+/** Travail en attente dans un dépôt (« Mon travail »). */
+export interface RepoWork {
+  path: string;
+  name: string;
+  /** Dépôt illisible : rien d'autre n'est rempli. */
+  missing: boolean;
+  branch: string | null;
+  hosted: HostedRepo | null;
+  branches: BranchWork[];
+  stashes: number;
+}
 
 export interface PullRequestList {
   /** L'hébergeur du remote sait lister ses PR (et un compte y est associé). */
@@ -810,6 +1046,142 @@ export interface PullRequestList {
   accountId: string | null;
   items: PullRequest[];
   error: AppError | null;
+}
+
+/* ── Revue de pull requests ──────────────────────────────────────────────── */
+
+/** Côté du diff : ancienne version (ligne supprimée) ou nouvelle. */
+export type DiffSide = 'left' | 'right';
+
+/** Fichier modifié par une PR ; `patch` absent : binaire ou trop gros pour l'hébergeur. */
+export interface PrFile {
+  path: string;
+  previousPath: string | null;
+  status: string;
+  additions: number;
+  deletions: number;
+  patch: string | null;
+  /**
+   * État « vu » chez l'hébergeur (GitHub) ; absent : non suivi par l'hébergeur, Gitsune le
+   * garde sur la machine (`store/reviewViewed.ts`).
+   */
+  viewed?: FileViewed | null;
+  /**
+   * Diff que l'hébergeur ne donne pas (trop gros), demandé à la copie locale (interface
+   * seulement) : `loaded` (dans `patch`) ou `binary` (pas de diff possible).
+   */
+  localPatch?: 'loaded' | 'binary';
+}
+
+/** Fichier vu par le relecteur, ou modifié depuis (`dismissed`, comme GitHub). */
+export type FileViewed = 'viewed' | 'unviewed' | 'dismissed';
+
+export interface PrComment {
+  id: string;
+  author: string;
+  authorAvatar: string | null;
+  body: string;
+  createdAt: UnixTime;
+  url: string | null;
+}
+
+/** Fil de discussion d'une ligne (ou d'une plage) ; `line` nulle : fil obsolète. */
+export interface PrThread {
+  id: string;
+  path: string;
+  line: number | null;
+  startLine: number | null;
+  originalLine: number | null;
+  side: DiffSide;
+  outdated: boolean;
+  resolved: boolean;
+  canResolve: boolean;
+  canReply: boolean;
+  comments: PrComment[];
+}
+
+/** Événement de la conversation : commentaire général, ou revue avec sa décision. */
+export interface PrEvent {
+  id: string;
+  kind: 'comment' | 'review';
+  author: string;
+  authorAvatar: string | null;
+  body: string;
+  state: ReviewState | null;
+  createdAt: UnixTime;
+  url: string | null;
+}
+
+/** Actions de revue offertes par l'hébergeur (les autres sont masquées). */
+export interface ReviewFeatures {
+  lineComments: boolean;
+  approve: boolean;
+  requestChanges: boolean;
+  resolveThreads: boolean;
+  /** L'état « vu » des fichiers est tenu par l'hébergeur (GitHub), sinon par Gitsune. */
+  viewedSync?: boolean;
+}
+
+export interface PrDetail {
+  id: string;
+  number: number;
+  title: string;
+  body: string;
+  url: string;
+  author: string;
+  authorAvatar: string | null;
+  state: 'open' | 'merged' | 'closed';
+  draft: boolean;
+  sourceBranch: string;
+  targetBranch: string;
+  /** Commit relu : les commentaires de ligne s'y rattachent. */
+  headSha: string;
+  /** Commit de la branche visée d'où part le diff (vide si inconnu). */
+  baseSha?: string;
+  viewer: string;
+  viewerIsAuthor: boolean;
+  review: ReviewState;
+  reviewers: Reviewer[];
+  files: PrFile[];
+  /** Fichiers ou fils incomplets (très grosse PR). */
+  truncated: boolean;
+  /** Diff calculé localement (Azure DevOps) sans les commits de la PR : un fetch les apporte. */
+  missingCommits: boolean;
+  events: PrEvent[];
+  threads: PrThread[];
+  features: ReviewFeatures;
+}
+
+/** Commentaire de ligne d'une revue en attente (`startLine` : début d'une plage). */
+export interface NewReviewComment {
+  path: string;
+  line: number;
+  startLine?: number | null;
+  side: DiffSide;
+  /** Même ligne de l'autre côté, pour une ligne de contexte (exigée par GitLab). */
+  otherLine?: number | null;
+  body: string;
+}
+
+export type ReviewEvent = 'comment' | 'approve' | 'request-changes';
+
+/** Revue envoyée d'un bloc : décision, synthèse et commentaires en attente. */
+export interface ReviewSubmission {
+  event: ReviewEvent;
+  body: string;
+  commitId: string;
+  comments: NewReviewComment[];
+}
+
+/** Revue d'une PR par l'IA : titre, description et patchs des fichiers. */
+export interface AiPrReviewRequest {
+  provider: AiService;
+  model: string;
+  endpoint?: string;
+  language: string;
+  title: string;
+  description: string;
+  files: { path: string; patch: string | null; additions: number; deletions: number }[];
 }
 
 /* ── Issues et projets (GitHub, GitLab, Azure Boards, Bitbucket) ──────────── */
@@ -1188,6 +1560,8 @@ export type SourceChannel = 'stable' | 'continuous';
 export type UpdatePolicy = 'auto' | 'prompt';
 /** Assistant dont le dossier de l'utilisateur reçoit les skills. */
 export type SkillTarget = 'claude' | 'copilot';
+/** Ressources utilisées d'une source : dépôt commun, ou dépôt dédié aux hooks / aux skills. */
+export type SourceScope = 'all' | 'hooks' | 'skills';
 export type DeployMode = 'link' | 'junction' | 'copy';
 export type DeploymentStatus = 'ok' | 'modified' | 'kept' | 'foreign' | 'orphan' | 'failed';
 export type SourceStatus =
@@ -1221,6 +1595,13 @@ export interface Source {
   lastError: AppError | null;
   targets: SkillTarget[];
   excluded: string[];
+  /** Ressources utilisées (le reste du contenu est ignoré). */
+  scope: SourceScope;
+  /**
+   * Mise à jour automatique retenue : ce que la version disponible ajoute (hooks, skills,
+   * outils autorisés, exécutables), à valider avant de l'appliquer.
+   */
+  review?: string[];
 }
 
 export interface SourceSkill {
@@ -1277,6 +1658,8 @@ export interface SourceCheck {
   applied: string | null;
   changes: number;
   error: AppError | null;
+  /** Mise à jour automatique retenue : ce qu'elle ajoute, à valider. */
+  review?: string[];
 }
 
 export interface SourcesCheck {
@@ -1293,6 +1676,8 @@ export interface NewSource {
   /** Absente : « proposer » si la source fournit des hooks, sinon « automatique ». */
   policy?: UpdatePolicy | null;
   accountId?: string | null;
+  /** Absente : hooks et skills. */
+  scope?: SourceScope;
 }
 
 /** Réglages d'une source : seuls les champs présents changent. */
@@ -1305,6 +1690,7 @@ export interface SourceOptions {
   accountId?: string;
   targets?: SkillTarget[];
   excluded?: string[];
+  scope?: SourceScope;
 }
 
 /** Skill déployée dans les dossiers de l'utilisateur (valable dans tous les dépôts). */
@@ -1475,6 +1861,19 @@ export interface RepoSettings {
   hiddenBranches: string[];
   /** Portée du graphe à l'ouverture (`null` : héritée, sinon la dernière choisie). */
   defaultScope: DefaultGraphScope | null;
+}
+
+/** Ce qu'un export des réglages retient d'un dépôt (`crates/gitsune-core/src/transfer.rs`). */
+export interface RepoSnapshot {
+  path: string;
+  /** Faux : dossier absent ou qui n'est plus un dépôt. */
+  exists: boolean;
+  /** `origin` d'abord. */
+  remotes: { name: string; url: string }[];
+  branch: string | null;
+  /** Niveau du dépôt seulement (`.git/config`). */
+  settings: RepoSettings | null;
+  inherit: boolean;
 }
 
 /** Règles d'un espace de travail qui contient le dépôt. */
@@ -1700,3 +2099,23 @@ export interface AiFiles {
   truncated: boolean;
   elapsedMs: number;
 }
+
+/** Version de Gitsune plus récente publiée sur le site des téléchargements (Bestiaire). */
+export interface UpdateInfo {
+  current: string;
+  version: string;
+  date: string | null;
+  /** Notes de version (Markdown). */
+  notes: string;
+  prerelease: boolean;
+  /** Installateur pour ce système ; `null` : rien à télécharger ici (page du site). */
+  file: { name: string; size: number } | null;
+  /** L'installateur sera vérifié par signature (en plus de son empreinte SHA-256). */
+  signed: boolean;
+  /** Installation sur place puis redémarrage (Windows, AppImage) ; sinon fichier ouvert. */
+  installs: boolean;
+  pageUrl: string;
+}
+
+/** Issue de l'installation : redémarrage, ou fichier ouvert par le système. */
+export type InstallOutcome = 'restarting' | 'opened';

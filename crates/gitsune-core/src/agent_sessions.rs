@@ -6,7 +6,6 @@
 
 use std::collections::HashMap;
 
-use git2::Sort;
 use serde::Serialize;
 
 use crate::error::Result;
@@ -44,8 +43,6 @@ pub fn session_url(message: &str) -> Option<&str> {
 /// Sessions Claude Code des commits récents du dépôt, la plus récente d'abord.
 pub fn claude_sessions(path: &str, max_commits: usize) -> Result<Vec<AgentSessionTrace>> {
     let git = repo::open(path)?;
-    let mut walk = git.revwalk()?;
-    walk.set_sorting(Sort::TIME)?;
     // Sommets des branches locales et distantes, et branche courante.
     let mut tips: HashMap<git2::Oid, Vec<String>> = HashMap::new();
     for reference in git.references()?.flatten() {
@@ -56,18 +53,17 @@ pub fn claude_sessions(path: &str, max_commits: usize) -> Result<Vec<AgentSessio
             continue;
         }
         if let Ok(commit) = reference.peel_to_commit() {
-            let _ = walk.push(commit.id());
             tips.entry(commit.id()).or_default().push(name);
         }
     }
-    let _ = walk.push_head();
+    let mut starts: Vec<git2::Oid> = tips.keys().copied().collect();
+    starts.extend(git.head().ok().and_then(|h| h.target()));
 
     let mut sessions: Vec<AgentSessionTrace> = Vec::new();
     let mut index: HashMap<String, usize> = HashMap::new();
-    for id in walk.take(max_commits).flatten() {
-        let Ok(commit) = git.find_commit(id) else {
-            continue;
-        };
+    // Parcours borné aux `max_commits` plus récents (jamais tout l'historique).
+    for commit in crate::history::recent_commits(&git, starts, None, max_commits) {
+        let id = commit.id();
         let Some(url) = commit.message().ok().and_then(session_url) else {
             continue;
         };

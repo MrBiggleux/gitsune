@@ -9,12 +9,16 @@ use serde_json::{json, Value};
 
 use super::issues::*;
 use super::{net_error, parse_time, text, PrFilter};
-use crate::accounts::Account;
+use crate::accounts::{Account, AccountCheck};
 
 const API: &str = "https://api.bitbucket.org/2.0";
 const HOST: &str = "bitbucket.org";
 const READ_SCOPE: &str = "issue";
 const WRITE_SCOPE: &str = "issue:write";
+
+/// Portée pour lire le profil (« Account: Read » d'un mot de passe d'application,
+/// `read:user:bitbucket` d'un jeton d'API).
+const ACCOUNT_SCOPE: &str = "account";
 
 /// Types d'issue proposés à la création.
 const KINDS: &[&str] = &["bug", "enhancement", "proposal", "task"];
@@ -530,9 +534,66 @@ pub async fn comment_issue(
     ))
 }
 
+/* ── Compte ─────────────────────────────────────────────────────────────── */
+
+/// Profil renvoyé par `GET /2.0/user`. Bitbucket ne publie pas d'adresse : l'adresse des
+/// commits reste celle saisie (ou celle de l'auteur global).
+pub(crate) fn parse_user(user: &Value) -> AccountCheck {
+    AccountCheck {
+        ok: true,
+        username: text(&user["username"]),
+        name: text(&user["display_name"]),
+        avatar_url: text(&user["links"]["avatar"]["href"]),
+        email: None,
+        error: None,
+        missing_scopes: Vec::new(),
+    }
+}
+
+/// Vérifie un compte : mêmes identifiants que pour les issues (nom d'utilisateur, puis
+/// adresse du compte avec un jeton d'API Atlassian).
+pub async fn check(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+) -> Result<AccountCheck, Error> {
+    let user = request(
+        client,
+        account,
+        reqwest::Method::GET,
+        &format!("{API}/user"),
+        token,
+        None,
+        ACCOUNT_SCOPE,
+    )
+    .await?;
+    Ok(parse_user(&user))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `GET /2.0/user`, et refus réel d'un jeton invalide (401, message de l'API gardé).
+    #[test]
+    fn verification_du_compte() {
+        let check = parse_user(&json!({
+            "username": "sylvain", "display_name": "Sylvain",
+            "links": { "avatar": { "href": "https://bitbucket.org/account/sylvain/avatar/" } }
+        }));
+        assert!(check.ok);
+        assert_eq!(check.username.as_deref(), Some("sylvain"));
+        assert_eq!(check.name.as_deref(), Some("Sylvain"));
+        assert!(check.avatar_url.unwrap().contains("avatar"));
+        assert_eq!(check.email, None);
+        let refused = api_error(
+            401,
+            r#"{"type": "error", "error": {"message": "Token is invalid, expired, or not supported for this endpoint."}}"#,
+            ACCOUNT_SCOPE,
+        );
+        assert_eq!(refused.code, gitsune_core::ErrorCode::TokenRejected);
+        assert!(refused.detail.unwrap().starts_with("Token is invalid"));
+    }
     use gitsune_core::types::ProviderKind;
     use gitsune_core::ErrorCode;
 
@@ -682,6 +743,9 @@ mod tests {
             username: "moi".into(),
             email: Some("moi@exemple.org".into()),
             organization: None,
+            auth: Default::default(),
+            tenant: None,
+            repo_filter: None,
             ssh_key_path: None,
             avatar_url: None,
             has_token: true,

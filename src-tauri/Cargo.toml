@@ -17,6 +17,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+tempfile.workspace = true
 gitsune-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -26,6 +27,14 @@ tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots", "http2"] }
 futures = "0.3"
+# Attente entre deux interrogations (connexion Microsoft), réponse WinHTTP en `http::Response`.
+tokio = { version = "1", features = ["time"] }
+http = "1"
+# Mises à jour : versions, empreinte SHA-256 et signature minisign des installateurs.
+semver = "1"
+sha2 = "0.10"
+base64 = "0.22"
+minisign-verify = "0.2"
 notify = "8"
 # Dossiers à surveiller : ceux que .gitignore n’exclut pas (inotify, un par dossier).
 ignore = "0.4"
@@ -51,6 +60,7 @@ keyring = { version = "3", features = ["windows-native"] }
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_System_Com",
+  "Win32_Networking_WinHttp",
   "Win32_System_Registry",
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
@@ -63,4 +73,3 @@ keyring = { version = "3", features = ["apple-native"] }
 keyring = { version = "3", features = ["linux-native-sync-persistent", "crypto-rust"] }
 
 [dev-dependencies]
-tempfile.workspace = true

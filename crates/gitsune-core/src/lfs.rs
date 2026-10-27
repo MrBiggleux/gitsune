@@ -120,8 +120,23 @@ pub fn lfs_patterns(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Version de git-lfs, lue une fois par programme (un processus lancé à chaque ouverture
+/// d'un dépôt coûte des dizaines de millisecondes, davantage sous Windows).
 fn lfs_version(runtime: &GitRuntime) -> Option<String> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static VERSIONS: OnceLock<Mutex<HashMap<PathBuf, Option<String>>>> = OnceLock::new();
     let lfs = runtime.lfs()?;
+    let cache = VERSIONS.get_or_init(Default::default);
+    if let Some(known) = cache.lock().ok()?.get(&lfs) {
+        return known.clone();
+    }
+    let version = read_lfs_version(&lfs);
+    cache.lock().ok()?.insert(lfs, version.clone());
+    version
+}
+
+fn read_lfs_version(lfs: &Path) -> Option<String> {
     let mut cmd = Command::new(lfs);
     cmd.arg("version");
     #[cfg(windows)]
@@ -139,7 +154,7 @@ fn lfs_version(runtime: &GitRuntime) -> Option<String> {
 
 pub fn lfs_info(path: &str, runtime: &GitRuntime) -> Result<LfsInfo> {
     let repo = open(path)?;
-    let text = std::fs::read_to_string(attributes_path(&repo)?).unwrap_or_default();
+    let text = repo::read_no_follow(&attributes_path(&repo)?);
     let patterns = lfs_patterns(&text);
     let version = lfs_version(runtime);
     Ok(LfsInfo {
@@ -157,13 +172,13 @@ pub fn lfs_track(path: &str, pattern: &str, runtime: &GitRuntime) -> Result<LfsI
         bail!(InvalidPattern, pattern);
     }
     let file = attributes_path(&repo)?;
-    let mut text = std::fs::read_to_string(&file).unwrap_or_default();
+    let mut text = repo::read_no_follow(&file);
     if !lfs_patterns(&text).iter().any(|p| p == pattern) {
         if !text.is_empty() && !text.ends_with('\n') {
             text.push('\n');
         }
         text.push_str(&format!("{pattern} filter=lfs diff=lfs merge=lfs -text\n"));
-        std::fs::write(&file, text)?;
+        repo::write_no_follow(&file, text.as_bytes(), false)?;
     }
     lfs_info(path, runtime)
 }
@@ -171,7 +186,7 @@ pub fn lfs_track(path: &str, pattern: &str, runtime: &GitRuntime) -> Result<LfsI
 pub fn lfs_untrack(path: &str, pattern: &str, runtime: &GitRuntime) -> Result<LfsInfo> {
     let repo = open(path)?;
     let file = attributes_path(&repo)?;
-    let text = std::fs::read_to_string(&file).unwrap_or_default();
+    let text = repo::read_no_follow(&file);
     let kept: Vec<&str> = text
         .lines()
         .filter(|l| {
@@ -183,7 +198,7 @@ pub fn lfs_untrack(path: &str, pattern: &str, runtime: &GitRuntime) -> Result<Lf
     if !out.is_empty() {
         out.push('\n');
     }
-    std::fs::write(&file, out)?;
+    repo::write_no_follow(&file, out.as_bytes(), false)?;
     lfs_info(path, runtime)
 }
 
@@ -211,14 +226,37 @@ fn basic_auth(user: &str, token: &str) -> String {
     format!("Authorization: Basic {out}")
 }
 
+/// Identification d'un transfert LFS : jeton d'un compte, pour l'URL de son remote.
+pub struct LfsAuth {
+    /// URL du remote dont le compte a donné le jeton.
+    pub url: String,
+    pub user: String,
+    pub token: String,
+}
+
+/// Origine HTTPS d'une URL (`https://hôte[:port]/`), sans identifiants ni chemin ; `None`
+/// pour toute autre URL (HTTP en clair, SSH…).
+fn https_origin(url: &str) -> Option<String> {
+    let url = url.trim();
+    if !crate::remote::is_https(url) {
+        return None;
+    }
+    let rest = &url[8..];
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let host = authority.rsplit('@').next()?;
+    (!host.is_empty()).then(|| format!("https://{}/", host.to_ascii_lowercase()))
+}
+
 /// Lance `git <args>` dans la copie de travail. Le jeton éventuel passe par
 /// l'environnement (GIT_CONFIG_COUNT…), jamais par les arguments (visibles des autres
-/// processus). Renvoie la sortie standard.
+/// processus), et seulement pour l'hôte du remote en HTTPS (`http.<origine>.extraHeader`) :
+/// un `lfs.url` venu du dépôt (`.lfsconfig`) vers un autre serveur ne le reçoit pas.
+/// Renvoie la sortie standard.
 fn run_git(
     runtime: &GitRuntime,
     dir: &Path,
     args: &[&str],
-    auth: Option<&(String, String)>,
+    auth: Option<&LfsAuth>,
 ) -> Result<String> {
     let git = runtime.git().ok_or_else(|| err!(GitUnavailable))?;
     if runtime.lfs().is_none() {
@@ -228,10 +266,10 @@ fn run_git(
     cmd.args(args)
         .current_dir(dir)
         .env("GIT_TERMINAL_PROMPT", "0");
-    if let Some((user, token)) = auth {
+    if let Some((auth, origin)) = auth.and_then(|a| Some((a, https_origin(&a.url)?))) {
         cmd.env("GIT_CONFIG_COUNT", "1")
-            .env("GIT_CONFIG_KEY_0", "http.extraHeader")
-            .env("GIT_CONFIG_VALUE_0", basic_auth(user, token));
+            .env("GIT_CONFIG_KEY_0", format!("http.{origin}.extraHeader"))
+            .env("GIT_CONFIG_VALUE_0", basic_auth(&auth.user, &auth.token));
     }
     let out = cmd.output()?;
     if !out.status.success() {
@@ -242,11 +280,16 @@ fn run_git(
 }
 
 /// `git lfs install --local` puis `git lfs pull`.
-pub fn lfs_pull(path: &str, runtime: &GitRuntime, auth: Option<(String, String)>) -> Result<()> {
+pub fn lfs_pull(path: &str, runtime: &GitRuntime, auth: Option<LfsAuth>) -> Result<()> {
     let repo = open(path)?;
     let dir = repo::workdir(&repo)?;
     for args in [&["lfs", "install", "--local"][..], &["lfs", "pull"][..]] {
-        run_git(runtime, &dir, args, auth.as_ref())?;
+        run_git(
+            runtime,
+            &dir,
+            args,
+            auth.as_ref().filter(|_| args[1] == "pull"),
+        )?;
     }
     Ok(())
 }
@@ -572,5 +615,20 @@ mod tests {
         assert_eq!(basic_auth("x", "abc"), "Authorization: Basic eDphYmM=");
         assert_eq!(basic_auth("ab", "c"), "Authorization: Basic YWI6Yw==");
         assert_eq!(basic_auth("ab", "cd"), "Authorization: Basic YWI6Y2Q=");
+    }
+
+    #[test]
+    fn jeton_limite_a_l_origine_https() {
+        assert_eq!(
+            https_origin("https://moi@GitHub.com:8443/a/b.git").as_deref(),
+            Some("https://github.com:8443/")
+        );
+        assert_eq!(
+            https_origin("HTTPS://dev.azure.com/org/p/_git/r").as_deref(),
+            Some("https://dev.azure.com/")
+        );
+        assert_eq!(https_origin("http://github.com/a/b.git"), None);
+        assert_eq!(https_origin("git@github.com:a/b.git"), None);
+        assert_eq!(https_origin("https:///a"), None);
     }
 }

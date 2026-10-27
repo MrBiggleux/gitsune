@@ -5,7 +5,7 @@
  */
 import { t } from '../i18n';
 import { isEngineError, type EngineError } from '../i18n/errors';
-import { accountFor } from '../store/accounts';
+import { accountFor, remoteAccountsOf, useAccounts } from '../store/accounts';
 import { useRepos } from '../store/repos';
 import { protectionOf, pruneOf, pullStrategyOf } from '../store/repoSettings';
 import { repoName } from '../store/recent';
@@ -25,7 +25,11 @@ import { mergeHow } from './mergeHow';
 import { isMergedState, loadMergedPrs, useMergeStates } from '../store/mergeStates';
 import { confirm, useUi } from '../store/ui';
 import { backend } from './backend';
+import { openRepo } from './open';
+import { useWorktrees } from '../store/worktrees';
 import type {
+  NewWorktree,
+  WorktreeInfo,
   IgnoreTarget,
   MergeOutcome,
   PullStrategy,
@@ -44,14 +48,37 @@ const infoOf = (path: string) => repo(path)?.info ?? useTabStatus.getState().inf
 const refresh = (path: string) =>
   repo(path) ? useRepos.getState().refresh(path) : refreshTab(path);
 
-/** Compte du dépôt pour un remote (par défaut `origin`, ou le premier). */
+/**
+ * Remote principal, celui des pull requests et des issues (comme le moteur) : `origin` s'il
+ * est hébergé, sinon le premier remote hébergé, sinon `origin` ou le premier.
+ */
+export function mainRemote<R extends { name: string; hosted: unknown }>(remotes: R[]) {
+  return (
+    remotes.find((r) => r.name === 'origin' && r.hosted) ??
+    remotes.find((r) => r.hosted) ??
+    remotes.find((r) => r.name === 'origin') ??
+    remotes[0]
+  );
+}
+
+/** Compte du dépôt pour un remote (par défaut le remote principal). */
 export function repoAccount(path: string, remoteName?: string) {
   const remotes = infoOf(path)?.remotes ?? [];
-  const remote =
-    remotes.find((r) => r.name === (remoteName ?? 'origin')) ??
-    (remoteName ? undefined : remotes[0]);
+  const remote = remoteName ? remotes.find((r) => r.name === remoteName) : mainRemote(remotes);
   return accountFor(path, remote ?? null);
 }
+
+/**
+ * Compte du remote principal, une fois les comptes chargés : au lancement, un onglet peut
+ * interroger l'hébergeur avant leur lecture (le moteur prendrait alors le compte par défaut).
+ */
+export async function accountOf(path: string) {
+  await useAccounts.getState().ready();
+  return repoAccount(path);
+}
+
+/** Compte de chaque remote du dépôt, pour une opération qui peut en toucher plusieurs. */
+const remoteAccounts = (path: string) => remoteAccountsOf(path, infoOf(path)?.remotes ?? []);
 
 /** Après une fusion, un rebase… : message, et vue des conflits s'il y en a. */
 function outcome(path: string, result: MergeOutcome | RebaseOutcome | undefined, what: string) {
@@ -109,6 +136,38 @@ function offerSkipHooks(error: EngineError, retry: () => void | Promise<void>) {
   });
 }
 
+/**
+ * Opération refusée parce qu'elle écraserait des modifications locales (le moteur ne
+ * touche alors à rien) : propose de les mettre en stash, de relancer l'opération, puis de
+ * les réappliquer (pop). Si l'opération laisse des conflits, le stash est gardé.
+ */
+function offerStash(path: string, error: EngineError, retry: () => Promise<unknown>) {
+  const files = (error.subject ?? '').split(', ').filter(Boolean);
+  confirm({
+    title: t('repo.actions.localChanges.title'),
+    message: [t('repo.actions.localChanges.message'), '', ...files.map((f) => `• ${f}`)].join('\n'),
+    confirm: t('repo.actions.localChanges.stashAndRetry'),
+    onConfirm: async () => {
+      const stashed = await run(path, t('repo.actions.localChanges.stashFailed'), () =>
+        backend.stashSave(path, t('repo.actions.localChanges.stashMessage'), true).then(() => true),
+      );
+      if (!stashed) return;
+      await retry();
+      if (infoOf(path)?.state === 'clean') await git.stashApply(path, 0, true);
+      else notify.info(t('repo.actions.localChanges.stashKept'), undefined, { path });
+    },
+  });
+}
+
+/** Lance `call` ; un refus pour modifications locales propose `offerStash` (puis `retry`). */
+function guarded<T>(path: string, call: () => Promise<T>, retry: () => Promise<unknown>) {
+  return call().catch((error: unknown) => {
+    if (isEngineError(error) && error.code === 'localChangesWouldBeOverwritten')
+      offerStash(path, error, retry);
+    throw error;
+  });
+}
+
 /** Erreurs de la phase réseau d'un pull (récupération auprès du remote). */
 const NETWORK_ERRORS = new Set([
   'network',
@@ -160,7 +219,11 @@ async function run<T>(path: string, title: string, action: () => Promise<T>) {
 export const git = {
   async fetch(path: string, quiet = false) {
     // `fetch.prune` du dépôt (sinon de la configuration globale, sinon activé).
-    const options = { prune: pruneOf(path), accountId: repoAccount(path) };
+    const options = {
+      prune: pruneOf(path),
+      accountId: repoAccount(path),
+      remoteAccounts: remoteAccounts(path),
+    };
     const result = quiet
       ? await backend.fetch(path, options, `auto-${Date.now()}`).then(
           () => true,
@@ -283,23 +346,27 @@ export const git = {
             ? t('repo.actions.pullConflicts')
             : t('repo.actions.branchUpToDate'),
       (opId) =>
-        backend
-          .pull(
-            path,
-            {
-              rebase,
-              ffOnly,
-              accountId: repoAccount(path, tracked),
-              noVerify,
-              fetchAll,
-              prune: pruneOf(path),
-            },
-            opId,
-          )
-          .catch((error: unknown) => {
-            if (isEngineError(error) && error.code === 'hookFailed') refused = error;
-            throw error;
-          }),
+        guarded(
+          path,
+          () =>
+            backend.pull(
+              path,
+              {
+                rebase,
+                ffOnly,
+                accountId: repoAccount(path, tracked),
+                remoteAccounts: remoteAccounts(path),
+                noVerify,
+                fetchAll,
+                prune: pruneOf(path),
+              },
+              opId,
+            ),
+          () => git.pull(path, strategy, noVerify),
+        ).catch((error: unknown) => {
+          if (isEngineError(error) && error.code === 'hookFailed') refused = error;
+          throw error;
+        }),
       // L'échec dit à quelle étape : récupération (réseau), fusion / rebase, ou hook.
       {
         path,
@@ -339,7 +406,13 @@ export const git = {
           backend
             .push(
               path,
-              { force: forced, tags: false, accountId: repoAccount(path), noVerify },
+              {
+                force: forced,
+                tags: false,
+                accountId: repoAccount(path),
+                remoteAccounts: remoteAccounts(path),
+                noVerify,
+              },
               opId,
             )
             .then(() => true)
@@ -406,17 +479,38 @@ export const git = {
       t('repo.actions.pushingTags'),
       t('repo.actions.tagsPushed'),
       (opId) =>
-        backend.push(path, { force: false, tags: true, accountId: repoAccount(path) }, opId),
+        backend.push(
+          path,
+          {
+            force: false,
+            tags: true,
+            accountId: repoAccount(path),
+            remoteAccounts: remoteAccounts(path),
+          },
+          opId,
+        ),
       { path },
     );
     await refresh(path);
   },
 
-  checkout: (path: string, ref: string) =>
-    run(path, t('repo.actions.checkoutFailed'), () => backend.checkout(path, ref)),
+  checkout: (path: string, ref: string): Promise<void | undefined> =>
+    run(path, t('repo.actions.checkoutFailed'), () =>
+      guarded(
+        path,
+        () => backend.checkout(path, ref),
+        () => git.checkout(path, ref),
+      ),
+    ),
 
-  checkoutCommit: (path: string, id: string) =>
-    run(path, t('repo.actions.checkoutFailed'), () => backend.checkoutCommit(path, id)),
+  checkoutCommit: (path: string, id: string): Promise<void | undefined> =>
+    run(path, t('repo.actions.checkoutFailed'), () =>
+      guarded(
+        path,
+        () => backend.checkoutCommit(path, id),
+        () => git.checkoutCommit(path, id),
+      ),
+    ),
 
   async checkoutRef(path: string, ref: RefInfo) {
     if (ref.kind === 'local' && ref.isHead) return;
@@ -424,9 +518,79 @@ export const git = {
     await git.checkout(path, ref.shorthand);
   },
 
+  /** Crée un worktree (branche existante ou nouvelle) et l'ouvre dans un onglet si `open`. */
+  async addWorktree(path: string, worktree: NewWorktree, open: boolean) {
+    const info = await run(path, t('worktrees.addFailed'), () =>
+      backend.addWorktree(path, worktree),
+    );
+    await useWorktrees.getState().load(path);
+    if (!info) return;
+    notify.success(t('worktrees.added', { branch: worktree.branch }), info.path, { path });
+    if (open) await openRepo(info.path);
+  },
+
+  /**
+   * Supprime un worktree (son dossier ; la branche reste). Confirmation, puis une seconde,
+   * explicite, s'il a des modifications non commitées (elles seraient perdues).
+   */
+  removeWorktree(path: string, worktree: WorktreeInfo) {
+    const label = worktree.branch ?? worktree.name;
+    const done = async (force: boolean) => {
+      try {
+        await backend.removeWorktree(path, worktree.name, force);
+      } catch (error) {
+        if (!force && isEngineError(error) && error.code === 'worktreeHasChanges') {
+          confirm({
+            title: t('worktrees.dirtyTitle', { name: label }),
+            message: t('worktrees.dirtyMessage'),
+            confirm: t('worktrees.removeAnyway'),
+            danger: true,
+            onConfirm: () => done(true),
+          });
+          return;
+        }
+        notify.error(t('worktrees.removeFailed'), error, { path });
+        return;
+      }
+      // Son onglet, s'il est ouvert, n'a plus de dossier.
+      const tabs = useTabs.getState();
+      for (const tab of tabs.tabs.filter((tab) => tab.path === worktree.path)) tabs.close(tab.id);
+      notify.success(t('worktrees.removed', { name: label }), undefined, { path });
+      await useWorktrees.getState().load(path);
+      await refresh(path);
+    };
+    confirm({
+      title: t('worktrees.removeTitle', { name: label }),
+      message: worktree.missing
+        ? t('worktrees.removeMissingMessage')
+        : t('worktrees.removeMessage', { path: worktree.path }),
+      confirm: t('common.delete'),
+      danger: true,
+      onConfirm: () => done(false),
+    });
+  },
+
+  async lockWorktree(path: string, worktree: WorktreeInfo, locked: boolean) {
+    await attempt(t('worktrees.lockFailed'), () =>
+      backend.lockWorktree(path, worktree.name, locked, locked ? 'gitsune' : null),
+    );
+    await useWorktrees.getState().load(path);
+  },
+
+  async pruneWorktrees(path: string) {
+    const count = await attempt(t('worktrees.pruneFailed'), () => backend.pruneWorktrees(path));
+    if (count !== undefined) notify.success(t('worktrees.pruned', { count }), undefined, { path });
+    await useWorktrees.getState().load(path);
+  },
+
   createBranch: (path: string, name: string, from: string, checkout: boolean) =>
     run(path, t('repo.actions.createBranchFailed'), async () => {
-      await backend.createBranch(path, name, from, checkout);
+      // Branche créée même si son extraction est refusée : on réessaie l'extraction seule.
+      await guarded(
+        path,
+        () => backend.createBranch(path, name, from, checkout),
+        () => git.checkout(path, name),
+      );
       notify.success(t('repo.actions.branchCreated', { name }), undefined, { path });
     }),
 
@@ -560,28 +724,47 @@ export const git = {
     });
   },
 
-  merge: (path: string, ref: string, noFastForward = false) =>
+  merge: (path: string, ref: string, noFastForward = false): Promise<void> =>
     hooked(path, t('repo.actions.mergeFailed'), t('repo.actions.mergeOf', { ref }), (noVerify) =>
-      backend.merge(path, ref, { noFastForward, noVerify }),
+      guarded(
+        path,
+        () => backend.merge(path, ref, { noFastForward, noVerify }),
+        () => git.merge(path, ref, noFastForward),
+      ),
     ),
 
-  rebase: (path: string, onto: string) =>
+  rebase: (path: string, onto: string): Promise<void> =>
     hooked(
       path,
       t('repo.actions.rebaseFailed'),
       t('repo.actions.rebaseOnto', { ref: onto }),
-      (noVerify) => backend.rebase(path, onto, noVerify),
+      (noVerify) =>
+        guarded(
+          path,
+          () => backend.rebase(path, onto, noVerify),
+          () => git.rebase(path, onto),
+        ),
     ),
 
-  async cherryPick(path: string, id: string) {
+  async cherryPick(path: string, id: string): Promise<void> {
     const result = await run(path, t('repo.actions.cherryPickFailed'), () =>
-      backend.cherryPick(path, id),
+      guarded(
+        path,
+        () => backend.cherryPick(path, id),
+        () => git.cherryPick(path, id),
+      ),
     );
     outcome(path, result, t('repo.actions.cherryPick'));
   },
 
-  async revert(path: string, id: string) {
-    const result = await run(path, t('repo.actions.revertFailed'), () => backend.revert(path, id));
+  async revert(path: string, id: string): Promise<void> {
+    const result = await run(path, t('repo.actions.revertFailed'), () =>
+      guarded(
+        path,
+        () => backend.revert(path, id),
+        () => git.revert(path, id),
+      ),
+    );
     outcome(path, result, t('repo.actions.revert'));
   },
 

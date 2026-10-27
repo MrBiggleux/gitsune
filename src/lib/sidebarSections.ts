@@ -6,12 +6,13 @@
 import type { MessageKey } from '../i18n';
 
 export type SidebarSection =
-  'local' | 'remote' | 'prs' | 'issues' | 'submodules' | 'tags' | 'stashes';
+  'local' | 'remote' | 'worktrees' | 'prs' | 'issues' | 'submodules' | 'tags' | 'stashes';
 
 /** Sections, dans l'ordre de la barre latérale. */
 export const SIDEBAR_SECTIONS: SidebarSection[] = [
   'local',
   'remote',
+  'worktrees',
   'prs',
   'issues',
   'submodules',
@@ -23,6 +24,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
 export const SIDEBAR_SECTION_LABELS: Record<SidebarSection, MessageKey> = {
   local: 'repo.sidebar.localBranches',
   remote: 'repo.sidebar.remotes',
+  worktrees: 'worktrees.title',
   prs: 'repo.sidebar.pullRequests',
   issues: 'issues.sidebar',
   submodules: 'submodules.title',

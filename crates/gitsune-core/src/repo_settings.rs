@@ -490,6 +490,13 @@ fn template_text(path: &std::path::Path) -> Option<String> {
     std::fs::read_to_string(path).ok()
 }
 
+/// Paramètres propres au dépôt (`.git/config`) et `gitsune.inherit`, sans les niveaux
+/// supérieurs : ce qu'un export des réglages emporte.
+pub fn local_settings(repo: &git2::Repository) -> Result<(RepoSettings, bool)> {
+    let local = repo.config()?.open_level(ConfigLevel::Local)?;
+    Ok((read(&local), boolean(&local, INHERIT).unwrap_or(true)))
+}
+
 /// Paramètres du dépôt, règles communes et de son espace de travail (`roots` : dossiers
 /// des espaces connus de l'interface), valeurs héritées de la configuration globale de Git
 /// et modèle de message.

@@ -16,7 +16,7 @@ use crate::ops::{merge_in, rebase_in};
 use crate::repo::{self, open};
 use crate::types::{
     CloneOptions, FetchOptions, MergeOptions, MergeOutcome, ProgressPhase, PullOptions,
-    PushOptions, RebaseOutcome,
+    PushOptions, RebaseOutcome, RemoteCheck,
 };
 
 /// Identifiants fournis par l'application (comptes, trousseau).
@@ -73,6 +73,12 @@ impl<'a> Throttle<'a> {
             failure: RefCell::new(None),
             host: RefCell::new(None),
         }
+    }
+
+    /// Hôte de l'opération, connu d'avance : une erreur levée avant tout rappel (défi
+    /// d'identification illisible pour WinHTTP, réseau) le nomme quand même.
+    pub(crate) fn know_host(&self, url: &str) {
+        *self.host.borrow_mut() = Some(url_host(url).unwrap_or_else(|| url.to_string()));
     }
 
     /// Note la cause d'un échec et renvoie l'erreur à donner à libgit2.
@@ -273,7 +279,8 @@ pub(crate) fn callbacks<'a>(
         if allowed.contains(CredentialType::USER_PASS_PLAINTEXT) {
             let step = https_step;
             https_step += 1;
-            if step == 0 {
+            // Jamais de jeton en clair : une URL `http://` (sous-module, lien reçu…) n'en reçoit pas.
+            if step == 0 && is_https(url) {
                 if let Some((user, token)) = creds.https(url) {
                     return Cred::userpass_plaintext(&user, &token);
                 }
@@ -329,9 +336,16 @@ pub(crate) fn callbacks<'a>(
 /// schemes : The operation identifier is not valid ») ; l'identification directe l'évite, et
 /// économise un aller-retour. Jamais pour une autre URL que celle du compte (le fournisseur
 /// ne répond que pour l'hôte du compte), jamais en clair (HTTP).
+/// URL chiffrée (HTTPS) : seule à pouvoir recevoir un jeton.
+pub fn is_https(url: &str) -> bool {
+    url.trim()
+        .get(..8)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"))
+}
+
 pub(crate) fn auth_header(creds: &dyn CredentialProvider, url: &str) -> Option<String> {
     use base64::Engine;
-    if !url.trim().to_ascii_lowercase().starts_with("https://") {
+    if !is_https(url) {
         return None;
     }
     let (user, token) = creds.https(url)?;
@@ -345,9 +359,16 @@ pub(crate) fn fetch_options<'a>(
     url: Option<&str>,
 ) -> git2::FetchOptions<'a> {
     let mut fo = git2::FetchOptions::new();
+    if let Some(url) = url {
+        throttle.know_host(url);
+    }
     fo.remote_callbacks(callbacks(creds, throttle));
     if let Some(header) = url.and_then(|u| auth_header(creds, u)) {
         fo.custom_headers(&[&header]);
+        // libgit2 renvoie les en-têtes ajoutés après une redirection, même vers un autre
+        // site : le jeton partirait chez l'hôte de destination. Les redirections sur le même
+        // hôte (dépôt renommé chez GitHub) restent suivies.
+        fo.follow_redirects(git2::RemoteRedirect::None);
     }
     let mut proxy = ProxyOptions::new();
     proxy.auto();
@@ -438,6 +459,65 @@ pub fn update_remote(
         }
     }
     Ok(())
+}
+
+/// URL de chaque remote (`url` et `pushurl`), pour retrouver le compte choisi pour lui.
+pub fn remote_urls(path: &str) -> Result<Vec<(String, Vec<String>)>> {
+    let repo = open(path)?;
+    let names = repo::strings(&repo.remotes()?);
+    Ok(names
+        .into_iter()
+        .filter_map(|name| {
+            let remote = repo.find_remote(&name).ok()?;
+            let urls = [remote.url().ok(), remote.pushurl().ok().flatten()]
+                .into_iter()
+                .flatten()
+                .map(str::to_string)
+                .collect();
+            Some((name, urls))
+        })
+        .collect())
+}
+
+/// Vérifie l'accès à `url` avec les identifiants de l'opération (comme `git ls-remote`) :
+/// connexion et identification, liste des références, aucun objet téléchargé ni référence
+/// écrite. Passe par une récupération à vide d'un remote anonyme : elle seule envoie
+/// l'en-tête d'identification d'emblée (voir [`auth_header`]).
+pub fn verify_remote(
+    path: &str,
+    url: &str,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+) -> Result<RemoteCheck> {
+    let repo = open(path)?;
+    let url = url.trim();
+    let mut remote = repo.remote_anonymous(url)?;
+    let throttle = Throttle::new(progress);
+    let mut fo = fetch_options(creds, &throttle, Some(url));
+    fo.update_fetchhead(false);
+    fo.download_tags(git2::AutotagOption::None);
+    // Une référence qui ne peut pas exister : rien à négocier, donc rien à télécharger.
+    remote
+        .download(&["refs/gitsune/verification-sans-objet"], Some(&mut fo))
+        .map_err(|e| throttle.error(e))?;
+    let heads = remote.list().map_err(|e| throttle.error(e))?;
+    let count = |prefix: &str| {
+        heads
+            .iter()
+            .filter(|h| h.name().starts_with(prefix) && !h.name().ends_with("^{}"))
+            .count()
+    };
+    let check = RemoteCheck {
+        branches: count("refs/heads/"),
+        tags: count("refs/tags/"),
+        default_branch: remote.default_branch().ok().and_then(|b| {
+            b.as_str()
+                .ok()
+                .map(|s| s.trim_start_matches("refs/heads/").to_string())
+        }),
+    };
+    let _ = remote.disconnect();
+    Ok(check)
 }
 
 /* ── Récupération et tirage ───────────────────────────────────────────────── */
@@ -642,8 +722,13 @@ fn push_refspecs(
         .flatten()
         .or_else(|| remote.url().ok())
         .map(str::to_string);
+    if let Some(url) = &push_url {
+        throttle.know_host(url);
+    }
     if let Some(header) = push_url.and_then(|u| auth_header(creds, &u)) {
         po.custom_headers(&[&header]);
+        // Comme pour la récupération : pas de redirection vers un autre site avec le jeton.
+        po.follow_redirects(git2::RemoteRedirect::None);
     }
     let mut proxy = ProxyOptions::new();
     proxy.auto();

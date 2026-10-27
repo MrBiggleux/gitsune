@@ -84,3 +84,73 @@ spctl --assess --verbose=4 /Applications/Gitsune.app
 # attendu : accepted, source=Notarized Developer ID
 codesign --verify --deep --strict --verbose=2 /Applications/Gitsune.app
 ```
+
+# Signature des mises à jour
+
+Gitsune se met à jour depuis le site Bestiaire (`src-tauri/src/updater.rs`) : il lit
+`telechargements/manifeste.json`, télécharge l'installateur de son système et en vérifie la
+taille et l'empreinte SHA-256 publiées. L'empreinte ne protège que d'un fichier abîmé : si le
+site était compromis, elle le serait avec lui. La **signature** (minisign, celle de
+`tauri signer`) protège de ce cas : seul le détenteur de la clé privée peut signer, et la clé
+publique est compilée dans Gitsune. Dès qu'elle y est, une mise à jour sans signature valide
+est refusée.
+
+## 1. Créer la paire de clés (une fois)
+
+```sh
+npx tauri signer generate -w ~/.tauri/gitsune-updates.key
+```
+
+Garder la clé privée et son mot de passe en lieu sûr : sans eux, plus aucune mise à jour ne
+pourra être signée (il faudrait publier une version à installer à la main avec une nouvelle
+clé publique).
+
+## 2. Secrets et variable GitHub
+
+Settings › Secrets and variables › Actions :
+
+| Nom                                  | Type         | Valeur                                            |
+| ------------------------------------ | ------------ | ------------------------------------------------- |
+| `TAURI_SIGNING_PRIVATE_KEY`          | secret       | contenu de `gitsune-updates.key`                  |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | secret       | son mot de passe                                  |
+| `GITSUNE_UPDATE_PUBKEY`              | **variable** | contenu de `gitsune-updates.key.pub` (pas secret) |
+
+La CI (`release.yml`) compile alors la clé publique dans Gitsune et signe chaque
+installateur : `Gitsune_x.y.z_x64-setup.exe.sig` à côté de l'installateur, dans la release
+GitHub (et dans les artefacts d'une exécution manuelle).
+
+## 3. Publier sur le site
+
+Copier le `.sig` dans le même dossier que l'installateur sur le site
+(`telechargements/gitsune/x.y.z/`), pour que le manifeste le liste : Gitsune le cherche sous le
+nom de l'installateur suivi de `.sig`. Tant que la clé publique n'est pas compilée (variable
+absente), Gitsune vérifie seulement l'empreinte ; la pastille du dialogue de mise à jour
+indique « Empreinte vérifiée » au lieu de « Signée ».
+
+# Signature Windows (Authenticode)
+
+Sans signature, SmartScreen avertit au premier lancement de l'installateur et rien ne
+garantit son origine. Avec un certificat de signature de code (OV ou EV, au format `.pfx`),
+la CI (`release.yml`) signe l'installateur NSIS et les exécutables :
+
+| Nom                            | Type   | Valeur                                                                                 |
+| ------------------------------ | ------ | -------------------------------------------------------------------------------------- |
+| `WINDOWS_CERTIFICATE`          | secret | le `.pfx` en base64 (`[Convert]::ToBase64String([IO.File]::ReadAllBytes('cert.pfx'))`) |
+| `WINDOWS_CERTIFICATE_PASSWORD` | secret | son mot de passe                                                                       |
+
+Le certificat est importé dans le magasin de l'utilisateur du runner, et Tauri signe avec
+`signtool` (empreinte du certificat, SHA-256, horodatage DigiCert) via un
+`src-tauri/tauri.windows.conf.json` écrit pendant la construction. Sans ces secrets,
+l'installateur reste non signé, comme avant. Un certificat sur jeton matériel (EV récents) ou
+Azure Trusted Signing demande une autre étape (`signCommand`).
+
+# Chaîne de publication
+
+- Actions des workflows **épinglées par SHA** (version en commentaire) ; Dependabot
+  (`.github/dependabot.yml`) propose les mises à jour une fois par mois, en une seule PR.
+- **Git embarqué figé** : version et empreintes attendues dans
+  `scripts/git-bundle.lock.json`. Après un changement de version, lancer une fois
+  `node scripts/git-bundle.mjs --lock` (télécharge les trois archives, vérifie l'empreinte
+  publiée, note les empreintes) et commiter le fichier.
+- **Attestation de provenance** des installateurs (`actions/attest-build-provenance`) : active
+  quand le dépôt est public (GitHub ne la propose aux dépôts privés qu'avec Enterprise Cloud).

@@ -48,7 +48,7 @@ export const fr: HelpContent = {
           items: [
             '**Dépôts récents et épinglés** : branche, fichiers modifiés, commits en avance ou en retard, dernier commit.',
             '**Espaces de travail** : ajoutez le dossier où vous rangez vos dépôts ; Gitsune les trouve et les affiche selon leur arborescence (aussi dans la palette).',
-            'Un dépôt illisible l’indique : **Dossier introuvable**, **Accès refusé** (le répertoire d’un autre utilisateur, sur un serveur partagé) ou **Appartient à un autre utilisateur** (Git le refuse ; ouvrez-le pour lui faire confiance).',
+            'Un dépôt illisible l’indique : **Dossier introuvable**, **Accès refusé** (le répertoire d’un autre utilisateur, sur un serveur partagé) ou **Appartient à un autre utilisateur** (Git le refuse ; ouvrez-le pour lui faire confiance). Sous Windows, un dossier créé en administrateur appartient au groupe Administrateurs : Git ne l’accepte hors session administrateur que s’il figure dans `safe.directory` ; une entrée que Git reconnaît mais que le moteur embarqué ignore (autre casse, `dossier/*`) est recopiée sous sa forme exacte, sans rien demander.',
             '**Statistiques** : commits sur 7 et 30 jours, série de jours, carte d’activité. Vos adresses se règlent dans Réglages › Statistiques.',
             'Revenir à l’accueil : {key:home}.',
           ],
@@ -93,7 +93,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             '**Sélectionnez** un commit : message, auteur, parents, badge « Signé » et fichiers modifiés s’affichent à droite. La description est rendue en **Markdown** (listes, `code`, liens…) ; un clic sur une adresse écrit à l’auteur (ou ouvre son profil GitHub pour une adresse « noreply »). Glissez le séparateur sous le message pour partager la place avec la liste des fichiers.',
-            '**Cliquez un fichier** pour voir son diff, unifié ou côte à côte, avec coloration syntaxique, lignes de contexte et symboles invisibles. {key:diffChange} : modification suivante ; {key:diffFile} : fichier suivant ; {key:diffBack} : retour au graphe.',
+            '**Cliquez un fichier** pour voir son diff, unifié ou côte à côte, avec coloration syntaxique, lignes de contexte et symboles invisibles. {key:diffChange} : modification suivante ; {key:diffFile} : fichier suivant ; {key:diffBack} : retour au graphe. {key:find} : **rechercher dans le diff**, toutes les lignes comprises (pas seulement celles affichées) ; {key:findNext} ou Entrée / Maj+Entrée pour passer d’un résultat à l’autre, « Aa » pour respecter la casse, Échap pour fermer.',
             '**Clic droit** sur un commit : checkout, nouvelle branche ou tag ici, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copier le SHA ou le message.',
           ],
         },
@@ -107,7 +107,7 @@ export const fr: HelpContent = {
       title: 'Modifications et commits',
       summary: 'Stager des fichiers ou des blocs, écrire le message, commiter et pusher.',
       keywords:
-        'stage unstage hunk bloc abandonner discard commit amend message résumé convention conventional commits ia claude intelligence artificielle correcteur orthographe modèle signature push',
+        'stage unstage hunk bloc ligne lignes choisir sélection partiel abandonner discard commit amend message résumé convention conventional commits ia claude intelligence artificielle correcteur orthographe modèle signature push',
       blocks: [
         {
           type: 'p',
@@ -117,6 +117,7 @@ export const fr: HelpContent = {
           type: 'steps',
           items: [
             '**Stagez** un fichier (bouton au survol ou clic droit), tout d’un coup (« Stage all »), ou seulement certains **blocs** depuis le diff du fichier (« Stage hunk »).',
+            '**Ligne par ligne** : dans le diff d’un fichier modifié, cliquez dans la marge (numéros de ligne) des lignes ajoutées ou supprimées à prendre ; **Maj+clic** choisit une plage, **glisser** en prend plusieurs. La barre en bas propose alors « Stage les lignes », « Unstage les lignes » côté staged, ou « Abandonner les lignes » ; clic droit sur une ligne pour la seule ligne. Échap vide le choix.',
             '**Écrivez le résumé** du commit, puis une description facultative (Markdown accepté). La zone indique la branche visée ; un cadenas signale une branche protégée.',
             '**Commitez** ({key:commit}), ou « Commit puis push » en une fois. « Amend » remplace le dernier commit.',
           ],
@@ -124,12 +125,13 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Abandonner** une modification (fichier ou bloc) demande confirmation : elle est perdue.',
+            '**Abandonner** une modification (fichier, bloc ou lignes) demande confirmation : elle est perdue.',
             '**Conventional Commits** : si le dépôt suit la convention (voir [paramètres du dépôt](#repoSettings)), le résumé est vérifié et Tab complète le type proposé.',
             '**Message rédigé par l’IA** : le bouton ✦ du résumé fait rédiger le message d’après le diff indexé et le style des derniers commits (convention du dépôt comprise) ; un second clic l’arrête. Le bouton loupe, à côté d’Amend, fait **relire** les modifications indexées avant le commit. Voir [Aides IA](#assist).',
             '**Correcteur orthographique** : mots soulignés, clic droit pour les suggestions ou l’ajout au dictionnaire. Langues dans Réglages › Orthographe (ou par dépôt).',
             '**Signature** des commits (OpenPGP, SSH, X.509) : à activer dans les paramètres du dépôt, section Signature.',
-            '**Stash** : mettez de côté les modifications (bouton Stash de la barre d’outils) et reprenez-les plus tard (Pop, ou double-clic dans la barre latérale).',
+            '**Références cassées** : une branche (souvent distante) ou un tag qui désigne un commit absent de la copie (fetch interrompu, clone partiel, dossier `alternates` introuvable, dépôt abîmé) n’empêche plus d’ouvrir le dépôt ; un bandeau la signale, et **Réparer** la retire puis fait un fetch (les branches distantes reviennent). La palette propose aussi « Vérifier le dépôt ». Une branche courante cassée ne peut pas être retirée : changez de branche, puis fetch, ou clonez à nouveau.',
+            '**Stash** : mettez de côté les modifications (bouton Stash de la barre d’outils) et reprenez-les plus tard (Pop, ou double-clic dans la barre latérale). Un **clic** sur un stash (barre latérale ou graphe) montre ses changements, fichiers non suivis compris, et le diff de chaque fichier ; Apply, Pop et Drop sont au-dessus de la liste.',
           ],
         },
         {
@@ -142,11 +144,11 @@ export const fr: HelpContent = {
       title: 'Branches et tags',
       summary: 'Créer, suivre, fusionner, rebaser et nettoyer les branches.',
       keywords:
-        'branche checkout créer renommer supprimer suivie upstream suivi fusion merge rebase squash fusionnée protégée tag stash nettoyage principale',
+        'branche checkout créer renommer supprimer suivie upstream suivi fusion merge rebase squash fusionnée protégée tag stash nettoyage principale worktree worktrees copie de travail agent',
       blocks: [
         {
           type: 'p',
-          text: 'La barre latérale ({key:sidebar}) liste branches locales, remotes, pull requests, issues, sous-modules, tags et stashes. **Double-clic** sur une branche pour son checkout ; **clic droit** pour toutes les actions. Un **clic droit sur le titre d’une section** la masque (ou en remontre une) ; la liste des sections affichées est aussi dans [Réglages › Apparence](#settings).',
+          text: 'La barre latérale ({key:sidebar}) liste branches locales, remotes, pull requests, issues, sous-modules, tags et stashes. **Double-clic** sur une branche pour son checkout ; **clic droit** pour toutes les actions, dont **Ouvrir sur GitHub** (ou GitLab, Azure DevOps, Bitbucket) : la page de la branche chez l’hébergeur de son remote (branche publiée seulement). Un **clic droit sur le titre d’une section** la masque (ou en remontre une) ; la liste des sections affichées est aussi dans [Réglages › Apparence](#settings).',
         },
         {
           type: 'list',
@@ -162,8 +164,19 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             'Quand la **branche suivie a été supprimée** sur le serveur, un bandeau propose de passer sur la branche principale et de la mettre à jour, puis de supprimer l’ancienne branche.',
-            'Gitsune détecte les fusions **par squash** et **par rebase** : la branche est marquée « fusionnée », et le menu propose « Supprimer (fusionnée dans main) ».',
+            'Gitsune détecte les fusions **par squash** et **par rebase** : la branche est marquée « fusionnée », et le menu propose « Supprimer (fusionnée dans main) ». Option **Branches distantes fusionnées** (Réglages › Apparence, désactivée par défaut car plus coûteuse) : la même icône sur les branches distantes déjà fusionnées dans la branche principale de leur remote, à supprimer du serveur.',
             'Les **branches protégées** (paramètres du dépôt, ou [règles communes](#repoSettings) à tous les dépôts ou à un espace de travail) portent un cadenas : Gitsune demande confirmation avant de les supprimer ou d’y pousser en force.',
+          ],
+        },
+        { type: 'h', text: 'Worktrees' },
+        {
+          type: 'list',
+          items: [
+            'Un **worktree** est une autre copie de travail du même dépôt, sur sa propre branche : relire une PR, corriger un bug urgent ou laisser un agent IA travailler, sans quitter votre branche ni remiser vos modifications.',
+            'La section **Worktrees** de la barre latérale les liste avec leur branche : copie principale, worktrees créés par un agent (Claude Code, Codex… : icône de robot), dossier introuvable (à nettoyer). **Double-clic** : l’ouvrir dans un onglet ; **clic droit** : dossier, terminal, verrou, suppression.',
+            '**Créer** : bouton **+** de la section, « Nouveau worktree sur cette branche… » dans le menu d’une branche, ou « Relire dans un worktree… » sur une pull request. Une branche distante donne une branche locale qui la suit ; le dossier est proposé à côté du dépôt (`<dépôt>.worktrees/<branche>`).',
+            '**Supprimer** retire le dossier, pas la branche ; s’il reste des modifications non commitées, une seconde confirmation le dit clairement. Un worktree **verrouillé** n’est ni supprimé ni nettoyé.',
+            'Une branche extraite dans un autre worktree porte une petite icône : Git ne permet pas de l’extraire deux fois.',
           ],
         },
         {
@@ -198,6 +211,31 @@ export const fr: HelpContent = {
         },
       ],
     },
+    history: {
+      title: 'Blame et historique',
+      summary: 'Qui a écrit chaque ligne, les commits d’un fichier et les versions d’une ligne.',
+      keywords:
+        'blame annoter annotation auteur ligne historique fichier log follow renommage pull request pr origine version précédente',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Depuis le **clic droit** sur un fichier (modifications en cours ou détail d’un commit), ou les boutons de l’en-tête de son diff : **Blame** et **Historique du fichier**.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Blame** : pour chaque bloc de lignes, l’auteur, le commit et sa date ; la barre colorée est d’autant plus franche que la modification est récente. Les lignes pas encore commitées sont signalées. Un clic ouvre la fiche du commit : message, auteur, **pull request d’origine** (cherchée chez GitHub ou GitLab pour ce seul commit), « Voir dans le graphe », « Diff du fichier ».',
+            '**Blame avant ce commit** : annote la version d’avant (renommage suivi), pour remonter le temps pas à pas.',
+            '**Historique de cette ligne** (clic droit sur une ligne) : ses versions successives, de la plus récente à celle qui l’a créée, même à travers des insertions plus haut ou un renommage du fichier.',
+            '**Historique du fichier** : les commits de la branche courante qui le modifient, avec le diff de chacun ; « Suivre les renommages » continue sous l’ancien nom. La liste se charge par pages en descendant.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Les références `#123` d’un message de commit sont cliquables : une PR fusionnée en « squash » y est souvent citée.',
+        },
+      ],
+    },
     remotes: {
       title: 'Fetch, pull et push',
       summary:
@@ -210,6 +248,7 @@ export const fr: HelpContent = {
           items: [
             '**Fetch** récupère les nouveautés de tous les remotes (avec élagage des branches supprimées) ; **Pull** les intègre à la branche courante ; **Push** envoie vos commits.',
             '**Stratégie de pull** : merge, rebase ou avance rapide seulement. Globale dans Réglages › Git, ou propre au dépôt (menu du bouton Pull, ou [paramètres du dépôt](#repoSettings)).',
+            '**Modifications locales protégées** : un pull, un merge, un checkout (branche ou commit), un rebase, un cherry-pick, un revert ou l’apply d’un stash qui écraserait un fichier modifié localement est refusé sans rien toucher, avec la liste des fichiers en cause. **Remiser (stash) et réessayer** les met de côté, relance l’opération puis les réapplique (pop) ; en cas de conflit, le stash est gardé.',
             '**Push forcé** : vérifie d’abord que la branche distante n’a pas bougé depuis votre dernier fetch, pour ne pas écraser le travail d’un autre.',
             '**Fetch automatique** : toutes les N minutes, aussi pour les onglets en arrière-plan (leurs badges restent à jour) et quand la fenêtre est réduite. Réglages › Git, ou par dépôt. **Fetch de tous les onglets** : clic droit sur la barre d’onglets ou palette de commandes ({key:palette}) ; « Fetch des onglets du groupe » dans le menu d’un groupe. **Fetch avec pull et push** (Réglages › Git) : un pull récupère tous les remotes et un push est suivi d’un fetch ; dans la barre latérale, les commits à tirer (bleu) et à pousser (vert) de chaque branche restent à jour.',
             '**Remotes** : ajoutez-en depuis la barre latérale ; leur compte se choisit dans les paramètres du dépôt, section « Remotes et comptes ». **Ouvrir sur GitHub** (Azure DevOps, GitLab…) : bouton à droite de la barre d’outils (clic droit pour les autres remotes), menu d’un onglet ou palette de commandes.',
@@ -225,7 +264,7 @@ export const fr: HelpContent = {
       title: 'Comptes et hébergeurs',
       summary: 'GitHub, Azure DevOps, GitLab, Bitbucket : jetons, clés SSH et compte par dépôt.',
       keywords:
-        'compte github gitlab azure devops bitbucket enterprise jeton token trousseau ssh clé ed25519 agent identité auteur',
+        'compte github gitlab azure devops bitbucket enterprise jeton token trousseau ssh clé ed25519 agent identité auteur sso entra microsoft windows ntlm kerberos serveur collection tfs',
       blocks: [
         {
           type: 'p',
@@ -234,10 +273,11 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Plusieurs comptes** par hébergeur : le compte d’un dépôt se choisit dans ses paramètres ; à défaut, le premier compte de l’hôte est utilisé.',
+            '**Plusieurs comptes** par hébergeur : le compte de chaque remote se choisit dans les paramètres du dépôt (Remotes), si bien que deux remotes d’un même hôte peuvent utiliser chacun le leur ; à défaut, le premier compte de l’hôte est utilisé. **Vérifier l’accès**, dans l’édition d’un remote, teste l’URL et le compte sans rien récupérer.',
             '**Clés SSH** (Réglages › Clés SSH) : agent SSH, clé par compte, création d’une clé ed25519 (phrase de passe dans le trousseau) ou ajout d’une clé existante (`.pub`, laissée à sa place), copie de la clé publique dans le presse-papier, envoi à GitHub (portée « write:public_key » du jeton ; en cas d’échec, Gitsune propose d’ouvrir la page de GitHub avec la clé copiée). Organisation avec SSO (SAML) : autorisez la clé et le jeton pour l’organisation (« Configure SSO »). La corbeille d’une clé la **supprime** du disque (clé privée et `.pub`, après confirmation), avec sa phrase de passe et son association aux comptes.',
+            '**Azure DevOps** : trois façons de se connecter. **Jeton (PAT)** ; **Microsoft (SSO)** pour dev.azure.com : « Se connecter avec Microsoft » copie un code et ouvre la page de connexion, où l’on se connecte avec son compte professionnel (MFA, accès conditionnel) ; la session est gardée dans le trousseau et renouvelée seule. **Compte Windows** pour un Azure DevOps Server : adresse du serveur et chemin de la collection (`tfs/DefaultCollection`), puis votre session Windows (Kerberos ou NTLM) sert, sans mot de passe ni jeton — sous Windows seulement, en HTTPS.',
             '**Identité Git** (nom et adresse des commits) : globale dans Réglages › Git, ou propre au dépôt.',
-            'Une **portée** de jeton manquante (issues, projets…) est signalée par son nom, à ajouter chez l’hébergeur ; pour un jeton classique GitHub, « Vérifier » liste aussi celles qui manquent.',
+            'Une **portée** de jeton manquante (issues, projets…) est signalée par son nom, à ajouter chez l’hébergeur ; pour un jeton classique GitHub, « Vérifier » liste aussi celles qui manquent. « Vérifier » (GitHub, GitLab, Azure DevOps, Bitbucket) teste le jeton avant l’enregistrement, complète l’identifiant et propose l’adresse publique du compte ; pour Bitbucket, saisissez d’abord votre nom d’utilisateur (mot de passe d’application) ou l’adresse du compte (jeton d’API).',
           ],
         },
       ],
@@ -246,20 +286,25 @@ export const fr: HelpContent = {
       title: 'Pull requests et issues',
       summary: 'Suivre les PR, leurs relectures et vérifications, gérer issues et tableaux.',
       keywords:
-        'pull request pr relecture review vérifications ci checks pile issues tableaux projects boards azure boards gitlab bitbucket étiquettes',
+        'pull request pr relecture review relire revue commenter approuver demander des changements fil discussion résoudre ia vérifications ci checks pile issues tableaux projects boards azure boards gitlab bitbucket étiquettes',
       blocks: [
         {
           type: 'list',
           items: [
             '**Pull requests** (GitHub, Azure DevOps, GitLab) : bouton de la barre d’outils ou barre latérale. État de relecture, vérifications (CI) détaillées, checkout de la branche, PR fermées.',
             '**Piles** : les PR qui s’appuient les unes sur les autres sont regroupées.',
+            '**Mon travail** : action de l’accueil. À gauche, les branches de vos dépôts récents qui attendent un push (commits en avance) ou qui n’ont jamais été poussées (les vôtres, pas encore fusionnées), et les remises en attente ; **Push** sur la branche courante, double-clic pour ouvrir le dépôt. À droite, **vos pull requests ouvertes** et les **relectures demandées**, sur tous vos comptes GitHub, GitLab et Azure DevOps (quelques requêtes par compte, gardées 5 minutes ; **Actualiser** les relit). Une PR s’ouvre en relecture dans Gitsune : dans son clone local, retrouvé parmi les dépôts récents et les espaces de travail d’après leurs remotes, sinon Gitsune propose de le cloner (avec le bon compte) puis ouvre la relecture. Les **relectures demandées** sont vérifiées toutes les 10 minutes : leur nombre s’affiche en pastille sur l’action « Mon travail », et chaque nouvelle demande donne une notification (Réglages › Git, « Surveiller les relectures demandées »).',
+            '**Pull requests de l’organisation** (GitHub, GitLab, Azure DevOps) : action **Pull requests** de l’accueil, ou la palette. Choisissez le compte et l’organisation (un **groupe** GitLab, sous-groupes compris, ou un **projet** Azure DevOps), puis filtrez les dépôts par nom (filtre enregistré dans le compte, modifiable aussi dans Comptes, et appliqué à la liste des dépôts du clone, avec **Tout afficher** pour l’ignorer) : texte contenu ou motif avec `*` (`equipe-*`, `*-api`), plusieurs motifs séparés par des espaces, `!motif` pour exclure. Toutes les pull requests ouvertes des dépôts retenus s’affichent dans une seule liste : **À relire par moi** (relecture demandée, signalée d’une barre orange), **Les miennes**, brouillons masquables, recherche et tri ; un clic ouvre sa **relecture dans Gitsune**, comme dans « Mon travail » (clone proposé s’il n’y en a pas) ; clic droit pour le navigateur. Seuls les dépôts qui ont des PR ouvertes sont interrogés, par lots ; la liste des dépôts est gardée 30 minutes (**Actualiser** la relit). Sans filtre, une très grande organisation n’est pas lue d’office.',
+            '**Relire une PR** (GitHub, GitLab, Azure DevOps) : bouton **Relire** d’une carte, ou son titre. Onglet **Conversation** : description, commentaires, revues et fils de discussion (répondre, résoudre, « Voir dans le diff »). Onglet **Fichiers** : diff de tous les fichiers, liste à plat ou en **arborescence** (même réglage que les autres listes), espaces ignorés et symboles invisibles au-dessus de la liste, largeur de la liste réglable au séparateur ; {key:find} recherche dans tous les fichiers, et déplie celui du résultat s’il était replié ; la case **Vu** d’un fichier le replie et le grise, pour reprendre la revue plus tard (avancement « vus / total » au-dessus de la liste) : gardé par GitHub, mémorisé sur ce poste pour GitLab et Azure DevOps ; un fichier modifié depuis est signalé **Modifié depuis** ; un fichier trop volumineux pour l’hébergeur (sans diff) s’affiche avec **Afficher le diff**, calculé dans votre copie (commits de la PR récupérés par un fetch) ; le **+** au survol d’une ligne la commente (Maj+clic sur un autre **+** pour une plage). Les commentaires de ligne restent **en attente** jusqu’à **Terminer la revue** : synthèse, puis **Commenter**, **Approuver** ou **Demander des changements** (synthèse obligatoire) ; tout part d’un bloc. Sur sa propre PR, seul le commentaire est possible. « Fils ouverts » ne montre que les fils non résolus.',
+            '**GitLab** : les commentaires partent en brouillons publiés d’un bloc, l’approbation suit ; pas de « Demander des changements » (absent de l’API de GitLab). **Azure DevOps** : « Demander des changements » vote « En attente de l’auteur » ; le diff est calculé dans le dépôt local : faites un **fetch** si Gitsune signale des commits absents.',
+            '**Relire la PR avec l’IA** (fonctions IA activées) : l’IA lit le diff, le titre et la description, et propose des remarques (bloquant, à vérifier, suggestion) à leur ligne, avec une synthèse. **Ajouter à ma revue** en fait un commentaire en attente, modifiable ; la synthèse peut remplir celle de la revue. Rien n’est publié sans vous ([Aides IA](#assist)).',
             '**Issues** (GitHub, GitLab, Azure Boards, Bitbucket) : depuis la palette ({key:palette}, « Issues ») : filtres, détail et commentaires, création, fermeture, étiquettes, personnes assignées, branche pour une issue.',
             '**Tableaux** : GitHub Projects, tableaux GitLab et Azure Boards, avec glisser-déposer des cartes. Chez GitHub, **Nouveau projet** (bouton +) en crée un, lié au dépôt, avec les colonnes Todo, In Progress et Done (portée `project`).',
           ],
         },
         {
           type: 'tip',
-          text: 'Les références `#12`, `!34`, `AB#12` des messages de commit deviennent des liens ; ajoutez vos propres règles (Jira, Linear…) dans Réglages › Liens et tickets.',
+          text: 'Les références `#12`, `!34`, `AB#12` des messages de commit deviennent des liens, comme les adresses web et électroniques (ouvertes dans la messagerie) ; ajoutez vos propres règles (Jira, Linear…) dans Réglages › Liens et tickets.',
         },
       ],
     },
@@ -352,7 +397,7 @@ export const fr: HelpContent = {
             '**Hooks globaux** (Réglages › Hooks) : pour tous les dépôts. Une fois le dossier choisi ou créé, **Nouveau hook** en ajoute un (prérempli, rendu exécutable) et le crayon ouvre l’éditeur : coloration, propositions ({key:editorComplete}) des arguments du hook (`$1`…), variables, commandes `git` et modèles (`if`, `while read`…), enregistrement ({key:editorSave}).',
             '**Modèles** (éditeur d’un hook global) : une bibliothèque de hooks courants, prêts à l’emploi. .NET : trier les `using` des fichiers `.cs` et les éléments des `.csproj` / `.props` (moins de conflits, plus faciles à résoudre), vérifier `dotnet format`. Messages : référence de ticket obligatoire en tête (`ABC-123`, `AB#123`, `#123`), ticket repris du nom de la branche, Conventional Commits. Qualité : espaces et marqueurs de conflit, fichiers trop gros, secrets. Envoi : branches protégées, tests avant l’envoi ; et dépendances modifiées après un merge. Sur un nouveau hook, le modèle fixe le hook et son script ; sur un hook existant, il s’ajoute au script, dans une section à part. Les tris passent par l’index : seul ce qui est indexé est trié. Certains se règlent par `git config` (motif de ticket, taille maximale, branches protégées, commande de tests), indiqué sous le modèle.',
             '**Rédiger avec l’IA** (éditeur d’un hook global) : décrivez ce que le hook doit faire, ou la modification voulue ; l’IA écrit le script en tenant compte des arguments du hook, et il arrive dans l’éditeur. Rien n’est enregistré : relisez, revenez au script précédent si besoin, puis enregistrez ([Aides IA](#assist)).',
-            '**Sources partagées** (Réglages › Sources partagées) : un dépôt Git ou un dossier, même sur un partage réseau, qui fournit hooks et skills à l’équipe. Gitsune en garde une copie à jour ; les mises à jour qui apportent du code exécuté sont proposées avant d’être appliquées.',
+            '**Sources partagées** (en tête des onglets Réglages › **Hooks** et Réglages › **Skills**) : un dépôt Git ou un dossier, même sur un partage réseau, qui fournit des hooks et des skills à l’équipe — un dépôt commun, ou un dépôt par type de ressource (réglage **Contenu utilisé** : hooks, skills, ou les deux). Un dépôt dédié peut ranger ses skills (`<nom>/SKILL.md`) ou ses hooks à la racine. Chaque onglet montre les sources de son type, puis les éléments de l’utilisateur (hooks globaux, skills personnelles). Gitsune en garde une copie à jour. Les mises à jour sont **proposées** par défaut ; en « Automatiques » (choix explicite), une version qui ajoute des hooks, des skills, des outils autorisés (`allowed-tools`) ou des fichiers exécutables est quand même proposée, avec le détail à valider.',
           ],
         },
         {
@@ -399,7 +444,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             '**Claude** (Anthropic), **ChatGPT** (OpenAI) et **Gemini** (Google) : avec une clé d’API, facturée à l’usage par le fournisseur et rangée dans le trousseau du système. Trois modèles chacun, du plus rapide au plus capable, avec leur prix.',
-            '**GitHub Copilot** : par GitHub Copilot CLI, à installer, puis **Se connecter** (navigateur) ou `copilot login` dans un terminal ; une session de GitHub CLI (`gh`) convient aussi. Les demandes comptent dans l’abonnement Copilot, personnel ou d’entreprise. Le modèle n’a accès à aucun outil : il ne lit ni ne modifie rien sur la machine.',
+            '**GitHub Copilot** : par GitHub Copilot CLI, à installer, puis **Se connecter** : Gitsune affiche un code à usage unique, déjà copié, et ouvre la page de GitHub où le coller (`copilot login --device-code` dans un terminal revient au même) ; une session de GitHub CLI (`gh`) convient aussi. Le réglage **Connexion** indique le compte que la CLI utilisera (`@identifiant`, session `gh` ou variable d’environnement `GH_TOKEN`…), lu sur la machine sans requête ; **Changer de compte** relance la connexion. Les demandes comptent dans l’abonnement Copilot, personnel ou d’entreprise. Le modèle n’a accès à aucun outil : il ne lit ni ne modifie rien sur la machine.',
             '**Modèle local** : un modèle qui tourne sur votre machine (ou votre réseau) avec **LM Studio**, **Ollama**, **Jan**, **llama.cpp** ou tout serveur compatible avec l’API d’OpenAI. Rien ne quitte la machine et aucune clé n’est nécessaire : choisissez le serveur (son adresse est remplie), démarrez-le, puis un modèle parmi ceux qu’il propose (**Tester** relit la liste). Plus lent et moins précis qu’un modèle en ligne : Gitsune lui envoie un diff plus court ; prévoyez une fenêtre de contexte d’au moins 8 000 jetons dans le serveur.',
           ],
         },
@@ -422,6 +467,7 @@ export const fr: HelpContent = {
           items: [
             '**Message de commit** : bouton ✦ du résumé, d’après le diff indexé et le style des derniers commits ([Modifications et commits](#changes)).',
             '**Revue avant commit** : bouton loupe de la zone de commit ; les remarques (bugs, secrets, restes de débogage…) s’affichent dans une fenêtre, sans rien modifier.',
+            '**Revue d’une pull request** : « Relire la PR avec l’IA » dans la vue de relecture ; remarques à leur ligne, à reprendre dans sa revue ([Pull requests et issues](#pullRequests)).',
             '**Expliquer un commit** : bouton ✦ des détails d’un commit, ou clic droit dans le graphe ; l’explication reste affichée pendant la session.',
             '**Expliquer une branche** : clic droit sur une branche ; l’IA décrit son but, ses changements et son état par rapport à la branche principale, d’après ses commits et son diff depuis l’ancêtre commun.',
             '**Conflits** : « Proposer avec l’IA » dans l’[assistant de conflits](#conflicts) ajoute un choix **IA** à chaque conflit, avec son explication.',
@@ -483,9 +529,10 @@ export const fr: HelpContent = {
     },
     settings: {
       title: 'Réglages de l’application',
-      summary: 'Thèmes, langue, densité, orthographe, notifications.',
+      summary:
+        'Thèmes, langue, densité, orthographe, notifications, transfert vers une autre machine.',
       keywords:
-        'réglages thème sombre clair contraste élevé accessibilité accent densité police langue orthographe ia claude clé api notifications journal gravatar avatars animations règles communes espace de travail',
+        'réglages thème sombre clair contraste élevé accessibilité accent densité police langue orthographe ia claude clé api notifications journal gravatar avatars animations règles communes espace de travail transfert export import exporter importer sauvegarde nouvelle machine changer d’ordinateur migrer',
       blocks: [
         {
           type: 'p',
@@ -499,10 +546,11 @@ export const fr: HelpContent = {
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
             '**IA** : interrupteur **Fonctions IA** (tout masquer), fournisseur (Claude, ChatGPT, Gemini, GitHub Copilot ou modèle local), modèle et clé d’API (ou adresse du serveur local), rangée dans le trousseau du système ([Aides IA](#assist)).',
             '**Skills** : vos skills personnelles, lues par Claude Code et GitHub Copilot dans tous les dépôts ; celles d’une source partagée sont en lecture seule.',
-            '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail.',
+            '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail. Une nouvelle commande du terminal ou un nouvel outil de fusion se confirme dans une fenêtre du système (Gitsune ne lance que les programmes ainsi autorisés). « Ouvrir le fichier » ne lance jamais un programme ou un script du dépôt : Gitsune propose de le montrer dans son dossier.',
             '**Règles communes** : branches protégées et masquées, convention des messages… pour tous les dépôts ou ceux d’un espace de travail ([Paramètres du dépôt](#repoSettings)).',
             '**Liens et tickets** : références cliquables vers Jira, Linear… ([Pull requests et issues](#pullRequests)).',
-            '**À propos** : version, journal de l’application, raccourcis, et l’option « Afficher les nouveautés après une mise à jour ».',
+            '**Transfert** : pour changer de machine, **Exporter…** enregistre un fichier avec les parties cochées (préférences, comptes, espace de travail, paramètres des dépôts, hooks et sources), sans aucun secret : jetons, phrases de passe et clés d’API restent dans le trousseau. Sur l’autre machine, **Choisir un fichier…** montre son contenu et les **dossiers** à faire correspondre (dossier personnel, espaces de travail…), modifiables ; l’import ajoute comptes, dépôts, étiquettes et espaces à ceux qui existent, remplace préférences et paramètres, puis propose de **recloner** les dépôts absents, qui retrouvent leurs paramètres et leurs onglets. Outil de fusion et commande du terminal restent de côté d’un système à l’autre ; saisissez ensuite les jetons des comptes ajoutés. Ce qui lance du code (hooks globaux, sources partagées, terminal, outil de fusion, programme de signature, adresse d’une IA locale distante) est listé **À vérifier avant l’import** et attend votre confirmation ; les sources importées proposent leurs mises à jour sans les appliquer d’office. Les identifiants inclus dans l’adresse d’un remote (`https://moi:jeton@…`) ne sont jamais exportés.',
+            '**À propos** : version et **mises à jour**, journal de l’application, raccourcis, et l’option « Afficher les nouveautés après une mise à jour ».',
           ],
         },
         {
@@ -526,11 +574,16 @@ export const fr: HelpContent = {
     releases: {
       title: 'Notes de version',
       summary: 'Les changements de chaque version de Gitsune.',
-      keywords: 'notes de version nouveautés changelog mise à jour corrections',
+      keywords:
+        'notes de version nouveautés changelog mise à jour corrections installer télécharger bestiaire signature préversion',
       blocks: [
         {
           type: 'p',
           text: 'Après une mise à jour, Gitsune ouvre ces notes une fois. **Fermer** les garde pour la prochaine mise à jour ; **Fermer et ne plus montrer** les désactive : réactivez-les dans Réglages › À propos, « Afficher les nouveautés après une mise à jour ».',
+        },
+        {
+          type: 'p',
+          text: '**Mises à jour** : au lancement puis toutes les 6 heures, Gitsune regarde si une version plus récente est publiée sur le site Bestiaire ; une pastille « Version x.y.z » apparaît alors dans la barre d’onglets. Elle ouvre les notes de la version et **Installer et redémarrer** : l’installateur est téléchargé, vérifié (empreinte SHA-256 et signature de Gitsune), puis lancé, et Gitsune redémarre (sous macOS et pour un paquet Linux, le fichier est ouvert pour l’installer). **Ignorer cette version** ne la signale plus. Recherche manuelle, recherche automatique et préversions : Réglages › À propos. Une préversion installée (`0.5.0-beta.1`) reçoit toujours les suivantes de la même version, puis la version finale.',
         },
         { type: 'releases' },
       ],
@@ -540,6 +593,7 @@ export const fr: HelpContent = {
     installed: 'Installée',
     isNew: 'Nouveau',
     note: '',
+    untranslated: '',
     empty: 'Pas encore de notes de version.',
     sections: {
       '✨': 'Nouveautés',

@@ -1,18 +1,22 @@
 import { motion } from 'motion/react';
+import { openInSystem } from '../../lib/open';
 import { useEffect, useMemo } from 'react';
 import {
+  Archive,
   BadgeCheck,
   Copy,
   FileDiff,
   FileText,
   FolderOpen,
   GitCommitHorizontal,
+  Trash2,
 } from 'lucide-react';
+import { historyMenuItems } from './historyMenu';
 import { useT } from '../../i18n';
+import { git } from '../../lib/actions';
 import { emailLink } from '../../lib/emailLink';
 import { absoluteTime, formatTime, shortId } from '../../lib/format';
 import { openLink } from '../../lib/openLink';
-import { backend } from '../../lib/backend';
 import type { CommitDetail, FileChange } from '../../lib/types';
 import { useHeight } from '../../hooks/useHeight';
 import { useAvatars } from '../../store/avatars';
@@ -107,6 +111,10 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
     ]);
   }, [path, detail]);
   const goTo = (id: string) => useRepos.getState().select(path, { kind: 'commit', id });
+  // Stash : ses changements (fichiers non suivis compris) et ses actions ; seul le commit de
+  // départ compte comme parent (les autres sont internes au stash).
+  const stash = useRepo(path)?.stashes.find((s) => s.id === detail.id);
+  const parents = stash ? detail.parents.slice(0, 1) : detail.parents;
 
   return (
     <motion.div
@@ -135,10 +143,18 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
               <BadgeCheck size={12} /> {t('repo.details.signed')}
             </span>
           )}
-          {detail.parents.length > 0 && (
+          {stash && (
+            <span
+              className="badge accent"
+              title={t('repo.details.stashTitle', { ref: `stash@{${stash.index}}` })}
+            >
+              <Archive size={12} /> {t('repo.details.stash')}
+            </span>
+          )}
+          {parents.length > 0 && (
             <span className="details-parents">
-              {t('repo.details.parents', { count: detail.parents.length })}
-              {detail.parents.map((p) => (
+              {t('repo.details.parents', { count: parents.length })}
+              {parents.map((p) => (
                 <button
                   key={p}
                   type="button"
@@ -155,6 +171,31 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
         <h3 className="details-title">
           <LinkedText text={title} rules={rules} onOpen={openHref} />
         </h3>
+        {stash && (
+          <div className="details-stash-actions">
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => void git.stashApply(path, stash.index, false)}
+            >
+              {t('repo.sidebar.stashApply')}
+            </button>
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => void git.stashApply(path, stash.index, true)}
+            >
+              {t('repo.sidebar.stashPop')}
+            </button>
+            <button
+              type="button"
+              className="btn small danger"
+              onClick={() => git.stashDrop(path, stash.index, stash.message)}
+            >
+              <Trash2 size={13} /> {t('repo.sidebar.stashDrop')}
+            </button>
+          </div>
+        )}
         {body && (
           <Markdown
             className="details-body"
@@ -215,6 +256,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
                 icon: <FileDiff size={15} />,
                 onClick: () => showDiff(file),
               },
+              ...historyMenuItems(path, file.path, detail.id, file.status === 'deleted'),
               '-',
               {
                 label: t('repo.menus.copyPath'),
@@ -228,7 +270,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
               file.status !== 'deleted' && {
                 label: t('repo.menus.openFile'),
                 icon: <FileText size={15} />,
-                onClick: () => void backend.openPath(`${path}/${file.path}`),
+                onClick: () => void openInSystem(`${path}/${file.path}`),
               },
             ])
           }
@@ -243,7 +285,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
               {
                 label: t('repo.menus.openFolder'),
                 icon: <FolderOpen size={15} />,
-                onClick: () => void backend.openPath(`${path}/${dir.path}`),
+                onClick: () => void openInSystem(`${path}/${dir.path}`),
               },
               '-',
               { label: t('repo.menus.expandAll'), onClick: tree.expandAll },

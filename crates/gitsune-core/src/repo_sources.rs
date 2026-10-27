@@ -35,8 +35,8 @@ use crate::ai::{parse_frontmatter, safe_path};
 use crate::error::Result;
 use crate::repo::{open, workdir};
 use crate::sources::{
-    deploy, list, remove_dir_all_safe, safe_skill_dir, scan, write_json, DeployMode, Source,
-    SourcesStore,
+    deploy, hook_files, hooks_root, list, remove_dir_all_safe, safe_skill_dir, scan, skills_root,
+    write_json, DeployMode, Source, SourcesStore,
 };
 use crate::types::IgnoreTarget;
 
@@ -412,17 +412,6 @@ fn files_of(dir: &Path) -> Result<Vec<String>> {
     Ok(out)
 }
 
-/// Hooks d'un dossier : fichiers (pas de `.`, pas d'exemple `*.sample`).
-fn hook_files(dir: &Path) -> Vec<String> {
-    let mut out: Vec<String> = list(dir)
-        .into_iter()
-        .filter(|(n, p)| p.is_file() && !n.starts_with('.') && !n.ends_with(".sample"))
-        .map(|(n, _)| n)
-        .collect();
-    out.sort();
-    out
-}
-
 /// Corps d'un fragment d'instructions (sans son en-tête YAML).
 fn strip_frontmatter(text: &str) -> &str {
     let t = text.strip_prefix('\u{feff}').unwrap_or(text);
@@ -550,8 +539,8 @@ fn wanted(cache: &Path, source: &Source, d: &RepoDeployment) -> Result<Option<Wa
     let key = &d.key;
     Ok(match key.kind {
         RepoItemKind::Skill => {
-            let dir = cache.join("skills").join(&key.item);
-            if !dir.join("SKILL.md").is_file() {
+            let dir = skills_root(cache).join(&key.item);
+            if !source.scope.skills() || !dir.join("SKILL.md").is_file() {
                 return Ok(None);
             }
             let mut files = BTreeMap::new();
@@ -561,8 +550,10 @@ fn wanted(cache: &Path, source: &Source, d: &RepoDeployment) -> Result<Option<Wa
             Some(Wanted::Files(files))
         }
         RepoItemKind::Hooks => {
-            let dir = cache.join("hooks");
-            let hooks = hook_files(&dir);
+            let Some(dir) = hooks_root(cache).filter(|_| source.scope.hooks()) else {
+                return Ok(None);
+            };
+            let hooks = hook_files(cache, &dir);
             if hooks.is_empty() {
                 return Ok(None);
             }
@@ -804,7 +795,7 @@ impl SourcesStore {
             .iter()
             .filter_map(|s| {
                 let (source, cache) = self.installed(&s.id)?;
-                let content = scan(&cache);
+                let content = scan(&cache, source.scope);
                 let mut items: Vec<RepoSourceItem> = content
                     .skills
                     .iter()
@@ -928,7 +919,8 @@ impl SourcesStore {
                 if let Some(current) = local_hooks_path(&repo) {
                     bail!(HooksPathInUse, current);
                 }
-                let dir = cache.join("hooks");
+                let dir =
+                    hooks_root(&cache).ok_or_else(|| err!(NoHooks, cache.to_string_lossy()))?;
                 crate::hooks::link_hooks(path, &dir.to_string_lossy())?;
                 d.path = local_hooks_path(&repo).unwrap_or_else(|| dir.to_string_lossy().into());
             }
@@ -938,7 +930,7 @@ impl SourcesStore {
                 if dest.symlink_metadata().is_ok() {
                     bail!(ForeignPath, &d.path);
                 }
-                let from = cache.join("skills").join(&key.item);
+                let from = skills_root(&cache).join(&key.item);
                 let mode = deploy(&from, &dest, self.prefer_copy())?;
                 d.link = Some(mode);
                 if mode == DeployMode::Copy {

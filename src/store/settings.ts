@@ -47,6 +47,8 @@ export interface SettingsState {
   pullRebase: boolean;
   /** Pull et push récupèrent aussi tous les remotes : branches et badges toujours à jour. */
   fetchOnSync: boolean;
+  /** Vérifier toutes les 10 minutes les relectures demandées (badge et notification). */
+  reviewWatch: boolean;
   /** Récupérer les remotes à l'ouverture d'un dépôt et toutes les N minutes (0 : jamais). */
   autoFetchMinutes: number;
   /** Fetch automatique aussi pour les onglets en arrière-plan (badges « à tirer »). */
@@ -95,6 +97,11 @@ export interface SettingsState {
    * Désactivé par défaut : les compter oblige à lire les deux versions de chaque fichier.
    */
   lineCounts: boolean;
+  /**
+   * Marque des branches distantes déjà fusionnées (classique, squash, rebase), à nettoyer.
+   * Désactivé par défaut : l'analyse compare les modifications de chaque branche distante.
+   */
+  remoteMergeMarks: boolean;
   /** Outil de fusion externe pour les conflits (`null` : aucun). */
   mergeTool: (MergeToolConfig & { id: string; name: string }) | null;
   /**
@@ -138,6 +145,7 @@ export const useSettings = create<SettingsState>()(
       animations: true,
       pullRebase: false,
       fetchOnSync: false,
+      reviewWatch: true,
       autoFetchMinutes: 10,
       backgroundFetch: true,
       showStashesInGraph: true,
@@ -157,6 +165,7 @@ export const useSettings = create<SettingsState>()(
       fileIcons: true,
       graphIssues: true,
       lineCounts: false,
+      remoteMergeMarks: false,
       mergeTool: null,
       aiEnabled: false,
       aiProvider: 'anthropic',

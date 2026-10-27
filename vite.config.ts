@@ -30,13 +30,21 @@ export default defineConfig({
         // module partagé devient un petit fichier, et le démarrage en charge des dizaines.
         codeSplitting: {
           groups: [
-            // Motifs de branches et hiérarchie des règles : partagés par le store des
-            // paramètres du dépôt et le moteur de démo ; dans leur propre fichier, sinon ils
+            // Motifs de branches et de dépôts, hiérarchie des règles : partagés par des stores
+            // et le moteur de démo ; dans leur propre fichier, sinon ils
             // rejoindraient le fichier commun (« app ») que le moteur ne doit pas importer
             // (voir plus bas).
             {
               name: 'branchPatterns',
-              test: /[\\/]src[\\/]lib[\\/](branchPatterns|ruleLevels)\.ts/,
+              test: /[\\/]src[\\/]lib[\\/](branchPatterns|ruleLevels|repoPattern)\.ts/,
+              priority: 3,
+            },
+            // Types et constantes du contrat, mentions d'issues : partagés par les moteurs et
+            // par des vues chargées à la demande ; sans morceau à eux, ils peuvent finir dans
+            // le fichier commun (« app ») que le moteur ne doit pas importer.
+            {
+              name: 'contract',
+              test: /[\\/]src[\\/]lib[\\/](types|issueMentions)\.ts/,
               priority: 3,
             },
             // Prism et CodeMirror (éditeur des hooks) restent à part : chargés à la demande.
@@ -54,7 +62,7 @@ export default defineConfig({
               name: 'app',
               test: (id: string) =>
                 /[\\/]src[\\/]/.test(id) &&
-                !/[\\/]src[\\/]lib[\\/](highlight[\\/]|backend[\\/](?!index\.ts)|types\.ts|issueMentions\.ts|branchPatterns\.ts|ruleLevels\.ts|gitignore\.ts|gitattributes\.ts|hooks\.ts|aiAssistants\.ts|managedBlocks\.ts)/.test(
+                !/[\\/]src[\\/]lib[\\/](highlight[\\/]|backend[\\/](?!index\.ts)|types\.ts|issueMentions\.ts|branchPatterns\.ts|ruleLevels\.ts|repoPattern\.ts|gitignore\.ts|gitattributes\.ts|hooks\.ts|aiAssistants\.ts|managedBlocks\.ts)/.test(
                   id,
                 ),
               minShareCount: 2,
@@ -66,7 +74,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
     // Palettes lues par lib/themes.test.ts (contrastes) ; les autres styles restent ignorés.
     css: { include: /themes\.css/ },
   },

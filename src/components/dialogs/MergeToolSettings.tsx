@@ -32,7 +32,12 @@ export function MergeToolSettings() {
 
   const preset = known.find((k) => k.id === tool?.id);
   const choose = (id: string) => {
-    if (id === NONE) return set({ mergeTool: null });
+    // Aucun outil : retiré aussi côté moteur (un nouvel outil est approuvé à son premier
+    // lancement, dans une confirmation du système).
+    if (id === NONE) {
+      void backend.setMergeTool(null).catch(() => undefined);
+      return set({ mergeTool: null });
+    }
     const k = known.find((x) => x.id === id);
     set({
       mergeTool: k

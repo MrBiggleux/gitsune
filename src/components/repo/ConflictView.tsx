@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
+import { openInSystem } from '../../lib/open';
 import {
   AppWindow,
   ArrowLeft,
@@ -19,6 +20,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
+import { ensureMergeTool } from '../../lib/programs';
 import {
   buildResolution,
   changedLines,
@@ -52,6 +54,11 @@ import { FileList, FileViewToggle, type TreeControls } from './FileList';
  * conflit, les deux versions côte à côte et un choix (la nôtre, la leur, les deux…) ; le
  * résultat est modifiable à la main avant de marquer le fichier comme résolu.
  */
+/** Erreur du moteur levée côté interface (même forme que les siennes). */
+const fail = (code: string, subject?: string): never => {
+  throw { code, subject };
+};
+
 export function ConflictView({ path, initialFile }: { path: string; initialFile: string | null }) {
   const t = useT();
   const repo = useRepo(path);
@@ -88,9 +95,11 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
   const runTool = async (f: ConflictFile) => {
     if (!tool || toolBusy) return;
     setToolBusy(f.path);
-    const result = await attempt(t('repo.conflicts.toolFailed', { tool: tool.name }), () =>
-      backend.runMergeTool(path, f.path, { path: tool.path, args: tool.args }),
-    );
+    // Outil approuvé d'abord (confirmation du système s'il a changé), puis lancé.
+    const result = await attempt(t('repo.conflicts.toolFailed', { tool: tool.name }), async () => {
+      if (!(await ensureMergeTool(tool))) fail('programNotApproved', tool.path);
+      return backend.runMergeTool(path, f.path);
+    });
     setToolBusy(null);
     if (!result) return;
     if (!result.changed) return notify.info(t('repo.conflicts.toolUnchanged', { tool: tool.name }));
@@ -206,7 +215,7 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
     {
       label: t('repo.menus.openFile'),
       icon: <FileText size={15} />,
-      onClick: () => void backend.openPath(`${path}/${f.path}`),
+      onClick: () => void openInSystem(`${path}/${f.path}`),
     },
   ];
 

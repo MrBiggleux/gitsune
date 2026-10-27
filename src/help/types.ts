@@ -11,6 +11,7 @@ export const HELP_TOPICS = [
   'changes',
   'branches',
   'conflicts',
+  'history',
   'remotes',
   'accounts',
   'pullRequests',
@@ -39,6 +40,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   changes: 'use',
   branches: 'use',
   conflicts: 'use',
+  history: 'use',
   remotes: 'collaborate',
   accounts: 'collaborate',
   pullRequests: 'collaborate',
@@ -93,12 +95,14 @@ export interface HelpContent {
     extra: [string, string][];
   };
   topics: Record<HelpTopicId, HelpTopicContent>;
-  /** Notes de version (le texte des changements vient de CHANGELOG.md, en français). */
+  /** Notes de version (CHANGELOG.md en français, traductions dans `help/changelog/`). */
   releases: {
     installed: string;
     isNew: string;
-    /** Note sous le titre (langue du changelog…), éventuellement vide. */
+    /** Note sous le titre, éventuellement vide. */
     note: string;
+    /** Sous une version pas encore traduite (affichée en français) ; vide en français. */
+    untranslated: string;
     empty: string;
     /** Titres des sections du changelog, par emoji de section (`✨`, `🐛`…). */
     sections: Record<string, string>;

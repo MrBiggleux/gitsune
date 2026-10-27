@@ -3,7 +3,6 @@
 //! d'un brouillon, et renormalisation (`git add --renormalize .`) après un changement des
 //! fins de ligne.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use git2::Repository;
@@ -30,18 +29,14 @@ fn target_path(repo: &Repository, target: AttributesTarget) -> Result<PathBuf> {
 /// Contenu du fichier (vide s'il n'existe pas).
 pub fn read_attributes(path: &str, target: AttributesTarget) -> Result<String> {
     let repo = open(path)?;
-    Ok(fs::read_to_string(target_path(&repo, target)?).unwrap_or_default())
+    Ok(crate::repo::read_no_follow(&target_path(&repo, target)?))
 }
 
 /// Remplace le contenu du fichier (créé au besoin). Aucun commit n'est fait.
 pub fn write_attributes(path: &str, target: AttributesTarget, content: &str) -> Result<()> {
     let repo = open(path)?;
     let file = target_path(&repo, target)?;
-    if let Some(dir) = file.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    fs::write(file, content)?;
-    Ok(())
+    crate::repo::write_no_follow(&file, content.as_bytes(), false)
 }
 
 /// Motif d'une ligne de règle, ou `None` (vide, commentaire, définition de macro

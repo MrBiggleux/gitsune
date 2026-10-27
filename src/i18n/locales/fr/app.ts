@@ -62,6 +62,11 @@ export const app = {
     },
   },
   open: {
+    executableTitle: 'Ce fichier est un programme',
+    executableMessage:
+      '« {path} » lancerait un programme ou un script s’il était ouvert : Gitsune ne l’exécute pas. Le montrer dans son dossier ?',
+    reveal: 'Afficher dans le dossier',
+    openFailed: 'Ouverture impossible',
     failed: 'Ouverture impossible',
     pickTitle: 'Ouvrir un dépôt Git',
     createFailed: 'Création impossible',

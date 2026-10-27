@@ -1,0 +1,41 @@
+/** Mises à jour de Gitsune (site Bestiaire) : pastille, dialogue, Réglages › À propos. */
+export const updates = {
+  title: 'Mises à jour',
+  badge: 'Version {version}',
+  available: 'Gitsune {version} est disponible',
+  upToDate: 'Gitsune est à jour.',
+  from: 'Vous avez la {version}',
+  prerelease: 'Préversion',
+  signed: 'Signée',
+  signedHint:
+    'L’installateur est vérifié par sa signature (clé de Gitsune) et son empreinte SHA-256.',
+  checksum: 'Empreinte vérifiée',
+  checksumHint:
+    'L’installateur est vérifié par l’empreinte SHA-256 publiée sur le site (pas encore de signature).',
+  installRestart: 'Installer et redémarrer',
+  downloadOpen: 'Télécharger et ouvrir',
+  openSite: 'Voir sur le site',
+  later: 'Plus tard',
+  skip: 'Ignorer cette version',
+  downloading: 'Téléchargement… {percent} %',
+  installing: 'Vérification et lancement de l’installateur…',
+  restarting: 'Installation en cours : Gitsune va redémarrer.',
+  opened: 'L’installateur est ouvert : suivez ses étapes, puis relancez Gitsune.',
+  noNotes: 'Pas de notes pour cette version.',
+  site: 'Page des téléchargements',
+  settings: {
+    current: 'Version installée : {version}',
+    check: 'Rechercher maintenant',
+    checking: 'Recherche…',
+    upToDate: 'Gitsune est à jour.',
+    available: 'Version {version} disponible',
+    show: 'Voir',
+    auto: 'Rechercher les mises à jour automatiquement',
+    autoDesc:
+      'Au lancement, puis toutes les 6 heures : une seule lecture du site des téléchargements.',
+    prerelease: 'Proposer les préversions',
+    prereleaseDesc: 'Versions de test (0.6.0-beta.1…), avant leur publication définitive.',
+    skipped: 'Version {version} ignorée',
+    unskip: 'La proposer à nouveau',
+  },
+};

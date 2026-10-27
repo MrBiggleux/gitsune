@@ -28,7 +28,7 @@ const SUMMARIZED: &[&str] = &[
     "packages.lock.json",
 ];
 
-fn summarized(path: &str) -> bool {
+pub fn summarized(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
     SUMMARIZED.contains(&name) || name.ends_with(".min.js") || name.ends_with(".map")
 }
@@ -245,12 +245,9 @@ fn recent_subjects_of(repo: &Repository, count: usize) -> Result<Vec<String>> {
     if head_commit(repo)?.is_none() {
         return Ok(Vec::new());
     }
-    let mut walk = repo.revwalk()?;
-    walk.set_sorting(Sort::TIME)?;
-    walk.push_head()?;
+    let head = repo.head()?.target();
     let mut out = Vec::new();
-    for oid in walk.take(count * 3) {
-        let commit = repo.find_commit(oid?)?;
+    for commit in crate::history::recent_commits(repo, head, None, count * 3) {
         if commit.parent_count() > 1 {
             continue;
         }

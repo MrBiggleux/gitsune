@@ -17,6 +17,7 @@ import {
   GitBranch,
   GitBranchPlus,
   GitPullRequest,
+  Wrench,
   HardDrive,
   House,
   Languages,
@@ -36,6 +37,7 @@ import {
   KeyRound,
   ShieldAlert,
   SquareTerminal,
+  BriefcaseBusiness,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeKind } from '../hooks/useTheme';
@@ -53,6 +55,8 @@ import { ALL_BRANCHES, scopeOf } from '../store/graphScope';
 import { requestTogglePanel } from '../store/layout';
 import { useIssues } from '../store/issues';
 import { useAccounts } from '../store/accounts';
+import { openOrgPulls } from '../store/orgPulls';
+import { openMyWork } from '../store/myWork';
 import { useRepos } from '../store/repos';
 import { notify } from '../store/toasts';
 import { AccountAvatar } from './dialogs/common';
@@ -62,6 +66,7 @@ import { useUi } from '../store/ui';
 import { Kbd } from './ui';
 import { formatShortcut, shortcutText } from '../lib/shortcuts';
 import { useHelp } from '../store/help';
+import { useRepair } from '../store/repair';
 
 type Section = 'actions' | 'branches' | 'tabs' | 'recent' | 'workspaces' | 'accounts';
 
@@ -292,6 +297,12 @@ function useCommands(close: () => void): Command[] {
         label: label('dialogs.palette.fetch'),
         icon: <RefreshCw size={15} />,
         run: act(() => void git.fetch(p)),
+      });
+      add({
+        id: 'check-repo',
+        label: label('dialogs.palette.checkRepo'),
+        icon: <Wrench size={15} />,
+        run: act(() => void useRepair.getState().check(p, true)),
       });
       hostedRemotes(repo.info).forEach((remote, _, all) =>
         add({
@@ -528,6 +539,25 @@ function useCommands(close: () => void): Command[] {
       icon: <ScrollText size={15} />,
       run: act(() => useHelp.getState().show('releases')),
     });
+    add({
+      id: 'my-work',
+      label: label('dialogs.palette.myWork'),
+      icon: <BriefcaseBusiness size={15} />,
+      run: act(() => {
+        useTabs.getState().activate(null);
+        openMyWork();
+      }),
+    });
+    if (accounts.some((a) => a.provider === 'github'))
+      add({
+        id: 'org-prs',
+        label: label('dialogs.palette.orgPrs'),
+        icon: <GitPullRequest size={15} />,
+        run: act(() => {
+          useTabs.getState().activate(null);
+          openOrgPulls();
+        }),
+      });
     add({
       id: 'home',
       label: label('dialogs.palette.home'),

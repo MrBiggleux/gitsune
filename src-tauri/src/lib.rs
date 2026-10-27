@@ -9,13 +9,18 @@ mod claude_cli;
 mod commands;
 mod copilot;
 mod credentials;
+mod entra;
 mod global_hooks;
 mod links;
+mod programs;
 mod providers;
+mod repo_filter;
 mod secrets;
 mod ssh_keys;
 mod terminal;
+mod updater;
 mod watch;
+mod winauth;
 
 use std::sync::Arc;
 
@@ -143,6 +148,7 @@ pub fn run() {
                 rules_dir: config.join("workspaces"),
                 common_rules: config.join("common.gitconfig"),
                 ai: ai::AiJobs::default(),
+                programs: Arc::new(programs::ProgramsStore::load(config.join("programs.json"))),
             });
             Ok(())
         })
@@ -173,6 +179,19 @@ pub fn run() {
             commands::discard,
             commands::stage_hunk,
             commands::discard_hunk,
+            commands::stage_lines,
+            commands::blame,
+            commands::worktrees,
+            commands::my_work,
+            commands::my_pull_requests,
+            commands::add_worktree,
+            commands::remove_worktree,
+            commands::lock_worktree,
+            commands::prune_worktrees,
+            commands::file_history,
+            commands::line_history,
+            commands::commit_pull_request,
+            commands::discard_lines,
             commands::commit,
             commands::hooks_info,
             commands::link_hooks,
@@ -234,6 +253,8 @@ pub fn run() {
             commands::stash_save,
             commands::stash_apply,
             commands::stash_drop,
+            commands::broken_refs,
+            commands::remove_broken_refs,
             commands::add_remote,
             commands::remove_remote,
             commands::update_remote,
@@ -278,10 +299,21 @@ pub fn run() {
             commands::save_account,
             commands::delete_account,
             commands::set_default_account,
+            commands::set_account_repo_filter,
             commands::check_account,
             commands::check_account_input,
             commands::remote_repos,
             commands::pull_requests,
+            commands::entra_start,
+            commands::entra_wait,
+            commands::entra_cancel,
+            commands::check_update,
+            commands::download_update,
+            commands::install_update,
+            commands::find_clone,
+            commands::org_owners,
+            commands::org_repos,
+            commands::org_pull_requests,
             commands::issues,
             commands::issue_detail,
             commands::issue_meta,
@@ -293,6 +325,14 @@ pub fn run() {
             commands::project_board,
             commands::move_project_item,
             commands::add_to_project,
+            commands::pr_detail,
+            commands::pr_submit_review,
+            commands::pr_reply,
+            commands::pr_resolve_thread,
+            commands::pr_file_patch,
+            commands::pr_set_file_viewed,
+            commands::pr_comment,
+            commands::ai_review_pr,
             commands::create_project,
             commands::ssh_keys,
             commands::generate_ssh_key,
@@ -301,6 +341,15 @@ pub fn run() {
             commands::set_ai_key,
             commands::ai_check,
             commands::ai_local_models,
+            commands::verify_remote,
+            commands::repo_snapshots,
+            commands::save_settings_file,
+            commands::open_settings_file,
+            commands::programs,
+            commands::set_terminal_command,
+            commands::set_merge_tool,
+            commands::open_path,
+            commands::reveal_path,
             commands::registry_load,
             commands::registry_save,
             commands::registry_relink,
@@ -325,6 +374,7 @@ pub fn run() {
             commands::delete_personal_skill,
             commands::copilot_status,
             commands::copilot_login,
+            commands::copilot_login_cancel,
             commands::ai_cancel,
             commands::summaries,
             commands::activity,

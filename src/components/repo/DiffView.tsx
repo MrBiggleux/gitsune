@@ -1,20 +1,26 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { openInSystem } from '../../lib/open';
 import {
   ArrowLeft,
   Columns2,
   Copy,
+  FileClock,
   FileText,
   FileWarning,
   FoldVertical,
   Highlighter,
+  History,
   Minus,
   Pilcrow,
   Plus,
   Rows3,
+  Search,
   Space,
   UnfoldVertical,
   Undo2,
+  X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
@@ -30,6 +36,7 @@ import {
   type DiffTarget,
   type FileDiff,
   type Hunk,
+  type LineRef,
 } from '../../lib/types';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
@@ -38,12 +45,26 @@ import { confirm } from '../../store/ui';
 import { openMenu, type MenuItem } from '../Menu';
 import { Empty, Segmented, Spinner } from '../ui';
 import { buildFileTree, type TreeNode } from '../../lib/fileTree';
-import { formatShortcut } from '../../lib/shortcuts';
+import { formatShortcut, shortcutText } from '../../lib/shortcuts';
 import { FileIcon, StatusLetter } from './FileList';
 import { isMedia, MediaDiff } from './MediaDiff';
+import { DiffSearchBar } from './DiffSearch';
+import { openBlame, openFileHistory } from './historyMenu';
+import { useDiffSearch } from '../../hooks/useDiffSearch';
+import { lineText, type Mark, type Match } from '../../lib/diffSearch';
 
 /** Lignes de contexte proposées par les boutons − / +. */
 const CONTEXT_STEPS = [0, 1, 3, 5, 10, 25, 50];
+
+/** Aucune ligne choisie (référence stable). */
+const NO_LINES: ReadonlySet<DiffLine> = new Set();
+
+/** Gestionnaires de la marge d'une ligne modifiable (choix des lignes à indexer). */
+type GutterProps = {
+  onMouseDown?: (e: React.MouseEvent) => void;
+  onMouseEnter?: (e: React.MouseEvent) => void;
+  title?: string;
+};
 
 /** Élément affiché (une ligne de la liste virtualisée). */
 type Item =
@@ -90,17 +111,35 @@ const copy = (text: string, done: string) => {
  * invisibles, lignes de contexte réglables ou fichier entier, espaces ignorés, et
  * indexation bloc par bloc (avec les mêmes options, pour que le bloc corresponde).
  */
-export function DiffView({ path, target }: { path: string; target: DiffTarget }) {
+export function DiffView({
+  path,
+  target,
+  embedded = false,
+}: {
+  path: string;
+  target: DiffTarget;
+  /** Dans une autre vue (historique d'un fichier) : ni retour, ni autres fichiers. */
+  embedded?: boolean;
+}) {
   const t = useT();
   const settings = useSettings();
   const { diffMode: mode, diffContext, diffWholeFile, ignoreWhitespace } = settings;
   const { showWhitespace, syntaxHighlight } = settings;
   const [diff, setDiff] = useState<FileDiff | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Les modifications du dépôt (indexation d'un bloc…) rechargent le diff.
-  const status = useRepo(path)?.status;
+  // Les modifications du dépôt (indexation d'un bloc…) rechargent le diff de la copie de
+  // travail ; celui d'un commit ne change jamais (pas de relecture à chaque enregistrement).
+  const liveStatus = useRepo(path)?.status;
+  const status = target.kind === 'workdir' ? liveStatus : null;
   const scrollRef = useRef<HTMLDivElement>(null);
   const key = JSON.stringify(target);
+  // Relecture après une action faite ici (bloc ou lignes) : le statut du dépôt peut rester
+  // identique (même liste de fichiers), le diff, lui, a changé.
+  const [reloads, setReloads] = useState(0);
+  const reload = async () => {
+    await useRepos.getState().refresh(path);
+    setReloads((n) => n + 1);
+  };
 
   const options: DiffOptions = useMemo(
     () => ({ contextLines: diffWholeFile ? WHOLE_FILE_CONTEXT : diffContext, ignoreWhitespace }),
@@ -118,7 +157,7 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
     };
     // `key` résume `target` (objet recréé à chaque rendu).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, key, status, options]);
+  }, [path, key, status, options, reloads]);
 
   // Jetons colorés de chaque ligne, calculés une fois par diff (astuce React : une Map
   // indexée par l'objet ligne évite de recalculer pendant le défilement).
@@ -149,12 +188,134 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
     ]);
   }, [diff, mode]);
 
+  // Choix de lignes (copie de travail) : clic dans la marge, Maj+clic pour une plage,
+  // glisser pour en prendre plusieurs. Les lignes sont repérées par leur objet, valable
+  // pour ce diff-là seulement (astuce React : la sélection garde le diff auquel elle se
+  // rapporte ; un nouveau diff, après une indexation, la vide sans effet ni rendu de plus).
+  const selectable =
+    target.kind === 'workdir' &&
+    !ignoreWhitespace &&
+    !!diff &&
+    !diff.binary &&
+    !diff.tooLarge &&
+    diff.status !== 'deleted';
+  const lineRefs = useMemo(() => {
+    const refs = new Map<DiffLine, LineRef & { order: number }>();
+    const order: DiffLine[] = [];
+    diff?.hunks.forEach((hunk, h) =>
+      hunk.lines.forEach((line, l) => {
+        if (line.kind !== 'add' && line.kind !== 'del') return;
+        refs.set(line, { hunk: h, line: l, order: order.length });
+        order.push(line);
+      }),
+    );
+    return { refs, order };
+  }, [diff]);
+  const [selection, setSelection] = useState<{
+    diff: FileDiff | null;
+    lines: ReadonlySet<DiffLine>;
+  }>({ diff: null, lines: NO_LINES });
+  const selected = selectable && selection.diff === diff ? selection.lines : NO_LINES;
+  const anchorRef = useRef<DiffLine | null>(null);
+  const dragRef = useRef<boolean | null>(null);
+  const select = (update: (lines: Set<DiffLine>) => void) => {
+    const next = new Set(selected);
+    update(next);
+    setSelection({ diff, lines: next });
+  };
+  const clearSelection = () => setSelection({ diff: null, lines: NO_LINES });
+  useEffect(() => {
+    const stop = () => (dragRef.current = null);
+    window.addEventListener('mouseup', stop);
+    return () => window.removeEventListener('mouseup', stop);
+  }, []);
+  const gutter = (line: DiffLine | null): GutterProps => {
+    if (!selectable || !line || !lineRefs.refs.has(line)) return {};
+    return {
+      title: t('repo.diff.lines.pickHint'),
+      onMouseDown: (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const anchor = anchorRef.current;
+        if (e.shiftKey && anchor && lineRefs.refs.has(anchor)) {
+          const a = lineRefs.refs.get(anchor)!.order;
+          const b = lineRefs.refs.get(line)!.order;
+          const range = lineRefs.order.slice(Math.min(a, b), Math.max(a, b) + 1);
+          select((lines) => range.forEach((l) => lines.add(l)));
+          return;
+        }
+        const on = !selected.has(line);
+        anchorRef.current = line;
+        dragRef.current = on;
+        select((lines) => (on ? lines.add(line) : lines.delete(line)));
+      },
+      onMouseEnter: (e) => {
+        const on = dragRef.current;
+        if (on === null || !(e.buttons & 1) || selected.has(line) === on) return;
+        select((lines) => (on ? lines.add(line) : lines.delete(line)));
+      },
+    };
+  };
+  const linesAction = (action: 'stage' | 'unstage' | 'discard', only?: DiffLine) => {
+    const picked = (only ? [only] : [...selected])
+      .map((l) => lineRefs.refs.get(l))
+      .filter((r) => r !== undefined)
+      .sort((a, b) => a.order - b.order)
+      .map(({ hunk, line }) => ({ hunk, line }));
+    if (!picked.length) return;
+    const run = async () => {
+      const ok = await attempt(
+        t(action === 'discard' ? 'repo.diff.discardFailed' : 'repo.diff.stageFailed'),
+        () =>
+          (action === 'discard'
+            ? backend.discardLines(path, target.path, picked, options)
+            : backend.stageLines(path, target.path, action === 'unstage', picked, options)
+          ).then(() => true),
+      );
+      if (ok) clearSelection();
+      await reload();
+    };
+    if (action !== 'discard') return void run();
+    confirm({
+      title: t('repo.diff.lines.discardTitle', { count: picked.length }),
+      message: t('repo.diff.lines.discardMessage'),
+      confirm: t('repo.diff.discard'),
+      danger: true,
+      onConfirm: run,
+    });
+  };
+
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: (i) => (items[i].kind === 'hunk' ? 34 : 20),
     overscan: 30,
   });
+
+  // Recherche (Ctrl+F) dans toutes les lignes, pas seulement celles affichées : chaque
+  // ligne une fois (côte à côte, une ligne de contexte est des deux côtés), et sa position
+  // dans la liste pour y défiler.
+  const viewRef = useRef<HTMLDivElement>(null);
+  const { searchLines, itemOf } = useMemo(() => {
+    const at = new Map<DiffLine, number>();
+    items.forEach((item, i) => {
+      if (item.kind === 'line') at.set(item.line, i);
+      else if (item.kind === 'pair') {
+        if (item.left && !at.has(item.left)) at.set(item.left, i);
+        if (item.right && !at.has(item.right)) at.set(item.right, i);
+      }
+    });
+    return { searchLines: [...at.keys()], itemOf: at };
+  }, [items]);
+  const search = useDiffSearch(
+    searchLines,
+    lineText,
+    (match: Match<DiffLine>) => {
+      const index = itemOf.get(match.line);
+      if (index !== undefined) virtualizer.scrollToIndex(index, { align: 'center' });
+    },
+    viewRef,
+  );
 
   const close = () => useRepos.getState().setView(path, { kind: 'graph' });
 
@@ -222,7 +383,15 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return close();
+      // Échap : vide d'abord le choix de lignes, puis ferme la recherche, puis le diff.
+      if (e.key === 'Escape')
+        return selected.size
+          ? clearSelection()
+          : search.open
+            ? search.close()
+            : embedded
+              ? undefined
+              : close();
       const typing = (e.target as Element | null)?.closest?.('input, textarea, select');
       if (!e.altKey || typing) return;
       const moves: Record<string, () => void> = {
@@ -261,14 +430,14 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
           await attempt(t('repo.diff.discardFailed'), () =>
             backend.discardHunk(path, target.path, hunk, options),
           );
-          await useRepos.getState().refresh(path);
+          await reload();
         },
       });
       return;
     }
     void attempt(t('repo.diff.stageFailed'), () =>
       backend.stageHunk(path, target.path, hunk, action === 'unstage', options),
-    ).then(() => useRepos.getState().refresh(path));
+    ).then(reload);
   };
 
   /** Menu d'un bloc ou d'une ligne : indexation, copie. */
@@ -276,7 +445,32 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
     const hunk = diff?.hunks[hunkIndex];
     if (!hunk) return;
     const canStage = !!workdir && !ignoreWhitespace;
+    // Lignes : la sélection si la ligne en fait partie, sinon la ligne seule.
+    const lineTarget = line && lineRefs.refs.has(line) && selectable ? line : null;
+    const many = lineTarget && selected.has(lineTarget) && selected.size > 1;
+    const only = many ? undefined : (lineTarget ?? undefined);
+    const count = many ? selected.size : 1;
     openMenu(e, [
+      lineTarget &&
+        !workdir?.staged && {
+          label: t('repo.diff.lines.stage', { count }),
+          icon: <Plus size={15} />,
+          onClick: () => linesAction('stage', only),
+        },
+      lineTarget &&
+        workdir?.staged && {
+          label: t('repo.diff.lines.unstage', { count }),
+          icon: <Minus size={15} />,
+          onClick: () => linesAction('unstage', only),
+        },
+      lineTarget &&
+        !workdir?.staged && {
+          label: t('repo.diff.lines.discard', { count }),
+          icon: <Undo2 size={15} />,
+          danger: true,
+          onClick: () => linesAction('discard', only),
+        },
+      lineTarget && '-',
       canStage &&
         !workdir.staged && {
           label: t('repo.diff.stageHunk'),
@@ -314,17 +508,19 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
       workdir && {
         label: t('repo.menus.openFile'),
         icon: <FileText size={15} />,
-        onClick: () => void backend.openPath(`${path}/${target.path}`),
+        onClick: () => void openInSystem(`${path}/${target.path}`),
       },
     ] as MenuItem[]);
   };
 
   return (
-    <div className="diff">
+    <div className="diff" ref={viewRef}>
       <div className="diff-header">
-        <button type="button" className="icon-btn" title={t('repo.diff.back')} onClick={close}>
-          <ArrowLeft size={17} />
-        </button>
+        {!embedded && (
+          <button type="button" className="icon-btn" title={t('repo.diff.back')} onClick={close}>
+            <ArrowLeft size={17} />
+          </button>
+        )}
         {diff && <StatusLetter status={diff.status} />}
         {fileIcons && <FileIcon path={target.path} size={15} />}
         <div className="diff-title">
@@ -370,7 +566,7 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
               </button>
             </>
           )}
-          {siblings.length > 1 && (
+          {!embedded && siblings.length > 1 && (
             <>
               {changes.length > 0 && <span className="diff-nav-sep" />}
               <button
@@ -397,6 +593,28 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
             </>
           )}
         </div>
+        {diff?.status !== 'deleted' && (
+          <button
+            type="button"
+            className="icon-btn"
+            title={t('repo.history.blame')}
+            onClick={() =>
+              openBlame(path, target.path, target.kind === 'commit' ? target.id : null)
+            }
+          >
+            <FileClock size={16} />
+          </button>
+        )}
+        {!embedded && (
+          <button
+            type="button"
+            className="icon-btn"
+            title={t('repo.history.fileHistory')}
+            onClick={() => openFileHistory(path, target.path)}
+          >
+            <History size={16} />
+          </button>
+        )}
         {workdir &&
           (workdir.staged ? (
             <button
@@ -496,8 +714,18 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
             icon={<Highlighter size={14} />}
             label={t('repo.diff.syntax')}
           />
+          <span className="grow" />
+          <Toggle
+            on={search.open}
+            onChange={(v) => (v ? search.show() : search.close())}
+            icon={<Search size={14} />}
+            label={t('repo.diff.search.title')}
+            tip={`${t('repo.diff.search.title')} (${shortcutText('find', t)})`}
+            iconOnly
+          />
         </div>
       )}
+      <DiffSearchBar search={search} />
 
       {error ? (
         <Empty icon={<FileWarning size={36} />} title={t('repo.diff.unavailable')}>
@@ -582,16 +810,22 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
                       )}
                     </div>
                   ) : item.kind === 'line' ? (
-                    <div className={`diff-line ${item.line.kind}`}>
-                      <span className="ln">{item.line.oldNo ?? ''}</span>
-                      <span className="ln">{item.line.newNo ?? ''}</span>
-                      <span className="sign">
-                        {item.line.kind === 'add' ? '+' : item.line.kind === 'del' ? '−' : ' '}
+                    <div
+                      className={`diff-line ${item.line.kind}${selected.has(item.line) ? ' selected' : ''}`}
+                    >
+                      <span className="diff-gutter" {...gutter(item.line)}>
+                        <span className="ln">{item.line.oldNo ?? ''}</span>
+                        <span className="ln">{item.line.newNo ?? ''}</span>
+                        <span className="sign">
+                          {item.line.kind === 'add' ? '+' : item.line.kind === 'del' ? '−' : ' '}
+                        </span>
                       </span>
                       <Code
                         tokens={tokens.get(item.line)}
                         fallback={item.line.text}
                         eol={showWhitespace}
+                        marks={search.marks.get(item.line)}
+                        current={search.currentMarkOf(item.line)}
                       />
                     </div>
                   ) : (
@@ -599,14 +833,22 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
                       <Half
                         line={item.left}
                         side="old"
+                        selected={!!item.left && selected.has(item.left)}
+                        gutter={gutter(item.left)}
                         tokens={item.left ? tokens.get(item.left) : undefined}
                         eol={showWhitespace}
+                        marks={item.left ? search.marks.get(item.left) : undefined}
+                        current={item.left ? search.currentMarkOf(item.left) : null}
                       />
                       <Half
                         line={item.right}
                         side="new"
+                        selected={!!item.right && selected.has(item.right)}
+                        gutter={gutter(item.right)}
                         tokens={item.right ? tokens.get(item.right) : undefined}
                         eol={showWhitespace}
+                        marks={item.right ? search.marks.get(item.right) : undefined}
+                        current={item.right ? search.currentMarkOf(item.right) : null}
                       />
                     </div>
                   )}
@@ -616,6 +858,55 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
           </div>
         </div>
       )}
+      <AnimatePresence>
+        {selected.size > 0 && workdir && (
+          <motion.div
+            className="diff-selection-bar"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            <span className="diff-selection-count">
+              {t('repo.diff.lines.selected', { count: selected.size })}
+            </span>
+            {workdir.staged ? (
+              <button
+                type="button"
+                className="btn small primary"
+                onClick={() => linesAction('unstage')}
+              >
+                <Minus size={13} /> {t('repo.diff.lines.unstage', { count: selected.size })}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn small ghost"
+                  onClick={() => linesAction('discard')}
+                >
+                  <Undo2 size={13} /> {t('repo.diff.lines.discard', { count: selected.size })}
+                </button>
+                <button
+                  type="button"
+                  className="btn small primary"
+                  onClick={() => linesAction('stage')}
+                >
+                  <Plus size={13} /> {t('repo.diff.lines.stage', { count: selected.size })}
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className="icon-btn small"
+              title={t('repo.diff.lines.clear')}
+              onClick={clearSelection}
+            >
+              <X size={14} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -627,19 +918,29 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
 function Half({
   line,
   side,
+  selected,
+  gutter,
   tokens,
   eol,
+  marks,
+  current,
 }: {
   line: DiffLine | null;
   side: 'old' | 'new';
+  selected: boolean;
+  gutter: GutterProps;
   tokens?: Token[];
   eol: boolean;
+  marks?: Mark[];
+  current: number | null;
 }) {
   if (!line) return <div className="diff-line blank" />;
   return (
-    <div className={`diff-line ${line.kind}`}>
-      <span className="ln">{side === 'old' ? line.oldNo : line.newNo}</span>
-      <Code tokens={tokens} fallback={line.text} eol={eol} />
+    <div className={`diff-line ${line.kind}${selected ? ' selected' : ''}`}>
+      <span className="diff-gutter" {...gutter}>
+        <span className="ln">{side === 'old' ? line.oldNo : line.newNo}</span>
+      </span>
+      <Code tokens={tokens} fallback={line.text} eol={eol} marks={marks} current={current} />
     </div>
   );
 }

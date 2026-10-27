@@ -43,6 +43,19 @@
   copie la plus récente l'emporte (`updatedAt`). Chaque dépôt a un identifiant, recopié avec son
   nom et ses étiquettes dans `.git/gitsune/repo.json` : un dépôt déplacé est reconnu à
   l'ouverture ou au parcours d'un espace de travail, et un registre perdu se reconstruit.
+- **Transfert des réglages** (Réglages › Transfert ; `lib/settingsTransfer.ts` : format et
+  fonctions pures, `lib/settingsTransferIO.ts` : collecte et application ;
+  `gitsune-core::transfer`) : un fichier JSON versionné (`format: "gitsune-settings"`) en
+  cinq parties au choix — préférences (store `settings`, disposition), comptes (sans secret) et
+  comptes par dépôt, espace de travail (registre, onglets et groupes, portée du graphe,
+  remotes et branche de chaque dépôt connu), paramètres des dépôts (niveau `.git/config`,
+  règles communes et des espaces), hooks globaux (scripts) et sources partagées. Les dépôts
+  sont lus en un appel (`repo_snapshots`, en parallèle, sans parcours de l'historique). À
+  l'import, les chemins sont réécrits d'après des correspondances de dossiers (le plus long
+  préfixe ; dossier personnel et espaces proposés, séparateurs du système), les programmes
+  d'un autre système laissés de côté, comptes reconnus par hôte et identifiant, récents,
+  étiquettes et espaces réunis ; les dépôts absents se reclonent (`cloneMissing`) et
+  retrouvent leurs paramètres et leurs onglets.
 - **Serveur MCP** (`gitsune --mcp`, `gitsune-core::mcp`, intercepté dans `main` avant l'instance
   unique) : JSON-RPC 2.0 sur stdio, sans dépendance ; outils en lecture seule
   (`list_repositories`, `list_labels`, `repository_status`, `list_branches`, `recent_commits`)
@@ -109,6 +122,25 @@
   jusqu'à ce que l'interface les prenne, `src/lib/cloneLinks.ts` les analyse (et le texte du
   presse-papier à l'ouverture du dialogue de clone) en n'acceptant que https, http, ssh, git
   et la forme `utilisateur@hôte:chemin`.
+- **Connexion Azure DevOps** (`src-tauri/src/accounts.rs`, `entra.rs`, `winauth.rs`) : jeton
+  (PAT), Microsoft Entra ID pour dev.azure.com (flux « code d'appareil » ; jeton
+  d'actualisation dans le trousseau, jetons d'accès en mémoire, renouvelés à la demande, et
+  passés à Git comme mot de passe) ou compte Windows pour un Azure DevOps Server (WinHTTP avec
+  l'identité de la session pour l'API, `Cred::default()` pour Git, aucun secret).
+  `providers::azure::execute` choisit l'authentification et ramène la version d'API d'un
+  serveur à 6.0.
+- **Pull requests d'une organisation** (`src-tauri/src/providers/org.rs`) : organisations
+  GitHub (GraphQL groupé, `github_org.rs`), groupes GitLab et projets Azure DevOps (une liste
+  des PR ouvertes du groupe ou du projet, gardée une minute, sert aux comptes par dépôt et aux
+  PR elles-mêmes).
+- **Mises à jour** (`src-tauri/src/updater.rs`, `src/store/updates.ts`) : manifeste du site
+  Bestiaire (`telechargements/manifeste.json`), version la plus récente au-delà de celle
+  installée, installateur du système téléchargé (progression `gitsune://progress`), vérifié
+  (taille, SHA-256, signature minisign si `GITSUNE_UPDATE_PUBKEY` est compilée) puis lancé ;
+  le moteur garde le chemin du fichier vérifié, l'interface ne donne qu'une version.
+- **Relecture d'une PR de l'organisation** (`src/lib/reviewPr.ts`,
+  `gitsune_core::hosted::find_clone`) : clone local retrouvé parmi les dépôts connus d'après
+  leurs remotes, sinon clonage proposé puis vue de relecture.
 - **Aides IA** (`src-tauri/src/ai.rs`, `copilot.rs`) : désactivées par défaut. Claude (API
   Messages), OpenAI (API Responses) et Gemini (`streamGenerateContent`) en HTTP direct, réponse en
   flux (SSE) relayée à l'interface par l'événement `gitsune://ai`, demandes annulables ; clés
@@ -142,6 +174,24 @@
   inaccessibles, clone partiel), parcours complet. L'ordre est aussi écrit dans
   `.git/gitsune/history-order` (écriture atomique, erreurs ignorées) : la première ouverture
   après un redémarrage n'a pas à tout trier.
+- **Parcours récents bornés** (`history::recent_commits`) : un revwalk trié de libgit2 lit
+  toute la plage avant de rendre le premier commit ; activité de l'accueil, sessions
+  d'agents, sujets récents (IA) et serveur MCP passent par un tas trié par date qui s'arrête
+  à la limite ou à la date voulue.
+- **Blame et historique** (`blame.rs`) : le blame est calculé à la demande, dans une vue
+  chargée à la demande, jamais au-delà de 4 Mo ou 100 000 lignes. L'historique d'un fichier
+  parcourt l'ordre en cache de `history.rs` par pages (au plus 20 000 commits examinés par
+  appel, arbres lus une fois) ; l'historique d'une ligne enchaîne des blames limités à cette
+  ligne et le diff d'un seul fichier par étape (30 au plus). La PR d'origine d'un commit est
+  cherchée chez l'hébergeur pour le seul commit consulté, et gardée en mémoire.
+- **Worktrees** (`worktree.rs`) : liste lue sans statut de fichiers (HEAD de chaque copie),
+  relue seulement quand les références du dépôt changent (`store/worktrees.ts`) ; le statut
+  d'un worktree n'est calculé qu'au moment de le supprimer (modifications à perdre ?).
+- **Mon travail** (`my_work.rs`, `providers/my_prs.rs`) : côté dépôts, ni réseau ni statut
+  de fichiers (branches, écarts en cache de `history.rs`, une base commune pour une branche
+  jamais poussée), plusieurs dépôts à la fois ; côté hébergeurs, une recherche par compte
+  (GitHub : deux recherches dans une requête GraphQL ; GitLab, Azure DevOps : deux ou trois
+  requêtes), gardée 5 minutes, jamais une requête par dépôt ou par PR.
 - **Statut** (`diff.rs`) : les lignes +/- de chaque fichier sont gardées par versions comparées
   (blobs côté index ; blob de l'index, taille et date côté copie de travail) ; un fichier
   modifié il y a moins de 2 s est toujours recompté. Au-delà de 20 000 fichiers suivis, l'état
@@ -172,6 +222,27 @@
   Une portée de jeton absente (`read:project`, `api`, « Work Items (Read) », `issue:write`…)
   donne l'erreur `missingScope`, qui nomme la portée à ajouter ; un suivi d'issues désactivé
   donne `issuesDisabled`.
+- **Revue de pull requests** (`providers/review.rs` : types communs et aiguillage ;
+  `github_review.rs`) : détail d'une PR lu en parallèle — GraphQL pour la conversation, les
+  revues et les fils (`reviewThreads`), REST pour les fichiers et leurs patchs (pages de 100,
+  1 000 fichiers au plus). La revue part d'un bloc (`POST /pulls/{n}/reviews` : décision,
+  synthèse, commentaires de ligne avec `line`/`side`, `start_line` pour une plage, rattachés au
+  `headSha` lu) ; réponses et résolution par mutations GraphQL. Interface : `PrReview`
+  (chargée à la demande), store `prReview.ts` (commentaires en attente gardés jusqu'à l'envoi,
+  revue de l'IA), `lib/prReview.ts` (patchs en blocs numérotés pour la coloration commune,
+  réponse JSON de l'IA). Diff de tous les fichiers virtualisé, fils et remarques insérés à
+  leur ligne. Revue IA (`ai_review_pr`) : patch annoté `R12 +` / `L7 -` pour des remarques bien
+  placées, réponse JSON `{ summary, findings[] }`, fichiers de verrou résumés, rien de publié.
+  GitLab (`gitlab_review.rs`) : discussions (`DiffNote` à leur ligne, discussions générales
+  sans emplacement, notes système d'approbation en événements) ; la revue crée des brouillons
+  (`draft_notes`, position `base`/`start`/`head` SHA avec `new_line` et/ou `old_line`, d'où
+  `otherLine` pour une ligne de contexte) puis les publie d'un bloc (`bulk_publish`) avant
+  `approve` ; pas de demande de changements dans l'API (fonction masquée). Azure DevOps
+  (`azure_review.rs`) : un fil par commentaire (`threadContext` droite/gauche), statut
+  actif/résolu par PATCH, votes du relecteur (10 approuvé, -5 en attente de l'auteur) ; l'API
+  ne donne pas de patchs : `pr_diff::range_patches` (gitsune-core) les calcule dans le dépôt
+  local entre la base de fusion et la tête, sinon `missingCommits` (l'interface invite au
+  fetch). Fonctions absentes chez un hébergeur : `features` du détail, l'interface les masque.
 - **Assistants IA** (`ai.rs`) : un catalogue décrit où chaque outil cherche ses fichiers
   (instructions, skills, prompts, agents, réglages ; un emplacement en plus = une ligne de
   `CATALOGUE`, et son miroir `lib/aiAssistants.ts` pour le moteur de démo et la création de

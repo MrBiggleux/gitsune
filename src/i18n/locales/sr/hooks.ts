@@ -74,6 +74,7 @@ export const hooks: Messages['hooks'] = {
   globalHint: 'Globalni hook Gitsune-a (Podešavanja → Hookovi), primenjen na ovaj repozitorijum.',
   overridesBadge: 'zamenjuje globalni',
   overridesHint: 'Ovaj hook repozitorijuma se pokreće umesto globalnog hooka istog imena.',
+  globalTitle: 'Globalni hookovi',
   globalIntro:
     'Hookovi koji se primenjuju na sve repozitorijume u Gitsune-u. Hook istog imena u repozitorijumu ga zamenjuje; svaki repozitorijum može i da isključi hook ili da ignoriše globalne hookove (podešavanja repozitorijuma).',
   globalNone: 'Nema foldera globalnih hookova',

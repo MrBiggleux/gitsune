@@ -8,9 +8,13 @@ import { loadHighlighter } from './highlight/lazy';
 export const loaders = {
   conflicts: () => import('../components/repo/ConflictView'),
   pullRequests: () => import('../components/repo/PullRequests'),
+  prReview: () => import('../components/repo/review/PrReview'),
   issues: () => import('../components/repo/Issues'),
   stats: () => import('../components/repo/RepoStatsView'),
   agents: () => import('../components/repo/AgentsView'),
+  fileHistory: () => import('../components/repo/FileHistory'),
+  orgPrs: () => import('../components/home/OrgPullRequests'),
+  myWork: () => import('../components/home/MyWork'),
   accounts: () => import('../components/dialogs/AccountsDialog'),
   settings: () => import('../components/dialogs/SettingsDialog'),
   clone: () => import('../components/dialogs/CloneDialog'),

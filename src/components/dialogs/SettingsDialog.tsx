@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  ArrowRightLeft,
   BarChart3,
   Check,
+  CircleArrowUp,
   CircleHelp,
   ScrollText,
   FolderGit2,
@@ -22,7 +24,6 @@ import {
   Tags,
   Webhook,
   FolderOpen,
-  FolderTree,
   UserRound,
   KeyRound,
   Layers,
@@ -34,6 +35,9 @@ import { useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import { openLogsFolder } from '../../lib/appLog';
 import { backend } from '../../lib/backend';
+import { ensureTerminal } from '../../lib/programs';
+import { describeError } from '../../i18n/errors';
+import { useUpdates } from '../../store/updates';
 import { useWorkspaces } from '../../store/workspaces';
 import { SIDEBAR_SECTION_LABELS, SIDEBAR_SECTIONS } from '../../lib/sidebarSections';
 import { themeName } from '../../lib/themeName';
@@ -54,8 +58,8 @@ import {
 } from '../../store/settings';
 import { repoName } from '../../store/recent';
 import { notify } from '../../store/toasts';
-import { confirm } from '../../store/ui';
-import { Modal, Segmented, Setting, Switch } from '../ui';
+import { confirm, useUi } from '../../store/ui';
+import { Modal, Segmented, Setting, Spinner, Switch } from '../ui';
 import { Select } from '../Select';
 import type { DialogProps } from './Dialogs';
 import { LanguageSelect } from './LanguageSelect';
@@ -67,7 +71,6 @@ import { ShortcutKeys } from '../ShortcutKeys';
 import { isWindows } from '../../lib/platform';
 import { AccountsSettings } from './AccountsDialog';
 import { GlobalHooksSettings } from './GlobalHooksSettings';
-import { SourcesSettings } from './SourcesSettings';
 import { LinksSettings } from './LinksSettings';
 import { LabelSettings } from '../RepoLabels';
 import { SpellSettings } from './SpellSettings';
@@ -77,6 +80,7 @@ import { RulesSettings } from './RulesSettings';
 import { AiSettings } from './AiSettings';
 import { MergeToolSettings } from './MergeToolSettings';
 import { SkillsSettings } from './SkillsSettings';
+import { TransferSettings } from './TransferSettings';
 import { useAiEnabled } from '../../store/assist';
 
 type Section =
@@ -90,8 +94,8 @@ type Section =
   | 'git'
   | 'rules'
   | 'hooks'
-  | 'sources'
   | 'links'
+  | 'transfer'
   | 'stats'
   | 'about';
 
@@ -120,13 +124,13 @@ const GROUPS: { id: string; sections: { id: Section; icon: ReactNode }[] }[] = [
       { id: 'git', icon: <GitBranch size={16} /> },
       { id: 'rules', icon: <Layers size={16} /> },
       { id: 'hooks', icon: <Webhook size={16} /> },
-      { id: 'sources', icon: <FolderTree size={16} /> },
       { id: 'links', icon: <Link2 size={16} /> },
     ],
   },
   {
     id: 'app',
     sections: [
+      { id: 'transfer', icon: <ArrowRightLeft size={16} /> },
       { id: 'stats', icon: <BarChart3 size={16} /> },
       { id: 'about', icon: <Info size={16} /> },
     ],
@@ -143,7 +147,15 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
     : GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => s.id !== 'skills') }));
   const [section, setSection] = useState<Section>(() => {
     // « Comptes » ouvert sur l'onglet SSH (anciens liens) : la section Clés SSH.
-    const wanted = dialog.section === 'accounts' && dialog.tab === 'ssh' ? 'ssh' : dialog.section;
+    // « Sources partagées » (anciens liens) : réparties dans Skills et Hooks.
+    const wanted =
+      dialog.section === 'accounts' && dialog.tab === 'ssh'
+        ? 'ssh'
+        : dialog.section === 'sources'
+          ? aiEnabled
+            ? 'skills'
+            : 'hooks'
+          : dialog.section;
     return SECTIONS.some((s) => s.id === wanted) ? (wanted as Section) : 'appearance';
   });
   // Règles : niveau édité (un espace de travail, sinon le commun).
@@ -207,7 +219,6 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
                 <RulesSettings workspace={rulesWorkspace} onWorkspace={setRulesWorkspace} />
               )}
               {section === 'hooks' && <GlobalHooksSettings />}
-              {section === 'sources' && <SourcesSettings />}
               {section === 'links' && <LinksSettings />}
               {section === 'labels' && (
                 <div className="settings-section">
@@ -217,6 +228,9 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
               {section === 'spelling' && <SpellSettings />}
               {section === 'assist' && <AiSettings />}
               {section === 'skills' && aiEnabled && <SkillsSettings />}
+              {section === 'transfer' && (
+                <TransferSettings onAccounts={() => setSection('accounts')} />
+              )}
               {section === 'stats' && <Stats />}
               {section === 'about' && <About />}
             </motion.div>
@@ -461,6 +475,15 @@ function Appearance() {
       <Setting title={t('dialogs.settings.lineCounts')} desc={t('dialogs.settings.lineCountsDesc')}>
         <Switch on={s.lineCounts} onChange={(lineCounts) => s.set({ lineCounts })} />
       </Setting>
+      <Setting
+        title={t('dialogs.settings.remoteMergeMarks')}
+        desc={t('dialogs.settings.remoteMergeMarksDesc')}
+      >
+        <Switch
+          on={s.remoteMergeMarks}
+          onChange={(remoteMergeMarks) => s.set({ remoteMergeMarks })}
+        />
+      </Setting>
       <h3>{t('dialogs.settings.sidebar')}</h3>
       <p className="faint">{t('dialogs.settings.sidebarDesc')}</p>
       {SIDEBAR_SECTIONS.map((section) => (
@@ -593,6 +616,16 @@ function GitSettings({ onRules }: { onRules: (root: string) => void }) {
           onChange={(fetchOnSync) => s.set({ fetchOnSync })}
         />
       </Setting>
+      <Setting
+        title={t('dialogs.settings.reviewWatch')}
+        desc={t('dialogs.settings.reviewWatchDesc')}
+      >
+        <Switch
+          label={t('dialogs.settings.reviewWatch')}
+          on={s.reviewWatch}
+          onChange={(reviewWatch) => s.set({ reviewWatch })}
+        />
+      </Setting>
       <Setting title={t('dialogs.settings.autoFetch')} desc={t('dialogs.settings.autoFetchDesc')}>
         <Segmented<string>
           value={String(s.autoFetchMinutes)}
@@ -679,6 +712,19 @@ function GitSettings({ onRules }: { onRules: (root: string) => void }) {
           value={s.terminalCommand}
           spellCheck={false}
           onChange={(e) => s.set({ terminalCommand: e.target.value })}
+          // Commande saisie : approuvée tout de suite (confirmation du système), le moteur ne
+          // lance que celle-là.
+          onBlur={() =>
+            void ensureTerminal(s.terminalCommand).then(
+              (ok) =>
+                ok ||
+                notify.error(t('repo.toolbar.terminalFailed'), {
+                  code: 'programNotApproved',
+                  subject: s.terminalCommand.trim(),
+                }),
+              (e) => notify.error(t('repo.toolbar.terminalFailed'), e),
+            )
+          }
           placeholder={t(
             isWindows
               ? 'dialogs.settings.terminalAutoWindows'
@@ -848,6 +894,76 @@ function Stats() {
 
 /* ── À propos ────────────────────────────────────────────────────────────── */
 
+/** Mises à jour : recherche à la demande, recherche automatique, préversions. */
+function Updates() {
+  const t = useT();
+  const auto = useUpdates((s) => s.auto);
+  const prerelease = useUpdates((s) => s.prerelease);
+  const checking = useUpdates((s) => s.checking);
+  const checked = useUpdates((s) => s.checked);
+  const info = useUpdates((s) => s.info);
+  const skipped = useUpdates((s) => s.skipped);
+  const error = useUpdates((s) => s.error);
+  const { check, set } = useUpdates.getState();
+  return (
+    <>
+      <h3>{t('updates.title')}</h3>
+      <Setting
+        title={t('updates.settings.current', { version: __APP_VERSION__ })}
+        desc={
+          error
+            ? describeError(error, t)
+            : info
+              ? t('updates.settings.available', { version: info.version })
+              : checked
+                ? t('updates.settings.upToDate')
+                : ''
+        }
+      >
+        <div className="row-gap">
+          {info && (
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => useUi.getState().open({ kind: 'update' })}
+            >
+              <CircleArrowUp size={14} /> {t('updates.settings.show')}
+            </button>
+          )}
+          <button type="button" className="btn" disabled={checking} onClick={() => void check()}>
+            {checking ? <Spinner size={13} /> : <RefreshCw size={14} />}
+            {t(checking ? 'updates.settings.checking' : 'updates.settings.check')}
+          </button>
+        </div>
+      </Setting>
+      <Setting title={t('updates.settings.auto')} desc={t('updates.settings.autoDesc')}>
+        <Switch on={auto} onChange={(on) => set({ auto: on })} label={t('updates.settings.auto')} />
+      </Setting>
+      <Setting title={t('updates.settings.prerelease')} desc={t('updates.settings.prereleaseDesc')}>
+        <Switch
+          on={prerelease}
+          onChange={(on) => {
+            set({ prerelease: on });
+            void check();
+          }}
+          label={t('updates.settings.prerelease')}
+        />
+      </Setting>
+      {skipped && (
+        <Setting title={t('updates.settings.skipped', { version: skipped })} desc="">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => useUpdates.setState({ skipped: null })}
+          >
+            {t('updates.settings.unskip')}
+          </button>
+        </Setting>
+      )}
+    </>
+  );
+}
+
 function About() {
   const t = useT();
   const releaseNotes = useOnboarding((s) => s.releaseNotes);
@@ -861,6 +977,7 @@ function About() {
           <div className="faint">{t('dialogs.settings.tagline')}</div>
         </div>
       </div>
+      <Updates />
       <Setting title={t('notifications.logsTitle')} desc={t('notifications.logsDesc')}>
         <button
           type="button"

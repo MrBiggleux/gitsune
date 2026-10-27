@@ -23,10 +23,19 @@ export const errors = {
     'Identité Git manquante : renseignez votre nom et votre adresse (user.name, user.email).',
   hunkNotFound: 'Bloc introuvable : le fichier a changé, rafraîchissez l’affichage.',
   hunkWithIgnoredWhitespace: 'Impossible de stage un hunk quand les espaces sont ignorés.',
+  branchCheckedOut: 'Branche déjà extraite dans une autre copie de travail ({subject}).',
+  worktreeLocked: 'Le worktree « {subject} » est verrouillé : déverrouillez-le d’abord.',
+  worktreeHasChanges: 'Le worktree « {subject} » a des modifications non commitées.',
+  noLinesSelected: 'Aucune ligne modifiée choisie.',
+  linesUnsupported:
+    '« {subject} » ne s’indexe pas ligne par ligne (fichier binaire, supprimé ou trop gros) : indexez-le en entier.',
   fileNotInCommit: '« {subject} » n’est pas modifié par ce commit.',
+  missingCommits: 'Commits de la pull request absents de votre copie : faites un fetch.',
   nothingToStash: 'Aucune modification à stasher.',
   // Opérations et conflits
   conflicts: 'Des conflits restent à résoudre.',
+  localChangesWouldBeOverwritten:
+    'Vos modifications locales seraient écrasées : {subject}. Commitez-les ou remisez-les (stash).',
   dirtyWorktree:
     'Des modifications locales seraient écrasées : faites d’abord un commit ou un stash.',
   operationInProgress: 'Une opération est déjà en cours : terminez-la ou annulez-la.',
@@ -86,7 +95,33 @@ export const errors = {
   missingToken: 'Aucun jeton pour le compte « {subject} » : ajoutez-en un.',
   accountLabelRequired: 'Donnez un nom au compte.',
   accountHostRequired: 'Indiquez l’hôte du serveur Git.',
+  emptyComment: 'Le commentaire est vide.',
+  ownPullRequest:
+    'Vous ne pouvez ni approuver ni demander des changements sur votre propre pull request : commentez-la.',
   azureOrganizationRequired: 'Indiquez l’organisation Azure DevOps.',
+  azureOrganizationNotFound:
+    'L’organisation Azure DevOps « {subject} » n’existe pas : vérifiez son nom (celui de l’adresse dev.azure.com/…).',
+  authModeUnsupported:
+    'Ce mode de connexion n’est pas possible ici : Microsoft Entra ID pour dev.azure.com, compte Windows pour un Azure DevOps Server.',
+  windowsAuthUnsupported:
+    'Le compte Windows intégré n’est disponible que sous Windows : utilisez un jeton personnel (PAT) sur ce système.',
+  windowsAuthRejected:
+    '{subject} refuse votre compte Windows : vérifiez vos droits sur le serveur, ou utilisez un jeton personnel (PAT).',
+  insecureUrl: 'Adresse non chiffrée refusée ({subject}) : le serveur doit être joint en HTTPS.',
+  signInExpired:
+    'Connexion Microsoft expirée pour « {subject} » : reconnectez le compte (Comptes › Se connecter avec Microsoft).',
+  signInDenied: 'Connexion Microsoft refusée (par vous ou par l’administrateur du tenant).',
+  signInFailed: 'La connexion Microsoft a échoué.',
+  updateFailed: 'La mise à jour a échoué.',
+  updateChecksum:
+    'Le fichier téléchargé ({subject}) ne correspond pas à celui publié : il n’a pas été installé.',
+  updateSignature:
+    'La signature de la mise à jour est absente ou invalide : elle n’a pas été installée.',
+  executableFile:
+    '« {subject} » est un programme : Gitsune ne l’ouvre pas, il peut seulement le montrer dans son dossier.',
+  mergeToolNotSet: 'Aucun outil de fusion choisi : Réglages › Git.',
+  programNotApproved:
+    'Programme non autorisé ({subject}) : acceptez-le dans la confirmation du système, ou changez-le dans les Réglages.',
   tokenRejected: 'Jeton refusé par {subject} : il est invalide ou expiré.',
   forbidden: 'Accès refusé par {subject} : les droits du jeton sont insuffisants.',
   providerNotFound:
