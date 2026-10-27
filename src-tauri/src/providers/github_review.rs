@@ -20,7 +20,7 @@ query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       id number title body url isDraft state createdAt updatedAt additions deletions
-      headRefName baseRefName headRefOid baseRefOid reviewDecision viewerDidAuthor
+      changedFiles headRefName baseRefName headRefOid baseRefOid reviewDecision viewerDidAuthor
       author { login avatarUrl }
       comments(last: 100) {
         nodes { id body createdAt url author { login avatarUrl } }
@@ -184,49 +184,38 @@ pub(crate) fn parse_file(f: &Value) -> PrFile {
     }
 }
 
-async fn files(
+/// Une page de 100 fichiers (REST, patchs compris).
+async fn files_page(
     client: &reqwest::Client,
     account: &Account,
     token: &str,
     hosted: &HostedRepo,
     number: u64,
-) -> Result<(Vec<PrFile>, bool), Error> {
-    let mut out = Vec::new();
-    for page in 1..=FILE_PAGES {
-        let url = format!(
-            "{}/repos/{}/{}/pulls/{number}/files?per_page=100&page={page}",
-            api(account),
-            hosted.owner,
-            hosted.name
-        );
-        let items = get(client, &url, token).await?;
-        let items = items.as_array().cloned().unwrap_or_default();
-        let full = items.len() == 100;
-        out.extend(items.iter().map(parse_file));
-        if !full {
-            return Ok((out, false));
-        }
-    }
-    Ok((out, true))
+    page: u32,
+) -> Result<Vec<PrFile>, Error> {
+    let url = format!(
+        "{}/repos/{}/{}/pulls/{number}/files?per_page=100&page={page}",
+        api(account),
+        hosted.owner,
+        hosted.name
+    );
+    let items = get(client, &url, token).await?;
+    Ok(items
+        .as_array()
+        .map(|items| items.iter().map(parse_file).collect())
+        .unwrap_or_default())
 }
 
-pub async fn pr_detail(
+/// États « vu » des fichiers au-delà des 100 premiers : curseurs suivis un à un (GraphQL ne
+/// permet pas de sauter à une page), au plus autant de pages que de fichiers lus.
+async fn viewed_after(
     client: &reqwest::Client,
     account: &Account,
     token: &str,
     hosted: &HostedRepo,
     number: u64,
-) -> Result<PrDetail, Error> {
-    let variables = json!({ "owner": hosted.owner, "name": hosted.name, "number": number });
-    let (data, files) = futures::join!(
-        query(client, account, token, DETAIL_QUERY, variables, None),
-        files(client, account, token, hosted, number)
-    );
-    let data = data?;
-    let (files, files_truncated) = files?;
-    let mut detail = parse_detail(&data, files, files_truncated);
-    // Plus de 100 fichiers : états « vu » des pages suivantes (autant que les fichiers lus).
-    let mut page = data["repository"]["pullRequest"]["files"]["pageInfo"].clone();
+    mut page: Value,
+) -> Result<Vec<(String, FileViewed)>, Error> {
     let mut extra = Vec::new();
     for _ in 1..FILE_PAGES {
         if page["hasNextPage"].as_bool() != Some(true) {
@@ -241,7 +230,49 @@ pub async fn pr_detail(
         extra.extend(viewed_states(files));
         page = files["pageInfo"].clone();
     }
-    apply_viewed(&mut detail.files, extra);
+    Ok(extra)
+}
+
+pub async fn pr_detail(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    number: u64,
+) -> Result<PrDetail, Error> {
+    let variables = json!({ "owner": hosted.owner, "name": hosted.name, "number": number });
+    // Détail (GraphQL) et première page de fichiers (REST) en parallèle.
+    let (data, first) = futures::join!(
+        query(client, account, token, DETAIL_QUERY, variables, None),
+        files_page(client, account, token, hosted, number, 1)
+    );
+    let data = data?;
+    let mut files = first?;
+    // Plus de 100 fichiers : le nombre total (`changedFiles`) donne les pages restantes, lues
+    // en parallèle, pendant que la chaîne des curseurs « vu » avance (avant : jusqu'à 19
+    // allers-retours en série pour une PR de 1 000 fichiers).
+    let changed = data["repository"]["pullRequest"]["changedFiles"]
+        .as_u64()
+        .unwrap_or(files.len() as u64);
+    let pages = (changed.div_ceil(100) as u32).clamp(1, FILE_PAGES);
+    let more_pages = files.len() == 100 && pages > 1;
+    let viewed_page = data["repository"]["pullRequest"]["files"]["pageInfo"].clone();
+    let (rest, extra) = futures::join!(
+        async {
+            if !more_pages {
+                return Ok(Vec::new());
+            }
+            futures::future::try_join_all(
+                (2..=pages).map(|page| files_page(client, account, token, hosted, number, page)),
+            )
+            .await
+        },
+        viewed_after(client, account, token, hosted, number, viewed_page)
+    );
+    files.extend(rest?.into_iter().flatten());
+    let files_truncated = changed > u64::from(FILE_PAGES) * 100;
+    let mut detail = parse_detail(&data, files, files_truncated);
+    apply_viewed(&mut detail.files, extra?);
     Ok(detail)
 }
 

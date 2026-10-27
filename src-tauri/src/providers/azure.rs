@@ -2,14 +2,14 @@
 //! authentification Basic, jeton Microsoft Entra ID (SSO) en Bearer, ou compte Windows de la
 //! session (NTLM / Kerberos, serveur local) par WinHTTP.
 
-use futures::future::join_all;
+use futures::stream::{self, StreamExt};
 use gitsune_core::types::{HostedRepo, ProviderKind};
 use gitsune_core::{bail, err, Error};
 use serde_json::Value;
 
 use super::{
     check_status, net_error, parse_time, text, CheckRun, CheckState, PrFilter, PullRequest,
-    RemoteRepo, ReviewState, Reviewer,
+    RemoteRepo, ReviewState, Reviewer, PR_DETAILS_PARALLEL,
 };
 use crate::accounts::{Account, AccountCheck};
 
@@ -310,6 +310,7 @@ pub async fn pull_requests(
     token: &str,
     hosted: &HostedRepo,
     filter: PrFilter,
+    light: bool,
 ) -> Result<Vec<PullRequest>, Error> {
     let project = hosted
         .project
@@ -334,12 +335,28 @@ pub async fn pull_requests(
     )
     .await?;
     let items: Vec<Value> = data["value"].as_array().cloned().unwrap_or_default();
-    let statuses = join_all(items.iter().map(|pr| {
-        let id = pr["pullRequestId"].as_u64().unwrap_or(0);
-        let url = format!("{repo_api}/pullRequests/{id}/statuses?{API}");
-        async move { get(client, &url, token).await.ok() }
-    }))
-    .await;
+    // Statuts (vérifications) des seules PR actives, au plus `PR_DETAILS_PARALLEL` requêtes à
+    // la fois ; aucun en mode léger (avant : une requête par PR, 51 d'un coup).
+    // Futures construites d'abord (pas de fermeture dans le flux : les commandes Tauri
+    // exigent des futures `Send` pour toute durée de vie).
+    let requests: Vec<_> = items
+        .iter()
+        .map(|pr| {
+            let wanted = !light && pr["status"].as_str() == Some("active");
+            let id = pr["pullRequestId"].as_u64().unwrap_or(0);
+            let url = format!("{repo_api}/pullRequests/{id}/statuses?{API}");
+            async move {
+                if !wanted {
+                    return None;
+                }
+                get(client, &url, token).await.ok()
+            }
+        })
+        .collect();
+    let statuses: Vec<Option<Value>> = stream::iter(requests)
+        .buffered(PR_DETAILS_PARALLEL)
+        .collect()
+        .await;
     Ok(items
         .iter()
         .zip(statuses)

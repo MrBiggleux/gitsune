@@ -179,7 +179,9 @@ export function loadMergedPrs(path: string, force = false) {
   if (!origin?.hosted || origin.hosted.provider === 'generic') return;
   prsRequested.add(path);
   void backend
-    .pullRequests(path, accountFor(path, origin), 'closed')
+    // Mode léger : seuls la branche et l'état sont lus (ni approbations ni vérifications,
+    // aucune requête par PR chez GitLab et Azure DevOps).
+    .pullRequests(path, accountFor(path, origin), 'closed', { light: true })
     .then((list) => {
       if (!list.supported) return;
       const merged: Record<string, Pick<PullRequest, 'number' | 'url'>> = {};

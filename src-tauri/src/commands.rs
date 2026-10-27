@@ -1661,6 +1661,7 @@ pub async fn pull_requests(
     path: String,
     account_id: Option<String>,
     filter: Option<providers::PrFilter>,
+    light: Option<bool>,
 ) -> CmdResult<PullRequestList> {
     let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
     let Some(remote) = remotes
@@ -1701,6 +1702,7 @@ pub async fn pull_requests(
                 &token,
                 &hosted,
                 filter.unwrap_or_default(),
+                light.unwrap_or(false),
             )
             .await
             {
