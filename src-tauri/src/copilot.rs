@@ -128,7 +128,9 @@ const TOKEN_VARS: [&str; 3] = ["COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN
 
 /// Compte retenu par `copilot login` d'après `config.json` : le dernier connecté s'il est
 /// toujours dans la liste des comptes, sinon le premier ; ou un jeton rangé dans le
-/// fichier faute de trousseau. Le jeton lui-même n'est jamais lu.
+/// fichier faute de trousseau. Le jeton lui-même n'est jamais lu. Les versions 1.x de la
+/// CLI écrivent les clés en camelCase (`lastLoggedInUser`, `loggedInUsers`,
+/// `copilotTokens`), les précédentes en snake_case : les deux sont lues.
 fn login_from_config(text: &str) -> Option<CopilotAuth> {
     // Le fichier peut commencer par des lignes de commentaire (`//`).
     let json: String = text
@@ -141,10 +143,19 @@ fn login_from_config(text: &str) -> Option<CopilotAuth> {
         let login = v["login"].as_str().filter(|s| !s.trim().is_empty())?;
         Some((login.to_string(), v["host"].as_str().map(str::to_string)))
     };
-    let users: Option<Vec<(String, Option<String>)>> = value["logged_in_users"]
+    // Première clé présente parmi ses deux orthographes.
+    let key = |camel: &str, snake: &str| {
+        let v = &value[camel];
+        if v.is_null() {
+            value[snake].clone()
+        } else {
+            v.clone()
+        }
+    };
+    let users: Option<Vec<(String, Option<String>)>> = key("loggedInUsers", "logged_in_users")
         .as_array()
         .map(|list| list.iter().filter_map(user).collect());
-    let last = user(&value["last_logged_in_user"]);
+    let last = user(&key("lastLoggedInUser", "last_logged_in_user"));
     let chosen = match (&users, last) {
         (Some(users), Some(last)) if users.iter().any(|u| u.0 == last.0) => Some(last),
         (Some(users), _) => users.first().cloned(),
@@ -157,7 +168,7 @@ fn login_from_config(text: &str) -> Option<CopilotAuth> {
             detail: host,
         });
     }
-    let has_tokens = match &value["copilot_tokens"] {
+    let has_tokens = match &key("copilotTokens", "copilot_tokens") {
         serde_json::Value::String(s) => !s.trim().is_empty(),
         serde_json::Value::Object(o) => !o.is_empty(),
         _ => false,
@@ -239,10 +250,16 @@ pub fn auth() -> Option<CopilotAuth> {
             detail: Some((*var).to_string()),
         });
     }
-    let read = |path: Option<PathBuf>| path.and_then(|p| std::fs::read_to_string(p).ok());
-    read(copilot_config())
-        .and_then(|text| login_from_config(&text))
-        .or_else(|| read(gh_hosts()).and_then(|text| login_from_gh_hosts(&text)))
+    config_auth().or_else(|| {
+        let text = std::fs::read_to_string(gh_hosts()?).ok()?;
+        login_from_gh_hosts(&text)
+    })
+}
+
+/// Compte connecté par `copilot login`, d'après son `config.json`.
+fn config_auth() -> Option<CopilotAuth> {
+    let text = std::fs::read_to_string(copilot_config()?).ok()?;
+    login_from_config(&text)
 }
 
 /// Cherche la CLI et lit sa version (rapide, sans réseau ni requête facturée).
@@ -281,6 +298,9 @@ pub struct DeviceCode {
 
 /// Page de saisie du code si la CLI ne la donne pas (GitHub.com).
 const DEVICE_URL: &str = "https://github.com/login/device";
+
+/// Délai laissé à la CLI pour se terminer une fois la connexion constatée.
+const LOGIN_GRACE: Duration = Duration::from_secs(8);
 
 /// Demande d'arrêt de la connexion en cours (bouton « Annuler »).
 static LOGIN_CANCEL: AtomicBool = AtomicBool::new(false);
@@ -386,6 +406,11 @@ pub fn login(on_code: impl Fn(DeviceCode)) -> Result<(), Error> {
     let mut output = String::new();
     let mut shown = false;
     let started = Instant::now();
+    // Compte avant la connexion : un changement dans `config.json` signale qu'elle a abouti,
+    // même si la CLI tarde à se terminer (le jeton reste à son seul usage).
+    let before = config_auth();
+    let mut signed_in: Option<Instant> = None;
+    let mut ticks = 0u32;
     let stop = |child: &mut Child| {
         let _ = child.kill();
         let _ = child.wait();
@@ -399,6 +424,15 @@ pub fn login(on_code: impl Fn(DeviceCode)) -> Result<(), Error> {
                 shown = true;
                 on_code(code);
             }
+        }
+        // Connexion aboutie : message de la CLI, ou compte apparu dans sa configuration
+        // (relue chaque seconde environ).
+        ticks += 1;
+        if signed_in.is_none()
+            && (output.contains("Signed in successfully")
+                || (ticks % 7 == 0 && config_auth().is_some_and(|now| Some(now) != before)))
+        {
+            signed_in = Some(Instant::now());
         }
         if let Some(status) = child
             .try_wait()
@@ -420,9 +454,20 @@ pub fn login(on_code: impl Fn(DeviceCode)) -> Result<(), Error> {
             // L'interface sait qu'elle a annulé : elle ne montre pas cette erreur.
             return Err(err!(CommandFailed, "copilot login").detail("annulé"));
         }
+        // Connectée mais la CLI ne se termine pas : arrêtée après un court délai (le temps
+        // d'enregistrer le jeton et de vérifier la politique de l'organisation).
+        if signed_in.is_some_and(|at| at.elapsed() > LOGIN_GRACE) {
+            stop(&mut child);
+            return Ok(());
+        }
         if started.elapsed() > TIMEOUT {
             stop(&mut child);
-            return Err(err!(CommandFailed, "copilot login").detail("délai dépassé"));
+            let said = strip_ansi(&output);
+            let detail = match said.trim() {
+                "" => "délai dépassé".to_string(),
+                text => format!("délai dépassé — {text}"),
+            };
+            return Err(err!(CommandFailed, "copilot login").detail(detail));
         }
         std::thread::sleep(Duration::from_millis(150));
     }
@@ -648,6 +693,23 @@ mod tests {
         );
         assert_eq!(device_code("Waiting for authorization..."), None);
         assert_eq!(device_code("version 1.0-beta"), None);
+    }
+
+    #[test]
+    fn compte_de_copilot_login_1_x() {
+        // Copilot CLI 1.x : clés en camelCase.
+        let config = r#"{
+  "lastLoggedInUser": { "host": "https://github.com", "login": "MrBiggleux" },
+  "loggedInUsers": [{ "host": "https://github.com", "login": "MrBiggleux" }],
+  "trustedFolders": []
+}"#;
+        let auth = login_from_config(config).unwrap();
+        assert_eq!(auth.source, CopilotAuthSource::Login);
+        assert_eq!(auth.login.as_deref(), Some("MrBiggleux"));
+        assert_eq!(auth.detail.as_deref(), Some("https://github.com"));
+        let tokens = login_from_config(r#"{ "copilotTokens": { "https://github.com:x": "…" } }"#);
+        assert!(tokens.is_some_and(|a| a.login.is_none()));
+        assert_eq!(login_from_config(r#"{ "trustedFolders": [] }"#), None);
     }
 
     #[test]
