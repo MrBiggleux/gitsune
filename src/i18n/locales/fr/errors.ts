@@ -34,6 +34,8 @@ export const errors = {
   nothingToStash: 'Aucune modification à stasher.',
   // Opérations et conflits
   conflicts: 'Des conflits restent à résoudre.',
+  localChangesWouldBeOverwritten:
+    'Vos modifications locales seraient écrasées : {subject}. Commitez-les ou remisez-les (stash).',
   dirtyWorktree:
     'Des modifications locales seraient écrasées : faites d’abord un commit ou un stash.',
   operationInProgress: 'Une opération est déjà en cours : terminez-la ou annulez-la.',

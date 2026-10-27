@@ -30,6 +30,8 @@ export const errors: Messages['errors'] = {
   missingCommits: 'Komitovi pull request-a nedostaju u vašoj kopiji: uradite fetch.',
   nothingToStash: 'Nema izmena za stash.',
   conflicts: 'Još ima konflikata za razrešavanje.',
+  localChangesWouldBeOverwritten:
+    'Vaše lokalne izmene bi bile prepisane: {subject}. Uradite commit ili stash.',
   dirtyWorktree: 'Lokalne izmene bi bile prepisane: prvo uradite commit ili stash.',
   operationInProgress: 'Operacija je već u toku: završite je ili je prekinite.',
   noOperation: 'Nijedna operacija nije u toku.',

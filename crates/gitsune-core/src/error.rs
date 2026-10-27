@@ -44,6 +44,9 @@ pub enum ErrorCode {
     SigningFailed,
     /* Opérations et conflits */
     Conflicts,
+    /// Modifications locales (index ou copie de travail) que l'opération écraserait : rien
+    /// n'est fait ; `subject` : les fichiers concernés, séparés par des virgules.
+    LocalChangesWouldBeOverwritten,
     DirtyWorktree,
     DubiousOwnership,
     OperationInProgress,
@@ -315,6 +318,9 @@ impl fmt::Display for Error {
             ErrorCode::SigningFailed => format!("signature du commit impossible avec « {s} »"),
             ErrorCode::Conflicts => "des conflits restent à résoudre".into(),
             ErrorCode::DirtyWorktree => "des modifications locales seraient écrasées".into(),
+            ErrorCode::LocalChangesWouldBeOverwritten => {
+                format!("vos modifications locales seraient écrasées : {s}")
+            }
             ErrorCode::OperationInProgress => "une opération est déjà en cours".into(),
             ErrorCode::NoOperation => "aucune opération en cours".into(),
             ErrorCode::UnsupportedOperation => {

@@ -4109,3 +4109,176 @@ fn mon_travail_branches_a_pousser_et_jamais_poussees() {
     let others = my_work::my_work(&[r.p().to_string()], &["autre@example.com".to_string()]);
     assert!(!others[0].branches.iter().any(|b| b.name == "feature/neuve"));
 }
+
+/* ── Modifications locales qu'une opération écraserait ─────────────────────── */
+
+/// État complet d'un dépôt : HEAD, entrées de l'index et contenu de la copie de travail.
+type Snapshot = (Option<String>, Vec<(String, String)>, Vec<(String, String)>);
+
+fn snapshot(r: &Repo) -> Snapshot {
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let head = repo
+        .head()
+        .ok()
+        .and_then(|h| h.target())
+        .map(|o| o.to_string());
+    let index = repo
+        .index()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            (
+                String::from_utf8_lossy(&e.path).into_owned(),
+                e.id.to_string(),
+            )
+        })
+        .collect();
+    let mut files: Vec<(String, String)> = std::fs::read_dir(&r.path)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+        .map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            (name.clone(), r.read(&name))
+        })
+        .collect();
+    files.sort();
+    (head, index, files)
+}
+
+/// Refus attendu : modifications locales listées, rien de touché.
+fn refused(r: &Repo, before: &Snapshot, result: Result<impl std::fmt::Debug>) {
+    let err = result.expect_err("l'opération aurait dû être refusée");
+    assert_eq!(err.code, ErrorCode::LocalChangesWouldBeOverwritten, "{err}");
+    assert_eq!(err.subject.as_deref(), Some("a.txt"));
+    assert_eq!(&snapshot(r), before, "rien ne doit changer");
+    assert_eq!(r.info().state, RepoState::Clean);
+}
+
+#[test]
+fn pull_en_avance_rapide_avec_modification_locale() {
+    let (_server, url) = bare_server();
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", &url).unwrap();
+    let progress = no_progress();
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    let parent = tempfile::tempdir().unwrap();
+    let cloned = remote::clone(
+        &CloneOptions {
+            url: url.clone(),
+            parent: parent.path().to_string_lossy().into_owned(),
+            name: Some("b".into()),
+            account_id: None,
+            submodules: false,
+            branch: None,
+        },
+        &NoCredentials,
+        &progress,
+    )
+    .unwrap();
+    configure(Path::new(&cloned));
+    let b = Repo {
+        _dir: tempfile::tempdir().unwrap(),
+        path: PathBuf::from(&cloned),
+    };
+    a.commit("a.txt", "a2\n", "second");
+    a.commit("c.txt", "c\n", "troisième");
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    b.write("a.txt", "local\n");
+    let before = snapshot(&b);
+    let result = remote::pull(b.p(), &PullOptions::default(), &NoCredentials, &progress);
+    refused(&b, &before, result);
+    assert!(!b.path.join("c.txt").exists());
+    assert_eq!(b.read("a.txt"), "local\n");
+    // Modification sans rapport avec le distant : le pull passe et la garde.
+    ops::reset(b.p(), "HEAD", ResetMode::Hard).unwrap();
+    b.write("autre.txt", "x\n");
+    index::stage(b.p(), &["autre.txt".to_string()]).unwrap();
+    b.write("autre.txt", "y\n");
+    let outcome = remote::pull(b.p(), &PullOptions::default(), &NoCredentials, &progress).unwrap();
+    assert_eq!(outcome, MergeOutcome::FastForward);
+    assert_eq!(b.read("a.txt"), "a2\n");
+    assert_eq!(b.read("autre.txt"), "y\n");
+}
+
+/// `main` (a.txt = base) et `autre` (a.txt modifié), copie de travail sur `main` avec
+/// a.txt modifié localement.
+fn local_change_on_main() -> (Repo, String) {
+    let r = Repo::new();
+    r.commit("a.txt", "base\n", "base");
+    ops::create_branch(r.p(), "autre", "main", true).unwrap();
+    let other = r.commit("a.txt", "autre\n", "autre");
+    r.commit("c.txt", "c\n", "c");
+    ops::checkout(r.p(), "main").unwrap();
+    r.write("a.txt", "local\n");
+    (r, other)
+}
+
+#[test]
+fn fusion_et_extraction_avec_modification_locale() {
+    // Fusion en avance rapide.
+    let (r, other) = local_change_on_main();
+    let before = snapshot(&r);
+    refused(
+        &r,
+        &before,
+        ops::merge(r.p(), "autre", &MergeOptions::default()),
+    );
+    // Fusion avec commit (avance rapide refusée).
+    let no_ff = MergeOptions {
+        no_fast_forward: true,
+        ..Default::default()
+    };
+    refused(&r, &before, ops::merge(r.p(), "autre", &no_ff));
+    // Changement de branche, extraction d'un commit (HEAD détachée).
+    refused(&r, &before, ops::checkout(r.p(), "autre"));
+    refused(&r, &before, ops::checkout_commit(r.p(), &other));
+    // Nouvelle branche extraite depuis `autre` : la branche est créée, l'extraction refusée.
+    let err = ops::create_branch(r.p(), "nouvelle", "autre", true).unwrap_err();
+    assert_eq!(err.code, ErrorCode::LocalChangesWouldBeOverwritten, "{err}");
+    assert_eq!(r.info().head.branch.as_deref(), Some("main"));
+    assert_eq!(r.read("a.txt"), "local\n");
+}
+
+#[test]
+fn fusion_divergente_avec_modification_locale() {
+    let (r, _) = local_change_on_main();
+    // Historique divergent : la fusion produirait un commit.
+    r.write("a.txt", "base\n");
+    r.commit("m.txt", "m\n", "main");
+    r.write("a.txt", "local\n");
+    let before = snapshot(&r);
+    refused(
+        &r,
+        &before,
+        ops::merge(r.p(), "autre", &MergeOptions::default()),
+    );
+}
+
+#[test]
+fn cherry_pick_revert_rebase_avec_modification_locale() {
+    let (r, other) = local_change_on_main();
+    let before = snapshot(&r);
+    refused(&r, &before, ops::cherry_pick(r.p(), &other));
+    // Revert d'un commit qui touche a.txt.
+    r.write("a.txt", "base\n");
+    let change = r.commit("a.txt", "deux\n", "deux");
+    r.write("a.txt", "local\n");
+    let before = snapshot(&r);
+    refused(&r, &before, ops::revert(r.p(), &change));
+    // Rebase de main sur autre.
+    refused(&r, &before, ops::rebase(r.p(), "autre"));
+}
+
+#[test]
+fn remise_avec_modification_locale() {
+    let r = Repo::new();
+    r.commit("a.txt", "base\n", "base");
+    r.write("a.txt", "remise\n");
+    stash::stash_save(r.p(), "remise", false).unwrap();
+    r.write("a.txt", "local\n");
+    let before = snapshot(&r);
+    refused(&r, &before, stash::stash_apply(r.p(), 0, true));
+    assert_eq!(stash::stashes(r.p()).unwrap().len(), 1, "remise gardée");
+}

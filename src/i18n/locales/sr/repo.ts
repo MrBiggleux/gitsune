@@ -689,6 +689,15 @@ export const repo: Messages['repo'] = {
     abortFailed: 'Abort nije uspeo',
     aborted: 'Operacija je prekinuta (abort)',
     skipFailed: 'Skip nije uspeo',
+    localChanges: {
+      title: 'Lokalne izmene su na putu',
+      message:
+        'Ove lokalno izmenjene datoteke bi bile prepisane: ništa nije urađeno. Uradite commit ili ih stavite u stash dok traje operacija.',
+      stashAndRetry: 'Stash i pokušaj ponovo',
+      stashMessage: 'Gitsune: sklonjeno pre operacije',
+      stashFailed: 'Stash nije uspeo',
+      stashKept: 'Vaše izmene su sačuvane u stashu: primenite ga (pop) kada se operacija završi.',
+    },
     stashApplyFailed: 'Apply stash-a nije uspeo',
     stashApplied: 'Apply stash-a je završen',
     stashPopped: 'Pop stash-a je završen',

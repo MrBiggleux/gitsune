@@ -30,6 +30,8 @@ export const errors: Messages['errors'] = {
   missingCommits: 'The pull request’s commits are missing from your copy: fetch first.',
   nothingToStash: 'No changes to stash.',
   conflicts: 'Conflicts remain to be resolved.',
+  localChangesWouldBeOverwritten:
+    'Your local changes would be overwritten: {subject}. Commit or stash them.',
   dirtyWorktree: 'Local changes would be overwritten: commit or stash them first.',
   operationInProgress: 'An operation is already in progress: finish or abort it.',
   noOperation: 'No operation in progress.',

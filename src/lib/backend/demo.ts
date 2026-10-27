@@ -782,6 +782,22 @@ function requireClean(repo: DemoRepo) {
   if (repo.op) fail('operationInProgress');
 }
 
+/**
+ * Comme le moteur : refus d'aller sur `target` si un fichier modifié localement est touché
+ * par les commits à intégrer (ceux de `target` absents de HEAD), sans rien modifier.
+ */
+function requireUntouched(repo: DemoRepo, target: string) {
+  const head = headCommit(repo);
+  const mine = head ? ancestors(repo, [head]) : new Set<string>();
+  const touched = new Set<string>();
+  for (const id of ancestors(repo, [target])) {
+    if (mine.has(id)) continue;
+    for (const f of repo.commits.get(id)?.files ?? []) touched.add(f.path);
+  }
+  const files = repo.work.map((f) => f.path).filter((p) => touched.has(p));
+  if (files.length) fail('localChangesWouldBeOverwritten', [...new Set(files)].sort().join(', '));
+}
+
 /* ── Commits ───────────────────────────────────────────────────────────────── */
 
 /* Identité Git : globale, et surcharges par dépôt (comme `.git/config`). */
@@ -1203,6 +1219,7 @@ function mergeInto(
   const defaultMessage = `Merge ${theirs.kind === 'remote' ? 'remote-tracking ' : ''}branch '${label}'${
     repo.head.branch && repo.head.branch !== 'main' ? ` into ${repo.head.branch}` : ''
   }`;
+  requireUntouched(repo, theirs.id);
   if (theirs.name.includes('conflict')) {
     return enterConflict(repo, 'merge', theirs.id, label, message ?? defaultMessage);
   }
@@ -2480,6 +2497,7 @@ export const demoBackend: Backend = {
     const repo = repoAt(path);
     requireClean(repo);
     const target = resolveRef(repo, ref);
+    requireUntouched(repo, target.id);
     if (target.kind === 'local') {
       repo.head = { branch: target.name, commit: null };
     } else if (target.kind === 'remote') {
@@ -2499,7 +2517,9 @@ export const demoBackend: Backend = {
     await write();
     const repo = repoAt(path);
     requireClean(repo);
-    repo.head = { branch: null, commit: resolveRef(repo, id).id };
+    const target = resolveRef(repo, id).id;
+    requireUntouched(repo, target);
+    repo.head = { branch: null, commit: target };
     changed(repo);
   },
   async createBranch(path, name, from, checkout) {
@@ -2511,6 +2531,7 @@ export const demoBackend: Backend = {
     repo.branches.set(name, target.id);
     if (checkout) {
       requireClean(repo);
+      requireUntouched(repo, target.id);
       repo.head = { branch: name, commit: null };
     }
     changed(repo);

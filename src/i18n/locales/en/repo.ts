@@ -631,6 +631,15 @@ export const repo: Messages['repo'] = {
     abortFailed: 'Couldn’t abort',
     aborted: 'Operation aborted',
     skipFailed: 'Couldn’t skip this commit',
+    localChanges: {
+      title: 'Local changes in the way',
+      message:
+        'These locally modified files would be overwritten: nothing was done. Commit them, or stash them for the duration of the operation.',
+      stashAndRetry: 'Stash and retry',
+      stashMessage: 'Gitsune: set aside before an operation',
+      stashFailed: 'Stash failed',
+      stashKept: 'Your changes are kept in a stash: apply it (pop) once the operation is finished.',
+    },
     stashApplyFailed: 'Couldn’t apply the stash',
     stashApplied: 'Stash applied',
     stashPopped: 'Stash applied and dropped',

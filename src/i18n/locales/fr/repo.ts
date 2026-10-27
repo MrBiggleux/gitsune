@@ -632,6 +632,16 @@ export const repo = {
     abortFailed: 'Abort impossible',
     aborted: 'Opération abandonnée (abort)',
     skipFailed: 'Skip impossible',
+    localChanges: {
+      title: 'Modifications locales en jeu',
+      message:
+        'Ces fichiers modifiés localement seraient écrasés : rien n’a été fait. Commitez-les, ou mettez-les en stash le temps de l’opération.',
+      stashAndRetry: 'Remiser (stash) et réessayer',
+      stashMessage: 'Gitsune : mis de côté avant une opération',
+      stashFailed: 'Stash impossible',
+      stashKept:
+        'Vos modifications sont gardées dans un stash : appliquez-le (pop) une fois l’opération terminée.',
+    },
     stashApplyFailed: 'Apply du stash impossible',
     stashApplied: 'Stash appliqué',
     stashPopped: 'Pop du stash terminé',

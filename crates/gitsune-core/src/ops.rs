@@ -1,28 +1,136 @@
 //! Branches, fusion, rebase, cherry-pick, revert, reset, tags et opérations en cours.
 
+use std::cell::RefCell;
+use std::collections::HashSet;
+
 use crate::hooks;
 use git2::{
-    build::CheckoutBuilder, AnnotatedCommit, BranchType, Commit, ErrorCode, Oid, RebaseOptions,
-    Repository, RepositoryState, ResetType,
+    build::CheckoutBuilder, AnnotatedCommit, BranchType, CheckoutNotificationType, Commit,
+    ErrorCode, Oid, RebaseOptions, Repository, RepositoryState, ResetType, Status, StatusOptions,
+    Tree,
 };
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::index::{commit_in, merge_heads};
 use crate::repo::{self, open};
 use crate::types::{MergeOptions, MergeOutcome, RebaseOutcome, ResetMode};
 
-/// Extraction prudente : refuse d'écraser des modifications locales, accepte les conflits.
-pub fn safe_checkout() -> CheckoutBuilder<'static> {
+/// Extraction des opérations qui écrivent des marqueurs de conflit (fusion avec commit,
+/// rebase, cherry-pick, revert). `allow_conflicts` veut dire pour libgit2 « faire les mises
+/// à jour sûres et sauter en silence les fichiers modifiés localement » : il n'est sans
+/// danger que parce que libgit2 refuse lui-même ces opérations, avant d'écrire quoi que ce
+/// soit, quand un fichier modifié localement serait touché (vérifié par les tests
+/// `*_avec_modification_locale`). Ailleurs : `strict_checkout`.
+pub fn merge_checkout() -> CheckoutBuilder<'static> {
     let mut b = CheckoutBuilder::new();
     b.safe().allow_conflicts(true).conflict_style_merge(true);
     b
+}
+
+/// Extraction stricte : si un fichier modifié localement (index ou copie de travail, ou un
+/// fichier non suivi à la place d'un fichier à créer) serait touché, libgit2 refuse tout
+/// avant d'écrire ; ces fichiers sont notés dans `conflicts` (voir `overwritten`). Les
+/// conflits déjà dans l'index (application d'une remise) sont écrits avec leurs marqueurs.
+pub fn strict_checkout(conflicts: &RefCell<Vec<String>>) -> CheckoutBuilder<'_> {
+    let mut b = CheckoutBuilder::new();
+    b.safe()
+        .conflict_style_merge(true)
+        .notify_on(CheckoutNotificationType::CONFLICT)
+        .notify(move |_, path, _, _, _| {
+            if let Some(path) = path {
+                conflicts
+                    .borrow_mut()
+                    .push(path.to_string_lossy().replace('\\', "/"));
+            }
+            true
+        });
+    b
+}
+
+/// Liste lisible de fichiers (les 20 premiers, puis leur nombre).
+fn file_list(mut files: Vec<String>) -> String {
+    files.sort();
+    files.dedup();
+    let total = files.len();
+    let mut list = files.into_iter().take(20).collect::<Vec<_>>().join(", ");
+    if total > 20 {
+        list.push_str(&format!(" … (+{})", total - 20));
+    }
+    list
+}
+
+/// Erreur d'une extraction stricte : refus listant les fichiers modifiés localement.
+pub fn overwritten(error: git2::Error, conflicts: &RefCell<Vec<String>>) -> Error {
+    let files = conflicts.take();
+    if files.is_empty() || error.code() != ErrorCode::Conflict {
+        return error.into();
+    }
+    err!(LocalChangesWouldBeOverwritten, file_list(files))
+}
+
+/// Extrait un arbre (commit, branche) sans jamais écraser de modification locale.
+fn checkout_strict(repo: &Repository, object: &git2::Object<'_>) -> Result<()> {
+    let conflicts = RefCell::new(Vec::new());
+    let mut checkout = strict_checkout(&conflicts);
+    let result = repo.checkout_tree(object, Some(&mut checkout));
+    drop(checkout);
+    result.map_err(|e| overwritten(e, &conflicts))
+}
+
+/// Fichiers modifiés localement (index, copie de travail, non suivis), limités à `touched`
+/// s'il est donné.
+fn local_changes(repo: &Repository, touched: Option<&HashSet<String>>) -> Vec<String> {
+    let mut opts = StatusOptions::new();
+    opts.include_untracked(true)
+        .recurse_untracked_dirs(true)
+        .include_ignored(false);
+    let Ok(statuses) = repo.statuses(Some(&mut opts)) else {
+        return Vec::new();
+    };
+    statuses
+        .iter()
+        .filter(|e| e.status() != Status::CURRENT && !e.status().contains(Status::IGNORED))
+        .filter_map(|e| e.path().ok().map(str::to_string))
+        .filter(|p| touched.is_none_or(|t| t.contains(p)))
+        .collect()
+}
+
+/// Fichiers qui diffèrent entre deux arbres (ceux qu'une opération va écrire).
+fn touched(repo: &Repository, from: Option<&Tree<'_>>, to: Option<&Tree<'_>>) -> HashSet<String> {
+    let mut out = HashSet::new();
+    if let Ok(diff) = repo.diff_tree_to_tree(from, to, None) {
+        for delta in diff.deltas() {
+            for file in [delta.old_file(), delta.new_file()] {
+                if let Some(path) = file.path() {
+                    out.insert(path.to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Refus de libgit2 (copie de travail modifiée) d'une fusion, d'un cherry-pick ou d'un
+/// revert : rendu avec la liste des fichiers concernés.
+fn refuse_dirty(repo: &Repository, error: git2::Error, touched: &HashSet<String>) -> Error {
+    if !matches!(
+        error.code(),
+        ErrorCode::Conflict | ErrorCode::Uncommitted | ErrorCode::Modified | ErrorCode::Unmerged
+    ) {
+        return error.into();
+    }
+    let files = local_changes(repo, Some(touched));
+    if files.is_empty() {
+        return error.into();
+    }
+    err!(LocalChangesWouldBeOverwritten, file_list(files))
 }
 
 /* ── Branches ─────────────────────────────────────────────────────────────── */
 
 fn checkout_branch(repo: &Repository, refname: &str) -> Result<()> {
     let object = repo.revparse_single(refname)?;
-    repo.checkout_tree(&object, Some(&mut safe_checkout()))?;
+    checkout_strict(repo, &object)?;
     repo.set_head(refname)?;
     Ok(())
 }
@@ -67,7 +175,7 @@ fn checkout_ref(repo: &Repository, reference: &str) -> Result<()> {
 
 fn checkout_detached(repo: &Repository, id: Oid) -> Result<()> {
     let commit = repo.find_commit(id)?;
-    repo.checkout_tree(commit.as_object(), Some(&mut safe_checkout()))?;
+    checkout_strict(repo, commit.as_object())?;
     repo.set_head_detached(id)?;
     Ok(())
 }
@@ -168,7 +276,7 @@ fn annotated<'r>(repo: &'r Repository, spec: &str) -> Result<AnnotatedCommit<'r>
 
 fn fast_forward(repo: &Repository, target: Oid, label: &str) -> Result<()> {
     let commit = repo.find_commit(target)?;
-    repo.checkout_tree(commit.as_object(), Some(&mut safe_checkout()))?;
+    checkout_strict(repo, commit.as_object())?;
     let head = repo.find_reference("HEAD")?;
     match head.symbolic_target()? {
         Some(branch) => {
@@ -220,7 +328,17 @@ pub fn merge_in(
         .clone()
         .filter(|m| !m.trim().is_empty())
         .unwrap_or_else(|| merge_message(repo, reference));
-    repo.merge(&[&their], None, Some(&mut safe_checkout()))?;
+    repo.merge(&[&their], None, Some(&mut merge_checkout()))
+        .map_err(|e| {
+            let ours = repo::head_commit(repo).ok().flatten();
+            let base = ours
+                .as_ref()
+                .and_then(|o| repo.merge_base(o.id(), their_id).ok())
+                .and_then(|b| repo.find_commit(b).ok())
+                .and_then(|c| c.tree().ok());
+            let theirs = repo.find_commit(their_id).ok().and_then(|c| c.tree().ok());
+            refuse_dirty(repo, e, &touched(repo, base.as_ref(), theirs.as_ref()))
+        })?;
     // Message proposé à la fin de la résolution (MERGE_MSG), comme le ferait Git ; il
     // sert aussi si un hook refuse la fusion (elle reste en cours, à valider ensuite).
     std::fs::write(repo.path().join("MERGE_MSG"), format!("{message}\n"))?;
@@ -255,7 +373,7 @@ fn merge_message(repo: &Repository, reference: &str) -> String {
 
 fn rebase_options() -> RebaseOptions<'static> {
     let mut opts = RebaseOptions::new();
-    opts.checkout_options(safe_checkout());
+    opts.checkout_options(merge_checkout());
     opts
 }
 
@@ -347,11 +465,30 @@ pub fn rebase_in(repo: &Repository, onto: &str) -> Result<RebaseOutcome> {
     hooks::verify_hook(repo, "pre-rebase", &[onto])?;
     let _ = std::fs::remove_file(rewritten_file(repo));
     let mut opts = rebase_options();
+    // Un rebase exige des fichiers suivis sans modification (libgit2 le refuse sinon avec
+    // une erreur générique) : refus listant ces fichiers.
+    let dirty: Vec<String> = local_changes(repo, None)
+        .into_iter()
+        .filter(|p| {
+            repo.status_file(std::path::Path::new(p))
+                .is_ok_and(|s| !s.is_empty() && !s.contains(Status::WT_NEW))
+        })
+        .collect();
+    if !dirty.is_empty() {
+        bail!(LocalChangesWouldBeOverwritten, file_list(dirty));
+    }
     let mut rebase = repo.rebase(None, Some(&upstream), None, Some(&mut opts))?;
     run_rebase(repo, &mut rebase, false)
 }
 
 /* ── Cherry-pick, revert, reset ───────────────────────────────────────────── */
+
+/// Fichiers changés par un commit (par rapport à son premier parent).
+fn commit_changes(repo: &Repository, commit: &Commit<'_>) -> HashSet<String> {
+    let parent = commit.parent(0).ok().and_then(|p| p.tree().ok());
+    let tree = commit.tree().ok();
+    touched(repo, parent.as_ref(), tree.as_ref())
+}
 
 fn single_parent(commit: &Commit<'_>, what: &str) -> Result<()> {
     if commit.parent_count() > 1 {
@@ -368,8 +505,9 @@ pub fn cherry_pick(path: &str, id: &str) -> Result<MergeOutcome> {
     let commit = repo::resolve_commit(&repo, id)?;
     single_parent(&commit, "cherry-pick")?;
     let mut opts = git2::CherrypickOptions::new();
-    opts.checkout_builder(safe_checkout());
-    repo.cherrypick(&commit, Some(&mut opts))?;
+    opts.checkout_builder(merge_checkout());
+    repo.cherrypick(&commit, Some(&mut opts))
+        .map_err(|e| refuse_dirty(&repo, e, &commit_changes(&repo, &commit)))?;
     if has_conflicts(&repo)? {
         return Ok(MergeOutcome::Conflicts);
     }
@@ -399,8 +537,9 @@ pub fn revert(path: &str, id: &str) -> Result<MergeOutcome> {
     let commit = repo::resolve_commit(&repo, id)?;
     single_parent(&commit, "revert")?;
     let mut opts = git2::RevertOptions::new();
-    opts.checkout_builder(safe_checkout());
-    repo.revert(&commit, Some(&mut opts))?;
+    opts.checkout_builder(merge_checkout());
+    repo.revert(&commit, Some(&mut opts))
+        .map_err(|e| refuse_dirty(&repo, e, &commit_changes(&repo, &commit)))?;
     if has_conflicts(&repo)? {
         return Ok(MergeOutcome::Conflicts);
     }
