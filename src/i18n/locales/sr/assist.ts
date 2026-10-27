@@ -15,6 +15,7 @@ export const assist: Messages['assist'] = {
     gemini: 'Gemini (Google)',
     copilot: 'GitHub Copilot',
     local: 'Lokalni model',
+    compatible: 'Pristupna tačka kompatibilna sa OpenAI',
   },
   model: 'Model',
   modelDesc:
@@ -82,6 +83,20 @@ export const assist: Messages['assist'] = {
     unknownModel:
       'Server ne nudi ovaj model: izaberite jedan sa liste (ili ga učitajte u serveru).',
     note: 'Ništa ne napušta vaš računar i ključ nije potreban. Lokalni model je sporiji i manje precizan od modela na mreži: Gitsune mu šalje kraći diff, a preporučuje se kontekst od najmanje 8.000 tokena (podešavanje servera).',
+  },
+  compatible: {
+    urlDesc:
+      '„Chat Completions” pristupna tačka kompatibilna sa OpenAI (Azure OpenAI, Mistral, OpenRouter, poslovni prolaz…), sa vašim ličnim ključem.',
+    examples: 'Primeri: {list}',
+    connected: {
+      one: 'Pristupna tačka je dostupna: {count} model',
+      few: 'Pristupna tačka je dostupna: {count} modela',
+      other: 'Pristupna tačka je dostupna: {count} modela',
+    },
+    testFailed: 'Testiranje pristupne tačke nije uspelo',
+    modelDesc:
+      'Naziv modela kod ovog dobavljača; „Testiraj” navodi one koje nudi (i proverava ključ).',
+    note: 'Zahtev odlazi na ovu adresu sa vašim ključem, sačuvanim u sistemskom privesku ključeva. Cene i čuvanje podataka su kao kod ovog dobavljača.',
   },
   mcp: {
     title: 'MCP server',

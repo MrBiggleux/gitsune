@@ -3026,9 +3026,11 @@ pub struct AiStatus {
     pub anthropic_key: bool,
     pub openai_key: bool,
     pub gemini_key: bool,
+    /// Point d'accès compatible OpenAI (Azure OpenAI, Mistral, OpenRouter…).
+    pub compatible_key: bool,
 }
 
-/// Clé d'API d'un fournisseur, dans le trousseau (`None` : absente, ou Copilot).
+/// Clé d'API d'un fournisseur, dans le trousseau (`None` : absente, Copilot ou local).
 async fn ai_key(state: &AppState, provider: crate::ai::Provider) -> CmdResult<Option<String>> {
     let Some(name) = provider.key_name() else {
         return Ok(None);
@@ -3045,6 +3047,7 @@ pub async fn ai_status(state: State<'_, AppState>) -> CmdResult<AiStatus> {
         anthropic_key: ai_key(&state, Provider::Anthropic).await?.is_some(),
         openai_key: ai_key(&state, Provider::Openai).await?.is_some(),
         gemini_key: ai_key(&state, Provider::Gemini).await?.is_some(),
+        compatible_key: ai_key(&state, Provider::Compatible).await?.is_some(),
     })
 }
 
@@ -3084,14 +3087,27 @@ pub async fn ai_check(
     crate::ai::check_key(&state.http, provider, &key).await
 }
 
-/// Modèles du serveur local `endpoint` (sert aussi à vérifier qu'il répond).
+/// Modèles du serveur local `endpoint`, ou d'un point d'accès compatible OpenAI
+/// (`provider`, avec la clé saisie `key` ou, à défaut, celle du trousseau) : sert aussi à
+/// vérifier qu'il répond (et que la clé est acceptée).
 #[tauri::command]
 pub async fn ai_local_models(
     state: State<'_, AppState>,
     endpoint: String,
+    provider: Option<crate::ai::Provider>,
+    key: Option<String>,
 ) -> CmdResult<Vec<String>> {
+    use crate::ai::Provider;
     let endpoint = crate::ai::local_endpoint(Some(&endpoint))?;
-    crate::ai::local_models(&state.local_http, &endpoint).await
+    if provider == Some(Provider::Compatible) {
+        let key = match key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
+            Some(key) => Some(key),
+            None => ai_key(&state, Provider::Compatible).await?,
+        };
+        // Point d'accès en ligne : client ordinaire (proxy du système), pas celui du local.
+        return crate::ai::local_models(&state.http, &endpoint, key.as_deref()).await;
+    }
+    crate::ai::local_models(&state.local_http, &endpoint, None).await
 }
 
 /// Envoie une demande au modèle avec la clé du trousseau : le texte part en flux vers
@@ -3132,14 +3148,28 @@ async fn ai_stream(
             })
             .await;
     }
-    if provider == crate::ai::Provider::Local {
+    if matches!(
+        provider,
+        crate::ai::Provider::Local | crate::ai::Provider::Compatible
+    ) {
         let endpoint = crate::ai::local_endpoint(endpoint)?;
+        // Point d'accès compatible : sa clé du trousseau et le client ordinaire (proxy du
+        // système) ; modèle local : sans clé ni proxy.
+        let (client, key) = if provider == crate::ai::Provider::Compatible {
+            let key = ai_key(state, provider)
+                .await?
+                .ok_or_else(|| err!(AiKeyMissing, provider.label()))?;
+            (&state.http, Some(key))
+        } else {
+            (&state.local_http, None)
+        };
         return state
             .ai
             .run(&job, |cancel| async move {
                 crate::ai::complete_local(
-                    &state.local_http,
+                    client,
                     &endpoint,
+                    key.as_deref(),
                     model,
                     prompt,
                     &cancel,

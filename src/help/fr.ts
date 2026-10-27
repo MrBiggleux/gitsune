@@ -431,9 +431,9 @@ export const fr: HelpContent = {
     assist: {
       title: 'Aides IA',
       summary:
-        'Messages de commit, revue, explications, conflits et hooks rédigés par Claude, ChatGPT, Gemini, Copilot ou un modèle local.',
+        'Messages de commit, revue, explications, conflits et hooks rédigés par Claude, ChatGPT, Gemini, Copilot, un modèle local ou un point d’accès compatible OpenAI.',
       keywords:
-        'ia ai mcp serveur agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp hors ligne clé api modèle message commit revue relire expliquer conflit hook skill correcteur interrupteur',
+        'ia ai mcp serveur agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp hors ligne compatible azure mistral openrouter passerelle clé api modèle message commit revue relire expliquer conflit hook skill correcteur interrupteur',
       blocks: [
         {
           type: 'p',
@@ -446,6 +446,7 @@ export const fr: HelpContent = {
             '**Claude** (Anthropic), **ChatGPT** (OpenAI) et **Gemini** (Google) : avec une clé d’API, facturée à l’usage par le fournisseur et rangée dans le trousseau du système. Trois modèles chacun, du plus rapide au plus capable, avec leur prix.',
             '**GitHub Copilot** : par GitHub Copilot CLI, à installer, puis **Se connecter** : Gitsune affiche un code à usage unique, déjà copié, et ouvre la page de GitHub où le coller (`copilot login --device-code` dans un terminal revient au même) ; une session de GitHub CLI (`gh`) convient aussi. Le réglage **Connexion** indique le compte que la CLI utilisera (`@identifiant`, session `gh` ou variable d’environnement `GH_TOKEN`…), lu sur la machine sans requête ; **Changer de compte** relance la connexion. Les demandes comptent dans l’abonnement Copilot, personnel ou d’entreprise. Le modèle n’a accès à aucun outil : il ne lit ni ne modifie rien sur la machine.',
             '**Modèle local** : un modèle qui tourne sur votre machine (ou votre réseau) avec **LM Studio**, **Ollama**, **Jan**, **llama.cpp** ou tout serveur compatible avec l’API d’OpenAI. Rien ne quitte la machine et aucune clé n’est nécessaire : choisissez le serveur (son adresse est remplie), démarrez-le, puis un modèle parmi ceux qu’il propose (**Tester** relit la liste). Plus lent et moins précis qu’un modèle en ligne : Gitsune lui envoie un diff plus court ; prévoyez une fenêtre de contexte d’au moins 8 000 jetons dans le serveur.',
+            '**Point d’accès compatible OpenAI** : un service en ligne qui parle l’API « Chat Completions » d’OpenAI (**Azure OpenAI**, **Mistral**, **OpenRouter**, une passerelle d’entreprise…), avec votre clé personnelle. Saisissez son adresse et la clé (rangée dans le trousseau du système), puis **Tester** : la liste de ses modèles vérifie l’adresse et la clé ; choisissez-en un ou saisissez son nom. La demande part vers cette adresse : les prix et la conservation des données sont ceux de ce fournisseur.',
           ],
         },
         { type: 'h', text: 'Serveur MCP (assistants de code)' },
@@ -544,7 +545,7 @@ export const fr: HelpContent = {
             '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), deux thèmes à **contraste élevé** pour l’accessibilité (texte très lisible, bordures et focus clavier marqués), pris automatiquement quand le système demande un contraste élevé (réglage **Contraste élevé du système**) ; avec un thème de contraste de Windows, Gitsune reprend ses couleurs (fond, texte, sélection) tout en gardant celles des différences, de la syntaxe et des branches, couleur d’accent (celle de l’icône dans les thèmes Gitsune, celle du thème ailleurs, imposée en contraste élevé), densité, police du code, icônes de fichiers, animations.',
             '**Étiquettes** : créez, renommez et colorez les étiquettes qui classent vos dépôts (accueil, ouverture rapide, onglets). Étiquettes, noms donnés aux onglets et dépôts récents sont enregistrés dans un fichier de configuration et dans chaque dépôt (`.git/gitsune`) : ils suivent un dossier déplacé et survivent à une réinstallation.',
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
-            '**IA** : interrupteur **Fonctions IA** (tout masquer), fournisseur (Claude, ChatGPT, Gemini, GitHub Copilot ou modèle local), modèle et clé d’API (ou adresse du serveur local), rangée dans le trousseau du système ([Aides IA](#assist)).',
+            '**IA** : interrupteur **Fonctions IA** (tout masquer), fournisseur (Claude, ChatGPT, Gemini, GitHub Copilot, modèle local ou point d’accès compatible OpenAI), modèle et clé d’API (ou adresse du serveur local, ou du point d’accès), rangée dans le trousseau du système ([Aides IA](#assist)).',
             '**Skills** : vos skills personnelles, lues par Claude Code et GitHub Copilot dans tous les dépôts ; celles d’une source partagée sont en lecture seule.',
             '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail. Une nouvelle commande du terminal ou un nouvel outil de fusion se confirme dans une fenêtre du système (Gitsune ne lance que les programmes ainsi autorisés). « Ouvrir le fichier » ne lance jamais un programme ou un script du dépôt : Gitsune propose de le montrer dans son dossier.',
             '**Règles communes** : branches protégées et masquées, convention des messages… pour tous les dépôts ou ceux d’un espace de travail ([Paramètres du dépôt](#repoSettings)).',

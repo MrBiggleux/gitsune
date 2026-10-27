@@ -151,6 +151,10 @@
   Ollama, Jan, llama.cpp), à l'adresse réglée dans l'interface (`aiLocalUrl`), sans clé, par
   un client sans proxy ; modèles listés par `GET /models`, diff plus court (petite fenêtre de
   contexte), réflexion `<think>` retirée par l'interface (`withoutThinking`).
+  Point d'accès compatible OpenAI (repris de Kodama : corriger ensemble) : même API et même
+  chemin que le modèle local (`complete_local`, `local_models`), mais à l'adresse
+  `aiCompatibleUrl`, avec la clé personnelle du trousseau (`ai:compatible`, en `Bearer`) et
+  le client ordinaire (proxy du système) ; 401 / 403 → clé refusée.
   Le contexte (diff indexé ou d'un commit, borné ; résumés récents) vient de
   `gitsune-core::assist` ; les consignes sont dans `ai.rs`.
   L'interrupteur « Fonctions IA » (`aiEnabled`) masque toute l'interface liée à l'IA

@@ -81,6 +81,7 @@ export const transfer: Messages['transfer'] = {
     terminal: 'Komanda terminala',
     mergeTool: 'Alat za spajanje',
     aiUrl: 'Adresa lokalnog AI-ja',
+    aiCompatibleUrl: 'AI pristupna tačka kompatibilna sa OpenAI',
     signing: 'Program za potpisivanje',
     showScript: 'Prikaži skriptu',
     confirm: 'Proverio sam ove stavke',

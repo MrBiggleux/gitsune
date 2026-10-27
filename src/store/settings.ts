@@ -115,6 +115,8 @@ export interface SettingsState {
   aiModels: Partial<Record<AiService, string>>;
   /** Adresse de l'API du modèle local (LM Studio, Ollama…). */
   aiLocalUrl: string;
+  /** Adresse du point d'accès compatible OpenAI (sa clé est au trousseau). */
+  aiCompatibleUrl: string;
   /**
    * Serveur MCP de Gitsune (`gitsune --mcp`) : les assistants de code consultent les dépôts
    * connus, en lecture seule. Désactivé par défaut (et coupé avec les fonctions IA).
@@ -171,6 +173,7 @@ export const useSettings = create<SettingsState>()(
       aiProvider: 'anthropic',
       aiModels: { ...DEFAULT_MODELS },
       aiLocalUrl: DEFAULT_LOCAL_URL,
+      aiCompatibleUrl: '',
       mcpServer: false,
       spellCheck: true,
       spellLanguages: defaultSpellLanguages(systemLanguage()),

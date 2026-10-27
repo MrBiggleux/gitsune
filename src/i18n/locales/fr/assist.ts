@@ -13,6 +13,7 @@ export const assist = {
     gemini: 'Gemini (Google)',
     copilot: 'GitHub Copilot',
     local: 'Modèle local',
+    compatible: 'Point d’accès compatible OpenAI',
   },
   model: 'Modèle',
   modelDesc:
@@ -77,6 +78,19 @@ export const assist = {
     unknownModel:
       'Ce modèle n’est pas proposé par le serveur : choisissez-en un dans la liste (ou chargez-le dans le serveur).',
     note: 'Rien ne quitte votre machine et aucune clé n’est nécessaire. Un modèle local est plus lent et moins précis qu’un modèle en ligne : Gitsune lui envoie un diff plus court, et une fenêtre de contexte d’au moins 8 000 jetons (réglage du serveur) est conseillée.',
+  },
+  compatible: {
+    urlDesc:
+      'Point d’accès « Chat Completions » compatible OpenAI (Azure OpenAI, Mistral, OpenRouter, une passerelle d’entreprise…), avec votre clé personnelle.',
+    examples: 'Exemples : {list}',
+    connected: {
+      one: 'Point d’accès joignable : {count} modèle',
+      other: 'Point d’accès joignable : {count} modèles',
+    },
+    testFailed: 'Test du point d’accès impossible',
+    modelDesc:
+      'Nom du modèle chez ce fournisseur ; « Tester » liste ceux qu’il propose (et vérifie la clé).',
+    note: 'La demande part vers cette adresse avec votre clé, rangée dans le trousseau du système. Les prix et la conservation des données sont ceux de ce fournisseur.',
   },
   mcp: {
     title: 'Serveur MCP',

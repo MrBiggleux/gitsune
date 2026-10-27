@@ -435,6 +435,7 @@ const AI_LABELS: Record<AiService, string> = {
   gemini: 'Gemini',
   copilot: 'GitHub Copilot',
   local: 'modèle local',
+  compatible: "point d'accès compatible OpenAI",
 };
 /** Démo : serveurs locaux « démarrés » (LM Studio, Ollama) et leurs modèles téléchargés. */
 const DEMO_LOCAL_MODELS: Record<string, string[]> = {
@@ -445,6 +446,18 @@ function demoLocalModels(endpoint: string | undefined): string[] {
   const url = endpoint?.trim() ?? '';
   const port = /^https?:\/\/(?:localhost|127\.0\.0\.1):(\d+)\/v1\/?$/.exec(url)?.[1];
   return (port && DEMO_LOCAL_MODELS[port]) || fail('aiServerUnreachable', url);
+}
+/**
+ * Démo : point d'accès compatible OpenAI (toute adresse http(s)) ; la clé saisie, sinon
+ * celle « du trousseau », doit exister (une clé trop courte est refusée, comme `aiCheck`).
+ */
+function demoCompatibleModels(endpoint: string | undefined, key?: string | null): string[] {
+  const url = endpoint?.trim() ?? '';
+  if (!/^https?:\/\/\S+$/.test(url)) fail('aiServerUnreachable', url);
+  const typed = key?.trim();
+  if (!typed && !demoAiKeys.has('compatible')) fail('aiKeyMissing', AI_LABELS.compatible);
+  if (typed && typed.length < 8) fail('aiKeyRejected', AI_LABELS.compatible);
+  return ['mistral-large-latest', 'mistral-small-latest', 'open-mistral-nemo'];
 }
 /** Démo : fournisseur prêt (clé enregistrée, ou Copilot connecté), sinon l'erreur du moteur. */
 function requireAi({
@@ -458,6 +471,8 @@ function requireAi({
 }) {
   if (provider === 'local') {
     if (!demoLocalModels(endpoint).includes(model)) fail('aiModelMissing', model);
+  } else if (provider === 'compatible') {
+    if (!demoCompatibleModels(endpoint).includes(model)) fail('aiModelMissing', model);
   } else if (provider === 'copilot') {
     if (!demoCopilotLogged) fail('copilotLogin');
   } else if (!demoAiKeys.has(provider)) fail('aiKeyMissing', AI_LABELS[provider]);
@@ -3263,6 +3278,7 @@ export const demoBackend: Backend = {
       anthropicKey: demoAiKeys.has('anthropic'),
       openaiKey: demoAiKeys.has('openai'),
       geminiKey: demoAiKeys.has('gemini'),
+      compatibleKey: demoAiKeys.has('compatible'),
     };
   },
   async setAiKey(provider, key) {
@@ -3277,9 +3293,11 @@ export const demoBackend: Backend = {
     // Démo : une clé saisie trop courte est refusée, comme le ferait le service.
     if (typed && typed.length < 8) fail('aiKeyRejected', AI_LABELS[provider]);
   },
-  async aiLocalModels(endpoint) {
+  async aiLocalModels(endpoint, provider, key) {
     await sleep(300);
-    return demoLocalModels(endpoint);
+    return provider === 'compatible'
+      ? demoCompatibleModels(endpoint, key)
+      : demoLocalModels(endpoint);
   },
   async copilotStatus() {
     await sleep(150);

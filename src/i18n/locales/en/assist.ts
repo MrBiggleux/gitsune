@@ -15,6 +15,7 @@ export const assist: Messages['assist'] = {
     gemini: 'Gemini (Google)',
     copilot: 'GitHub Copilot',
     local: 'Local model',
+    compatible: 'OpenAI compatible endpoint',
   },
   model: 'Model',
   modelDesc:
@@ -79,6 +80,19 @@ export const assist: Messages['assist'] = {
     unknownModel:
       'The server does not offer this model: pick one from the list (or load it in the server).',
     note: 'Nothing leaves your machine and no key is needed. A local model is slower and less accurate than an online one: Gitsune sends it a shorter diff, and a context window of at least 8,000 tokens (a server setting) is recommended.',
+  },
+  compatible: {
+    urlDesc:
+      'OpenAI compatible “Chat Completions” endpoint (Azure OpenAI, Mistral, OpenRouter, a company gateway…), with your personal key.',
+    examples: 'Examples: {list}',
+    connected: {
+      one: 'Endpoint reachable: {count} model',
+      other: 'Endpoint reachable: {count} models',
+    },
+    testFailed: 'Could not test the endpoint',
+    modelDesc:
+      'Name of the model at this provider; “Test” lists those it offers (and checks the key).',
+    note: 'The request goes to this address with your key, stored in the system keychain. Prices and data retention are those of this provider.',
   },
   mcp: {
     title: 'MCP server',

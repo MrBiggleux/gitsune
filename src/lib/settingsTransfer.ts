@@ -179,7 +179,15 @@ export function sectionCounts(file: SettingsFile): Partial<Record<TransferSectio
 /** Élément d'un import qui lance un programme ou du code, ou qui envoie des données. */
 export interface RunnableItem {
   section: TransferSection;
-  kind: 'hook' | 'hooksDir' | 'source' | 'terminal' | 'mergeTool' | 'aiUrl' | 'signing';
+  kind:
+    | 'hook'
+    | 'hooksDir'
+    | 'source'
+    | 'terminal'
+    | 'mergeTool'
+    | 'aiUrl'
+    | 'aiCompatibleUrl'
+    | 'signing';
   /** Nom (hook, source, dépôt) ou vide. */
   name: string;
   /** Commande, chemin, URL ou contenu du script. */
@@ -199,8 +207,9 @@ const hostOf = (url: string) => {
 /**
  * Ce que l'import ferait exécuter ou envoyer, à montrer avant de l'appliquer : un fichier
  * de réglages reçu d'un collègue peut installer des hooks (lancés à chaque commit), des
- * sources partagées, des programmes (terminal, outil de fusion, signature) ou une adresse
- * d'IA locale qui recevrait les diffs.
+ * sources partagées, des programmes (terminal, outil de fusion, signature), une adresse
+ * d'IA locale qui recevrait les diffs, ou un point d'accès compatible OpenAI qui recevrait
+ * aussi la clé du trousseau.
  */
 export function runnableItems(file: SettingsFile, platform: Platform): RunnableItem[] {
   const out: RunnableItem[] = [];
@@ -220,6 +229,11 @@ export function runnableItems(file: SettingsFile, platform: Platform): RunnableI
   if (typeof ai === 'string' && ai.trim()) {
     if (!LOCAL_HOSTS.has(hostOf(ai)))
       out.push({ section: 'preferences', kind: 'aiUrl', name: '', detail: ai });
+  }
+  const compatible = settings.aiCompatibleUrl;
+  if (typeof compatible === 'string' && compatible.trim()) {
+    if (!LOCAL_HOSTS.has(hostOf(compatible)))
+      out.push({ section: 'preferences', kind: 'aiCompatibleUrl', name: '', detail: compatible });
   }
   if (file.repoSettings) {
     const { common, workspaces, repos } = file.repoSettings;

@@ -428,9 +428,9 @@ export const en: HelpContent = {
     assist: {
       title: 'AI helpers',
       summary:
-        'Commit messages, review, explanations, conflicts and hooks written by Claude, ChatGPT, Gemini, Copilot or a local model.',
+        'Commit messages, review, explanations, conflicts and hooks written by Claude, ChatGPT, Gemini, Copilot, a local model or an OpenAI compatible endpoint.',
       keywords:
-        'ai mcp server agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp offline api key model commit message review explain conflict hook skill spell switch',
+        'ai mcp server agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp offline compatible azure mistral openrouter gateway api key model commit message review explain conflict hook skill spell switch',
       blocks: [
         {
           type: 'p',
@@ -443,6 +443,7 @@ export const en: HelpContent = {
             '**Claude** (Anthropic), **ChatGPT** (OpenAI) and **Gemini** (Google): with an API key, billed per use by the provider and stored in the system keychain. Three models each, from fastest to most capable, with their price.',
             '**GitHub Copilot**: through GitHub Copilot CLI, to install, then **Sign in**: Gitsune shows a one-time code, already copied, and opens the GitHub page where to paste it (`copilot login --device-code` in a terminal does the same); a GitHub CLI (`gh`) session works too. The **Sign-in** setting shows the account the CLI will use (`@username`, `gh` session or a `GH_TOKEN`… environment variable), read on the machine without any request; **Switch account** signs in again. Requests count toward the Copilot subscription, personal or business. The model has no tools: it reads and changes nothing on the machine.',
             '**Local model**: a model running on your machine (or your network) with **LM Studio**, **Ollama**, **Jan**, **llama.cpp** or any server compatible with the OpenAI API. Nothing leaves the machine and no key is needed: choose the server (its address is filled in), start it, then pick one of the models it offers (**Test** reloads the list). Slower and less accurate than an online model: Gitsune sends it a shorter diff; set a context window of at least 8,000 tokens in the server.',
+            '**OpenAI compatible endpoint**: an online service speaking OpenAI’s “Chat Completions” API (**Azure OpenAI**, **Mistral**, **OpenRouter**, a company gateway…), with your personal key. Enter its address and the key (stored in the system keychain), then **Test**: the list of its models checks both the address and the key; pick one or type its name. The request goes to that address: prices and data retention are those of this provider.',
           ],
         },
         { type: 'h', text: 'MCP server (coding assistants)' },
@@ -539,7 +540,7 @@ export const en: HelpContent = {
             '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), two **high contrast** themes for accessibility (very readable text, strong borders and keyboard focus), used automatically when the system asks for high contrast (**System high contrast** setting); with a Windows contrast theme, Gitsune uses its colors (background, text, selection) while keeping those of diffs, syntax and branches, accent color (the icon’s in the Gitsune themes, the theme’s elsewhere, fixed in high contrast), density, code font, file icons, animations.',
             '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs). Labels, tab names and recent repositories are saved in a configuration file and in each repository (`.git/gitsune`): they follow a moved folder and survive a reinstall.',
             '**Spelling**: languages checked in commit messages, personal dictionary.',
-            '**AI**: **AI features** switch (hide everything), provider (Claude, ChatGPT, Gemini, GitHub Copilot or local model), model and API key (or local server address), stored in the system keychain ([AI helpers](#assist)).',
+            '**AI**: **AI features** switch (hide everything), provider (Claude, ChatGPT, Gemini, GitHub Copilot, local model or OpenAI compatible endpoint), model and API key (or address of the local server or of the endpoint), stored in the system keychain ([AI helpers](#assist)).',
             '**Skills**: your personal skills, read by Claude Code and GitHub Copilot in every repository; those from a shared source are read-only.',
             '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces. A new terminal command or merge tool is confirmed in a system window (Gitsune only starts programs allowed this way). “Open file” never runs a program or script from the repository: Gitsune offers to show it in its folder.',
             '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',

@@ -144,6 +144,7 @@ describe('import', () => {
         settings: {
           terminalCommand: 'wt.exe -d {path}',
           aiLocalUrl: 'https://ia.exemple.net/v1',
+          aiCompatibleUrl: 'https://passerelle.exemple.net/v1',
           mergeTool: null,
         },
         neverAskHooks: [],
@@ -170,6 +171,7 @@ describe('import', () => {
     expect(runnableItems(f, 'windows').map((i) => [i.kind, i.name])).toEqual([
       ['terminal', ''],
       ['aiUrl', ''],
+      ['aiCompatibleUrl', ''],
       ['source', 'Hooks'],
       ['hooksDir', ''],
       ['hook', 'pre-commit'],

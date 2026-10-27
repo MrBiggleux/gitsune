@@ -435,19 +435,24 @@ export interface ProgressEvent {
 }
 
 /**
- * Fournisseur d'IA : Claude, OpenAI, Gemini (clé d'API), GitHub Copilot (sa CLI) ou modèle
- * local (serveur compatible OpenAI : LM Studio, Ollama…).
+ * Fournisseur d'IA : Claude, OpenAI, Gemini (clé d'API), GitHub Copilot (sa CLI), modèle
+ * local (serveur compatible OpenAI : LM Studio, Ollama…, sans clé) ou point d'accès
+ * compatible OpenAI avec sa clé (Azure OpenAI, Mistral, OpenRouter…).
  */
-export type AiService = 'anthropic' | 'openai' | 'gemini' | 'copilot' | 'local';
+export type AiService = 'anthropic' | 'openai' | 'gemini' | 'copilot' | 'local' | 'compatible';
 
-/** Fournisseurs à clé d'API, rangée dans le trousseau. */
-export type AiKeyedService = Exclude<AiService, 'copilot' | 'local'>;
+/** Fournisseurs à clé d'API (modèles proposés par Gitsune), rangée dans le trousseau. */
+export type AiKeyedService = Exclude<AiService, 'copilot' | 'local' | 'compatible'>;
+
+/** Fournisseurs dont la clé est au trousseau (dont le point d'accès compatible). */
+export type AiKeyHolder = AiKeyedService | 'compatible';
 
 /** Aides IA : clés enregistrées (les clés elles-mêmes ne quittent jamais le moteur). */
 export interface AiStatus {
   anthropicKey: boolean;
   openaiKey: boolean;
   geminiKey: boolean;
+  compatibleKey: boolean;
 }
 
 /** Code à saisir sur GitHub pour connecter Copilot CLI (flux « device code »). */
@@ -487,7 +492,7 @@ export interface AiCommitMessageRequest {
   provider: AiService;
   path: string;
   model: string;
-  /** Adresse du serveur, pour un modèle local. */
+  /** Adresse du serveur, pour un modèle local ou un point d'accès compatible OpenAI. */
   endpoint?: string;
   /** Langue de l'interface, en toutes lettres et en anglais (« French »). */
   language: string;
@@ -511,7 +516,7 @@ export interface AiRepoRequest {
   provider: AiService;
   path: string;
   model: string;
-  /** Adresse du serveur, pour un modèle local. */
+  /** Adresse du serveur, pour un modèle local ou un point d'accès compatible OpenAI. */
   endpoint?: string;
   /** Langue de la réponse (« French »). */
   language: string;
