@@ -11,7 +11,8 @@ import type {
 /**
  * Organisation de démonstration (panneau des pull requests d'une organisation) : 1 300
  * dépôts, dont environ 120 pour l'équipe « paie », et des pull requests tirées d'une graine
- * par dépôt (toujours les mêmes d'un chargement à l'autre).
+ * par dépôt (toujours les mêmes d'un chargement à l'autre). GitLab et Azure DevOps : des
+ * groupes et des projets plus petits, tirés de leur nom.
  */
 export const DEMO_ORG = 'contoso';
 export const DEMO_VIEWER = 's.fournier-contoso';
@@ -43,17 +44,42 @@ const TEAMS: [string, number][] = [
 ];
 const PARTS = ['api', 'web', 'batch', 'worker', 'lib', 'front', 'gateway', 'export', 'import'];
 
-let repos: OrgRepo[] | null = null;
+/** Groupes GitLab et projets Azure DevOps de la démo, et leurs équipes. */
+const SMALL_OWNERS: Record<string, [string, number][]> = {
+  'contoso-si': [
+    ['paie', 14],
+    ['finance', 10],
+    ['plateforme', 12],
+  ],
+  'contoso-si/paie': [['paie', 14]],
+  'contoso-si/plateforme': [['plateforme', 12]],
+  Paie: [['paie', 16]],
+  Plateforme: [['plateforme', 11]],
+  Data: [['data', 9]],
+};
 
-function orgRepos(): OrgRepo[] {
-  if (repos) return repos;
-  const rng = rngOf(DEMO_ORG);
+/** Groupes GitLab (sous-groupes compris) ou projets Azure DevOps du compte de démo. */
+export const demoGroupOwners = (provider: 'gitlab' | 'azure') =>
+  provider === 'gitlab'
+    ? ['contoso-si', 'contoso-si/paie', 'contoso-si/plateforme']
+    : ['Data', 'Paie', 'Plateforme'];
+
+const cache = new Map<string, OrgRepo[]>();
+
+function orgRepos(owner = DEMO_ORG): OrgRepo[] {
+  const known = cache.get(owner);
+  if (known) return known;
+  // Groupe GitLab : projets des sous-groupes avec leur chemin (`paie/api`).
+  const nested = owner === 'contoso-si';
+  const teams = owner === DEMO_ORG ? TEAMS : (SMALL_OWNERS[owner] ?? []);
+  const rng = rngOf(owner);
   const now = Math.floor(Date.now() / 1000);
   const out: OrgRepo[] = [];
-  for (const [team, count] of TEAMS) {
+  for (const [team, count] of teams) {
     for (let i = 0; i < count; i++) {
       const part = PARTS[i % PARTS.length];
-      const name = i < PARTS.length ? `${team}-${part}` : `${team}-${part}-${Math.floor(i / 9)}`;
+      const base = i < PARTS.length ? `${team}-${part}` : `${team}-${part}-${Math.floor(i / 9)}`;
+      const name = nested ? `${team}/${base}` : base;
       // L'équipe « paie » est active : plus de dépôts avec des PR ouvertes.
       const active = rng() < (team === 'equipe-paie' ? 0.45 : 0.18);
       out.push({
@@ -64,17 +90,18 @@ function orgRepos(): OrgRepo[] {
       });
     }
   }
-  repos = out.sort((a, b) => a.name.localeCompare(b.name));
-  return repos;
+  const sorted = out.sort((a, b) => a.name.localeCompare(b.name));
+  cache.set(owner, sorted);
+  return sorted;
 }
 
 export function demoOrgOwners(username: string): string[] {
   return username === VIEWER ? [DEMO_ORG, username] : [username];
 }
 
-export function demoOrgRepos(owner: string): OrgRepos | null {
-  if (owner !== DEMO_ORG) return null;
-  return { owner, viewer: VIEWER, repos: structuredClone(orgRepos()), truncated: false };
+export function demoOrgRepos(owner: string, viewer = VIEWER): OrgRepos | null {
+  if (owner !== DEMO_ORG && !SMALL_OWNERS[owner]) return null;
+  return { owner, viewer, repos: structuredClone(orgRepos(owner)), truncated: false };
 }
 
 const TITLES = [
@@ -90,6 +117,27 @@ const TITLES = [
   'test: cas limites des congés payés',
 ];
 const AUTHORS = ['lea.martin', 'camille.r', 'julien-dupont', 'dependabot', VIEWER, 'nadia.benali'];
+/** Azure DevOps désigne les personnes par leur nom affiché. */
+const DISPLAY_NAMES: Record<string, string> = {
+  'lea.martin': 'Léa Martin',
+  'camille.r': 'Camille Roux',
+  'julien-dupont': 'Julien Dupont',
+  dependabot: 'Dependabot',
+  'nadia.benali': 'Nadia Benali',
+};
+
+/** Hébergeur des pull requests générées : adresse, et noms d'auteurs. */
+export interface DemoOrgHost {
+  viewer: string;
+  url: (owner: string, repo: string, number: number) => string;
+  /** Noms affichés (Azure DevOps) plutôt que les identifiants. */
+  displayNames?: boolean;
+}
+
+const GITHUB_HOST: DemoOrgHost = {
+  viewer: VIEWER,
+  url: (owner, repo, number) => `https://github.com/${owner}/${repo}/pull/${number}`,
+};
 const BRANCHES = [
   'feature/export',
   'fix/arrondis',
@@ -100,13 +148,20 @@ const BRANCHES = [
 const REVIEWS: ReviewState[] = ['review-required', 'approved', 'changes-requested', 'commented'];
 const CHECKS: CheckState[] = ['success', 'success', 'pending', 'failure', 'none'];
 
-export function demoOrgPullRequests(owner: string, names: string[]): OrgPullRequests {
-  const byName = new Map(orgRepos().map((r) => [r.name, r]));
+export function demoOrgPullRequests(
+  owner: string,
+  names: string[],
+  host: DemoOrgHost = GITHUB_HOST,
+): OrgPullRequests {
+  const known = owner === DEMO_ORG || !!SMALL_OWNERS[owner];
+  const byName = new Map((known ? orgRepos(owner) : []).map((r) => [r.name, r]));
+  const person = (login: string) =>
+    login === VIEWER ? host.viewer : host.displayNames ? (DISPLAY_NAMES[login] ?? login) : login;
   const now = Math.floor(Date.now() / 1000);
   const items: OrgPullRequest[] = [];
   const failed: [string, string][] = [];
   for (const name of names) {
-    const repo = owner === DEMO_ORG ? byName.get(name) : undefined;
+    const repo = byName.get(name);
     if (!repo) {
       failed.push([name, 'Could not resolve to a Repository']);
       continue;
@@ -119,22 +174,23 @@ export function demoOrgPullRequests(owner: string, names: string[]): OrgPullRequ
       const reviewers: Reviewer[] = [];
       // Une PR sur trois attend la relecture de l'utilisateur.
       if (author !== VIEWER && rng() < 0.35)
-        reviewers.push({ name: VIEWER, avatarUrl: null, state: 'review-required' });
-      if (rng() < 0.6) reviewers.push({ name: 'lea.martin', avatarUrl: null, state: review });
+        reviewers.push({ name: host.viewer, avatarUrl: null, state: 'review-required' });
+      if (rng() < 0.6)
+        reviewers.push({ name: person('lea.martin'), avatarUrl: null, state: review });
       const updated = now - Math.floor(rng() * 12 * DAY);
       items.push({
         repo: name,
         id: `PR_${name}_${number}`,
         number,
         title: TITLES[Math.floor(rng() * TITLES.length)],
-        author,
+        author: person(author),
         authorAvatar: null,
         sourceBranch: BRANCHES[Math.floor(rng() * BRANCHES.length)],
         targetBranch: 'main',
-        url: `https://github.com/${owner}/${name}/pull/${number}`,
+        url: host.url(owner, name, number),
         draft: rng() < 0.15,
         state: 'open',
-        review: reviewers.some((r) => r.name === VIEWER) ? 'review-required' : review,
+        review: reviewers.some((r) => r.name === host.viewer) ? 'review-required' : review,
         reviewers,
         checks: CHECKS[Math.floor(rng() * CHECKS.length)],
         checkRuns: [],

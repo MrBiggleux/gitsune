@@ -11,6 +11,25 @@ use serde::{Deserialize, Serialize};
 
 use crate::secrets::{passphrase_key, ssh_key_passphrase_key, token_key, SecretStore};
 
+/// Façon de s'authentifier auprès de l'hébergeur.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum AccountAuth {
+    /// Jeton personnel (PAT) rangé dans le trousseau.
+    #[default]
+    Token,
+    /// Azure DevOps Services : connexion Microsoft Entra ID (SSO, code à saisir dans le
+    /// navigateur). Le trousseau garde le jeton d'actualisation ; les jetons d'accès, d'une
+    /// heure, restent en mémoire.
+    Entra,
+    /// Azure DevOps Server : compte Windows de la session (Kerberos / NTLM), sans secret.
+    Windows,
+}
+
+/// Jeton de remplacement d'un compte Windows : jamais envoyé, il fait passer la requête
+/// par WinHTTP avec l'identité de la session (`providers::azure::execute`).
+pub const WINDOWS_AUTH: &str = "\u{1}windows-integrated";
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Account {
@@ -20,7 +39,14 @@ pub struct Account {
     pub host: String,
     pub username: String,
     pub email: Option<String>,
+    /// Azure DevOps : organisation (dev.azure.com) ou chemin de la collection sur un
+    /// serveur (`tfs/DefaultCollection`).
     pub organization: Option<String>,
+    #[serde(default)]
+    pub auth: AccountAuth,
+    /// Tenant Entra ID de l'organisation (connexion Microsoft), trouvé à la connexion.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tenant: Option<String>,
     /// Filtre des noms de dépôts (`equipe-*  !*-legacy`) : dépôts proposés au clone,
     /// pull requests de l'organisation. Sans effet sur l'accès (ce n'est pas une sécurité).
     #[serde(default)]
@@ -48,6 +74,15 @@ pub struct AccountInput {
     pub username: String,
     pub email: Option<String>,
     pub organization: Option<String>,
+    #[serde(default)]
+    pub auth: AccountAuth,
+    /// Connexion Microsoft terminée (`entra_wait`) dont le jeton est à enregistrer : le
+    /// jeton lui-même ne passe jamais par l'interface.
+    #[serde(default)]
+    pub entra_flow: Option<String>,
+    /// Tenant de cette connexion (renseigné par le moteur, jamais par l'interface).
+    #[serde(skip_deserializing, default)]
+    pub tenant: Option<String>,
     #[serde(default)]
     pub repo_filter: Option<String>,
     pub ssh_key_path: Option<String>,
@@ -160,6 +195,7 @@ impl AccountStore {
         {
             bail!(AzureOrganizationRequired);
         }
+        check_auth(input.provider, &host, input.auth)?;
         let mut accounts = self.accounts.lock().map_err(|e| err!(Task).detail(e))?;
         let existing = input
             .id
@@ -174,13 +210,22 @@ impl AccountStore {
         let mut has_token = previous.as_ref().is_some_and(|a| a.has_token);
         // Autre hôte ou autre hébergeur : le jeton enregistré n'y est jamais envoyé (faute
         // de frappe, adresse suggérée…), il faut le saisir à nouveau.
-        let moved = previous
-            .as_ref()
-            .is_some_and(|p| p.host != host || p.provider != input.provider);
-        if moved && has_token && input.token.as_deref().is_none_or(|t| t.trim().is_empty()) {
+        // Changer de mode de connexion demande aussi le nouveau secret.
+        let moved = previous.as_ref().is_some_and(|p| {
+            p.host != host || p.provider != input.provider || p.auth != input.auth
+        });
+        if moved
+            && has_token
+            && input.auth != AccountAuth::Windows
+            && input.token.as_deref().is_none_or(|t| t.trim().is_empty())
+        {
             bail!(MissingToken, label);
         }
-        if let Some(token) = &input.token {
+        if input.auth == AccountAuth::Windows {
+            // Aucun secret : la session Windows suffit.
+            self.secrets.delete(&token_key(&id))?;
+            has_token = true;
+        } else if let Some(token) = &input.token {
             if token.trim().is_empty() {
                 self.secrets.delete(&token_key(&id))?;
                 has_token = false;
@@ -208,6 +253,14 @@ impl AccountStore {
             username: input.username.trim().to_string(),
             email: clean(input.email),
             organization: clean(input.organization),
+            auth: input.auth,
+            tenant: match input.auth {
+                AccountAuth::Entra => input
+                    .tenant
+                    .clone()
+                    .or_else(|| previous.as_ref().and_then(|a| a.tenant.clone())),
+                _ => None,
+            },
             repo_filter: clean(input.repo_filter),
             ssh_key_path: clean(input.ssh_key_path),
             is_default: previous.as_ref().is_some_and(|a| a.is_default),
@@ -262,6 +315,8 @@ impl AccountStore {
             username: input.username.trim().to_string(),
             email: clean(&input.email),
             organization: clean(&input.organization),
+            auth: input.auth,
+            tenant: input.tenant.clone(),
             repo_filter: clean(&input.repo_filter),
             ssh_key_path: clean(&input.ssh_key_path),
             avatar_url: None,
@@ -269,12 +324,19 @@ impl AccountStore {
             has_ssh_passphrase: false,
             is_default: false,
         };
+        check_auth(account.provider, &account.host, account.auth)?;
+        if account.auth == AccountAuth::Windows {
+            return Ok((account, WINDOWS_AUTH.to_string()));
+        }
         let token = match input.token.as_deref().map(str::trim) {
             Some(token) if !token.is_empty() => token.to_string(),
             _ => match &previous {
-                // Jeton du trousseau : seulement pour le même hôte et le même hébergeur.
+                // Jeton du trousseau : seulement pour le même hôte, le même hébergeur et le
+                // même mode de connexion.
                 Some(previous)
-                    if previous.host == account.host && previous.provider == account.provider =>
+                    if previous.host == account.host
+                        && previous.provider == account.provider
+                        && previous.auth == account.auth =>
                 {
                     self.require_token(previous)?
                 }
@@ -342,7 +404,12 @@ impl AccountStore {
         self.secrets.get(&token_key(&account.id))
     }
 
+    /// Secret du trousseau : le jeton, le jeton d'actualisation d'un compte Entra (à
+    /// échanger, `entra::access_token`) ou `WINDOWS_AUTH` pour un compte Windows.
     pub fn require_token(&self, account: &Account) -> Result<String, Error> {
+        if account.auth == AccountAuth::Windows {
+            return Ok(WINDOWS_AUTH.to_string());
+        }
         self.token(account)?
             .ok_or_else(|| err!(MissingToken, &account.label))
     }
@@ -378,6 +445,23 @@ impl AccountStore {
     }
 }
 
+/// Entra ID n'existe que pour dev.azure.com, le compte Windows que pour un serveur local.
+fn check_auth(provider: ProviderKind, host: &str, auth: AccountAuth) -> Result<(), Error> {
+    let cloud = host == crate::providers::azure::CLOUD;
+    match auth {
+        AccountAuth::Token => Ok(()),
+        AccountAuth::Entra if provider == ProviderKind::Azure && cloud => Ok(()),
+        AccountAuth::Windows if provider == ProviderKind::Azure && !cloud => Ok(()),
+        AccountAuth::Entra => Err(err!(AuthModeUnsupported, "Microsoft Entra ID")),
+        AccountAuth::Windows => Err(err!(AuthModeUnsupported, "Windows")),
+    }
+}
+
+/// Hôte sans port (`tfs.contoso.local:8443` → `tfs.contoso.local`).
+fn bare_host(host: &str) -> &str {
+    host.split(':').next().unwrap_or(host)
+}
+
 /// Compte à utiliser pour une URL de remote, parmi ceux de son hôte : celui choisi pour le
 /// dépôt, sinon (Azure DevOps) celui de l'organisation, celui dont l'utilisateur est le
 /// propriétaire du dépôt, le compte par défaut de l'hôte, et enfin le premier. Un compte
@@ -387,7 +471,7 @@ pub fn account_for_url(accounts: &[Account], url: &str, explicit: Option<&str>) 
     let hosted = parse_remote_url(url);
     let candidates: Vec<&Account> = accounts
         .iter()
-        .filter(|a| normalize_host(&a.host) == host)
+        .filter(|a| bare_host(&normalize_host(&a.host)) == host)
         .collect();
     let pick = |found: Option<&&Account>| found.map(|a| (*a).clone());
     if let Some(id) = explicit {
@@ -451,6 +535,9 @@ mod tests {
             username: "moi".into(),
             email: None,
             organization: None,
+            auth: AccountAuth::Token,
+            entra_flow: None,
+            tenant: None,
             repo_filter: None,
             ssh_key_path: None,
             token: Some("secret".into()),
@@ -578,5 +665,54 @@ mod tests {
         let reloaded = AccountStore::load(file, Arc::new(MemoryStore::default()));
         assert_eq!(reloaded.list().len(), 2);
         assert_eq!(https_username(&perso), "x-access-token");
+    }
+
+    /// Modes de connexion Azure DevOps : Entra pour dev.azure.com, Windows pour un serveur
+    /// (sans secret), et un changement de mode qui redemande le secret.
+    #[test]
+    fn modes_de_connexion_azure() {
+        let store = AccountStore::load(
+            tempfile::tempdir().unwrap().path().join("accounts.json"),
+            Arc::new(MemoryStore::default()),
+        );
+        let mut server = input(ProviderKind::Azure, "Serveur");
+        server.host = "devops.contoso.local:8443".into();
+        server.organization = Some("tfs/DefaultCollection".into());
+        server.auth = AccountAuth::Entra;
+        let refused = store.save(server.clone()).unwrap_err();
+        assert_eq!(refused.code, gitsune_core::ErrorCode::AuthModeUnsupported);
+        server.auth = AccountAuth::Windows;
+        server.token = None;
+        let saved = store.save(server).unwrap();
+        assert!(saved.has_token, "aucun secret à saisir");
+        assert_eq!(store.require_token(&saved).unwrap(), WINDOWS_AUTH);
+        assert_eq!(store.token(&saved).unwrap(), None, "rien dans le trousseau");
+        // Le compte s'applique aux remotes du serveur, quel que soit le port.
+        let url = "https://devops.contoso.local:8443/tfs/DefaultCollection/Paie/_git/api";
+        assert_eq!(
+            account_for_url(&store.list(), url, None).map(|a| a.id),
+            Some(saved.id.clone())
+        );
+
+        let mut cloud = input(ProviderKind::Azure, "Cloud");
+        cloud.organization = Some("contoso".into());
+        cloud.auth = AccountAuth::Windows;
+        assert_eq!(
+            store.save(cloud.clone()).unwrap_err().code,
+            gitsune_core::ErrorCode::AuthModeUnsupported
+        );
+        cloud.auth = AccountAuth::Token;
+        let pat = store.save(cloud.clone()).unwrap();
+        // Passer en connexion Microsoft sans s'être connecté : le PAT ne sert pas de jeton.
+        let switched = AccountInput {
+            id: Some(pat.id.clone()),
+            auth: AccountAuth::Entra,
+            token: None,
+            ..cloud
+        };
+        assert_eq!(
+            store.save(switched).unwrap_err().code,
+            gitsune_core::ErrorCode::MissingToken
+        );
     }
 }

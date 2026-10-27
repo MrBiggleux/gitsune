@@ -47,11 +47,14 @@ export const home: Messages['home'] = {
   orgPrs: {
     title: 'Organization pull requests',
     back: 'Back to home',
-    noAccount: 'No GitHub account',
-    noAccountBody: 'Add a GitHub account (with a token) to list an organization’s pull requests.',
+    noAccount: 'No GitHub, GitLab or Azure DevOps account',
+    noAccountBody:
+      'Add a GitHub, GitLab or Azure DevOps account (Accounts) to list the pull requests of an organization, a group or a project.',
     account: 'Account',
     owner: 'Organization',
-    loadingOwners: 'Reading organizations…',
+    group: 'Group',
+    project: 'Project',
+    loadingOwners: 'Reading…',
     pattern: 'Repository filter',
     patternPlaceholder: 'team-*  !*-legacy',
     patternHint:

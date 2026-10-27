@@ -101,6 +101,17 @@ export const errors = {
   azureOrganizationRequired: 'Indiquez l’organisation Azure DevOps.',
   azureOrganizationNotFound:
     'L’organisation Azure DevOps « {subject} » n’existe pas : vérifiez son nom (celui de l’adresse dev.azure.com/…).',
+  authModeUnsupported:
+    'Ce mode de connexion n’est pas possible ici : Microsoft Entra ID pour dev.azure.com, compte Windows pour un Azure DevOps Server.',
+  windowsAuthUnsupported:
+    'Le compte Windows intégré n’est disponible que sous Windows : utilisez un jeton personnel (PAT) sur ce système.',
+  windowsAuthRejected:
+    '{subject} refuse votre compte Windows : vérifiez vos droits sur le serveur, ou utilisez un jeton personnel (PAT).',
+  insecureUrl: 'Adresse non chiffrée refusée ({subject}) : le serveur doit être joint en HTTPS.',
+  signInExpired:
+    'Connexion Microsoft expirée pour « {subject} » : reconnectez le compte (Comptes › Se connecter avec Microsoft).',
+  signInDenied: 'Connexion Microsoft refusée (par vous ou par l’administrateur du tenant).',
+  signInFailed: 'La connexion Microsoft a échoué.',
   tokenRejected: 'Jeton refusé par {subject} : il est invalide ou expiré.',
   forbidden: 'Accès refusé par {subject} : les droits du jeton sont insuffisants.',
   providerNotFound:

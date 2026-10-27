@@ -125,7 +125,7 @@ async fn gitlab(
 
 /* ── Azure DevOps : recherche dans toute l'organisation ────────────────────── */
 
-fn azure_list(org: &str, data: &Value) -> Vec<OrgPullRequest> {
+fn azure_list(account: &Account, org: &str, data: &Value) -> Vec<OrgPullRequest> {
     data["value"]
         .as_array()
         .into_iter()
@@ -136,13 +136,13 @@ fn azure_list(org: &str, data: &Value) -> Vec<OrgPullRequest> {
             let project = text(&repo["project"]["name"]).unwrap_or_else(|| name.clone());
             let hosted = HostedRepo {
                 provider: ProviderKind::Azure,
-                host: "dev.azure.com".into(),
+                host: account.host.clone(),
                 owner: org.to_string(),
                 name: name.clone(),
                 project: Some(project.clone()),
                 web_url: format!(
                     "{}/{}/_git/{}",
-                    azure::base(org),
+                    azure::base(&account.host, org),
                     azure::encode(&project),
                     azure::encode(&name)
                 ),
@@ -165,7 +165,7 @@ async fn azure(
         .as_deref()
         .filter(|o| !o.is_empty())
         .ok_or_else(|| err!(AzureOrganizationRequired))?;
-    let base = azure::base(org);
+    let base = azure::base(&account.host, org);
     let me = azure::get(
         client,
         &format!("{base}/_apis/connectionData?api-version=7.1-preview"),
@@ -184,7 +184,10 @@ async fn azure(
         azure::get(client, &mine_url, token),
         azure::get(client, &review_url, token),
     );
-    Ok((azure_list(org, &mine?), azure_list(org, &review?)))
+    Ok((
+        azure_list(account, org, &mine?),
+        azure_list(account, org, &review?),
+    ))
 }
 
 /// Vos pull requests et celles à relire, pour un compte (GitHub, GitLab, Azure DevOps).

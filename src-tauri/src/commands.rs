@@ -23,7 +23,7 @@ use gitsune_core::{
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::accounts::{Account, AccountCheck, AccountInput, AccountStore};
+use crate::accounts::{Account, AccountAuth, AccountCheck, AccountInput, AccountStore};
 use crate::credentials::AppCredentials;
 use crate::providers::{
     self, Issue, IssueComment, IssueDetail, IssueList, IssueMeta, IssueQuery, IssueTitle,
@@ -1244,19 +1244,85 @@ pub fn accounts(state: State<'_, AppState>) -> Vec<Account> {
 }
 
 #[tauri::command]
-pub async fn save_account(state: State<'_, AppState>, input: AccountInput) -> CmdResult<Account> {
+pub async fn save_account(
+    state: State<'_, AppState>,
+    mut input: AccountInput,
+) -> CmdResult<Account> {
+    // Connexion Microsoft terminée : son jeton d'actualisation va au trousseau sans passer
+    // par l'interface (qui ne connaît que l'identifiant de la connexion).
+    input.tenant = None;
+    let mut access = None;
+    if input.auth == AccountAuth::Entra {
+        input.token = None;
+        if let Some(flow) = input.entra_flow.take() {
+            let (refresh, tenant, token, expires) = crate::entra::take(&flow)?;
+            input.token = Some(refresh);
+            input.tenant = Some(tenant);
+            access = Some((token, expires));
+        }
+    }
     let store = state.accounts.clone();
-    tauri::async_runtime::spawn_blocking(move || store.save(input))
+    let account = tauri::async_runtime::spawn_blocking(move || store.save(input))
         .await
-        .map_err(|e| err!(Task).detail(e))?
+        .map_err(|e| err!(Task).detail(e))??;
+    crate::entra::forget(&account.id);
+    if let Some((token, expires)) = access {
+        crate::entra::remember(&account.id, token, expires);
+    }
+    Ok(account)
 }
 
 #[tauri::command]
 pub async fn delete_account(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    crate::entra::forget(&id);
     let store = state.accounts.clone();
     tauri::async_runtime::spawn_blocking(move || store.delete(&id))
         .await
         .map_err(|e| err!(Task).detail(e))?
+}
+
+/// Connexion Microsoft Entra ID (Azure DevOps) : code à saisir dans le navigateur.
+#[tauri::command]
+pub async fn entra_start(
+    state: State<'_, AppState>,
+    organization: String,
+) -> CmdResult<crate::entra::DeviceCode> {
+    crate::entra::start(&state.http, &organization).await
+}
+
+/// Attend la fin de la connexion Microsoft, puis vérifie le compte dans l'organisation
+/// (nom, adresse) ; le jeton reste dans le moteur jusqu'à l'enregistrement du compte.
+#[tauri::command]
+pub async fn entra_wait(
+    state: State<'_, AppState>,
+    flow_id: String,
+    organization: String,
+) -> CmdResult<AccountCheck> {
+    let token = crate::entra::wait(&state.http, &flow_id).await?;
+    let account = Account {
+        id: String::new(),
+        provider: gitsune_core::types::ProviderKind::Azure,
+        label: String::new(),
+        host: providers::azure::CLOUD.into(),
+        username: String::new(),
+        email: None,
+        organization: Some(organization.trim().to_string()),
+        auth: AccountAuth::Entra,
+        tenant: None,
+        repo_filter: None,
+        ssh_key_path: None,
+        avatar_url: None,
+        has_token: true,
+        has_ssh_passphrase: false,
+        is_default: false,
+    };
+    Ok(providers::check_account(&state.http, &account, &token).await)
+}
+
+/// Abandonne une connexion Microsoft (dialogue fermé, code expiré).
+#[tauri::command]
+pub fn entra_cancel(flow_id: String) {
+    crate::entra::cancel(&flow_id);
 }
 
 #[tauri::command]
@@ -1284,17 +1350,24 @@ pub async fn set_account_repo_filter(
         .map_err(|e| err!(Task).detail(e))?
 }
 
-/// Compte et jeton (lu dans le trousseau hors du fil principal).
+/// Compte et jeton (lu dans le trousseau hors du fil principal). Compte Entra : jeton
+/// d'accès (en mémoire, renouvelé au besoin) ; compte Windows : `WINDOWS_AUTH`.
 async fn account_and_token(state: &AppState, id: &str) -> CmdResult<(Account, String)> {
     let store = state.accounts.clone();
     let id = id.to_string();
-    tauri::async_runtime::spawn_blocking(move || {
+    let (account, secret) = tauri::async_runtime::spawn_blocking(move || {
         let account = store.get(&id)?;
         let token = store.require_token(&account)?;
-        Ok((account, token))
+        Ok::<_, gitsune_core::Error>((account, token))
     })
     .await
-    .map_err(|e| err!(Task).detail(e))?
+    .map_err(|e| err!(Task).detail(e))??;
+    if account.auth == AccountAuth::Entra {
+        let token =
+            crate::entra::access_token(&state.http, &state.accounts, &account, &secret).await?;
+        return Ok((account, token));
+    }
+    Ok((account, secret))
 }
 
 #[tauri::command]
@@ -1323,9 +1396,35 @@ pub async fn check_account_input(
     input: AccountInput,
 ) -> CmdResult<AccountCheck> {
     let store = state.accounts.clone();
-    let preview = tauri::async_runtime::spawn_blocking(move || store.preview(&input))
-        .await
-        .map_err(|e| err!(Task).detail(e))?;
+    let http = state.http.clone();
+    let preview = tauri::async_runtime::spawn_blocking(move || {
+        // Connexion Microsoft : jeton d'accès de la connexion en cours, sinon celui du compte.
+        let pending = input
+            .entra_flow
+            .as_deref()
+            .and_then(crate::entra::pending_access);
+        let mut input = input;
+        if input.auth == AccountAuth::Entra {
+            input.token = pending;
+        }
+        store
+            .preview(&input)
+            .map(|(account, token)| (account, token, store))
+    })
+    .await
+    .map_err(|e| err!(Task).detail(e))?;
+    let preview = match preview {
+        Ok((account, token, store))
+            if account.auth == AccountAuth::Entra && !providers::azure::is_bearer(&token) =>
+        {
+            // Jeton d'actualisation d'un compte existant : échangé contre un jeton d'accès.
+            let saved = store.get(&account.id)?;
+            crate::entra::access_token(&http, &store, &saved, &token)
+                .await
+                .map(|t| (account, t))
+        }
+        other => other.map(|(account, token, _)| (account, token)),
+    };
     Ok(match preview {
         Ok((account, token)) => providers::check_account(&state.http, &account, &token).await,
         Err(error) => AccountCheck {
@@ -1347,20 +1446,21 @@ pub async fn remote_repos(
     providers::remote_repos(&state.http, &account, &token, all.unwrap_or(false)).await
 }
 
-/// Compte GitHub (le panneau des pull requests d'une organisation n'existe que pour GitHub).
-async fn github_account(state: &AppState, account_id: &str) -> CmdResult<(Account, String)> {
+/// Compte du panneau des pull requests d'une organisation (GitHub, GitLab, Azure DevOps).
+async fn org_account(state: &AppState, account_id: &str) -> CmdResult<(Account, String)> {
     let (account, token) = account_and_token(state, account_id).await?;
-    if account.provider != gitsune_core::types::ProviderKind::Github {
+    if !providers::org::supported(account.provider) {
         return Err(providers::unsupported(account.provider));
     }
     Ok((account, token))
 }
 
-/// Organisations d'un compte GitHub, puis le compte lui-même.
+/// Organisations d'un compte GitHub (puis le compte lui-même), groupes GitLab ou projets
+/// Azure DevOps.
 #[tauri::command]
 pub async fn org_owners(state: State<'_, AppState>, account_id: String) -> CmdResult<Vec<String>> {
-    let (account, token) = github_account(&state, &account_id).await?;
-    providers::github_org::owners(&state.http, &account, &token).await
+    let (account, token) = org_account(&state, &account_id).await?;
+    providers::org::owners(&state.http, &account, &token).await
 }
 
 /// Dépôts d'une organisation, avec leur nombre de pull requests ouvertes.
@@ -1370,8 +1470,8 @@ pub async fn org_repos(
     account_id: String,
     owner: String,
 ) -> CmdResult<providers::github_org::OrgRepos> {
-    let (account, token) = github_account(&state, &account_id).await?;
-    providers::github_org::repos(&state.http, &account, &token, &owner).await
+    let (account, token) = org_account(&state, &account_id).await?;
+    providers::org::repos(&state.http, &account, &token, &owner).await
 }
 
 /// Pull requests ouvertes des dépôts choisis d'une organisation (requêtes groupées).
@@ -1382,8 +1482,8 @@ pub async fn org_pull_requests(
     owner: String,
     repos: Vec<String>,
 ) -> CmdResult<providers::github_org::OrgPullRequests> {
-    let (account, token) = github_account(&state, &account_id).await?;
-    providers::github_org::pull_requests(&state.http, &account, &token, &owner, &repos).await
+    let (account, token) = org_account(&state, &account_id).await?;
+    providers::org::pull_requests(&state.http, &account, &token, &owner, &repos).await
 }
 
 /// « Mon travail » : branches à pousser et remises des dépôts donnés (sans réseau).

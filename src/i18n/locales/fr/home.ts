@@ -49,12 +49,14 @@ export const home = {
   orgPrs: {
     title: 'Pull requests de l’organisation',
     back: 'Retour à l’accueil',
-    noAccount: 'Aucun compte GitHub',
+    noAccount: 'Aucun compte GitHub, GitLab ou Azure DevOps',
     noAccountBody:
-      'Ajoutez un compte GitHub (avec un jeton) pour lister les pull requests d’une organisation.',
+      'Ajoutez un compte GitHub, GitLab ou Azure DevOps (Comptes) pour lister les pull requests d’une organisation, d’un groupe ou d’un projet.',
     account: 'Compte',
     owner: 'Organisation',
-    loadingOwners: 'Lecture des organisations…',
+    group: 'Groupe',
+    project: 'Projet',
+    loadingOwners: 'Lecture…',
     pattern: 'Filtre des dépôts',
     patternPlaceholder: 'equipe-*  !*-legacy',
     patternHint:

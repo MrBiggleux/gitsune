@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use gitsune_core::CredentialProvider;
 
-use crate::accounts::{account_for_url, https_username, Account, AccountStore};
+use crate::accounts::{account_for_url, https_username, Account, AccountAuth, AccountStore};
 use crate::secrets::{passphrase_key, ssh_key_passphrase_key};
 
 pub struct AppCredentials {
@@ -81,7 +81,14 @@ impl CredentialProvider for AppCredentials {
             return None;
         }
         let account = self.account(url)?;
-        let token = self.store.token(&account).ok()??;
+        let token = match account.auth {
+            // Compte Windows : rien à fournir, libgit2 (WinHTTP) propose alors l'identité de la
+            // session (`CredentialType::DEFAULT`).
+            AccountAuth::Windows => return None,
+            // Connexion Microsoft : jeton d'accès Entra en guise de mot de passe.
+            AccountAuth::Entra => crate::entra::access_token_blocking(&self.store, &account)?,
+            AccountAuth::Token => self.store.token(&account).ok()??,
+        };
         Some((https_username(&account), token))
     }
 
@@ -128,6 +135,9 @@ mod tests {
                 username: username.into(),
                 email: None,
                 organization: None,
+                auth: Default::default(),
+                entra_flow: None,
+                tenant: None,
                 repo_filter: None,
                 ssh_key_path: None,
                 token: Some(token.into()),

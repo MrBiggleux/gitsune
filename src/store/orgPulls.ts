@@ -64,11 +64,15 @@ export function matchedRepos(data: OrgRepos | undefined, pattern: string) {
   };
 }
 
+/** La PR attend-elle la relecture du compte connecté ? */
+export const awaitsMe = (pr: OrgPullRequest, viewer: string) =>
+  pr.reviewers.some((r) => r.name === viewer && r.state === 'review-required');
+
 /** Une lecture à la fois : une nouvelle demande attend la fin de la précédente. */
 let running: Promise<void> | null = null;
 
 /**
- * Pull requests d'une organisation (GitHub) : ses dépôts (avec leur nombre de PR ouvertes,
+ * Pull requests d'une organisation GitHub, d'un groupe GitLab ou d'un projet Azure DevOps : ses dépôts (avec leur nombre de PR ouvertes,
  * gardés 30 minutes), filtrés par nom, puis les PR des seuls dépôts retenus qui en ont,
  * lues par lots. Affiner le filtre ne relit rien ; l'élargir ne lit que les nouveaux dépôts.
  */

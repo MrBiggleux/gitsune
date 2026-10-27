@@ -42,6 +42,7 @@ import type {
   AiFiles,
   IgnoreTarget,
   AccountCheck,
+  DeviceCode,
   AccountInput,
   ActivityStats,
   AvatarRequest,
@@ -487,15 +488,23 @@ export interface Backend {
   checkAccount(id: string): Promise<AccountCheck>;
   /** Vérifie un compte avant de l'enregistrer (jeton saisi, sinon celui du trousseau). */
   checkAccountInput(input: AccountInput): Promise<AccountCheck>;
+  /** Connexion Microsoft Entra ID (Azure DevOps) : code à saisir dans le navigateur. */
+  entraStart(organization: string): Promise<DeviceCode>;
+  /** Attend la saisie du code, puis vérifie le compte dans l'organisation. */
+  entraWait(flowId: string, organization: string): Promise<AccountCheck>;
+  entraCancel(flowId: string): Promise<void>;
   /** Dépôts d'un compte, limités à son filtre de noms sauf `all`. */
   remoteRepos(accountId: string, all?: boolean): Promise<RemoteRepo[]>;
   /** Filtre des noms de dépôts d'un compte ; renvoie le compte modifié. */
   setAccountRepoFilter(id: string, filter: string): Promise<Account>;
-  /** Organisations d'un compte GitHub, puis le compte lui-même. */
+  /**
+   * Organisations d'un compte GitHub (puis le compte lui-même), groupes GitLab ou projets
+   * Azure DevOps.
+   */
   orgOwners(accountId: string): Promise<string[]>;
   /** Dépôts d'une organisation, avec leur nombre de pull requests ouvertes. */
   orgRepos(accountId: string, owner: string): Promise<OrgRepos>;
-  /** Pull requests ouvertes des dépôts choisis (requêtes GraphQL groupées). */
+  /** Pull requests ouvertes des dépôts choisis (requêtes groupées). */
   orgPullRequests(accountId: string, owner: string, repos: string[]): Promise<OrgPullRequests>;
   /** `filter` : ouvertes par défaut. */
   pullRequests(path: string, accountId?: string, filter?: PrFilter): Promise<PullRequestList>;

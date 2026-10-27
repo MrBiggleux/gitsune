@@ -60,12 +60,14 @@ export const home: Messages['home'] = {
   orgPrs: {
     title: 'Pull requestovi organizacije',
     back: 'Nazad na početnu',
-    noAccount: 'Nema GitHub naloga',
+    noAccount: 'Nema GitHub, GitLab ili Azure DevOps naloga',
     noAccountBody:
-      'Dodajte GitHub nalog (sa tokenom) da biste videli pull requestove organizacije.',
+      'Dodajte GitHub, GitLab ili Azure DevOps nalog (Nalozi) da biste videli pull requestove organizacije, grupe ili projekta.',
     account: 'Nalog',
     owner: 'Organizacija',
-    loadingOwners: 'Čitanje organizacija…',
+    group: 'Grupa',
+    project: 'Projekat',
+    loadingOwners: 'Čitanje…',
     pattern: 'Filter repozitorijuma',
     patternPlaceholder: 'tim-*  !*-legacy',
     patternHint:

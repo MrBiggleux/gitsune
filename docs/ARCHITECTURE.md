@@ -122,6 +122,17 @@
   jusqu'à ce que l'interface les prenne, `src/lib/cloneLinks.ts` les analyse (et le texte du
   presse-papier à l'ouverture du dialogue de clone) en n'acceptant que https, http, ssh, git
   et la forme `utilisateur@hôte:chemin`.
+- **Connexion Azure DevOps** (`src-tauri/src/accounts.rs`, `entra.rs`, `winauth.rs`) : jeton
+  (PAT), Microsoft Entra ID pour dev.azure.com (flux « code d'appareil » ; jeton
+  d'actualisation dans le trousseau, jetons d'accès en mémoire, renouvelés à la demande, et
+  passés à Git comme mot de passe) ou compte Windows pour un Azure DevOps Server (WinHTTP avec
+  l'identité de la session pour l'API, `Cred::default()` pour Git, aucun secret).
+  `providers::azure::execute` choisit l'authentification et ramène la version d'API d'un
+  serveur à 6.0.
+- **Pull requests d'une organisation** (`src-tauri/src/providers/org.rs`) : organisations
+  GitHub (GraphQL groupé, `github_org.rs`), groupes GitLab et projets Azure DevOps (une liste
+  des PR ouvertes du groupe ou du projet, gardée une minute, sert aux comptes par dépôt et aux
+  PR elles-mêmes).
 - **Aides IA** (`src-tauri/src/ai.rs`, `copilot.rs`) : désactivées par défaut. Claude (API
   Messages), OpenAI (API Responses) et Gemini (`streamGenerateContent`) en HTTP direct, réponse en
   flux (SSE) relayée à l'interface par l'événement `gitsune://ai`, demandes annulables ; clés

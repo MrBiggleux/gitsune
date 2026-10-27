@@ -103,6 +103,22 @@ pub enum ErrorCode {
     AzureOrganizationRequired,
     /// Organisation Azure DevOps inexistante (ou mal orthographiée).
     AzureOrganizationNotFound,
+    /// Mode de connexion impossible pour cet hôte (Entra ID sur un serveur local, compte
+    /// Windows sur dev.azure.com) ; `subject` : le mode.
+    AuthModeUnsupported,
+    /// Compte Windows intégré demandé ailleurs que sous Windows.
+    WindowsAuthUnsupported,
+    /// Le serveur refuse le compte Windows de la session ; `subject` : l'hôte.
+    WindowsAuthRejected,
+    /// Adresse en clair (HTTP) refusée pour s'authentifier ; `subject` : l'adresse.
+    InsecureUrl,
+    /// Connexion Microsoft expirée (code non saisi à temps, session révoquée) : se
+    /// reconnecter ; `subject` : le compte.
+    SignInExpired,
+    /// Connexion Microsoft refusée par l'utilisateur ou l'administrateur.
+    SignInDenied,
+    /// Échec de la connexion Microsoft ; `detail` : la réponse du service.
+    SignInFailed,
     /// Commentaire de revue (ou réponse) vide.
     EmptyComment,
     /// Approbation ou demande de changements sur sa propre pull request.
@@ -378,6 +394,21 @@ impl fmt::Display for Error {
             ErrorCode::AzureOrganizationNotFound => {
                 format!("organisation Azure DevOps « {s} » introuvable")
             }
+            ErrorCode::AuthModeUnsupported => {
+                format!("mode de connexion « {s} » impossible pour ce serveur")
+            }
+            ErrorCode::WindowsAuthUnsupported => {
+                "le compte Windows intégré n'est disponible que sous Windows".into()
+            }
+            ErrorCode::WindowsAuthRejected => {
+                format!("compte Windows de la session refusé par « {s} »")
+            }
+            ErrorCode::InsecureUrl => format!("adresse non chiffrée refusée « {s} »"),
+            ErrorCode::SignInExpired => {
+                format!("connexion Microsoft expirée pour « {s} » : reconnectez-vous")
+            }
+            ErrorCode::SignInDenied => "connexion Microsoft refusée".into(),
+            ErrorCode::SignInFailed => "échec de la connexion Microsoft".into(),
             ErrorCode::TokenRejected => format!("jeton refusé par « {s} »"),
             ErrorCode::Forbidden => format!("accès refusé par « {s} »"),
             ErrorCode::ProviderNotFound => format!("introuvable chez « {s} »"),

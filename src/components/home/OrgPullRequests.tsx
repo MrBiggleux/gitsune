@@ -1,60 +1,50 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Copy,
-  ExternalLink,
-  Filter,
-  GitPullRequest,
-  GitPullRequestDraft,
-  MessageSquare,
-  RefreshCw,
-  Search,
-  TriangleAlert,
-} from 'lucide-react';
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocale, useT, type MessageKey } from '../../i18n';
+import { ArrowLeft, Filter, GitPullRequest, RefreshCw, Search, TriangleAlert } from 'lucide-react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useT, type MessageKey } from '../../i18n';
 import { describeError } from '../../i18n/errors';
-import { formatTime } from '../../lib/format';
-import { openLink } from '../../lib/openLink';
-import type { OrgPullRequest, ReviewState } from '../../lib/types';
+import type { OrgPullRequest, ProviderKind } from '../../lib/types';
 import { useAccounts } from '../../store/accounts';
 import {
   AUTO_LOAD_LIMIT,
+  awaitsMe,
   matchedRepos,
   orgKey,
   useOrgPulls,
   type OrgPrFilter,
   type OrgPrSort,
 } from '../../store/orgPulls';
-import { useSettings } from '../../store/settings';
-import { notify } from '../../store/toasts';
-import { openMenu } from '../Menu';
-import { CheckIcon } from '../repo/CheckIcon';
 import { Select } from '../Select';
-import { Avatar, Empty, Segmented, Spinner, Switch } from '../ui';
+import { Empty, Segmented, Spinner, Switch } from '../ui';
+import { ProviderMark } from '../dialogs/common';
+import { OrgPrRow } from './OrgPrRow';
 
-const REVIEW: Record<ReviewState, { key: MessageKey; tone: string }> = {
-  approved: { key: 'repo.prs.review.approved', tone: 'ok' },
-  'changes-requested': { key: 'repo.prs.review.changesRequested', tone: 'error' },
-  'review-required': { key: 'repo.prs.review.required', tone: 'warn' },
-  commented: { key: 'repo.prs.review.commented', tone: 'info' },
-  none: { key: 'repo.prs.review.none', tone: '' },
+/** Hébergeurs du panneau. */
+const ORG_PROVIDERS = new Set<ProviderKind>(['github', 'gitlab', 'azure']);
+
+/** Ce que désigne le « propriétaire » selon l'hébergeur : organisation, groupe, projet. */
+const OWNER_LABEL: Record<string, MessageKey> = {
+  github: 'home.orgPrs.owner',
+  gitlab: 'home.orgPrs.group',
+  azure: 'home.orgPrs.project',
 };
 
 /** Délai avant de lire les dépôts ajoutés par le filtre (le temps de finir la saisie). */
 const PATTERN_DELAY = 600;
 
 /**
- * Pull requests ouvertes de toute une organisation GitHub (accueil) : dépôts filtrés par
- * nom (`equipe-*`, `!*-legacy`…), puis toutes leurs PR dans une liste virtualisée, avec
- * les filtres « à relire par moi » et « les miennes ». Seuls les dépôts qui ont des PR
- * ouvertes sont interrogés, par lots.
+ * Pull requests ouvertes de toute une organisation GitHub, d'un groupe GitLab ou d'un projet
+ * Azure DevOps (accueil) : dépôts filtrés par nom (`equipe-*`, `!*-legacy`…), puis toutes
+ * leurs PR dans une liste virtualisée, avec les filtres « à relire par moi » et « les
+ * miennes ». Seuls les dépôts qui ont des PR ouvertes sont interrogés, par lots.
  */
 export function OrgPullRequests() {
   const t = useT();
   const accounts = useAccounts((s) => s.accounts);
-  const github = useMemo(() => accounts.filter((a) => a.provider === 'github'), [accounts]);
+  const usable = useMemo(
+    () => accounts.filter((a) => ORG_PROVIDERS.has(a.provider) && a.hasToken),
+    [accounts],
+  );
   const accountId = useOrgPulls((s) => s.accountId);
   const owner = useOrgPulls((s) => s.owner);
   const owners = useOrgPulls((s) => (accountId ? s.owners[accountId] : undefined));
@@ -72,12 +62,21 @@ export function OrgPullRequests() {
   const error = useOrgPulls((s) => s.error);
   const { set, load, loadOwners } = useOrgPulls.getState();
 
-  // Compte GitHub choisi d'office (celui de l'organisation, sinon le premier).
+  const provider = usable.find((a) => a.id === accountId)?.provider ?? 'github';
+  // Compte choisi d'office : un compte GitHub d'organisation, sinon le premier. Pour
+  // GitLab et Azure DevOps, le groupe ou le projet vient de la liste lue ensuite.
   useEffect(() => {
-    if (accountId && github.some((a) => a.id === accountId)) return;
-    const first = github.find((a) => a.organization) ?? github[0];
-    if (first) set({ accountId: first.id, owner: first.organization ?? null });
-  }, [accountId, github, set]);
+    if (accountId && usable.some((a) => a.id === accountId)) return;
+    const first =
+      usable.find((a) => a.provider === 'github' && a.organization) ??
+      usable.find((a) => a.provider === 'github') ??
+      usable[0];
+    if (first)
+      set({
+        accountId: first.id,
+        owner: first.provider === 'github' ? (first.organization ?? null) : null,
+      });
+  }, [accountId, usable, set]);
   useEffect(() => {
     if (accountId && !owners) void loadOwners(accountId);
   }, [accountId, owners, loadOwners]);
@@ -161,7 +160,7 @@ export function OrgPullRequests() {
     overscan: 12,
   });
 
-  if (!github.length) {
+  if (!usable.length) {
     return (
       <div className="org-prs">
         <OrgHeader />
@@ -179,7 +178,11 @@ export function OrgPullRequests() {
         <Select
           value={accountId ?? ''}
           onChange={(id) => set({ accountId: id, owner: null })}
-          options={github.map((a) => ({ value: a.id, label: `${a.label} (${a.username})` }))}
+          options={usable.map((a) => ({
+            value: a.id,
+            label: `${a.label} (${a.username})`,
+            icon: <ProviderMark provider={a.provider} size={14} />,
+          }))}
           aria-label={t('home.orgPrs.account')}
         />
         <Select
@@ -187,7 +190,8 @@ export function OrgPullRequests() {
           onChange={(o) => set({ owner: o })}
           options={(owners ?? (owner ? [owner] : [])).map((o) => ({ value: o, label: o }))}
           placeholder={busy === 'owners' ? t('home.orgPrs.loadingOwners') : '—'}
-          aria-label={t('home.orgPrs.owner')}
+          aria-label={t(OWNER_LABEL[provider])}
+          title={t(OWNER_LABEL[provider])}
         />
         <label className="org-prs-pattern" title={t('home.orgPrs.patternHint')}>
           <Filter size={14} className="faint" />
@@ -314,10 +318,6 @@ export function OrgPullRequests() {
   );
 }
 
-/** La PR attend-elle la relecture du compte connecté ? */
-const awaitsMe = (pr: OrgPullRequest, viewer: string) =>
-  pr.reviewers.some((r) => r.name === viewer && r.state === 'review-required');
-
 function OrgHeader() {
   const t = useT();
   return (
@@ -334,93 +334,3 @@ function OrgHeader() {
     </div>
   );
 }
-
-/** Ligne d'une PR (astuce React : `memo`, seules les lignes changées se redessinent). */
-export const OrgPrRow = memo(function OrgPrRow({
-  pr,
-  mine,
-  viewer,
-  onOpen,
-}: {
-  pr: OrgPullRequest;
-  mine: boolean;
-  viewer: string;
-  /** Ouverture (par défaut : dans le navigateur). */
-  onOpen?: (pr: OrgPullRequest) => void;
-}) {
-  const t = useT();
-  const locale = useLocale();
-  const relative = useSettings((s) => s.relativeDates);
-  const review = REVIEW[pr.review];
-  const forMe = awaitsMe(pr, viewer);
-  const copy = (text: string) => {
-    void navigator.clipboard.writeText(text);
-    notify.flash(t('repo.menus.copied'));
-  };
-  return (
-    <button
-      type="button"
-      className={`org-pr${pr.draft ? ' draft' : ''}${forMe ? ' for-me' : ''}`}
-      title={onOpen ? undefined : t('repo.prs.openInBrowser')}
-      onClick={() => (onOpen ? onOpen(pr) : void openLink(pr.url))}
-      onContextMenu={(e) =>
-        openMenu(e, [
-          `#${pr.repo} #${pr.number}`,
-          {
-            label: t('repo.prs.openInBrowser'),
-            icon: <ExternalLink size={15} />,
-            onClick: () => void openLink(pr.url),
-          },
-          {
-            label: t('repo.menus.copyLink'),
-            icon: <Copy size={15} />,
-            onClick: () => copy(pr.url),
-          },
-          { label: t('repo.menus.copyBranch'), onClick: () => copy(pr.sourceBranch) },
-        ])
-      }
-    >
-      <span className={`pr-state ${pr.draft ? 'draft' : 'open'}`}>
-        {pr.draft ? <GitPullRequestDraft size={16} /> : <GitPullRequest size={16} />}
-      </span>
-      <span className="org-pr-text">
-        <span className="org-pr-title">
-          <span className="badge mono org-pr-repo">{pr.repo}</span>
-          <span className="ellipsis">{pr.title}</span>
-          <span className="faint">#{pr.number}</span>
-          {pr.draft && <span className="badge">{t('repo.prs.draft')}</span>}
-          {mine && <span className="badge info">{t('home.orgPrs.mineBadge')}</span>}
-        </span>
-        <span className="org-pr-meta faint">
-          <Avatar name={pr.author} url={pr.authorAvatar} size={14} />
-          <span>{pr.author}</span>
-          <span className="mono ellipsis">
-            {pr.sourceBranch} <ArrowRight size={10} /> {pr.targetBranch}
-          </span>
-          <span>{t('repo.prs.updated', { when: formatTime(pr.updatedAt, relative) })}</span>
-        </span>
-      </span>
-      <span className="org-pr-badges">
-        {forMe ? (
-          <span className="badge warn">{t('home.orgPrs.awaitsYou')}</span>
-        ) : (
-          review.tone && <span className={`badge ${review.tone}`}>{t(review.key)}</span>
-        )}
-        <span className="org-pr-check" title={t(`repo.prs.checks.${pr.checks}` as MessageKey)}>
-          <CheckIcon state={pr.checks} size={13} />
-        </span>
-        {pr.comments > 0 && (
-          <span className="badge" title={t('repo.prs.comments')}>
-            <MessageSquare size={11} /> {pr.comments.toLocaleString(locale)}
-          </span>
-        )}
-        {pr.additions !== null && (
-          <span className="file-stats">
-            <span className="add">+{pr.additions.toLocaleString(locale)}</span>
-            <span className="del">−{(pr.deletions ?? 0).toLocaleString(locale)}</span>
-          </span>
-        )}
-      </span>
-    </button>
-  );
-});

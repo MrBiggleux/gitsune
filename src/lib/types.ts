@@ -826,8 +826,13 @@ export interface Account {
   username: string;
   /** Adresse utilisée pour signer les commits avec ce compte (optionnel). */
   email: string | null;
-  /** Azure DevOps : organisation. */
+  /**
+   * Azure DevOps : organisation (dev.azure.com) ou chemin de la collection sur un Azure
+   * DevOps Server (`tfs/DefaultCollection`).
+   */
   organization: string | null;
+  /** Façon de s'authentifier (jeton par défaut). */
+  auth?: AccountAuth;
   /**
    * Filtre des noms de dépôts (`equipe-*  !*-legacy`, `lib/repoPattern.ts`) : dépôts
    * proposés au clone, pull requests de l'organisation.
@@ -846,6 +851,21 @@ export interface Account {
   isDefault: boolean;
 }
 
+/**
+ * Authentification d'un compte : jeton (PAT), connexion Microsoft Entra ID (Azure DevOps
+ * Services, SSO) ou compte Windows de la session (Azure DevOps Server, Kerberos / NTLM).
+ */
+export type AccountAuth = 'token' | 'entra' | 'windows';
+
+/** Code de connexion Microsoft à saisir dans le navigateur. */
+export interface DeviceCode {
+  flowId: string;
+  userCode: string;
+  verificationUri: string;
+  /** Validité du code (secondes). */
+  expiresIn: number;
+}
+
 export interface AccountInput {
   id?: string;
   provider: ProviderKind;
@@ -854,6 +874,9 @@ export interface AccountInput {
   username: string;
   email: string | null;
   organization: string | null;
+  auth?: AccountAuth;
+  /** Connexion Microsoft terminée à enregistrer (son jeton reste dans le moteur). */
+  entraFlow?: string | null;
   repoFilter?: string | null;
   sshKeyPath: string | null;
   /** `undefined` : inchangé ; chaîne vide : supprimé. */

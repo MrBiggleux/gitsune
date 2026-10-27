@@ -2,7 +2,7 @@
 //! issues et projets (voir `issues.rs`).
 //! Les jetons restent côté Rust : l'interface ne les voit jamais.
 
-mod azure;
+pub(crate) mod azure;
 mod azure_issues;
 mod azure_review;
 mod bitbucket_issues;
@@ -16,6 +16,7 @@ mod gitlab_issues;
 mod gitlab_review;
 mod issues;
 pub mod my_prs;
+pub mod org;
 mod review;
 
 pub use github_agents::{

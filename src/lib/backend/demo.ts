@@ -17,6 +17,7 @@ import type {
   AttributesTarget,
   HookFolder,
   Account,
+  AccountInput,
   PullRequest,
   AppError,
   ChangeStatus,
@@ -91,7 +92,15 @@ import {
   demoFilePatch,
   submitDemoReview,
 } from './demoReview';
-import { DEMO_ORG, DEMO_VIEWER, demoOrgOwners, demoOrgPullRequests, demoOrgRepos } from './demoOrg';
+import {
+  DEMO_ORG,
+  DEMO_VIEWER,
+  demoGroupOwners,
+  demoOrgOwners,
+  demoOrgPullRequests,
+  demoOrgRepos,
+  type DemoOrgHost,
+} from './demoOrg';
 import { matchesRepo, parseRepoPattern } from '../repoPattern';
 import {
   demoAiFiles,
@@ -353,6 +362,39 @@ const aiListeners = new Set<(chunk: AiChunk) => void>();
 const demoAiKeys = new Set<string>();
 /** Démo : GitHub Copilot CLI présente, connectée après « Se connecter ». */
 let demoCopilotLogged = false;
+/** Démo : connexions Microsoft en cours ou terminées (pas encore enregistrées). */
+const demoEntraFlows = new Map<string, 'pending' | 'done'>();
+
+/** Secret du compte après enregistrement (comme `AccountStore::save`). */
+function demoHasToken(input: AccountInput, existing: Account | undefined) {
+  if (input.auth === 'windows') return true;
+  if (input.auth === 'entra') {
+    if (input.entraFlow && demoEntraFlows.get(input.entraFlow) === 'done') {
+      demoEntraFlows.delete(input.entraFlow);
+      return true;
+    }
+    return existing?.auth === 'entra' && existing.hasToken;
+  }
+  return input.token === undefined ? (existing?.hasToken ?? false) : input.token !== '';
+}
+
+/** Adresse des pull requests et nom du compte connecté, pour le panneau d'organisation. */
+function demoOrgHost(account: Account): DemoOrgHost | undefined {
+  if (account.provider === 'gitlab')
+    return {
+      viewer: account.username,
+      url: (owner, repo, number) =>
+        `https://${account.host}/${owner}/${repo}/-/merge_requests/${number}`,
+    };
+  if (account.provider === 'azure')
+    return {
+      viewer: 'Sylvain Fournier',
+      displayNames: true,
+      url: (owner, repo, number) =>
+        `https://${account.host}/${account.organization ?? ''}/${owner}/_git/${repo}/pullrequest/${number}`,
+    };
+  return undefined;
+}
 let demoLoginCancelled = false;
 /**
  * Références cassées de la démo : `kitsune-themes` a une branche distante qui désigne un
@@ -3593,6 +3635,10 @@ export const demoBackend: Backend = {
   },
   async saveAccount(input) {
     await write();
+    if (input.auth === 'entra' && input.host.trim() !== 'dev.azure.com')
+      fail('authModeUnsupported', 'Microsoft Entra ID');
+    if (input.auth === 'windows' && input.host.trim() === 'dev.azure.com')
+      fail('authModeUnsupported', 'Windows');
     const existing = input.id ? accounts.find((a) => a.id === input.id) : undefined;
     if (input.id && !existing) fail('accountNotFound', input.id);
     if (!input.label.trim()) fail('accountLabelRequired');
@@ -3604,10 +3650,11 @@ export const demoBackend: Backend = {
       username: input.username.trim(),
       email: input.email,
       organization: input.organization,
+      auth: input.auth ?? 'token',
       repoFilter: input.repoFilter?.trim() || null,
       sshKeyPath: input.sshKeyPath,
       avatarUrl: existing?.avatarUrl ?? null,
-      hasToken: input.token === undefined ? (existing?.hasToken ?? false) : input.token !== '',
+      hasToken: demoHasToken(input, existing),
       hasSshPassphrase:
         input.sshPassphrase === undefined
           ? (existing?.hasSshPassphrase ?? false)
@@ -3654,7 +3701,12 @@ export const demoBackend: Backend = {
       error,
       missingScopes: [],
     });
-    if (!token && !existing?.hasToken) {
+    if (input.auth === 'windows') {
+      // Démo : comme hors de Windows, le compte de la session n'est pas disponible.
+      return failed({ code: 'windowsAuthUnsupported' });
+    }
+    const signedIn = !!input.entraFlow && demoEntraFlows.get(input.entraFlow) === 'done';
+    if (!token && !existing?.hasToken && !signedIn) {
       return failed({ code: 'missingToken', subject: input.label || input.username });
     }
     // Démo : un jeton saisi trop court est refusé, comme le ferait l'hébergeur.
@@ -3685,16 +3737,19 @@ export const demoBackend: Backend = {
   async orgOwners(accountId) {
     await sleep(300);
     const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
-    if (account.provider !== 'github') fail('unsupportedProvider', account.provider);
     if (!account.hasToken) fail('missingToken', account.label);
-    return demoOrgOwners(account.username);
+    if (account.provider === 'github') return demoOrgOwners(account.username);
+    if (account.provider === 'gitlab' || account.provider === 'azure')
+      return demoGroupOwners(account.provider);
+    return fail('unsupportedProvider', account.provider);
   },
   async orgRepos(accountId, owner) {
     // 13 pages de 100 dépôts : un peu plus long qu'une requête.
     await sleep(700 + Math.floor(runtimeRng() * 500));
     const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
+    const host = demoOrgHost(account);
     return (
-      demoOrgRepos(owner) ?? {
+      demoOrgRepos(owner, host?.viewer) ?? {
         owner,
         viewer: account.username,
         repos: [],
@@ -3702,9 +3757,42 @@ export const demoBackend: Backend = {
       }
     );
   },
-  async orgPullRequests(_accountId, owner, repos) {
+  async orgPullRequests(accountId, owner, repos) {
     await sleep(400 + Math.min(1200, repos.length * 15));
-    return demoOrgPullRequests(owner, repos);
+    const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
+    return demoOrgPullRequests(owner, repos, demoOrgHost(account));
+  },
+  async entraStart(organization) {
+    await sleep(500);
+    if (!organization.trim()) fail('azureOrganizationRequired');
+    const flowId = `flow-${hexId(runtimeRng, 8)}`;
+    demoEntraFlows.set(flowId, 'pending');
+    return {
+      flowId,
+      userCode: 'GTS4K7QXM',
+      verificationUri: 'https://microsoft.com/devicelogin',
+      expiresIn: 900,
+    };
+  },
+  async entraWait(flowId, organization) {
+    // Démo : la saisie du code dans le navigateur prend quelques secondes.
+    for (let i = 0; i < 16; i++) {
+      await sleep(250);
+      if (!demoEntraFlows.has(flowId)) fail('signInExpired', 'Microsoft');
+    }
+    demoEntraFlows.set(flowId, 'done');
+    return {
+      ok: true,
+      username: `s.fournier@${organization.trim() || 'contoso'}.example`,
+      name: 'Sylvain Fournier',
+      avatarUrl: null,
+      email: `s.fournier@${organization.trim() || 'contoso'}.example`,
+      error: null,
+      missingScopes: [],
+    };
+  },
+  async entraCancel(flowId) {
+    demoEntraFlows.delete(flowId);
   },
   async pullRequests(path, accountId, filter = 'open') {
     await sleep(300 + Math.floor(runtimeRng() * 400));

@@ -29,7 +29,7 @@ import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
 import { Empty, Spinner } from '../ui';
-import { OrgPrRow } from './OrgPullRequests';
+import { OrgPrRow } from './OrgPrRow';
 
 /** Clé d'un dépôt chez son hébergeur (`propriétaire/dépôt`, `projet/dépôt` pour Azure). */
 const hostedKey = (h: HostedRepo) =>

@@ -90,6 +90,17 @@ export const errors: Messages['errors'] = {
   azureOrganizationRequired: 'Enter the Azure DevOps organization.',
   azureOrganizationNotFound:
     'The Azure DevOps organization “{subject}” does not exist: check its name (the one in the dev.azure.com/… address).',
+  authModeUnsupported:
+    'This sign-in mode is not possible here: Microsoft Entra ID for dev.azure.com, Windows account for an Azure DevOps Server.',
+  windowsAuthUnsupported:
+    'The integrated Windows account is only available on Windows: use a personal access token (PAT) on this system.',
+  windowsAuthRejected:
+    '{subject} rejects your Windows account: check your rights on the server, or use a personal access token (PAT).',
+  insecureUrl: 'Unencrypted address refused ({subject}): the server must be reached over HTTPS.',
+  signInExpired:
+    'Microsoft sign-in expired for “{subject}”: sign the account in again (Accounts › Sign in with Microsoft).',
+  signInDenied: 'Microsoft sign-in denied (by you or by the tenant administrator).',
+  signInFailed: 'Microsoft sign-in failed.',
   tokenRejected: 'Token rejected by {subject}: it is invalid or expired.',
   forbidden: 'Access denied by {subject}: the token lacks permissions.',
   providerNotFound: 'Not found on {subject}: check the host, organization or token permissions.',

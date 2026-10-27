@@ -91,6 +91,18 @@ export const errors: Messages['errors'] = {
   azureOrganizationRequired: 'Unesite Azure DevOps organizaciju.',
   azureOrganizationNotFound:
     'Azure DevOps organizacija „{subject}” ne postoji: proverite njeno ime (ono iz adrese dev.azure.com/…).',
+  authModeUnsupported:
+    'Ovaj način prijave ovde nije moguć: Microsoft Entra ID za dev.azure.com, Windows nalog za Azure DevOps Server.',
+  windowsAuthUnsupported:
+    'Integrisani Windows nalog je dostupan samo na Windowsu: na ovom sistemu koristite lični token (PAT).',
+  windowsAuthRejected:
+    '{subject} odbija vaš Windows nalog: proverite prava na serveru ili koristite lični token (PAT).',
+  insecureUrl:
+    'Nešifrovana adresa je odbijena ({subject}): serveru se mora pristupiti preko HTTPS-a.',
+  signInExpired:
+    'Microsoft prijava je istekla za „{subject}”: ponovo prijavite nalog (Nalozi › Prijava preko Microsofta).',
+  signInDenied: 'Microsoft prijava je odbijena (od vas ili od administratora tenanta).',
+  signInFailed: 'Microsoft prijava nije uspela.',
   tokenRejected: '{subject} je odbio token: neispravan je ili je istekao.',
   forbidden: '{subject} je odbio pristup: token nema dovoljno dozvola.',
   providerNotFound: 'Nije pronađeno na {subject}: proverite host, organizaciju ili dozvole tokena.',

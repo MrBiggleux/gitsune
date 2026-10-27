@@ -4244,3 +4244,42 @@
   margin: -2px 0 6px;
   font-size: 12px;
 }
+
+/* Connexion Microsoft (Azure DevOps) : code à saisir, état de la connexion. */
+.entra-code {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev-2);
+}
+.entra-code .entra-code-value {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  font-family: var(--font-code);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--text);
+  user-select: all;
+}
+.entra-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.entra-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+.entra-state.ok {
+  color: var(--ok);
+}

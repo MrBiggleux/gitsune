@@ -743,6 +743,8 @@ mod tests {
             username: "moi".into(),
             email: Some("moi@exemple.org".into()),
             organization: None,
+            auth: Default::default(),
+            tenant: None,
             repo_filter: None,
             ssh_key_path: None,
             avatar_url: None,

@@ -319,6 +319,7 @@ export const accountInput = (a: Account): AccountInput => ({
   username: a.username,
   email: a.email,
   organization: a.organization,
+  auth: a.auth ?? 'token',
   repoFilter: a.repoFilter ?? null,
   sshKeyPath: a.sshKeyPath,
 });

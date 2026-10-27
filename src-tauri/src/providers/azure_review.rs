@@ -9,9 +9,9 @@ use gitsune_core::types::HostedRepo;
 use gitsune_core::{bail, err, Error};
 use serde_json::{json, Value};
 
-use super::azure::{base, encode, get, parse_pull_request, API};
+use super::azure::{encode, execute, get, hosted_base, parse_pull_request, API};
 use super::review::*;
-use super::{check_status, net_error, parse_time, text, ReviewState};
+use super::{check_status, parse_time, text, ReviewState};
 use crate::accounts::Account;
 
 fn repo_api(hosted: &HostedRepo) -> String {
@@ -21,7 +21,7 @@ fn repo_api(hosted: &HostedRepo) -> String {
         .unwrap_or_else(|| hosted.name.clone());
     format!(
         "{}/{}/_apis/git/repositories/{}",
-        base(&hosted.owner),
+        hosted_base(hosted),
         encode(&project),
         encode(&hosted.name)
     )
@@ -39,14 +39,7 @@ async fn send(
     token: &str,
     body: &Value,
 ) -> Result<Value, Error> {
-    let response = client
-        .request(method, url)
-        .basic_auth("", Some(token))
-        .header("Accept", "application/json")
-        .json(body)
-        .send()
-        .await
-        .map_err(net_error)?;
+    let response = execute(client, client.request(method, url).json(body), token).await?;
     if response.status().as_u16() == 203 {
         bail!(TokenRejected, "dev.azure.com");
     }
@@ -196,7 +189,7 @@ pub async fn pr_detail(
     let pr_url = format!("{}?{API}", pr_api(hosted, id));
     let threads_url = format!("{}/threads?{API}", pr_api(hosted, id));
     let iterations_url = format!("{}/iterations?{API}", pr_api(hosted, id));
-    let viewer_url = format!("{}/_apis/connectionData", base(&hosted.owner));
+    let viewer_url = format!("{}/_apis/connectionData", hosted_base(hosted));
     let (pr, threads, iterations, viewer) = futures::join!(
         get(client, &pr_url, token),
         get(client, &threads_url, token),
@@ -327,7 +320,7 @@ pub async fn submit_review(
     };
     let viewer = get(
         client,
-        &format!("{}/_apis/connectionData", base(&hosted.owner)),
+        &format!("{}/_apis/connectionData", hosted_base(hosted)),
         token,
     )
     .await?;

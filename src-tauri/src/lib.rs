@@ -9,6 +9,7 @@ mod claude_cli;
 mod commands;
 mod copilot;
 mod credentials;
+mod entra;
 mod global_hooks;
 mod links;
 mod providers;
@@ -17,6 +18,7 @@ mod secrets;
 mod ssh_keys;
 mod terminal;
 mod watch;
+mod winauth;
 
 use std::sync::Arc;
 
@@ -299,6 +301,9 @@ pub fn run() {
             commands::check_account_input,
             commands::remote_repos,
             commands::pull_requests,
+            commands::entra_start,
+            commands::entra_wait,
+            commands::entra_cancel,
             commands::org_owners,
             commands::org_repos,
             commands::org_pull_requests,
