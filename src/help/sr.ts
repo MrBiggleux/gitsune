@@ -201,6 +201,31 @@ export const sr: HelpContent = {
         },
       ],
     },
+    history: {
+      title: 'Blame i istorija',
+      summary: 'Ko je napisao svaku liniju, commit-ovi fajla i verzije jedne linije.',
+      keywords:
+        'blame anotacija autor linija istorija fajl log follow preimenovanje pull request pr poreklo prethodna verzija',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Iz **desnog klika** na fajl (tekuće izmene ili detalj commit-a), ili dugmadi u zaglavlju njegovog diff-a: **Blame** i **Istorija fajla**.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Blame**: za svaki blok linija autor, commit i datum; obojena traka je jača što je izmena novija. Linije koje još nisu commit-ovane su označene. Klik otvara karticu commit-a: poruka, autor, **pull request porekla** (traži se na GitHub-u ili GitLab-u samo za taj commit), „Prikaži u grafu”, „Diff fajla”.',
+            '**Blame pre ovog commit-a**: anotira prethodnu verziju (prateći preimenovanje), da se korak po korak vraća u prošlost.',
+            '**Istorija ove linije** (desni klik na liniju): njene uzastopne verzije, od najnovije do one koja ju je stvorila, i kroz umetanja iznad nje ili preimenovanje fajla.',
+            '**Istorija fajla**: commit-ovi tekuće grane koji ga menjaju, sa diff-om svakog; „Prati preimenovanja” nastavlja pod prethodnim imenom. Lista se učitava stranicu po stranicu pri pomeranju naniže.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Reference `#123` u poruci commit-a su klikabilne: pull request spojen sa „squash” se tu često pominje.',
+        },
+      ],
+    },
     remotes: {
       title: 'Fetch, pull i push',
       summary: 'Preuzimajte i šaljite commitove, podesite strategiju pull-a i automatski fetch.',

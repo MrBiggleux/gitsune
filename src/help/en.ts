@@ -200,6 +200,31 @@ export const en: HelpContent = {
         },
       ],
     },
+    history: {
+      title: 'Blame and history',
+      summary: 'Who wrote each line, the commits of a file and the versions of a line.',
+      keywords:
+        'blame annotate annotation author line history file log follow rename pull request pr origin previous version',
+      blocks: [
+        {
+          type: 'p',
+          text: 'From the **right-click** menu of a file (current changes or commit detail), or the buttons in its diff header: **Blame** and **File history**.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Blame**: for each block of lines, the author, the commit and its date; the colored bar is stronger for recent changes. Lines not committed yet are marked. A click opens the commit card: message, author, **originating pull request** (looked up on GitHub or GitLab for that commit only), “Show in graph”, “File diff”.',
+            '**Blame before this commit**: annotates the previous version (renames followed), to go back in time step by step.',
+            '**History of this line** (right-click a line): its successive versions, from the most recent one to the one that created it, even across insertions above it or a file rename.',
+            '**File history**: the commits of the current branch that change it, with the diff of each; “Follow renames” continues under the previous name. The list loads page by page as you scroll down.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'The `#123` references of a commit message are clickable: a pull request merged with “squash” is often mentioned there.',
+        },
+      ],
+    },
     remotes: {
       title: 'Fetch, pull and push',
       summary: 'Get and send commits, set the pull strategy and automatic fetch.',

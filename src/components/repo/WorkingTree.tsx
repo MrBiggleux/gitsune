@@ -11,6 +11,7 @@ import {
   Swords,
   Undo2,
 } from 'lucide-react';
+import { historyMenuItems } from './historyMenu';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
@@ -188,6 +189,8 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
         onClick: () => git.discard(path, [file.path]),
       },
       '-',
+      ...(file.directory ? [] : historyMenuItems(path, file.path, null, file.status === 'deleted')),
+      !file.directory && '-',
       file.status !== 'deleted' &&
         ignoreMenuEntry(path, file.directory ? { dir: file.path, files: [file] } : { file }),
       file.status !== 'deleted' && '-',

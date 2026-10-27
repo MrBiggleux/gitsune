@@ -190,6 +190,67 @@ export interface DiffLine {
   text: string;
 }
 
+/** Suite de lignes venues du même commit (blame). */
+export interface BlameHunk {
+  /** `null` : lignes pas encore commitées (copie de travail). */
+  commit: string | null;
+  /** Première ligne (à partir de 1) dans la version affichée. */
+  start: number;
+  lines: number;
+  /** Chemin et première ligne dans ce commit (renommé depuis, peut-être). */
+  origPath: string;
+  origStart: number;
+}
+
+export interface FileBlame {
+  path: string;
+  /** Version annotée : un commit, ou `null` pour la copie de travail. */
+  rev: string | null;
+  lines: string[];
+  hunks: BlameHunk[];
+  /** Commits cités par les blocs, une fois chacun. */
+  commits: CommitSummary[];
+  binary: boolean;
+  tooLarge: boolean;
+}
+
+/** Commit qui modifie un fichier (historique du fichier). */
+export interface FileCommit {
+  commit: CommitSummary;
+  /** Chemin du fichier dans ce commit. */
+  path: string;
+  /** Chemin avant ce commit quand il le renomme. */
+  oldPath: string | null;
+  status: ChangeStatus;
+}
+
+export interface FileHistoryPage {
+  entries: FileCommit[];
+  /** Où reprendre (rang dans l'historique) ; `null` : tout a été parcouru. */
+  next: number | null;
+  /** Chemin à suivre pour la page suivante (renommage rencontré). */
+  nextPath: string;
+}
+
+/** Version d'une ligne : le commit qui l'a écrite ainsi, et son texte à ce moment. */
+export interface LineChange {
+  commit: CommitSummary;
+  /** Chemin du fichier et numéro de la ligne (à partir de 1) dans ce commit. */
+  path: string;
+  line: number;
+  text: string;
+  /** La ligne apparaît dans ce commit. */
+  created: boolean;
+}
+
+/** Pull request d'où vient un commit. */
+export interface CommitPullRequest {
+  number: number;
+  title: string;
+  url: string;
+  state: 'open' | 'merged' | 'closed';
+}
+
 /** Ligne d'un diff affiché : rang du bloc, puis rang de la ligne dans ce bloc. */
 export interface LineRef {
   hunk: number;

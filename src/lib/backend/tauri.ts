@@ -157,6 +157,12 @@ export const tauriBackend: Backend = {
     call<void>('stage_lines')({ path, file, staged, lines, options }),
   discardLines: (path, file, lines, options = DEFAULT_DIFF_OPTIONS) =>
     call<void>('discard_lines')({ path, file, lines, options }),
+  blame: (path, file, rev) => call<never>('blame')({ path, file, rev }),
+  fileHistory: (path, file, from, limit, follow) =>
+    call<never>('file_history')({ path, file, from, limit, follow }),
+  lineHistory: (path, file, line, rev) => call<never>('line_history')({ path, file, line, rev }),
+  commitPullRequest: (path, sha, accountId) =>
+    call<never>('commit_pull_request')({ path, sha, accountId }),
   commit: (path, message, amend, noVerify) =>
     call<string>('commit')({ path, message, amend, noVerify: noVerify ?? false }),
   hooksInfo: (path) => call<never>('hooks_info')({ path }),

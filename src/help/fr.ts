@@ -200,6 +200,31 @@ export const fr: HelpContent = {
         },
       ],
     },
+    history: {
+      title: 'Blame et historique',
+      summary: 'Qui a écrit chaque ligne, les commits d’un fichier et les versions d’une ligne.',
+      keywords:
+        'blame annoter annotation auteur ligne historique fichier log follow renommage pull request pr origine version précédente',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Depuis le **clic droit** sur un fichier (modifications en cours ou détail d’un commit), ou les boutons de l’en-tête de son diff : **Blame** et **Historique du fichier**.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Blame** : pour chaque bloc de lignes, l’auteur, le commit et sa date ; la barre colorée est d’autant plus franche que la modification est récente. Les lignes pas encore commitées sont signalées. Un clic ouvre la fiche du commit : message, auteur, **pull request d’origine** (cherchée chez GitHub ou GitLab pour ce seul commit), « Voir dans le graphe », « Diff du fichier ».',
+            '**Blame avant ce commit** : annote la version d’avant (renommage suivi), pour remonter le temps pas à pas.',
+            '**Historique de cette ligne** (clic droit sur une ligne) : ses versions successives, de la plus récente à celle qui l’a créée, même à travers des insertions plus haut ou un renommage du fichier.',
+            '**Historique du fichier** : les commits de la branche courante qui le modifient, avec le diff de chacun ; « Suivre les renommages » continue sous l’ancien nom. La liste se charge par pages en descendant.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Les références `#123` d’un message de commit sont cliquables : une PR fusionnée en « squash » y est souvent citée.',
+        },
+      ],
+    },
     remotes: {
       title: 'Fetch, pull et push',
       summary:

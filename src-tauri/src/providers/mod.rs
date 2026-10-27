@@ -267,6 +267,78 @@ pub async fn pull_requests(
         .collect())
 }
 
+/// Pull request d'où vient un commit (blame, historique d'un fichier).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitPullRequest {
+    pub number: u64,
+    pub title: String,
+    pub url: String,
+    /// `open`, `merged` ou `closed`.
+    pub state: String,
+}
+
+/// Pull request qui a apporté `sha`, chez GitHub ou GitLab (une requête, pour le seul commit
+/// consulté). `None` : aucune, ou hébergeur sans cette recherche.
+pub async fn commit_pull_request(
+    client: &reqwest::Client,
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    sha: &str,
+) -> Result<Option<CommitPullRequest>, Error> {
+    match hosted.provider {
+        ProviderKind::Github => {
+            let url = format!(
+                "{}/repos/{}/{}/commits/{sha}/pulls",
+                github::api(account),
+                hosted.owner,
+                hosted.name
+            );
+            let list = github::get(client, &url, token).await?;
+            let items = list.as_array().cloned().unwrap_or_default();
+            // Celle qui a été fusionnée d'abord, sinon la première.
+            let pick = items
+                .iter()
+                .find(|p| !p["merged_at"].is_null())
+                .or(items.first());
+            Ok(pick.map(|p| CommitPullRequest {
+                number: p["number"].as_u64().unwrap_or_default(),
+                title: p["title"].as_str().unwrap_or_default().to_string(),
+                url: p["html_url"].as_str().unwrap_or_default().to_string(),
+                state: if !p["merged_at"].is_null() {
+                    "merged".into()
+                } else {
+                    p["state"].as_str().unwrap_or("open").to_string()
+                },
+            }))
+        }
+        ProviderKind::Gitlab => {
+            let url = format!(
+                "{}/projects/{}/repository/commits/{sha}/merge_requests",
+                gitlab::api(account),
+                gitlab::encode_project(&format!("{}/{}", hosted.owner, hosted.name))
+            );
+            let list = gitlab::get(client, &url, token).await?;
+            let items = list.as_array().cloned().unwrap_or_default();
+            let pick = items
+                .iter()
+                .find(|p| p["state"] == "merged")
+                .or(items.first());
+            Ok(pick.map(|p| CommitPullRequest {
+                number: p["iid"].as_u64().unwrap_or_default(),
+                title: p["title"].as_str().unwrap_or_default().to_string(),
+                url: p["web_url"].as_str().unwrap_or_default().to_string(),
+                state: match p["state"].as_str().unwrap_or("opened") {
+                    "opened" => "open".into(),
+                    other => other.to_string(),
+                },
+            }))
+        }
+        _ => Ok(None),
+    }
+}
+
 /// Avatar demandé : l'adresse d'un auteur et un de ses commits (GitHub retrouve le compte
 /// lié à l'adresse à partir du commit).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

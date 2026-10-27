@@ -155,6 +155,16 @@
   inaccessibles, clone partiel), parcours complet. L'ordre est aussi écrit dans
   `.git/gitsune/history-order` (écriture atomique, erreurs ignorées) : la première ouverture
   après un redémarrage n'a pas à tout trier.
+- **Parcours récents bornés** (`history::recent_commits`) : un revwalk trié de libgit2 lit
+  toute la plage avant de rendre le premier commit ; activité de l'accueil, sessions
+  d'agents, sujets récents (IA) et serveur MCP passent par un tas trié par date qui s'arrête
+  à la limite ou à la date voulue.
+- **Blame et historique** (`blame.rs`) : le blame est calculé à la demande, dans une vue
+  chargée à la demande, jamais au-delà de 4 Mo ou 100 000 lignes. L'historique d'un fichier
+  parcourt l'ordre en cache de `history.rs` par pages (au plus 20 000 commits examinés par
+  appel, arbres lus une fois) ; l'historique d'une ligne enchaîne des blames limités à cette
+  ligne et le diff d'un seul fichier par étape (30 au plus). La PR d'origine d'un commit est
+  cherchée chez l'hébergeur pour le seul commit consulté, et gardée en mémoire.
 - **Statut** (`diff.rs`) : les lignes +/- de chaque fichier sont gardées par versions comparées
   (blobs côté index ; blob de l'index, taille et date côté copie de travail) ; un fichier
   modifié il y a moins de 2 s est toujours recompté. Au-delà de 20 000 fichiers suivis, l'état

@@ -50,7 +50,11 @@ import type {
   CommitDetail,
   CommitPage,
   ConflictFile,
+  CommitPullRequest,
   DiffOptions,
+  FileBlame,
+  FileHistoryPage,
+  LineChange,
   LineRef,
   DiffTarget,
   FetchOptions,
@@ -208,6 +212,27 @@ export interface Backend {
   ): Promise<void>;
   /** Abandonne seulement des lignes choisies des modifications non indexées. */
   discardLines(path: string, file: string, lines: LineRef[], options?: DiffOptions): Promise<void>;
+  /** Blame d'un fichier : copie de travail (`rev` nul) ou version d'un commit. */
+  blame(path: string, file: string, rev: string | null): Promise<FileBlame>;
+  /**
+   * Commits de la branche courante qui modifient `file`, à partir du rang `from` ;
+   * `follow` suit les renommages (la page suivante porte sur `nextPath`).
+   */
+  fileHistory(
+    path: string,
+    file: string,
+    from: number,
+    limit: number,
+    follow: boolean,
+  ): Promise<FileHistoryPage>;
+  /** Versions successives d'une ligne (à partir de 1), de la plus récente à sa création. */
+  lineHistory(path: string, file: string, line: number, rev: string | null): Promise<LineChange[]>;
+  /** Pull request d'où vient un commit (GitHub, GitLab), ou `null`. */
+  commitPullRequest(
+    path: string,
+    sha: string,
+    accountId: string | null,
+  ): Promise<CommitPullRequest | null>;
   /** Commit ; les hooks pre-commit, commit-msg et post-commit s'exécutent sauf `noVerify`. */
   commit(path: string, message: string, amend: boolean, noVerify?: boolean): Promise<string>;
   /** Hooks actifs et dossiers de hooks fournis par le dépôt. */

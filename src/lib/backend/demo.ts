@@ -27,7 +27,9 @@ import type {
   FlowConfig,
   FlowKind,
   Identity,
+  BlameHunk,
   DiffOptions,
+  FileCommit,
   Hunk,
   LineRef,
   Issue,
@@ -1782,6 +1784,137 @@ export const demoBackend: Backend = {
     });
     prune(repo);
     changed(repo);
+  },
+  async blame(path, file, rev) {
+    await sleep(120 + Math.floor(runtimeRng() * 200));
+    const repo = repoAt(path);
+    const tip = rev ? resolveRef(repo, rev).id : headCommit(repo);
+    // Contenu reconstitué : les blocs de chaque commit du fichier, du plus ancien au plus
+    // récent, appliqués à leur place (puis ceux de la copie de travail, sans commit).
+    const lines: { text: string; commit: string | null }[] = [];
+    const apply = (hunks: Hunk[], commit: string | null) => {
+      let shift = 0;
+      for (const hunk of hunks) {
+        let at = Math.min(Math.max(0, hunk.newStart - 1 + shift), lines.length);
+        for (const line of hunk.lines) {
+          if (line.kind === 'del') {
+            if (at < lines.length) lines.splice(at, 1);
+            shift--;
+          } else if (line.kind === 'add') {
+            lines.splice(at++, 0, { text: line.text, commit });
+            shift++;
+          } else if (line.kind === 'context') at = Math.min(at + 1, lines.length);
+        }
+      }
+    };
+    const history = tip
+      ? [...ancestors(repo, [tip])]
+          .map((id) => repo.commits.get(id)!)
+          .filter((c) => !c.stash && c.files.some((f) => f.path === file && !f.binary))
+          .sort((a, b) => a.seq - b.seq)
+      : [];
+    for (const c of history) {
+      const f = c.files.find((x) => x.path === file)!;
+      if (f.status === 'deleted') lines.length = 0;
+      else
+        apply(c.hunks?.[file] ?? makeHunks(c.id, file, f.status, f.additions, f.deletions), c.id);
+    }
+    const work = rev ? undefined : repo.work.find((w) => w.path === file);
+    if (work?.binary)
+      return { path: file, rev, lines: [], hunks: [], commits: [], binary: true, tooLarge: false };
+    if (work)
+      apply(
+        work.hunks.map((h) => h.hunk),
+        null,
+      );
+    if (!history.length && !work) fail('pathNotFound', file);
+    const hunks: BlameHunk[] = [];
+    lines.forEach((line, i) => {
+      const last = hunks[hunks.length - 1];
+      if (last && last.commit === line.commit) last.lines++;
+      else
+        hunks.push({
+          commit: line.commit,
+          start: i + 1,
+          lines: 1,
+          origPath: file,
+          origStart: i + 1,
+        });
+    });
+    const ids = new Set(hunks.map((h) => h.commit).filter((c) => c !== null));
+    return copy({
+      path: file,
+      rev: rev ? tip : null,
+      lines: lines.map((l) => l.text),
+      hunks,
+      commits: [...ids].map((id) => summaryOf(repo.commits.get(id)!)),
+      binary: false,
+      tooLarge: false,
+    });
+  },
+  async fileHistory(path, file, from, limit, follow) {
+    await read();
+    const repo = repoAt(path);
+    const head = headCommit(repo);
+    const ordered = head
+      ? [...ancestors(repo, [head])]
+          .map((id) => repo.commits.get(id)!)
+          .filter((c) => !c.stash)
+          .sort((a, b) => b.seq - a.seq)
+      : [];
+    const entries: FileCommit[] = [];
+    let current = file;
+    let next: number | null = null;
+    for (let rank = from; rank < ordered.length; rank++) {
+      if (entries.length >= limit) {
+        next = rank;
+        break;
+      }
+      const c = ordered[rank];
+      const f = c.files.find((x) => x.path === current);
+      if (!f) continue;
+      entries.push({ commit: summaryOf(c), path: current, oldPath: f.oldPath, status: f.status });
+      if (follow && f.status === 'renamed' && f.oldPath) current = f.oldPath;
+    }
+    return copy({ entries, next, nextPath: current });
+  },
+  async lineHistory(path, file, line, rev) {
+    // Démo : la ligne d'après le blame, puis les commits plus anciens du fichier, l'un
+    // après l'autre, chacun avec une version un peu différente du texte.
+    const blamed = await demoBackend.blame(path, file, rev);
+    const text = blamed.lines[line - 1] ?? '';
+    const hunk = blamed.hunks.find((h) => line >= h.start && line < h.start + h.lines);
+    if (!hunk?.commit) return [];
+    const history = await demoBackend.fileHistory(path, file, 0, 200, true);
+    const at = history.entries.findIndex((e) => e.commit.id === hunk.commit);
+    const chain = history.entries.slice(Math.max(0, at), Math.max(0, at) + 4);
+    return copy(
+      chain.map((e, i) => ({
+        commit: e.commit,
+        path: e.path,
+        line: Math.max(1, line - i),
+        text:
+          i === 0 ? text : text.replace(/\d+/, (n) => String(Math.max(0, Number(n) - i))) || text,
+        created: i === chain.length - 1,
+      })),
+    );
+  },
+  async commitPullRequest(path, sha) {
+    await sleep(250);
+    const repo = repoAt(path);
+    const c = repo.commits.get(resolveRef(repo, sha).id);
+    const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
+    const hosted = remote ? parseHosted(remote.url) : null;
+    if (!c || !hosted || !['github', 'gitlab'].includes(hosted.provider)) return null;
+    // Démo : un commit sur deux vient d'une PR fusionnée (numéro tiré de son identifiant).
+    const seed = hashString(c.id);
+    if (seed % 2) return null;
+    const number = 20 + (seed % 40);
+    const url =
+      hosted.provider === 'gitlab'
+        ? `${hosted.webUrl}/-/merge_requests/${number}`
+        : `${hosted.webUrl}/pull/${number}`;
+    return { number, title: c.summary, url, state: 'merged' };
   },
   async discardHunk(path, file, hunk, options = DEFAULT_DIFF_OPTIONS) {
     await write();

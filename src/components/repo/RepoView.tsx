@@ -35,6 +35,8 @@ import { RepairBanner } from './RepairBanner';
 // Vues lourdes ou rares : chargées à la demande.
 import {
   AgentsView,
+  BlameView,
+  FileHistoryView,
   ConflictView,
   IssuesView,
   PrReview,
@@ -276,6 +278,16 @@ export function RepoView({ path }: { path: string }) {
       <RepoStatsView path={path} />
     ) : view.kind === 'agents' ? (
       <AgentsView path={path} />
+    ) : view.kind === 'blame' ? (
+      <BlameView
+        key={`${view.file}@${view.rev ?? ''}`}
+        path={path}
+        file={view.file}
+        rev={view.rev}
+        line={view.line}
+      />
+    ) : view.kind === 'history' ? (
+      <FileHistoryView key={view.file} path={path} file={view.file} />
     ) : null;
   const center = lazyView ? (
     <Suspense fallback={null}>{lazyView}</Suspense>

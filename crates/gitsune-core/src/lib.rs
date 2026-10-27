@@ -10,6 +10,7 @@ pub mod agent_sessions;
 pub mod ai;
 pub mod assist;
 pub mod attributes;
+pub mod blame;
 mod config_text;
 pub mod conflicts;
 pub mod diff;

@@ -3,10 +3,12 @@ import {
   ArrowLeft,
   Columns2,
   Copy,
+  FileClock,
   FileText,
   FileWarning,
   FoldVertical,
   Highlighter,
+  History,
   Minus,
   Pilcrow,
   Plus,
@@ -46,6 +48,7 @@ import { formatShortcut, shortcutText } from '../../lib/shortcuts';
 import { FileIcon, StatusLetter } from './FileList';
 import { isMedia, MediaDiff } from './MediaDiff';
 import { DiffSearchBar } from './DiffSearch';
+import { openBlame, openFileHistory } from './historyMenu';
 import { useDiffSearch } from '../../hooks/useDiffSearch';
 import { lineText, type Mark, type Match } from '../../lib/diffSearch';
 
@@ -107,7 +110,16 @@ const copy = (text: string, done: string) => {
  * invisibles, lignes de contexte réglables ou fichier entier, espaces ignorés, et
  * indexation bloc par bloc (avec les mêmes options, pour que le bloc corresponde).
  */
-export function DiffView({ path, target }: { path: string; target: DiffTarget }) {
+export function DiffView({
+  path,
+  target,
+  embedded = false,
+}: {
+  path: string;
+  target: DiffTarget;
+  /** Dans une autre vue (historique d'un fichier) : ni retour, ni autres fichiers. */
+  embedded?: boolean;
+}) {
   const t = useT();
   const settings = useSettings();
   const { diffMode: mode, diffContext, diffWholeFile, ignoreWhitespace } = settings;
@@ -372,7 +384,13 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
     const onKey = (e: KeyboardEvent) => {
       // Échap : vide d'abord le choix de lignes, puis ferme la recherche, puis le diff.
       if (e.key === 'Escape')
-        return selected.size ? clearSelection() : search.open ? search.close() : close();
+        return selected.size
+          ? clearSelection()
+          : search.open
+            ? search.close()
+            : embedded
+              ? undefined
+              : close();
       const typing = (e.target as Element | null)?.closest?.('input, textarea, select');
       if (!e.altKey || typing) return;
       const moves: Record<string, () => void> = {
@@ -497,9 +515,11 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
   return (
     <div className="diff" ref={viewRef}>
       <div className="diff-header">
-        <button type="button" className="icon-btn" title={t('repo.diff.back')} onClick={close}>
-          <ArrowLeft size={17} />
-        </button>
+        {!embedded && (
+          <button type="button" className="icon-btn" title={t('repo.diff.back')} onClick={close}>
+            <ArrowLeft size={17} />
+          </button>
+        )}
         {diff && <StatusLetter status={diff.status} />}
         {fileIcons && <FileIcon path={target.path} size={15} />}
         <div className="diff-title">
@@ -545,7 +565,7 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
               </button>
             </>
           )}
-          {siblings.length > 1 && (
+          {!embedded && siblings.length > 1 && (
             <>
               {changes.length > 0 && <span className="diff-nav-sep" />}
               <button
@@ -572,6 +592,28 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
             </>
           )}
         </div>
+        {diff?.status !== 'deleted' && (
+          <button
+            type="button"
+            className="icon-btn"
+            title={t('repo.history.blame')}
+            onClick={() =>
+              openBlame(path, target.path, target.kind === 'commit' ? target.id : null)
+            }
+          >
+            <FileClock size={16} />
+          </button>
+        )}
+        {!embedded && (
+          <button
+            type="button"
+            className="icon-btn"
+            title={t('repo.history.fileHistory')}
+            onClick={() => openFileHistory(path, target.path)}
+          >
+            <History size={16} />
+          </button>
+        )}
         {workdir &&
           (workdir.staged ? (
             <button

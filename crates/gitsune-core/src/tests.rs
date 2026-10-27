@@ -3863,3 +3863,123 @@ fn indexation_ligne_par_ligne_fichier_nouveau_et_chemin_avec_espaces() {
     assert_eq!(index_text(&r, "dossier é/mon fichier.txt"), "un\ntrois");
     assert_eq!(r.read("dossier é/mon fichier.txt"), "un\ndeux\ntrois");
 }
+
+#[test]
+fn blame_copie_de_travail_et_commit() {
+    let r = Repo::new();
+    let c1 = r.commit("f.txt", "a\nb\nc\n", "premier");
+    let c2 = r.commit("f.txt", "a\nB\nc\n", "second (#12)");
+    r.write("f.txt", "a\nB\nc\nd\n");
+
+    let b = blame::blame(r.p(), "f.txt", None).unwrap();
+    assert_eq!(b.lines, ["a", "B", "c", "d"]);
+    // Ligne par ligne : commit du bloc qui la couvre.
+    let at = |b: &blame::FileBlame, line: usize| {
+        b.hunks
+            .iter()
+            .find(|h| line >= h.start && line < h.start + h.lines)
+            .and_then(|h| h.commit.clone())
+    };
+    assert_eq!(at(&b, 1).as_deref(), Some(c1.as_str()));
+    assert_eq!(at(&b, 2).as_deref(), Some(c2.as_str()));
+    assert_eq!(at(&b, 4), None, "ligne non commitée");
+    assert!(b
+        .commits
+        .iter()
+        .any(|c| c.id == c2 && c.summary == "second (#12)"));
+
+    // Version d'un commit : celle d'avant la modification de b.
+    let old = blame::blame(r.p(), "f.txt", Some(&c1)).unwrap();
+    assert_eq!(old.lines, ["a", "b", "c"]);
+    assert!(old
+        .hunks
+        .iter()
+        .all(|h| h.commit.as_deref() == Some(c1.as_str())));
+
+    // Fichier jamais commité : tout est à venir.
+    r.write("neuf.txt", "x\ny\n");
+    let n = blame::blame(r.p(), "neuf.txt", None).unwrap();
+    assert_eq!(n.hunks.len(), 1);
+    assert_eq!((n.hunks[0].commit.clone(), n.hunks[0].lines), (None, 2));
+}
+
+#[test]
+fn historique_d_un_fichier_avec_renommage() {
+    let r = Repo::new();
+    let c1 = r.commit("ancien.txt", "un\ndeux\ntrois\nquatre\ncinq\n", "création");
+    r.commit("autre.txt", "x\n", "sans rapport");
+    let c3 = r.commit(
+        "ancien.txt",
+        "un\ndeux\ntrois\nquatre\ncinq\nsix\n",
+        "ajout",
+    );
+    // Renommage (même contenu) : retiré puis ajouté sous le nouveau nom.
+    std::fs::rename(r.path.join("ancien.txt"), r.path.join("nouveau.txt")).unwrap();
+    index::stage(r.p(), &["ancien.txt".into(), "nouveau.txt".into()]).unwrap();
+    let c4 = index::commit(r.p(), "renommage", false).unwrap();
+    let c5 = r.commit(
+        "nouveau.txt",
+        "un\ndeux\ntrois\nquatre\ncinq\nsix\nsept\n",
+        "suite",
+    );
+
+    let page = blame::file_history(r.p(), "nouveau.txt", 0, 50, true).unwrap();
+    let ids: Vec<&str> = page.entries.iter().map(|e| e.commit.id.as_str()).collect();
+    assert_eq!(ids, [c5.as_str(), c4.as_str(), c3.as_str(), c1.as_str()]);
+    assert_eq!(page.entries[1].status, ChangeStatus::Renamed);
+    assert_eq!(page.entries[1].old_path.as_deref(), Some("ancien.txt"));
+    assert_eq!(page.entries[2].path, "ancien.txt");
+    assert_eq!(page.entries[3].status, ChangeStatus::Added);
+    assert_eq!(page.next, None);
+
+    // Sans suivi : l'historique s'arrête à la création sous le nouveau nom.
+    let plain = blame::file_history(r.p(), "nouveau.txt", 0, 50, false).unwrap();
+    assert_eq!(plain.entries.len(), 2);
+
+    // Pagination : deux par page, la suite reprend avec l'ancien chemin.
+    let first = blame::file_history(r.p(), "nouveau.txt", 0, 2, true).unwrap();
+    assert_eq!(first.entries.len(), 2);
+    assert_eq!(first.next_path, "ancien.txt");
+    let rest = blame::file_history(r.p(), &first.next_path, first.next.unwrap(), 2, true).unwrap();
+    let ids: Vec<&str> = rest.entries.iter().map(|e| e.commit.id.as_str()).collect();
+    assert_eq!(ids, [c3.as_str(), c1.as_str()]);
+}
+
+#[test]
+fn historique_d_une_ligne() {
+    let r = Repo::new();
+    let c1 = r.commit("f.txt", "a\nprix = 1\nc\n", "création");
+    r.commit(
+        "f.txt",
+        "début\na\nprix = 1\nc\n",
+        "ligne ajoutée au-dessus",
+    );
+    let c3 = r.commit("f.txt", "début\na\nprix = 2\nc\n", "prix à 2");
+    // Renommage puis nouvelle modification de la ligne.
+    std::fs::rename(r.path.join("f.txt"), r.path.join("g.txt")).unwrap();
+    index::stage(r.p(), &["f.txt".into(), "g.txt".into()]).unwrap();
+    index::commit(r.p(), "renommage", false).unwrap();
+    let c5 = r.commit("g.txt", "début\na\nprix = 3\nc\n", "prix à 3");
+
+    let steps = blame::line_history(r.p(), "g.txt", 3, None).unwrap();
+    let seen: Vec<(&str, &str, usize, &str)> = steps
+        .iter()
+        .map(|s| {
+            (
+                s.commit.id.as_str(),
+                s.path.as_str(),
+                s.line,
+                s.text.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            (c5.as_str(), "g.txt", 3, "prix = 3"),
+            (c3.as_str(), "f.txt", 3, "prix = 2"),
+            (c1.as_str(), "f.txt", 2, "prix = 1"),
+        ]
+    );
+    assert!(steps[2].created && !steps[0].created);
+}

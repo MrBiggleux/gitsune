@@ -10,6 +10,7 @@ import {
   GitCommitHorizontal,
   Trash2,
 } from 'lucide-react';
+import { historyMenuItems } from './historyMenu';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { emailLink } from '../../lib/emailLink';
@@ -255,6 +256,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
                 icon: <FileDiff size={15} />,
                 onClick: () => showDiff(file),
               },
+              ...historyMenuItems(path, file.path, detail.id, file.status === 'deleted'),
               '-',
               {
                 label: t('repo.menus.copyPath'),

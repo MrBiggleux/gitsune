@@ -39,6 +39,14 @@ export default defineConfig({
               test: /[\\/]src[\\/]lib[\\/](branchPatterns|ruleLevels|repoPattern)\.ts/,
               priority: 3,
             },
+            // Types et constantes du contrat, mentions d'issues : partagés par les moteurs et
+            // par des vues chargées à la demande ; sans morceau à eux, ils peuvent finir dans
+            // le fichier commun (« app ») que le moteur ne doit pas importer.
+            {
+              name: 'contract',
+              test: /[\\/]src[\\/]lib[\\/](types|issueMentions)\.ts/,
+              priority: 3,
+            },
             // Prism et CodeMirror (éditeur des hooks) restent à part : chargés à la demande.
             {
               name: 'vendor',

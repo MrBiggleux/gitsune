@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use gitsune_core::ai;
 use gitsune_core::attributes;
+use gitsune_core::blame::{FileBlame, FileHistoryPage, LineChange};
 use gitsune_core::gitignore;
 use gitsune_core::hooks;
 use gitsune_core::ownership;
@@ -1382,6 +1383,62 @@ pub async fn org_pull_requests(
 ) -> CmdResult<providers::github_org::OrgPullRequests> {
     let (account, token) = github_account(&state, &account_id).await?;
     providers::github_org::pull_requests(&state.http, &account, &token, &owner, &repos).await
+}
+
+/// Blame d'un fichier : copie de travail (`rev` vide) ou version d'un commit.
+#[tauri::command]
+pub async fn blame(path: String, file: String, rev: Option<String>) -> CmdResult<FileBlame> {
+    blocking(move || gitsune_core::blame::blame(&path, &file, rev.as_deref())).await
+}
+
+/// Commits de la branche courante qui modifient un fichier, par pages.
+#[tauri::command]
+pub async fn file_history(
+    path: String,
+    file: String,
+    from: usize,
+    limit: usize,
+    follow: bool,
+) -> CmdResult<FileHistoryPage> {
+    blocking(move || gitsune_core::blame::file_history(&path, &file, from, limit, follow)).await
+}
+
+/// Versions successives d'une ligne, de la plus récente à sa création.
+#[tauri::command]
+pub async fn line_history(
+    path: String,
+    file: String,
+    line: usize,
+    rev: Option<String>,
+) -> CmdResult<Vec<LineChange>> {
+    blocking(move || gitsune_core::blame::line_history(&path, &file, line, rev.as_deref())).await
+}
+
+/// Pull request d'où vient un commit, chez l'hébergeur du remote principal (GitHub,
+/// GitLab). `None` sans hébergeur pris en charge, sans compte ou sans PR.
+#[tauri::command]
+pub async fn commit_pull_request(
+    state: State<'_, AppState>,
+    path: String,
+    sha: String,
+    account_id: Option<String>,
+) -> CmdResult<Option<providers::CommitPullRequest>> {
+    let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
+    let Some(remote) = remotes
+        .iter()
+        .find(|r| r.name == "origin" && r.hosted.is_some())
+        .or_else(|| remotes.iter().find(|r| r.hosted.is_some()))
+    else {
+        return Ok(None);
+    };
+    let Some(hosted) = remote.hosted.clone() else {
+        return Ok(None);
+    };
+    let Some(account) = credentials(&state, account_id).account(&remote.url) else {
+        return Ok(None);
+    };
+    let (account, token) = account_and_token(&state, &account.id).await?;
+    providers::commit_pull_request(&state.http, &account, &token, &hosted, &sha).await
 }
 
 #[tauri::command]

@@ -38,7 +38,11 @@ export type CenterView =
   | { kind: 'issues' }
   | { kind: 'stats' }
   /** Agents cloud : tâches Copilot, sessions Claude Code. */
-  | { kind: 'agents' };
+  | { kind: 'agents' }
+  /** Blame d'un fichier (copie de travail si `rev` est nul), ligne à montrer. */
+  | { kind: 'blame'; file: string; rev: string | null; line?: number }
+  /** Commits qui modifient un fichier. */
+  | { kind: 'history'; file: string };
 
 export interface RepoData {
   path: string;
