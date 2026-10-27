@@ -615,6 +615,16 @@ function GitSettings({ onRules }: { onRules: (root: string) => void }) {
           onChange={(fetchOnSync) => s.set({ fetchOnSync })}
         />
       </Setting>
+      <Setting
+        title={t('dialogs.settings.reviewWatch')}
+        desc={t('dialogs.settings.reviewWatchDesc')}
+      >
+        <Switch
+          label={t('dialogs.settings.reviewWatch')}
+          on={s.reviewWatch}
+          onChange={(reviewWatch) => s.set({ reviewWatch })}
+        />
+      </Setting>
       <Setting title={t('dialogs.settings.autoFetch')} desc={t('dialogs.settings.autoFetchDesc')}>
         <Segmented<string>
           value={String(s.autoFetchMinutes)}

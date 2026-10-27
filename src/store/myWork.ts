@@ -17,6 +17,8 @@ interface MyWorkState {
   error: EngineError | null;
   /** Relit les dépôts (local, rapide) et, si elles ont vieilli ou si `force`, les PR. */
   load: (paths: string[], emails: string[], force?: boolean) => Promise<void>;
+  /** Relit seulement les PR (surveillance des relectures demandées). */
+  refreshPrs: () => Promise<void>;
 }
 
 const asError = (e: unknown): EngineError =>
@@ -47,6 +49,18 @@ export const useMyWork = create<MyWorkState>()((set, get) => ({
         )
       : Promise.resolve();
     await Promise.all([repos, prs]);
+  },
+  async refreshPrs() {
+    if (get().busy.prs) return;
+    set((s) => ({ busy: { ...s.busy, prs: true } }));
+    try {
+      const list = await backend.myPullRequests();
+      set({ prs: list, prsAt: Date.now() });
+    } catch {
+      // Surveillance discrète : une erreur réseau attend la vérification suivante.
+    } finally {
+      set((s) => ({ busy: { ...s.busy, prs: false } }));
+    }
   },
 }));
 

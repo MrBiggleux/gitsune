@@ -12,7 +12,8 @@ import { useLocale, useT, type MessageKey } from '../../i18n';
 import { openRepoFolder } from '../../lib/open';
 import { formatShortcut } from '../../lib/shortcuts';
 import { useAccounts } from '../../store/accounts';
-import { openMyWork } from '../../store/myWork';
+import { pendingReviews } from '../../lib/reviewWatch';
+import { openMyWork, useMyWork } from '../../store/myWork';
 import { openOrgPulls } from '../../store/orgPulls';
 import { useUi } from '../../store/ui';
 import { Avatar, Kbd } from '../ui';
@@ -58,11 +59,20 @@ export function HomeHeader({ identity, compact }: { identity: Identity | null; c
     />
   );
 
+  // Relectures demandées (surveillées toutes les 10 minutes, store/reviewWatch.ts) : badge.
+  const reviews = useMyWork((s) => pendingReviews(s.prs).length);
   const myWorkAction = (
     <QuickAction
       icon={<BriefcaseBusiness size={18} />}
       title={t('home.actions.myWork')}
-      hint={<span className="faint">{t('home.actions.myWorkHint')}</span>}
+      hint={
+        reviews > 0 ? (
+          <span className="quick-hint-alert">{t('home.reviews.pending', { count: reviews })}</span>
+        ) : (
+          <span className="faint">{t('home.actions.myWorkHint')}</span>
+        )
+      }
+      badge={reviews}
       onClick={openMyWork}
     />
   );
@@ -136,11 +146,14 @@ function QuickAction({
   icon,
   title,
   hint,
+  badge = 0,
   onClick,
 }: {
   icon: ReactNode;
   title: string;
   hint: ReactNode;
+  /** Nombre affiché sur l'icône (relectures en attente…), rien à 0. */
+  badge?: number;
   onClick: () => void;
 }) {
   return (
@@ -150,7 +163,20 @@ function QuickAction({
       onClick={onClick}
       title={typeof hint === 'string' ? `${title} — ${hint}` : title}
     >
-      <span className="quick-icon">{icon}</span>
+      <span className="quick-icon">
+        {icon}
+        {badge > 0 && (
+          <motion.span
+            key={badge}
+            className="quick-badge"
+            initial={{ scale: 0.6 }}
+            animate={{ scale: 1 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 18 }}
+          >
+            {badge > 99 ? '99+' : badge}
+          </motion.span>
+        )}
+      </span>
       <span className="quick-text">
         <span className="quick-title">{title}</span>
         <span className="quick-hint">{hint}</span>

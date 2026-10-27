@@ -46,6 +46,14 @@ export const home = {
     push: 'Push',
     openRepo: 'Ouvrir le dépôt',
   },
+  reviews: {
+    newOne: 'Nouvelle relecture demandée',
+    newMany: {
+      one: '{count} nouvelle relecture demandée',
+      other: '{count} nouvelles relectures demandées',
+    },
+    pending: { one: '{count} relecture en attente', other: '{count} relectures en attente' },
+  },
   review: {
     reviewHint: 'Relire dans Gitsune',
     inGitsune: 'Relire dans Gitsune',

@@ -24,6 +24,7 @@ import { useSourcesSchedule } from './store/sources';
 import { useTabs } from './store/tabs';
 import { initMcpSync } from './store/mcp';
 import { initRegistry } from './store/registry';
+import { startReviewWatch } from './store/reviewWatch';
 import { startUpdateChecks } from './store/updates';
 import { useWorkspaces } from './store/workspaces';
 
@@ -69,6 +70,8 @@ export function App() {
   useEffect(() => {
     greetAfterUpdate();
     startUpdateChecks();
+    // Relectures demandées : badge de « Mon travail » et notification (store/reviewWatch.ts).
+    startReviewWatch();
   }, []);
 
   return (

@@ -57,6 +57,19 @@ export const home: Messages['home'] = {
     push: 'Push',
     openRepo: 'Otvori repozitorijum',
   },
+  reviews: {
+    newOne: 'Zatražen je novi pregled',
+    newMany: {
+      one: 'Zatražen je {count} novi pregled',
+      few: 'Zatražena su {count} nova pregleda',
+      other: 'Zatraženo je {count} novih pregleda',
+    },
+    pending: {
+      one: '{count} pregled čeka',
+      few: '{count} pregleda čekaju',
+      other: '{count} pregleda čeka',
+    },
+  },
   review: {
     reviewHint: 'Pregledaj u Gitsune-u',
     inGitsune: 'Pregledaj u Gitsune-u',

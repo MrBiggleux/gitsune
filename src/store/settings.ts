@@ -47,6 +47,8 @@ export interface SettingsState {
   pullRebase: boolean;
   /** Pull et push récupèrent aussi tous les remotes : branches et badges toujours à jour. */
   fetchOnSync: boolean;
+  /** Vérifier toutes les 10 minutes les relectures demandées (badge et notification). */
+  reviewWatch: boolean;
   /** Récupérer les remotes à l'ouverture d'un dépôt et toutes les N minutes (0 : jamais). */
   autoFetchMinutes: number;
   /** Fetch automatique aussi pour les onglets en arrière-plan (badges « à tirer »). */
@@ -143,6 +145,7 @@ export const useSettings = create<SettingsState>()(
       animations: true,
       pullRebase: false,
       fetchOnSync: false,
+      reviewWatch: true,
       autoFetchMinutes: 10,
       backgroundFetch: true,
       showStashesInGraph: true,

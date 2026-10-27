@@ -44,6 +44,11 @@ export const home: Messages['home'] = {
     push: 'Push',
     openRepo: 'Open repository',
   },
+  reviews: {
+    newOne: 'New review requested',
+    newMany: { one: '{count} new review requested', other: '{count} new reviews requested' },
+    pending: { one: '{count} review waiting', other: '{count} reviews waiting' },
+  },
   review: {
     reviewHint: 'Review in Gitsune',
     inGitsune: 'Review in Gitsune',

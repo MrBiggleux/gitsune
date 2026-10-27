@@ -413,6 +413,9 @@ export const dialogs: Messages['dialogs'] = {
     pullRebase: 'Pull with rebase',
     pullRebaseDesc:
       'Replays your local commits on top of the remote branch instead of creating a merge commit.',
+    reviewWatch: 'Watch requested reviews',
+    reviewWatchDesc:
+      'Every 10 minutes, on your GitHub, GitLab and Azure DevOps accounts: number of waiting reviews on “My work”, and a notification for each new request.',
     fetchOnSync: 'Fetch with pull and push',
     fetchOnSyncDesc:
       'A pull fetches every remote, not only the branch’s one, and a push is followed by a fetch: branches and their to-pull / to-push counts stay up to date.',

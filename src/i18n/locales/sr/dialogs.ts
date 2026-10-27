@@ -415,6 +415,9 @@ export const dialogs: Messages['dialogs'] = {
     pullRebase: 'Pull sa rebase-om',
     pullRebaseDesc:
       'Ponovo primenjuje tvoje lokalne komitove na udaljenu granu umesto da pravi merge komit.',
+    reviewWatch: 'Prati zatražene preglede',
+    reviewWatchDesc:
+      'Na svakih 10 minuta, na vašim GitHub, GitLab i Azure DevOps nalozima: broj pregleda na čekanju na „Moj rad”, i obaveštenje za svaki novi zahtev.',
     fetchOnSync: 'Fetch uz pull i push',
     fetchOnSyncDesc:
       'Pull preuzima sve remote-ove, ne samo onaj od grane, a posle push-a sledi fetch: grane i brojači za povlačenje ili slanje ostaju ažurni.',

@@ -417,6 +417,9 @@ export const dialogs = {
     pullRebase: 'Pull avec rebase',
     pullRebaseDesc:
       'Rejoue vos commits locaux sur la branche distante plutôt que de créer un commit de merge.',
+    reviewWatch: 'Surveiller les relectures demandées',
+    reviewWatchDesc:
+      'Toutes les 10 minutes, sur vos comptes GitHub, GitLab et Azure DevOps : nombre de relectures en attente sur « Mon travail », et une notification pour chaque nouvelle demande.',
     fetchOnSync: 'Fetch avec pull et push',
     fetchOnSyncDesc:
       'Un pull récupère tous les remotes, pas seulement celui de la branche, et un push est suivi d’un fetch : branches et compteurs à tirer ou à pousser restent à jour.',
