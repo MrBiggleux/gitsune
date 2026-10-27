@@ -119,6 +119,9 @@ pub enum ErrorCode {
     MergeToolNotSet,
     /// Programme non autorisé dans la confirmation du système ; `subject` : le programme.
     ProgramNotApproved,
+    /// Demande abandonnée : une plus récente l'a remplacée (détail d'un autre commit
+    /// sélectionné entre-temps) ; jamais montrée.
+    Superseded,
     /// Mise à jour impossible (manifeste illisible, téléchargement, lancement) ; `detail`.
     UpdateFailed,
     /// Installateur téléchargé dont la taille ou l'empreinte SHA-256 ne correspond pas au
@@ -426,6 +429,7 @@ impl fmt::Display for Error {
             ErrorCode::ExecutableFile => format!("« {s} » est un programme : non ouvert"),
             ErrorCode::MergeToolNotSet => "aucun outil de fusion choisi".into(),
             ErrorCode::ProgramNotApproved => format!("programme non autorisé « {s} »"),
+            ErrorCode::Superseded => "demande remplacée par une plus récente".into(),
             ErrorCode::UpdateChecksum => format!("empreinte incorrecte pour « {s} »"),
             ErrorCode::UpdateSignature => "signature de la mise à jour invalide".into(),
             ErrorCode::SignInFailed => "échec de la connexion Microsoft".into(),

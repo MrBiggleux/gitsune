@@ -122,6 +122,7 @@ export const errors = {
   mergeToolNotSet: 'Aucun outil de fusion choisi : Réglages › Git.',
   programNotApproved:
     'Programme non autorisé ({subject}) : acceptez-le dans la confirmation du système, ou changez-le dans les Réglages.',
+  superseded: 'Demande remplacée par une plus récente.',
   tokenRejected: 'Jeton refusé par {subject} : il est invalide ou expiré.',
   forbidden: 'Accès refusé par {subject} : les droits du jeton sont insuffisants.',
   providerNotFound:

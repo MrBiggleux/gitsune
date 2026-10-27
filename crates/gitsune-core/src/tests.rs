@@ -4302,3 +4302,48 @@ fn clone_local_d_un_depot_heberge() {
     let absent = hosted::parse_remote_url("https://github.com/contoso/autre").unwrap();
     assert_eq!(hosted::find_clone(&paths, &absent), None);
 }
+
+/// Détail d'un commit gardé en cache, et diff d'un de ses fichiers limité à ce fichier (son
+/// ancien nom compris pour un renommage) : même résultat que le diff de tout le commit.
+#[test]
+fn detail_en_cache_et_diff_d_un_fichier_renomme() {
+    let r = Repo::new();
+    let text: String = (1..=40).map(|i| format!("ligne {i}\n")).collect();
+    r.commit("ancien.txt", &text, "base");
+    r.write("autre.txt", "x\n");
+    std::fs::rename(r.path.join("ancien.txt"), r.path.join("nouveau.txt")).unwrap();
+    r.write("nouveau.txt", &format!("{text}ajout\n"));
+    index::stage(
+        r.p(),
+        &[
+            "ancien.txt".to_string(),
+            "nouveau.txt".to_string(),
+            "autre.txt".to_string(),
+        ],
+    )
+    .unwrap();
+    let id = index::commit(r.p(), "renommage", false).unwrap();
+    let target = DiffTarget::Commit {
+        id: id.clone(),
+        path: "nouveau.txt".into(),
+    };
+    // Sans détail en cache : diff de tout le commit.
+    let full = diff::diff(r.p(), &target, &DiffOptions::default()).unwrap();
+    let detail = diff::commit_detail(r.p(), &id, true).unwrap();
+    let renamed = detail
+        .files
+        .iter()
+        .find(|f| f.path == "nouveau.txt")
+        .unwrap();
+    assert_eq!(renamed.status, ChangeStatus::Renamed);
+    assert_eq!(renamed.old_path.as_deref(), Some("ancien.txt"));
+    // Deuxième appel : depuis le cache, identique.
+    let again = diff::commit_detail(r.p(), &id, true).unwrap();
+    assert_eq!(again.files.len(), detail.files.len());
+    assert_eq!(again.additions, detail.additions);
+    // Avec le détail en cache : diff limité au fichier et à son ancien nom.
+    let narrow = diff::diff(r.p(), &target, &DiffOptions::default()).unwrap();
+    assert_eq!(narrow.status, ChangeStatus::Renamed);
+    assert_eq!(narrow.old_path, full.old_path);
+    assert_eq!(narrow.hunks.len(), full.hunks.len());
+}

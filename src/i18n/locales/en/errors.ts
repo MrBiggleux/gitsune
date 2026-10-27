@@ -110,6 +110,7 @@ export const errors: Messages['errors'] = {
   mergeToolNotSet: 'No merge tool chosen: Settings › Git.',
   programNotApproved:
     'Program not allowed ({subject}): accept it in the system confirmation, or change it in Settings.',
+  superseded: 'Request replaced by a newer one.',
   tokenRejected: 'Token rejected by {subject}: it is invalid or expired.',
   forbidden: 'Access denied by {subject}: the token lacks permissions.',
   providerNotFound: 'Not found on {subject}: check the host, organization or token permissions.',

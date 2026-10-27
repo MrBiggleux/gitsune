@@ -111,6 +111,7 @@ export const errors: Messages['errors'] = {
   mergeToolNotSet: 'Nije izabran alat za spajanje: Podešavanja › Git.',
   programNotApproved:
     'Program nije dozvoljen ({subject}): prihvatite ga u sistemskoj potvrdi ili ga promenite u Podešavanjima.',
+  superseded: 'Zahtev je zamenjen novijim.',
   tokenRejected: '{subject} je odbio token: neispravan je ili je istekao.',
   forbidden: '{subject} je odbio pristup: token nema dovoljno dozvola.',
   providerNotFound: 'Nije pronađeno na {subject}: proverite host, organizaciju ili dozvole tokena.',
