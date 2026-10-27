@@ -14,6 +14,7 @@ export const loaders = {
   agents: () => import('../components/repo/AgentsView'),
   fileHistory: () => import('../components/repo/FileHistory'),
   orgPrs: () => import('../components/home/OrgPullRequests'),
+  myWork: () => import('../components/home/MyWork'),
   accounts: () => import('../components/dialogs/AccountsDialog'),
   settings: () => import('../components/dialogs/SettingsDialog'),
   clone: () => import('../components/dialogs/CloneDialog'),

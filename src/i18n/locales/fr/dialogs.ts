@@ -567,6 +567,7 @@ export const dialogs = {
     init: 'Créer un dépôt…',
     accounts: 'Comptes et clés SSH',
     settings: 'Réglages',
+    myWork: 'Mon travail (branches à pousser, mes PR)',
     orgPrs: 'Pull requests de l’organisation',
     checkRepo: 'Vérifier le dépôt (références cassées)',
     home: 'Accueil',

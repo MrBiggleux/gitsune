@@ -565,6 +565,7 @@ export const dialogs: Messages['dialogs'] = {
     init: 'Napravi repozitorijum…',
     accounts: 'Nalozi i SSH ključevi',
     settings: 'Podešavanja',
+    myWork: 'Moj rad (grane za push, moji PR-ovi)',
     orgPrs: 'Pull requestovi organizacije',
     checkRepo: 'Proveri repozitorijum (pokvarene reference)',
     home: 'Početna',

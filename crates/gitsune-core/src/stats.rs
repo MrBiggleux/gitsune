@@ -94,14 +94,20 @@ fn problem(path: &Path, error: &git2::Error) -> RepoProblem {
 /// Résumé de chaque dépôt (`exists` faux s'il a disparu) ; jamais d'erreur globale.
 pub fn summaries(paths: &[String]) -> Vec<RepoSummary> {
     // Un statut complet par dépôt (le plus long) : plusieurs dépôts à la fois, dans l'ordre.
+    in_parallel(paths, summary)
+}
+
+/// `work` appliqué à chaque dépôt, sur plusieurs fils (6 au plus), résultats dans l'ordre.
+pub(crate) fn in_parallel<T: Send>(paths: &[String], work: impl Fn(&str) -> T + Sync) -> Vec<T> {
     let workers = std::thread::available_parallelism()
         .map_or(4, |n| n.get())
         .clamp(1, 6);
     let chunk = paths.len().div_ceil(workers).max(1);
+    let work = &work;
     std::thread::scope(|scope| {
         let handles: Vec<_> = paths
             .chunks(chunk)
-            .map(|part| scope.spawn(move || part.iter().map(|p| summary(p)).collect::<Vec<_>>()))
+            .map(|part| scope.spawn(move || part.iter().map(|p| work(p)).collect::<Vec<_>>()))
             .collect();
         handles
             .into_iter()

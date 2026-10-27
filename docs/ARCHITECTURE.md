@@ -168,6 +168,11 @@
 - **Worktrees** (`worktree.rs`) : liste lue sans statut de fichiers (HEAD de chaque copie),
   relue seulement quand les références du dépôt changent (`store/worktrees.ts`) ; le statut
   d'un worktree n'est calculé qu'au moment de le supprimer (modifications à perdre ?).
+- **Mon travail** (`my_work.rs`, `providers/my_prs.rs`) : côté dépôts, ni réseau ni statut
+  de fichiers (branches, écarts en cache de `history.rs`, une base commune pour une branche
+  jamais poussée), plusieurs dépôts à la fois ; côté hébergeurs, une recherche par compte
+  (GitHub : deux recherches dans une requête GraphQL ; GitLab, Azure DevOps : deux ou trois
+  requêtes), gardée 5 minutes, jamais une requête par dépôt ou par PR.
 - **Statut** (`diff.rs`) : les lignes +/- de chaque fichier sont gardées par versions comparées
   (blobs côté index ; blob de l'index, taille et date côté copie de travail) ; un fichier
   modifié il y a moins de 2 s est toujours recompté. Au-delà de 20 000 fichiers suivis, l'état

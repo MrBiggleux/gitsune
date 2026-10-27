@@ -1,10 +1,18 @@
 import { motion } from 'motion/react';
-import { Download, FolderOpen, FolderPlus, GitPullRequest, Users } from 'lucide-react';
+import {
+  BriefcaseBusiness,
+  Download,
+  FolderOpen,
+  FolderPlus,
+  GitPullRequest,
+  Users,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocale, useT, type MessageKey } from '../../i18n';
 import { openRepoFolder } from '../../lib/open';
 import { formatShortcut } from '../../lib/shortcuts';
 import { useAccounts } from '../../store/accounts';
+import { openMyWork } from '../../store/myWork';
 import { openOrgPulls } from '../../store/orgPulls';
 import { useUi } from '../../store/ui';
 import { Avatar, Kbd } from '../ui';
@@ -42,6 +50,15 @@ export function HomeHeader({ identity, compact }: { identity: Identity | null; c
     />
   );
 
+  const myWorkAction = (
+    <QuickAction
+      icon={<BriefcaseBusiness size={18} />}
+      title={t('home.actions.myWork')}
+      hint={<span className="faint">{t('home.actions.myWorkHint')}</span>}
+      onClick={openMyWork}
+    />
+  );
+
   return (
     <motion.header className="home-header" variants={rise}>
       <div className="home-hello">
@@ -56,9 +73,15 @@ export function HomeHeader({ identity, compact }: { identity: Identity | null; c
         <p>{date.charAt(0).toUpperCase() + date.slice(1)}</p>
       </div>
 
-      {compact && hasGithub && <div className="quick-actions">{prsAction}</div>}
+      {compact && accounts.length > 0 && (
+        <div className="quick-actions">
+          {myWorkAction}
+          {hasGithub && prsAction}
+        </div>
+      )}
       {!compact && (
         <div className="quick-actions">
+          {myWorkAction}
           <QuickAction
             icon={<FolderOpen size={18} />}
             title={t('home.actions.open')}

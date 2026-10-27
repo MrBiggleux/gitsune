@@ -37,6 +37,7 @@ import {
   KeyRound,
   ShieldAlert,
   SquareTerminal,
+  BriefcaseBusiness,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeKind } from '../hooks/useTheme';
@@ -55,6 +56,7 @@ import { requestTogglePanel } from '../store/layout';
 import { useIssues } from '../store/issues';
 import { useAccounts } from '../store/accounts';
 import { openOrgPulls } from '../store/orgPulls';
+import { openMyWork } from '../store/myWork';
 import { useRepos } from '../store/repos';
 import { notify } from '../store/toasts';
 import { AccountAvatar } from './dialogs/common';
@@ -536,6 +538,15 @@ function useCommands(close: () => void): Command[] {
       label: label('dialogs.palette.releaseNotes'),
       icon: <ScrollText size={15} />,
       run: act(() => useHelp.getState().show('releases')),
+    });
+    add({
+      id: 'my-work',
+      label: label('dialogs.palette.myWork'),
+      icon: <BriefcaseBusiness size={15} />,
+      run: act(() => {
+        useTabs.getState().activate(null);
+        openMyWork();
+      }),
     });
     if (accounts.some((a) => a.provider === 'github'))
       add({

@@ -1386,6 +1386,33 @@ pub async fn org_pull_requests(
     providers::github_org::pull_requests(&state.http, &account, &token, &owner, &repos).await
 }
 
+/// « Mon travail » : branches à pousser et remises des dépôts donnés (sans réseau).
+#[tauri::command]
+pub async fn my_work(
+    paths: Vec<String>,
+    emails: Vec<String>,
+) -> CmdResult<Vec<gitsune_core::my_work::RepoWork>> {
+    blocking(move || Ok(gitsune_core::my_work::my_work(&paths, &emails))).await
+}
+
+/// « Mon travail » : vos pull requests ouvertes et celles à relire, pour chaque compte
+/// GitHub, GitLab et Azure DevOps qui a un jeton (quelques requêtes par compte).
+#[tauri::command]
+pub async fn my_pull_requests(
+    state: State<'_, AppState>,
+) -> CmdResult<Vec<providers::my_prs::MyPullRequests>> {
+    let mut accounts = Vec::new();
+    for account in state.accounts.list() {
+        if !account.has_token || !providers::my_prs::supported(account.provider) {
+            continue;
+        }
+        if let Ok(pair) = account_and_token(&state, &account.id).await {
+            accounts.push(pair);
+        }
+    }
+    Ok(providers::my_prs::for_accounts(&state.http, &accounts).await)
+}
+
 /// Copie principale et worktrees liés du dépôt.
 #[tauri::command]
 pub async fn worktrees(path: String) -> CmdResult<Vec<WorktreeInfo>> {

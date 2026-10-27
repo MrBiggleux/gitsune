@@ -1208,3 +1208,125 @@
 .org-pr-check {
   display: inline-flex;
 }
+
+/* ── Mon travail ─────────────────────────────────────────────────────────── */
+
+.my-work {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.my-work-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 16px;
+  min-height: 0;
+}
+@media (max-width: 980px) {
+  .my-work-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.my-work-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.my-work-col h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+.my-work-col h3:first-child {
+  margin-top: 0;
+}
+.my-work-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--warn);
+  font-size: 12.5px;
+}
+.my-work-none {
+  margin: 0;
+  font-size: 12.5px;
+}
+.my-work-repo {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elev);
+}
+.my-work-repo-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev-2);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.my-work-repo-head:hover .my-work-repo-name {
+  color: var(--accent);
+}
+.my-work-repo-name {
+  font-weight: 600;
+}
+.my-work-branch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+}
+.my-work-branch + .my-work-branch {
+  border-top: 1px solid var(--border);
+}
+.my-work-branch:hover {
+  background: var(--bg-hover);
+}
+.my-work-branch-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.my-work-branch-name,
+.my-work-branch-commit {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.my-work-branch-commit {
+  font-size: 11.5px;
+}
+.my-work-prs {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elev);
+}
+.my-work-prs .org-pr:last-child {
+  border-bottom: none;
+}
+/* La colonne défile d'un bloc : ses cartes et listes gardent leur hauteur. */
+.my-work-col > * {
+  flex: none;
+}

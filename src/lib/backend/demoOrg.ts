@@ -14,7 +14,8 @@ import type {
  * par dépôt (toujours les mêmes d'un chargement à l'autre).
  */
 export const DEMO_ORG = 'contoso';
-const VIEWER = 's.fournier-contoso';
+export const DEMO_VIEWER = 's.fournier-contoso';
+const VIEWER = DEMO_VIEWER;
 const DAY = 86_400;
 
 /** Générateur pseudo-aléatoire déterministe (mulberry32) d'après une graine texte. */

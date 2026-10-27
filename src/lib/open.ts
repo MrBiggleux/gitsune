@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { isEngineError } from '../i18n/errors';
 import { repoName, useRecent } from '../store/recent';
-import { useRepos } from '../store/repos';
+import { useRepos, type CenterView } from '../store/repos';
 import { useSettings } from '../store/settings';
 import { attempt, notify } from '../store/toasts';
 import { confirm } from '../store/ui';
@@ -20,6 +20,24 @@ export async function openRepo(path: string) {
   useRecent.getState().touch(info.path, info.name || repoName(info.path));
   useTabs.getState().open(info.path);
   return true;
+}
+
+/**
+ * Ouvre un dépôt dans un onglet, directement sur une vue (relecture d'une PR…) : la vue est
+ * posée dès que le dépôt apparaît dans le store (son chargement la conserve).
+ */
+export async function openRepoView(path: string, view: CenterView) {
+  if (!(await openRepo(path))) return;
+  const apply = () => {
+    if (!useRepos.getState().repos[path]) return false;
+    useRepos.getState().setView(path, view);
+    return true;
+  };
+  if (apply()) return;
+  const stop = useRepos.subscribe(() => {
+    if (apply()) stop();
+  });
+  setTimeout(stop, 15_000);
 }
 
 /** Ouvre un terminal dans le dossier du dépôt (élevé sous Windows si `admin`). */

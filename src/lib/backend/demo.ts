@@ -32,6 +32,9 @@ import type {
   FileCommit,
   Hunk,
   LineRef,
+  MyPullRequests,
+  RepoWork,
+  BranchWork,
   Issue,
   ProjectSummary,
   MergeOutcome,
@@ -88,7 +91,7 @@ import {
   demoFilePatch,
   submitDemoReview,
 } from './demoReview';
-import { demoOrgOwners, demoOrgPullRequests, demoOrgRepos } from './demoOrg';
+import { DEMO_ORG, DEMO_VIEWER, demoOrgOwners, demoOrgPullRequests, demoOrgRepos } from './demoOrg';
 import { matchesRepo, parseRepoPattern } from '../repoPattern';
 import {
   demoAiFiles,
@@ -1860,6 +1863,122 @@ export const demoBackend: Backend = {
     });
     prune(repo);
     changed(repo);
+  },
+  async myWork(paths, emails) {
+    await read();
+    const mine = new Set((emails.length ? emails : [ME.email]).map((e) => e.toLowerCase()));
+    return copy(
+      paths.map((path): RepoWork => {
+        const repo = repos.get(normalize(path));
+        const name = path.split('/').pop() ?? path;
+        if (!repo)
+          return {
+            path,
+            name,
+            missing: true,
+            branch: null,
+            hosted: null,
+            branches: [],
+            stashes: 0,
+          };
+        const main =
+          repo.remoteBranches.get('origin/main') ?? repo.remoteBranches.get('origin/develop');
+        const merged = main ? ancestors(repo, [main]) : new Set<string>();
+        const origin = repo.remotes.find((r) => r.name === 'origin');
+        const branches = [...repo.branches]
+          .flatMap(([branch, tip]): BranchWork[] => {
+            const upstream = upstreamOf(repo, branch);
+            const { ahead, behind } = aheadBehind(
+              repo,
+              tip,
+              upstream ? repo.remoteBranches.get(upstream)! : null,
+            );
+            const commit = repo.commits.get(tip);
+            const unpushed =
+              !upstream &&
+              !['main', 'master', 'develop'].includes(branch) &&
+              !!commit &&
+              mine.has(commit.author.email.toLowerCase()) &&
+              !merged.has(tip);
+            if (!(ahead > 0) && !unpushed) return [];
+            return [
+              {
+                name: branch,
+                upstream,
+                gone: !upstream && !!trackedOf(repo, branch),
+                ahead,
+                behind,
+                current: repo.head.branch === branch,
+                lastCommit: commit
+                  ? {
+                      summary: commit.summary,
+                      time: commit.author.time,
+                      author: commit.author.name,
+                    }
+                  : null,
+              },
+            ];
+          })
+          .sort(
+            (a, b) =>
+              Number(b.current) - Number(a.current) ||
+              (b.lastCommit?.time ?? 0) - (a.lastCommit?.time ?? 0),
+          );
+        return {
+          path: repo.path,
+          name: repo.name,
+          missing: false,
+          branch: repo.head.branch,
+          hosted: origin ? parseHosted(origin.url) : null,
+          branches,
+          stashes: repo.stashes.length,
+        };
+      }),
+    );
+  },
+  async myPullRequests() {
+    await sleep(500 + Math.floor(runtimeRng() * 400));
+    const out: MyPullRequests[] = [];
+    for (const account of accounts.filter((a) => a.hasToken)) {
+      const asOrg = (repo: string, items: PullRequest[]) => items.map((pr) => ({ ...pr, repo }));
+      if (account.id === 'acc-perso') {
+        // Dépôt gitsune : les PR de l'auteur, et celles où il est relecteur.
+        const hosted = parseHosted('https://github.com/MrBiggleux/gitsune.git')!;
+        const prs = pullRequestsFor(hosted);
+        out.push({
+          accountId: account.id,
+          provider: account.provider,
+          authored: asOrg(
+            'MrBiggleux/gitsune',
+            prs.filter((p) => p.author === account.username),
+          ),
+          reviewRequested: asOrg(
+            'MrBiggleux/gitsune',
+            prs.filter((p) => p.author !== account.username).slice(0, 2),
+          ),
+          error: null,
+        });
+      } else if (account.id === 'acc-travail') {
+        // Organisation commune : les dépôts de l'équipe paie.
+        const names = (demoOrgRepos(DEMO_ORG)?.repos ?? [])
+          .filter((r) => r.name.startsWith('equipe-paie') && r.openPrs > 0)
+          .map((r) => r.name);
+        const items = demoOrgPullRequests(DEMO_ORG, names).items.map((p) => ({
+          ...p,
+          repo: `${DEMO_ORG}/${p.repo}`,
+        }));
+        out.push({
+          accountId: account.id,
+          provider: account.provider,
+          authored: items.filter((p) => p.author === DEMO_VIEWER),
+          reviewRequested: items.filter(
+            (p) => p.author !== DEMO_VIEWER && p.reviewers.some((r) => r.name === DEMO_VIEWER),
+          ),
+          error: null,
+        });
+      }
+    }
+    return copy(out);
   },
   async worktrees(path) {
     await read();

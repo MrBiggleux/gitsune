@@ -157,6 +157,8 @@ export const tauriBackend: Backend = {
     call<void>('stage_lines')({ path, file, staged, lines, options }),
   discardLines: (path, file, lines, options = DEFAULT_DIFF_OPTIONS) =>
     call<void>('discard_lines')({ path, file, lines, options }),
+  myWork: (paths, emails) => call<never>('my_work')({ paths, emails }),
+  myPullRequests: () => call<never>('my_pull_requests')(),
   worktrees: (path) => call<never>('worktrees')({ path }),
   addWorktree: (path, worktree) => call<never>('add_worktree')({ path, worktree }),
   removeWorktree: (path, name, force) => call<void>('remove_worktree')({ path, name, force }),

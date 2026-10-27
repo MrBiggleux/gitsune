@@ -15,6 +15,7 @@ mod gitlab;
 mod gitlab_issues;
 mod gitlab_review;
 mod issues;
+pub mod my_prs;
 mod review;
 
 pub use github_agents::{

@@ -177,6 +177,8 @@ pub fn run() {
             commands::stage_lines,
             commands::blame,
             commands::worktrees,
+            commands::my_work,
+            commands::my_pull_requests,
             commands::add_worktree,
             commands::remove_worktree,
             commands::lock_worktree,

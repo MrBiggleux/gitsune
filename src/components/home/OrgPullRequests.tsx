@@ -336,14 +336,17 @@ function OrgHeader() {
 }
 
 /** Ligne d'une PR (astuce React : `memo`, seules les lignes changées se redessinent). */
-const OrgPrRow = memo(function OrgPrRow({
+export const OrgPrRow = memo(function OrgPrRow({
   pr,
   mine,
   viewer,
+  onOpen,
 }: {
   pr: OrgPullRequest;
   mine: boolean;
   viewer: string;
+  /** Ouverture (par défaut : dans le navigateur). */
+  onOpen?: (pr: OrgPullRequest) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -358,8 +361,8 @@ const OrgPrRow = memo(function OrgPrRow({
     <button
       type="button"
       className={`org-pr${pr.draft ? ' draft' : ''}${forMe ? ' for-me' : ''}`}
-      title={t('repo.prs.openInBrowser')}
-      onClick={() => void openLink(pr.url)}
+      title={onOpen ? undefined : t('repo.prs.openInBrowser')}
+      onClick={() => (onOpen ? onOpen(pr) : void openLink(pr.url))}
       onContextMenu={(e) =>
         openMenu(e, [
           `#${pr.repo} #${pr.number}`,

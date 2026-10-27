@@ -973,6 +973,42 @@ export interface OrgPullRequests {
 /** PR à lister : ouvertes, fermées (fusionnées ou abandonnées) ou toutes. */
 export type PrFilter = 'open' | 'closed' | 'all';
 
+/** « Mon travail » : vos pull requests et celles à relire, pour un compte. */
+export interface MyPullRequests {
+  accountId: string;
+  provider: ProviderKind;
+  /** Vos pull requests ouvertes (`repo` : `propriétaire/dépôt`). */
+  authored: OrgPullRequest[];
+  reviewRequested: OrgPullRequest[];
+  /** Lecture en échec pour ce compte. */
+  error: AppError | null;
+}
+
+/** Branche locale qui attend quelque chose de vous (« Mon travail »). */
+export interface BranchWork {
+  name: string;
+  /** Branche suivie ; `null` : jamais poussée. */
+  upstream: string | null;
+  /** Branche suivie supprimée sur le serveur. */
+  gone: boolean;
+  ahead: number;
+  behind: number;
+  current: boolean;
+  lastCommit: { summary: string; time: UnixTime; author: string } | null;
+}
+
+/** Travail en attente dans un dépôt (« Mon travail »). */
+export interface RepoWork {
+  path: string;
+  name: string;
+  /** Dépôt illisible : rien d'autre n'est rempli. */
+  missing: boolean;
+  branch: string | null;
+  hosted: HostedRepo | null;
+  branches: BranchWork[];
+  stashes: number;
+}
+
 export interface PullRequestList {
   /** L'hébergeur du remote sait lister ses PR (et un compte y est associé). */
   supported: boolean;

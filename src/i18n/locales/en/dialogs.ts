@@ -562,6 +562,7 @@ export const dialogs: Messages['dialogs'] = {
     init: 'Create a repository…',
     accounts: 'Accounts and SSH keys',
     settings: 'Settings',
+    myWork: 'My work (branches to push, my PRs)',
     orgPrs: 'Organization pull requests',
     checkRepo: 'Check the repository (broken references)',
     home: 'Home',

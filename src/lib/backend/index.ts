@@ -56,7 +56,9 @@ import type {
   FileHistoryPage,
   LineChange,
   LineRef,
+  MyPullRequests,
   NewWorktree,
+  RepoWork,
   WorktreeInfo,
   DiffTarget,
   FetchOptions,
@@ -214,6 +216,10 @@ export interface Backend {
   ): Promise<void>;
   /** Abandonne seulement des lignes choisies des modifications non indexées. */
   discardLines(path: string, file: string, lines: LineRef[], options?: DiffOptions): Promise<void>;
+  /** « Mon travail » : branches à pousser et remises des dépôts donnés (sans réseau). */
+  myWork(paths: string[], emails: string[]): Promise<RepoWork[]>;
+  /** « Mon travail » : vos PR ouvertes et celles à relire, pour chaque compte. */
+  myPullRequests(): Promise<MyPullRequests[]>;
   /** Copie principale puis worktrees liés du dépôt. */
   worktrees(path: string): Promise<WorktreeInfo[]>;
   addWorktree(path: string, worktree: NewWorktree): Promise<WorktreeInfo>;

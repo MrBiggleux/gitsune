@@ -4061,3 +4061,51 @@ fn worktrees_cycle_complet() {
     assert_eq!(worktree::prune(r.p()).unwrap(), 1);
     assert_eq!(worktree::list(r.p()).unwrap().len(), 1);
 }
+
+#[test]
+fn mon_travail_branches_a_pousser_et_jamais_poussees() {
+    let progress = no_progress();
+    let (_origin, origin) = bare_server();
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "premier");
+    remote::add_remote(r.p(), "origin", &origin).unwrap();
+    remote::push(r.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    let main = repo::info(r.p()).unwrap().head.branch.unwrap();
+    // Deux commits à pousser sur la branche principale.
+    r.commit("a.txt", "a\nb\n", "deux");
+    r.commit("a.txt", "a\nb\nc\n", "trois");
+    // Branche à moi jamais poussée ; une autre déjà fusionnée (même commit que main).
+    ops::create_branch(r.p(), "feature/neuve", "HEAD", true).unwrap();
+    r.commit("n.txt", "n\n", "travail en cours");
+    ops::create_branch(r.p(), "ancienne", &format!("origin/{main}"), false).unwrap();
+
+    let emails = vec!["TESTEUR@exemple.fr".to_string()];
+    let work = my_work::my_work(&[r.p().to_string(), "/nulle/part".to_string()], &emails);
+    assert_eq!(work.len(), 2);
+    assert!(work[1].missing);
+    let names: Vec<&str> = work[0].branches.iter().map(|b| b.name.as_str()).collect();
+    assert!(names.contains(&main.as_str()), "{names:?}");
+    assert!(names.contains(&"feature/neuve"), "{names:?}");
+    // Jamais poussée mais déjà dans origin/main : rien à faire.
+    assert!(!names.contains(&"ancienne"), "{names:?}");
+    let pending = work[0].branches.iter().find(|b| b.name == main).unwrap();
+    assert_eq!((pending.ahead, pending.behind), (2, 0));
+    assert_eq!(
+        pending.upstream.as_deref(),
+        Some(format!("origin/{main}").as_str())
+    );
+    let neuve = work[0]
+        .branches
+        .iter()
+        .find(|b| b.name == "feature/neuve")
+        .unwrap();
+    assert!(neuve.current && neuve.upstream.is_none());
+    assert_eq!(
+        work[0].branches[0].name, "feature/neuve",
+        "branche courante d'abord"
+    );
+
+    // Autre auteur : sa branche jamais poussée ne me concerne pas.
+    let others = my_work::my_work(&[r.p().to_string()], &["autre@example.com".to_string()]);
+    assert!(!others[0].branches.iter().any(|b| b.name == "feature/neuve"));
+}

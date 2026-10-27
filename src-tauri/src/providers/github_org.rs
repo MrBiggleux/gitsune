@@ -79,7 +79,7 @@ query($login: String!, $after: String) {
 
 /// Champs d'une pull request pour la liste (plus légers que la vue d'un dépôt : l'état des
 /// checks sans leur détail).
-const PR_FIELDS: &str = r#"
+pub(super) const PR_FIELDS: &str = r#"
   id number title url isDraft state createdAt updatedAt additions deletions
   headRefName baseRefName reviewDecision
   author { login avatarUrl }
@@ -91,7 +91,7 @@ const PR_FIELDS: &str = r#"
   commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
 "#;
 
-async fn post(
+pub(super) async fn post(
     client: &reqwest::Client,
     account: &Account,
     token: &str,
