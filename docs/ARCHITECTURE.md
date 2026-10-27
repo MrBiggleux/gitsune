@@ -79,7 +79,10 @@
 - **Rechargements** (`store/repos.ts`) : après un changement de fichier, l'historique n'est relu
   que si les références, HEAD, les remises ou la portée du graphe ont changé ; les données
   identiques gardent le même objet, pour que les composants ne se re-rendent pas. Les longues
-  listes (graphe, fichiers modifiés) sont virtualisées. Les rafraîchissements d'un dépôt sont
+  listes (graphe, fichiers modifiés) sont virtualisées ; celles qui défilent avec d'autres contenus
+  (branches et tags de la barre latérale, espaces de travail, recherche rapide, issues, PR)
+  sont montées par tranches de 150 lignes à l'approche du bas (`hooks/useChunks.ts`), lignes
+  en `memo`, animations limitées aux 30 premières. Les rafraîchissements d'un dépôt sont
   en série : une rafale d'événements du watcher n'en lance qu'un de plus après celui en cours,
   avec les besoins réunis. Le watcher dit ce qui a changé (`RepoChange`, `lib/repoChange.ts`) :
   fichier ou index → l'état seul ; branches distantes, tags, remises → les références seules ;

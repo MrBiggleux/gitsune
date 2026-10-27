@@ -15,11 +15,12 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useChunks } from '../../hooks/useChunks';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { openInSystem, openRepo } from '../../lib/open';
-import type { RepoSummary, WorkspaceRepo } from '../../lib/types';
+import type { WorkspaceRepo } from '../../lib/types';
 import {
   buildWorkspaceTree,
   filterWorkspaceRepos,
@@ -121,7 +122,6 @@ export function Workspaces() {
 function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: string }) {
   const t = useT();
   const state = useWorkspaces((s) => s.scans[workspace.path]);
-  const summaries = useWorkspaces((s) => s.summaries);
   const toggle = useWorkspaces((s) => s.toggle);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const repos = useMemo(() => state?.scan?.repos ?? [], [state?.scan]);
@@ -147,13 +147,21 @@ function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: s
   const open = !workspace.collapsed || filtering;
   const name = repoName(workspace.path);
 
-  const toggleDir = (path: string) =>
-    setCollapsed((c) => {
-      const next = new Set(c);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
+  // Fonction stable : les lignes de dossier (`memo`) ne se redessinent pas pour rien.
+  const toggleDir = useCallback(
+    (path: string) =>
+      setCollapsed((c) => {
+        const next = new Set(c);
+        if (next.has(path)) next.delete(path);
+        else next.add(path);
+        return next;
+      }),
+    [],
+  );
+  // 1 300 dépôts clonés d'une organisation : lignes montées par tranches, et pas
+  // d'animation de hauteur au-delà d'une centaine (mesure de toutes les lignes).
+  const { limit, more, sentinel } = useChunks(rows.length, `${filter}|${labelFilter.join(',')}`);
+  const animated = rows.length <= 100;
   const allDirs = (nodes: WsNode[]): string[] =>
     nodes.flatMap((n) => (n.kind === 'dir' ? [n.path, ...allDirs(n.children)] : []));
 
@@ -233,35 +241,37 @@ function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: s
         {open && (
           <motion.div
             className="ws-tree"
-            initial={{ height: 0, opacity: 0 }}
+            initial={animated ? { height: 0, opacity: 0 } : false}
             animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
+            exit={animated ? { height: 0, opacity: 0 } : undefined}
             transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
           >
             {state?.error && <div className="ws-error">{state.error}</div>}
             {state?.scan?.truncated && (
               <div className="ws-error">{t('workspaces.truncated', { count: repos.length })}</div>
             )}
-            {rows.map(({ node, depth }) =>
-              node.kind === 'dir' ? (
-                <DirRow
-                  key={`d:${node.path}`}
-                  dir={node}
-                  depth={depth}
-                  root={workspace.path}
-                  collapsed={!filtering && collapsed.has(node.path)}
-                  onToggle={() => toggleDir(node.path)}
-                />
-              ) : (
-                <RepoRow
-                  key={node.repo.path}
-                  repo={node.repo}
-                  name={node.name || name}
-                  depth={depth}
-                  summary={summaries[node.repo.path]}
-                />
-              ),
-            )}
+            {rows
+              .slice(0, limit)
+              .map(({ node, depth }) =>
+                node.kind === 'dir' ? (
+                  <DirRow
+                    key={`d:${node.path}`}
+                    dir={node}
+                    depth={depth}
+                    root={workspace.path}
+                    collapsed={!filtering && collapsed.has(node.path)}
+                    onToggle={toggleDir}
+                  />
+                ) : (
+                  <RepoRow
+                    key={node.repo.path}
+                    repo={node.repo}
+                    name={node.name || name}
+                    depth={depth}
+                  />
+                ),
+              )}
+            {more && <div ref={sentinel} className="list-more" aria-hidden />}
           </motion.div>
         )}
       </AnimatePresence>
@@ -274,7 +284,7 @@ const copyPath = (path: string, done: string) => {
   notify.info(done);
 };
 
-function DirRow({
+const DirRow = memo(function DirRow({
   dir,
   depth,
   root,
@@ -285,7 +295,7 @@ function DirRow({
   depth: number;
   root: string;
   collapsed: boolean;
-  onToggle: () => void;
+  onToggle: (path: string) => void;
 }) {
   const t = useT();
   const full = `${root}/${dir.path}`;
@@ -293,7 +303,7 @@ function DirRow({
     <div
       className="ws-row dir"
       style={{ paddingLeft: 14 + depth * 18 }}
-      onClick={onToggle}
+      onClick={() => onToggle(dir.path)}
       onContextMenu={(e) =>
         openMenu(e, [
           `#${dir.path}`,
@@ -325,21 +335,21 @@ function DirRow({
       <span className="ws-count">{dir.repos.length}</span>
     </div>
   );
-}
+});
 
-// Mémoïsée : le résumé d'un dépôt arrivé ne redessine que sa ligne.
+// Mémoïsée, avec son propre sélecteur : le résumé d'un dépôt arrivé (par lots de 40 au
+// démarrage) ne redessine que sa ligne, pas tout l'espace de travail.
 const RepoRow = memo(function RepoRow({
   repo,
   name,
   depth,
-  summary,
 }: {
   repo: WorkspaceRepo;
   name: string;
   depth: number;
-  summary?: RepoSummary;
 }) {
   const t = useT();
+  const summary = useWorkspaces((s) => s.summaries[repo.path]);
   const opened = useTabs((s) => s.tabs.some((tab) => tab.path === repo.path));
   // Nom donné en renommant l'onglet du dépôt, à la place de celui du dossier.
   const alias = useTabs((s) => s.aliases[repo.path]);

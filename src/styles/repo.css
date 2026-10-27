@@ -422,6 +422,12 @@
   text-align: left;
   font-size: 12.5px;
 }
+/* Fin d'une tranche de lignes (useChunks) : la suite est montée à son approche. */
+.side-more,
+.list-more {
+  height: 1px;
+}
+
 .side-item:hover {
   background: var(--bg-hover);
   color: var(--text);

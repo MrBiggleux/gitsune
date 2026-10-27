@@ -18,7 +18,8 @@ import {
   X,
   FolderTree,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useChunks } from '../../hooks/useChunks';
 import { useShallow } from 'zustand/react/shallow';
 import { useLocale, useT, type MessageKey } from '../../i18n';
 import { useRepoAccount } from '../../hooks/useRepoAccount';
@@ -136,6 +137,8 @@ export function PullRequests({ path }: { path: string }) {
       ),
     [groups, query],
   );
+  // Centaines de PR (fermées, toutes) : cartes montées par tranches.
+  const { limit, more, sentinel } = useChunks(visible.length, `${stateFilter}|${query}`);
 
   // PR demandée depuis une mention : présente dans la liste chargée ? (sinon : bandeau)
   const focus = repo.prFocus ?? null;
@@ -276,26 +279,39 @@ export function PullRequests({ path }: { path: string }) {
             animate="show"
             variants={{ show: { transition: { staggerChildren: 0.03 } } }}
           >
-            {visible.map((group) =>
-              group.kind === 'single' ? (
-                <PrCard key={group.pr.id} pr={group.pr} path={path} reviewable={reviewable} />
-              ) : (
-                <PrStack
-                  key={`stack-${group.id}`}
-                  target={group.target}
-                  entries={group.entries}
-                  path={path}
-                  query={query}
-                  reviewable={reviewable}
-                />
-              ),
-            )}
+            {visible
+              .slice(0, limit)
+              .map((group, i) =>
+                group.kind === 'single' ? (
+                  <PrCard
+                    key={group.pr.id}
+                    pr={group.pr}
+                    path={path}
+                    reviewable={reviewable}
+                    animated={i < ANIMATED_CARDS}
+                  />
+                ) : (
+                  <PrStack
+                    key={`stack-${group.id}`}
+                    target={group.target}
+                    entries={group.entries}
+                    path={path}
+                    query={query}
+                    reviewable={reviewable}
+                  />
+                ),
+              )}
+            {more && <div ref={sentinel} className="list-more" aria-hidden />}
           </motion.div>
         )}
       </div>
     </div>
   );
 }
+
+/** Cartes animées (apparition en cascade, déplacement) ; au-delà, pas de mesure de mise en page. */
+const ANIMATED_CARDS = 30;
+const CARD_VARIANTS = { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } };
 
 /**
  * Pile de PR : en-tête avec l'état d'ensemble, puis les PR de la base (1, à fusionner en
@@ -377,12 +393,14 @@ function PrStack({
   );
 }
 
-function PrCard({
+/** Carte d'une PR (`memo` : une liste rechargée ne redessine que les cartes changées). */
+const PrCard = memo(function PrCard({
   pr,
   path,
   reviewable,
   parent,
   dimmed,
+  animated = true,
 }: {
   pr: PullRequest;
   path: string;
@@ -392,6 +410,8 @@ function PrCard({
   parent?: PullRequest | null;
   /** Ne correspond pas au filtre (mais sa pile, si) : atténuée. */
   dimmed?: boolean;
+  /** Apparition en cascade et déplacement animés (les premières cartes seulement). */
+  animated?: boolean;
 }) {
   const rules = useLinkRules(path);
   const t = useT();
@@ -428,8 +448,8 @@ function PrCard({
     <motion.div
       ref={cardRef}
       className={`pr-card${pr.draft ? ' draft' : ''}${stacked ? ' in-stack' : ''}${dimmed ? ' dimmed' : ''}${focused ? ' focused' : ''}`}
-      variants={stacked ? undefined : { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } }}
-      layout
+      variants={stacked || !animated ? undefined : CARD_VARIANTS}
+      layout={animated || stacked}
       onContextMenu={(e) => {
         const copyText = (text: string) => {
           void navigator.clipboard.writeText(text);
@@ -627,4 +647,4 @@ function PrCard({
       </AnimatePresence>
     </motion.div>
   );
-}
+});

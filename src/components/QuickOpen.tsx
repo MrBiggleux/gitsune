@@ -10,6 +10,7 @@ import {
   Search,
 } from 'lucide-react';
 import {
+  memo,
   useDeferredValue,
   useEffect,
   useLayoutEffect,
@@ -18,6 +19,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useChunks } from '../hooks/useChunks';
 import { useT } from '../i18n';
 import { openRepo, openRepoFolder } from '../lib/open';
 import { formatShortcut } from '../lib/shortcuts';
@@ -268,6 +270,9 @@ function QuickOpenPanel({ at }: { at: { x: number; y: number } }) {
       )
     : 0;
   const current = Math.min(active < 0 ? auto : active, shown.length - 1);
+  // Longue liste (centaines de dépôts) : lignes montées par tranches ; la ligne choisie au
+  // clavier l'est toujours.
+  const { limit, more, sentinel } = useChunks(shown.length, deferredQuery);
 
   // Fermeture : clic à l'extérieur.
   useEffect(() => {
@@ -331,46 +336,76 @@ function QuickOpenPanel({ at }: { at: { x: number; y: number } }) {
         )}
       </label>
       <div className="qo-list" ref={listRef} role="listbox">
-        {shown.map((entry, i) => {
+        {shown.slice(0, Math.max(limit, current + 1)).map((entry, i) => {
           const newSection = i > 0 && shown[i - 1].section !== entry.section;
           return (
-            <div key={entry.id}>
-              {newSection && <div className="qo-sep" role="separator" />}
-              {titles[entry.section] && (i === 0 || newSection) && (
-                <div className="qo-title">{titles[entry.section]}</div>
-              )}
-              <button
-                type="button"
-                role="option"
-                aria-selected={i === current}
-                aria-expanded={entry.dir ? entry.dir.open : undefined}
-                className={`qo-item${i === current ? ' active' : ''}${entry.section === 'home' ? ' home' : ''}${entry.dir ? ' dir' : ''}`}
-                style={entry.depth ? { paddingLeft: 10 + entry.depth * 16 } : undefined}
-                onMouseMove={() => setActive(i)}
-                onClick={entry.run}
-                title={entry.hint ?? entry.path}
-              >
-                {entry.dir ? (
-                  <ChevronRight
-                    size={13}
-                    className={`qo-chevron${entry.dir.open ? ' open' : ''}`}
-                  />
-                ) : (
-                  // Dépôt d'un espace de travail : place du chevron gardée, pour que son
-                  // icône soit décalée d'un cran sous celle de son dossier.
-                  entry.depth !== undefined && <span className="qo-chevron" aria-hidden />
-                )}
-                <span className="qo-icon">{entry.icon}</span>
-                <span className="qo-label">{entry.label}</span>
-                {entry.path && <LabelChips path={entry.path} className="qo-labels" />}
-                {entry.opened && <span className="qo-opened">{t('app.quickOpen.opened')}</span>}
-                {entry.hint && <span className="qo-hint">{entry.hint}</span>}
-              </button>
-            </div>
+            <QuickItem
+              key={entry.id}
+              entry={entry}
+              index={i}
+              active={i === current}
+              title={(i === 0 || newSection) && titles[entry.section]}
+              separator={newSection}
+              onHover={setActive}
+            />
           );
         })}
+        {more && <div ref={sentinel} className="list-more" aria-hidden />}
         {searching && !repoCount && <div className="qo-empty">{t('app.quickOpen.none')}</div>}
       </div>
     </motion.div>
   );
 }
+
+/**
+ * Ligne de la recherche rapide. Astuce React : `memo` et un booléen `active` (pas l'index
+ * courant) : survoler une ligne ne redessine que l'ancienne et la nouvelle ligne active.
+ */
+const QuickItem = memo(function QuickItem({
+  entry,
+  index,
+  active,
+  title,
+  separator,
+  onHover,
+}: {
+  entry: Entry;
+  index: number;
+  active: boolean;
+  /** Titre de section à afficher avant la ligne (première de sa section). */
+  title: string | null | false;
+  separator: boolean;
+  onHover: (index: number) => void;
+}) {
+  const t = useT();
+  return (
+    <div>
+      {separator && <div className="qo-sep" role="separator" />}
+      {title && <div className="qo-title">{title}</div>}
+      <button
+        type="button"
+        role="option"
+        aria-selected={active}
+        aria-expanded={entry.dir ? entry.dir.open : undefined}
+        className={`qo-item${active ? ' active' : ''}${entry.section === 'home' ? ' home' : ''}${entry.dir ? ' dir' : ''}`}
+        style={entry.depth ? { paddingLeft: 10 + entry.depth * 16 } : undefined}
+        onMouseEnter={() => onHover(index)}
+        onClick={entry.run}
+        title={entry.hint ?? entry.path}
+      >
+        {entry.dir ? (
+          <ChevronRight size={13} className={`qo-chevron${entry.dir.open ? ' open' : ''}`} />
+        ) : (
+          // Dépôt d'un espace de travail : place du chevron gardée, pour que son icône soit
+          // décalée d'un cran sous celle de son dossier.
+          entry.depth !== undefined && <span className="qo-chevron" aria-hidden />
+        )}
+        <span className="qo-icon">{entry.icon}</span>
+        <span className="qo-label">{entry.label}</span>
+        {entry.path && <LabelChips path={entry.path} className="qo-labels" />}
+        {entry.opened && <span className="qo-opened">{t('app.quickOpen.opened')}</span>}
+        {entry.hint && <span className="qo-hint">{entry.hint}</span>}
+      </button>
+    </div>
+  );
+});
