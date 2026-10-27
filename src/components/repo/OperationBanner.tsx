@@ -3,7 +3,7 @@ import { CircleAlert, Swords } from 'lucide-react';
 import { useT, type MessageKey } from '../../i18n';
 import { git } from '../../lib/actions';
 import type { RepoState } from '../../lib/types';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepos } from '../../store/repos';
 
 /** Clé du libellé de chaque opération en cours. */
 const LABELS = {
@@ -21,8 +21,8 @@ const LABELS = {
  */
 export function OperationBanner({ path }: { path: string }) {
   const t = useT();
-  const repo = useRepo(path);
-  const info = repo?.info;
+  const info = useRepos((s) => s.repos[path]?.info);
+  const viewKind = useRepos((s) => s.repos[path]?.view.kind);
   const state = info?.state ?? 'clean';
   const conflicts = info?.conflicts ?? 0;
 
@@ -44,7 +44,7 @@ export function OperationBanner({ path }: { path: string }) {
                 : t('repo.banner.resolved')}
             </span>
             <span className="grow" />
-            {conflicts > 0 && repo.view.kind !== 'conflicts' && (
+            {conflicts > 0 && viewKind !== 'conflicts' && (
               <button
                 type="button"
                 className="btn small primary"

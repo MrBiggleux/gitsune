@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { openInSystem } from '../../lib/open';
 import { useEffect, useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import {
   Archive,
   BadgeCheck,
@@ -41,11 +42,17 @@ import { CommitExplanation, ExplainButton } from './CommitExplanation';
 /** Panneau de droite : indexation et commit (modifications en cours) ou détails d'un commit. */
 export function DetailsPanel({ path }: { path: string }) {
   const t = useT();
-  const repo = useRepo(path);
+  // Sélection, détail et branche vide seulement : un rechargement (état, références) ne
+  // redessine pas le panneau tant que ces trois-là ne changent pas.
+  const repo = useRepos(
+    useShallow((s) => {
+      const r = s.repos[path];
+      return r ? { selection: r.selection, detail: r.detail, unborn: !!r.info?.head.unborn } : null;
+    }),
+  );
   const selection = repo?.selection;
   if (!repo) return null;
-  if (selection?.kind === 'wip' || (!selection && repo.info?.head.unborn))
-    return <WorkingTree path={path} />;
+  if (selection?.kind === 'wip' || (!selection && repo.unborn)) return <WorkingTree path={path} />;
   if (selection?.kind !== 'commit') {
     return <Empty icon={<GitCommitHorizontal size={36} />} title={t('repo.details.noSelection')} />;
   }

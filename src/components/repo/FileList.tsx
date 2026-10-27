@@ -378,7 +378,8 @@ function Stats({ additions, deletions }: { additions: number; deletions: number 
   );
 }
 
-function FileRow({
+/** Ligne d'un fichier (`memo` : redessinée seulement si son fichier ou sa sélection change). */
+const FileRow = memo(function FileRow({
   file,
   name,
   dir,
@@ -435,4 +436,4 @@ function FileRow({
       )}
     </div>
   );
-}
+});

@@ -1,5 +1,4 @@
 import {
-  ArrowUpFromLine,
   ChevronsDown,
   ChevronsUp,
   Copy,
@@ -11,106 +10,29 @@ import {
   Swords,
   Undo2,
 } from 'lucide-react';
-import { openInSystem } from '../../lib/open';
-import { historyMenuItems } from './historyMenu';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
+import { useHeight } from '../../hooks/useHeight';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
-import { backend } from '../../lib/backend';
 import type { DirNode } from '../../lib/fileTree';
+import { openInSystem } from '../../lib/open';
 import type { FileChange } from '../../lib/types';
-import { useHeight } from '../../hooks/useHeight';
 import { PANELS, useLayout } from '../../store/layout';
-import { useHooks } from '../../store/hooks';
 import { useRepos } from '../../store/repos';
 import { notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
-import { ignoreMenuEntry } from './ignoreMenu';
 import { Splitter } from '../Splitter';
-import { SpellField, SpellLanguagesButton } from '../SpellField';
-import { Kbd } from '../ui';
+import { CommitBox } from './CommitBox';
 import { FileList, FileViewToggle, type TreeControls } from './FileList';
-import { CommitAuthor, CommitTarget } from './CommitAuthor';
-import { formatShortcut } from '../../lib/shortcuts';
-import {
-  checkConventional,
-  conventionRules,
-  DEFAULT_MAX_SUMMARY,
-  spellSkip,
-  templateDraft,
-  typeSuggestions,
-  withType,
-} from '../../lib/commitConvention';
-import type { SpellLanguage } from '../../lib/spell/languages';
-import { useRepoSettings } from '../../store/repoSettings';
-import { ConventionBar } from './CommitConvention';
-import { CommitAiButton, ReviewButton } from './CommitAiButton';
-import { useAiEnabled } from '../../store/assist';
-
-/** Brouillons de message de commit, par dépôt (gardés en changeant d'onglet). */
-const drafts = new Map<string, { summary: string; body: string }>();
-
-/** Hooks que « Sans hooks » saute (post-commit s'exécute toujours, comme avec Git). */
-const COMMIT_HOOKS = ['pre-commit', 'commit-msg'];
+import { historyMenuItems } from './historyMenu';
+import { ignoreMenuEntry } from './ignoreMenu';
 
 /**
- * Modifications en cours : fichiers non indexés et indexés (boutons au survol, tout
- * indexer…), conflits, et zone de commit (résumé, description, modifier le dernier commit).
+ * Gestionnaires des listes de fichiers, créés une fois par dépôt (et par langue) : les
+ * `FileList` (memo) gardent les mêmes props d'un rendu à l'autre. Astuce React : une
+ * fonction recréée à chaque rendu suffit à rendre `memo` inutile.
  */
-export const WorkingTree = memo(function WorkingTree({ path }: { path: string }) {
-  const t = useT();
-  // Astuce React : un sélecteur par champ utilisé ; avec `useRepo(path)` (tout le dépôt),
-  // chaque page d'historique chargée re-rendait la liste des fichiers et le message.
-  const status = useRepos((s) => s.repos[path]?.status);
-  const info = useRepos((s) => s.repos[path]?.info);
-  const view = useRepos((s) => s.repos[path]?.view);
-  const [summary, setSummary] = useState(() => drafts.get(path)?.summary ?? '');
-  const [body, setBody] = useState(() => drafts.get(path)?.body ?? '');
-  const [amend, setAmend] = useState(false);
-  const [busy, setBusy] = useState(false);
-  // Hooks de commit présents : « Sans hooks » permet de les sauter (--no-verify).
-  const [noVerify, setNoVerify] = useState(false);
-  const commitHooks = useHooks(
-    (s) =>
-      s.infos[path]?.installed.some((h) => h.enabled && COMMIT_HOOKS.includes(h.name)) ?? false,
-  );
-  // Paramètres du dépôt › Messages : convention, longueur conseillée, modèle, langues (ce qui
-  // s'applique : dépôt, espace de travail ou règles communes).
-  const repoSettings = useRepoSettings((s) => s.infos[path]?.effective);
-  const templateText = useRepoSettings((s) => s.infos[path]?.templateText ?? null);
-  const rules = useMemo(() => conventionRules(repoSettings), [repoSettings]);
-  const template = useMemo(() => templateDraft(templateText), [templateText]);
-  const ownLanguages = repoSettings?.spellLanguages.length
-    ? (repoSettings.spellLanguages as SpellLanguage[])
-    : undefined;
-  const maxSummary = repoSettings?.maxSummary ?? DEFAULT_MAX_SUMMARY;
-  const aiEnabled = useAiEnabled();
-  // Modèle de message (`commit.template`) : prérempli quand la zone est vide. Astuce React :
-  // on compare au modèle déjà vu pendant le rendu plutôt que dans un effet (pas de rendu
-  // intermédiaire avec une zone vide).
-  const [seenTemplate, setSeenTemplate] = useState<string | null>(null);
-  if (template && templateText !== seenTemplate) {
-    setSeenTemplate(templateText);
-    if (!summary && !body) {
-      setSummary(template.summary);
-      setBody(template.body);
-    }
-  }
-
-  useEffect(() => {
-    drafts.set(path, { summary, body });
-  }, [path, summary, body]);
-
-  // Partage Unstaged / Staged : hauteur choisie pour Unstaged, bornée à la place réelle.
-  const unstagedHeight = useLayout((s) => s.sizes.wipUnstaged);
-  const [unstagedRef, unstagedShown] = useHeight<HTMLDivElement>();
-  const [stagedRef, stagedShown] = useHeight<HTMLDivElement>();
-  const messageHeight = useLayout((s) => s.sizes.wipMessage);
-  const [messageRef, messageShown] = useHeight<HTMLDivElement>();
-
-  if (!status || !info) return null;
-
-  const selected = view?.kind === 'diff' && view.target.kind === 'workdir' ? view.target : null;
+function fileHandlers(path: string, t: ReturnType<typeof useT>) {
   const open = (file: FileChange, staged: boolean) => {
     // Dossier non suivi d'un bloc : pas de diff (il en listerait tout le contenu).
     if (file.directory) {
@@ -120,44 +42,6 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
     useRepos
       .getState()
       .setView(path, { kind: 'diff', target: { kind: 'workdir', path: file.path, staged } });
-  };
-
-  const toggleAmend = async (on: boolean) => {
-    setAmend(on);
-    if (on && !summary.trim()) {
-      const message = await backend.headMessage(path).catch(() => '');
-      const [first, ...rest] = message.split('\n');
-      setSummary(first);
-      setBody(rest.join('\n').trim());
-    }
-  };
-
-  const message = body.trim() ? `${summary.trim()}\n\n${body.trim()}` : summary.trim();
-  // Convention : un conseil, qui ne bloque que si le dépôt le demande.
-  const issue = rules ? checkConventional(summary, rules) : null;
-  const blocked = !!issue && !!repoSettings?.blockNonConforming;
-  // Modèle laissé tel quel : comme Git, pas de commit (« vous n'avez pas modifié le message »).
-  const untouched =
-    !!template && summary.trim() === template.summary.trim() && body.trim() === template.body;
-  const canCommit =
-    !!summary.trim() &&
-    !untouched &&
-    !blocked &&
-    (status.staged.length > 0 || amend) &&
-    status.conflicted.length === 0 &&
-    !busy;
-
-  const commit = async (push: boolean) => {
-    if (!canCommit) return;
-    setBusy(true);
-    const id = await git.commit(path, message, amend, commitHooks && noVerify);
-    setBusy(false);
-    if (!id) return;
-    setSummary(template?.summary ?? '');
-    setBody(template?.body ?? '');
-    setAmend(false);
-    drafts.delete(path);
-    if (push) await git.push(path, amend);
   };
 
   const copyPath = (text: string) => {
@@ -257,6 +141,107 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
     ]);
   };
 
+  const stageButton = (f: FileChange) => (
+    <>
+      <button
+        type="button"
+        className="icon-btn small"
+        title={t('repo.wip.discard')}
+        onClick={() => git.discard(path, [f.path])}
+      >
+        <Undo2 size={13} />
+      </button>
+      <button
+        type="button"
+        className="icon-btn small"
+        title={t('repo.wip.stage')}
+        onClick={() => void git.stage(path, [f.path])}
+      >
+        <Plus size={14} />
+      </button>
+    </>
+  );
+  const unstageButton = (f: FileChange) => (
+    <button
+      type="button"
+      className="icon-btn small"
+      title={t('repo.wip.unstage')}
+      onClick={() => void git.unstage(path, [f.path])}
+    >
+      <Minus size={14} />
+    </button>
+  );
+  const stageDirButton = (d: DirNode) => (
+    <button
+      type="button"
+      className="icon-btn small"
+      title={t('repo.menus.stageFolder')}
+      onClick={() =>
+        void git.stage(
+          path,
+          d.files.map((f) => f.path),
+        )
+      }
+    >
+      <Plus size={14} />
+    </button>
+  );
+  const unstageDirButton = (d: DirNode) => (
+    <button
+      type="button"
+      className="icon-btn small"
+      title={t('repo.menus.unstageFolder')}
+      onClick={() =>
+        void git.unstage(
+          path,
+          d.files.map((f) => f.path),
+        )
+      }
+    >
+      <Minus size={14} />
+    </button>
+  );
+  return {
+    unstaged: {
+      onOpen: (f: FileChange) => open(f, false),
+      onContextMenu: fileMenu(false),
+      onDirContextMenu: dirMenu(false),
+      dirActions: stageDirButton,
+      actions: stageButton,
+    },
+    staged: {
+      onOpen: (f: FileChange) => open(f, true),
+      onContextMenu: fileMenu(true),
+      onDirContextMenu: dirMenu(true),
+      dirActions: unstageDirButton,
+      actions: unstageButton,
+    },
+    openConflict: (file: FileChange) =>
+      useRepos.getState().setView(path, { kind: 'conflicts', file: file.path }),
+  };
+}
+
+/**
+ * Modifications en cours : fichiers non indexés et indexés (boutons au survol, tout
+ * indexer…), conflits, et zone de commit (résumé, description, modifier le dernier commit).
+ */
+export const WorkingTree = memo(function WorkingTree({ path }: { path: string }) {
+  const t = useT();
+  // Astuce React : un sélecteur par champ utilisé ; avec `useRepo(path)` (tout le dépôt),
+  // chaque page d'historique chargée re-rendait la liste des fichiers et le message.
+  const status = useRepos((s) => s.repos[path]?.status);
+  const info = useRepos((s) => s.repos[path]?.info);
+  const view = useRepos((s) => s.repos[path]?.view);
+  // Partage Unstaged / Staged : hauteur choisie pour Unstaged, bornée à la place réelle.
+  const unstagedHeight = useLayout((s) => s.sizes.wipUnstaged);
+  const [unstagedRef, unstagedShown] = useHeight<HTMLDivElement>();
+  const [stagedRef, stagedShown] = useHeight<HTMLDivElement>();
+  const [messageRef, messageShown] = useHeight<HTMLDivElement>();
+  const handlers = useMemo(() => fileHandlers(path, t), [path, t]);
+
+  if (!status || !info) return null;
+
+  const selected = view?.kind === 'diff' && view.target.kind === 'workdir' ? view.target : null;
   return (
     <div className="wip-panel">
       {status.conflicted.length > 0 && (
@@ -274,12 +259,7 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
               {t('repo.wip.resolve')}
             </button>
           </div>
-          <FileList
-            files={status.conflicted}
-            onOpen={(file) =>
-              useRepos.getState().setView(path, { kind: 'conflicts', file: file.path })
-            }
-          />
+          <FileList files={status.conflicted} onOpen={handlers.openConflict} />
         </div>
       )}
 
@@ -323,44 +303,7 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
           <FileList
             files={status.unstaged}
             selected={selected && !selected.staged ? selected.path : null}
-            onOpen={(f) => open(f, false)}
-            onContextMenu={fileMenu(false)}
-            onDirContextMenu={dirMenu(false)}
-            dirActions={(d) => (
-              <button
-                type="button"
-                className="icon-btn small"
-                title={t('repo.menus.stageFolder')}
-                onClick={() =>
-                  void git.stage(
-                    path,
-                    d.files.map((f) => f.path),
-                  )
-                }
-              >
-                <Plus size={14} />
-              </button>
-            )}
-            actions={(f) => (
-              <>
-                <button
-                  type="button"
-                  className="icon-btn small"
-                  title={t('repo.wip.discard')}
-                  onClick={() => git.discard(path, [f.path])}
-                >
-                  <Undo2 size={13} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn small"
-                  title={t('repo.wip.stage')}
-                  onClick={() => void git.stage(path, [f.path])}
-                >
-                  <Plus size={14} />
-                </button>
-              </>
-            )}
+            {...handlers.unstaged}
           />
           {!status.unstaged.length && <div className="wip-empty">{t('repo.wip.noUnstaged')}</div>}
         </div>
@@ -397,34 +340,7 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
           <FileList
             files={status.staged}
             selected={selected?.staged ? selected.path : null}
-            onOpen={(f) => open(f, true)}
-            onContextMenu={fileMenu(true)}
-            onDirContextMenu={dirMenu(true)}
-            dirActions={(d) => (
-              <button
-                type="button"
-                className="icon-btn small"
-                title={t('repo.menus.unstageFolder')}
-                onClick={() =>
-                  void git.unstage(
-                    path,
-                    d.files.map((f) => f.path),
-                  )
-                }
-              >
-                <Minus size={14} />
-              </button>
-            )}
-            actions={(f) => (
-              <button
-                type="button"
-                className="icon-btn small"
-                title={t('repo.wip.unstage')}
-                onClick={() => void git.unstage(path, [f.path])}
-              >
-                <Minus size={14} />
-              </button>
-            )}
+            {...handlers.staged}
           />
           {!status.staged.length && <div className="wip-empty">{t('repo.wip.noStaged')}</div>}
         </div>
@@ -443,137 +359,15 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
             : undefined
         }
       />
-      <div
-        className="commit-box"
-        onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && void commit(false)}
-      >
-        <CommitAuthor path={path} />
-        <CommitTarget head={info.head} path={path} />
-        <div className={`commit-summary-field${aiEnabled ? ' with-ai' : ''}`}>
-          <SpellField
-            className="input"
-            placeholder={t(
-              info.state === 'merge'
-                ? 'repo.wip.mergeMessage'
-                : rules
-                  ? 'repoSettings.convention.placeholder'
-                  : 'repo.wip.summary',
-            )}
-            value={summary}
-            onChange={setSummary}
-            languages={ownLanguages}
-            ignoreBefore={spellSkip(summary, rules)}
-            onKeyDown={(e) => {
-              // Tab : le premier type proposé (saisie d'un type sans « : »).
-              if (e.key !== 'Tab' || e.shiftKey || !rules || !summary.trim()) return;
-              const [first] = typeSuggestions(summary, rules.types);
-              if (!first) return;
-              e.preventDefault();
-              setSummary(withType(summary, first));
-            }}
-          />
-          <span
-            className={`commit-count${summary.length > maxSummary ? ' over' : ''}`}
-            title={t('repoSettings.convention.maxSummary', { count: maxSummary })}
-          >
-            {summary.length}
-          </span>
-          <CommitAiButton
-            path={path}
-            staged={status.staged.length}
-            hasText={!!(summary.trim() || body.trim()) && !untouched}
-            rules={rules}
-            maxSummary={maxSummary}
-            onMessage={(nextSummary, nextBody) => {
-              setSummary(nextSummary);
-              setBody(nextBody);
-            }}
-          />
-        </div>
-        {rules && (
-          <ConventionBar
-            summary={summary}
-            rules={rules}
-            issue={issue}
-            blocking={blocked}
-            onChange={setSummary}
-          />
-        )}
-        {/* Hauteur réglée par le séparateur au-dessus de la zone, pas par le champ. */}
-        <div className="commit-description" ref={messageRef} style={{ flexBasis: messageHeight }}>
-          <SpellField
-            multiline
-            className="textarea"
-            rows={1}
-            placeholder={template?.hint || t('repo.wip.description')}
-            value={body}
-            onChange={setBody}
-            languages={ownLanguages}
-          />
-        </div>
-        <div className="commit-actions">
-          <label className="check" title={t('repo.wip.amendTitle')}>
-            <input
-              type="checkbox"
-              checked={amend}
-              disabled={info.head.unborn}
-              onChange={(e) => void toggleAmend(e.target.checked)}
-            />
-            {t('repo.wip.amend')}
-          </label>
-          <SpellLanguagesButton
-            own={ownLanguages}
-            onOwnChange={(spellLanguages) => {
-              // Enregistré au niveau du dépôt (pas dans les règles héritées).
-              const own = useRepoSettings.getState().infos[path]?.settings;
-              if (own)
-                void useRepoSettings
-                  .getState()
-                  .save(path, { ...own, spellLanguages })
-                  .catch((error: unknown) =>
-                    notify.error(t('repoSettings.saveFailed'), error, { path }),
-                  );
-            }}
-          />
-          <ReviewButton path={path} staged={status.staged.length} />
-          {commitHooks && (
-            <label className="check" title={t('hooks.skipHint')}>
-              <input
-                type="checkbox"
-                checked={noVerify}
-                onChange={(e) => setNoVerify(e.target.checked)}
-              />
-              {t('hooks.skip')}
-            </label>
-          )}
-          <span className="grow" />
-          {info.remotes.length > 0 && (
-            <button
-              type="button"
-              className="btn small ghost"
-              disabled={!canCommit}
-              title={t('repo.wip.commitAndPush')}
-              onClick={() => void commit(true)}
-            >
-              <ArrowUpFromLine size={14} />
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn primary"
-            disabled={!canCommit}
-            onClick={() => void commit(false)}
-            title={formatShortcut({ mod: true, key: 'Enter' }, t)}
-          >
-            {amend
-              ? t('repo.wip.amendButton')
-              : status.staged.length
-                ? t('repo.wip.commitCount', { count: status.staged.length })
-                : t('repo.wip.commit')}
-            <Kbd>{formatShortcut({ mod: true, key: 'Enter' }, t)}</Kbd>
-          </button>
-        </div>
-      </div>
+      <CommitBox
+        path={path}
+        head={info.head}
+        state={info.state}
+        hasRemotes={info.remotes.length > 0}
+        staged={status.staged.length}
+        conflicted={status.conflicted.length}
+        messageRef={messageRef}
+      />
     </div>
   );
 });

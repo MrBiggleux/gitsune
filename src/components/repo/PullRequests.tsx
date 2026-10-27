@@ -19,6 +19,7 @@ import {
   FolderTree,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useLocale, useT, type MessageKey } from '../../i18n';
 import { useRepoAccount } from '../../hooks/useRepoAccount';
 import { describeError } from '../../i18n/errors';
@@ -28,7 +29,8 @@ import { formatTime } from '../../lib/format';
 import { groupStacks, stackSummary, type StackEntry } from '../../lib/prStacks';
 import type { CheckRun, CheckState, PrFilter, PullRequest, ReviewState } from '../../lib/types';
 import { accountsFor, providerName, useAccounts } from '../../store/accounts';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepos } from '../../store/repos';
+import { branchRefsOf } from '../../lib/branchIndex';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { useUi } from '../../store/ui';
@@ -68,13 +70,26 @@ const matchesFilter = (pr: PullRequest, query: string) =>
  */
 export function PullRequests({ path }: { path: string }) {
   const t = useT();
-  const repo = useRepo(path);
+  // Champs des PR seulement : un rechargement des références ou une sélection dans le
+  // graphe ne redessine pas la liste.
+  const repo = useRepos(
+    useShallow((s) => {
+      const r = s.repos[path];
+      return {
+        prFilter: r?.prFilter,
+        prs: r?.prs,
+        otherPrs: r?.otherPrs,
+        prsLoading: r?.prsLoading,
+        prFocus: r?.prFocus,
+      };
+    }),
+  );
   const accounts = useAccounts((s) => s.accounts);
   const setRemoteAccount = useAccounts((s) => s.setRemoteAccount);
   const [filter, setFilter] = useState('');
-  const stateFilter = repo?.prFilter ?? 'open';
-  const prs = stateFilter === 'open' ? repo?.prs : repo?.otherPrs;
-  const loading = repo?.prsLoading;
+  const stateFilter = repo.prFilter ?? 'open';
+  const prs = stateFilter === 'open' ? repo.prs : repo.otherPrs;
+  const loading = repo.prsLoading;
 
   // Remote principal et son compte (choisi pour ce remote, sinon automatique).
   const { remote, accountId } = useRepoAccount(path);
@@ -123,7 +138,7 @@ export function PullRequests({ path }: { path: string }) {
   );
 
   // PR demandée depuis une mention : présente dans la liste chargée ? (sinon : bandeau)
-  const focus = repo?.prFocus ?? null;
+  const focus = repo.prFocus ?? null;
   const focusMissing =
     !!focus && !!prs?.supported && !prs.error && !prs.items.some((p) => p.number === focus.number);
   const clearFocus = () => useRepos.getState().patch(path, { prFocus: null });
@@ -381,7 +396,7 @@ function PrCard({
   const rules = useLinkRules(path);
   const t = useT();
   const locale = useLocale();
-  const focused = useRepo(path)?.prFocus?.number === pr.number;
+  const focused = useRepos((s) => s.repos[path]?.prFocus?.number === pr.number);
   const [open, setOpen] = useState(focused);
   // Carte demandée depuis une mention : dépliée, amenée à l'écran et mise en évidence un
   // instant (l'ouverture se fait au premier rendu ; le défilement après la mise en page).
@@ -399,11 +414,9 @@ function PrCard({
     };
   }, [focused, path]);
   const relative = useSettings((s) => s.relativeDates);
-  const refs = useRepo(path)?.refs ?? [];
-  const local = refs.find((r) => r.kind === 'local' && r.shorthand === pr.sourceBranch);
-  const remote = refs.find(
-    (r) => r.kind === 'remote' && r.shorthand.endsWith(`/${pr.sourceBranch}`),
-  );
+  // Index des branches calculé une fois par liste de références (lib/branchIndex.ts) :
+  // une lecture par carte, au lieu de deux parcours de toutes les références à chaque rendu.
+  const { local, remote } = useRepos((s) => branchRefsOf(s.repos[path]?.refs, pr.sourceBranch));
   const review = REVIEW[pr.review];
   const check = CHECK[pr.checks];
   const passed = pr.checkRuns.filter((c) => c.state === 'success').length;

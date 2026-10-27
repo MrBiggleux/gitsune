@@ -19,11 +19,12 @@ import {
   Workflow,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { useAiEnabled } from '../../store/assist';
 import { useRepoIssues } from '../../store/issues';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepos } from '../../store/repos';
 import { useRepoSettings } from '../../store/repoSettings';
 import { useSettings } from '../../store/settings';
 import { useTabs } from '../../store/tabs';
@@ -58,7 +59,20 @@ export function Toolbar({
   trailing?: ReactNode;
 }) {
   const t = useT();
-  const repo = useRepo(path);
+  // Champs affichés seulement (pas la sélection ni le détail d'un commit).
+  const repo = useRepos(
+    useShallow((s) => {
+      const r = s.repos[path];
+      return {
+        info: r?.info ?? null,
+        stashCount: r?.stashes.length ?? 0,
+        view: r?.view.kind ?? 'graph',
+        flow: !!r?.flow?.enabled,
+        lfs: !!r?.lfs?.enabled,
+        prCount: r?.prs?.items.length ?? 0,
+      };
+    }),
+  );
   const open = useUi((s) => s.open);
   const pullRebase = useSettings((s) => s.pullRebase);
   // Stratégie du dépôt (`pull.rebase`, `pull.ff=only`), sinon le réglage global.
@@ -68,14 +82,13 @@ export function Toolbar({
   // Nom choisi pour l'onglet (renommage), sinon celui du dépôt.
   const alias = useTabs((s) => s.aliases[path]);
   const aiEnabled = useAiEnabled();
-  const info = repo?.info;
+  const info = repo.info;
   if (!info) return null;
   const head = info.head;
   const hasRemote = info.remotes.length > 0;
   const prsSupported = info.remotes.some((r) => r.hosted && r.hosted.provider !== 'generic');
   const issuesSupported = info.remotes.some((r) => supportsIssues(r.hosted?.provider));
-  const stashCount = repo.stashes.length;
-  const view = repo.view.kind;
+  const { stashCount, view } = repo;
   // Agents cloud (Copilot, Claude Code) : avec les fonctions IA et un remote GitHub.
   const agentsSupported = aiEnabled && info.remotes.some((r) => r.hosted?.provider === 'github');
   // Page du dépôt chez son hébergeur : origin d'abord ; les autres au clic droit.
@@ -96,7 +109,8 @@ export function Toolbar({
           className="toolbar-branch"
           title={`${head.branch ? `${head.branch} · ` : ''}${t('repo.toolbar.switchBranch')}`}
           onClick={(e) => {
-            const locals = repo.refs.filter((r) => r.kind === 'local');
+            const refs = useRepos.getState().repos[path]?.refs ?? [];
+            const locals = refs.filter((r) => r.kind === 'local');
             openMenuBelow(e.currentTarget, [
               `#${t('repo.toolbar.localBranches')}` as const,
               ...locals.slice(0, 18).map((r) => ({
@@ -233,10 +247,10 @@ export function Toolbar({
         <ToolButton
           icon={<Workflow size={17} />}
           label="Git Flow"
-          active={!!repo.flow?.enabled}
+          active={repo.flow}
           onClick={() => open({ kind: 'repo-settings', path, section: 'flow' })}
           menu={
-            repo.flow?.enabled
+            repo.flow
               ? (el) =>
                   openMenuBelow(el, [
                     `#${t('repo.toolbar.flowStart')}` as const,
@@ -274,7 +288,7 @@ export function Toolbar({
           icon={<HardDriveDownload size={17} />}
           label="LFS"
           title={t('repo.toolbar.lfsTitle')}
-          active={!!repo.lfs?.enabled}
+          active={repo.lfs}
           onClick={() => open({ kind: 'repo-settings', path, section: 'lfs' })}
         />
         {prsSupported && (
@@ -282,7 +296,7 @@ export function Toolbar({
             icon={<GitPullRequest size={17} />}
             label={t('repo.toolbar.pullRequests')}
             active={view === 'prs' || view === 'pr-review'}
-            count={repo.prs?.items.length ?? 0}
+            count={repo.prCount}
             neutralCount
             onClick={() =>
               useRepos
