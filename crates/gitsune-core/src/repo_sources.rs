@@ -535,6 +535,22 @@ enum Wanted {
     Block(String),
 }
 
+/// La source propose-t-elle encore l'élément déployé ? Test d'existence seulement (sans lire
+/// chaque fichier d'une skill ou des hooks, comme `wanted`).
+fn still_offered(cache: &Path, source: &Source, d: &RepoDeployment) -> Result<bool> {
+    match d.key.kind {
+        RepoItemKind::Skill => Ok(source.scope.skills()
+            && skills_root(cache)
+                .join(&d.key.item)
+                .join("SKILL.md")
+                .is_file()),
+        RepoItemKind::Hooks => Ok(hooks_root(cache)
+            .filter(|_| source.scope.hooks())
+            .is_some_and(|dir| !hook_files(cache, &dir).is_empty())),
+        _ => Ok(wanted(cache, source, d)?.is_some()),
+    }
+}
+
 fn wanted(cache: &Path, source: &Source, d: &RepoDeployment) -> Result<Option<Wanted>> {
     let key = &d.key;
     Ok(match key.kind {
@@ -848,9 +864,9 @@ impl SourcesStore {
             view.status = RepoDeploymentStatus::SourceMissing;
             return view;
         };
-        match wanted(&cache, &source, d) {
-            Ok(Some(_)) => {}
-            Ok(None) => {
+        match still_offered(&cache, &source, d) {
+            Ok(true) => {}
+            Ok(false) => {
                 view.status = RepoDeploymentStatus::Orphan;
                 return view;
             }

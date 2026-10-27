@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use git2::{build::CheckoutBuilder, ApplyLocation, ApplyOptions, Repository, Status};
+use git2::{build::CheckoutBuilder, ApplyLocation, ApplyOptions, Repository};
 
 use crate::diff::workdir_diff;
 use crate::error::Result;
@@ -81,10 +81,15 @@ pub fn unstage(path: &str, files: &[String]) -> Result<()> {
 pub fn discard(path: &str, files: &[String]) -> Result<()> {
     let repo = open(path)?;
     let dir = repo::workdir(&repo)?;
+    // Suivi ou non : une lecture de l'index pour tous les fichiers (« Tout abandonner » sur
+    // 5 000 fichiers faisait 5 000 statuts). Absent de l'index, à toutes les étapes d'un
+    // conflit comprises : non suivi (ou suppression indexée, recréé), donc supprimé.
+    let index = repo.index()?;
+    let in_index =
+        |file: &str| (0..=3).any(|stage| index.get_path(Path::new(file), stage).is_some());
     let mut tracked = Vec::new();
     for file in files {
-        let status = repo.status_file(Path::new(file)).unwrap_or(Status::WT_NEW);
-        if status.contains(Status::WT_NEW) {
+        if !in_index(file) {
             let full = dir.join(file);
             if full.is_dir() {
                 std::fs::remove_dir_all(&full)?;

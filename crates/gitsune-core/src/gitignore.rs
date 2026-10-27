@@ -2,8 +2,10 @@
 //! Lecture, écriture (sans commit), ajout de règles sans doublon, et aperçu de ce qu'un jeu
 //! de règles ignorerait dans le dépôt, évalué à part des règles déjà en place.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime};
 
 use git2::{Repository, StatusOptions};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
@@ -97,16 +99,33 @@ fn matcher(root: &Path, rules: &str) -> Gitignore {
 
 /// Aperçu : éléments du dépôt (suivis, non suivis et déjà ignorés) que `rules` ignorerait.
 /// Un dossier entièrement ignoré n'apparaît qu'une fois, avec son nombre de fichiers.
-pub fn ignore_preview(path: &str, rules: &str) -> Result<IgnorePreview> {
-    let repo = open(path)?;
-    let root = workdir(&repo)?;
-    let ignore = matcher(&root, rules);
-    if ignore.is_empty() {
-        return Ok(IgnorePreview::default());
-    }
+/// Candidats de l'aperçu, par dépôt : (date et taille de l'index, moment du calcul, liste).
+type Candidates = Arc<Vec<(String, bool)>>;
+type CandidatesCache = HashMap<String, (IndexStamp, Instant, Candidates)>;
+static CANDIDATES: Mutex<Option<CandidatesCache>> = Mutex::new(None);
+/// Durée de vie des candidats : les fichiers non suivis créés entre-temps apparaissent vite.
+const CANDIDATES_TTL: Duration = Duration::from_secs(15);
 
-    // Candidats : fichiers suivis (index), non suivis, et dossiers déjà ignorés (un seul
-    // élément chacun : on ne descend pas dedans).
+/// Date de modification et taille de l'index : il change à chaque `git add`, commit, checkout.
+type IndexStamp = Option<(SystemTime, u64)>;
+
+fn index_stamp(repo: &Repository) -> IndexStamp {
+    let meta = std::fs::metadata(repo.path().join("index")).ok()?;
+    Some((meta.modified().ok()?, meta.len()))
+}
+
+/// Candidats : fichiers suivis (index), non suivis, et dossiers déjà ignorés (un seul
+/// élément chacun : on ne descend pas dedans). Un statut complet descend tous les dossiers
+/// non suivis (des secondes sur 100 000 fichiers) : gardé quelques secondes par dépôt, l'aperçu
+/// recalculé à chaque pause de frappe ne refait que la correspondance avec les règles.
+fn candidates_of(path: &str, repo: &Repository) -> Result<Candidates> {
+    let stamp = index_stamp(repo);
+    if let Some(found) = CANDIDATES.lock().ok().and_then(|cache| {
+        let (seen, at, list) = cache.as_ref()?.get(path)?;
+        (*seen == stamp && at.elapsed() < CANDIDATES_TTL).then(|| list.clone())
+    }) {
+        return Ok(found);
+    }
     let mut candidates: Vec<(String, bool)> = Vec::new();
     let index = repo.index()?;
     for entry in index.iter() {
@@ -127,11 +146,33 @@ pub fn ignore_preview(path: &str, rules: &str) -> Result<IgnorePreview> {
             }
         }
     }
+    let candidates = Arc::new(candidates);
+    if let Ok(mut cache) = CANDIDATES.lock() {
+        let cache = cache.get_or_insert_with(HashMap::new);
+        // Peu de dépôts à la fois : on oublie les anciens.
+        cache.retain(|_, (_, at, _)| at.elapsed() < CANDIDATES_TTL);
+        cache.insert(
+            path.to_string(),
+            (stamp, Instant::now(), candidates.clone()),
+        );
+    }
+    Ok(candidates)
+}
+
+pub fn ignore_preview(path: &str, rules: &str) -> Result<IgnorePreview> {
+    let repo = open(path)?;
+    let root = workdir(&repo)?;
+    let ignore = matcher(&root, rules);
+    if ignore.is_empty() {
+        return Ok(IgnorePreview::default());
+    }
+
+    let candidates = candidates_of(path, &repo)?;
 
     // Dossier ignoré le plus haut placé, sinon le fichier lui-même.
     let mut dirs: BTreeMap<String, IgnoreEntry> = BTreeMap::new();
     let mut files: BTreeMap<String, IgnoreEntry> = BTreeMap::new();
-    for (path, tracked) in candidates {
+    for (path, tracked) in candidates.iter().map(|(p, t)| (p.as_str(), *t)) {
         let is_dir = path.ends_with('/');
         let trimmed = path.trim_end_matches('/');
         let parts: Vec<&str> = trimmed.split('/').collect();
