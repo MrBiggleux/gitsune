@@ -101,7 +101,7 @@ les installateurs sur ce poste et prépare le dossier attendu par le site du Bes
 
 ```sh
 npm run publication                                  # version de package.json
-npm run publication -- --version 0.5.0-beta.1        # préversion (package.json inchangé)
+npm run publication -- --version 0.5.0-beta.1        # préversion (package.json remis en l'état)
 npm run publication -- --release                     # + release GitHub, puis le site se republie
 npm run publication -- --sortie ../bestiaire/public/telechargements/gitsune
 npm run publication -- --notes-seules
@@ -114,6 +114,13 @@ npm run publication -- --notes-seules
 - **Notes** : section de la version dans `CHANGELOG.md` s'il existe, sinon commits
   (Conventional Commits) depuis le tag précédent, rangés comme le changelog des autres
   applications (✨ Nouveautés, 🐛 Corrections…).
+- **Version** : `--version` est écrite le temps de la compilation dans `package.json` et
+  `Cargo.toml` (version affichée par l'interface et vue par la mise à jour intégrée), puis
+  ces fichiers sont remis en l'état, même après une erreur ou un Ctrl+C.
+- **Signatures des mises à jour** : avec `TAURI_SIGNING_PRIVATE_KEY` (et
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), chaque installateur reçoit son `.sig`, publié à côté
+  (dossier du site et release). Avec `GITSUNE_UPDATE_PUBKEY` (clé publique compilée, qui fait
+  exiger les signatures), la clé privée est obligatoire : sinon le script refuse de publier.
 - **Systèmes** : chaque poste ne produit que ses installateurs ; compiler sur chaque système
   puis réunir les dossiers (un dossier existant est complété). Une préversion non numérique
   (`-beta.1`) n'a pas d'installateur MSI : WiX la refuse, seul l'installateur NSIS est produit.

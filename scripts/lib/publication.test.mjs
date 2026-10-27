@@ -12,6 +12,9 @@ import {
   porteLaVersion,
   refuseeParMsi,
   sectionDuChangelog,
+  signatureDesMisesAJour,
+  versionDeCargo,
+  versionDuPaquet,
 } from './publication.mjs';
 
 describe('publication locale', () => {
@@ -150,5 +153,49 @@ describe('publication locale', () => {
     expect(depotGitHub('https://github.com/MrBiggleux/datanuki.git')).toBe('MrBiggleux/datanuki');
     expect(depotGitHub('git@github.com:MrBiggleux/gitsune.git')).toBe('MrBiggleux/gitsune');
     expect(depotGitHub('http://127.0.0.1:1234/git/MrBiggleux/x')).toBeNull();
+  });
+
+  it('écrit la version dans package.json et Cargo.toml', () => {
+    const paquet =
+      '{\n  "name": "gitsune",\n  "version": "0.4.0",\n  "dependencies": {\n    "x": { "version": "1.0.0" }\n  }\n}\n';
+    expect(versionDuPaquet(paquet, '0.5.0-beta.1')).toBe(paquet.replace('0.4.0', '0.5.0-beta.1'));
+    expect(versionDuPaquet('{}', '1.0.0')).toBeNull();
+
+    const espace = [
+      '[workspace]',
+      'members = ["a"]',
+      '',
+      '[workspace.package]',
+      'version = "0.4.0" # x-release-please-version',
+      '',
+      '[workspace.dependencies]',
+      'serde = { version = "1" }',
+      'toml = "0.8"',
+    ].join('\n');
+    expect(versionDeCargo(espace, '0.5.0-beta.1')).toBe(
+      espace.replace('"0.4.0"', '"0.5.0-beta.1"'),
+    );
+    const paquetCargo =
+      '[package]\nname = "x"\nversion = "1.2.0"\n\n[dependencies]\nversion = "9"\n';
+    expect(versionDeCargo(paquetCargo, '1.3.0')).toBe(paquetCargo.replace('1.2.0', '1.3.0'));
+    // Version héritée de l'espace de travail : rien à changer dans ce fichier.
+    expect(versionDeCargo('[package]\nname = "x"\nversion.workspace = true\n', '1.0.0')).toBeNull();
+  });
+
+  it('signe les mises à jour selon les clés', () => {
+    const nom = 'GITSUNE_UPDATE_PUBKEY';
+    expect(signatureDesMisesAJour({ nomClePublique: nom })).toEqual({ signer: false });
+    expect(signatureDesMisesAJour({ clePrivee: 'k' })).toEqual({ signer: true });
+    expect(
+      signatureDesMisesAJour({ clePrivee: 'k', nomClePublique: nom, clePublique: 'p' }),
+    ).toEqual({
+      signer: true,
+    });
+    expect(signatureDesMisesAJour({ clePrivee: 'k', nomClePublique: nom }).avertissement).toContain(
+      nom,
+    );
+    const refus = signatureDesMisesAJour({ nomClePublique: nom, clePublique: 'p' });
+    expect(refus.signer).toBe(false);
+    expect(refus.erreur).toContain('TAURI_SIGNING_PRIVATE_KEY');
   });
 });

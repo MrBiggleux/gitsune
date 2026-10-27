@@ -12,14 +12,19 @@
  *                          [--sans-compilation] [--notes-seules] [--bundles nsis,msi]
  *                          [--target aarch64-apple-darwin] [--release [--sans-site]]
  *
- * - Version : celle de package.json, ou `--version` (préversion comprise), passée à Tauri par
- *   un fichier de configuration : package.json n'est pas modifié.
+ * - Version : celle de package.json, ou `--version` (préversion comprise) : écrite le temps de
+ *   la compilation dans package.json et Cargo.toml (version vue par l'interface et par le
+ *   moteur, `CARGO_PKG_VERSION`) et passée à Tauri, puis les fichiers sont remis en l'état.
  * - Notes : la commande `notes` des réglages s'il y en a une, sinon la section de la version
  *   dans CHANGELOG.md (release-please), sinon les commits Conventional Commits depuis le tag
  *   précédent (`--depuis` : tag ou commit de départ), rangés par rubrique.
  * - Fichiers : installateurs de ce système (un seul système par poste : compiler aussi sur les
  *   autres et réunir les dossiers ; un dossier existant est complété, pas vidé).
  *   `--sans-compilation` : reprend ceux déjà compilés pour cette version.
+ * - Signatures des mises à jour : avec `TAURI_SIGNING_PRIVATE_KEY` (et
+ *   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), chaque installateur reçoit son `.sig` (`tauri signer
+ *   sign`), publié à côté. Refus si la clé publique compilée (réglage `clePublique`) est
+ *   définie sans clé privée : l'application exigerait des signatures absentes.
  * - Historique : `historique.json` à la racine du dossier de sortie, au format du site
  *   (version, date, préversion, notes ; la plus récente d'abord) : l'existant est complété,
  *   la version publiée remplacée, et les versions de CHANGELOG.md ajoutées s'il y en a un.
@@ -38,13 +43,15 @@
  *   notes         commande qui écrit les notes sur sa sortie (`{version}` remplacé)
  *   tag           tag des versions (défaut : `v{version}`)
  *   site          dépôt du site à prévenir (défaut : MrBiggleux/bestiaire ; vide : aucun)
+ *   clePublique   variable de la clé publique des mises à jour compilée dans l'application
+ *                 (Gitsune : GITSUNE_UPDATE_PUBKEY ; défaut : aucune)
  *
  * Script commun aux applications de la suite (Datanuki, Gitsune, Makeneko, Loginu,
  * Snapitachi, Galerisu) : le corriger dans toutes.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -59,6 +66,9 @@ import {
   porteLaVersion,
   refuseeParMsi,
   sectionDuChangelog,
+  signatureDesMisesAJour,
+  versionDeCargo,
+  versionDuPaquet,
   versionsDuChangelog,
 } from './lib/publication.mjs';
 
@@ -143,6 +153,7 @@ async function reglagesDe(paquet) {
     notes: null,
     tag: 'v{version}',
     site: 'MrBiggleux/bestiaire',
+    clePublique: null,
     ...paquet.publication,
   };
 }
@@ -277,14 +288,56 @@ async function dossiersBundle() {
   return dossiers.filter(existsSync);
 }
 
+/**
+ * Écrit `version` dans package.json et les Cargo.toml (racine, src-tauri) le temps de la
+ * compilation ; Cargo.lock, que Cargo met à jour, est gardé aussi. Renvoie la remise en
+ * l'état, faite aussi si le script est interrompu (Ctrl+C) ou échoue.
+ */
+function ecrireVersion(version) {
+  const originaux = new Map();
+  const modifier = (relatif, transformer) => {
+    const chemin = path.join(racine, relatif);
+    if (!existsSync(chemin)) return;
+    const texte = readFileSync(chemin, 'utf8');
+    const nouveau = transformer ? transformer(texte, version) : texte;
+    if (nouveau === null) return;
+    originaux.set(chemin, texte);
+    if (nouveau !== texte) writeFileSync(chemin, nouveau);
+  };
+  modifier('package.json', versionDuPaquet);
+  for (const dossier of ['', 'src-tauri']) {
+    modifier(path.join(dossier, 'Cargo.toml'), versionDeCargo);
+    modifier(path.join(dossier, 'Cargo.lock'));
+  }
+  let fait = false;
+  const restaurer = () => {
+    if (fait) return;
+    fait = true;
+    for (const [chemin, texte] of originaux) writeFileSync(chemin, texte);
+    process.off('exit', restaurer);
+    process.off('SIGINT', interrompu);
+  };
+  const interrompu = () => {
+    restaurer();
+    process.exit(130);
+  };
+  process.on('exit', restaurer);
+  process.on('SIGINT', interrompu);
+  console.log(`Version ${version} écrite le temps de la compilation (package.json, Cargo.toml).`);
+  return restaurer;
+}
+
+/** Signe un installateur pour les mises à jour (`<fichier>.sig` à côté). */
+function signer(fichier) {
+  const args = ['run', 'tauri', '--', 'signer', 'sign', windows ? `"${fichier}"` : fichier];
+  const resultat = spawnSync('npm', args, { cwd: racine, stdio: 'inherit', shell: windows });
+  if (resultat.status !== 0 || !existsSync(`${fichier}.sig`))
+    throw new Error(`Signature impossible : ${path.basename(fichier)}`);
+}
+
 /** Compile les installateurs de ce système : commandes des réglages, sinon `tauri build`. */
 async function compiler(version, versionDuPaquet, reglages) {
   if (reglages.compilation) {
-    if (version !== versionDuPaquet)
-      throw new Error(
-        `Version ${version} différente de package.json (${versionDuPaquet}) : la changer d'abord` +
-          ' (compilation propre à l’application).',
-      );
     for (const commande of reglages.compilation) shell(gabarit(commande, { version }));
     return;
   }
@@ -380,6 +433,15 @@ async function main() {
   if (!MOTIF_VERSION.test(version))
     throw new Error(`Version invalide : ${version} (attendu : 1.2.3 ou 1.2.3-beta.1).`);
 
+  const signature = signatureDesMisesAJour({
+    clePrivee: process.env.TAURI_SIGNING_PRIVATE_KEY,
+    nomClePublique: reglages.clePublique,
+    clePublique: reglages.clePublique ? process.env[reglages.clePublique] : undefined,
+  });
+  if (signature.erreur && !options['notes-seules']) throw new Error(signature.erreur);
+  if (signature.avertissement && !options['notes-seules'])
+    console.warn(`Attention : ${signature.avertissement}`);
+
   const dossierApp = path.resolve(racine, options.sortie);
   const dossier = path.join(dossierApp, version);
   await mkdir(dossier, { recursive: true });
@@ -388,10 +450,18 @@ async function main() {
   const versions = await ecrireHistorique(dossierApp, version, notes, reglages);
 
   let copies = [];
+  const signatures = [];
   if (!options['notes-seules']) {
     const debut = Date.now();
     const compile = !options['sans-compilation'];
-    if (compile) await compiler(version, paquet.version, reglages);
+    if (compile) {
+      const restaurer = version !== paquet.version ? ecrireVersion(version) : () => {};
+      try {
+        await compiler(version, paquet.version, reglages);
+      } finally {
+        restaurer();
+      }
+    }
     // Compilés à l'instant, ou déjà là et au nom de la version.
     for (const bundle of await dossiersBundle()) {
       for (const fichier of await fichiersSous(bundle)) {
@@ -417,6 +487,11 @@ async function main() {
       console.warn(
         `Attention : aucun installateur ${version} trouvé dans target/…/release/bundle.`,
       );
+    if (signature.signer)
+      for (const nom of copies) {
+        signer(path.join(dossier, nom));
+        signatures.push(`${nom}.sig`);
+      }
   }
 
   const relatif = path.relative(process.cwd(), dossier) || dossier;
@@ -425,11 +500,11 @@ async function main() {
   );
   console.log(`${reglages.application} ${version} → ${relatif}`);
   console.log('  notes.md');
-  for (const nom of copies) console.log(`  ${nom}`);
+  for (const nom of [...copies, ...signatures].sort()) console.log(`  ${nom}`);
 
   if (options.release) {
     if (copies.length === 0) throw new Error('Aucun installateur : pas de release.');
-    publierRelease(version, dossier, copies, reglages);
+    publierRelease(version, dossier, [...copies, ...signatures], reglages);
   } else {
     console.log(
       `\nSite du Bestiaire : copier ce dossier et historique.json dans` +
