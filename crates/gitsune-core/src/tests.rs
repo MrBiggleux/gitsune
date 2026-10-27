@@ -442,6 +442,32 @@ fn cherry_pick_revert_reset_tags() {
 }
 
 #[test]
+fn reference_vers_un_objet_absent() {
+    // Dépôt abîmé, clone partiel, fetch interrompu : une branche distante désigne un commit
+    // absent de la copie. Le dépôt s'ouvre quand même (branche ignorée), comme avec Git.
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "base");
+    let ghost = r.path.join(".git/refs/remotes/origin/fantome");
+    std::fs::create_dir_all(ghost.parent().unwrap()).unwrap();
+    std::fs::write(&ghost, "0123456789abcdef0123456789abcdef01234567\n").unwrap();
+    let page = repo::log(
+        r.p(),
+        &LogOptions {
+            skip: 0,
+            limit: 100,
+            include_stashes: true,
+            branch: None,
+            hidden: Vec::new(),
+        },
+    )
+    .unwrap();
+    assert_eq!(page.commits.len(), 1);
+    repo::refs(r.p()).unwrap();
+    repo::info(r.p()).unwrap();
+    diff::status(r.p(), false).unwrap();
+}
+
+#[test]
 fn remises() {
     let r = Repo::new();
     r.commit("a.txt", "a\n", "base");

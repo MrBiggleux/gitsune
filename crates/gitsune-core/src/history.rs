@@ -138,32 +138,40 @@ fn full_walk(repo: &Repository, snapshot: &Snapshot) -> Result<Vec<Oid>> {
     walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
     match snapshot.tip {
         Some(tip) => walk.push(tip)?,
-        // Branches masquées : les sommets retenus un par un (tags annotés : le commit).
-        None if !snapshot.hidden.is_empty() => {
-            for (_, target) in &snapshot.refs {
-                if let Some(id) = peel(repo, *target) {
-                    walk.push(id)?;
-                }
-            }
-        }
+        // Sommets retenus un par un (tags annotés : le commit étiqueté). Une référence vers
+        // un objet absent de la copie (dépôt abîmé, clone partiel, `alternates` introuvable,
+        // fetch interrompu) est ignorée : avec `push_glob`, elle empêchait d'ouvrir le dépôt
+        // (« object not found - no match for id »).
         None => {
-            walk.push_glob("refs/heads")?;
-            walk.push_glob("refs/remotes")?;
-            walk.push_glob("refs/tags")?;
-            if repo.head().is_ok() {
-                walk.push_head()?;
+            for (name, target) in &snapshot.refs {
+                match peel(repo, *target) {
+                    Some(id) => walk.push(id)?,
+                    None if repo.find_object(*target, None).is_err() => {
+                        log::warn!("référence {name} ignorée : objet {target} absent de la copie");
+                    }
+                    // Tag d'arbre ou de fichier : ignoré aussi par Git.
+                    None => {}
+                }
             }
         }
     }
     for id in &snapshot.stashes {
-        walk.push(*id)?;
+        if repo.find_commit(*id).is_ok() {
+            walk.push(*id)?;
+        }
     }
     let internal = stash_internals(repo, &snapshot.stashes);
     let mut ids = Vec::new();
     for id in walk {
-        let id = id?;
-        if !internal.contains(&id) {
-            ids.push(id);
+        match id {
+            Ok(id) if !internal.contains(&id) => ids.push(id),
+            Ok(_) => {}
+            // Parent absent (historique incomplet) : l'historique s'arrête là plutôt que de
+            // rendre le dépôt impossible à ouvrir.
+            Err(e) => {
+                log::warn!("historique incomplet : {}", e.message());
+                break;
+            }
         }
     }
     Ok(ids)
