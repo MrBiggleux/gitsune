@@ -16,6 +16,7 @@ import {
   RefreshCw,
   UserRoundPlus,
   X,
+  FolderTree,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useT, type MessageKey } from '../../i18n';
@@ -437,6 +438,13 @@ function PrCard({
           branch && {
             label: t('repo.prs.checkoutTitle', { branch: pr.sourceBranch }),
             onClick: () => void git.checkoutRef(path, branch),
+          },
+          // Relire sans quitter sa branche : la branche de la PR dans un worktree à part.
+          branch && {
+            label: t('worktrees.reviewInWorktree'),
+            icon: <FolderTree size={15} />,
+            onClick: () =>
+              useUi.getState().open({ kind: 'worktree', path, branch: branch.shorthand }),
           },
           '-',
           {

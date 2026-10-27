@@ -165,6 +165,9 @@
   appel, arbres lus une fois) ; l'historique d'une ligne enchaîne des blames limités à cette
   ligne et le diff d'un seul fichier par étape (30 au plus). La PR d'origine d'un commit est
   cherchée chez l'hébergeur pour le seul commit consulté, et gardée en mémoire.
+- **Worktrees** (`worktree.rs`) : liste lue sans statut de fichiers (HEAD de chaque copie),
+  relue seulement quand les références du dépôt changent (`store/worktrees.ts`) ; le statut
+  d'un worktree n'est calculé qu'au moment de le supprimer (modifications à perdre ?).
 - **Statut** (`diff.rs`) : les lignes +/- de chaque fichier sont gardées par versions comparées
   (blobs côté index ; blob de l'index, taille et date côté copie de travail) ; un fichier
   modifié il y a moins de 2 s est toujours recompté. Au-delà de 20 000 fichiers suivis, l'état

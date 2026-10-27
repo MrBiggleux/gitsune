@@ -145,7 +145,7 @@ export const sr: HelpContent = {
       title: 'Grane i tagovi',
       summary: 'Kreirajte, pratite, spajajte, rebase-ujte i čistite grane.',
       keywords:
-        'grana checkout kreiraj preimenuj obriši praćena upstream praćenje merge rebase squash spojena zaštićena tag stash čišćenje glavna',
+        'grana checkout kreiraj preimenuj obriši praćena upstream praćenje merge rebase squash spojena zaštićena tag stash čišćenje glavna worktree radna kopija agent',
       blocks: [
         {
           type: 'p',
@@ -167,6 +167,17 @@ export const sr: HelpContent = {
             'Kada je **praćena grana obrisana** na serveru, traka nudi prelazak na glavnu granu i njeno ažuriranje, a zatim brisanje stare grane.',
             'Gitsune prepoznaje spajanja **squash-om** i **rebase-om**: grana je označena kao „spojena”, a njen meni nudi „Obriši (spojena u main)”. Opcija **Spojene udaljene grane** (Podešavanja › Izgled, podrazumevano isključena jer je skuplja): ista ikona na udaljenim granama već spojenim u glavnu granu njihovog remote-a, za brisanje sa servera.',
             '**Zaštićene grane** (podešavanja repozitorijuma, ili [zajednička pravila](#repoSettings) za sve repozitorijume ili radni prostor) imaju katanac: Gitsune traži potvrdu pre njihovog brisanja ili force push-a.',
+          ],
+        },
+        { type: 'h', text: 'Worktree-ovi' },
+        {
+          type: 'list',
+          items: [
+            '**Worktree** je druga radna kopija istog repozitorijuma, na sopstvenoj grani: pregledajte PR, ispravite hitnu grešku ili pustite AI agenta da radi, bez napuštanja svoje grane i bez stash-ovanja izmena.',
+            'Odeljak **Worktree-ovi** u bočnoj traci ih prikazuje sa granom: glavna kopija, worktree-ovi koje je napravio agent (Claude Code, Codex…: ikonica robota), fascikla koja nije pronađena (za čišćenje). **Dvostruki klik**: otvori u kartici; **desni klik**: fascikla, terminal, zaključavanje, brisanje.',
+            '**Pravljenje**: dugme **+** odeljka, „Novi worktree na ovoj grani…” u meniju grane, ili „Pregledaj u worktree-u…” na pull request-u. Udaljena grana daje lokalnu granu koja je prati; fascikla se predlaže pored repozitorijuma (`<repozitorijum>.worktrees/<grana>`).',
+            '**Brisanje** uklanja fasciklu, ne granu; ako ostanu izmene koje nisu commit-ovane, druga potvrda to jasno kaže. **Zaključan** worktree se ne briše niti čisti.',
+            'Grana izvučena u drugom worktree-u ima malu ikonicu: Git ne dozvoljava da se izvuče dva puta.',
           ],
         },
         {

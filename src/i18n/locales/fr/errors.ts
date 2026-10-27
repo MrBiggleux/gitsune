@@ -23,6 +23,9 @@ export const errors = {
     'Identité Git manquante : renseignez votre nom et votre adresse (user.name, user.email).',
   hunkNotFound: 'Bloc introuvable : le fichier a changé, rafraîchissez l’affichage.',
   hunkWithIgnoredWhitespace: 'Impossible de stage un hunk quand les espaces sont ignorés.',
+  branchCheckedOut: 'Branche déjà extraite dans une autre copie de travail ({subject}).',
+  worktreeLocked: 'Le worktree « {subject} » est verrouillé : déverrouillez-le d’abord.',
+  worktreeHasChanges: 'Le worktree « {subject} » a des modifications non commitées.',
   noLinesSelected: 'Aucune ligne modifiée choisie.',
   linesUnsupported:
     '« {subject} » ne s’indexe pas ligne par ligne (fichier binaire, supprimé ou trop gros) : indexez-le en entier.',

@@ -48,6 +48,7 @@ pub mod submodule;
 pub mod transfer;
 pub mod types;
 pub mod workspace;
+pub mod worktree;
 
 pub use error::{Error, ErrorCode, Result};
 pub use lfs::GitRuntime;

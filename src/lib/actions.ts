@@ -25,7 +25,11 @@ import { mergeHow } from './mergeHow';
 import { isMergedState, loadMergedPrs, useMergeStates } from '../store/mergeStates';
 import { confirm, useUi } from '../store/ui';
 import { backend } from './backend';
+import { openRepo } from './open';
+import { useWorktrees } from '../store/worktrees';
 import type {
+  NewWorktree,
+  WorktreeInfo,
   IgnoreTarget,
   MergeOutcome,
   PullStrategy,
@@ -465,6 +469,71 @@ export const git = {
     if (ref.kind === 'local' && ref.isHead) return;
     if (ref.kind === 'tag') return git.checkoutCommit(path, ref.target);
     await git.checkout(path, ref.shorthand);
+  },
+
+  /** Crée un worktree (branche existante ou nouvelle) et l'ouvre dans un onglet si `open`. */
+  async addWorktree(path: string, worktree: NewWorktree, open: boolean) {
+    const info = await run(path, t('worktrees.addFailed'), () =>
+      backend.addWorktree(path, worktree),
+    );
+    await useWorktrees.getState().load(path);
+    if (!info) return;
+    notify.success(t('worktrees.added', { branch: worktree.branch }), info.path, { path });
+    if (open) await openRepo(info.path);
+  },
+
+  /**
+   * Supprime un worktree (son dossier ; la branche reste). Confirmation, puis une seconde,
+   * explicite, s'il a des modifications non commitées (elles seraient perdues).
+   */
+  removeWorktree(path: string, worktree: WorktreeInfo) {
+    const label = worktree.branch ?? worktree.name;
+    const done = async (force: boolean) => {
+      try {
+        await backend.removeWorktree(path, worktree.name, force);
+      } catch (error) {
+        if (!force && isEngineError(error) && error.code === 'worktreeHasChanges') {
+          confirm({
+            title: t('worktrees.dirtyTitle', { name: label }),
+            message: t('worktrees.dirtyMessage'),
+            confirm: t('worktrees.removeAnyway'),
+            danger: true,
+            onConfirm: () => done(true),
+          });
+          return;
+        }
+        notify.error(t('worktrees.removeFailed'), error, { path });
+        return;
+      }
+      // Son onglet, s'il est ouvert, n'a plus de dossier.
+      const tabs = useTabs.getState();
+      for (const tab of tabs.tabs.filter((tab) => tab.path === worktree.path)) tabs.close(tab.id);
+      notify.success(t('worktrees.removed', { name: label }), undefined, { path });
+      await useWorktrees.getState().load(path);
+      await refresh(path);
+    };
+    confirm({
+      title: t('worktrees.removeTitle', { name: label }),
+      message: worktree.missing
+        ? t('worktrees.removeMissingMessage')
+        : t('worktrees.removeMessage', { path: worktree.path }),
+      confirm: t('common.delete'),
+      danger: true,
+      onConfirm: () => done(false),
+    });
+  },
+
+  async lockWorktree(path: string, worktree: WorktreeInfo, locked: boolean) {
+    await attempt(t('worktrees.lockFailed'), () =>
+      backend.lockWorktree(path, worktree.name, locked, locked ? 'gitsune' : null),
+    );
+    await useWorktrees.getState().load(path);
+  },
+
+  async pruneWorktrees(path: string) {
+    const count = await attempt(t('worktrees.pruneFailed'), () => backend.pruneWorktrees(path));
+    if (count !== undefined) notify.success(t('worktrees.pruned', { count }), undefined, { path });
+    await useWorktrees.getState().load(path);
   },
 
   createBranch: (path: string, name: string, from: string, checkout: boolean) =>

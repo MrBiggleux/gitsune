@@ -20,6 +20,7 @@ import {
   Trash2,
   GitCommitVertical,
   Lock,
+  FolderTree,
 } from 'lucide-react';
 import { memo, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
@@ -39,6 +40,8 @@ import { useUi } from '../../store/ui';
 import { openMenu, openMenuBelow } from '../Menu';
 import { refMenu, remoteMenu } from './refMenu';
 import { SubmodulesSection } from './SubmodulesSection';
+import { WorktreesSection } from './WorktreesSection';
+import { useBranchWorktree } from '../../store/worktrees';
 import { sectionMenu } from './sidebarMenu';
 import { GoneMark, RemoteMergedMark } from './GoneMark';
 import { refreshMergeStates, refreshRemoteMergeStates } from '../../store/mergeStates';
@@ -311,6 +314,8 @@ export const Sidebar = memo(function Sidebar({
             ))}
           </Section>
         )}
+
+        {shows('worktrees') && <WorktreesSection path={path} />}
 
         {showPrs && prs.length > 0 && (
           <Section
@@ -618,6 +623,8 @@ function RefItem({
   });
   // Branche protégée (paramètres du dépôt › Branches) : cadenas.
   const locked = useProtected(path, ref.kind === 'tag' ? null : ref.name);
+  // Branche extraite dans un autre worktree : on ne peut pas l'y extraire ici.
+  const elsewhere = useBranchWorktree(path, ref.kind === 'local' ? ref.shorthand : '');
   // Branche distante fusionnée (option) ; PR de l'hébergeur pour celles du remote principal.
   const remoteMarks = useSettings((s) => s.remoteMergeMarks) && ref.kind === 'remote';
   const main = useRepos((s) => mainRemote(s.repos[path]?.info?.remotes ?? [])?.name);
@@ -648,6 +655,11 @@ function RefItem({
       {locked && (
         <span className="side-lock" title={t('repoSettings.protection.badge')}>
           <Lock size={11} />
+        </span>
+      )}
+      {elsewhere && (
+        <span className="side-worktree" title={t('worktrees.elsewhere', { path: elsewhere })}>
+          <FolderTree size={11} />
         </span>
       )}
       {/* Branche suivie supprimée sur le serveur : avertissement bien visible. */}

@@ -4416,3 +4416,44 @@ button.history-card-pr.merged {
   height: auto;
   min-height: 0;
 }
+
+/* ── Worktrees (barre latérale) ──────────────────────────────────────────── */
+
+.worktree-item .side-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.worktree-folder {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+}
+.worktree-item.current .side-icon {
+  color: var(--accent);
+}
+.worktree-item.missing {
+  opacity: 0.6;
+}
+.worktree-item.missing .side-icon {
+  color: var(--warn);
+}
+.worktree-lock {
+  flex: none;
+}
+/* Copie ouverte dans cet onglet : point d'accent. */
+.worktree-here {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+/* Branche extraite dans un autre worktree. */
+.side-worktree {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--info);
+}

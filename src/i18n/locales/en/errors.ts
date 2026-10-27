@@ -20,6 +20,9 @@ export const errors: Messages['errors'] = {
   noIdentity: 'Missing Git identity: set your name and email (user.name, user.email).',
   hunkNotFound: 'Hunk not found: the file has changed, refresh the view.',
   hunkWithIgnoredWhitespace: 'Cannot stage a hunk while whitespace is ignored.',
+  branchCheckedOut: 'Branch already checked out in another working copy ({subject}).',
+  worktreeLocked: 'Worktree “{subject}” is locked: unlock it first.',
+  worktreeHasChanges: 'Worktree “{subject}” has uncommitted changes.',
   noLinesSelected: 'No changed line selected.',
   linesUnsupported:
     '“{subject}” cannot be staged line by line (binary, deleted or too large file): stage it as a whole.',

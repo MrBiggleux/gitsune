@@ -266,6 +266,82 @@ for (const repo of [
   ),
 ])
   repos.set(repo.path, repo);
+/* ── Worktrees (démo) ─────────────────────────────────────────────────────── */
+
+/** Worktree lié d'un dépôt de démo ; `missing` : dossier supprimé à la main. */
+interface DemoWorktree {
+  name: string;
+  path: string;
+  locked: boolean;
+  reason: string | null;
+  missing: boolean;
+}
+/** Dépôt principal → ses worktrees ; chemin d'un worktree → son dépôt principal. */
+const demoWorktrees = new Map<string, DemoWorktree[]>();
+const worktreeMain = new Map<string, string>();
+
+/**
+ * Copie de travail d'un worktree : commits, branches, tags, remotes et remises partagés avec
+ * le dépôt principal (mêmes objets), HEAD et modifications à elle.
+ */
+function worktreeRepo(main: DemoRepo, path: string, branch: string): DemoRepo {
+  const repo: DemoRepo = {
+    ...main,
+    path,
+    name: path.split('/').pop() ?? path,
+    head: { branch, commit: main.branches.get(branch) ?? null },
+    work: [],
+    op: null,
+  };
+  // Le compteur de création reste celui du dépôt principal (ordre des commits partagé).
+  Object.defineProperty(repo, 'seq', {
+    get: () => main.seq,
+    set: (value: number) => (main.seq = value),
+  });
+  return repo;
+}
+
+function addDemoWorktree(
+  main: DemoRepo,
+  path: string,
+  branch: string,
+  extra?: Partial<DemoWorktree>,
+) {
+  const name = path
+    .split('/')
+    .pop()!
+    .replace(/[^\w.-]+/g, '-');
+  const list = demoWorktrees.get(main.path) ?? [];
+  list.push({ name, path, locked: false, reason: null, missing: false, ...extra });
+  demoWorktrees.set(main.path, list);
+  if (!extra?.missing) {
+    repos.set(path, worktreeRepo(main, path, branch));
+    worktreeMain.set(path, main.path);
+  }
+  return name;
+}
+
+{
+  // Gitsune : un worktree pour une fonction en cours, un autre créé par un agent (Claude
+  // Code), et un dont le dossier a été supprimé à la main.
+  const gitsune = repos.get(`${DEMO_ROOT}/gitsune`)!;
+  addDemoWorktree(
+    gitsune,
+    `${DEMO_ROOT}/gitsune.worktrees/palette-commandes`,
+    'feature/palette-commandes',
+  );
+  addDemoWorktree(
+    gitsune,
+    `${DEMO_ROOT}/gitsune/.claude/worktrees/conflict-demo`,
+    'experiment/conflict-demo',
+    {
+      locked: true,
+      reason: 'claude agent',
+    },
+  );
+  addDemoWorktree(gitsune, `${DEMO_ROOT}/gitsune-ancien`, 'main', { missing: true });
+}
+
 let accounts: Account[] = initialAccounts();
 let sshKeys: SshKey[] = initialSshKeys();
 const progressListeners = new Set<(event: ProgressEvent) => void>();
@@ -1784,6 +1860,99 @@ export const demoBackend: Backend = {
     });
     prune(repo);
     changed(repo);
+  },
+  async worktrees(path) {
+    await read();
+    const here = normalize(path);
+    repoAt(here);
+    const main = repos.get(worktreeMain.get(here) ?? here)!;
+    const entry = (repo: DemoRepo) => ({
+      branch: repo.head.branch,
+      head: repo.head.branch ? (repo.branches.get(repo.head.branch) ?? null) : repo.head.commit,
+    });
+    return copy([
+      {
+        name: '',
+        path: main.path,
+        ...entry(main),
+        main: true,
+        current: main.path === here,
+        locked: false,
+        lockReason: null,
+        missing: false,
+      },
+      ...(demoWorktrees.get(main.path) ?? [])
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((w) => ({
+          name: w.name,
+          path: w.path,
+          ...(w.missing ? { branch: null, head: null } : entry(repos.get(w.path)!)),
+          main: false,
+          current: w.path === here,
+          locked: w.locked,
+          lockReason: w.reason,
+          missing: w.missing,
+        })),
+    ]);
+  },
+  async addWorktree(path, worktree) {
+    await write();
+    const here = normalize(path);
+    repoAt(here);
+    const main = repos.get(worktreeMain.get(here) ?? here)!;
+    const target = normalize(worktree.path.trim());
+    const branch = worktree.branch.trim();
+    if (!branch) fail('nameRequired');
+    if (repos.has(target)) fail('alreadyExists', target);
+    if (worktree.base) {
+      if (main.branches.has(branch)) fail('branchExists', branch);
+      main.branches.set(branch, resolveRef(main, worktree.base).id);
+      if (main.remoteBranches.has(worktree.base)) main.upstreams.set(branch, worktree.base);
+    } else {
+      if (!main.branches.has(branch)) fail('branchNotFound', branch);
+      const holder = [main, ...(demoWorktrees.get(main.path) ?? []).map((w) => repos.get(w.path))]
+        .filter((r) => r !== undefined)
+        .find((r) => r.head.branch === branch);
+      if (holder) fail('branchCheckedOut', `${branch} → ${holder.path}`);
+    }
+    const name = addDemoWorktree(main, target, branch);
+    changed(main);
+    return (await demoBackend.worktrees(target)).find((w) => w.name === name)!;
+  },
+  async removeWorktree(path, name, force) {
+    await write();
+    const here = normalize(path);
+    const main = repos.get(worktreeMain.get(here) ?? here) ?? fail('notARepo', path);
+    const list = demoWorktrees.get(main.path) ?? [];
+    const wt = list.find((w) => w.name === name) ?? fail('notFound', name);
+    if (wt.locked) fail('worktreeLocked', name);
+    if (!force && !wt.missing && repos.get(wt.path)!.work.length) fail('worktreeHasChanges', name);
+    demoWorktrees.set(
+      main.path,
+      list.filter((w) => w !== wt),
+    );
+    repos.delete(wt.path);
+    worktreeMain.delete(wt.path);
+    changed(main);
+  },
+  async lockWorktree(path, name, locked, reason) {
+    await write();
+    const here = normalize(path);
+    const main = repos.get(worktreeMain.get(here) ?? here) ?? fail('notARepo', path);
+    const wt =
+      (demoWorktrees.get(main.path) ?? []).find((w) => w.name === name) ?? fail('notFound', name);
+    wt.locked = locked;
+    wt.reason = locked ? reason || null : null;
+  },
+  async pruneWorktrees(path) {
+    await write();
+    const here = normalize(path);
+    const main = repos.get(worktreeMain.get(here) ?? here) ?? fail('notARepo', path);
+    const list = demoWorktrees.get(main.path) ?? [];
+    const kept = list.filter((w) => !w.missing || w.locked);
+    demoWorktrees.set(main.path, kept);
+    return list.length - kept.length;
   },
   async blame(path, file, rev) {
     await sleep(120 + Math.floor(runtimeRng() * 200));

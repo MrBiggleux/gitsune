@@ -157,6 +157,12 @@ export const tauriBackend: Backend = {
     call<void>('stage_lines')({ path, file, staged, lines, options }),
   discardLines: (path, file, lines, options = DEFAULT_DIFF_OPTIONS) =>
     call<void>('discard_lines')({ path, file, lines, options }),
+  worktrees: (path) => call<never>('worktrees')({ path }),
+  addWorktree: (path, worktree) => call<never>('add_worktree')({ path, worktree }),
+  removeWorktree: (path, name, force) => call<void>('remove_worktree')({ path, name, force }),
+  lockWorktree: (path, name, locked, reason) =>
+    call<void>('lock_worktree')({ path, name, locked, reason }),
+  pruneWorktrees: (path) => call<never>('prune_worktrees')({ path }),
   blame: (path, file, rev) => call<never>('blame')({ path, file, rev }),
   fileHistory: (path, file, from, limit, follow) =>
     call<never>('file_history')({ path, file, from, limit, follow }),

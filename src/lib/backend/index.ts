@@ -56,6 +56,8 @@ import type {
   FileHistoryPage,
   LineChange,
   LineRef,
+  NewWorktree,
+  WorktreeInfo,
   DiffTarget,
   FetchOptions,
   FileBlob,
@@ -212,6 +214,14 @@ export interface Backend {
   ): Promise<void>;
   /** Abandonne seulement des lignes choisies des modifications non indexées. */
   discardLines(path: string, file: string, lines: LineRef[], options?: DiffOptions): Promise<void>;
+  /** Copie principale puis worktrees liés du dépôt. */
+  worktrees(path: string): Promise<WorktreeInfo[]>;
+  addWorktree(path: string, worktree: NewWorktree): Promise<WorktreeInfo>;
+  /** Supprime un worktree (dossier et entrée) ; `force` : même avec des modifications. */
+  removeWorktree(path: string, name: string, force: boolean): Promise<void>;
+  lockWorktree(path: string, name: string, locked: boolean, reason: string | null): Promise<void>;
+  /** Nettoie les worktrees dont le dossier a disparu ; renvoie leur nombre. */
+  pruneWorktrees(path: string): Promise<number>;
   /** Blame d'un fichier : copie de travail (`rev` nul) ou version d'un commit. */
   blame(path: string, file: string, rev: string | null): Promise<FileBlame>;
   /**

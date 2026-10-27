@@ -3983,3 +3983,81 @@ fn historique_d_une_ligne() {
     );
     assert!(steps[2].created && !steps[0].created);
 }
+
+#[test]
+fn worktrees_cycle_complet() {
+    let r = Repo::new();
+    r.commit("f.txt", "un\n", "init");
+    let main_branch = repo::info(r.p()).unwrap().head.branch.unwrap();
+    let parent = r._dir.path();
+    let wt_path = parent.join("depot.worktrees").join("revue pr");
+
+    // Nouvelle branche depuis HEAD, dans un dossier aux espaces.
+    let added = worktree::add(
+        r.p(),
+        &worktree::NewWorktree {
+            path: wt_path.to_string_lossy().into(),
+            branch: "revue/pr-12".into(),
+            base: Some("HEAD".into()),
+        },
+    )
+    .unwrap();
+    assert_eq!(added.branch.as_deref(), Some("revue/pr-12"));
+    assert!(wt_path.join("f.txt").is_file());
+
+    let list = worktree::list(r.p()).unwrap();
+    assert_eq!(list.len(), 2);
+    assert!(list[0].main && list[0].current);
+    assert_eq!(list[0].branch.as_deref(), Some(main_branch.as_str()));
+    assert_eq!(list[1].name, "revue-pr");
+    assert!(!list[1].current && !list[1].missing);
+    // Vu depuis le worktree : même liste, lui courant.
+    let from_wt = worktree::list(&wt_path.to_string_lossy()).unwrap();
+    assert!(from_wt[1].current && !from_wt[0].current);
+
+    // Branche déjà extraite ailleurs : refusé.
+    let err = worktree::add(
+        r.p(),
+        &worktree::NewWorktree {
+            path: parent.join("autre").to_string_lossy().into(),
+            branch: main_branch.clone(),
+            base: None,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(err.code, ErrorCode::BranchCheckedOut);
+
+    // Verrouillé : pas de suppression ; modifications : pas sans forcer.
+    worktree::set_locked(r.p(), "revue-pr", true, Some("relecture")).unwrap();
+    let locked = worktree::list(r.p()).unwrap();
+    assert_eq!(locked[1].lock_reason.as_deref(), Some("relecture"));
+    assert_eq!(
+        worktree::remove(r.p(), "revue-pr", true).unwrap_err().code,
+        ErrorCode::WorktreeLocked
+    );
+    worktree::set_locked(r.p(), "revue-pr", false, None).unwrap();
+    std::fs::write(wt_path.join("brouillon.txt"), "x").unwrap();
+    assert_eq!(
+        worktree::remove(r.p(), "revue-pr", false).unwrap_err().code,
+        ErrorCode::WorktreeHasChanges
+    );
+    worktree::remove(r.p(), "revue-pr", true).unwrap();
+    assert!(!wt_path.exists());
+    assert_eq!(worktree::list(r.p()).unwrap().len(), 1);
+
+    // Dossier supprimé à la main : signalé, puis nettoyé.
+    let gone = parent.join("disparu");
+    worktree::add(
+        r.p(),
+        &worktree::NewWorktree {
+            path: gone.to_string_lossy().into(),
+            branch: "revue/pr-12".into(),
+            base: None,
+        },
+    )
+    .unwrap();
+    std::fs::remove_dir_all(&gone).unwrap();
+    assert!(worktree::list(r.p()).unwrap()[1].missing);
+    assert_eq!(worktree::prune(r.p()).unwrap(), 1);
+    assert_eq!(worktree::list(r.p()).unwrap().len(), 1);
+}

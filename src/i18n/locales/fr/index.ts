@@ -13,6 +13,7 @@ import { gitflow } from './gitflow';
 import { identity } from './identity';
 import { workspaces } from './workspaces';
 import { submodules } from './submodules';
+import { worktrees } from './worktrees';
 import { spell } from './spell';
 import { stats } from './stats';
 import { hooks } from './hooks';
@@ -45,6 +46,7 @@ export const fr = {
   gitflow,
   identity,
   submodules,
+  worktrees,
   spell,
   stats,
   hooks,

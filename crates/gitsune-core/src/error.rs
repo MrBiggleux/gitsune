@@ -31,6 +31,9 @@ pub enum ErrorCode {
     HunkNotFound,
     HunkWithIgnoredWhitespace,
     NoLinesSelected,
+    BranchCheckedOut,
+    WorktreeLocked,
+    WorktreeHasChanges,
     LinesUnsupported,
     FileNotInCommit,
     /// Commits d'une pull request absents de la copie (un fetch les apporte).
@@ -296,6 +299,11 @@ impl fmt::Display for Error {
                 "indexation d'un bloc impossible quand les espaces sont ignorés".into()
             }
             ErrorCode::NoLinesSelected => "aucune ligne modifiée choisie".into(),
+            ErrorCode::BranchCheckedOut => format!("branche déjà extraite dans un worktree ({s})"),
+            ErrorCode::WorktreeLocked => format!("le worktree « {s} » est verrouillé"),
+            ErrorCode::WorktreeHasChanges => {
+                format!("le worktree « {s} » a des modifications non commitées")
+            }
             ErrorCode::LinesUnsupported => {
                 format!("« {s} » ne s'indexe pas ligne par ligne (binaire, supprimé ou trop gros)")
             }

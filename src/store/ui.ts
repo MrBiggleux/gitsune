@@ -48,6 +48,8 @@ export type Dialog =
   | { kind: 'stash'; path: string }
   | { kind: 'remote'; path: string; /** Remote à modifier (sinon : ajout). */ name?: string }
   | { kind: 'submodule'; path: string }
+  /** Nouveau worktree ; `branch` : branche proposée (locale, ou distante `origin/…`). */
+  | { kind: 'worktree'; path: string; branch?: string }
   /** Étiquette de dépôt : création (ajoutée à `assignTo`) ou modification (`id`). */
   | { kind: 'label'; id?: string; assignTo?: string }
   | {

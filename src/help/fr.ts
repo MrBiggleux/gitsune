@@ -144,7 +144,7 @@ export const fr: HelpContent = {
       title: 'Branches et tags',
       summary: 'Créer, suivre, fusionner, rebaser et nettoyer les branches.',
       keywords:
-        'branche checkout créer renommer supprimer suivie upstream suivi fusion merge rebase squash fusionnée protégée tag stash nettoyage principale',
+        'branche checkout créer renommer supprimer suivie upstream suivi fusion merge rebase squash fusionnée protégée tag stash nettoyage principale worktree worktrees copie de travail agent',
       blocks: [
         {
           type: 'p',
@@ -166,6 +166,17 @@ export const fr: HelpContent = {
             'Quand la **branche suivie a été supprimée** sur le serveur, un bandeau propose de passer sur la branche principale et de la mettre à jour, puis de supprimer l’ancienne branche.',
             'Gitsune détecte les fusions **par squash** et **par rebase** : la branche est marquée « fusionnée », et le menu propose « Supprimer (fusionnée dans main) ». Option **Branches distantes fusionnées** (Réglages › Apparence, désactivée par défaut car plus coûteuse) : la même icône sur les branches distantes déjà fusionnées dans la branche principale de leur remote, à supprimer du serveur.',
             'Les **branches protégées** (paramètres du dépôt, ou [règles communes](#repoSettings) à tous les dépôts ou à un espace de travail) portent un cadenas : Gitsune demande confirmation avant de les supprimer ou d’y pousser en force.',
+          ],
+        },
+        { type: 'h', text: 'Worktrees' },
+        {
+          type: 'list',
+          items: [
+            'Un **worktree** est une autre copie de travail du même dépôt, sur sa propre branche : relire une PR, corriger un bug urgent ou laisser un agent IA travailler, sans quitter votre branche ni remiser vos modifications.',
+            'La section **Worktrees** de la barre latérale les liste avec leur branche : copie principale, worktrees créés par un agent (Claude Code, Codex… : icône de robot), dossier introuvable (à nettoyer). **Double-clic** : l’ouvrir dans un onglet ; **clic droit** : dossier, terminal, verrou, suppression.',
+            '**Créer** : bouton **+** de la section, « Nouveau worktree sur cette branche… » dans le menu d’une branche, ou « Relire dans un worktree… » sur une pull request. Une branche distante donne une branche locale qui la suit ; le dossier est proposé à côté du dépôt (`<dépôt>.worktrees/<branche>`).',
+            '**Supprimer** retire le dossier, pas la branche ; s’il reste des modifications non commitées, une seconde confirmation le dit clairement. Un worktree **verrouillé** n’est ni supprimé ni nettoyé.',
+            'Une branche extraite dans un autre worktree porte une petite icône : Git ne permet pas de l’extraire deux fois.',
           ],
         },
         {

@@ -16,6 +16,7 @@ use gitsune_core::sources::{
     self, NewSource, SkillTarget, SourceOptions, SourcesCheck, SourcesInfo,
 };
 use gitsune_core::types::*;
+use gitsune_core::worktree::{self, NewWorktree, WorktreeInfo};
 use gitsune_core::{
     conflicts, diff, err, flow, index, lfs, ops, remote, repo, ssh, stash, stats, Error,
     GitRuntime, Progress,
@@ -1383,6 +1384,39 @@ pub async fn org_pull_requests(
 ) -> CmdResult<providers::github_org::OrgPullRequests> {
     let (account, token) = github_account(&state, &account_id).await?;
     providers::github_org::pull_requests(&state.http, &account, &token, &owner, &repos).await
+}
+
+/// Copie principale et worktrees liés du dépôt.
+#[tauri::command]
+pub async fn worktrees(path: String) -> CmdResult<Vec<WorktreeInfo>> {
+    blocking(move || worktree::list(&path)).await
+}
+
+#[tauri::command]
+pub async fn add_worktree(path: String, worktree: NewWorktree) -> CmdResult<WorktreeInfo> {
+    blocking(move || worktree::add(&path, &worktree)).await
+}
+
+/// Supprime un worktree (dossier et entrée) ; `force` : même avec des modifications.
+#[tauri::command]
+pub async fn remove_worktree(path: String, name: String, force: bool) -> CmdResult<()> {
+    blocking(move || worktree::remove(&path, &name, force)).await
+}
+
+#[tauri::command]
+pub async fn lock_worktree(
+    path: String,
+    name: String,
+    locked: bool,
+    reason: Option<String>,
+) -> CmdResult<()> {
+    blocking(move || worktree::set_locked(&path, &name, locked, reason.as_deref())).await
+}
+
+/// Nettoie les worktrees dont le dossier a disparu ; renvoie leur nombre.
+#[tauri::command]
+pub async fn prune_worktrees(path: String) -> CmdResult<usize> {
+    blocking(move || worktree::prune(&path)).await
 }
 
 /// Blame d'un fichier : copie de travail (`rev` vide) ou version d'un commit.

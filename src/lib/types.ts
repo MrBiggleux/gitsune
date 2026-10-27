@@ -190,6 +190,31 @@ export interface DiffLine {
   text: string;
 }
 
+/** Copie de travail d'un dépôt : la principale ou un worktree lié. */
+export interface WorktreeInfo {
+  /** Nom interne (`.git/worktrees/<nom>`) ; vide pour la copie principale. */
+  name: string;
+  path: string;
+  /** Branche extraite ; `null` : HEAD détachée ou worktree introuvable. */
+  branch: string | null;
+  head: string | null;
+  main: boolean;
+  /** Copie ouverte (celle du chemin demandé). */
+  current: boolean;
+  locked: boolean;
+  lockReason: string | null;
+  /** Dossier introuvable : à nettoyer. */
+  missing: boolean;
+}
+
+/** Nouveau worktree : dossier à créer, branche à y extraire (créée si `base` est donné). */
+export interface NewWorktree {
+  path: string;
+  branch: string;
+  /** Départ d'une nouvelle branche (commit, branche, `origin/…` suivie) ; `null` : existante. */
+  base: string | null;
+}
+
 /** Suite de lignes venues du même commit (blame). */
 export interface BlameHunk {
   /** `null` : lignes pas encore commitées (copie de travail). */

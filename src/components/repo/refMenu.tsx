@@ -13,6 +13,7 @@ import {
   Trash2,
   Unlink,
   Upload,
+  FolderTree,
 } from 'lucide-react';
 import { t } from '../../i18n';
 import { git } from '../../lib/actions';
@@ -95,6 +96,11 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
       label: t('repo.refMenu.newBranchHere'),
       icon: <GitBranchPlus size={15} />,
       onClick: () => open({ kind: 'branch', path, from: ref.target, fromLabel: ref.shorthand }),
+    },
+    !isCurrent && {
+      label: t('worktrees.fromBranch'),
+      icon: <FolderTree size={15} />,
+      onClick: () => open({ kind: 'worktree', path, branch: ref.shorthand }),
     },
     {
       label: t('repo.refMenu.newTagHere'),

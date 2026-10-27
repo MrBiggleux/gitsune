@@ -144,7 +144,7 @@ export const en: HelpContent = {
       title: 'Branches and tags',
       summary: 'Create, track, merge, rebase and clean up branches.',
       keywords:
-        'branch checkout create rename delete tracked upstream tracking merge rebase squash merged protected tag stash cleanup main',
+        'branch checkout create rename delete tracked upstream tracking merge rebase squash merged protected tag stash cleanup main worktree worktrees working copy agent',
       blocks: [
         {
           type: 'p',
@@ -166,6 +166,17 @@ export const en: HelpContent = {
             'When the **tracked branch was deleted** on the server, a banner offers to switch to the main branch and update it, then to delete the old branch.',
             'Gitsune detects merges **by squash** and **by rebase**: the branch is marked “merged”, and its menu offers “Delete (merged into main)”. **Merged remote branches** option (Settings › Appearance, off by default as it costs more): the same icon on remote branches already merged into their remote’s main branch, to delete from the server.',
             '**Protected branches** (repository settings, or [common rules](#repoSettings) for all repositories or a workspace) show a padlock: Gitsune asks for confirmation before deleting them or force pushing to them.',
+          ],
+        },
+        { type: 'h', text: 'Worktrees' },
+        {
+          type: 'list',
+          items: [
+            'A **worktree** is another working copy of the same repository, on its own branch: review a PR, fix an urgent bug or let an AI agent work, without leaving your branch or stashing your changes.',
+            'The **Worktrees** section of the sidebar lists them with their branch: main copy, worktrees created by an agent (Claude Code, Codex…: robot icon), missing folder (to clean up). **Double-click**: open it in a tab; **right-click**: folder, terminal, lock, delete.',
+            '**Create**: the section’s **+** button, “New worktree on this branch…” in a branch menu, or “Review in a worktree…” on a pull request. A remote branch gives a local branch tracking it; the folder is suggested next to the repository (`<repository>.worktrees/<branch>`).',
+            '**Delete** removes the folder, not the branch; if uncommitted changes remain, a second confirmation says so clearly. A **locked** worktree is neither deleted nor cleaned up.',
+            'A branch checked out in another worktree has a small icon: Git does not allow checking it out twice.',
           ],
         },
         {

@@ -21,6 +21,7 @@ import {
   TrackingDialog,
   StashDialog,
   TagDialog,
+  WorktreeDialog,
 } from './SimpleDialogs';
 
 /** Propriétés communes : le descripteur du dialogue, son état d'ouverture et la fermeture. */
@@ -118,6 +119,8 @@ function MainDialog() {
       return <LabelDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'submodule':
       return <SubmoduleDialog key={key} dialog={shown} open={open} onClose={close} />;
+    case 'worktree':
+      return <WorktreeDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'repo-settings':
       return <RepoSettingsDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'gitignore':
