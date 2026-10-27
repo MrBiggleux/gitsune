@@ -23,7 +23,6 @@ import {
   Tags,
   Webhook,
   FolderOpen,
-  FolderTree,
   UserRound,
   KeyRound,
   Layers,
@@ -68,7 +67,6 @@ import { ShortcutKeys } from '../ShortcutKeys';
 import { isWindows } from '../../lib/platform';
 import { AccountsSettings } from './AccountsDialog';
 import { GlobalHooksSettings } from './GlobalHooksSettings';
-import { SourcesSettings } from './SourcesSettings';
 import { LinksSettings } from './LinksSettings';
 import { LabelSettings } from '../RepoLabels';
 import { SpellSettings } from './SpellSettings';
@@ -92,7 +90,6 @@ type Section =
   | 'git'
   | 'rules'
   | 'hooks'
-  | 'sources'
   | 'links'
   | 'transfer'
   | 'stats'
@@ -123,7 +120,6 @@ const GROUPS: { id: string; sections: { id: Section; icon: ReactNode }[] }[] = [
       { id: 'git', icon: <GitBranch size={16} /> },
       { id: 'rules', icon: <Layers size={16} /> },
       { id: 'hooks', icon: <Webhook size={16} /> },
-      { id: 'sources', icon: <FolderTree size={16} /> },
       { id: 'links', icon: <Link2 size={16} /> },
     ],
   },
@@ -147,7 +143,15 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
     : GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => s.id !== 'skills') }));
   const [section, setSection] = useState<Section>(() => {
     // « Comptes » ouvert sur l'onglet SSH (anciens liens) : la section Clés SSH.
-    const wanted = dialog.section === 'accounts' && dialog.tab === 'ssh' ? 'ssh' : dialog.section;
+    // « Sources partagées » (anciens liens) : réparties dans Skills et Hooks.
+    const wanted =
+      dialog.section === 'accounts' && dialog.tab === 'ssh'
+        ? 'ssh'
+        : dialog.section === 'sources'
+          ? aiEnabled
+            ? 'skills'
+            : 'hooks'
+          : dialog.section;
     return SECTIONS.some((s) => s.id === wanted) ? (wanted as Section) : 'appearance';
   });
   // Règles : niveau édité (un espace de travail, sinon le commun).
@@ -211,7 +215,6 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
                 <RulesSettings workspace={rulesWorkspace} onWorkspace={setRulesWorkspace} />
               )}
               {section === 'hooks' && <GlobalHooksSettings />}
-              {section === 'sources' && <SourcesSettings />}
               {section === 'links' && <LinksSettings />}
               {section === 'labels' && (
                 <div className="settings-section">

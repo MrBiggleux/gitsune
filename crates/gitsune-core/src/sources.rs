@@ -57,6 +57,29 @@ pub enum UpdatePolicy {
     Prompt,
 }
 
+/// Ressources utilisées d'une source : un dépôt commun (hooks et skills), ou un dépôt par
+/// type de ressource. Le reste de son contenu est ignoré (ni proposé, ni déployé).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum SourceScope {
+    #[default]
+    All,
+    Hooks,
+    Skills,
+}
+
+impl SourceScope {
+    /// Hooks utilisés (hooks globaux, hooks déployés dans les dépôts).
+    pub fn hooks(self) -> bool {
+        self != SourceScope::Skills
+    }
+
+    /// Skills et fragments d'instructions utilisés.
+    pub fn skills(self) -> bool {
+        self != SourceScope::Hooks
+    }
+}
+
 /// Assistant dont le dossier de l'utilisateur reçoit les skills d'une source.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(rename_all = "kebab-case")]
@@ -123,6 +146,9 @@ pub struct Source {
     /// Skills à ne pas déployer (nom du dossier).
     #[serde(default)]
     pub excluded: Vec<String>,
+    /// Ressources utilisées (toutes par défaut, comme avant ce réglage).
+    #[serde(default)]
+    pub scope: SourceScope,
 }
 
 /// Nouvelle source.
@@ -137,6 +163,7 @@ pub struct NewSource {
     /// `None` : « proposer » si la source fournit des hooks, sinon « automatique ».
     pub policy: Option<UpdatePolicy>,
     pub account_id: Option<String>,
+    pub scope: SourceScope,
 }
 
 /// Réglages modifiables d'une source (seuls les champs présents changent).
@@ -151,6 +178,7 @@ pub struct SourceOptions {
     pub account_id: Option<String>,
     pub targets: Option<Vec<SkillTarget>>,
     pub excluded: Option<Vec<String>>,
+    pub scope: Option<SourceScope>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -446,14 +474,15 @@ impl SourcesStore {
         self.dirs.cache.join(id)
     }
 
-    /// Dossier des hooks d'une source (s'il existe), pour les hooks globaux.
+    /// Dossier des hooks d'une source (s'il existe et qu'elle sert aux hooks), pour les
+    /// hooks globaux.
     pub fn hooks_dir(&self, id: &str) -> Result<PathBuf> {
-        self.source(id)?;
-        let dir = self.cache_dir(id).join("hooks");
-        if !dir.is_dir() {
-            bail!(NoHooks, dir.to_string_lossy());
+        let source = self.source(id)?;
+        let cache = self.cache_dir(id);
+        match hooks_root(&cache).filter(|_| source.scope.hooks()) {
+            Some(dir) => Ok(dir),
+            None => bail!(NoHooks, cache.join("hooks").to_string_lossy()),
         }
-        Ok(dir)
     }
 
     pub(crate) fn target_dir(&self, target: SkillTarget) -> &Path {
@@ -485,7 +514,7 @@ impl SourcesStore {
         let dir = self.cache_dir(&source.id);
         let installed = dir.is_dir() && source.current.is_some();
         let content = if installed {
-            scan(&dir)
+            scan(&dir, source.scope)
         } else {
             SourceContent::default()
         };
@@ -511,12 +540,10 @@ impl SourcesStore {
         } else {
             SourceStatus::UpToDate
         };
-        let hooks_dir = dir.join("hooks");
+        let hooks_dir = hooks_root(&dir).filter(|_| source.scope.hooks());
         SourceView {
             status,
-            hooks_dir: hooks_dir
-                .is_dir()
-                .then(|| hooks_dir.to_string_lossy().into_owned()),
+            hooks_dir: hooks_dir.map(|d| d.to_string_lossy().into_owned()),
             can_rollback: source.previous.is_some(),
             content,
             deployments,
@@ -658,6 +685,7 @@ impl SourcesStore {
             last_error: None,
             targets: Vec::new(),
             excluded: Vec::new(),
+            scope: input.scope,
         };
         fs::create_dir_all(&self.dirs.cache)?;
         let installed = match kind {
@@ -676,7 +704,7 @@ impl SourcesStore {
         source.last_check = Some(now());
         // Sans politique choisie : proposer si la source fournit des hooks (code exécuté).
         if input.policy.is_none() {
-            let content = scan(&self.cache_dir(&id));
+            let content = scan(&self.cache_dir(&id), source.scope);
             source.policy = if content.hooks.is_empty() {
                 UpdatePolicy::Auto
             } else {
@@ -720,6 +748,9 @@ impl SourcesStore {
             }
             if let Some(excluded) = &options.excluded {
                 s.excluded = excluded.clone();
+            }
+            if let Some(scope) = options.scope {
+                s.scope = scope;
             }
         })?;
         // Canal ou branche changés : la version disponible est à recalculer.
@@ -1034,7 +1065,7 @@ impl SourcesStore {
         let content = source
             .as_ref()
             .filter(|s| s.current.is_some())
-            .map(|_| scan(&self.cache_dir(id)))
+            .map(|s| scan(&self.cache_dir(id), s.scope))
             .unwrap_or_default();
         let mut wanted: Vec<(String, SkillTarget)> = Vec::new();
         if let Some(source) = &source {
@@ -1072,7 +1103,7 @@ impl SourcesStore {
         manifest.deployments = kept;
         // Créations et mises à jour.
         for (skill, target) in &wanted {
-            let from = self.cache_dir(id).join("skills").join(skill);
+            let from = skills_root(&self.cache_dir(id)).join(skill);
             let dest = self.target_dir(*target).join(skill);
             let index = manifest
                 .deployments
@@ -1173,7 +1204,7 @@ impl SourcesStore {
             let dest = PathBuf::from(&d.path);
             remove_dir_all_safe(&dest)?;
             if wanted {
-                let from = self.cache_dir(id).join("skills").join(skill);
+                let from = skills_root(&self.cache_dir(id)).join(skill);
                 copy_tree(&from, &dest)?;
                 d.hash = folder_hash(&dest).ok();
                 d.source_hash = folder_hash(&from).ok();
@@ -1313,20 +1344,66 @@ fn checkout(dir: &Path, commit: &str) -> Result<()> {
 
 /* ── Contenu d'une source ─────────────────────────────────────────────────── */
 
-/// Hooks, skills, instructions et présentation trouvés dans un dossier de source.
-pub fn scan(dir: &Path) -> SourceContent {
-    let pack = fs::read_to_string(dir.join("gitsune-pack.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok());
-    let mut hooks: Vec<String> = list(&dir.join("hooks"))
+/// Dossier des skills d'une copie : `skills/`, sinon la racine (dépôt dédié aux skills,
+/// `<nom>/SKILL.md` directement à la racine).
+pub fn skills_root(dir: &Path) -> PathBuf {
+    let sub = dir.join("skills");
+    if sub.is_dir() {
+        sub
+    } else {
+        dir.to_path_buf()
+    }
+}
+
+/// Dossier des hooks d'une copie : `hooks/`, sinon la racine si elle contient des hooks
+/// Git (dépôt dédié aux hooks) ; `None` sans hook.
+pub fn hooks_root(dir: &Path) -> Option<PathBuf> {
+    let sub = dir.join("hooks");
+    if sub.is_dir() {
+        return Some(sub);
+    }
+    crate::hooks::KNOWN_HOOKS
+        .iter()
+        .any(|name| dir.join(name).is_file())
+        .then(|| dir.to_path_buf())
+}
+
+/// Fichiers d'un dossier de hooks : tous (scripts d'appoint compris) dans `hooks/`, seulement
+/// les noms de hooks Git à la racine d'un dépôt dédié (ni README, ni LICENSE…).
+pub fn hook_files(cache: &Path, hooks: &Path) -> Vec<String> {
+    let at_root = hooks == cache;
+    let mut out: Vec<String> = list(hooks)
         .into_iter()
         .filter(|(name, path)| {
-            path.is_file() && !name.starts_with('.') && !name.ends_with(".sample")
+            path.is_file()
+                && !name.starts_with('.')
+                && !name.ends_with(".sample")
+                && (!at_root || crate::hooks::KNOWN_HOOKS.contains(&name.as_str()))
         })
         .map(|(name, _)| name)
         .collect();
-    hooks.sort();
-    let mut skills: Vec<SourceSkill> = list(&dir.join("skills"))
+    out.sort();
+    out
+}
+
+/// Hooks, skills, instructions et présentation trouvés dans un dossier de source, limités
+/// aux ressources que la source fournit (`scope`).
+pub fn scan(dir: &Path, scope: SourceScope) -> SourceContent {
+    let pack = fs::read_to_string(dir.join("gitsune-pack.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok());
+    let hooks = hooks_root(dir)
+        .filter(|_| scope.hooks())
+        .map(|hooks| hook_files(dir, &hooks))
+        .unwrap_or_default();
+    if !scope.skills() {
+        return SourceContent {
+            pack,
+            hooks,
+            ..SourceContent::default()
+        };
+    }
+    let mut skills: Vec<SourceSkill> = list(&skills_root(dir))
         .into_iter()
         .filter(|(name, path)| path.is_dir() && safe_skill_dir(name))
         .filter_map(|(dir_name, path)| {
@@ -1419,7 +1496,11 @@ fn make_hooks_executable(dir: &Path) {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        for (_, path) in list(&dir.join("hooks")) {
+        let Some(hooks) = hooks_root(dir) else {
+            return;
+        };
+        for name in hook_files(dir, &hooks) {
+            let path = hooks.join(name);
             if let Ok(meta) = path.metadata() {
                 if meta.is_file() && meta.permissions().mode() & 0o111 == 0 {
                     let mut perms = meta.permissions();
@@ -2130,7 +2211,62 @@ mod tests {
             fs::create_dir_all(&skill).unwrap();
             fs::write(skill.join("SKILL.md"), "# S\n").unwrap();
         }
-        let found: Vec<String> = scan(dir.path()).skills.into_iter().map(|s| s.dir).collect();
+        let found: Vec<String> = scan(dir.path(), SourceScope::All)
+            .skills
+            .into_iter()
+            .map(|s| s.dir)
+            .collect();
         assert_eq!(found, vec!["revue".to_string()]);
+    }
+
+    #[test]
+    fn depot_dedie_et_usage_par_type() {
+        let write = |dir: &Path, rel: &str, text: &str| {
+            let file = dir.join(rel);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        };
+        // Dépôt dédié aux skills : `<nom>/SKILL.md` à la racine.
+        let skills = tempfile::tempdir().unwrap();
+        write(skills.path(), "revue/SKILL.md", "---\nname: revue\n---\n");
+        write(skills.path(), "docs/README.md", "pas une skill");
+        write(skills.path(), "README.md", "# Skills");
+        let content = scan(skills.path(), SourceScope::Skills);
+        let names: Vec<&str> = content.skills.iter().map(|s| s.dir.as_str()).collect();
+        assert_eq!(names, ["revue"]);
+        assert!(content.hooks.is_empty());
+        assert_eq!(skills_root(skills.path()), skills.path());
+
+        // Dépôt dédié aux hooks : hooks Git à la racine, avec leurs voisins ignorés.
+        let hooks = tempfile::tempdir().unwrap();
+        write(hooks.path(), "pre-commit", "#!/bin/sh\n");
+        write(hooks.path(), "commit-msg", "#!/bin/sh\n");
+        write(hooks.path(), "README.md", "# Hooks");
+        assert_eq!(hooks_root(hooks.path()).as_deref(), Some(hooks.path()));
+        let content = scan(hooks.path(), SourceScope::Hooks);
+        assert_eq!(content.hooks, ["commit-msg", "pre-commit"]);
+        assert!(content.skills.is_empty());
+
+        // Dépôt commun limité à un type : l'autre est ignoré.
+        let common = tempfile::tempdir().unwrap();
+        write(common.path(), "hooks/pre-push", "#!/bin/sh\n");
+        write(common.path(), "hooks/lib.sh", "# appoint");
+        write(common.path(), "skills/a/SKILL.md", "# A\n");
+        write(common.path(), "instructions/style.md", "# Style\n");
+        let all = scan(common.path(), SourceScope::All);
+        assert_eq!(
+            all.hooks,
+            ["lib.sh", "pre-push"],
+            "scripts d'appoint de hooks/ gardés"
+        );
+        assert_eq!(all.skills.len(), 1);
+        assert_eq!(all.instruction_items.len(), 1);
+        let only_skills = scan(common.path(), SourceScope::Skills);
+        assert!(only_skills.hooks.is_empty());
+        assert_eq!(only_skills.skills.len(), 1);
+        let only_hooks = scan(common.path(), SourceScope::Hooks);
+        assert!(only_hooks.skills.is_empty() && only_hooks.instruction_items.is_empty());
+        assert_eq!(only_hooks.hooks.len(), 2);
+        assert_eq!(hooks_root(skills.path()), None);
     }
 }

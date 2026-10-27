@@ -1357,6 +1357,8 @@ export type SourceChannel = 'stable' | 'continuous';
 export type UpdatePolicy = 'auto' | 'prompt';
 /** Assistant dont le dossier de l'utilisateur reçoit les skills. */
 export type SkillTarget = 'claude' | 'copilot';
+/** Ressources utilisées d'une source : dépôt commun, ou dépôt dédié aux hooks / aux skills. */
+export type SourceScope = 'all' | 'hooks' | 'skills';
 export type DeployMode = 'link' | 'junction' | 'copy';
 export type DeploymentStatus = 'ok' | 'modified' | 'kept' | 'foreign' | 'orphan' | 'failed';
 export type SourceStatus =
@@ -1390,6 +1392,8 @@ export interface Source {
   lastError: AppError | null;
   targets: SkillTarget[];
   excluded: string[];
+  /** Ressources utilisées (le reste du contenu est ignoré). */
+  scope: SourceScope;
 }
 
 export interface SourceSkill {
@@ -1462,6 +1466,8 @@ export interface NewSource {
   /** Absente : « proposer » si la source fournit des hooks, sinon « automatique ». */
   policy?: UpdatePolicy | null;
   accountId?: string | null;
+  /** Absente : hooks et skills. */
+  scope?: SourceScope;
 }
 
 /** Réglages d'une source : seuls les champs présents changent. */
@@ -1474,6 +1480,7 @@ export interface SourceOptions {
   accountId?: string;
   targets?: SkillTarget[];
   excluded?: string[];
+  scope?: SourceScope;
 }
 
 /** Skill déployée dans les dossiers de l'utilisateur (valable dans tous les dépôts). */

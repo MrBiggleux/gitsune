@@ -30,6 +30,7 @@ import type {
   SourceChannel,
   SourceKind,
   SourceOptions,
+  SourceScope,
   SourcesInfo,
   SourceView,
   UpdatePolicy,
@@ -49,26 +50,50 @@ import { Select } from '../Select';
 const TARGETS: SkillTarget[] = ['claude', 'copilot'];
 const HOURS = ['0', '1', '3', '6', '12', '24'] as const;
 
+/** Onglet des Réglages qui affiche les sources : celles qui fournissent ce type de ressource. */
+export type SourceUse = 'hooks' | 'skills';
+
+/** La source sert-elle à cet onglet (dépôt commun, ou dépôt dédié à ce type) ? */
+const serves = (scope: SourceScope, use: SourceUse) => scope === 'all' || scope === use;
+
 /**
- * Paramètres › Sources partagées : dépôts Git ou dossiers qui fournissent hooks et skills
- * à l'équipe. Gitsune en garde une copie locale, la vérifie et la met à jour ; les hooks
+ * Sources partagées d'un onglet des Réglages (Hooks ou Skills) : dépôts Git ou dossiers
+ * qui fournissent hooks et skills à l'équipe, un dépôt commun ou un dépôt par type de
+ * ressource. Gitsune en garde une copie locale, la vérifie et la met à jour ; les hooks
  * peuvent servir de hooks globaux, les skills sont déployées chez l'utilisateur.
+ * `global` / `onGlobal` : hooks globaux partagés avec l'onglet Hooks (sinon lus ici).
  */
-export function SourcesSettings() {
+export function SourcesSettings({
+  use,
+  global: sharedGlobal,
+  onGlobal: sharedOnGlobal,
+}: {
+  use: SourceUse;
+  global?: GlobalHooksInfo | null;
+  onGlobal?: (info: GlobalHooksInfo) => void;
+}) {
   const t = useT();
-  const info = useSources((s) => s.info);
+  const all = useSources((s) => s.info);
   const checking = useSources((s) => s.checking);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const [global, setGlobal] = useState<GlobalHooksInfo | null>(null);
+  const [ownGlobal, setOwnGlobal] = useState<GlobalHooksInfo | null>(null);
+  const global = sharedOnGlobal ? (sharedGlobal ?? null) : ownGlobal;
+  const setGlobal = sharedOnGlobal ?? setOwnGlobal;
 
   useEffect(() => {
     void useSources.getState().load();
     // Dépôts qui utilisent les sources (« Utilisée dans »).
     void refreshReposSources();
-    void backend.globalHooksInfo().then(setGlobal, () => undefined);
-  }, []);
+    if (!sharedOnGlobal) void backend.globalHooksInfo().then(setOwnGlobal, () => undefined);
+  }, [sharedOnGlobal]);
 
+  // Sources de cet onglet seulement (astuce React : `useMemo`, la liste filtrée garde son
+  // identité tant que les sources ne changent pas).
+  const info = useMemo(
+    () => all && { ...all, sources: all.sources.filter((s) => serves(s.scope, use)) },
+    [all, use],
+  );
   // Une seule source : dépliée d'office.
   const shown = open ?? (info?.sources.length === 1 ? info.sources[0].id : null);
 
@@ -82,7 +107,12 @@ export function SourcesSettings() {
 
   return (
     <div className="sources-section">
-      <p className="faint">{t('sources.intro')}</p>
+      <div className="hooks-list-head">
+        <h3>
+          <FolderTree size={15} /> {t('sources.title')}
+        </h3>
+      </div>
+      <p className="faint">{t(`sources.intro.${use}`)}</p>
       <div className="sources-toolbar">
         <button type="button" className="btn small primary" onClick={() => setAdding((a) => !a)}>
           <Plus size={14} /> {t('sources.add')}
@@ -109,6 +139,7 @@ export function SourcesSettings() {
             exit={{ height: 0, opacity: 0 }}
           >
             <AddSourceForm
+              use={use}
               onDone={(id) => {
                 setAdding(false);
                 if (id) setOpen(id);
@@ -122,14 +153,15 @@ export function SourcesSettings() {
         <div className="sources-empty">
           <FolderTree size={28} />
           <strong>{t('sources.emptyTitle')}</strong>
-          <p className="faint">{t('sources.emptyBody')}</p>
-          <pre className="sources-tree mono">{t('sources.emptyTree')}</pre>
+          <p className="faint">{t(`sources.emptyBody.${use}`)}</p>
+          <pre className="sources-tree mono">{t(`sources.emptyTree.${use}`)}</pre>
         </div>
       ) : (
         <div className="sources-list">
           {info.sources.map((source) => (
             <SourceCard
               key={source.id}
+              use={use}
               source={source}
               info={info}
               open={shown === source.id}
@@ -168,8 +200,10 @@ async function apply(action: () => Promise<SourcesInfo>, title?: string) {
 
 /* ── Ajout ───────────────────────────────────────────────────────────────── */
 
-function AddSourceForm({ onDone }: { onDone: (id: string | null) => void }) {
+function AddSourceForm({ use, onDone }: { use: SourceUse; onDone: (id: string | null) => void }) {
   const t = useT();
+  // Dépôt dédié au type de l'onglet par défaut ; « commun » pour un dépôt hooks + skills.
+  const [scope, setScope] = useState<SourceScope>(use);
   const [kind, setKind] = useState<SourceKind>('git');
   const [location, setLocation] = useState('');
   const [name, setName] = useState('');
@@ -202,6 +236,7 @@ function AddSourceForm({ onDone }: { onDone: (id: string | null) => void }) {
           branch: kind === 'git' && channel === 'continuous' ? branch.trim() || null : null,
           policy: policy || null,
           accountId: kind === 'git' ? accountId || null : null,
+          scope,
         }),
       t('sources.failed.add'),
     );
@@ -325,6 +360,17 @@ function AddSourceForm({ onDone }: { onDone: (id: string | null) => void }) {
           )}
         </>
       )}
+      <label className="sources-field">
+        <span className="field-label">{t('sources.form.scope')}</span>
+        <Select<SourceScope>
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: use, label: t(`sources.scope.${use}`) },
+            { value: 'all', label: t('sources.scope.all') },
+          ]}
+        />
+      </label>
       <label className="sources-field">
         <span className="field-label">{t('sources.form.policy')}</span>
         <Select<UpdatePolicy | ''>
@@ -467,6 +513,7 @@ const STATUS_TONE = {
 } as const;
 
 function SourceCard({
+  use,
   source,
   info,
   open,
@@ -474,6 +521,7 @@ function SourceCard({
   global,
   onGlobal,
 }: {
+  use: SourceUse;
   source: SourceView;
   info: SourcesInfo;
   open: boolean;
@@ -485,7 +533,10 @@ function SourceCard({
   const checking = useSources((s) => s.checking);
   const version = source.currentLabel ?? source.current?.slice(0, 7);
   const set = (options: SourceOptions) =>
-    void apply(() => backend.setSourceOptions(source.id, options));
+    void apply(() => backend.setSourceOptions(source.id, options)).then(() => {
+      // Une source qui ne sert plus aux hooks cesse d'être les hooks globaux.
+      if (options.scope) void backend.globalHooksInfo().then(onGlobal, () => undefined);
+    });
 
   const remove = () =>
     confirm({
@@ -506,7 +557,14 @@ function SourceCard({
           {source.kind === 'git' ? <GitBranch size={16} /> : <FolderTree size={16} />}
         </span>
         <span className="source-title">
-          <strong className="ellipsis">{source.name}</strong>
+          <strong className="ellipsis">
+            {source.name}
+            {source.scope === 'all' && (
+              <span className="badge source-scope" title={t('sources.scopeAllHint')}>
+                {t('sources.scope.allShort')}
+              </span>
+            )}
+          </strong>
           <span className="source-location mono ellipsis" title={source.location}>
             {source.location}
           </span>
@@ -575,6 +633,7 @@ function SourceCard({
               {source.available && <UpdatePanel source={source} />}
 
               <ContentPanel
+                use={use}
                 source={source}
                 info={info}
                 global={global}
@@ -586,6 +645,16 @@ function SourceCard({
 
               <div className="source-settings">
                 <h4>{t('sources.settings')}</h4>
+                <Setting title={t('sources.form.scope')} desc={t('sources.scopeDesc')}>
+                  <Select<SourceScope>
+                    value={source.scope}
+                    onChange={(scope) => set({ scope })}
+                    options={(['all', 'skills', 'hooks'] as const).map((value) => ({
+                      value,
+                      label: t(`sources.scope.${value}`),
+                    }))}
+                  />
+                </Setting>
                 {source.kind === 'git' && (
                   <Setting title={t('sources.form.channel')}>
                     <Segmented<SourceChannel>
@@ -743,12 +812,14 @@ function UpdatePanel({ source }: { source: SourceView }) {
 
 /** Hooks (hooks globaux) et skills (déploiement chez l'utilisateur) d'une source. */
 function ContentPanel({
+  use,
   source,
   info,
   global,
   onGlobal,
   onOptions,
 }: {
+  use: SourceUse;
   source: SourceView;
   info: SourcesInfo;
   global: GlobalHooksInfo | null;
@@ -781,105 +852,109 @@ function ContentPanel({
 
   return (
     <div className="source-content">
-      <div className="source-block">
-        <h4>
-          <Webhook size={14} /> {t('sources.hooksTitle')}
-          <span className="grow" />
-          {content.hooks.length > 0 &&
-            (usedForHooks ? (
-              <>
-                <span className="badge ok">
-                  <CircleCheck size={11} /> {t('sources.usedHooks')}
-                </span>
+      {use === 'hooks' && (
+        <div className="source-block">
+          <h4>
+            <Webhook size={14} /> {t('sources.hooksTitle')}
+            <span className="grow" />
+            {content.hooks.length > 0 &&
+              (usedForHooks ? (
+                <>
+                  <span className="badge ok">
+                    <CircleCheck size={11} /> {t('sources.usedHooks')}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn small ghost"
+                    onClick={() => void switchHooks(null)}
+                  >
+                    {t('sources.stopHooks')}
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
-                  className="btn small ghost"
-                  onClick={() => void switchHooks(null)}
+                  className="btn small"
+                  onClick={() => void switchHooks(source.id)}
                 >
-                  {t('sources.stopHooks')}
+                  <Link2 size={13} /> {t('sources.useHooks')}
                 </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="btn small"
-                onClick={() => void switchHooks(source.id)}
-              >
-                <Link2 size={13} /> {t('sources.useHooks')}
-              </button>
-            ))}
-        </h4>
-        {content.hooks.length ? (
-          <div className="source-chips">
-            {content.hooks.map((h) => (
-              <span key={h} className="badge mono">
-                {h}
-              </span>
-            ))}
-          </div>
-        ) : (
-          <p className="faint">{t('sources.hooksNone')}</p>
-        )}
-      </div>
-
-      <div className="source-block">
-        <h4>
-          <Sparkles size={14} /> {t('sources.skillsTitle')}
-        </h4>
-        {content.skills.length ? (
-          <>
-            <div className="source-targets">
-              <span className="faint">{t('sources.targetsTitle')}</span>
-              {TARGETS.map((target) => (
-                <label key={target} className="source-target" title={dirOf(target)}>
-                  <Switch
-                    on={source.targets.includes(target)}
-                    onChange={(on) => toggleTarget(target, on)}
-                    label={t(`sources.target.${target}`)}
-                  />
-                  <span>{t(`sources.target.${target}`)}</span>
-                </label>
+              ))}
+          </h4>
+          {content.hooks.length ? (
+            <div className="source-chips">
+              {content.hooks.map((h) => (
+                <span key={h} className="badge mono">
+                  {h}
+                </span>
               ))}
             </div>
-            <p className="faint source-targets-desc">{t('sources.targetsDesc')}</p>
-            <ul className="source-skills">
-              {content.skills.map((skill) => {
-                const included = !source.excluded.includes(skill.dir);
-                const deployed = source.deployments.filter((d) => d.skill === skill.dir);
-                return (
-                  <li key={skill.dir} className={included ? undefined : 'excluded'}>
-                    <input
-                      type="checkbox"
-                      checked={included}
-                      aria-label={t('sources.skillInclude', { name: skill.name })}
-                      onChange={(e) => toggleSkill(skill.dir, e.target.checked)}
+          ) : (
+            <p className="faint">{t('sources.hooksNone')}</p>
+          )}
+        </div>
+      )}
+
+      {use === 'skills' && (
+        <div className="source-block">
+          <h4>
+            <Sparkles size={14} /> {t('sources.skillsTitle')}
+          </h4>
+          {content.skills.length ? (
+            <>
+              <div className="source-targets">
+                <span className="faint">{t('sources.targetsTitle')}</span>
+                {TARGETS.map((target) => (
+                  <label key={target} className="source-target" title={dirOf(target)}>
+                    <Switch
+                      on={source.targets.includes(target)}
+                      onChange={(on) => toggleTarget(target, on)}
+                      label={t(`sources.target.${target}`)}
                     />
-                    <span className="source-skill-text">
-                      <span className="mono">{skill.dir}</span>
-                      {skill.description && (
-                        <span className="faint ellipsis" title={skill.description}>
-                          {skill.description}
-                        </span>
-                      )}
-                    </span>
-                    <span className="source-skill-states">
-                      {deployed.map((d) => (
-                        <DeploymentBadge key={d.target} deployment={d} />
-                      ))}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-            <Conflicts source={source} dirOf={dirOf} />
-          </>
-        ) : (
-          <p className="faint">{t('sources.skillsNone')}</p>
-        )}
-        {content.instructions > 0 && (
-          <p className="faint">{t('sources.instructions', { count: content.instructions })}</p>
-        )}
-      </div>
+                    <span>{t(`sources.target.${target}`)}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="faint source-targets-desc">{t('sources.targetsDesc')}</p>
+              <ul className="source-skills">
+                {content.skills.map((skill) => {
+                  const included = !source.excluded.includes(skill.dir);
+                  const deployed = source.deployments.filter((d) => d.skill === skill.dir);
+                  return (
+                    <li key={skill.dir} className={included ? undefined : 'excluded'}>
+                      <input
+                        type="checkbox"
+                        checked={included}
+                        aria-label={t('sources.skillInclude', { name: skill.name })}
+                        onChange={(e) => toggleSkill(skill.dir, e.target.checked)}
+                      />
+                      <span className="source-skill-text">
+                        <span className="mono">{skill.dir}</span>
+                        {skill.description && (
+                          <span className="faint ellipsis" title={skill.description}>
+                            {skill.description}
+                          </span>
+                        )}
+                      </span>
+                      <span className="source-skill-states">
+                        {deployed.map((d) => (
+                          <DeploymentBadge key={d.target} deployment={d} />
+                        ))}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <Conflicts source={source} dirOf={dirOf} />
+            </>
+          ) : (
+            <p className="faint">{t('sources.skillsNone')}</p>
+          )}
+          {content.instructions > 0 && (
+            <p className="faint">{t('sources.instructions', { count: content.instructions })}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

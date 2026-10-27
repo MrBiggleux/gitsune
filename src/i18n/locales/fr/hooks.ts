@@ -69,6 +69,7 @@ export const hooks = {
   globalHint: 'Hook global de Gitsune (Réglages → Hooks), appliqué à ce dépôt.',
   overridesBadge: 'remplace le global',
   overridesHint: 'Ce hook du dépôt est lancé à la place du hook global du même nom.',
+  globalTitle: 'Hooks globaux',
   globalIntro:
     'Hooks appliqués à tous les dépôts dans Gitsune. Un hook du même nom dans un dépôt le remplace ; chaque dépôt peut aussi désactiver un hook ou ignorer les hooks globaux (paramètres du dépôt).',
   globalNone: 'Aucun dossier de hooks globaux',

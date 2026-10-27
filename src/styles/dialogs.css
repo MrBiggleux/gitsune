@@ -3027,10 +3027,30 @@
   }
 }
 
-/* ── Sources partagées (Paramètres) ─────────────────────────────────────── */
+/* ── Sources partagées (Paramètres › Hooks et Skills) ───────────────────── */
 .sources-section > p {
   margin: 0 0 10px;
   font-size: 12.5px;
+}
+.sources-section > .hooks-list-head {
+  margin-top: 0;
+}
+.sources-section h3,
+.hooks-global-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Deuxième bloc de l'onglet (hooks globaux, skills personnelles), après les sources. */
+.hooks-list-head.hooks-global-head {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.source-title .source-scope {
+  margin-left: 8px;
+  font-weight: 500;
+  vertical-align: 1px;
 }
 .sources-toolbar {
   display: flex;

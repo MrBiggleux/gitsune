@@ -69,6 +69,7 @@ export const hooks: Messages['hooks'] = {
   globalHint: 'Gitsune global hook (Settings → Hooks), applied to this repository.',
   overridesBadge: 'overrides global',
   overridesHint: 'This repository hook runs instead of the global hook with the same name.',
+  globalTitle: 'Global hooks',
   globalIntro:
     'Hooks applied to every repository in Gitsune. A hook with the same name in a repository overrides it; each repository can also disable a hook or ignore global hooks (repository settings).',
   globalNone: 'No global hooks folder',

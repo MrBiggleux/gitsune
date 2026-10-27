@@ -2214,6 +2214,14 @@ pub async fn set_source_options(
     id: String,
     options: SourceOptions,
 ) -> CmdResult<SourcesInfo> {
+    // Source qui ne sert plus aux hooks : ses hooks ne sont plus les hooks globaux.
+    let no_hooks = options.scope.is_some_and(|scope| !scope.hooks());
+    if no_hooks && state.global_hooks.get().source.as_deref() == Some(id.as_str()) {
+        state.global_hooks.update(|g| {
+            g.dir = None;
+            g.source = None;
+        })?;
+    }
     let store = state.sources.clone();
     blocking(move || store.set_options(&id, &options)).await
 }

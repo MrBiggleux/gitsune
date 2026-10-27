@@ -26,12 +26,14 @@ import { backend } from '../../lib/backend';
 import type { PersonalSkill, SkillTarget } from '../../lib/types';
 import { aiOptions, openAiSettings, useAiEnabled } from '../../store/assist';
 import { attempt, notify } from '../../store/toasts';
+import { useSources } from '../../store/sources';
 import { confirm } from '../../store/ui';
 import { AiWritePanel } from '../AiWritePanel';
 import { Markdown } from '../Markdown';
 import { Select } from '../Select';
 import { SpellField } from '../SpellField';
 import { Segmented, Spinner } from '../ui';
+import { SourcesSettings } from './SourcesSettings';
 
 const TARGETS: SkillTarget[] = ['claude', 'copilot'];
 
@@ -52,9 +54,11 @@ export function SkillsSettings() {
   const [editing, setEditing] = useState<Editing | null>(null);
 
   const load = async () => setSkills(await list());
+  // Relues aussi quand les sources changent (skills déployées, retirées, mises à jour).
+  const sources = useSources((s) => s.info);
   useEffect(() => {
     void list().then(setSkills);
-  }, []);
+  }, [sources]);
 
   const remove = (skill: PersonalSkill) =>
     confirm({
@@ -95,13 +99,16 @@ export function SkillsSettings() {
 
   return (
     <div className="hooks-section skills-section">
-      <p className="faint">{t('ai.skills.intro')}</p>
-      <div className="hooks-list-head">
-        <h3>{t('ai.skills.list')}</h3>
+      <SourcesSettings use="skills" />
+      <div className="hooks-list-head hooks-global-head">
+        <h3>
+          <Wand2 size={15} /> {t('ai.skills.list')}
+        </h3>
         <button type="button" className="btn small" onClick={() => setEditing({ skill: null })}>
           <FilePlus size={14} /> {t('ai.skills.add')}
         </button>
       </div>
+      <p className="faint">{t('ai.skills.intro')}</p>
       {skills.length === 0 ? (
         <p className="faint">{t('ai.skills.empty')}</p>
       ) : (

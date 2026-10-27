@@ -3,8 +3,13 @@ import type { Messages } from '../../index';
 /** Deljeni izvori: hookovi i skillovi tima (Git repozitorijum ili folder). */
 export const sources: Messages['sources'] = {
   section: 'Deljeni izvori',
-  intro:
-    'Git repozitorijum ili folder (uključujući mrežni deo) koji celom timu daje hookove i skillove. Gitsune čuva lokalnu kopiju i ažurira je.',
+  title: 'Deljeni izvori',
+  intro: {
+    hooks:
+      'Git repozitorijum ili folder (uključujući mrežni deo) koji celom timu daje hookove: repozitorijum namenjen hookovima, ili zajednički repozitorijum za hookove i skillove. Gitsune čuva lokalnu kopiju i ažurira je.',
+    skills:
+      'Git repozitorijum ili folder (uključujući mrežni deo) koji celom timu daje skillove: repozitorijum namenjen skillovima, ili zajednički repozitorijum za hookove i skillove. Gitsune čuva lokalnu kopiju, ažurira je i raspoređuje njene skillove ispod.',
+  },
   add: 'Dodaj izvor',
   checkAll: 'Proveri sve',
   checking: 'Provera…',
@@ -19,20 +24,37 @@ export const sources: Messages['sources'] = {
     '24': 'Jednom dnevno',
   },
   emptyTitle: 'Nema deljenih izvora',
-  emptyBody:
-    'Dodajte repozitorijum ili folder u kome tim čuva hookove i skillove. Očekivana struktura:',
-  emptyTree: `tim-skills/
-├─ gitsune-pack.json        (opciono: naziv, verzija)
-├─ hooks/
-│  ├─ commit-msg
-│  └─ pre-push
-├─ skills/
-│  └─ pregled-koda/
-│     └─ SKILL.md
-└─ instructions/
-   └─ conventions.md        (upravljani blok u AGENTS.md…)`,
+  emptyBody: {
+    hooks:
+      'Dodajte repozitorijum ili folder u kome tim čuva hookove. Očekivana struktura (hookovi u korenu, ili u hooks/):',
+    skills:
+      'Dodajte repozitorijum ili folder u kome tim čuva skillove. Očekivana struktura (skillovi u korenu, ili u skills/):',
+  },
+  emptyTree: {
+    hooks: `tim-hooks/
+├─ commit-msg
+├─ pre-push
+└─ lib/                     (pomoćne skripte: samo u hooks/)`,
+    skills: `tim-skills/
+├─ pregled-koda/
+│  └─ SKILL.md
+└─ release/
+   ├─ SKILL.md
+   └─ sablon.md`,
+  },
   kind: { git: 'Git repozitorijum', folder: 'Folder' },
+  scope: {
+    all: 'Hookovi i skillovi (zajednički repozitorijum)',
+    hooks: 'Samo hookovi (namenski repozitorijum)',
+    skills: 'Samo skillovi (namenski repozitorijum)',
+    allShort: 'Hookovi i skillovi',
+  },
+  scopeAllHint:
+    'Zajednički repozitorijum: njegovi hookovi su na kartici Hooks, skillovi na kartici Skills.',
+  scopeDesc:
+    'Ostatak sadržaja izvora se zanemaruje: niti se nudi repozitorijumima niti se raspoređuje.',
   form: {
+    scope: 'Korišćeni sadržaj',
     from: 'Repozitorijum',
     fromAccounts: 'Iz mojih naloga',
     fromUrl: 'Preko URL-a',
