@@ -122,40 +122,60 @@ pub(crate) fn parse_user(user: &Value, scopes: Option<&str>) -> AccountCheck {
     }
 }
 
+/// Pages de 100 dépôts lues au plus (5 000 dépôts : grandes organisations comprises).
+const REPO_PAGES: u32 = 50;
+/// Pages lues en parallèle.
+const REPO_PARALLEL: u32 = 4;
+
+fn remote_repo(account: &Account, r: &Value) -> RemoteRepo {
+    RemoteRepo {
+        account_id: account.id.clone(),
+        provider: ProviderKind::Github,
+        full_name: text(&r["full_name"]).unwrap_or_default(),
+        name: text(&r["name"]).unwrap_or_default(),
+        owner: text(&r["owner"]["login"]).unwrap_or_default(),
+        description: text(&r["description"]),
+        https_url: text(&r["clone_url"]).unwrap_or_default(),
+        ssh_url: text(&r["ssh_url"]),
+        web_url: text(&r["html_url"]).unwrap_or_default(),
+        private: r["private"].as_bool().unwrap_or(false),
+        fork: r["fork"].as_bool().unwrap_or(false),
+        default_branch: text(&r["default_branch"]),
+        language: text(&r["language"]),
+        updated_at: Some(parse_time(&r["pushed_at"])).filter(|t| *t > 0),
+    }
+}
+
+/// Dépôts accessibles au compte (les siens, ceux de ses organisations), par pages de 100
+/// lues `REPO_PARALLEL` à la fois : une organisation de 1 300 dépôts se lit en 4 vagues
+/// au lieu de 14 requêtes l'une après l'autre.
 pub async fn repos(
     client: &reqwest::Client,
     account: &Account,
     token: &str,
 ) -> Result<Vec<RemoteRepo>, Error> {
-    let mut out = Vec::new();
-    for page in 1..=10 {
+    let page = |n: u32| async move {
         let url = format!(
-            "{}/user/repos?per_page=100&sort=updated&page={page}",
+            "{}/user/repos?per_page=100&sort=updated&page={n}",
             api(account)
         );
-        let items = get(client, &url, token).await?;
-        let Some(items) = items.as_array() else {
-            break;
-        };
-        for r in items {
-            out.push(RemoteRepo {
-                account_id: account.id.clone(),
-                provider: ProviderKind::Github,
-                full_name: text(&r["full_name"]).unwrap_or_default(),
-                name: text(&r["name"]).unwrap_or_default(),
-                owner: text(&r["owner"]["login"]).unwrap_or_default(),
-                description: text(&r["description"]),
-                https_url: text(&r["clone_url"]).unwrap_or_default(),
-                ssh_url: text(&r["ssh_url"]),
-                web_url: text(&r["html_url"]).unwrap_or_default(),
-                private: r["private"].as_bool().unwrap_or(false),
-                fork: r["fork"].as_bool().unwrap_or(false),
-                default_branch: text(&r["default_branch"]),
-                language: text(&r["language"]),
-                updated_at: Some(parse_time(&r["pushed_at"])).filter(|t| *t > 0),
-            });
+        get(client, &url, token).await
+    };
+    let mut out = Vec::new();
+    let mut next = 1;
+    while next <= REPO_PAGES {
+        let wave: Vec<u32> = (next..(next + REPO_PARALLEL).min(REPO_PAGES + 1)).collect();
+        next += REPO_PARALLEL;
+        // Pages d'une vague dans l'ordre (tri « mis à jour récemment » conservé).
+        let pages = futures::future::join_all(wave.iter().map(|n| page(*n))).await;
+        let mut last = false;
+        for items in pages {
+            let items = items?;
+            let items = items.as_array().map(Vec::as_slice).unwrap_or_default();
+            out.extend(items.iter().map(|r| remote_repo(account, r)));
+            last |= items.len() < 100;
         }
-        if items.len() < 100 {
+        if last {
             break;
         }
     }

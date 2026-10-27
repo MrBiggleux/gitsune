@@ -130,6 +130,10 @@ export const dialogs: Messages['dialogs'] = {
     noAccountBody:
       'Dodaj GitHub, Azure DevOps ili GitLab nalog da bi ovde video svoje repozitorijume, ili nalepi URL.',
     addAccount: 'Dodaj nalog',
+    filterOn: 'Filter naloga: {filter}',
+    filterOff: 'Svi repozitorijumi naloga (filter zanemaren)',
+    showAll: 'Prikaži sve',
+    applyFilter: 'Primeni filter',
     search: 'Pretraži repozitorijum, opis, jezik…',
     loading: 'Učitavanje repozitorijuma…',
     noMatch: 'Nijedan repozitorijum ne odgovara.',
@@ -194,6 +198,10 @@ export const dialogs: Messages['dialogs'] = {
     saveFailed: 'Čuvanje nije uspelo',
     provider: 'Hosting servis',
     label: 'Naziv',
+    repoFilter: 'Filter repozitorijuma',
+    repoFilterHelp:
+      'Opciono. Nazivi repozitorijuma ponuđenih za kloniranje i praćenih u pull requestovima organizacije: sadržani tekst, ili šablon sa * (tim-*, *-api); više šablona razdvojenih razmakom; !šablon isključuje.',
+    repoFilterPlaceholder: 'tim-*  !*-legacy',
     labelHelp: 'Npr. Lično, Posao',
     labelPlaceholder: 'Lično',
     host: 'Host',

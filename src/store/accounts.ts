@@ -31,6 +31,8 @@ interface AccountsState {
   setRemoteAccount: (path: string, remote: string, host: string, accountId: string | null) => void;
   /** Remote renommé (`to`) ou supprimé (`to` nul) : son choix suit, ou disparaît. */
   moveRemoteAccount: (path: string, from: string, to: string | null) => void;
+  /** Filtre des noms de dépôts d'un compte (clone, pull requests de l'organisation). */
+  setRepoFilter: (id: string, filter: string) => Promise<void>;
   /** Compte par défaut de son hôte (ou retrait de ce rôle). */
   setDefault: (id: string, isDefault: boolean) => Promise<void>;
   /**
@@ -117,6 +119,10 @@ export const useAccounts = create<AccountsState>()(
           if (to) own[to] = id;
           return { remoteAccounts: { ...s.remoteAccounts, [path]: own } };
         }),
+      async setRepoFilter(id, filter) {
+        const updated = await backend.setAccountRepoFilter(id, filter);
+        set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? updated : a)) }));
+      },
       async setDefault(id, isDefault) {
         await backend.setDefaultAccount(id, isDefault);
         await get().load();
@@ -313,6 +319,7 @@ export const accountInput = (a: Account): AccountInput => ({
   username: a.username,
   email: a.email,
   organization: a.organization,
+  repoFilter: a.repoFilter ?? null,
   sshKeyPath: a.sshKeyPath,
 });
 export const tokenHelp = (provider: ProviderKind) => t(`common.tokenHelp.${provider}`);

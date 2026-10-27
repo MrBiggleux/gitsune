@@ -736,6 +736,11 @@ export interface Account {
   email: string | null;
   /** Azure DevOps : organisation. */
   organization: string | null;
+  /**
+   * Filtre des noms de dépôts (`equipe-*  !*-legacy`, `lib/repoPattern.ts`) : dépôts
+   * proposés au clone, pull requests de l'organisation.
+   */
+  repoFilter?: string | null;
   /** Clé SSH propre au compte (sinon : agent SSH puis clés usuelles de ~/.ssh). */
   sshKeyPath: string | null;
   avatarUrl: string | null;
@@ -757,6 +762,7 @@ export interface AccountInput {
   username: string;
   email: string | null;
   organization: string | null;
+  repoFilter?: string | null;
   sshKeyPath: string | null;
   /** `undefined` : inchangé ; chaîne vide : supprimé. */
   token?: string;

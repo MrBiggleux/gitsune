@@ -124,6 +124,7 @@ mod tests {
                 username: username.into(),
                 email: None,
                 organization: None,
+                repo_filter: None,
                 ssh_key_path: None,
                 token: Some(token.into()),
                 ssh_passphrase: None,

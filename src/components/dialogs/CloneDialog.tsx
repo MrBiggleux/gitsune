@@ -8,6 +8,7 @@ import {
   ExternalLink,
   GitFork,
   Link2,
+  Filter,
   Lock,
   RefreshCw,
   Search,
@@ -113,7 +114,12 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
     if (!cloneDir) void backend.defaultCloneDir().then((dir) => setParent((p) => p || dir));
   }, [cloneDir]);
 
-  const current = effectiveAccount ? loadedRepos[effectiveAccount] : undefined;
+  // Filtre des noms de dépôts du compte (appliqué par le moteur), sauf « Tout afficher ».
+  const accountFilter = accounts.find((a) => a.id === effectiveAccount)?.repoFilter ?? '';
+  const [showAll, setShowAll] = useState(false);
+  const unfiltered = showAll && !!accountFilter;
+  const cacheKey = effectiveAccount ? `${effectiveAccount}${unfiltered ? '|all' : ''}` : null;
+  const current = cacheKey ? loadedRepos[cacheKey] : undefined;
   const repos = current?.repos ?? null;
   const error = current?.error ?? null;
   const loading = !!effectiveAccount && !current;
@@ -121,20 +127,20 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
   // Astuce React : l'effet ne fait que lancer la requête ; l'état n'est modifié qu'à
   // l'arrivée de la réponse (« en cours » se déduit de l'absence de résultat).
   useEffect(() => {
-    if (!effectiveAccount || effectiveSource !== 'repos' || current) return;
+    if (!effectiveAccount || !cacheKey || effectiveSource !== 'repos' || current) return;
     let cancelled = false;
-    backend.remoteRepos(effectiveAccount).then(
+    backend.remoteRepos(effectiveAccount, unfiltered).then(
       (list) => {
-        repoCache.set(effectiveAccount, list);
+        repoCache.set(cacheKey, list);
         if (!cancelled) {
-          setLoadedRepos((r) => ({ ...r, [effectiveAccount]: { repos: list, error: null } }));
+          setLoadedRepos((r) => ({ ...r, [cacheKey]: { repos: list, error: null } }));
         }
       },
       (e) => {
         if (!cancelled) {
           setLoadedRepos((r) => ({
             ...r,
-            [effectiveAccount]: { repos: null, error: errorText(e) },
+            [cacheKey]: { repos: null, error: errorText(e) },
           }));
         }
       },
@@ -142,14 +148,14 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
     return () => {
       cancelled = true;
     };
-  }, [effectiveAccount, effectiveSource, current, reload]);
+  }, [effectiveAccount, cacheKey, unfiltered, effectiveSource, current, reload]);
 
   const refetch = () => {
-    if (!effectiveAccount) return;
-    repoCache.delete(effectiveAccount);
+    if (!cacheKey) return;
+    repoCache.delete(cacheKey);
     setLoadedRepos((r) => {
       const next = { ...r };
-      delete next[effectiveAccount];
+      delete next[cacheKey];
       return next;
     });
     setReload((n) => n + 1);
@@ -296,6 +302,19 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
                 </span>
               )}
             </div>
+            {accountFilter && (
+              <div className="clone-account-filter faint">
+                <Filter size={12} />
+                <span className="ellipsis">
+                  {unfiltered
+                    ? t('dialogs.clone.filterOff')
+                    : t('dialogs.clone.filterOn', { filter: accountFilter })}
+                </span>
+                <button type="button" className="link-btn" onClick={() => setShowAll(!showAll)}>
+                  {unfiltered ? t('dialogs.clone.applyFilter') : t('dialogs.clone.showAll')}
+                </button>
+              </div>
+            )}
             <div className="repo-list" role="listbox">
               {loading && !repos ? (
                 <div className="list-placeholder">

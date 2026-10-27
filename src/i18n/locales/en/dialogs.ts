@@ -129,6 +129,10 @@ export const dialogs: Messages['dialogs'] = {
     noAccountBody:
       'Add a GitHub, Azure DevOps or GitLab account to find your repositories here, or paste a URL.',
     addAccount: 'Add an account',
+    filterOn: 'Account filter: {filter}',
+    filterOff: 'All the account’s repositories (filter ignored)',
+    showAll: 'Show all',
+    applyFilter: 'Apply the filter',
     search: 'Search a repository, a description, a language…',
     loading: 'Loading repositories…',
     noMatch: 'No matching repository.',
@@ -191,6 +195,10 @@ export const dialogs: Messages['dialogs'] = {
     saveFailed: 'Couldn’t save',
     provider: 'Provider',
     label: 'Label',
+    repoFilter: 'Repository filter',
+    repoFilterHelp:
+      'Optional. Names of the repositories offered for cloning and followed by the organization pull requests: contained text, or a pattern with * (team-*, *-api); several patterns separated by spaces; !pattern excludes.',
+    repoFilterPlaceholder: 'team-*  !*-legacy',
     labelHelp: 'E.g. Personal, Work',
     labelPlaceholder: 'Personal',
     host: 'Host',

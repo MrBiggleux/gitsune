@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { isEngineError, type EngineError } from '../i18n/errors';
 import { backend } from '../lib/backend';
+import { useAccounts } from './accounts';
 import { matchesRepo, parseRepoPattern } from '../lib/repoPattern';
 import type { OrgPullRequest, OrgRepos } from '../lib/types';
 
@@ -30,8 +31,6 @@ interface OrgPullsState {
   open: boolean;
   accountId: string | null;
   owner: string | null;
-  /** Filtre des noms de dépôts (`lib/repoPattern.ts`), par organisation. */
-  patterns: Record<string, string>;
   filter: OrgPrFilter;
   sort: OrgPrSort;
   hideDrafts: boolean;
@@ -79,7 +78,6 @@ export const useOrgPulls = create<OrgPullsState>()(
       open: false,
       accountId: null,
       owner: null,
-      patterns: {},
       filter: 'all',
       sort: 'updated',
       hideDrafts: false,
@@ -117,7 +115,9 @@ export const useOrgPulls = create<OrgPullsState>()(
               cached = { data, at: Date.now() };
               set((s) => ({ repos: { ...s.repos, [key]: cached } }));
             }
-            const pattern = get().patterns[key] ?? '';
+            // Filtre des noms de dépôts : celui du compte (Comptes, ou le champ du panneau).
+            const pattern =
+              useAccounts.getState().accounts.find((a) => a.id === accountId)?.repoFilter ?? '';
             const { withPrs } = matchedRepos(cached.data, pattern);
             if (!all && !pattern.trim() && withPrs.length > AUTO_LOAD_LIMIT) return;
             const previous = get().loaded[key];
@@ -151,10 +151,9 @@ export const useOrgPulls = create<OrgPullsState>()(
     {
       name: 'gitsune.orgPulls',
       version: 1,
-      partialize: ({ accountId, owner, patterns, filter, sort, hideDrafts, owners, repos }) => ({
+      partialize: ({ accountId, owner, filter, sort, hideDrafts, owners, repos }) => ({
         accountId,
         owner,
-        patterns,
         filter,
         sort,
         hideDrafts,

@@ -12,6 +12,7 @@ mod credentials;
 mod global_hooks;
 mod links;
 mod providers;
+mod repo_filter;
 mod secrets;
 mod ssh_keys;
 mod terminal;
@@ -278,6 +279,7 @@ pub fn run() {
             commands::save_account,
             commands::delete_account,
             commands::set_default_account,
+            commands::set_account_repo_filter,
             commands::check_account,
             commands::check_account_input,
             commands::remote_repos,

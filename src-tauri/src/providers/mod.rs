@@ -198,17 +198,26 @@ pub async fn check_account(
     })
 }
 
+/// Dépôts d'un compte, limités à son filtre de noms sauf `all` (le filtre réduit ce que
+/// l'interface reçoit et affiche ; l'hébergeur ne sait pas filtrer par motif).
 pub async fn remote_repos(
     client: &reqwest::Client,
     account: &Account,
     token: &str,
+    all: bool,
 ) -> Result<Vec<RemoteRepo>, Error> {
-    match account.provider {
+    let mut repos = match account.provider {
         ProviderKind::Github => github::repos(client, account, token).await,
         ProviderKind::Azure => azure::repos(client, account, token).await,
         ProviderKind::Gitlab => gitlab::repos(client, account, token).await,
         other => Err(unsupported(other)),
+    }?;
+    let filter =
+        crate::repo_filter::RepoFilter::parse(account.repo_filter.as_deref().unwrap_or(""));
+    if !all && !filter.is_empty() {
+        repos.retain(|r| filter.matches(&r.name));
     }
+    Ok(repos)
 }
 
 /// PR à lister : ouvertes, fermées (fusionnées ou abandonnées) ou toutes.

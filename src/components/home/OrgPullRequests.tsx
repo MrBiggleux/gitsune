@@ -61,7 +61,10 @@ export function OrgPullRequests() {
   const key = accountId && owner ? orgKey(accountId, owner) : null;
   const repos = useOrgPulls((s) => (key ? s.repos[key]?.data : undefined));
   const loaded = useOrgPulls((s) => (key ? s.loaded[key] : undefined));
-  const savedPattern = useOrgPulls((s) => (key ? (s.patterns[key] ?? '') : ''));
+  // Filtre des dépôts : celui du compte (aussi appliqué à la liste des dépôts du clone).
+  const savedPattern = useAccounts(
+    (s) => s.accounts.find((a) => a.id === accountId)?.repoFilter ?? '',
+  );
   const filter = useOrgPulls((s) => s.filter);
   const sort = useOrgPulls((s) => s.sort);
   const hideDrafts = useOrgPulls((s) => s.hideDrafts);
@@ -83,23 +86,25 @@ export function OrgPullRequests() {
   }, [key, load]);
 
   // Filtre des dépôts : saisi librement, appliqué tout de suite à la liste affichée,
-  // enregistré (et les nouveaux dépôts lus) une fois la saisie finie.
+  // enregistré dans le compte (et les nouveaux dépôts lus) une fois la saisie finie.
   const [pattern, setPattern] = useState(savedPattern);
-  const [patternKey, setPatternKey] = useState(key);
-  if (patternKey !== key) {
-    // Astuce React : état « dérivé » remis à jour pendant le rendu quand la clé change,
-    // sans effet ni rendu intermédiaire faux.
-    setPatternKey(key);
+  const [patternFor, setPatternFor] = useState({ accountId, savedPattern });
+  if (patternFor.accountId !== accountId || patternFor.savedPattern !== savedPattern) {
+    // Astuce React : état « dérivé » remis à jour pendant le rendu quand le compte (ou
+    // son filtre, changé ailleurs) change, sans effet ni rendu intermédiaire faux.
+    setPatternFor({ accountId, savedPattern });
     setPattern(savedPattern);
   }
   useEffect(() => {
-    if (!key || pattern === savedPattern) return;
+    if (!accountId || pattern === savedPattern) return;
     const timer = setTimeout(() => {
-      set({ patterns: { ...useOrgPulls.getState().patterns, [key]: pattern } });
-      void load();
+      void useAccounts
+        .getState()
+        .setRepoFilter(accountId, pattern)
+        .then(() => load());
     }, PATTERN_DELAY);
     return () => clearTimeout(timer);
-  }, [key, pattern, savedPattern, set, load]);
+  }, [accountId, pattern, savedPattern, load]);
 
   const deferredPattern = useDeferredValue(pattern);
   const { matched, withPrs } = useMemo(

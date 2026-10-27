@@ -129,6 +129,10 @@ export const dialogs = {
     noAccountBody:
       'Ajoutez un compte GitHub, Azure DevOps ou GitLab pour retrouver vos dépôts ici, ou collez une URL.',
     addAccount: 'Ajouter un compte',
+    filterOn: 'Filtre du compte : {filter}',
+    filterOff: 'Tous les dépôts du compte (filtre ignoré)',
+    showAll: 'Tout afficher',
+    applyFilter: 'Appliquer le filtre',
     search: 'Rechercher un dépôt, une description, un langage…',
     loading: 'Chargement des dépôts…',
     noMatch: 'Aucun dépôt ne correspond.',
@@ -193,6 +197,10 @@ export const dialogs = {
     saveFailed: 'Enregistrement impossible',
     provider: 'Hébergeur',
     label: 'Libellé',
+    repoFilter: 'Filtre des dépôts',
+    repoFilterHelp:
+      'Facultatif. Noms des dépôts proposés au clone et suivis par les pull requests de l’organisation : texte contenu, ou motif avec * (equipe-*, *-api) ; plusieurs motifs séparés par des espaces ; !motif exclut.',
+    repoFilterPlaceholder: 'equipe-*  !*-legacy',
     labelHelp: 'Ex. Perso, Travail',
     labelPlaceholder: 'Perso',
     host: 'Hôte',

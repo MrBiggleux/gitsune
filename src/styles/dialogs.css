@@ -4160,3 +4160,12 @@
     transform: translateY(-4px);
   }
 }
+
+/* Clone : filtre des noms de dépôts du compte (Comptes), avec « Tout afficher ». */
+.clone-account-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -2px 0 6px;
+  font-size: 12px;
+}

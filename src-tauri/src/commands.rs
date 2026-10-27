@@ -1217,6 +1217,19 @@ pub async fn set_default_account(
         .map_err(|e| err!(Task).detail(e))?
 }
 
+/// Filtre des noms de dépôts d'un compte (panneau des pull requests de l'organisation).
+#[tauri::command]
+pub async fn set_account_repo_filter(
+    state: State<'_, AppState>,
+    id: String,
+    filter: String,
+) -> CmdResult<Account> {
+    let store = state.accounts.clone();
+    tauri::async_runtime::spawn_blocking(move || store.set_repo_filter(&id, &filter))
+        .await
+        .map_err(|e| err!(Task).detail(e))?
+}
+
 /// Compte et jeton (lu dans le trousseau hors du fil principal).
 async fn account_and_token(state: &AppState, id: &str) -> CmdResult<(Account, String)> {
     let store = state.accounts.clone();
@@ -1270,12 +1283,14 @@ pub async fn check_account_input(
 }
 
 #[tauri::command]
+/// Dépôts d'un compte, limités au filtre de noms du compte sauf `all`.
 pub async fn remote_repos(
     state: State<'_, AppState>,
     account_id: String,
+    all: Option<bool>,
 ) -> CmdResult<Vec<RemoteRepo>> {
     let (account, token) = account_and_token(&state, &account_id).await?;
-    providers::remote_repos(&state.http, &account, &token).await
+    providers::remote_repos(&state.http, &account, &token, all.unwrap_or(false)).await
 }
 
 /// Compte GitHub (le panneau des pull requests d'une organisation n'existe que pour GitHub).

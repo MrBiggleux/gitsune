@@ -21,6 +21,10 @@ pub struct Account {
     pub username: String,
     pub email: Option<String>,
     pub organization: Option<String>,
+    /// Filtre des noms de dépôts (`equipe-*  !*-legacy`) : dépôts proposés au clone,
+    /// pull requests de l'organisation. Sans effet sur l'accès (ce n'est pas une sécurité).
+    #[serde(default)]
+    pub repo_filter: Option<String>,
     pub ssh_key_path: Option<String>,
     pub avatar_url: Option<String>,
     /// Copie de l'état du trousseau, pour ne pas l'interroger à chaque affichage.
@@ -44,6 +48,8 @@ pub struct AccountInput {
     pub username: String,
     pub email: Option<String>,
     pub organization: Option<String>,
+    #[serde(default)]
+    pub repo_filter: Option<String>,
     pub ssh_key_path: Option<String>,
     /// `None` : inchangé ; chaîne vide : supprimé.
     pub token: Option<String>,
@@ -194,6 +200,7 @@ impl AccountStore {
             username: input.username.trim().to_string(),
             email: clean(input.email),
             organization: clean(input.organization),
+            repo_filter: clean(input.repo_filter),
             ssh_key_path: clean(input.ssh_key_path),
             is_default: previous.as_ref().is_some_and(|a| a.is_default),
             avatar_url: previous.and_then(|a| a.avatar_url),
@@ -247,6 +254,7 @@ impl AccountStore {
             username: input.username.trim().to_string(),
             email: clean(&input.email),
             organization: clean(&input.organization),
+            repo_filter: clean(&input.repo_filter),
             ssh_key_path: clean(&input.ssh_key_path),
             avatar_url: None,
             has_token: true,
@@ -277,6 +285,19 @@ impl AccountStore {
         }
         self.persist(&accounts)?;
         Ok(())
+    }
+
+    /// Filtre des noms de dépôts du compte (vide : aucun).
+    pub fn set_repo_filter(&self, id: &str, filter: &str) -> Result<Account, Error> {
+        let mut accounts = self.accounts.lock().map_err(|e| err!(Task).detail(e))?;
+        let account = accounts
+            .iter_mut()
+            .find(|a| a.id == id)
+            .ok_or_else(|| err!(AccountNotFound, id))?;
+        account.repo_filter = Some(filter.trim().to_string()).filter(|f| !f.is_empty());
+        let updated = account.clone();
+        self.persist(&accounts)?;
+        Ok(updated)
     }
 
     pub fn delete(&self, id: &str) -> Result<(), Error> {
@@ -417,6 +438,7 @@ mod tests {
             username: "moi".into(),
             email: None,
             organization: None,
+            repo_filter: None,
             ssh_key_path: None,
             token: Some("secret".into()),
             ssh_passphrase: None,
@@ -437,12 +459,14 @@ mod tests {
         assert!(store
             .save(AccountInput {
                 organization: None,
+                repo_filter: None,
                 ..input(ProviderKind::Azure, "Azure")
             })
             .is_err());
         let azure = store
             .save(AccountInput {
                 organization: Some("org".into()),
+                repo_filter: None,
                 ..input(ProviderKind::Azure, "Azure")
             })
             .unwrap();

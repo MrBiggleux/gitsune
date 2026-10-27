@@ -44,6 +44,8 @@ export interface ExportedAccount {
   username: string;
   email: string | null;
   organization: string | null;
+  /** Filtre des noms de dépôts (absent des exports plus anciens). */
+  repoFilter?: string | null;
   sshKeyPath: string | null;
   isDefault: boolean;
 }

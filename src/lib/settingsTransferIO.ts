@@ -82,6 +82,7 @@ export async function collectSettings(sections: TransferSection[]): Promise<Sett
         username: a.username,
         email: a.email,
         organization: a.organization,
+        repoFilter: a.repoFilter ?? null,
         sshKeyPath: a.sshKeyPath,
         isDefault: a.isDefault,
       })),
@@ -247,6 +248,7 @@ async function importAccounts(file: SettingsFile, report: ImportReport) {
       username: a.username,
       email: a.email,
       organization: a.organization,
+      repoFilter: a.repoFilter ?? null,
       sshKeyPath: a.sshKeyPath,
     });
     ids.set(a.id, created.id);

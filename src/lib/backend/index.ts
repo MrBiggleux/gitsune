@@ -430,7 +430,10 @@ export interface Backend {
   checkAccount(id: string): Promise<AccountCheck>;
   /** Vérifie un compte avant de l'enregistrer (jeton saisi, sinon celui du trousseau). */
   checkAccountInput(input: AccountInput): Promise<AccountCheck>;
-  remoteRepos(accountId: string): Promise<RemoteRepo[]>;
+  /** Dépôts d'un compte, limités à son filtre de noms sauf `all`. */
+  remoteRepos(accountId: string, all?: boolean): Promise<RemoteRepo[]>;
+  /** Filtre des noms de dépôts d'un compte ; renvoie le compte modifié. */
+  setAccountRepoFilter(id: string, filter: string): Promise<Account>;
   /** Organisations d'un compte GitHub, puis le compte lui-même. */
   orgOwners(accountId: string): Promise<string[]>;
   /** Dépôts d'une organisation, avec leur nombre de pull requests ouvertes. */

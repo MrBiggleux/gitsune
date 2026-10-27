@@ -84,6 +84,7 @@ import {
   submitDemoReview,
 } from './demoReview';
 import { demoOrgOwners, demoOrgPullRequests, demoOrgRepos } from './demoOrg';
+import { matchesRepo, parseRepoPattern } from '../repoPattern';
 import {
   demoAiFiles,
   demoDeleteRepoFile,
@@ -3069,6 +3070,7 @@ export const demoBackend: Backend = {
       username: input.username.trim(),
       email: input.email,
       organization: input.organization,
+      repoFilter: input.repoFilter?.trim() || null,
       sshKeyPath: input.sshKeyPath,
       avatarUrl: existing?.avatarUrl ?? null,
       hasToken: input.token === undefined ? (existing?.hasToken ?? false) : input.token !== '',
@@ -3082,6 +3084,13 @@ export const demoBackend: Backend = {
       ? accounts.map((a) => (a.id === account.id ? account : a))
       : [...accounts, account];
     return copy(account);
+  },
+  async setAccountRepoFilter(id, filter) {
+    await write();
+    const account = accounts.find((a) => a.id === id) ?? fail('accountNotFound', id);
+    const next = { ...account, repoFilter: filter.trim() || null };
+    accounts = accounts.map((a) => (a.id === id ? next : a));
+    return copy(next);
   },
   async deleteAccount(id) {
     await write();
@@ -3131,11 +3140,13 @@ export const demoBackend: Backend = {
       missingScopes: existing?.id === DEMO_NO_KEY_SCOPE ? ['write:public_key'] : [],
     };
   },
-  async remoteRepos(accountId) {
+  async remoteRepos(accountId, all) {
     await sleep(400 + Math.floor(runtimeRng() * 500));
     const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
     if (!account.hasToken) fail('missingToken', account.label);
-    return copy(remoteReposFor(account));
+    // Filtre du compte appliqué par le moteur (comme src-tauri/src/repo_filter.rs).
+    const pattern = parseRepoPattern(all ? '' : (account.repoFilter ?? ''));
+    return copy(remoteReposFor(account).filter((r) => matchesRepo(pattern, r.name)));
   },
   async orgOwners(accountId) {
     await sleep(300);

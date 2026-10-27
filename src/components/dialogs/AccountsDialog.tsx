@@ -153,6 +153,7 @@ const blankInput = (provider: ProviderKind = 'github'): AccountInput => ({
   username: '',
   email: null,
   organization: null,
+  repoFilter: null,
   sshKeyPath: null,
 });
 
@@ -400,6 +401,7 @@ function AccountForm({
     // Sans adresse propre au compte : celle de l'auteur global.
     email: input.email?.trim() || null,
     organization: input.organization?.trim() || null,
+    repoFilter: input.repoFilter?.trim() || null,
     ...(removeToken ? { token: '' } : token ? { token } : {}),
   });
 
@@ -656,6 +658,17 @@ function AccountForm({
           />
         </Field>
       </div>
+      {input.provider !== 'generic' && (
+        <Field label={t('dialogs.accounts.repoFilter')} help={t('dialogs.accounts.repoFilterHelp')}>
+          <input
+            className="input mono"
+            value={input.repoFilter ?? ''}
+            onChange={(e) => set({ repoFilter: e.target.value })}
+            placeholder={t('dialogs.accounts.repoFilterPlaceholder')}
+            spellCheck={false}
+          />
+        </Field>
+      )}
 
       {account && (
         <Setting
