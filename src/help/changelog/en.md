@@ -27,6 +27,7 @@
 - **links:** clickable email addresses in commit messages
 - **tabs:** current branch deleted on the server flagged in the tab
 - **prs:** pull requests panel for a whole organization, filtered by repository name
+- **publication:** publish a version yourself for the Bestiaire site
 - **settings:** export and import settings to move to another machine
 - **review:** file tree and whitespace options in the pull request review
 - **review:** local diff of files too large for the host

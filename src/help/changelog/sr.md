@@ -27,6 +27,7 @@
 - **links:** adrese e-pošte u porukama commita su klikabilne
 - **tabs:** trenutna grana obrisana na serveru označena u kartici
 - **prs:** panel pull request-ova cele organizacije, filtriranih po nazivu repozitorijuma
+- **publication:** samostalno objavljivanje verzije za sajt Bestiaire
 - **settings:** izvoz i uvoz podešavanja za prelazak na drugi računar
 - **review:** stablo fajlova i opcije razmaka u pregledu pull request-a
 - **review:** lokalni diff fajlova prevelikih za hosta
