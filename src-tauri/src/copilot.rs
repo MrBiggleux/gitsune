@@ -525,8 +525,12 @@ pub fn complete(
 ) -> Result<AiText, Error> {
     let program = program().ok_or_else(|| err!(CopilotMissing))?;
     // Dossier de travail vide : rien du dépôt n'est chargé (instructions, skills…).
-    let work = std::env::temp_dir().join("gitsune-copilot");
-    std::fs::create_dir_all(&work).map_err(|e| err!(Io).detail(e.to_string()))?;
+    // Propre à cette demande (nom imprévisible, accès réservé à l'utilisateur), supprimé
+    // à la fin : un autre compte ne peut pas y déposer d'instructions.
+    let work = tempfile::Builder::new()
+        .prefix("gitsune-copilot-")
+        .tempdir()
+        .map_err(|e| err!(Io).detail(e.to_string()))?;
     let mut cmd = command(&program);
     cmd.args([
         "-s",
@@ -546,7 +550,7 @@ pub fn complete(
         cmd.args(["--model", model]);
     }
     let mut child: Child = cmd
-        .current_dir(&work)
+        .current_dir(work.path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

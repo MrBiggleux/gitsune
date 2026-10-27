@@ -76,6 +76,10 @@ impl AppCredentials {
 
 impl CredentialProvider for AppCredentials {
     fn https(&self, url: &str) -> Option<(String, String)> {
+        // Jamais de jeton pour une URL en clair (HTTP) ou un autre protocole.
+        if !gitsune_core::remote::is_https(url) {
+            return None;
+        }
         let account = self.account(url)?;
         let token = self.store.token(&account).ok()??;
         Some((https_username(&account), token))

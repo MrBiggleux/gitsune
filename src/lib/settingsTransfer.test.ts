@@ -10,6 +10,7 @@ import {
   preferencesToApply,
   remapFile,
   remapPath,
+  runnableItems,
   sectionsOf,
   TransferError,
   type SettingsFile,
@@ -137,6 +138,50 @@ describe('chemins', () => {
 });
 
 describe('import', () => {
+  it('liste ce qui lance du code avant l’import', () => {
+    const f = file({
+      preferences: {
+        settings: {
+          terminalCommand: 'wt.exe -d {path}',
+          aiLocalUrl: 'https://ia.exemple.net/v1',
+          mergeTool: null,
+        },
+        neverAskHooks: [],
+      },
+      hooks: {
+        dir: 'C:\\hooks',
+        fromSource: null,
+        scripts: [{ name: 'pre-commit', content: '#!/bin/sh\nexit 0\n', enabled: true }],
+        sources: [
+          {
+            kind: 'git',
+            location: 'https://github.com/equipe/hooks.git',
+            name: 'Hooks',
+            channel: 'stable',
+            branch: null,
+            policy: 'auto',
+            accountId: null,
+            targets: [],
+            excluded: [],
+          },
+        ],
+      },
+    });
+    expect(runnableItems(f, 'windows').map((i) => [i.kind, i.name])).toEqual([
+      ['terminal', ''],
+      ['aiUrl', ''],
+      ['source', 'Hooks'],
+      ['hooksDir', ''],
+      ['hook', 'pre-commit'],
+    ]);
+    // Autre système : le terminal reste de côté ; une IA locale n'est pas signalée.
+    const local = file({
+      ...f,
+      preferences: { ...f.preferences!, settings: { aiLocalUrl: 'http://localhost:11434' } },
+    });
+    expect(runnableItems(local, 'linux').map((i) => i.kind)).not.toContain('aiUrl');
+  });
+
   it('laisse les programmes d’un autre système de côté', () => {
     const f = file({
       preferences: {

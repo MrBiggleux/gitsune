@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
   CircleAlert,
+  ShieldAlert,
   Download,
   FileUp,
   FolderGit2,
@@ -13,7 +14,7 @@ import {
   Webhook,
   X,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useLocale, useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import {
@@ -21,6 +22,7 @@ import {
   exportFileName,
   parseSettingsFile,
   remapFile,
+  runnableItems,
   sectionCounts,
   sectionsOf,
   TRANSFER_SECTIONS,
@@ -28,6 +30,7 @@ import {
   type MachineSetting,
   type MissingRepo,
   type PathMapping,
+  type RunnableItem,
   type SettingsFile,
   type TransferSection,
 } from '../../lib/settingsTransfer';
@@ -55,6 +58,8 @@ interface Pending {
   file: SettingsFile;
   sections: TransferSection[];
   mappings: PathMapping[];
+  /** Éléments exécutables vérifiés (case cochée). */
+  reviewed: boolean;
 }
 
 const toggle = (list: TransferSection[], section: TransferSection) =>
@@ -104,6 +109,52 @@ function Parts({
 }
 
 /**
+ * Ce que l'import ferait exécuter (hooks, sources, programmes) : affiché en clair avant
+ * l'import, qui attend une confirmation explicite. Un script se déplie pour être lu.
+ */
+function RunnableList({
+  items,
+  reviewed,
+  onReviewed,
+}: {
+  items: RunnableItem[];
+  reviewed: boolean;
+  onReviewed: (reviewed: boolean) => void;
+}) {
+  const t = useT();
+  return (
+    <div className="transfer-runnable">
+      <h4>
+        <ShieldAlert size={15} /> {t('transfer.runnable.title')}
+      </h4>
+      <p className="muted section-desc">{t('transfer.runnable.desc')}</p>
+      <ul>
+        {items.map((item, i) => (
+          <li key={`${item.kind}-${item.name}-${i}`}>
+            <span className="transfer-runnable-kind">{t(`transfer.runnable.${item.kind}`)}</span>
+            {item.name && <span className="transfer-runnable-name ellipsis">{item.name}</span>}
+            {item.kind === 'hook' ? (
+              <details>
+                <summary className="faint">{t('transfer.runnable.showScript')}</summary>
+                <pre className="mono">{item.detail}</pre>
+              </details>
+            ) : (
+              <span className="mono ellipsis faint" title={item.detail}>
+                {item.detail}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <label className="check">
+        <input type="checkbox" checked={reviewed} onChange={(e) => onReviewed(e.target.checked)} />
+        {t('transfer.runnable.confirm')}
+      </label>
+    </div>
+  );
+}
+
+/**
  * Réglages › Transfert : exporter les réglages dans un fichier, et les importer sur une autre
  * machine (chemins réécrits, dépôts absents reclonés). Aucun secret ne voyage.
  */
@@ -116,6 +167,16 @@ export function TransferSettings({ onAccounts }: { onAccounts: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<{ file: SettingsFile; report: ImportReport } | null>(null);
   const [toClone, setToClone] = useState<Set<string>>(new Set());
+  // Éléments exécutables des parties cochées (chemins déjà réécrits).
+  const runnable = useMemo(
+    () =>
+      pending
+        ? runnableItems(remapFile(pending.file, pending.mappings), currentPlatform()).filter((i) =>
+            pending.sections.includes(i.section),
+          )
+        : [],
+    [pending],
+  );
 
   const exportNow = async () => {
     setBusy('export');
@@ -148,6 +209,7 @@ export function TransferSettings({ onAccounts }: { onAccounts: () => void }) {
         file,
         sections: sectionsOf(file),
         mappings: defaultMappings(file, home, currentPlatform()),
+        reviewed: false,
       });
     } catch (e) {
       setPending(null);
@@ -309,6 +371,13 @@ export function TransferSettings({ onAccounts }: { onAccounts: () => void }) {
                 </div>
               </>
             )}
+            {runnable.length > 0 && (
+              <RunnableList
+                items={runnable}
+                reviewed={pending.reviewed}
+                onReviewed={(reviewed) => setPending((p) => p && { ...p, reviewed })}
+              />
+            )}
             <div className="transfer-actions end">
               <button type="button" className="btn ghost" onClick={() => setPending(null)}>
                 {t('transfer.cancel')}
@@ -316,7 +385,11 @@ export function TransferSettings({ onAccounts }: { onAccounts: () => void }) {
               <button
                 type="button"
                 className="btn primary"
-                disabled={!pending.sections.length || busy !== null}
+                disabled={
+                  !pending.sections.length ||
+                  busy !== null ||
+                  (runnable.length > 0 && !pending.reviewed)
+                }
                 onClick={() => void importNow()}
               >
                 <Upload size={15} />

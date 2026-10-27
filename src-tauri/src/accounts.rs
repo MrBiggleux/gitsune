@@ -172,6 +172,14 @@ impl AccountStore {
             .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
 
         let mut has_token = previous.as_ref().is_some_and(|a| a.has_token);
+        // Autre hôte ou autre hébergeur : le jeton enregistré n'y est jamais envoyé (faute
+        // de frappe, adresse suggérée…), il faut le saisir à nouveau.
+        let moved = previous
+            .as_ref()
+            .is_some_and(|p| p.host != host || p.provider != input.provider);
+        if moved && has_token && input.token.as_deref().is_none_or(|t| t.trim().is_empty()) {
+            bail!(MissingToken, label);
+        }
         if let Some(token) = &input.token {
             if token.trim().is_empty() {
                 self.secrets.delete(&token_key(&id))?;
@@ -264,8 +272,13 @@ impl AccountStore {
         let token = match input.token.as_deref().map(str::trim) {
             Some(token) if !token.is_empty() => token.to_string(),
             _ => match &previous {
-                Some(previous) => self.require_token(previous)?,
-                None => bail!(MissingToken, &account.label),
+                // Jeton du trousseau : seulement pour le même hôte et le même hébergeur.
+                Some(previous)
+                    if previous.host == account.host && previous.provider == account.provider =>
+                {
+                    self.require_token(previous)?
+                }
+                _ => bail!(MissingToken, &account.label),
             },
         };
         Ok((account, token))

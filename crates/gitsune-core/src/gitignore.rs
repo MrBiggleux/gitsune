@@ -3,7 +3,6 @@
 //! de règles ignorerait dans le dépôt, évalué à part des règles déjà en place.
 
 use std::collections::{BTreeMap, HashSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use git2::{Repository, StatusOptions};
@@ -27,18 +26,14 @@ fn target_path(repo: &Repository, target: IgnoreTarget) -> Result<PathBuf> {
 pub fn read_ignore(path: &str, target: IgnoreTarget) -> Result<String> {
     let repo = open(path)?;
     let file = target_path(&repo, target)?;
-    Ok(fs::read_to_string(file).unwrap_or_default())
+    Ok(crate::repo::read_no_follow(&file))
 }
 
 /// Remplace le contenu du fichier (créé au besoin). Aucun commit n'est fait.
 pub fn write_ignore(path: &str, target: IgnoreTarget, content: &str) -> Result<()> {
     let repo = open(path)?;
     let file = target_path(&repo, target)?;
-    if let Some(dir) = file.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    fs::write(file, content)?;
-    Ok(())
+    crate::repo::write_no_follow(&file, content.as_bytes(), false)
 }
 
 /// Ajoute des règles en fin de fichier (séparées par une ligne vide), sans répéter une
@@ -46,7 +41,7 @@ pub fn write_ignore(path: &str, target: IgnoreTarget, content: &str) -> Result<(
 pub fn append_ignore(path: &str, target: IgnoreTarget, rules: &[String]) -> Result<usize> {
     let repo = open(path)?;
     let file = target_path(&repo, target)?;
-    let current = fs::read_to_string(&file).unwrap_or_default();
+    let current = crate::repo::read_no_follow(&file);
     let mut known: HashSet<String> = current.lines().map(|l| l.trim().to_string()).collect();
     let fresh: Vec<&str> = rules
         .iter()
@@ -67,10 +62,7 @@ pub fn append_ignore(path: &str, target: IgnoreTarget, rules: &[String]) -> Resu
         text.push_str(rule);
         text.push('\n');
     }
-    if let Some(dir) = file.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    fs::write(file, text)?;
+    crate::repo::write_no_follow(&file, text.as_bytes(), false)?;
     Ok(fresh.len())
 }
 

@@ -55,7 +55,8 @@ pub fn snapshot(path: &str) -> RepoSnapshot {
         .unwrap_or_default()
         .into_iter()
         .filter_map(|name| {
-            let url = repo.find_remote(&name).ok()?.url().ok()?.to_string();
+            // Sans identifiants (`https://moi:jeton@…`) : le fichier est fait pour circuler.
+            let url = crate::sources::sanitize(repo.find_remote(&name).ok()?.url().ok()?);
             Some(RemoteEntry { name, url })
         })
         .collect();

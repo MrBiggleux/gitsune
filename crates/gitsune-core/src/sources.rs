@@ -456,7 +456,7 @@ impl SourcesStore {
         found.ok_or_else(|| err!(NotFound, id))
     }
 
-    pub(crate) fn source(&self, id: &str) -> Result<Source> {
+    pub fn source(&self, id: &str) -> Result<Source> {
         self.config()
             .sources
             .into_iter()
@@ -1338,7 +1338,27 @@ fn checkout(dir: &Path, commit: &str) -> Result<()> {
     co.force().remove_untracked(true);
     repo.checkout_tree(&object, Some(&mut co))?;
     repo.set_head_detached(oid)?;
+    remove_symlinks(dir)?;
     make_hooks_executable(dir);
+    Ok(())
+}
+
+/// Retire les liens symboliques d'une copie de source (`.git` exclu) : un lien versionné
+/// (`instructions/x.md -> ~/.aws/credentials`) ferait lire, puis déployer ou commiter, un
+/// fichier pris hors de la source.
+fn remove_symlinks(dir: &Path) -> Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry.file_name() == ".git" {
+            continue;
+        }
+        let kind = entry.file_type()?;
+        if kind.is_symlink() {
+            remove_link(&entry.path())?;
+        } else if kind.is_dir() {
+            remove_symlinks(&entry.path())?;
+        }
+    }
     Ok(())
 }
 
@@ -1561,7 +1581,8 @@ pub fn folder_hash(dir: &Path) -> Result<String> {
     Ok(format!("{hash:016x}"))
 }
 
-/// Copie récursive (`.git` exclu), permissions comprises.
+/// Copie récursive (`.git` et liens symboliques exclus : jamais un fichier pris hors de la
+/// source), permissions comprises.
 fn copy_tree(from: &Path, to: &Path) -> Result<()> {
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
@@ -1571,6 +1592,9 @@ fn copy_tree(from: &Path, to: &Path) -> Result<()> {
         }
         let dest = to.join(entry.file_name());
         let kind = entry.file_type()?;
+        if kind.is_symlink() {
+            continue;
+        }
         if kind.is_dir() {
             copy_tree(&entry.path(), &dest)?;
         } else {

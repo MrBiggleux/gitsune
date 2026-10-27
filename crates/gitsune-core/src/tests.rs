@@ -3740,3 +3740,34 @@ fn verification_d_un_remote_sans_rien_recuperer() {
     let missing = format!("{url}-absent");
     assert!(remote::verify_remote(b.p(), &missing, &NoCredentials, &progress).is_err());
 }
+
+#[cfg(unix)]
+#[test]
+fn ecritures_sans_suivre_les_liens_symboliques() {
+    let r = Repo::new();
+    let outside = r._dir.path().join("dehors.txt");
+    std::fs::write(&outside, "intact\n").unwrap();
+    // `.gitignore` versionné comme lien vers un fichier hors du dépôt.
+    std::os::unix::fs::symlink(&outside, r.path.join(".gitignore")).unwrap();
+    assert_eq!(
+        gitignore::read_ignore(r.p(), IgnoreTarget::Gitignore).unwrap(),
+        ""
+    );
+    let err = gitignore::append_ignore(r.p(), IgnoreTarget::Gitignore, &["$(id)".into()]);
+    assert_eq!(err.unwrap_err().code, ErrorCode::UnsafePath);
+    assert_eq!(std::fs::read_to_string(&outside).unwrap(), "intact\n");
+
+    // Dossier parent en lien symbolique : refusé ; lien en fin de chemin : remplacé.
+    std::os::unix::fs::symlink(r._dir.path(), r.path.join("lien")).unwrap();
+    assert_eq!(
+        repo::worktree_path(&r.path, "lien/dehors.txt")
+            .unwrap_err()
+            .code,
+        ErrorCode::UnsafePath
+    );
+    assert!(repo::worktree_path(&r.path, "../dehors.txt").is_err());
+    let link = repo::worktree_path(&r.path, ".gitignore").unwrap();
+    repo::write_no_follow(&link, b"cible\n", true).unwrap();
+    assert!(!link.symlink_metadata().unwrap().file_type().is_symlink());
+    assert_eq!(std::fs::read_to_string(&outside).unwrap(), "intact\n");
+}

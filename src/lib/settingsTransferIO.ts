@@ -378,7 +378,9 @@ async function importHooks(
         name: source.name,
         channel: source.channel,
         branch: source.branch,
-        policy: source.policy,
+        // Mises à jour toujours proposées : une source reçue dans un fichier ne s'actualise
+        // jamais d'office (l'utilisateur peut passer en automatique ensuite).
+        policy: 'prompt',
         accountId: source.accountId ? (accounts.get(source.accountId) ?? null) : null,
       });
       const added = after.sources.find((s) => s.location === source.location);

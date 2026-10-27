@@ -1190,7 +1190,10 @@ pub async fn lfs_pull(
                     .or(remotes.first())
                     .map(|r| r.url.clone())
             })
-            .and_then(|url| gitsune_core::CredentialProvider::https(&creds, &url));
+            .and_then(|url| {
+                let (user, token) = gitsune_core::CredentialProvider::https(&creds, &url)?;
+                Some(lfs::LfsAuth { url, user, token })
+            });
         lfs::lfs_pull(&path, &runtime, auth)
     })
     .await
@@ -2364,6 +2367,18 @@ pub fn use_source_hooks(
     let global = match id {
         Some(id) => {
             let dir = state.sources.hooks_dir(&id)?;
+            // Code exécuté à chaque commit de tous les dépôts : ses mises à jour sont
+            // proposées, jamais appliquées d'office (une source ajoutée sans hooks était en
+            // « automatique »). L'utilisateur peut y revenir dans ses options.
+            if state.sources.source(&id)?.policy == sources::UpdatePolicy::Auto {
+                state.sources.set_options(
+                    &id,
+                    &sources::SourceOptions {
+                        policy: Some(sources::UpdatePolicy::Prompt),
+                        ..Default::default()
+                    },
+                )?;
+            }
             state.global_hooks.update(|g| {
                 g.dir = Some(dir.to_string_lossy().into_owned());
                 g.source = Some(id);

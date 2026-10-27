@@ -144,7 +144,7 @@ pub fn conflicts(path: &str) -> Result<Vec<ConflictFile>> {
 pub fn resolve_conflict(path: &str, file: &str, content: &str) -> Result<()> {
     let repo = open(path)?;
     let dir = repo::workdir(&repo)?;
-    std::fs::write(dir.join(file), content)?;
+    repo::write_no_follow(&repo::worktree_path(&dir, file)?, content.as_bytes(), true)?;
     let mut index = repo.index()?;
     index.add_path(Path::new(file))?;
     index.write()?;
@@ -170,19 +170,16 @@ pub fn resolve_with(path: &str, file: &str, side: &str) -> Result<()> {
         "theirs" => conflict.their,
         other => bail!(InvalidSide, other),
     };
-    let full = dir.join(file);
+    let full = repo::worktree_path(&dir, file)?;
     match entry {
         Some(entry) => {
             let blob = repo.find_blob(entry.id)?;
-            if let Some(parent) = full.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            std::fs::write(&full, blob.content())?;
+            repo::write_no_follow(&full, blob.content(), true)?;
             index.add_path(Path::new(file))?;
         }
         None => {
             // Supprimé de ce côté : la résolution est la suppression.
-            if full.exists() {
+            if full.symlink_metadata().is_ok() {
                 std::fs::remove_file(&full)?;
             }
             index.remove_path(Path::new(file))?;

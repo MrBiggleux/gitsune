@@ -55,6 +55,61 @@ pub fn workdir(repo: &Repository) -> Result<PathBuf> {
     }))
 }
 
+/// Chemin d'un fichier de la copie de travail, sûr pour une écriture : relatif, sans `..`,
+/// et sans dossier parent qui soit un lien symbolique (un lien versionné dans le dépôt
+/// mènerait l'écriture hors de la copie de travail).
+pub fn worktree_path(dir: &Path, rel: &str) -> Result<PathBuf> {
+    use std::path::Component;
+    let rel_path = Path::new(rel);
+    let mut full = dir.to_path_buf();
+    let mut parts = rel_path.components().peekable();
+    if parts.peek().is_none() {
+        bail!(UnsafePath, rel);
+    }
+    while let Some(part) = parts.next() {
+        let Component::Normal(name) = part else {
+            bail!(UnsafePath, rel);
+        };
+        full.push(name);
+        let is_link = full
+            .symlink_metadata()
+            .is_ok_and(|m| m.file_type().is_symlink());
+        if is_link && parts.peek().is_some() {
+            bail!(UnsafePath, rel);
+        }
+    }
+    Ok(full)
+}
+
+/// Écrit un fichier sans jamais suivre de lien symbolique : un lien à cet endroit est
+/// remplacé par un fichier ordinaire (`replace_link`, comme Git à l'extraction), sinon
+/// refusé (`.gitignore` versionné comme lien vers `~/.bashrc`, par exemple).
+pub fn write_no_follow(file: &Path, content: &[u8], replace_link: bool) -> Result<()> {
+    if file
+        .symlink_metadata()
+        .is_ok_and(|m| m.file_type().is_symlink())
+    {
+        if !replace_link {
+            bail!(UnsafePath, file.to_string_lossy());
+        }
+        std::fs::remove_file(file)?;
+    }
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(file, content)?;
+    Ok(())
+}
+
+/// Contenu d'un fichier texte, vide s'il manque ou si c'est un lien symbolique (jamais
+/// le contenu de sa cible, qui peut être hors du dépôt).
+pub fn read_no_follow(file: &Path) -> String {
+    match file.symlink_metadata() {
+        Ok(m) if m.file_type().is_symlink() => String::new(),
+        _ => std::fs::read_to_string(file).unwrap_or_default(),
+    }
+}
+
 /// Chaînes d'un `StringArray` (noms de remotes, de tags…).
 pub fn strings(array: &git2::string_array::StringArray) -> Vec<String> {
     array

@@ -176,6 +176,80 @@ export function sectionCounts(file: SettingsFile): Partial<Record<TransferSectio
   };
 }
 
+/** Élément d'un import qui lance un programme ou du code, ou qui envoie des données. */
+export interface RunnableItem {
+  section: TransferSection;
+  kind: 'hook' | 'hooksDir' | 'source' | 'terminal' | 'mergeTool' | 'aiUrl' | 'signing';
+  /** Nom (hook, source, dépôt) ou vide. */
+  name: string;
+  /** Commande, chemin, URL ou contenu du script. */
+  detail: string;
+}
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+};
+
+/**
+ * Ce que l'import ferait exécuter ou envoyer, à montrer avant de l'appliquer : un fichier
+ * de réglages reçu d'un collègue peut installer des hooks (lancés à chaque commit), des
+ * sources partagées, des programmes (terminal, outil de fusion, signature) ou une adresse
+ * d'IA locale qui recevrait les diffs.
+ */
+export function runnableItems(file: SettingsFile, platform: Platform): RunnableItem[] {
+  const out: RunnableItem[] = [];
+  const settings = file.preferences ? preferencesToApply(file, platform).settings : {};
+  const terminal = settings.terminalCommand;
+  if (typeof terminal === 'string' && terminal.trim())
+    out.push({ section: 'preferences', kind: 'terminal', name: '', detail: terminal });
+  const tool = settings.mergeTool as { name?: unknown; path?: unknown } | null | undefined;
+  if (tool && typeof tool.path === 'string' && tool.path)
+    out.push({
+      section: 'preferences',
+      kind: 'mergeTool',
+      name: typeof tool.name === 'string' ? tool.name : '',
+      detail: tool.path,
+    });
+  const ai = settings.aiLocalUrl;
+  if (typeof ai === 'string' && ai.trim()) {
+    if (!LOCAL_HOSTS.has(hostOf(ai)))
+      out.push({ section: 'preferences', kind: 'aiUrl', name: '', detail: ai });
+  }
+  if (file.repoSettings) {
+    const { common, workspaces, repos } = file.repoSettings;
+    const all = [
+      { name: '', settings: common },
+      ...workspaces.map((w) => ({ name: w.root, settings: w.settings })),
+      ...repos.map((r) => ({ name: r.path, settings: r.settings })),
+    ];
+    for (const { name, settings } of all)
+      if (settings.signing?.program)
+        out.push({
+          section: 'repoSettings',
+          kind: 'signing',
+          name,
+          detail: settings.signing.program,
+        });
+  }
+  if (file.hooks) {
+    const h = file.hooks;
+    for (const source of h.sources)
+      out.push({ section: 'hooks', kind: 'source', name: source.name, detail: source.location });
+    if (!h.fromSource && h.dir && h.scripts.length)
+      out.push({ section: 'hooks', kind: 'hooksDir', name: '', detail: h.dir });
+    if (!h.fromSource)
+      for (const script of h.scripts)
+        out.push({ section: 'hooks', kind: 'hook', name: script.name, detail: script.content });
+  }
+  return out;
+}
+
 /* ── Chemins ────────────────────────────────────────────────────────────────── */
 
 /** Dossier d'origine → dossier de destination (le plus long préfixe l'emporte). */

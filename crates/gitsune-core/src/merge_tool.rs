@@ -271,13 +271,12 @@ pub fn run_merge_tool(path: &str, file: &str, tool: &MergeTool) -> Result<MergeT
             .unwrap_or_default()
     };
 
-    // Dossier propre à cette résolution, supprimé ensuite.
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or_default();
-    let temp = std::env::temp_dir().join(format!("gitsune-merge-{stamp}"));
-    std::fs::create_dir_all(&temp)?;
+    // Dossier propre à cette résolution (nom imprévisible, lisible de l'utilisateur seul),
+    // supprimé ensuite.
+    let temp_dir = tempfile::Builder::new()
+        .prefix("gitsune-merge-")
+        .tempdir()?;
+    let temp = temp_dir.path();
     let base = temp.join(temp_name(file, "BASE"));
     let local = temp.join(temp_name(file, "LOCAL"));
     let remote = temp.join(temp_name(file, "REMOTE"));
@@ -299,7 +298,7 @@ pub fn run_merge_tool(path: &str, file: &str, tool: &MergeTool) -> Result<MergeT
         .collect();
     let program = tool.path.trim();
     let status = Command::new(program).args(&args).current_dir(&dir).status();
-    let _ = std::fs::remove_dir_all(&temp);
+    drop(temp_dir);
     status.map_err(|e| err!(CommandFailed, program).detail(e.to_string()))?;
 
     let after = std::fs::read(&merged).unwrap_or_default();

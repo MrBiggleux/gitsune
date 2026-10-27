@@ -279,7 +279,8 @@ pub(crate) fn callbacks<'a>(
         if allowed.contains(CredentialType::USER_PASS_PLAINTEXT) {
             let step = https_step;
             https_step += 1;
-            if step == 0 {
+            // Jamais de jeton en clair : une URL `http://` (sous-module, lien reçu…) n'en reçoit pas.
+            if step == 0 && is_https(url) {
                 if let Some((user, token)) = creds.https(url) {
                     return Cred::userpass_plaintext(&user, &token);
                 }
@@ -335,9 +336,16 @@ pub(crate) fn callbacks<'a>(
 /// schemes : The operation identifier is not valid ») ; l'identification directe l'évite, et
 /// économise un aller-retour. Jamais pour une autre URL que celle du compte (le fournisseur
 /// ne répond que pour l'hôte du compte), jamais en clair (HTTP).
+/// URL chiffrée (HTTPS) : seule à pouvoir recevoir un jeton.
+pub fn is_https(url: &str) -> bool {
+    url.trim()
+        .get(..8)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"))
+}
+
 pub(crate) fn auth_header(creds: &dyn CredentialProvider, url: &str) -> Option<String> {
     use base64::Engine;
-    if !url.trim().to_ascii_lowercase().starts_with("https://") {
+    if !is_https(url) {
         return None;
     }
     let (user, token) = creds.https(url)?;

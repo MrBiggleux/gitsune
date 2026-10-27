@@ -137,10 +137,14 @@ pub fn log_front(limiter: &FrontLimiter, level: FrontLevel, message: &str) {
 
 /// Retire d'un texte ce qui ne doit jamais finir dans un journal : identifiants dans les
 /// URL (`https://utilisateur:jeton@hôte` → `https://hôte`), valeurs des en-têtes
-/// `Authorization`, jetons `Bearer`/`Basic`, et jetons reconnaissables (GitHub `ghp_…`,
-/// GitLab `glpat-…`, Bitbucket `ATBB…`/`ATATT…`).
+/// `Authorization`, `x-api-key` et `PRIVATE-TOKEN`, jetons `Bearer`/`Basic`, et jetons
+/// reconnaissables (GitHub `ghp_…`, GitLab `glpat-…`, Bitbucket `ATBB…`/`ATATT…`, clés
+/// d'API Anthropic `sk-ant-…`, OpenAI `sk-…`, Google `AIza…`).
 pub fn sanitize(text: &str) -> String {
-    let mut out = mask_after(&strip_userinfo(text), "authorization:", true);
+    let mut out = strip_userinfo(text);
+    for header in ["authorization:", "x-api-key:", "private-token:", "api-key:"] {
+        out = mask_after(&out, header, true);
+    }
     for marker in ["bearer ", "basic ", "token=", "password="] {
         out = mask_after(&out, marker, false);
     }
@@ -154,6 +158,9 @@ pub fn sanitize(text: &str) -> String {
         "glpat-",
         "ATBB",
         "ATATT",
+        "sk-ant-",
+        "sk-proj-",
+        "AIza",
     ] {
         out = mask_token(&out, prefix);
     }
@@ -262,6 +269,10 @@ mod tests {
         );
         assert!(!sanitize("jeton glpat-AbCdEfGhIjKlMnOp refusé").contains("AbCdEf"));
         assert!(!sanitize("token=ghp_1234567890abcdefXYZ").contains("1234567890"));
+        assert!(!sanitize("x-api-key: sk-ant-api03-AbCdEf\nsuite").contains("AbCdEf"));
+        assert!(!sanitize("PRIVATE-TOKEN: AbCdEfGhIj").contains("AbCdEf"));
+        assert!(!sanitize("clé sk-ant-api03-ZyXwVu refusée").contains("ZyXwVu"));
+        assert!(!sanitize("key=AIzaSyAbCdEfGhIj").contains("AbCdEf"));
         assert_eq!(sanitize("ssh://git@host:22/x"), "ssh://host:22/x");
         assert_eq!(sanitize("rien à cacher"), "rien à cacher");
     }
