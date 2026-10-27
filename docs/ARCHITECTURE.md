@@ -80,7 +80,14 @@
   que si les références, HEAD, les remises ou la portée du graphe ont changé ; les données
   identiques gardent le même objet, pour que les composants ne se re-rendent pas. Les longues
   listes (graphe, fichiers modifiés) sont virtualisées. Les rafraîchissements d'un dépôt sont
-  en série : une rafale d'événements du watcher n'en lance qu'un de plus après celui en cours.
+  en série : une rafale d'événements du watcher n'en lance qu'un de plus après celui en cours,
+  avec les besoins réunis. Le watcher dit ce qui a changé (`RepoChange`, `lib/repoChange.ts`) :
+  fichier ou index → l'état seul ; branches distantes, tags, remises → les références seules ;
+  HEAD, branche locale, opération en cours → tout. Un changement déjà couvert par un
+  rechargement commencé après lui (celui qui suit une opération de l'application) est ignoré,
+  et ceux du watcher seul sont espacés d'au moins la durée du précédent (400 ms à 10 s). Les
+  fichiers signalés font relire le diff affiché (`store/fileChanges.ts`), même si l'état ne
+  change pas.
   À l'ouverture, l'onglet n'attend que la lecture légère du dépôt (`openRepo` sans comptes) ;
   le graphe s'affiche avant l'état de la copie de travail, dont sont déduits les nombres de
   fichiers modifiés.
@@ -203,7 +210,10 @@
   surveillance par dossier), seuls les dossiers non ignorés par .gitignore sont surveillés,
   complétés quand des dossiers apparaissent ou que .gitignore change ; ailleurs, surveillance
   récursive. Partout, les changements de chemins ignorés et les simples lectures ne
-  déclenchent pas de rafraîchissement.
+  déclenchent pas de rafraîchissement. Anti-rebond glissant : un lot part après 300 ms sans
+  événement, au plus tard après 2 s ; il est classé (copie de travail avec ses fichiers, au
+  plus 500, index, HEAD/branches locales, autres références) et envoyé avec la date de son
+  dernier événement.
 - **Chargement à la demande** (`lib/lazyViews.ts`, `components/LazyViews.tsx`) : vues et
   dialogues lourds ou rares (conflits, PR, issues, statistiques, comptes, paramètres, aide…) et
   coloration syntaxique (Prism, `lib/highlight/lazy.ts`) sont chargés au premier besoin, puis

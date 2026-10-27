@@ -175,6 +175,27 @@ export interface CommitDetail extends CommitSummary {
   signed?: boolean;
 }
 
+/**
+ * Changement signalé par la surveillance d'un dépôt ouvert : ce qui a changé, pour ne relire
+ * que le nécessaire (état seul après l'enregistrement d'un fichier, références seules après
+ * un fetch).
+ */
+export interface RepoChange {
+  path: string;
+  /** Fichiers de la copie de travail (`.gitignore` compris). */
+  worktree: boolean;
+  /** Index (`git add`, commit…). */
+  index: boolean;
+  /** HEAD, branches locales, opération en cours (fusion, rebase…) : tout est relu. */
+  head: boolean;
+  /** Branches distantes, tags, remises, `FETCH_HEAD`. */
+  refs: boolean;
+  /** Fichiers modifiés de la copie de travail (relatifs) ; `null` : trop nombreux. */
+  files: string[] | null;
+  /** Date du dernier événement du lot (ms) : un rechargement commencé après l'a vu. */
+  at: number;
+}
+
 export interface WorkingStatus {
   staged: FileChange[];
   unstaged: FileChange[];

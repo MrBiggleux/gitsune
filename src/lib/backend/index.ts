@@ -1,4 +1,5 @@
 import type {
+  RepoChange,
   AgentSessionTrace,
   AgentTask,
   AgentTaskDetail,
@@ -448,7 +449,7 @@ export interface Backend {
   ): Promise<void>;
   clone(options: CloneOptions, opId: string): Promise<string>;
   onProgress(listener: (event: ProgressEvent) => void): () => void;
-  onRepoChanged(listener: (path: string) => void): () => void;
+  onRepoChanged(listener: (change: RepoChange) => void): () => void;
 
   /* Sous-modules */
   submodules(path: string): Promise<SubmoduleInfo[]>;

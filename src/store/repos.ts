@@ -1,6 +1,17 @@
 import { create } from 'zustand';
 import { isEngineError } from '../i18n/errors';
 import { backend } from '../lib/backend';
+import { sameValue } from '../lib/equal';
+import {
+  RELOAD_ALL,
+  RELOAD_STATUS,
+  isCovered,
+  mergeNeeds,
+  needOf,
+  watchDelay,
+  type ReloadNeed,
+  type ReloadStarts,
+} from '../lib/repoChange';
 import type {
   CommitDetail,
   CommitSummary,
@@ -10,10 +21,12 @@ import type {
   PrFilter,
   PullRequestList,
   RefInfo,
+  RepoChange,
   RepoInfo,
   StashInfo,
   WorkingStatus,
 } from '../lib/types';
+import { useFileChanges } from './fileChanges';
 import { ALL_BRANCHES, scopeBranch, scopeOf, useGraphScope, type GraphScope } from './graphScope';
 import { hiddenPatternsOf, useRepoSettings } from './repoSettings';
 import { useSettings } from './settings';
@@ -103,6 +116,11 @@ interface ReposState {
   load: (path: string) => Promise<void>;
   /** Recharge l'état après une opération (garde la sélection et le nombre de commits). */
   refresh: (path: string) => Promise<void>;
+  /**
+   * Changement signalé par la surveillance des fichiers : ne relit que ce qui a pu changer,
+   * rien s'il est déjà couvert par un rechargement plus récent.
+   */
+  changed: (change: RepoChange) => void;
   loadMore: (path: string) => Promise<void>;
   select: (path: string, selection: Selection) => void;
   setView: (path: string, view: CenterView) => void;
@@ -142,7 +160,18 @@ const generations = new Map<string, number>();
 const logKeys = new Map<string, string>();
 // Rechargement en cours et rechargement reporté par dépôt (voir `queueRefresh`).
 const running = new Map<string, Promise<void>>();
-const waiting = new Map<string, Promise<void>>();
+interface Pending {
+  need: ReloadNeed;
+  /** Demandé seulement par la surveillance : espacé selon le coût des rechargements. */
+  watcherOnly: boolean;
+  /** Fin anticipée de l'attente (une opération de l'application le demande aussi). */
+  wake: () => void;
+  promise: Promise<void>;
+}
+const pending = new Map<string, Pending>();
+// Début du dernier rechargement de chaque partie, et durée du dernier, par dépôt.
+const starts = new Map<string, ReloadStarts>();
+const timings = new Map<string, { end: number; duration: number }>();
 // Détail affiché calculé avec ou sans comptes de lignes, par dépôt.
 const detailStats = new Map<string, boolean>();
 
@@ -178,9 +207,12 @@ function withCounts(info: RepoInfo, status: WorkingStatus): RepoInfo {
   return { ...info, changes: paths.size, conflicts: status.conflicted.length };
 }
 
-/** Garde l'ancien objet s'il est identique au nouveau (comparaison de valeur). */
+/**
+ * Garde l'ancien objet s'il est identique au nouveau (comparaison de valeur, sans sérialiser
+ * l'état de milliers de fichiers sur le fil principal).
+ */
 function same<T>(previous: T | null, next: T): T {
-  return previous !== null && JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
+  return previous !== null && sameValue(previous, next) ? previous : next;
 }
 
 export const useRepos = create<ReposState>()((set, get) => {
@@ -196,11 +228,12 @@ export const useRepos = create<ReposState>()((set, get) => {
     });
 
   /**
-   * État du dépôt. Au rechargement, l'historique n'est relu que si ce qui le détermine a
-   * changé (références, HEAD, remises, portée) : une sauvegarde de fichier ne relit pas des
-   * dizaines de milliers de commits.
+   * État du dépôt. Au rechargement, ne sont relus que l'état de la copie de travail et/ou
+   * les références selon `need`, et l'historique seulement si ce qui le détermine a changé
+   * (références, HEAD, remises, portée) : une sauvegarde de fichier ne relit ni les
+   * références ni des dizaines de milliers de commits.
    */
-  async function fetchAll(path: string, limit: number, reuse: RepoData | null) {
+  async function fetchAll(path: string, limit: number, reuse: RepoData | null, need: ReloadNeed) {
     const { showStashesInGraph: includeStashes, lineCounts: lineStats } = useSettings.getState();
     const log = () => logInScope(path, { skip: 0, limit, includeStashes });
     if (!reuse?.commits.length) {
@@ -217,26 +250,38 @@ export const useRepos = create<ReposState>()((set, get) => {
       const key = historyKey(info, refs, stashes, includeStashes, path);
       return { info, refs, page, stashes, status: null, statusLater, key, reused: false };
     }
+    const refsToo = need.refs || !reuse.info;
     const [light, refs, stashes, status] = await Promise.all([
-      backend.openRepo(path, { counts: false }),
-      backend.refs(path),
-      backend.stashes(path),
-      backend.status(path, { lineStats }),
+      refsToo ? backend.openRepo(path, { counts: false }) : null,
+      refsToo ? backend.refs(path) : reuse.refs,
+      refsToo ? backend.stashes(path) : reuse.stashes,
+      need.status ? backend.status(path, { lineStats }) : null,
     ]);
-    const info = withCounts(light, status);
+    const base = light ?? (reuse.info as RepoInfo);
+    const known = status ?? reuse.status;
+    const info = known
+      ? withCounts(base, known)
+      : { ...base, changes: reuse.info?.changes ?? 0, conflicts: reuse.info?.conflicts ?? 0 };
     const key = historyKey(info, refs, stashes, includeStashes, path);
     const reused = logKeys.get(path) === key;
     const page = reused ? { commits: reuse.commits, hasMore: reuse.hasMore } : await log();
     return { info, refs, page, stashes, status, statusLater: null, key, reused };
   }
 
-  async function reload(path: string, first: boolean) {
+  async function reload(path: string, first: boolean, need: ReloadNeed = RELOAD_ALL) {
     const generation = (generations.get(path) ?? 0) + 1;
     generations.set(path, generation);
+    const startedAt = Date.now();
+    const previous = starts.get(path) ?? { status: 0, refs: 0 };
+    starts.set(path, {
+      status: first || need.status ? startedAt : previous.status,
+      refs: first || need.refs ? startedAt : previous.refs,
+    });
     const current = get().repos[path];
     const limit = first ? FIRST_PAGE : Math.max(PAGE_SIZE, current?.commits.length ?? 0);
     try {
-      const fetched = await fetchAll(path, limit, first ? null : (current ?? null));
+      const fetched = await fetchAll(path, limit, first ? null : (current ?? null), need);
+      timings.set(path, { end: Date.now(), duration: Date.now() - startedAt });
       if (generations.get(path) !== generation) return;
       // Clé de l'historique affiché, posée seulement quand il l'est vraiment.
       logKeys.set(path, fetched.key);
@@ -328,34 +373,55 @@ export const useRepos = create<ReposState>()((set, get) => {
   /**
    * Rechargements en série par dépôt : un rechargement demandé pendant qu'un autre tourne
    * (rafale d'événements du watcher, gros dépôt où l'état prend des secondes) est reporté
-   * après lui, et plusieurs demandes n'en font qu'une. Sans cela, chaque événement lançait
-   * un parcours complet de la copie de travail en parallèle des précédents.
+   * après lui, et plusieurs demandes n'en font qu'une (leurs besoins réunis). Ceux de la
+   * surveillance seule sont en plus espacés selon la durée du précédent (`watchDelay`) ;
+   * ceux d'une opération de l'application partent aussitôt.
    */
-  function queueRefresh(path: string): Promise<void> {
-    const current = running.get(path);
-    if (!current) {
-      const run: Promise<void> = reload(path, false).finally(() => {
+  function queueRefresh(path: string, need: ReloadNeed, fromWatcher = false): Promise<void> {
+    const queued = pending.get(path);
+    if (queued) {
+      queued.need = mergeNeeds(queued.need, need);
+      if (!fromWatcher && queued.watcherOnly) {
+        queued.watcherOnly = false;
+        queued.wake();
+      }
+      return queued.promise;
+    }
+    const before = running.get(path);
+    const entry = { need, watcherOnly: fromWatcher, wake: () => {} } as Pending;
+    // Enregistrée avant de démarrer : la partie synchrone ci-dessous la retire déjà quand
+    // rien n'est à attendre.
+    pending.set(path, entry);
+    entry.promise = (async () => {
+      if (before) await before;
+      if (entry.watcherOnly) {
+        const wait = watchDelay(timings.get(path), Date.now());
+        if (wait > 0)
+          await new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, wait);
+            entry.wake = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+          });
+      }
+      if (pending.get(path) === entry) pending.delete(path);
+      // Dépôt fermé entre-temps : rien à relire.
+      if (!get().repos[path]) return;
+      const run: Promise<void> = reload(path, false, entry.need).finally(() => {
         if (running.get(path) === run) running.delete(path);
       });
       running.set(path, run);
-      return run;
-    }
-    let next = waiting.get(path);
-    if (!next) {
-      next = current.then(() => {
-        waiting.delete(path);
-        return queueRefresh(path);
-      });
-      waiting.set(path, next);
-    }
-    return next;
+      await run;
+    })();
+    return entry.promise;
   }
 
   // Comptes de lignes activés ou désactivés : l'état et le détail affiché sont relus.
   useSettings.subscribe((s, previous) => {
     if (s.lineCounts === previous.lineCounts) return;
     for (const [path, repo] of Object.entries(get().repos)) {
-      void queueRefresh(path);
+      void queueRefresh(path, RELOAD_STATUS);
       if (repo.selection?.kind === 'commit') void loadDetail(path, repo.selection.id);
     }
   });
@@ -383,7 +449,17 @@ export const useRepos = create<ReposState>()((set, get) => {
       void get().refreshExtras(path);
     },
 
-    refresh: (path) => (get().repos[path] ? queueRefresh(path) : Promise.resolve()),
+    refresh: (path) => (get().repos[path] ? queueRefresh(path, RELOAD_ALL) : Promise.resolve()),
+
+    changed(change) {
+      if (!get().repos[change.path]) return;
+      // Diff affiché d'un fichier modifié ailleurs (éditeur) : relu, même si l'état est le même.
+      useFileChanges.getState().note(change);
+      const need = needOf(change);
+      if (!need.status && !need.refs) return;
+      if (isCovered(starts.get(change.path), need, change.at)) return;
+      void queueRefresh(change.path, need, true);
+    },
 
     async loadMore(path) {
       const repo = get().repos[path];
@@ -455,6 +531,9 @@ export const useRepos = create<ReposState>()((set, get) => {
       generations.delete(path);
       logKeys.delete(path);
       detailStats.delete(path);
+      starts.delete(path);
+      timings.delete(path);
+      useFileChanges.getState().forget(path);
       set((s) => {
         const repos = { ...s.repos };
         delete repos[path];

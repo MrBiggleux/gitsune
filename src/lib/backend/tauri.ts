@@ -11,6 +11,7 @@ import {
   type CopilotDeviceCode,
   type LogLevel,
   type ProgressEvent,
+  type RepoChange,
 } from '../types';
 import type { Backend } from './index';
 
@@ -355,7 +356,7 @@ export const tauriBackend: Backend = {
     return () => void unlisten.then((f) => f());
   },
   onRepoChanged(listener) {
-    const unlisten = listen<string>('gitsune://repo-changed', (e) => listener(e.payload));
+    const unlisten = listen<RepoChange>('gitsune://repo-changed', (e) => listener(e.payload));
     return () => void unlisten.then((f) => f());
   },
 

@@ -1,5 +1,8 @@
 //! Surveillance des dépôts ouverts : l'interface est prévenue (`gitsune://repo-changed`)
-//! quand la copie de travail ou l'état Git changent.
+//! quand la copie de travail ou l'état Git changent, avec ce qui a changé (copie de travail,
+//! index, HEAD et branches locales, autres références) pour ne relire que le nécessaire :
+//! enregistrer un fichier ne relit que l'état de la copie de travail, un fetch que les
+//! références.
 //!
 //! Sous Linux, inotify demande une surveillance par dossier : surveiller récursivement un
 //! dépôt avec `node_modules/` ou `target/` en pose des dizaines de milliers (limite du
@@ -13,17 +16,58 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::sync::{Arc, Mutex, Weak};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gitsune_core::{err, Error};
 use notify::event::{AccessKind, AccessMode};
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 pub const REPO_CHANGED: &str = "gitsune://repo-changed";
 
-/// Regroupement des événements : au plus un rafraîchissement par intervalle.
-const DEBOUNCE: Duration = Duration::from_millis(400);
+/// Regroupement des événements : un lot part après ce temps sans nouvel événement…
+const QUIET: Duration = Duration::from_millis(300);
+/// … ou, si les événements ne cessent pas (checkout, `npm install`, génération de fichiers),
+/// au plus tard après celui-ci : un lot toutes les 2 s plutôt qu'un rechargement à la chaîne.
+const MAX_WAIT: Duration = Duration::from_secs(2);
+/// Fichiers de la copie de travail transmis au-delà desquels on dit seulement « beaucoup ».
+const MAX_FILES: usize = 500;
+
+/// Ce qu'un lot d'événements a touché.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Changes {
+    /// Fichiers de la copie de travail (`.gitignore` compris) : état à relire.
+    pub worktree: bool,
+    /// Index (`git add`, commit…) : état à relire.
+    pub index: bool,
+    /// HEAD, branches locales, `packed-refs`, opération en cours (fusion, rebase…) : tout.
+    pub head: bool,
+    /// Branches distantes, tags, remises, `FETCH_HEAD` : références seulement.
+    pub refs: bool,
+    /// Chemins modifiés de la copie de travail (relatifs, séparés par `/`) ; `None` : plus
+    /// de `MAX_FILES`.
+    pub files: Option<Vec<String>>,
+}
+
+impl Changes {
+    fn any(&self) -> bool {
+        self.worktree || self.index || self.head || self.refs
+    }
+}
+
+/// Événement envoyé à l'interface.
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct RepoChange {
+    path: String,
+    #[serde(flatten)]
+    changes: Changes,
+    /// Date du dernier événement du lot (ms depuis 1970) : un rechargement commencé après
+    /// l'a déjà vu (celui qui suit une opération de l'application).
+    at: u64,
+}
 
 /// Surveillance d'un dépôt, gardée vivante tant que l'onglet est ouvert.
 type Shared = Arc<Mutex<Option<RecommendedWatcher>>>;
@@ -31,28 +75,37 @@ type Shared = Arc<Mutex<Option<RecommendedWatcher>>>;
 #[derive(Default)]
 pub struct Watchers(Mutex<HashMap<String, Shared>>);
 
-/// Fichiers de `.git` qui reflètent un changement visible : HEAD, index, références, état
-/// d'une opération. Les objets et les journaux sont ignorés.
-fn relevant_git_path(relative: &Path) -> bool {
+/// Fichier de `.git` qui reflète un changement visible.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GitKind {
+    Index,
+    Head,
+    Refs,
+}
+
+/// Nature d'un fichier de `.git` : HEAD, index, références, état d'une opération. Les
+/// objets, les journaux et les verrous ne comptent pas (`None`).
+fn git_kind(relative: &Path) -> Option<GitKind> {
+    if relative.to_string_lossy().ends_with(".lock") {
+        return None;
+    }
     let mut parts = relative
         .components()
         .map(|c| c.as_os_str().to_string_lossy());
-    let Some(first) = parts.next() else {
-        return false;
-    };
-    matches!(
-        first.as_ref(),
-        "HEAD"
-            | "index"
-            | "refs"
-            | "packed-refs"
-            | "MERGE_HEAD"
-            | "CHERRY_PICK_HEAD"
-            | "REVERT_HEAD"
-            | "rebase-merge"
-            | "rebase-apply"
-            | "FETCH_HEAD"
-    ) && !relative.to_string_lossy().ends_with(".lock")
+    let first = parts.next()?;
+    match first.as_ref() {
+        "index" => Some(GitKind::Index),
+        "HEAD" | "packed-refs" | "MERGE_HEAD" | "CHERRY_PICK_HEAD" | "REVERT_HEAD"
+        | "rebase-merge" | "rebase-apply" => Some(GitKind::Head),
+        "FETCH_HEAD" => Some(GitKind::Refs),
+        // Branche locale : peut être la branche courante (commit, reset) ; le dossier
+        // `refs/heads` lui-même aussi (inotify signale une branche créée sur le dossier).
+        "refs" => match parts.next().as_deref() {
+            Some("heads") | None => Some(GitKind::Head),
+            Some(_) => Some(GitKind::Refs),
+        },
+        _ => None,
+    }
 }
 
 /// Emplacements d'un dépôt.
@@ -93,22 +146,46 @@ impl IgnoreCheck<'_> {
     }
 }
 
-/// Le changement mérite un rafraîchissement : dans `.git`, seulement les fichiers d'état ;
-/// ailleurs, seulement les fichiers non ignorés par .gitignore.
-fn relevant(layout: &Layout, path: &Path, check: &mut IgnoreCheck) -> bool {
+/// Ce que touche un chemin.
+#[derive(Debug, PartialEq, Eq)]
+enum Touched<'a> {
+    Git(GitKind),
+    /// Fichier non ignoré de la copie de travail (chemin relatif).
+    Worktree(&'a Path),
+}
+
+/// Le changement compte-t-il, et pour quoi ? Dans `.git`, seulement les fichiers d'état ;
+/// ailleurs, seulement les fichiers non ignorés par .gitignore (`check` absent : sans le
+/// vérifier, quand le lot est déjà « beaucoup de fichiers »).
+fn touched<'a>(
+    layout: &Layout,
+    path: &'a Path,
+    check: Option<&mut IgnoreCheck>,
+) -> Option<Touched<'a>> {
     for dir in [&layout.git_dir, &layout.common_dir] {
         if let Ok(relative) = path.strip_prefix(dir) {
-            return relevant_git_path(relative);
+            return git_kind(relative).map(Touched::Git);
         }
     }
-    let Ok(relative) = path.strip_prefix(&layout.root) else {
-        return false;
-    };
+    let relative = path.strip_prefix(&layout.root).ok()?;
     // `.git` d'un sous-module ou fichier `.git` d'un worktree : jamais intéressant.
     if relative.components().any(|c| c.as_os_str() == ".git") {
-        return false;
+        return None;
     }
-    !check.ignored(relative)
+    if check.is_some_and(|check| check.ignored(relative)) {
+        return None;
+    }
+    Some(Touched::Worktree(relative))
+}
+
+/// Chemin relatif avec des `/` (comme les chemins de l'état du dépôt).
+fn slash_path(relative: &Path) -> String {
+    let text = relative.to_string_lossy();
+    if cfg!(windows) {
+        text.replace('\\', "/")
+    } else {
+        text.into_owned()
+    }
 }
 
 /// Dossiers non ignorés sous `dir` (lui compris), sans `.git`.
@@ -169,7 +246,7 @@ fn is_change(event: &Event) -> bool {
     }
 }
 
-/// Trie un lot d'événements : faut-il rafraîchir ? Sous Linux, complète aussi la
+/// Trie un lot d'événements : qu'est-ce qui a changé ? Sous Linux, complète aussi la
 /// surveillance (nouveaux dossiers, règles .gitignore modifiées).
 fn handle_batch(
     layout: &Layout,
@@ -177,23 +254,45 @@ fn handle_batch(
     per_dir: bool,
     shared: &Weak<Mutex<Option<RecommendedWatcher>>>,
     state: &Mutex<PerDir>,
-) -> bool {
+) -> Changes {
     let repo = git2::Repository::open(&layout.root).ok();
     let mut check = IgnoreCheck {
         repo: repo.as_ref(),
         dirs: HashMap::new(),
     };
-    let mut changed = false;
+    let mut changes = Changes {
+        files: Some(Vec::new()),
+        ..Changes::default()
+    };
     let mut new_dirs: Vec<PathBuf> = Vec::new();
     let mut removed: Vec<PathBuf> = Vec::new();
     let mut rules_changed = false;
     for path in paths {
-        if !relevant(layout, path, &mut check) {
+        // Déjà « beaucoup de fichiers » : un fichier de plus n'y change rien, sauf sous Linux
+        // où il faut encore repérer les nouveaux dossiers (non ignorés) à surveiller.
+        let saturated = changes.worktree && changes.files.is_none() && !per_dir;
+        let is_git = path.starts_with(&layout.git_dir) || path.starts_with(&layout.common_dir);
+        if saturated && !is_git {
             continue;
         }
-        changed = true;
+        match touched(layout, path, Some(&mut check)) {
+            None => continue,
+            Some(Touched::Git(GitKind::Index)) => changes.index = true,
+            Some(Touched::Git(GitKind::Head)) => changes.head = true,
+            Some(Touched::Git(GitKind::Refs)) => changes.refs = true,
+            Some(Touched::Worktree(relative)) => {
+                changes.worktree = true;
+                if let Some(files) = changes.files.as_mut() {
+                    if files.len() < MAX_FILES {
+                        files.push(slash_path(relative));
+                    } else {
+                        changes.files = None;
+                    }
+                }
+            }
+        }
         if !per_dir {
-            break;
+            continue;
         }
         if path.file_name().is_some_and(|n| n == ".gitignore") {
             rules_changed = true;
@@ -227,12 +326,20 @@ fn handle_batch(
             }
         }
     }
-    changed
+    changes
 }
 
-/// Lance la surveillance : `on_change` est appelé (au plus une fois par intervalle) quand
-/// un changement visible survient.
-fn start(path: &str, on_change: impl Fn() + Send + 'static) -> Result<Shared, Error> {
+/// Maintenant, en ms depuis 1970.
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Lance la surveillance : `on_change` est appelé, par lot d'événements, quand un changement
+/// visible survient (avec la date du dernier événement du lot).
+fn start(path: &str, on_change: impl Fn(Changes, u64) + Send + 'static) -> Result<Shared, Error> {
     let root = PathBuf::from(path);
     let opened = git2::Repository::open(&root).ok();
     let git_dir = opened
@@ -269,20 +376,30 @@ fn start(path: &str, on_change: impl Fn() + Send + 'static) -> Result<Shared, Er
     let (layout2, state2, weak) = (layout.clone(), state.clone(), Arc::downgrade(&shared));
     std::thread::spawn(move || {
         while let Ok(first) = receiver.recv() {
-            let deadline = Instant::now() + DEBOUNCE;
+            // Anti-rebond glissant : le lot part après QUIET sans événement, ou au bout de
+            // MAX_WAIT si les événements continuent.
+            let limit = Instant::now() + MAX_WAIT;
+            let mut last = now_ms();
             let mut paths = vec![first];
             loop {
-                let left = deadline.saturating_duration_since(Instant::now());
+                let left = limit.saturating_duration_since(Instant::now()).min(QUIET);
+                if left.is_zero() {
+                    break;
+                }
                 match receiver.recv_timeout(left) {
-                    Ok(path) => paths.push(path),
+                    Ok(path) => {
+                        paths.push(path);
+                        last = now_ms();
+                    }
                     Err(RecvTimeoutError::Timeout) => break,
                     Err(RecvTimeoutError::Disconnected) => return,
                 }
             }
             paths.sort();
             paths.dedup();
-            if handle_batch(&layout2, &paths, per_dir, &weak, &state2) {
-                on_change();
+            let changes = handle_batch(&layout2, &paths, per_dir, &weak, &state2);
+            if changes.any() {
+                on_change(changes, last);
             }
         }
     });
@@ -338,8 +455,13 @@ impl Watchers {
         // (changement d'onglet) ne doit pas l'attendre.
         let app = app.clone();
         let key = path.to_string();
-        let shared = start(path, move || {
-            let _ = app.emit(REPO_CHANGED, key.clone());
+        let shared = start(path, move |changes, at| {
+            let change = RepoChange {
+                path: key.clone(),
+                changes,
+                at,
+            };
+            let _ = app.emit(REPO_CHANGED, change);
         })?;
         let mut watchers = self.0.lock().map_err(|e| err!(Task).detail(e))?;
         // Surveillance posée entre-temps par un autre appel : la nôtre s'arrête.
@@ -366,12 +488,63 @@ mod tests {
 
     #[test]
     fn fichiers_de_git_pertinents() {
-        assert!(relevant_git_path(Path::new("HEAD")));
-        assert!(relevant_git_path(Path::new("refs/heads/main")));
-        assert!(relevant_git_path(Path::new("index")));
-        assert!(!relevant_git_path(Path::new("index.lock")));
-        assert!(!relevant_git_path(Path::new("objects/ab/cdef")));
-        assert!(!relevant_git_path(Path::new("logs/HEAD")));
+        let kind = |p: &str| git_kind(Path::new(p));
+        assert_eq!(kind("HEAD"), Some(GitKind::Head));
+        assert_eq!(kind("refs/heads/main"), Some(GitKind::Head));
+        assert_eq!(kind("refs/heads"), Some(GitKind::Head));
+        assert_eq!(kind("MERGE_HEAD"), Some(GitKind::Head));
+        assert_eq!(kind("rebase-merge/done"), Some(GitKind::Head));
+        assert_eq!(kind("refs/remotes/origin/main"), Some(GitKind::Refs));
+        assert_eq!(kind("refs/tags/v1"), Some(GitKind::Refs));
+        assert_eq!(kind("refs/stash"), Some(GitKind::Refs));
+        assert_eq!(kind("FETCH_HEAD"), Some(GitKind::Refs));
+        assert_eq!(kind("index"), Some(GitKind::Index));
+        assert_eq!(kind("index.lock"), None);
+        assert_eq!(kind("refs/heads/main.lock"), None);
+        assert_eq!(kind("objects/ab/cdef"), None);
+        assert_eq!(kind("logs/HEAD"), None);
+    }
+
+    /// Un lot classé : fichiers de la copie de travail (pas les ignorés), index, références.
+    #[test]
+    fn lot_classe() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("depot");
+        git2::Repository::init(&root).unwrap();
+        std::fs::write(root.join(".gitignore"), "target/\n").unwrap();
+        let layout = Layout {
+            root: root.clone(),
+            git_dir: root.join(".git"),
+            common_dir: root.join(".git"),
+        };
+        let shared: Shared = Arc::new(Mutex::new(None));
+        let state = Mutex::new(PerDir::default());
+        let batch = |paths: &[&str]| {
+            let paths: Vec<PathBuf> = paths.iter().map(|p| root.join(p)).collect();
+            handle_batch(&layout, &paths, false, &Arc::downgrade(&shared), &state)
+        };
+
+        let saved = batch(&["src/main.rs", "target/out.o", ".git/objects/ab/cd"]);
+        assert_eq!(
+            saved,
+            Changes {
+                worktree: true,
+                files: Some(vec!["src/main.rs".into()]),
+                ..Changes::default()
+            }
+        );
+        let fetched = batch(&[".git/FETCH_HEAD", ".git/refs/remotes/origin/main"]);
+        assert!(fetched.refs && !fetched.head && !fetched.worktree && !fetched.index);
+        let committed = batch(&[".git/index", ".git/refs/heads/main", ".git/HEAD"]);
+        assert!(committed.index && committed.head && !committed.worktree);
+        assert!(!batch(&["target/a", ".git/index.lock"]).any());
+
+        // Au-delà de MAX_FILES : « beaucoup de fichiers », sans liste.
+        let many: Vec<String> = (0..=MAX_FILES).map(|i| format!("gen/f{i}.txt")).collect();
+        let many: Vec<&str> = many.iter().map(String::as_str).collect();
+        let crowd = batch(&many);
+        assert!(crowd.worktree);
+        assert_eq!(crowd.files, None);
     }
 
     /// Surveillances inotify du processus (Linux).
@@ -419,7 +592,7 @@ mod tests {
         let before = inotify_watches();
         let changes = Arc::new(AtomicUsize::new(0));
         let counter = changes.clone();
-        let shared = start(root.to_str().unwrap(), move || {
+        let shared = start(root.to_str().unwrap(), move |_, _| {
             counter.fetch_add(1, Ordering::SeqCst);
         })
         .unwrap();
@@ -489,7 +662,7 @@ mod tests {
         let path = std::env::var("GS_WATCH_REPO").expect("GS_WATCH_REPO");
         let before = inotify_watches();
         let start_at = std::time::Instant::now();
-        let shared = start(&path, || {}).unwrap();
+        let shared = start(&path, |_, _| {}).unwrap();
         println!(
             "par dossier : {} surveillances en {:?}",
             inotify_watches() - before,

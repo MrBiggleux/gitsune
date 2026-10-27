@@ -38,6 +38,7 @@ import {
   type Hunk,
   type LineRef,
 } from '../../lib/types';
+import { useFileVersion } from '../../store/fileChanges';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { attempt, errorText, notify } from '../../store/toasts';
@@ -122,15 +123,24 @@ export function DiffView({
   embedded?: boolean;
 }) {
   const t = useT();
-  const settings = useSettings();
-  const { diffMode: mode, diffContext, diffWholeFile, ignoreWhitespace } = settings;
-  const { showWhitespace, syntaxHighlight } = settings;
+  // Un sélecteur par réglage : changer un autre réglage (thème, langue…) ne redessine pas
+  // le diff (astuce React : `useSettings()` sans sélecteur s'abonne à tout le store).
+  const mode = useSettings((s) => s.diffMode);
+  const diffContext = useSettings((s) => s.diffContext);
+  const diffWholeFile = useSettings((s) => s.diffWholeFile);
+  const ignoreWhitespace = useSettings((s) => s.ignoreWhitespace);
+  const showWhitespace = useSettings((s) => s.showWhitespace);
+  const syntaxHighlight = useSettings((s) => s.syntaxHighlight);
+  const set = useSettings((s) => s.set);
   const [diff, setDiff] = useState<FileDiff | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Les modifications du dépôt (indexation d'un bloc…) rechargent le diff de la copie de
   // travail ; celui d'un commit ne change jamais (pas de relecture à chaque enregistrement).
   const liveStatus = useRepo(path)?.status;
   const status = target.kind === 'workdir' ? liveStatus : null;
+  // Fichier modifié ailleurs (éditeur) sans que la liste des modifications change : la
+  // surveillance le signale, le diff est relu (voir store/fileChanges.ts).
+  const fileVersion = useFileVersion(path, target.kind === 'workdir' ? target.path : null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const key = JSON.stringify(target);
   // Relecture après une action faite ici (bloc ou lignes) : le statut du dépôt peut rester
@@ -157,7 +167,7 @@ export function DiffView({
     };
     // `key` résume `target` (objet recréé à chaque rendu).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, key, status, options, reloads]);
+  }, [path, key, status, fileVersion, options, reloads]);
 
   // Jetons colorés de chaque ligne, calculés une fois par diff (astuce React : une Map
   // indexée par l'objet ligne évite de recalculer pendant le défilement).
@@ -409,7 +419,6 @@ export function DiffView({
 
   const workdir = target.kind === 'workdir' ? target : null;
   const { dir, file } = splitPath(target.path);
-  const set = settings.set;
   const stepIndex = CONTEXT_STEPS.findIndex((n) => n >= diffContext);
   const changeContext = (step: 1 | -1) => {
     const index = Math.max(
@@ -736,7 +745,7 @@ export function DiffView({
           <Spinner />
         </div>
       ) : (diff.binary || diff.tooLarge) && isMedia(diff.path) ? (
-        <MediaDiff path={path} target={target} watch={status} />
+        <MediaDiff path={path} target={target} watch={status} version={fileVersion} />
       ) : diff.binary ? (
         <Empty icon={<FileWarning size={36} />} title={t('repo.diff.binaryTitle')}>
           {t('repo.diff.binaryBody')}

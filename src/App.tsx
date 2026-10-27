@@ -62,7 +62,9 @@ export function App() {
     // Espaces de travail : parcourus au lancement (accueil et palette de commandes).
     void useWorkspaces.getState().scan();
     // Surveillance des dossiers : le moteur signale chaque modification d'un dépôt ouvert.
-    return backend.onRepoChanged((path) => void useRepos.getState().refresh(path));
+    // Le moteur dit ce qui a changé : l'état seul après un enregistrement, les références
+    // seules après un fetch (voir lib/repoChange.ts).
+    return backend.onRepoChanged((change) => useRepos.getState().changed(change));
   }, []);
 
   // Après une mise à jour : les notes de version, une fois (voir store/onboarding.ts) ;

@@ -31,10 +31,13 @@ export function MediaDiff({
   path,
   target,
   watch,
+  version = 0,
 }: {
   path: string;
   target: DiffTarget;
   watch: unknown;
+  /** Version du fichier (modifié ailleurs) : relu quand elle change. */
+  version?: number;
 }) {
   const t = useT();
   const [versions, setVersions] = useState<{ old: Version; new: Version } | null>(null);
@@ -56,7 +59,7 @@ export function MediaDiff({
     };
     // `key` résume `target` (objet recréé à chaque rendu) ; `watch` : le dépôt a changé.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, key, watch]);
+  }, [path, key, watch, version]);
 
   if (!versions) {
     return (

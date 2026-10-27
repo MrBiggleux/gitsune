@@ -8,6 +8,7 @@
  * erreur.
  */
 import type {
+  RepoChange,
   BrokenRef,
   AgentTaskDetail,
   GlobalHooksInfo,
@@ -576,7 +577,7 @@ function serverTags(path: string) {
   }
   return tags;
 }
-const changeListeners = new Set<(path: string) => void>();
+const changeListeners = new Set<(change: RepoChange) => void>();
 
 const normalize = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
 
@@ -596,7 +597,7 @@ function repoEffects(path: string): RepoEffects {
       const state = demoWriteRepoFile(key, rel, content);
       if (state !== 'ignored')
         touch(rel, state === 'untracked' ? 'untracked' : 'modified', content.split('\n').length);
-      changed(repo);
+      changed(repo, [rel]);
     },
     writeLocal(rel, content) {
       demoSeedRepoFile(key, rel, content, 'ignored');
@@ -605,7 +606,7 @@ function repoEffects(path: string): RepoEffects {
       const before = demoDeleteRepoFile(key, rel);
       repo.work = repo.work.filter((f) => f.path !== rel);
       if (before === 'tracked' || before === 'modified') touch(rel, 'deleted', 4);
-      changed(repo);
+      changed(repo, [rel]);
     },
   };
 }
@@ -614,9 +615,15 @@ function repoAt(path: string): DemoRepo {
   return repos.get(normalize(path)) ?? fail('notARepo', path);
 }
 
-/** Prévient l'interface, comme le ferait la surveillance des fichiers. */
-function changed(repo: DemoRepo) {
-  setTimeout(() => changeListeners.forEach((l) => l(repo.path)), 0);
+/**
+ * Prévient l'interface, comme le ferait la surveillance des fichiers : `files`, les fichiers
+ * de la copie de travail touchés ; sans eux, tout a pu changer.
+ */
+function changed(repo: DemoRepo, files?: string[]) {
+  const change: RepoChange = files
+    ? { path: repo.path, worktree: true, index: false, head: false, refs: false, files, at: 0 }
+    : { path: repo.path, worktree: true, index: true, head: true, refs: true, files: null, at: 0 };
+  setTimeout(() => changeListeners.forEach((l) => l({ ...change, at: Date.now() })), 0);
 }
 
 /* ── Fichiers d'exclusion (démo) ─────────────────────────────────────────── */
