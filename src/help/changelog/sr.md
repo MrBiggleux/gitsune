@@ -10,6 +10,7 @@
 
 ### ✨ Novosti
 
+- **AI:** dobavljač „kompatibilan sa OpenAI”, preuzet iz Kodame
 - **home:** bedž pregleda na čekanju i obaveštenje o novim zahtevima za pregled
 - **home:** prikaz „Moj rad”, grane za push i pull request-ovi sa svih naloga
 - **help:** beleške o izdanju na jeziku interfejsa
@@ -53,6 +54,13 @@
 
 ### ⚡ Performanse
 
+- **surveillance:** ponovo se čita samo ono što se promenilo, razmaknuta ponovna učitavanja i ponovo pročitan diff
+- **interface:** uski selektori, graf u memo i posebna oblast poruke
+- **interface:** dugačke liste prikazane u delovima, redovi u memo
+- **projects:** prevlačenje kartice bez ponovnog iscrtavanja i merenja ostalih
+- **engine:** tagovi pročitani odjednom, detalj commita keširan i odbačen kad zastari
+- pregled .gitignore, odbacivanje fajlova, izvori, početni ekran, spojene grane i avatari
+- **hosts:** ograničeni zahtevi po PR-u, laki režim, paralelan GitHub pregled, Bitbucket bez dupliranja
 - **interface:** dugačke liste virtualizovane, odložene pretrage i ponovna čitanja bez suvišnog iscrtavanja
 - **engine:** ograničeni prolazi kroz istoriju, paralelni rezimei i komande van glavne niti
 

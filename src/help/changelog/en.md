@@ -10,6 +10,7 @@
 
 ### ✨ New features
 
+- **AI:** “OpenAI-compatible” provider, taken from Kodama
 - **home:** pending reviews badge and notification of new review requests
 - **home:** “My work” view, branches to push and pull requests from every account
 - **help:** release notes in the interface language
@@ -53,6 +54,13 @@
 
 ### ⚡ Performance
 
+- **surveillance:** only what changed is reloaded, spaced reloads and diff reloaded
+- **interface:** narrow selectors, graph in memo and separate message area
+- **interface:** long lists rendered in chunks, rows in memo
+- **projects:** dragging a card without redrawing or remeasuring the others
+- **engine:** tags read at once, commit detail cached and dropped when outdated
+- .gitignore preview, discarding files, sources, home, merged branches and avatars
+- **hosts:** bounded per-PR requests, light mode, parallel GitHub review, Bitbucket without duplicates
 - **interface:** long lists virtualized, deferred filters and reloads without needless renders
 - **engine:** bounded history walks, summaries in parallel and commands off the main thread
 
