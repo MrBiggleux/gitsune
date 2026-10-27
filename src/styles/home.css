@@ -17,11 +17,18 @@
 
 .home-header {
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+/* Accueil sans dépôt : salutation à gauche, actions du compte à droite. */
+.home-header.compact {
+  flex-direction: row;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 24px;
   flex-wrap: wrap;
-  margin-bottom: 26px;
+  gap: 24px;
 }
 .home-hello h1 {
   margin: 0;
@@ -44,11 +51,14 @@
   color: var(--text-muted);
 }
 
+/* Une colonne par action (`--actions`, posé par HomeHeader) : jamais de rangée boiteuse. */
 .quick-actions {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--actions, 6), minmax(0, 1fr));
   gap: 10px;
-  flex: 0 1 720px;
+}
+.home-header.compact .quick-actions {
+  flex: 0 1 460px;
 }
 .quick-action {
   display: flex;
@@ -103,9 +113,14 @@
 .quick-hint {
   display: flex;
   align-items: center;
+  min-width: 0;
   font-size: 11.5px;
   white-space: nowrap;
   overflow: hidden;
+}
+.quick-hint > .faint {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .avatar-stack {
   display: inline-flex;
@@ -814,7 +829,10 @@
 /* ── Écrans moyens et étroits ────────────────────────────────────────────── */
 
 @media (max-width: 1100px) {
-  .quick-actions {
+  .home-header:not(.compact) .quick-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .home-header.compact .quick-actions {
     flex-basis: 100%;
   }
   .stats-cards {
@@ -829,7 +847,7 @@
   .home-hello h1 {
     font-size: 22px;
   }
-  .quick-actions {
+  .home-header .quick-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .stats-cards {
