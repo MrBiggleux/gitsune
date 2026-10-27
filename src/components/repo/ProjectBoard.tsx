@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useMotionValue } from 'motion/react';
 import {
   CircleDashed,
   ExternalLink,
@@ -13,7 +13,7 @@ import {
   Table2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../../i18n';
 import { openLink } from '../../lib/openLink';
@@ -298,36 +298,54 @@ function useOpenItem(path: string) {
   };
 }
 
-/** Glisser en cours : carte, position du pointeur et colonne survolée. */
+/**
+ * Glisser en cours : carte, décalage du pointeur dans la carte et colonne survolée. La
+ * position du pointeur n'y est pas : elle vit dans des `MotionValue`, appliquées à la seule
+ * carte fantôme, sans rendu React à chaque mouvement.
+ */
 interface Drag {
   item: ProjectItem;
-  x: number;
-  y: number;
   dx: number;
   dy: number;
   width: number;
   over: string | null;
 }
 
+/** Élément du tableau sous un évènement (délégation : `data-item` de sa carte). */
+const cardOf = (target: EventTarget | null) =>
+  (target as HTMLElement | null)?.closest<HTMLElement>('[data-item]') ?? null;
+
 /**
  * Tableau en colonnes. Le glisser-déposer utilise les évènements de pointeur (et non le
  * glisser-déposer HTML5, intercepté par Tauri sous Windows) : la carte d'origine reste en
  * place, atténuée, et une copie suit le pointeur jusqu'à la colonne visée.
+ *
+ * Astuce React : les évènements sont délégués au tableau (un seul jeu de gestionnaires, lus
+ * sur la carte par `data-item`) et les cartes sont en `memo` : un projet de 500 éléments ne
+ * redessine ni ne remesure ses cartes pendant le glisser.
  */
 function Board({ path, board }: { path: string; board: ProjectBoard }) {
   const t = useT();
   const hosted = useHosted(path);
-  const columns = boardColumns(board);
+  const columns = useMemo(() => boardColumns(board), [board]);
   const openItem = useOpenItem(path);
   const [drag, setDrag] = useState<Drag | null>(null);
-  // Astuce React : le geste vit dans une ref (pas de rendu à chaque mouvement avant le seuil).
+  // Position de la carte fantôme (coin haut gauche), suivie hors de React.
+  const ghostX = useMotionValue(0);
+  const ghostY = useMotionValue(0);
+  // Astuce React : le geste vit dans une ref (pas de rendu à chaque mouvement).
   const gesture = useRef<{
     item: ProjectItem;
     startX: number;
     startY: number;
     rect: DOMRect;
     started: boolean;
+    over: string | null;
   } | null>(null);
+  const items = useMemo(
+    () => new Map(columns.flatMap((c) => c.items.map((item) => [item.id, item] as const))),
+    [columns],
+  );
   const statusOf = (item: ProjectItem) =>
     item.status && board.statusField?.options.some((o) => o.id === item.status)
       ? item.status
@@ -336,46 +354,46 @@ function Board({ path, board }: { path: string; board: ProjectBoard }) {
   const columnAt = (x: number, y: number) =>
     document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-column]')?.dataset.column ?? null;
 
-  const cardHandlers = (item: ProjectItem) => ({
-    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0) return;
-      gesture.current = {
-        item,
-        startX: e.clientX,
-        startY: e.clientY,
-        rect: e.currentTarget.getBoundingClientRect(),
-        started: false,
-      };
-      e.currentTarget.setPointerCapture(e.pointerId);
-    },
-    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
-      const g = gesture.current;
-      if (!g) return;
-      if (!g.started) {
-        if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < 5) return;
-        g.started = true;
-        document.body.classList.add('dragging-card');
-      }
-      setDrag({
-        item: g.item,
-        x: e.clientX,
-        y: e.clientY,
-        dx: g.startX - g.rect.left,
-        dy: g.startY - g.rect.top,
-        width: g.rect.width,
-        over: columnAt(e.clientX, e.clientY),
-      });
-    },
-    onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => finish(e, true),
-    onPointerCancel: (e: React.PointerEvent<HTMLDivElement>) => finish(e, false),
-  });
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const card = cardOf(e.target);
+    const item = card ? items.get(card.dataset.item ?? '') : undefined;
+    if (e.button !== 0 || !card || !item) return;
+    gesture.current = {
+      item,
+      startX: e.clientX,
+      startY: e.clientY,
+      rect: card.getBoundingClientRect(),
+      started: false,
+      over: null,
+    };
+    card.setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    if (!g) return;
+    if (!g.started) {
+      if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < 5) return;
+      g.started = true;
+      document.body.classList.add('dragging-card');
+    }
+    const dx = g.startX - g.rect.left;
+    const dy = g.startY - g.rect.top;
+    ghostX.set(e.clientX - dx);
+    ghostY.set(e.clientY - dy);
+    const over = columnAt(e.clientX, e.clientY);
+    // État écrit au début du glisser et quand la colonne survolée change, pas à chaque pixel.
+    if (over !== g.over || !drag) {
+      g.over = over;
+      setDrag({ item: g.item, dx, dy, width: g.rect.width, over });
+    }
+  };
 
   const finish = (e: React.PointerEvent<HTMLDivElement>, drop: boolean) => {
     const g = gesture.current;
     gesture.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
+    const card = cardOf(e.target);
+    if (card?.hasPointerCapture(e.pointerId)) card.releasePointerCapture(e.pointerId);
     document.body.classList.remove('dragging-card');
     setDrag(null);
     if (!g) return;
@@ -402,7 +420,10 @@ function Board({ path, board }: { path: string; board: ProjectBoard }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [drag]);
 
-  const menu = (e: React.MouseEvent, item: ProjectItem) =>
+  const menu = (e: React.MouseEvent) => {
+    const card = cardOf(e.target);
+    const item = card ? items.get(card.dataset.item ?? '') : undefined;
+    if (!item) return;
     openMenu(e, [
       item.number !== null ? `##${item.number} · ${item.title}` : `#${item.title}`,
       {
@@ -423,9 +444,17 @@ function Board({ path, board }: { path: string; board: ProjectBoard }) {
         onClick: () => void openLink(item.url!),
       },
     ]);
+  };
 
   return (
-    <div className="board">
+    <div
+      className="board"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={(e) => finish(e, true)}
+      onPointerCancel={(e) => finish(e, false)}
+      onContextMenu={menu}
+    >
       {columns.map((column) => (
         <Column
           key={column.option?.id ?? NO_STATUS}
@@ -435,13 +464,7 @@ function Board({ path, board }: { path: string; board: ProjectBoard }) {
           source={drag !== null && statusOf(drag.item) === (column.option?.id ?? NO_STATUS)}
         >
           {column.items.map((item) => (
-            <Card
-              key={item.id}
-              item={item}
-              dragging={drag?.item.id === item.id}
-              onContextMenu={(e) => menu(e, item)}
-              {...cardHandlers(item)}
-            />
+            <Card key={item.id} item={item} dragging={drag?.item.id === item.id} />
           ))}
         </Column>
       ))}
@@ -450,7 +473,7 @@ function Board({ path, board }: { path: string; board: ProjectBoard }) {
           {drag && (
             <motion.div
               className="board-card ghost"
-              style={{ left: drag.x - drag.dx, top: drag.y - drag.dy, width: drag.width }}
+              style={{ left: 0, top: 0, x: ghostX, y: ghostY, width: drag.width }}
               initial={{ scale: 1, rotate: 0 }}
               animate={{ scale: 1.03, rotate: -1.5 }}
               exit={{ opacity: 0, scale: 0.96 }}
@@ -504,31 +527,20 @@ function Column({
   );
 }
 
-function Card({
-  item,
-  dragging,
-  ...handlers
-}: {
-  item: ProjectItem;
-  dragging: boolean;
-  onContextMenu: (e: React.MouseEvent) => void;
-  onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
-  onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => void;
-  onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => void;
-  onPointerCancel: (e: React.PointerEvent<HTMLDivElement>) => void;
-}) {
+/** Carte (`memo` : seule la carte glissée se redessine, pas les 500 autres). */
+const Card = memo(function Card({ item, dragging }: { item: ProjectItem; dragging: boolean }) {
   return (
     <motion.div
       className={`board-card${dragging ? ' placeholder' : ''}`}
+      data-item={item.id}
       layout
       layoutId={item.id}
       transition={{ type: 'spring', stiffness: 500, damping: 38 }}
-      {...handlers}
     >
       <CardContent item={item} />
     </motion.div>
   );
-}
+});
 
 /** Icône d'un élément : état de l'issue ou de la PR, brouillon, inaccessible. */
 function ItemIcon({ item }: { item: ProjectItem }) {
