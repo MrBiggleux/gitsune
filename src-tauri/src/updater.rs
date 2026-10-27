@@ -212,7 +212,8 @@ fn file_url(chemin: &str) -> String {
     format!("{SITE}/telechargements/{}", encoded.join("/"))
 }
 
-/// Version la plus récente au-delà de `current` (préversions seulement si demandé).
+/// Version la plus récente au-delà de `current` : préversions si demandé, et toujours
+/// celles de la version en cours de test (`0.5.0-beta.1` reçoit `0.5.0-beta.2`).
 fn newest(
     versions: &[ManifestVersion],
     current: &semver::Version,
@@ -226,7 +227,11 @@ fn newest(
                 v,
             ))
         })
-        .filter(|(parsed, _)| prerelease || parsed.pre.is_empty())
+        .filter(|(parsed, _)| {
+            let same_core = (parsed.major, parsed.minor, parsed.patch)
+                == (current.major, current.minor, current.patch);
+            prerelease || parsed.pre.is_empty() || (!current.pre.is_empty() && same_core)
+        })
         .filter(|(parsed, _)| parsed > current)
         .max_by(|(a, _), (b, _)| a.cmp(b))
         .map(|(parsed, v)| (parsed, v.clone()))
@@ -533,6 +538,20 @@ mod tests {
         );
         let latest = semver::Version::parse("0.6.0").unwrap();
         assert!(newest(&versions, &latest, true).is_none());
+        // Préversion installée : les suivantes de la même version, puis la version finale.
+        let beta = semver::Version::parse("0.6.0-beta.1").unwrap();
+        let betas = [v("0.6.0-beta.2"), v("0.7.0-beta.1"), v("0.5.0")];
+        assert_eq!(
+            newest(&betas, &beta, false).unwrap().0.to_string(),
+            "0.6.0-beta.2"
+        );
+        assert_eq!(
+            newest(&[v("0.6.0-beta.2"), v("0.6.0")], &beta, false)
+                .unwrap()
+                .0
+                .to_string(),
+            "0.6.0"
+        );
     }
 
     #[test]

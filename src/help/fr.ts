@@ -583,7 +583,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'p',
-          text: '**Mises à jour** : au lancement puis toutes les 6 heures, Gitsune regarde si une version plus récente est publiée sur le site Bestiaire ; une pastille « Version x.y.z » apparaît alors dans la barre d’onglets. Elle ouvre les notes de la version et **Installer et redémarrer** : l’installateur est téléchargé, vérifié (empreinte SHA-256 et signature de Gitsune), puis lancé, et Gitsune redémarre (sous macOS et pour un paquet Linux, le fichier est ouvert pour l’installer). **Ignorer cette version** ne la signale plus. Recherche manuelle, recherche automatique et préversions : Réglages › À propos.',
+          text: '**Mises à jour** : au lancement puis toutes les 6 heures, Gitsune regarde si une version plus récente est publiée sur le site Bestiaire ; une pastille « Version x.y.z » apparaît alors dans la barre d’onglets. Elle ouvre les notes de la version et **Installer et redémarrer** : l’installateur est téléchargé, vérifié (empreinte SHA-256 et signature de Gitsune), puis lancé, et Gitsune redémarre (sous macOS et pour un paquet Linux, le fichier est ouvert pour l’installer). **Ignorer cette version** ne la signale plus. Recherche manuelle, recherche automatique et préversions : Réglages › À propos. Une préversion installée (`0.5.0-beta.1`) reçoit toujours les suivantes de la même version, puis la version finale.',
         },
         { type: 'releases' },
       ],

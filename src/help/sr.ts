@@ -579,7 +579,7 @@ export const sr: HelpContent = {
         },
         {
           type: 'p',
-          text: '**Ažuriranja**: pri pokretanju, pa na svakih 6 sati, Gitsune proverava da li je na sajtu Bestiaire objavljena novija verzija; tada se u traci kartica pojavljuje oznaka „Verzija x.y.z”. Ona otvara beleške verzije i **Instaliraj i ponovo pokreni**: instalater se preuzima, proverava (SHA-256 otisak i potpis Gitsune-a), pa pokreće, i Gitsune se ponovo pokreće (na macOS-u i za Linux paket, datoteka se otvara da biste je instalirali). **Preskoči ovu verziju** je više ne nudi. Ručna provera, automatska provera i probne verzije: Podešavanja › O programu.',
+          text: '**Ažuriranja**: pri pokretanju, pa na svakih 6 sati, Gitsune proverava da li je na sajtu Bestiaire objavljena novija verzija; tada se u traci kartica pojavljuje oznaka „Verzija x.y.z”. Ona otvara beleške verzije i **Instaliraj i ponovo pokreni**: instalater se preuzima, proverava (SHA-256 otisak i potpis Gitsune-a), pa pokreće, i Gitsune se ponovo pokreće (na macOS-u i za Linux paket, datoteka se otvara da biste je instalirali). **Preskoči ovu verziju** je više ne nudi. Ručna provera, automatska provera i probne verzije: Podešavanja › O programu. Instalirana probna verzija (`0.5.0-beta.1`) uvek dobija sledeće probne verzije iste verzije, a zatim konačnu verziju.',
         },
         { type: 'releases' },
       ],

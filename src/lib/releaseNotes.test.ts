@@ -95,11 +95,22 @@ describe('notes de version', () => {
 
   it('compare les versions', () => {
     expect(compareVersions('0.10.0', '0.9.1')).toBeGreaterThan(0);
-    expect(compareVersions('1.2.3', '1.2.3-beta.1')).toBe(0);
+    // Préversions (SemVer) : avant la version finale, et dans l'ordre de leur numéro.
+    expect(compareVersions('1.2.3', '1.2.3-beta.1')).toBeGreaterThan(0);
+    expect(compareVersions('0.5.0-beta.2', '0.5.0-beta.1')).toBeGreaterThan(0);
+    expect(compareVersions('0.5.0-beta.10', '0.5.0-beta.9')).toBeGreaterThan(0);
+    expect(compareVersions('0.5.0-rc.1', '0.5.0-beta.3')).toBeGreaterThan(0);
+    expect(compareVersions('0.5.0-beta', '0.5.0-beta.1')).toBeLessThan(0);
+    expect(compareVersions('0.5.0-beta.1', '0.4.0')).toBeGreaterThan(0);
+    expect(compareVersions('v1.2.3+7', '1.2.3')).toBe(0);
     const releases = parseChangelog(sample);
     expect(releasesSince(releases, '0.2.0', '0.3.0').map((r) => r.version)).toEqual(['0.3.0']);
     expect(releasesSince(releases, null, '0.3.0')).toHaveLength(2);
     expect(releasesSince(releases, '0.3.0', '0.3.0')).toEqual([]);
+    // Passage d'une préversion à la version finale : ses notes sont montrées.
+    expect(releasesSince(releases, '0.3.0-beta.1', '0.3.0').map((r) => r.version)).toEqual([
+      '0.3.0',
+    ]);
   });
 
   it('choisit quoi montrer au démarrage', () => {

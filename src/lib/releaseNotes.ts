@@ -63,16 +63,33 @@ export function cleanItem(text: string, scopeSeparator = ' : '): string {
     .trim();
 }
 
-/** Comparaison de versions `x.y.z` (les suffixes de préversion sont ignorés). */
+/**
+ * Comparaison de versions selon SemVer : `x.y.z`, puis une préversion (`0.5.0-beta.1`)
+ * passe avant la version finale et les préversions se suivent (`beta.1` < `beta.2` <
+ * `beta.10`). Les métadonnées de build (`+…`) sont ignorées.
+ */
 export function compareVersions(a: string, b: string): number {
-  const parts = (v: string) =>
-    v
-      .split(/[.-]/)
-      .slice(0, 3)
-      .map((n) => Number.parseInt(n, 10) || 0);
-  const [x, y] = [parts(a), parts(b)];
-  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
-  return 0;
+  const split = (v: string) => {
+    const [core, ...pre] = v.replace(/^v/, '').split('+')[0].split('-');
+    const numbers = core.split('.').map((n) => Number.parseInt(n, 10) || 0);
+    return { numbers, pre: pre.join('-').split('.').filter(Boolean) };
+  };
+  const [x, y] = [split(a), split(b)];
+  for (let i = 0; i < 3; i++) {
+    const delta = (x.numbers[i] ?? 0) - (y.numbers[i] ?? 0);
+    if (delta) return delta;
+  }
+  // Sans préversion : version finale, après toutes ses préversions.
+  if (!x.pre.length || !y.pre.length) return y.pre.length - x.pre.length;
+  for (let i = 0; i < Math.min(x.pre.length, y.pre.length); i++) {
+    const [p, q] = [x.pre[i], y.pre[i]];
+    const [m, n] = [/^\d+$/.test(p), /^\d+$/.test(q)];
+    if (m && n && Number(p) !== Number(q)) return Number(p) - Number(q);
+    // Un identifiant numérique passe avant un identifiant alphanumérique.
+    if (m !== n) return m ? -1 : 1;
+    if (!m && p !== q) return p < q ? -1 : 1;
+  }
+  return x.pre.length - y.pre.length;
 }
 
 /** Versions publiées après `seen` (exclue) et jusqu'à `current` (incluse). */
