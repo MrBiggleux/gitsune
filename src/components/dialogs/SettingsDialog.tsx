@@ -35,6 +35,7 @@ import { useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import { openLogsFolder } from '../../lib/appLog';
 import { backend } from '../../lib/backend';
+import { ensureTerminal } from '../../lib/programs';
 import { describeError } from '../../i18n/errors';
 import { useUpdates } from '../../store/updates';
 import { useWorkspaces } from '../../store/workspaces';
@@ -711,6 +712,19 @@ function GitSettings({ onRules }: { onRules: (root: string) => void }) {
           value={s.terminalCommand}
           spellCheck={false}
           onChange={(e) => s.set({ terminalCommand: e.target.value })}
+          // Commande saisie : approuvée tout de suite (confirmation du système), le moteur ne
+          // lance que celle-là.
+          onBlur={() =>
+            void ensureTerminal(s.terminalCommand).then(
+              (ok) =>
+                ok ||
+                notify.error(t('repo.toolbar.terminalFailed'), {
+                  code: 'programNotApproved',
+                  subject: s.terminalCommand.trim(),
+                }),
+              (e) => notify.error(t('repo.toolbar.terminalFailed'), e),
+            )
+          }
           placeholder={t(
             isWindows
               ? 'dialogs.settings.terminalAutoWindows'

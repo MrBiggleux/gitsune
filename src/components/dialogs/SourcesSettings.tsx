@@ -3,6 +3,7 @@ import {
   ChevronDown,
   CircleAlert,
   CircleCheck,
+  ShieldAlert,
   Download,
   FolderGit2,
   FolderOpen,
@@ -788,6 +789,20 @@ function UpdatePanel({ source }: { source: SourceView }) {
           {t('sources.updateTo', { version: source.availableLabel ?? '' })}
         </button>
       </div>
+      {source.review?.length ? (
+        <div className="source-review" role="alert">
+          <ShieldAlert size={14} />
+          <div>
+            <strong>{t('sources.review.title')}</strong>
+            <ul>
+              {source.review.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            <span className="faint">{t('sources.review.hint')}</span>
+          </div>
+        </div>
+      ) : null}
       {source.changelog.length ? (
         <ul className="source-changelog">
           {source.changelog.slice(0, 10).map((c) => (

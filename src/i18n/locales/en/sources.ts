@@ -74,7 +74,7 @@ export const sources: Messages['sources'] = {
     branch: 'Branch (empty: default branch)',
     account: 'Account',
     policy: 'Updates',
-    policyDefault: 'Depends on content (prompt if there are hooks)',
+    policyDefault: 'Prompted (default)',
     submit: 'Add',
     adding: 'Installing…',
     cancel: 'Cancel',
@@ -85,10 +85,15 @@ export const sources: Messages['sources'] = {
     stableShort: 'stable',
     continuousShort: 'continuous',
   },
+  review: {
+    title: 'This version widens what the source can do',
+    hint: 'It was not applied automatically: review these changes before “Update”.',
+  },
   policy: {
     auto: 'Automatic',
     prompt: 'Prompted',
-    autoDesc: 'Applied as soon as they are found.',
+    autoDesc:
+      'Applied as soon as they are found, unless they add hooks, skills, allowed tools or executables: then prompted, with the details.',
     promptDesc: 'Reported: you read the changelog, then “Update”.',
   },
   signedTags: 'Require signed tags',
@@ -154,6 +159,7 @@ export const sources: Messages['sources'] = {
     action: 'Source action failed',
   },
   notify: {
+    review: '“{name}”: {version} needs review (wider rights)',
     available: '“{name}”: {version} available',
     applied: '“{name}” updated to {version}',
     upToDate: 'Shared sources are up to date',

@@ -9,6 +9,7 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
+import { openInSystem } from '../../lib/open';
 import { Suspense, useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
@@ -122,7 +123,7 @@ export function GlobalHooksSettings() {
               type="button"
               className="icon-btn small"
               title={t('hooks.globalOpen')}
-              onClick={() => void backend.openPath(info.dir!)}
+              onClick={() => void openInSystem(info.dir!)}
             >
               <FolderOpen size={14} />
             </button>

@@ -106,6 +106,11 @@ export const errors: Messages['errors'] = {
   updateFailed: 'Ažuriranje nije uspelo.',
   updateChecksum: 'Preuzeta datoteka ({subject}) ne odgovara objavljenoj: nije instalirana.',
   updateSignature: 'Potpis ažuriranja nedostaje ili nije ispravan: nije instalirano.',
+  executableFile:
+    '„{subject}” je program: Gitsune ga ne otvara, može samo da ga prikaže u fascikli.',
+  mergeToolNotSet: 'Nije izabran alat za spajanje: Podešavanja › Git.',
+  programNotApproved:
+    'Program nije dozvoljen ({subject}): prihvatite ga u sistemskoj potvrdi ili ga promenite u Podešavanjima.',
   tokenRejected: '{subject} je odbio token: neispravan je ili je istekao.',
   forbidden: '{subject} je odbio pristup: token nema dovoljno dozvola.',
   providerNotFound: 'Nije pronađeno na {subject}: proverite host, organizaciju ili dozvole tokena.',

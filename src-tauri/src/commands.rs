@@ -53,6 +53,8 @@ pub struct AppState {
     pub common_rules: std::path::PathBuf,
     /// Demandes IA en cours (annulables).
     pub ai: crate::ai::AiJobs,
+    /// Programmes approuvés (terminal, outil de fusion), `<config>/programs.json`.
+    pub programs: Arc<crate::programs::ProgramsStore>,
 }
 
 /// Fichiers des niveaux de règles : configuration globale de Git (cherchée à chaque appel :
@@ -737,10 +739,16 @@ pub async fn merge_tools() -> CmdResult<Vec<gitsune_core::merge_tool::MergeToolI
 /// Ouvre un fichier en conflit dans l'outil de fusion externe et attend sa fermeture.
 #[tauri::command]
 pub async fn run_merge_tool(
+    state: State<'_, AppState>,
     path: String,
     file: String,
-    tool: gitsune_core::merge_tool::MergeTool,
 ) -> CmdResult<gitsune_core::merge_tool::MergeToolResult> {
+    // Outil approuvé côté moteur (confirmation native), jamais fourni par l'interface.
+    let tool = state
+        .programs
+        .get()
+        .merge_tool
+        .ok_or_else(|| err!(MergeToolNotSet))?;
     log::info!("outil de fusion : {} ({file})", tool.path);
     blocking(move || gitsune_core::merge_tool::run_merge_tool(&path, &file, &tool)).await
 }
@@ -2702,10 +2710,6 @@ pub fn global_skills(state: State<'_, AppState>) -> CmdResult<Vec<sources::Globa
 
 /* ── Transfert des réglages (export et import, voir src/lib/settingsTransfer.ts) ── */
 
-/// Taille maximale d'un fichier de réglages (le registre de milliers de dépôts en fait
-/// quelques mégaoctets) : au-delà, ce n'est pas un export de Gitsune.
-const SETTINGS_FILE_MAX: u64 = 32 * 1024 * 1024;
-
 /// Remotes, branche et paramètres propres de chaque dépôt, lus en parallèle.
 #[tauri::command]
 pub async fn repo_snapshots(
@@ -2714,23 +2718,80 @@ pub async fn repo_snapshots(
     blocking(move || Ok(gitsune_core::transfer::snapshots(&paths))).await
 }
 
-/// Écrit le fichier d'export choisi par l'utilisateur (dialogue d'enregistrement).
+/// Exporte les réglages : emplacement choisi dans le dialogue natif d'enregistrement
+/// (`None` : annulé) ; l'interface ne donne jamais de chemin.
 #[tauri::command]
-pub async fn write_settings_file(path: String, content: String) -> CmdResult<()> {
-    log::info!("réglages exportés dans {path}");
-    blocking(move || Ok(std::fs::write(&path, content)?)).await
-}
-
-/// Lit un fichier de réglages à importer (dialogue d'ouverture).
-#[tauri::command]
-pub async fn read_settings_file(path: String) -> CmdResult<String> {
+pub async fn save_settings_file(
+    app: AppHandle,
+    content: String,
+    file_name: String,
+    title: String,
+    filter: String,
+) -> CmdResult<Option<String>> {
     blocking(move || {
-        if std::fs::metadata(&path)?.len() > SETTINGS_FILE_MAX {
-            return Err(err!(Io).detail("fichier trop volumineux pour un export de Gitsune"));
-        }
-        Ok(std::fs::read_to_string(&path)?)
+        crate::programs::save_settings_file(&app, &content, &file_name, &title, &filter)
     })
     .await
+}
+
+/// Fichier de réglages à importer, choisi dans le dialogue natif d'ouverture.
+#[derive(serde::Serialize)]
+pub struct SettingsFile {
+    pub path: String,
+    pub content: String,
+}
+
+#[tauri::command]
+pub async fn open_settings_file(
+    app: AppHandle,
+    title: String,
+    filter: String,
+) -> CmdResult<Option<SettingsFile>> {
+    blocking(move || {
+        Ok(crate::programs::open_settings_file(&app, &title, &filter)?
+            .map(|(path, content)| SettingsFile { path, content }))
+    })
+    .await
+}
+
+/// Programmes approuvés (affichage dans les Réglages).
+#[tauri::command]
+pub fn programs(state: State<'_, AppState>) -> crate::programs::Programs {
+    state.programs.get()
+}
+
+/// Nouvelle commande du terminal : confirmée dans un dialogue natif (`false` : refusée).
+#[tauri::command]
+pub async fn set_terminal_command(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    command: String,
+) -> CmdResult<bool> {
+    let store = state.programs.clone();
+    blocking(move || store.set_terminal(&app, &command)).await
+}
+
+/// Nouvel outil de fusion : confirmé dans un dialogue natif (`false` : refusé).
+#[tauri::command]
+pub async fn set_merge_tool(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    tool: Option<gitsune_core::merge_tool::MergeTool>,
+) -> CmdResult<bool> {
+    let store = state.programs.clone();
+    blocking(move || store.set_merge_tool(&app, tool)).await
+}
+
+/// Ouvre un fichier ou un dossier avec le système ; jamais un exécutable.
+#[tauri::command]
+pub async fn open_path(path: String) -> CmdResult<()> {
+    blocking(move || crate::programs::open_path(&path)).await
+}
+
+/// Montre un fichier dans le gestionnaire de fichiers.
+#[tauri::command]
+pub async fn reveal_path(path: String) -> CmdResult<()> {
+    blocking(move || crate::programs::reveal_path(&path)).await
 }
 
 /// Registre des dépôts (`None` : pas encore créé).
@@ -2938,7 +2999,9 @@ pub async fn refresh_repos_sources(
 /// Ouvre un terminal dans le dossier du dépôt (`admin` : élevé, Windows seulement) ;
 /// `command` : commande des réglages (vide : terminal du système).
 #[tauri::command]
-pub async fn open_terminal(path: String, admin: bool, command: String) -> CmdResult<()> {
+pub async fn open_terminal(state: State<'_, AppState>, path: String, admin: bool) -> CmdResult<()> {
+    // Commande approuvée côté moteur (confirmation native), jamais fournie par l'interface.
+    let command = state.programs.get().terminal.unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || crate::terminal::open(&path, admin, &command))
         .await
         .map_err(|e| err!(CommandFailed, "terminal").detail(e.to_string()))?

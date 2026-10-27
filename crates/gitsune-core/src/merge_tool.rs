@@ -125,7 +125,7 @@ pub struct MergeToolInfo {
 }
 
 /// Outil choisi : programme et arguments (variables `$BASE`, `$LOCAL`, `$REMOTE`, `$MERGED`).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct MergeTool {
     pub path: String,

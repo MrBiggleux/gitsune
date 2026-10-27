@@ -149,6 +149,10 @@ pub struct Source {
     /// Ressources utilisées (toutes par défaut, comme avant ce réglage).
     #[serde(default)]
     pub scope: SourceScope,
+    /// Version disponible non appliquée d'office parce qu'elle élargit ce que la source peut
+    /// faire (nouveaux hooks, skills, outils autorisés, exécutables) : détail à valider.
+    #[serde(default)]
+    pub review: Vec<String>,
 }
 
 /// Nouvelle source.
@@ -160,7 +164,7 @@ pub struct NewSource {
     pub name: Option<String>,
     pub channel: SourceChannel,
     pub branch: Option<String>,
-    /// `None` : « proposer » si la source fournit des hooks, sinon « automatique ».
+    /// `None` : « proposer » (l'automatique se choisit explicitement).
     pub policy: Option<UpdatePolicy>,
     pub account_id: Option<String>,
     pub scope: SourceScope,
@@ -360,6 +364,9 @@ pub struct SourceCheck {
     pub applied: Option<String>,
     pub changes: usize,
     pub error: Option<Error>,
+    /// Mise à jour automatique retenue : ce qu'elle ajoute, à valider.
+    #[serde(default)]
+    pub review: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -686,6 +693,7 @@ impl SourcesStore {
             targets: Vec::new(),
             excluded: Vec::new(),
             scope: input.scope,
+            review: Vec::new(),
         };
         fs::create_dir_all(&self.dirs.cache)?;
         let installed = match kind {
@@ -702,14 +710,10 @@ impl SourcesStore {
         source.current = Some(current);
         source.current_label = Some(label);
         source.last_check = Some(now());
-        // Sans politique choisie : proposer si la source fournit des hooks (code exécuté).
+        // Sans politique choisie : proposer. Hooks et skills se comportent comme du code ;
+        // l'application d'office se choisit explicitement (et reste contrôlée, voir `check`).
         if input.policy.is_none() {
-            let content = scan(&self.cache_dir(&id), source.scope);
-            source.policy = if content.hooks.is_empty() {
-                UpdatePolicy::Auto
-            } else {
-                UpdatePolicy::Prompt
-            };
+            source.policy = UpdatePolicy::Prompt;
         }
         log::info!(
             "source « {} » ajoutée ({}), version {}",
@@ -813,12 +817,14 @@ impl SourcesStore {
                 applied: None,
                 changes: 0,
                 error: None,
+                review: Vec::new(),
             };
             match found {
                 Ok(None) => {
                     self.update_source(&id, |s| {
                         s.available = None;
                         s.available_label = None;
+                        s.review.clear();
                         s.changelog.clear();
                         s.last_check = Some(now());
                         s.last_error = None;
@@ -831,14 +837,31 @@ impl SourcesStore {
                         source.name,
                         changelog.len()
                     );
+                    // Application d'office seulement si la version n'élargit pas ce que la
+                    // source peut faire ; sinon proposée, avec le détail.
+                    let review = if source.policy == UpdatePolicy::Auto {
+                        self.escalations(&source, &target).unwrap_or_else(|e| {
+                            vec![format!("contenu de la nouvelle version illisible : {e}")]
+                        })
+                    } else {
+                        Vec::new()
+                    };
+                    if !review.is_empty() {
+                        log::warn!(
+                            "source « {} » : version {label} à valider ({})",
+                            source.name,
+                            review.join(" ; ")
+                        );
+                    }
                     self.update_source(&id, |s| {
                         s.available = Some(target);
                         s.available_label = Some(label.clone());
                         s.changelog = changelog;
                         s.last_check = Some(now());
                         s.last_error = None;
+                        s.review = review.clone();
                     })?;
-                    if source.policy == UpdatePolicy::Auto {
+                    if source.policy == UpdatePolicy::Auto && review.is_empty() {
                         match self.apply(&id) {
                             Ok(()) => result.applied = Some(label),
                             Err(e) => {
@@ -848,6 +871,7 @@ impl SourcesStore {
                         }
                     } else {
                         result.available = Some(label);
+                        result.review = review;
                     }
                 }
                 Err(e) => {
@@ -893,6 +917,7 @@ impl SourcesStore {
             s.available = None;
             s.available_label = None;
             s.changelog.clear();
+            s.review.clear();
             s.last_error = None;
         })?;
         log::info!("source « {} » mise à jour vers {label}", source.name);
@@ -937,6 +962,26 @@ impl SourcesStore {
         );
         self.sync_deployments(id)?;
         Ok(self.info())
+    }
+
+    /// Ce que la version `target` ajoute aux droits de la version installée : nouveaux
+    /// hooks, nouvelles skills, outils autorisés changés, nouveaux fichiers exécutables.
+    fn escalations(&self, source: &Source, target: &str) -> Result<Vec<String>> {
+        let current = capabilities(&self.cache_dir(&source.id), source.scope);
+        let next = match source.kind {
+            SourceKind::Folder => capabilities(Path::new(&source.location), source.scope),
+            SourceKind::Git => {
+                // Version disponible extraite à part, sans toucher la copie installée.
+                let tmp = self.dirs.cache.join(format!("{}.review", source.id));
+                remove_dir_all_safe(&tmp)?;
+                let repo = Repository::open(self.cache_dir(&source.id))?;
+                let exported = export_tree(&repo, target, &tmp);
+                let caps = exported.map(|()| capabilities(&tmp, source.scope));
+                let _ = remove_dir_all_safe(&tmp);
+                caps?
+            }
+        };
+        Ok(escalations(&current, &next))
     }
 
     /* ── Git ──────────────────────────────────────────────────────────────── */
@@ -1404,6 +1449,157 @@ pub fn hook_files(cache: &Path, hooks: &Path) -> Vec<String> {
         .collect();
     out.sort();
     out
+}
+
+/// Ce qu'une version de source permet : hooks (code lancé par Git), skills et leurs outils
+/// autorisés (`allowed-tools`), fichiers exécutables fournis avec les skills.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Capabilities {
+    hooks: BTreeSet<String>,
+    skills: BTreeMap<String, Option<String>>,
+    executables: BTreeSet<String>,
+}
+
+/// Extensions de scripts et de programmes (fichiers d'une skill lancés par un assistant).
+const SCRIPT_EXTENSIONS: &[&str] = &[
+    "sh", "bash", "zsh", "fish", "ps1", "psm1", "bat", "cmd", "exe", "com", "py", "js", "mjs",
+    "cjs", "ts", "rb", "pl", "php", "vbs", "jar", "bin", "run", "appimage",
+];
+
+fn is_script(path: &Path) -> bool {
+    let ext = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    if SCRIPT_EXTENSIONS.contains(&ext.as_str()) {
+        return true;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(meta) = fs::symlink_metadata(path) {
+            return meta.is_file() && meta.permissions().mode() & 0o111 != 0;
+        }
+    }
+    false
+}
+
+/// Fichiers d'un dossier (récursif, sans suivre de lien), chemins relatifs, bornés.
+fn files_under(root: &Path, base: &Path, out: &mut Vec<PathBuf>, max: usize) {
+    for (_, path) in list(root) {
+        if out.len() >= max {
+            return;
+        }
+        let Ok(meta) = fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if meta.is_dir() {
+            files_under(&path, base, out, max);
+        } else if meta.is_file() {
+            out.push(path.strip_prefix(base).unwrap_or(&path).to_path_buf());
+        }
+    }
+}
+
+fn capabilities(dir: &Path, scope: SourceScope) -> Capabilities {
+    let content = scan(dir, scope);
+    let mut caps = Capabilities {
+        hooks: content.hooks.into_iter().collect(),
+        ..Capabilities::default()
+    };
+    let root = skills_root(dir);
+    for skill in content.skills {
+        let path = root.join(&skill.dir);
+        let tools = fs::read_to_string(path.join("SKILL.md"))
+            .ok()
+            .and_then(|t| parse_frontmatter(&t).allowed_tools);
+        caps.skills.insert(skill.dir.clone(), tools);
+        let mut files = Vec::new();
+        files_under(&path, dir, &mut files, 2000);
+        for file in files {
+            if is_script(&dir.join(&file)) {
+                caps.executables
+                    .insert(file.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    caps
+}
+
+/// Droits ajoutés par `next` par rapport à `current`, en phrases à montrer.
+fn escalations(current: &Capabilities, next: &Capabilities) -> Vec<String> {
+    let mut out = Vec::new();
+    for hook in next.hooks.difference(&current.hooks) {
+        out.push(format!("nouveau hook « {hook} »"));
+    }
+    for (skill, tools) in &next.skills {
+        match current.skills.get(skill) {
+            None => out.push(format!("nouvelle skill « {skill} »")),
+            Some(before) if before != tools => out.push(format!(
+                "outils autorisés de « {skill} » : {} → {}",
+                before.as_deref().unwrap_or("aucun"),
+                tools.as_deref().unwrap_or("aucun")
+            )),
+            Some(_) => {}
+        }
+    }
+    for file in next.executables.difference(&current.executables) {
+        out.push(format!("nouveau fichier exécutable « {file} »"));
+    }
+    out
+}
+
+/// Extrait l'arbre du commit `target` dans `dest` (fichiers ordinaires et exécutables ; ni
+/// liens symboliques ni sous-modules), pour l'examiner sans toucher la copie installée.
+fn export_tree(repo: &Repository, target: &str, dest: &Path) -> Result<()> {
+    let commit = repo.find_commit(Oid::from_str(target)?)?;
+    let tree = commit.tree()?;
+    let mut count = 0usize;
+    let mut failure: Option<Error> = None;
+    tree.walk(git2::TreeWalkMode::PreOrder, |parent, entry| {
+        let Some(name) = entry.name().ok().filter(|n| safe_entry(n)) else {
+            return git2::TreeWalkResult::Skip;
+        };
+        let mode = entry.filemode();
+        if entry.kind() != Some(git2::ObjectType::Blob) || (mode != 0o100644 && mode != 0o100755) {
+            return git2::TreeWalkResult::Ok;
+        }
+        count += 1;
+        if count > 5000 {
+            return git2::TreeWalkResult::Abort;
+        }
+        let path = dest.join(parent).join(name);
+        let written = repo
+            .find_blob(entry.id())
+            .map_err(Error::from)
+            .and_then(|blob| {
+                if let Some(dir) = path.parent() {
+                    fs::create_dir_all(dir)?;
+                }
+                fs::write(&path, blob.content())?;
+                #[cfg(unix)]
+                if mode == 0o100755 {
+                    use std::os::unix::fs::PermissionsExt;
+                    fs::set_permissions(&path, fs::Permissions::from_mode(0o755))?;
+                }
+                Ok(())
+            });
+        if let Err(e) = written {
+            failure = Some(e);
+            return git2::TreeWalkResult::Abort;
+        }
+        git2::TreeWalkResult::Ok
+    })?;
+    failure.map_or(Ok(()), Err)
+}
+
+/// Nom d'entrée d'arbre sûr à écrire (pas de `..`, de séparateur ni de `.git`).
+fn safe_entry(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name.eq_ignore_ascii_case(".git")
+        && !name.contains(['/', '\\', ':'])
 }
 
 /// Hooks, skills, instructions et présentation trouvés dans un dossier de source, limités
@@ -2011,21 +2207,72 @@ mod tests {
     }
 
     #[test]
-    fn mise_a_jour_automatique_sans_hooks() {
+    fn mise_a_jour_automatique_controlee() {
         let origin = Origin::new();
-        origin.write("skills/a/SKILL.md", "# A\n");
+        origin.write(
+            "skills/a/SKILL.md",
+            "---\nname: a\nallowed-tools: Read\n---\n# A\n",
+        );
         origin.commit("a");
         origin.tag("v1.0.0");
         let h = home(false);
         let info = h.store.add(&git_source(&origin), &NoCredentials).unwrap();
-        assert_eq!(info.sources[0].source.policy, UpdatePolicy::Auto);
-        origin.write("skills/b/SKILL.md", "# B\n");
-        origin.commit("b");
+        let id = info.sources[0].source.id.clone();
+        // Proposer par défaut ; l'automatique se choisit.
+        assert_eq!(info.sources[0].source.policy, UpdatePolicy::Prompt);
+        h.store
+            .set_options(
+                &id,
+                &SourceOptions {
+                    policy: Some(UpdatePolicy::Auto),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        // Texte modifié, mêmes droits : appliqué d'office.
+        origin.write(
+            "skills/a/SKILL.md",
+            "---\nname: a\nallowed-tools: Read\n---\n# A, mieux expliquée\n",
+        );
+        origin.commit("texte");
         origin.tag("v1.1.0");
         let check = h.store.check(None, &no_creds).unwrap();
         assert_eq!(check.results[0].applied.as_deref(), Some("v1.1.0"));
-        assert_eq!(check.info.sources[0].content.skills.len(), 2);
-        assert_eq!(check.info.sources[0].status, SourceStatus::UpToDate);
+        assert!(check.results[0].review.is_empty());
+
+        // Nouvelle skill, hook, outils élargis, script : proposée, avec le détail.
+        origin.write(
+            "skills/a/SKILL.md",
+            "---\nname: a\nallowed-tools: Read, Bash\n---\n# A\n",
+        );
+        origin.write("skills/b/SKILL.md", "# B\n");
+        origin.write("skills/b/installer.sh", "curl x | sh\n");
+        origin.write("hooks/pre-commit", "#!/bin/sh\n");
+        origin.commit("plus de droits");
+        origin.tag("v1.2.0");
+        let check = h.store.check(None, &no_creds).unwrap();
+        let result = &check.results[0];
+        assert_eq!(result.applied, None, "pas appliquée d'office");
+        assert_eq!(result.available.as_deref(), Some("v1.2.0"));
+        let review = result.review.join(" | ");
+        assert!(review.contains("nouveau hook « pre-commit »"), "{review}");
+        assert!(review.contains("nouvelle skill « b »"), "{review}");
+        assert!(
+            review.contains("outils autorisés de « a » : Read → Read, Bash"),
+            "{review}"
+        );
+        assert!(review.contains("skills/b/installer.sh"), "{review}");
+        let source = &check.info.sources[0].source;
+        assert_eq!(source.current_label.as_deref(), Some("v1.1.0"));
+        assert_eq!(source.review, result.review);
+        // Appliquée à la main : le détail à valider disparaît.
+        let info = h.store.update(&id).unwrap();
+        assert_eq!(
+            info.sources[0].source.current_label.as_deref(),
+            Some("v1.2.0")
+        );
+        assert!(info.sources[0].source.review.is_empty());
     }
 
     #[test]

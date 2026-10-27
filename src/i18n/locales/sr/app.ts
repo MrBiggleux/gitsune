@@ -83,6 +83,11 @@ export const app: Messages['app'] = {
     },
   },
   open: {
+    executableTitle: 'Ova datoteka je program',
+    executableMessage:
+      '„{path}” bi pokrenuo program ili skriptu kada bi se otvorio: Gitsune ga ne izvršava. Prikazati ga u fascikli?',
+    reveal: 'Prikaži u fascikli',
+    openFailed: 'Otvaranje nije uspelo',
     failed: 'Otvaranje nije uspelo',
     pickTitle: 'Otvori Git repozitorijum',
     createFailed: 'Kreiranje nije uspelo',

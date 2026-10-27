@@ -105,6 +105,11 @@ export const errors: Messages['errors'] = {
   updateChecksum:
     'The downloaded file ({subject}) does not match the published one: it was not installed.',
   updateSignature: 'The update’s signature is missing or invalid: it was not installed.',
+  executableFile:
+    '“{subject}” is a program: Gitsune does not open it, it can only show it in its folder.',
+  mergeToolNotSet: 'No merge tool chosen: Settings › Git.',
+  programNotApproved:
+    'Program not allowed ({subject}): accept it in the system confirmation, or change it in Settings.',
   tokenRejected: 'Token rejected by {subject}: it is invalid or expired.',
   forbidden: 'Access denied by {subject}: the token lacks permissions.',
   providerNotFound: 'Not found on {subject}: check the host, organization or token permissions.',

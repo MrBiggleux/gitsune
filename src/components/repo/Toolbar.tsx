@@ -21,7 +21,6 @@ import {
 import type { ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
-import { backend } from '../../lib/backend';
 import { useAiEnabled } from '../../store/assist';
 import { useRepoIssues } from '../../store/issues';
 import { useRepo, useRepos } from '../../store/repos';
@@ -30,7 +29,7 @@ import { useSettings } from '../../store/settings';
 import { useTabs } from '../../store/tabs';
 import { useUi } from '../../store/ui';
 import { openMenu, openMenuBelow } from '../Menu';
-import { openTerminal } from '../../lib/open';
+import { openInSystem, openTerminal } from '../../lib/open';
 import { isWindows } from '../../lib/platform';
 import { supportsIssues } from '../../lib/issues';
 import { formatShortcut } from '../../lib/shortcuts';
@@ -352,7 +351,7 @@ export function Toolbar({
           type="button"
           className="icon-btn"
           title={t('repo.toolbar.openFolder')}
-          onClick={() => void backend.openPath(path)}
+          onClick={() => void openInSystem(path)}
         >
           <FolderOpen size={17} />
         </button>

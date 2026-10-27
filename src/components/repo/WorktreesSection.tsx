@@ -17,9 +17,8 @@ import {
 import { memo, useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
-import { backend } from '../../lib/backend';
 import { shortId } from '../../lib/format';
-import { openRepo, openTerminal } from '../../lib/open';
+import { openInSystem, openRepo, openTerminal } from '../../lib/open';
 import type { WorktreeInfo } from '../../lib/types';
 import { notify } from '../../store/toasts';
 import { useUi } from '../../store/ui';
@@ -133,7 +132,7 @@ const WorktreeItem = memo(function WorktreeItem({ path, wt }: { path: string; wt
       !wt.missing && {
         label: t('worktrees.menu.openFolder'),
         icon: <FolderOpen size={15} />,
-        onClick: () => void backend.openPath(wt.path),
+        onClick: () => void openInSystem(wt.path),
       },
       !wt.missing && {
         label: t('worktrees.menu.terminal'),

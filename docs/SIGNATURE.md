@@ -126,3 +126,31 @@ Copier le `.sig` dans le même dossier que l'installateur sur le site
 nom de l'installateur suivi de `.sig`. Tant que la clé publique n'est pas compilée (variable
 absente), Gitsune vérifie seulement l'empreinte ; la pastille du dialogue de mise à jour
 indique « Empreinte vérifiée » au lieu de « Signée ».
+
+# Signature Windows (Authenticode)
+
+Sans signature, SmartScreen avertit au premier lancement de l'installateur et rien ne
+garantit son origine. Avec un certificat de signature de code (OV ou EV, au format `.pfx`),
+la CI (`release.yml`) signe l'installateur NSIS et les exécutables :
+
+| Nom                            | Type   | Valeur                                                                                 |
+| ------------------------------ | ------ | -------------------------------------------------------------------------------------- |
+| `WINDOWS_CERTIFICATE`          | secret | le `.pfx` en base64 (`[Convert]::ToBase64String([IO.File]::ReadAllBytes('cert.pfx'))`) |
+| `WINDOWS_CERTIFICATE_PASSWORD` | secret | son mot de passe                                                                       |
+
+Le certificat est importé dans le magasin de l'utilisateur du runner, et Tauri signe avec
+`signtool` (empreinte du certificat, SHA-256, horodatage DigiCert) via un
+`src-tauri/tauri.windows.conf.json` écrit pendant la construction. Sans ces secrets,
+l'installateur reste non signé, comme avant. Un certificat sur jeton matériel (EV récents) ou
+Azure Trusted Signing demande une autre étape (`signCommand`).
+
+# Chaîne de publication
+
+- Actions des workflows **épinglées par SHA** (version en commentaire) ; Dependabot
+  (`.github/dependabot.yml`) propose les mises à jour une fois par mois, en une seule PR.
+- **Git embarqué figé** : version et empreintes attendues dans
+  `scripts/git-bundle.lock.json`. Après un changement de version, lancer une fois
+  `node scripts/git-bundle.mjs --lock` (télécharge les trois archives, vérifie l'empreinte
+  publiée, note les empreintes) et commiter le fichier.
+- **Attestation de provenance** des installateurs (`actions/attest-build-provenance`) : active
+  quand le dépôt est public (GitHub ne la propose aux dépôts privés qu'avec Enterprise Cloud).

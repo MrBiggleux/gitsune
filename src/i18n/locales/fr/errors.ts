@@ -117,6 +117,11 @@ export const errors = {
     'Le fichier téléchargé ({subject}) ne correspond pas à celui publié : il n’a pas été installé.',
   updateSignature:
     'La signature de la mise à jour est absente ou invalide : elle n’a pas été installée.',
+  executableFile:
+    '« {subject} » est un programme : Gitsune ne l’ouvre pas, il peut seulement le montrer dans son dossier.',
+  mergeToolNotSet: 'Aucun outil de fusion choisi : Réglages › Git.',
+  programNotApproved:
+    'Programme non autorisé ({subject}) : acceptez-le dans la confirmation du système, ou changez-le dans les Réglages.',
   tokenRejected: 'Jeton refusé par {subject} : il est invalide ou expiré.',
   forbidden: 'Accès refusé par {subject} : les droits du jeton sont insuffisants.',
   providerNotFound:

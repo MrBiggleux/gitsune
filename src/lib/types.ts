@@ -722,6 +722,13 @@ export interface MergeToolConfig {
   args: string;
 }
 
+/** Programmes approuvés côté moteur (confirmation native) : seuls ceux-là sont lancés. */
+export interface Programs {
+  /** Commande du terminal (`null` : celui du système). */
+  terminal: string | null;
+  mergeTool: MergeToolConfig | null;
+}
+
 /** Fichier après le passage de l'outil de fusion. */
 export interface MergeToolResult {
   changed: boolean;
@@ -1590,6 +1597,11 @@ export interface Source {
   excluded: string[];
   /** Ressources utilisées (le reste du contenu est ignoré). */
   scope: SourceScope;
+  /**
+   * Mise à jour automatique retenue : ce que la version disponible ajoute (hooks, skills,
+   * outils autorisés, exécutables), à valider avant de l'appliquer.
+   */
+  review?: string[];
 }
 
 export interface SourceSkill {
@@ -1646,6 +1658,8 @@ export interface SourceCheck {
   applied: string | null;
   changes: number;
   error: AppError | null;
+  /** Mise à jour automatique retenue : ce qu'elle ajoute, à valider. */
+  review?: string[];
 }
 
 export interface SourcesCheck {

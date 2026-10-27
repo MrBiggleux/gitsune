@@ -365,6 +365,10 @@ pub(crate) fn fetch_options<'a>(
     fo.remote_callbacks(callbacks(creds, throttle));
     if let Some(header) = url.and_then(|u| auth_header(creds, u)) {
         fo.custom_headers(&[&header]);
+        // libgit2 renvoie les en-têtes ajoutés après une redirection, même vers un autre
+        // site : le jeton partirait chez l'hôte de destination. Les redirections sur le même
+        // hôte (dépôt renommé chez GitHub) restent suivies.
+        fo.follow_redirects(git2::RemoteRedirect::None);
     }
     let mut proxy = ProxyOptions::new();
     proxy.auto();
@@ -723,6 +727,8 @@ fn push_refspecs(
     }
     if let Some(header) = push_url.and_then(|u| auth_header(creds, &u)) {
         po.custom_headers(&[&header]);
+        // Comme pour la récupération : pas de redirection vers un autre site avec le jeton.
+        po.follow_redirects(git2::RemoteRedirect::None);
     }
     let mut proxy = ProxyOptions::new();
     proxy.auto();

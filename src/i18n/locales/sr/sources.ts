@@ -75,7 +75,7 @@ export const sources: Messages['sources'] = {
     branch: 'Grana (prazno: podrazumevana grana)',
     account: 'Nalog',
     policy: 'Ažuriranja',
-    policyDefault: 'Prema sadržaju (predloži ako ima hookova)',
+    policyDefault: 'Predložena (podrazumevano)',
     submit: 'Dodaj',
     adding: 'Instaliranje…',
     cancel: 'Otkaži',
@@ -86,10 +86,15 @@ export const sources: Messages['sources'] = {
     stableShort: 'stabilna',
     continuousShort: 'kontinuirana',
   },
+  review: {
+    title: 'Ova verzija proširuje ono što izvor može da radi',
+    hint: 'Nije primenjena automatski: pregledajte ove izmene pre „Ažuriraj”.',
+  },
   policy: {
     auto: 'Automatska',
     prompt: 'Predložena',
-    autoDesc: 'Primenjuju se čim se pronađu.',
+    autoDesc:
+      'Primenjuju se čim se pronađu, osim ako dodaju hookove, skill-ove, dozvoljene alate ili izvršne datoteke: tada se predlažu, sa detaljima.',
     promptDesc: 'Prijavljuju se: pročitate izmene, pa „Ažuriraj”.',
   },
   signedTags: 'Zahtevaj potpisane tagove',
@@ -155,6 +160,7 @@ export const sources: Messages['sources'] = {
     action: 'Radnja nad izvorom nije uspela',
   },
   notify: {
+    review: '„{name}”: {version} treba proveriti (šira prava)',
     available: '„{name}”: dostupna je {version}',
     applied: '„{name}” ažuriran na {version}',
     upToDate: 'Deljeni izvori su ažurni',

@@ -1,4 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { openInSystem } from '../../lib/open';
 import {
   ArrowLeft,
   Columns2,
@@ -507,7 +508,7 @@ export function DiffView({
       workdir && {
         label: t('repo.menus.openFile'),
         icon: <FileText size={15} />,
-        onClick: () => void backend.openPath(`${path}/${target.path}`),
+        onClick: () => void openInSystem(`${path}/${target.path}`),
       },
     ] as MenuItem[]);
   };

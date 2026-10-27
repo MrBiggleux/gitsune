@@ -112,6 +112,13 @@ pub enum ErrorCode {
     WindowsAuthRejected,
     /// Adresse en clair (HTTP) refusée pour s'authentifier ; `subject` : l'adresse.
     InsecureUrl,
+    /// Fichier exécutable (programme, script, raccourci) : jamais ouvert depuis Gitsune,
+    /// seulement montré dans son dossier ; `subject` : le chemin.
+    ExecutableFile,
+    /// Aucun outil de fusion choisi (Réglages › Git).
+    MergeToolNotSet,
+    /// Programme non autorisé dans la confirmation du système ; `subject` : le programme.
+    ProgramNotApproved,
     /// Mise à jour impossible (manifeste illisible, téléchargement, lancement) ; `detail`.
     UpdateFailed,
     /// Installateur téléchargé dont la taille ou l'empreinte SHA-256 ne correspond pas au
@@ -416,6 +423,9 @@ impl fmt::Display for Error {
             }
             ErrorCode::SignInDenied => "connexion Microsoft refusée".into(),
             ErrorCode::UpdateFailed => "mise à jour impossible".into(),
+            ErrorCode::ExecutableFile => format!("« {s} » est un programme : non ouvert"),
+            ErrorCode::MergeToolNotSet => "aucun outil de fusion choisi".into(),
+            ErrorCode::ProgramNotApproved => format!("programme non autorisé « {s} »"),
             ErrorCode::UpdateChecksum => format!("empreinte incorrecte pour « {s} »"),
             ErrorCode::UpdateSignature => "signature de la mise à jour invalide".into(),
             ErrorCode::SignInFailed => "échec de la connexion Microsoft".into(),

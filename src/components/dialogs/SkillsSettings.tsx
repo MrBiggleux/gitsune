@@ -1,4 +1,5 @@
 import { AnimatePresence } from 'motion/react';
+import { openInSystem } from '../../lib/open';
 import {
   ArrowLeft,
   Eye,
@@ -145,7 +146,7 @@ export function SkillsSettings() {
                 type="button"
                 className="icon-btn small"
                 title={t('ai.skills.openFolder')}
-                onClick={() => void backend.openPath(skill.path.replace(/[\\/]SKILL\.md$/, ''))}
+                onClick={() => void openInSystem(skill.path.replace(/[\\/]SKILL\.md$/, ''))}
               >
                 <FolderOpen size={13} />
               </button>

@@ -1,4 +1,5 @@
 import { motion } from 'motion/react';
+import { openInSystem } from '../../lib/open';
 import { useEffect, useMemo } from 'react';
 import {
   Archive,
@@ -16,7 +17,6 @@ import { git } from '../../lib/actions';
 import { emailLink } from '../../lib/emailLink';
 import { absoluteTime, formatTime, shortId } from '../../lib/format';
 import { openLink } from '../../lib/openLink';
-import { backend } from '../../lib/backend';
 import type { CommitDetail, FileChange } from '../../lib/types';
 import { useHeight } from '../../hooks/useHeight';
 import { useAvatars } from '../../store/avatars';
@@ -270,7 +270,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
               file.status !== 'deleted' && {
                 label: t('repo.menus.openFile'),
                 icon: <FileText size={15} />,
-                onClick: () => void backend.openPath(`${path}/${file.path}`),
+                onClick: () => void openInSystem(`${path}/${file.path}`),
               },
             ])
           }
@@ -285,7 +285,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
               {
                 label: t('repo.menus.openFolder'),
                 icon: <FolderOpen size={15} />,
-                onClick: () => void backend.openPath(`${path}/${dir.path}`),
+                onClick: () => void openInSystem(`${path}/${dir.path}`),
               },
               '-',
               { label: t('repo.menus.expandAll'), onClick: tree.expandAll },

@@ -2,8 +2,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { homeDir, join } from '@tauri-apps/api/path';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { open, save } from '@tauri-apps/plugin-dialog';
-import { openPath, openUrl } from '@tauri-apps/plugin-opener';
+import { open } from '@tauri-apps/plugin-dialog';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import type { EngineError } from '../../i18n/errors';
 import {
   DEFAULT_DIFF_OPTIONS,
@@ -97,8 +97,12 @@ export const tauriBackend: Backend = {
     const result = await open({ directory: true, multiple: false, title });
     return typeof result === 'string' ? result : null;
   },
-  openPath: (path) => openPath(path),
-  openTerminal: (path, admin, command) => call<void>('open_terminal')({ path, admin, command }),
+  openPath: (path) => call<void>('open_path')({ path }),
+  revealPath: (path) => call<void>('reveal_path')({ path }),
+  openTerminal: (path, admin) => call<void>('open_terminal')({ path, admin }),
+  programs: () => call<never>('programs')(),
+  setTerminalCommand: (command) => call<boolean>('set_terminal_command')({ command }),
+  setMergeTool: (tool) => call<boolean>('set_merge_tool')({ tool }),
   openUrl: (url) => openUrl(url),
   defaultCloneDir: () => call<string>('default_clone_dir')(),
   takeLinks: () => call<string[]>('take_links')(),
@@ -240,7 +244,7 @@ export const tauriBackend: Backend = {
   resolveConflict: (path, file, content) => call<void>('resolve_conflict')({ path, file, content }),
   resolveWith: (path, file, side) => call<void>('resolve_with')({ path, file, side }),
   mergeTools: () => call<never>('merge_tools')(),
-  runMergeTool: (path, file, tool) => call<never>('run_merge_tool')({ path, file, tool }),
+  runMergeTool: (path, file) => call<never>('run_merge_tool')({ path, file }),
 
   stashes: (path) => call<never>('stashes')({ path }),
   stashSave: (path, message, includeUntracked) =>
@@ -312,28 +316,16 @@ export const tauriBackend: Backend = {
   aiAssistantFile: (request, opId) => call<never>('ai_assistant_file')({ request, opId }),
   repoSnapshots: (paths) => call<never>('repo_snapshots')({ paths }),
   homeDir: () => homeDir(),
-  async saveSettingsFile(content, fileName, title) {
-    const defaultPath = await homeDir()
-      .then((home) => join(home, fileName))
-      .catch(() => fileName);
-    const path = await save({
-      title,
-      defaultPath,
-      filters: [{ name: 'Réglages de Gitsune', extensions: ['json'] }],
-    });
-    if (!path) return null;
-    await call<void>('write_settings_file')({ path, content });
-    return path;
-  },
-  async openSettingsFile(title) {
-    const path = await open({
-      multiple: false,
-      title,
-      filters: [{ name: 'Réglages de Gitsune', extensions: ['json'] }],
-    });
-    if (typeof path !== 'string') return null;
-    return { path, content: await call<string>('read_settings_file')({ path }) };
-  },
+  // Dialogues ouverts par le moteur : l'interface ne choisit jamais le chemin écrit ou lu.
+  saveSettingsFile: (content, fileName, title) =>
+    call<never>('save_settings_file')({
+      content,
+      fileName,
+      title: title ?? '',
+      filter: 'Réglages de Gitsune',
+    }),
+  openSettingsFile: (title) =>
+    call<never>('open_settings_file')({ title: title ?? '', filter: 'Réglages de Gitsune' }),
   registryLoad: () => call<never>('registry_load')(),
   registrySave: (registry) => call<void>('registry_save')({ registry }),
   registryRelink: (paths) => call<never>('registry_relink')({ paths }),

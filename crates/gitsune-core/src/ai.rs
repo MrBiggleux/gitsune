@@ -209,6 +209,8 @@ pub struct Frontmatter {
     pub description: Option<String>,
     /// `applyTo` (Copilot) ou `globs` (Cursor).
     pub apply_to: Option<String>,
+    /// `allowed-tools` d'une skill Claude Code : outils utilisables sans demander.
+    pub allowed_tools: Option<String>,
 }
 
 /// Lit l'en-tête YAML : paires `clé: valeur` de premier niveau, guillemets retirés, valeurs
@@ -263,6 +265,7 @@ pub fn parse_frontmatter(text: &str) -> Frontmatter {
             "title" if out.name.is_none() => out.name = Some(value),
             "description" => out.description = Some(value),
             "applyTo" | "globs" | "paths" => out.apply_to = Some(value),
+            "allowed-tools" | "allowedTools" | "tools" => out.allowed_tools = Some(value),
             _ => {}
         }
     }

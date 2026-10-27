@@ -18,7 +18,7 @@ import {
 import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
-import { openRepo } from '../../lib/open';
+import { openInSystem, openRepo } from '../../lib/open';
 import type { RepoSummary, WorkspaceRepo } from '../../lib/types';
 import {
   buildWorkspaceTree,
@@ -167,7 +167,7 @@ function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: s
     {
       label: t('workspaces.openFolder'),
       icon: <FolderOpen size={15} />,
-      onClick: () => void backend.openPath(workspace.path),
+      onClick: () => void openInSystem(workspace.path),
     },
     {
       label: t('workspaces.copyPath'),
@@ -305,7 +305,7 @@ function DirRow({
           {
             label: t('workspaces.openFolder'),
             icon: <FolderOpen size={15} />,
-            onClick: () => void backend.openPath(full),
+            onClick: () => void openInSystem(full),
           },
           {
             label: t('workspaces.copyPath'),

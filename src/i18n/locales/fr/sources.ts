@@ -72,7 +72,7 @@ export const sources = {
     branch: 'Branche (vide : branche par défaut)',
     account: 'Compte',
     policy: 'Mises à jour',
-    policyDefault: 'Selon le contenu (proposer s’il y a des hooks)',
+    policyDefault: 'Proposées (par défaut)',
     submit: 'Ajouter',
     adding: 'Installation…',
     cancel: 'Annuler',
@@ -83,10 +83,15 @@ export const sources = {
     stableShort: 'stable',
     continuousShort: 'continu',
   },
+  review: {
+    title: 'Cette version élargit ce que la source peut faire',
+    hint: 'Elle n’a pas été appliquée d’office : relisez ces changements avant « Mettre à jour ».',
+  },
   policy: {
     auto: 'Automatiques',
     prompt: 'Proposées',
-    autoDesc: 'Appliquées dès qu’elles sont trouvées.',
+    autoDesc:
+      'Appliquées dès qu’elles sont trouvées, sauf si elles ajoutent des hooks, des skills, des outils autorisés ou des exécutables : proposées alors, avec le détail.',
     promptDesc: 'Signalées : vous relisez le journal puis « Mettre à jour ».',
   },
   signedTags: 'Exiger des tags signés',
@@ -153,6 +158,7 @@ export const sources = {
     action: 'Action sur la source impossible',
   },
   notify: {
+    review: '« {name} » : {version} à valider (droits élargis)',
     available: '« {name} » : {version} disponible',
     applied: '« {name} » mise à jour vers {version}',
     upToDate: 'Sources partagées à jour',

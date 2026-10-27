@@ -18,6 +18,7 @@ import type {
   HookFolder,
   Account,
   AccountInput,
+  Programs,
   HostedRepo,
   PullRequest,
   AppError,
@@ -363,6 +364,9 @@ const aiListeners = new Set<(chunk: AiChunk) => void>();
 const demoAiKeys = new Set<string>();
 /** Démo : GitHub Copilot CLI présente, connectée après « Se connecter ». */
 let demoCopilotLogged = false;
+/** Démo : programmes « approuvés » (le moteur les garde et les fait confirmer). */
+const demoPrograms: Programs = { terminal: null, mergeTool: null };
+
 /** Démo : notes de la version « publiée » sur le site des téléchargements. */
 const DEMO_UPDATE_NOTES = `### ✨ Nouveautés
 
@@ -1596,7 +1600,25 @@ export const demoBackend: Backend = {
     console.info(`[démo] terminal${admin ? ' (administrateur)' : ''} dans ${path}`);
   },
   async openPath(path) {
+    // Comme le moteur : un exécutable n'est jamais ouvert.
+    if (/\.(exe|bat|cmd|ps1|sh|lnk|app|desktop|msi|vbs|command)$/i.test(path))
+      fail('executableFile', path);
     console.info('[démo] ouverture de', path);
+  },
+  async revealPath(path) {
+    console.info('[démo] affichage dans le dossier de', path);
+  },
+  async programs() {
+    return copy(demoPrograms);
+  },
+  async setTerminalCommand(command) {
+    // Démo : la confirmation native est acceptée d'office.
+    demoPrograms.terminal = command.trim() || null;
+    return true;
+  },
+  async setMergeTool(tool) {
+    demoPrograms.mergeTool = tool?.path.trim() ? { path: tool.path, args: tool.args } : null;
+    return true;
   },
   async openUrl(url) {
     window.open(url, '_blank', 'noopener');
@@ -2833,10 +2855,10 @@ export const demoBackend: Backend = {
       },
     ];
   },
-  async runMergeTool(path, file, tool) {
+  async runMergeTool(path, file) {
     // Démo : l'« outil » garde les deux côtés, comme si l'utilisateur avait fusionné.
     await sleep(1500);
-    if (!tool.path.trim()) fail('commandFailed', 'outil de fusion');
+    if (!demoPrograms.mergeTool) fail('mergeToolNotSet');
     const repo = repoAt(path);
     const op = repo.op ?? fail('noOperation');
     const conflict = op.files.find((f) => f.path === file) ?? fail('notConflicted', file);

@@ -42,6 +42,7 @@ import type {
   AiFiles,
   IgnoreTarget,
   AccountCheck,
+  Programs,
   InstallOutcome,
   UpdateInfo,
   HostedRepo,
@@ -147,12 +148,27 @@ export interface Backend {
 
   /* Fichiers et système */
   pickFolder(title?: string): Promise<string | null>;
-  openPath(path: string): Promise<void>;
   /**
-   * Ouvre un terminal dans le dossier `path` ; `admin` : élevé (Windows) ; `command` :
-   * commande des réglages (`{path}` remplacé), vide pour le terminal du système.
+   * Ouvre un fichier ou un dossier avec le système ; un exécutable est refusé
+   * (`executableFile`) : le montrer alors avec `revealPath`.
    */
-  openTerminal(path: string, admin: boolean, command: string): Promise<void>;
+  openPath(path: string): Promise<void>;
+  /** Montre un fichier dans le gestionnaire de fichiers, sans l'ouvrir. */
+  revealPath(path: string): Promise<void>;
+  /**
+   * Ouvre un terminal dans le dossier `path` ; `admin` : élevé (Windows). La commande est
+   * celle approuvée côté moteur (`setTerminalCommand`), jamais passée ici.
+   */
+  openTerminal(path: string, admin: boolean): Promise<void>;
+  /** Programmes approuvés côté moteur : commande du terminal, outil de fusion. */
+  programs(): Promise<Programs>;
+  /**
+   * Fait approuver une commande du terminal (vide : celui du système) dans une confirmation
+   * native ; `false` : refusée.
+   */
+  setTerminalCommand(command: string): Promise<boolean>;
+  /** Fait approuver l'outil de fusion (`null` : aucun) ; `false` : refusé. */
+  setMergeTool(tool: MergeToolConfig | null): Promise<boolean>;
   openUrl(url: string): Promise<void>;
   /** Dossier où cloner par défaut (~/source ou ~/Projects s'il existe, sinon ~). */
   defaultCloneDir(): Promise<string>;
@@ -365,7 +381,8 @@ export interface Backend {
   /** Outils de fusion externes connus, avec ceux trouvés sur ce poste. */
   mergeTools(): Promise<MergeToolInfo[]>;
   /** Ouvre un fichier en conflit dans l'outil de fusion et attend sa fermeture. */
-  runMergeTool(path: string, file: string, tool: MergeToolConfig): Promise<MergeToolResult>;
+  /** Lance l'outil de fusion approuvé (`setMergeTool`) sur un fichier en conflit. */
+  runMergeTool(path: string, file: string): Promise<MergeToolResult>;
 
   /* Remises */
   stashes(path: string): Promise<StashInfo[]>;
@@ -610,7 +627,10 @@ export interface Backend {
   repoSnapshots(paths: string[]): Promise<RepoSnapshot[]>;
   /** Dossier personnel de l'utilisateur (réécriture des chemins d'une autre machine). */
   homeDir(): Promise<string>;
-  /** Enregistre `content` où l'utilisateur le choisit ; `null` : dialogue annulé. */
+  /**
+   * Enregistre `content` où l'utilisateur le choisit (dialogue natif ouvert par le moteur) ;
+   * `null` : dialogue annulé.
+   */
   saveSettingsFile(content: string, fileName: string, title?: string): Promise<string | null>;
   /** Fichier de réglages choisi par l'utilisateur ; `null` : dialogue annulé. */
   openSettingsFile(title?: string): Promise<{ path: string; content: string } | null>;

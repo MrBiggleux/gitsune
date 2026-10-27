@@ -63,6 +63,11 @@ export const app: Messages['app'] = {
     },
   },
   open: {
+    executableTitle: 'This file is a program',
+    executableMessage:
+      '“{path}” would start a program or script if opened: Gitsune does not run it. Show it in its folder?',
+    reveal: 'Show in folder',
+    openFailed: 'Could not open',
     failed: 'Could not open the repository',
     pickTitle: 'Open a Git repository',
     createFailed: 'Could not create the repository',

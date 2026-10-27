@@ -12,6 +12,7 @@ mod credentials;
 mod entra;
 mod global_hooks;
 mod links;
+mod programs;
 mod providers;
 mod repo_filter;
 mod secrets;
@@ -147,6 +148,7 @@ pub fn run() {
                 rules_dir: config.join("workspaces"),
                 common_rules: config.join("common.gitconfig"),
                 ai: ai::AiJobs::default(),
+                programs: Arc::new(programs::ProgramsStore::load(config.join("programs.json"))),
             });
             Ok(())
         })
@@ -341,8 +343,13 @@ pub fn run() {
             commands::ai_local_models,
             commands::verify_remote,
             commands::repo_snapshots,
-            commands::write_settings_file,
-            commands::read_settings_file,
+            commands::save_settings_file,
+            commands::open_settings_file,
+            commands::programs,
+            commands::set_terminal_command,
+            commands::set_merge_tool,
+            commands::open_path,
+            commands::reveal_path,
             commands::registry_load,
             commands::registry_save,
             commands::registry_relink,

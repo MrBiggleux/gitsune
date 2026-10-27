@@ -4351,3 +4351,24 @@
 .update-site {
   margin-top: 10px;
 }
+
+/* Source : mise à jour automatique retenue, droits élargis à valider. */
+.source-review {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  font-size: 12.5px;
+}
+.source-review > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.source-review ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
