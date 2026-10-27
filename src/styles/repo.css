@@ -4047,3 +4047,20 @@ body.dragging-card * {
 .agent-form-note {
   margin: 0;
 }
+
+/* Références cassées (objets absents de la copie) : bandeau de réparation. */
+.repair-banner-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+}
+.repair-banner .rotated {
+  transform: rotate(180deg);
+}
+.repair-list {
+  margin: -2px 14px 8px 37px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}

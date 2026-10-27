@@ -129,6 +129,7 @@ export const fr: HelpContent = {
             '**Message rédigé par l’IA** : le bouton ✦ du résumé fait rédiger le message d’après le diff indexé et le style des derniers commits (convention du dépôt comprise) ; un second clic l’arrête. Le bouton loupe, à côté d’Amend, fait **relire** les modifications indexées avant le commit. Voir [Aides IA](#assist).',
             '**Correcteur orthographique** : mots soulignés, clic droit pour les suggestions ou l’ajout au dictionnaire. Langues dans Réglages › Orthographe (ou par dépôt).',
             '**Signature** des commits (OpenPGP, SSH, X.509) : à activer dans les paramètres du dépôt, section Signature.',
+            '**Références cassées** : une branche (souvent distante) ou un tag qui désigne un commit absent de la copie (fetch interrompu, clone partiel, dossier `alternates` introuvable, dépôt abîmé) n’empêche plus d’ouvrir le dépôt ; un bandeau la signale, et **Réparer** la retire puis fait un fetch (les branches distantes reviennent). La palette propose aussi « Vérifier le dépôt ». Une branche courante cassée ne peut pas être retirée : changez de branche, puis fetch, ou clonez à nouveau.',
             '**Stash** : mettez de côté les modifications (bouton Stash de la barre d’outils) et reprenez-les plus tard (Pop, ou double-clic dans la barre latérale). Un **clic** sur un stash (barre latérale ou graphe) montre ses changements, fichiers non suivis compris, et le diff de chaque fichier ; Apply, Pop et Drop sont au-dessus de la liste.',
           ],
         },

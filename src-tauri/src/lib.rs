@@ -235,6 +235,8 @@ pub fn run() {
             commands::stash_save,
             commands::stash_apply,
             commands::stash_drop,
+            commands::broken_refs,
+            commands::remove_broken_refs,
             commands::add_remote,
             commands::remove_remote,
             commands::update_remote,

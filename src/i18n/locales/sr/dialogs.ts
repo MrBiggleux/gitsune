@@ -566,6 +566,7 @@ export const dialogs: Messages['dialogs'] = {
     accounts: 'Nalozi i SSH ključevi',
     settings: 'Podešavanja',
     orgPrs: 'Pull requestovi organizacije',
+    checkRepo: 'Proveri repozitorijum (pokvarene reference)',
     home: 'Početna',
     help: 'Pomoć',
     releaseNotes: 'Beleške o izdanjima',

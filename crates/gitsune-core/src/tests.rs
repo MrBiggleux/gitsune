@@ -465,6 +465,22 @@ fn reference_vers_un_objet_absent() {
     repo::refs(r.p()).unwrap();
     repo::info(r.p()).unwrap();
     diff::status(r.p(), false).unwrap();
+    // Repérée puis retirée à la demande (la branche courante, elle, ne l'est jamais).
+    let broken = repair::broken_refs(r.p()).unwrap();
+    assert_eq!(broken.len(), 1);
+    assert_eq!(broken[0].name, "refs/remotes/origin/fantome");
+    assert_eq!(broken[0].kind, repair::BrokenKind::Remote);
+    assert!(!broken[0].current);
+    let removed = repair::remove_broken_refs(
+        r.p(),
+        &[
+            "refs/remotes/origin/fantome".into(),
+            "refs/heads/main".into(),
+        ],
+    )
+    .unwrap();
+    assert_eq!(removed, ["refs/remotes/origin/fantome"]);
+    assert!(repair::broken_refs(r.p()).unwrap().is_empty());
 }
 
 #[test]

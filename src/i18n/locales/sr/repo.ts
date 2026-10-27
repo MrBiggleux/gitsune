@@ -97,6 +97,34 @@ export const repo: Messages['repo'] = {
     track: 'Prati drugu granu…',
     ignore: 'Zanemari',
   },
+  repair: {
+    title: {
+      one: '{count} referenca pokazuje na objekat koji nedostaje u kopiji.',
+      few: '{count} reference pokazuju na objekte koji nedostaju u kopiji.',
+      other: '{count} referenci pokazuje na objekte koji nedostaju u kopiji.',
+    },
+    body: 'Prekinut fetch, delimičan klon ili oštećen repozitorijum: Gitsune ih zanemaruje i može da ih ukloni (udaljene grane se vraćaju pri sledećem fetch-u).',
+    details: 'Detalji',
+    fix: 'Popravi',
+    ignore: 'Zanemari',
+    current: 'trenutna grana',
+    kind: {
+      remote: 'udaljena grana',
+      local: 'lokalna grana',
+      tag: 'tag',
+      other: 'druga referenca',
+    },
+    removed: {
+      one: 'Uklonjena {count} pokvarena referenca',
+      few: 'Uklonjene {count} pokvarene reference',
+      other: 'Uklonjeno {count} pokvarenih referenci',
+    },
+    failed: 'Nije moguće popraviti repozitorijum',
+    healthy: 'Nema pokvarenih referenci: repozitorijum je ispravan',
+    currentBroken: 'Trenutna grana pokazuje na komit koji nedostaje',
+    currentBrokenHint:
+      'Promenite granu, pa uradite fetch; u suprotnom, ponovo klonirajte repozitorijum.',
+  },
   sidebar: {
     remoteMerged: 'Spojena u {into} ({how}): može se obrisati sa servera',
     goneMerged:

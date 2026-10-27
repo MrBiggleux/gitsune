@@ -95,6 +95,32 @@ export const repo = {
     track: 'Suivre une autre branche…',
     ignore: 'Ignorer',
   },
+  repair: {
+    title: {
+      one: '{count} référence désigne un objet absent de la copie.',
+      other: '{count} références désignent des objets absents de la copie.',
+    },
+    body: 'Fetch interrompu, clone partiel ou dépôt abîmé : Gitsune les ignore, et peut les retirer (les branches distantes reviennent au fetch suivant).',
+    details: 'Détails',
+    fix: 'Réparer',
+    ignore: 'Ignorer',
+    current: 'branche courante',
+    kind: {
+      remote: 'branche distante',
+      local: 'branche locale',
+      tag: 'tag',
+      other: 'autre référence',
+    },
+    removed: {
+      one: '{count} référence cassée retirée',
+      other: '{count} références cassées retirées',
+    },
+    failed: 'Impossible de réparer le dépôt',
+    healthy: 'Aucune référence cassée : le dépôt est sain',
+    currentBroken: 'La branche courante désigne un commit absent',
+    currentBrokenHint:
+      'Changez de branche, puis faites un fetch ; sinon, clonez à nouveau le dépôt.',
+  },
   sidebar: {
     remoteMerged: 'Fusionnée dans {into} ({how}) : peut être supprimée du serveur',
     goneMerged:

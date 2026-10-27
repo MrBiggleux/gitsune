@@ -568,6 +568,7 @@ export const dialogs = {
     accounts: 'Comptes et clés SSH',
     settings: 'Réglages',
     orgPrs: 'Pull requests de l’organisation',
+    checkRepo: 'Vérifier le dépôt (références cassées)',
     home: 'Accueil',
     help: 'Aide',
     releaseNotes: 'Notes de version',

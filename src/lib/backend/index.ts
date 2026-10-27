@@ -17,6 +17,7 @@ import type {
   AiKeyedService,
   AiRepoRequest,
   AiStatus,
+  BrokenRef,
   CopilotDeviceCode,
   OrgPullRequests,
   OrgRepos,
@@ -315,6 +316,10 @@ export interface Backend {
   stashSave(path: string, message: string, includeUntracked: boolean): Promise<void>;
   stashApply(path: string, index: number, pop: boolean): Promise<MergeOutcome>;
   stashDrop(path: string, index: number): Promise<void>;
+  /** Références qui désignent un objet absent de la copie (rapide, sans réseau). */
+  brokenRefs(path: string): Promise<BrokenRef[]>;
+  /** Retire des références cassées (jamais la branche courante) ; renvoie celles retirées. */
+  removeBrokenRefs(path: string, names: string[]): Promise<string[]>;
 
   /* Remotes et réseau */
   addRemote(path: string, name: string, url: string): Promise<void>;

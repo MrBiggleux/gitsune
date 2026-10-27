@@ -8,6 +8,7 @@
  * erreur.
  */
 import type {
+  BrokenRef,
   AgentTaskDetail,
   GlobalHooksInfo,
   Registry,
@@ -270,6 +271,23 @@ const demoAiKeys = new Set<string>();
 /** Démo : GitHub Copilot CLI présente, connectée après « Se connecter ». */
 let demoCopilotLogged = false;
 let demoLoginCancelled = false;
+/**
+ * Références cassées de la démo : `kitsune-themes` a une branche distante qui désigne un
+ * commit absent (fetch interrompu), pour montrer le bandeau de réparation.
+ */
+const demoBroken = new Map<string, BrokenRef[]>([
+  [
+    '/home/demo/projets/kitsune-themes',
+    [
+      {
+        name: 'refs/remotes/origin/feature/contraste',
+        kind: 'remote',
+        target: '3f9c1e0b7a2d4c6e8f1a3b5c7d9e0f2a4b6c8d0e',
+        current: false,
+      },
+    ],
+  ],
+]);
 const AI_LABELS: Record<AiService, string> = {
   anthropic: 'Claude',
   openai: 'OpenAI',
@@ -2317,6 +2335,20 @@ export const demoBackend: Backend = {
     if (pop) repo.stashes.splice(index, 1);
     changed(repo);
     return 'merged';
+  },
+  async brokenRefs(path) {
+    await read();
+    return copy(demoBroken.get(path) ?? []);
+  },
+  async removeBrokenRefs(path, names) {
+    await write();
+    const broken = demoBroken.get(path) ?? [];
+    const removed = broken.filter((b) => names.includes(b.name) && !b.current).map((b) => b.name);
+    demoBroken.set(
+      path,
+      broken.filter((b) => !removed.includes(b.name)),
+    );
+    return removed;
   },
   async stashDrop(path, index) {
     await write();

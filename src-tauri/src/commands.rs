@@ -739,6 +739,18 @@ pub async fn stash_apply(
     .await
 }
 
+/// Références qui désignent un objet absent de la copie (dépôt abîmé, fetch interrompu).
+#[tauri::command]
+pub async fn broken_refs(path: String) -> CmdResult<Vec<gitsune_core::repair::BrokenRef>> {
+    blocking(move || gitsune_core::repair::broken_refs(&path)).await
+}
+
+/// Retire des références cassées (jamais la branche courante) ; renvoie celles retirées.
+#[tauri::command]
+pub async fn remove_broken_refs(path: String, names: Vec<String>) -> CmdResult<Vec<String>> {
+    blocking(move || gitsune_core::repair::remove_broken_refs(&path, &names)).await
+}
+
 #[tauri::command]
 pub async fn stash_drop(state: State<'_, AppState>, path: String, index: usize) -> CmdResult<()> {
     with_ref_hooks(&state, true, path.clone(), move || {

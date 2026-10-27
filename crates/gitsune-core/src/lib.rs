@@ -32,6 +32,7 @@ pub mod personal_skills;
 pub mod pr_diff;
 pub mod registry;
 pub mod remote;
+pub mod repair;
 pub mod repo;
 pub mod repo_settings;
 pub mod repo_sources;

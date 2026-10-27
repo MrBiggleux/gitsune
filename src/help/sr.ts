@@ -130,6 +130,7 @@ export const sr: HelpContent = {
             '**Poruka koju piše AI**: dugme ✦ u rezimeu piše poruku na osnovu indeksiranog diffa i stila poslednjih commit-ova (uključujući konvenciju repozitorijuma); drugi klik je zaustavlja. Dugme lupe, pored Amend, **pregleda** indeksirane izmene pre commit-a. Vidi [AI pomoć](#assist).',
             '**Provera pravopisa**: podvučene reči, desni klik za predloge ili dodavanje u rečnik. Jezici u Podešavanja › Pravopis (ili po repozitorijumu).',
             '**Potpisivanje** commitova (OpenPGP, SSH, X.509): uključuje se u podešavanjima repozitorijuma, odeljak Potpisivanje.',
+            '**Pokvarene reference**: grana (često udaljena) ili tag koji pokazuje na komit koji nedostaje u kopiji (prekinut fetch, delimičan klon, nedostajući folder `alternates`, oštećen repozitorijum) više ne sprečava otvaranje repozitorijuma; baner to javlja, a **Popravi** je uklanja pa radi fetch (udaljene grane se vraćaju). Paleta nudi i „Proveri repozitorijum”. Pokvarena trenutna grana ne može se ukloniti: promenite granu, pa fetch, ili ponovo klonirajte.',
             '**Stash**: sklonite izmene (dugme Stash na traci alata) i vratite ih kasnije (Pop, ili dvoklik na bočnoj traci). **Klik** na stash (bočna traka ili graf) prikazuje njegove izmene, uključujući nepraćene fajlove, i diff svakog fajla; Apply, Pop i Drop su iznad liste.',
           ],
         },

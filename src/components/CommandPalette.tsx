@@ -17,6 +17,7 @@ import {
   GitBranch,
   GitBranchPlus,
   GitPullRequest,
+  Wrench,
   HardDrive,
   House,
   Languages,
@@ -63,6 +64,7 @@ import { useUi } from '../store/ui';
 import { Kbd } from './ui';
 import { formatShortcut, shortcutText } from '../lib/shortcuts';
 import { useHelp } from '../store/help';
+import { useRepair } from '../store/repair';
 
 type Section = 'actions' | 'branches' | 'tabs' | 'recent' | 'workspaces' | 'accounts';
 
@@ -293,6 +295,12 @@ function useCommands(close: () => void): Command[] {
         label: label('dialogs.palette.fetch'),
         icon: <RefreshCw size={15} />,
         run: act(() => void git.fetch(p)),
+      });
+      add({
+        id: 'check-repo',
+        label: label('dialogs.palette.checkRepo'),
+        icon: <Wrench size={15} />,
+        run: act(() => void useRepair.getState().check(p, true)),
       });
       hostedRemotes(repo.info).forEach((remote, _, all) =>
         add({

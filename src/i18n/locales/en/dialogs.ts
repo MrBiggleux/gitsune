@@ -563,6 +563,7 @@ export const dialogs: Messages['dialogs'] = {
     accounts: 'Accounts and SSH keys',
     settings: 'Settings',
     orgPrs: 'Organization pull requests',
+    checkRepo: 'Check the repository (broken references)',
     home: 'Home',
     help: 'Help',
     releaseNotes: 'Release notes',

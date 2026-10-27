@@ -96,6 +96,31 @@ export const repo: Messages['repo'] = {
     track: 'Track another branch…',
     ignore: 'Ignore',
   },
+  repair: {
+    title: {
+      one: '{count} reference points to an object missing from the copy.',
+      other: '{count} references point to objects missing from the copy.',
+    },
+    body: 'Interrupted fetch, partial clone or damaged repository: Gitsune ignores them, and can remove them (remote branches come back on the next fetch).',
+    details: 'Details',
+    fix: 'Repair',
+    ignore: 'Ignore',
+    current: 'current branch',
+    kind: {
+      remote: 'remote branch',
+      local: 'local branch',
+      tag: 'tag',
+      other: 'other reference',
+    },
+    removed: {
+      one: '{count} broken reference removed',
+      other: '{count} broken references removed',
+    },
+    failed: 'Could not repair the repository',
+    healthy: 'No broken reference: the repository is healthy',
+    currentBroken: 'The current branch points to a missing commit',
+    currentBrokenHint: 'Switch branches, then fetch; otherwise, clone the repository again.',
+  },
   sidebar: {
     remoteMerged: 'Merged into {into} ({how}): can be deleted from the server',
     goneMerged:

@@ -839,6 +839,17 @@ export interface PullRequest {
   updatedAt: UnixTime;
 }
 
+/** Référence qui désigne un objet absent de la copie (dépôt abîmé, fetch interrompu). */
+export interface BrokenRef {
+  /** Nom complet (`refs/remotes/origin/feature`). */
+  name: string;
+  kind: 'remote' | 'local' | 'tag' | 'other';
+  /** Objet absent. */
+  target: string;
+  /** Branche courante : ne peut pas être retirée. */
+  current: boolean;
+}
+
 /** Dépôt d'une organisation (archivés exclus), pour le panneau de ses pull requests. */
 export interface OrgRepo {
   name: string;

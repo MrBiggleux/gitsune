@@ -31,6 +31,7 @@ import { OperationBanner } from './OperationBanner';
 import { HooksBanner } from './HooksBanner';
 import { SourcesBanner } from './SourcesBanner';
 import { UpstreamGoneBanner } from './UpstreamGoneBanner';
+import { RepairBanner } from './RepairBanner';
 // Vues lourdes ou rares : chargées à la demande.
 import {
   AgentsView,
@@ -337,6 +338,7 @@ export function RepoView({ path }: { path: string }) {
         }
       />
       <OperationBanner path={path} />
+      <RepairBanner path={path} />
       <UpstreamGoneBanner path={path} />
       <HooksBanner path={path} />
       <SourcesBanner path={path} />
