@@ -9,6 +9,8 @@
 # téléchargé par `npm run git:bundle` et embarqué dans les ressources.
 # Le CHANGELOG.md est aussi lu par l'application : notes de version de l'aide, affichées
 # après une mise à jour.
+# Préversion : `"prerelease": true` dans release-please-config.json marque la release GitHub
+# « Pre-release » (versions 0.x ou à suffixe `-beta.1`…) ; à retirer pour une version stable.
 # macOS : signé (Developer ID) et notarisé si les secrets Apple sont définis
 # (scripts/macos-signing.sh, docs/SIGNATURE.md) ; sinon construit sans signature.
 # Mises à jour : avec la clé `TAURI_SIGNING_PRIVATE_KEY` (secret) et la variable

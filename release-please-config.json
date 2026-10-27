@@ -22,6 +22,7 @@
       "package-name": "gitsune",
       "initial-version": "0.1.0",
       "changelog-path": "CHANGELOG.md",
+      "prerelease": true,
       "extra-files": [
         { "type": "generic", "path": "Cargo.toml" },
         {

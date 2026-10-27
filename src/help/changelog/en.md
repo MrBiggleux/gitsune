@@ -6,6 +6,54 @@
   A version not translated yet is shown in French. Never edit CHANGELOG.md by hand.
 -->
 
+## 0.5.0
+
+### ✨ New features
+
+- **home:** pending reviews badge and notification of new review requests
+- **home:** “My work” view, branches to push and pull requests from every account
+- **help:** release notes in the interface language
+- **app:** automatic updates from the Bestiaire site and in-app review of organization pull requests
+- **azure:** Microsoft Entra ID sign-in and Windows account; GitLab and Azure DevOps organization pull requests
+- **branches:** open a branch on the host from its menu
+- **branches:** remote branches already merged are flagged
+- **accounts:** “Check” for Bitbucket, Azure organization not found reported
+- **accounts:** repository name filter per account, for cloning and organization pull requests
+- **repository:** find and repair broken references (objects missing from the clone)
+- **diff:** stage, unstage or discard selected lines of a file
+- **diff:** search in a file's diff and in the pull request review (Ctrl+F)
+- **history:** blame, history of a file and of a line, with the originating pull request
+- **AI:** GitHub account used by Copilot CLI shown
+- **links:** clickable email addresses in commit messages
+- **tabs:** current branch deleted on the server flagged in the tab
+- **prs:** pull requests panel for a whole organization, filtered by repository name
+- **settings:** export and import settings to move to another machine
+- **review:** file tree and whitespace options in the pull request review
+- **review:** local diff of files too large for the host
+- **review:** “viewed” files and resizable splitter in the pull request review
+- **review:** review pull requests in Gitsune, with help from AI
+- **review:** review of GitLab merge requests and Azure DevOps pull requests
+- **sources:** one shared repository or one repository per resource type, in the Hooks and Skills tabs
+- **stash:** changes of a stash, untracked files included, and its actions
+- **worktrees:** list, create, open and delete a repository's worktrees
+
+### 🐛 Fixes
+
+- **accounts:** each remote signs in with its own account
+- **accounts:** issues and pull requests with the main remote's account
+- **repositories:** repositories Git already trusts are accepted
+- **history:** a repository with a reference to a missing object still opens
+- **AI:** Copilot CLI 1.x account recognized after signing in
+- **AI:** Copilot CLI sign-in with a code rather than the browser
+- **engine:** a pull or branch switch that would overwrite local changes is refused
+- **security:** tokens limited to HTTPS and the account's host, writes without symbolic links, checked import
+- **security:** launched programs, redirects, release chain and automatic sources
+
+### ⚡ Performance
+
+- **interface:** long lists virtualized, deferred filters and reloads without needless renders
+- **engine:** bounded history walks, summaries in parallel and commands off the main thread
+
 ## 0.4.0 (2026-10-26)
 
 ### ✨ New features

@@ -6,6 +6,54 @@
   još nije prevedena prikazuje se na francuskom. CHANGELOG.md se nikada ne menja ručno.
 -->
 
+## 0.5.0
+
+### ✨ Novosti
+
+- **home:** bedž pregleda na čekanju i obaveštenje o novim zahtevima za pregled
+- **home:** prikaz „Moj rad”, grane za push i pull request-ovi sa svih naloga
+- **help:** beleške o izdanju na jeziku interfejsa
+- **app:** automatska ažuriranja sa sajta Bestiaire i pregled pull request-ova organizacije u Gitsune-u
+- **azure:** prijava preko Microsoft Entra ID-a i Windows naloga; pull request-ovi organizacije za GitLab i Azure DevOps
+- **branches:** otvaranje grane kod hosta iz njenog menija
+- **branches:** označene udaljene grane koje su već spojene
+- **accounts:** „Proveri” za Bitbucket, prijavljena nepostojeća Azure organizacija
+- **accounts:** filter naziva repozitorijuma po nalogu, za kloniranje i pull request-ove organizacije
+- **repository:** pronalaženje i popravka pokvarenih referenci (objekti kojih nema u kopiji)
+- **diff:** stage, unstage ili odbacivanje izabranih linija fajla
+- **diff:** pretraga u diff-u fajla i u pregledu pull request-a (Ctrl+F)
+- **history:** blame, istorija fajla i linije, sa pull request-om iz kog potiču
+- **AI:** prikaz GitHub naloga koji koristi Copilot CLI
+- **links:** adrese e-pošte u porukama commita su klikabilne
+- **tabs:** trenutna grana obrisana na serveru označena u kartici
+- **prs:** panel pull request-ova cele organizacije, filtriranih po nazivu repozitorijuma
+- **settings:** izvoz i uvoz podešavanja za prelazak na drugi računar
+- **review:** stablo fajlova i opcije razmaka u pregledu pull request-a
+- **review:** lokalni diff fajlova prevelikih za hosta
+- **review:** „pregledani” fajlovi i razdelnik promenljive veličine u pregledu pull request-a
+- **review:** pregled pull request-ova u Gitsune-u, uz pomoć AI-ja
+- **review:** pregled GitLab merge request-ova i Azure DevOps pull request-ova
+- **sources:** jedan zajednički repozitorijum ili po jedan za svaki tip resursa, u karticama Hooks i Skills
+- **stash:** promene stash-a, uključujući nepraćene fajlove, i njegove radnje
+- **worktrees:** prikaz, pravljenje, otvaranje i brisanje worktree-ova repozitorijuma
+
+### 🐛 Ispravke
+
+- **accounts:** svaki remote se prijavljuje sopstvenim nalogom
+- **accounts:** issues i pull request-ovi sa nalogom glavnog remote-a
+- **repositories:** prihvataju se repozitorijumi kojima Git već veruje
+- **history:** repozitorijum sa referencom na nepostojeći objekat se ipak otvara
+- **AI:** nalog Copilot CLI 1.x prepoznat posle prijave
+- **AI:** prijava za Copilot CLI kodom umesto preko pregledača
+- **engine:** odbijaju se pull ili promena grane koji bi prepisali lokalne izmene
+- **security:** tokeni ograničeni na HTTPS i host naloga, upisi bez simboličkih veza, provereni uvoz
+- **security:** pokrenuti programi, preusmerenja, lanac objavljivanja i automatski izvori
+
+### ⚡ Performanse
+
+- **interface:** dugačke liste virtualizovane, odložene pretrage i ponovna čitanja bez suvišnog iscrtavanja
+- **engine:** ograničeni prolazi kroz istoriju, paralelni rezimei i komande van glavne niti
+
 ## 0.4.0 (2026-10-26)
 
 ### ✨ Novosti
