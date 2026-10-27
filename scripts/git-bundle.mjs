@@ -7,8 +7,11 @@
 //
 // GITHUB_TOKEN (facultatif) évite la limite de requêtes anonymes de l'API GitHub.
 // GITSUNE_GIT_ARCH (facultatif) : x64 ou arm64, pour une autre architecture que la machine.
+// GITSUNE_GIT_TAG (facultatif) : version de dugite-native à prendre (sinon la dernière).
+// L'archive est vérifiée d'après son empreinte SHA-256 publiée avec la release.
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -40,9 +43,11 @@ if (ifMissing && gitPresent()) {
 const headers = { 'User-Agent': 'gitsune-git-bundle', Accept: 'application/vnd.github+json' };
 if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
 
-const response = await fetch('https://api.github.com/repos/desktop/dugite-native/releases/latest', {
-  headers,
-});
+const tag = process.env.GITSUNE_GIT_TAG;
+const releaseUrl = `https://api.github.com/repos/desktop/dugite-native/releases/${
+  tag ? `tags/${encodeURIComponent(tag)}` : 'latest'
+}`;
+const response = await fetch(releaseUrl, { headers });
 if (!response.ok) throw new Error(`API GitHub : ${response.status} ${response.statusText}`);
 const release = await response.json();
 const suffix = assetSuffix();
@@ -54,8 +59,26 @@ const archive = await fetch(asset.browser_download_url, {
   headers: { 'User-Agent': headers['User-Agent'] },
 });
 if (!archive.ok) throw new Error(`Téléchargement : ${archive.status} ${archive.statusText}`);
+const bytes = Buffer.from(await archive.arrayBuffer());
+
+// Empreinte publiée à côté de l'archive (`<archive>.sha256`) : archive altérée ou tronquée
+// en chemin refusée avant d'être embarquée (et signée sous macOS).
+const digestAsset = release.assets.find((a) => a.name === `${asset.name}.sha256`);
+if (digestAsset) {
+  const digest = await fetch(digestAsset.browser_download_url, {
+    headers: { 'User-Agent': headers['User-Agent'] },
+  });
+  if (!digest.ok) throw new Error(`Empreinte : ${digest.status} ${digest.statusText}`);
+  const expected = (await digest.text()).trim().split(/\s+/)[0].toLowerCase();
+  const actual = createHash('sha256').update(bytes).digest('hex');
+  if (expected !== actual)
+    throw new Error(`Empreinte SHA-256 différente pour ${asset.name} : ${actual} ≠ ${expected}`);
+  console.log(`Empreinte SHA-256 vérifiée (${actual.slice(0, 12)}…)`);
+} else {
+  console.warn(`::warning::Aucune empreinte publiée pour ${asset.name} : archive non vérifiée`);
+}
 const file = join(tmpdir(), asset.name);
-writeFileSync(file, Buffer.from(await archive.arrayBuffer()));
+writeFileSync(file, bytes);
 
 // Vide le dossier en gardant le README (suivi par Git).
 mkdirSync(target, { recursive: true });

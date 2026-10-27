@@ -19,15 +19,17 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+# Droits donnés job par job : rien par défaut.
+permissions: {}
 
 jobs:
   release-please:
     if: github.event_name == 'push' && github.ref_type == 'branch'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
@@ -61,8 +63,15 @@ jobs:
             platform: ubuntu-22.04
             args: ''
     runs-on: ${{ matrix.platform }}
+    # Écriture du contenu : attacher les installateurs à la release (tauri-action).
+    permissions:
+      contents: write
     steps:
+      # Jeton jamais laissé dans .git/config : les scripts de `npm ci` et de la construction
+      # ne peuvent pas s'en servir (tauri-action le reçoit par son environnement).
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Dépendances système (Linux)
         if: matrix.platform == 'ubuntu-22.04'
