@@ -429,9 +429,9 @@ export const sr: HelpContent = {
     assist: {
       title: 'AI pomoć',
       summary:
-        'Poruke commit-a, pregled, objašnjenja, konflikti i hookovi uz Claude, ChatGPT, Gemini, Copilot ili lokalni model.',
+        'Poruke commit-a, pregled, objašnjenja, konflikti i hookovi uz Claude, ChatGPT, Gemini, Copilot, lokalni model ili pristupnu tačku kompatibilnu sa OpenAI.',
       keywords:
-        'ai mcp server agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot lokalni local lm studio ollama jan llama.cpp oflajn api ključ model poruka commit pregled objasni konflikt hook skill pravopis prekidač',
+        'ai mcp server agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot lokalni local lm studio ollama jan llama.cpp oflajn kompatibilno compatible azure mistral openrouter prolaz api ključ model poruka commit pregled objasni konflikt hook skill pravopis prekidač',
       blocks: [
         {
           type: 'p',
@@ -444,6 +444,7 @@ export const sr: HelpContent = {
             '**Claude** (Anthropic), **ChatGPT** (OpenAI) i **Gemini** (Google): uz API ključ, koji dobavljač naplaćuje po upotrebi, a čuva se u sistemskom privesku ključeva. Po tri modela, od najbržeg do najsposobnijeg, sa cenom.',
             '**GitHub Copilot**: preko GitHub Copilot CLI-ja, koji treba instalirati, pa **Prijavi se**: Gitsune prikazuje jednokratni kod, već kopiran, i otvara GitHub stranicu gde ga treba nalepiti (`copilot login --device-code` u terminalu radi isto); sesija GitHub CLI-ja (`gh`) takođe radi. Podešavanje **Prijava** pokazuje nalog koji će CLI koristiti (`@korisnik`, sesija `gh` ili promenljiva okruženja `GH_TOKEN`…), pročitan na računaru bez zahteva; **Promeni nalog** ponovo pokreće prijavu. Zahtevi se računaju u Copilot pretplatu, ličnu ili poslovnu. Model nema nijedan alat: ništa ne čita i ne menja na računaru.',
             '**Lokalni model**: model koji radi na vašem računaru (ili mreži) uz **LM Studio**, **Ollama**, **Jan**, **llama.cpp** ili bilo koji server kompatibilan sa OpenAI API-jem. Ništa ne napušta računar i ključ nije potreban: izaberite server (adresa se popunjava), pokrenite ga, pa izaberite jedan od modela koje nudi (**Testiraj** ponovo učitava listu). Sporiji je i manje precizan od modela na mreži: Gitsune mu šalje kraći diff; podesite u serveru kontekst od najmanje 8.000 tokena.',
+            '**Pristupna tačka kompatibilna sa OpenAI**: servis na mreži koji govori OpenAI „Chat Completions” API (**Azure OpenAI**, **Mistral**, **OpenRouter**, poslovni prolaz…), sa vašim ličnim ključem. Unesite njenu adresu i ključ (čuva se u sistemskom privesku ključeva), pa **Testiraj**: lista njenih modela proverava adresu i ključ; izaberite jedan ili unesite njegov naziv. Zahtev odlazi na tu adresu: cene i čuvanje podataka su kao kod ovog dobavljača.',
           ],
         },
         { type: 'h', text: 'MCP server (asistenti za kod)' },
@@ -541,7 +542,7 @@ export const sr: HelpContent = {
             '**Izgled**: jezik, tamne i svetle teme (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), dve teme **visokog kontrasta** za pristupačnost (veoma čitljiv tekst, izražene ivice i fokus tastature), koje se uključuju same kada sistem traži visoki kontrast (podešavanje **Sistemski visoki kontrast**); uz Windows temu kontrasta, Gitsune preuzima njene boje (pozadina, tekst, izbor), a zadržava boje razlika, sintakse i grana, boja akcenta (boja ikone u Gitsune temama, boja teme u ostalima, fiksna u visokom kontrastu), gustina, font koda, ikone fajlova, animacije.',
             '**Oznake**: pravite, preimenujte i bojite oznake koje razvrstavaju vaše repozitorijume (početna, brzo otvaranje, kartice). Oznake, imena kartica i nedavni repozitorijumi čuvaju se u konfiguracionom fajlu i u svakom repozitorijumu (`.git/gitsune`): prate premešten folder i ostaju posle ponovne instalacije.',
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
-            '**AI**: prekidač **AI funkcije** (sakrij sve), dobavljač (Claude, ChatGPT, Gemini, GitHub Copilot ili lokalni model), model i API ključ (ili adresa lokalnog servera), čuva se u sistemskom privesku ključeva ([AI pomoć](#assist)).',
+            '**AI**: prekidač **AI funkcije** (sakrij sve), dobavljač (Claude, ChatGPT, Gemini, GitHub Copilot, lokalni model ili pristupna tačka kompatibilna sa OpenAI), model i API ključ (ili adresa lokalnog servera ili pristupne tačke), čuva se u sistemskom privesku ključeva ([AI pomoć](#assist)).',
             '**Skillovi**: vaši lični skillovi, koje Claude Code i GitHub Copilot čitaju u svim repozitorijumima; oni iz deljenog izvora su samo za čitanje.',
             '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori. Nova komanda terminala ili novi alat za spajanje potvrđuje se u sistemskom prozoru (Gitsune pokreće samo tako dozvoljene programe). „Otvori datoteku” nikada ne pokreće program ili skriptu iz repozitorijuma: Gitsune nudi da je prikaže u fascikli.',
             '**Zajednička pravila**: zaštićene i skrivene grane, konvencija poruka… za sve repozitorijume ili za one iz jednog radnog prostora ([Podešavanja repozitorijuma](#repoSettings)).',

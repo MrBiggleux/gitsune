@@ -65,6 +65,7 @@ export const transfer: Messages['transfer'] = {
     terminal: 'Terminal command',
     mergeTool: 'Merge tool',
     aiUrl: 'Local AI address',
+    aiCompatibleUrl: 'OpenAI compatible AI endpoint',
     signing: 'Signing program',
     showScript: 'Show the script',
     confirm: 'I have checked these items',

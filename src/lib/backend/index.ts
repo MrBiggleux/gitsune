@@ -15,6 +15,7 @@ import type {
   AiConflicts,
   AiConflictsRequest,
   AiHookScriptRequest,
+  AiKeyHolder,
   AiKeyedService,
   AiRepoRequest,
   AiStatus,
@@ -673,14 +674,15 @@ export interface Backend {
   /* Aides IA (Claude) : la clé d'API reste dans le trousseau. */
   aiStatus(): Promise<AiStatus>;
   /** Enregistre la clé d'API d'un fournisseur (`null` ou vide : la supprime). */
-  setAiKey(provider: AiKeyedService, key: string | null): Promise<void>;
+  setAiKey(provider: AiKeyHolder, key: string | null): Promise<void>;
   /** Vérifie la clé saisie, ou à défaut celle enregistrée. */
   aiCheck(provider: AiKeyedService, key: string | null): Promise<void>;
   /**
-   * Modèles proposés par le serveur local `endpoint` (LM Studio, Ollama…) ; sert aussi de
-   * test de connexion.
+   * Modèles proposés par le serveur local `endpoint` (LM Studio, Ollama…), ou par un point
+   * d'accès compatible OpenAI (`provider`, avec la clé saisie `key` ou à défaut celle du
+   * trousseau) ; sert aussi de test de connexion (et de la clé).
    */
-  aiLocalModels(endpoint: string): Promise<string[]>;
+  aiLocalModels(endpoint: string, provider?: 'compatible', key?: string | null): Promise<string[]>;
   /** GitHub Copilot CLI : présente ou non, et sa version (sans requête facturée). */
   copilotStatus(): Promise<CopilotStatus>;
   /**

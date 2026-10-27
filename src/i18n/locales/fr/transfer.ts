@@ -64,6 +64,7 @@ export const transfer = {
     terminal: 'Commande du terminal',
     mergeTool: 'Outil de fusion',
     aiUrl: 'Adresse de l’IA locale',
+    aiCompatibleUrl: 'Point d’accès d’IA compatible OpenAI',
     signing: 'Programme de signature',
     showScript: 'Voir le script',
     confirm: 'J’ai vérifié ces éléments',

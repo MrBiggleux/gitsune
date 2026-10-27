@@ -5,7 +5,7 @@ import {
   DEFAULT_MODELS,
   promptLanguage,
   withoutThinking,
-  type AiKeyedService,
+  type AiKeyHolder,
   type AiProvider,
   type AiService,
 } from '../lib/assist';
@@ -23,7 +23,12 @@ interface AssistState {
   loadCopilot: () => Promise<void>;
 }
 
-const NO_KEYS: AiStatus = { anthropicKey: false, openaiKey: false, geminiKey: false };
+const NO_KEYS: AiStatus = {
+  anthropicKey: false,
+  openaiKey: false,
+  geminiKey: false,
+  compatibleKey: false,
+};
 
 export const useAssist = create<AssistState>()((set) => ({
   status: null,
@@ -40,28 +45,37 @@ export const useAssist = create<AssistState>()((set) => ({
   },
 }));
 
-/** Clé enregistrée pour un fournisseur à clé. */
-export const hasKey = (status: AiStatus | null, provider: AiKeyedService) =>
+/** Clé enregistrée pour un fournisseur à clé (dont le point d'accès compatible). */
+export const hasKey = (status: AiStatus | null, provider: AiKeyHolder) =>
   !!status?.[`${provider}Key`];
+
+type Endpoints = Pick<SettingsState, 'aiLocalUrl' | 'aiCompatibleUrl' | 'aiModels'>;
+
+/** Modèle local configuré (adresse et modèle). */
+const localReady = (s: Endpoints) => !!s.aiLocalUrl.trim() && !!s.aiModels.local?.trim();
+/** Point d'accès compatible configuré (adresse et modèle ; la clé est lue au moteur). */
+const compatibleReady = (s: Endpoints) =>
+  !!s.aiCompatibleUrl.trim() && !!s.aiModels.compatible?.trim();
+
+/** Adresse et modèle réglés, pour les fournisseurs qui en ont besoin (vrai pour les autres). */
+const configuredFor = (provider: AiProvider, s: Endpoints) =>
+  provider === 'local' ? localReady(s) : provider === 'compatible' ? compatibleReady(s) : true;
 
 /**
  * Fournisseur prêt : sa clé enregistrée, Copilot CLI installée (la connexion se vérifie à
- * l'usage), ou pour un modèle local une adresse et un modèle choisis (le serveur peut être
- * arrêté : l'erreur le dira).
+ * l'usage), pour un modèle local une adresse et un modèle choisis (le serveur peut être
+ * arrêté : l'erreur le dira), pour un point d'accès compatible les deux et sa clé.
  */
 function ready(
   provider: AiProvider,
   state: Pick<AssistState, 'status' | 'copilot'>,
-  local: boolean,
+  configured: boolean,
 ) {
-  if (provider === 'local') return local;
+  if (provider === 'local') return configured;
   if (provider === 'copilot') return !!state.copilot?.installed;
+  if (provider === 'compatible') return configured && hasKey(state.status, 'compatible');
   return hasKey(state.status, provider);
 }
-
-/** Modèle local configuré (adresse et modèle). */
-const localReady = (s: Pick<SettingsState, 'aiLocalUrl' | 'aiModels'>) =>
-  !!s.aiLocalUrl.trim() && !!s.aiModels.local?.trim();
 
 /** Rien à lire du moteur pour savoir si le fournisseur est prêt. */
 const loadedFor = (provider: AiProvider, state: Pick<AssistState, 'status' | 'copilot'>) =>
@@ -77,8 +91,10 @@ export const useAiEnabled = () => useSettings((s) => s.aiEnabled);
 export function useAiReady(): boolean {
   const enabled = useAiEnabled();
   const provider = useSettings((s) => s.aiProvider);
-  const local = useSettings(localReady);
-  const isReady = useAssist((s) => enabled && ready(provider, s, local));
+  // Astuce React : le sélecteur renvoie un booléen, le composant ne se redessine que s'il
+  // change (pas à chaque frappe dans l'adresse).
+  const configured = useSettings((s) => configuredFor(s.aiProvider, s));
+  const isReady = useAssist((s) => enabled && ready(provider, s, configured));
   const loaded = useAssist((s) => loadedFor(provider, s));
   // État lu au premier besoin (un seul appel : il reste ensuite renseigné).
   useEffect(() => {
@@ -96,7 +112,7 @@ async function aiReady() {
   const state = useAssist.getState();
   if (!loadedFor(provider, state))
     await (provider === 'copilot' ? state.loadCopilot() : state.load());
-  return ready(provider, useAssist.getState(), localReady(useSettings.getState()));
+  return ready(provider, useAssist.getState(), configuredFor(provider, useSettings.getState()));
 }
 
 /** Lance `action` si les aides IA sont prêtes, sinon ouvre Réglages › IA. */
@@ -108,14 +124,22 @@ export async function withAi(action: () => void) {
 /** Ouvre Réglages › IA (aides à configurer). */
 export const openAiSettings = () => useUi.getState().open({ kind: 'settings', section: 'assist' });
 
-/** Fournisseur, modèle, adresse (modèle local) et langue de la réponse, d'après les réglages. */
+/**
+ * Fournisseur, modèle, adresse (modèle local ou point d'accès compatible) et langue de la
+ * réponse, d'après les réglages.
+ */
 export function aiOptions() {
-  const { aiProvider, aiModels, aiLocalUrl, language } = useSettings.getState();
+  const { aiProvider, aiModels, aiLocalUrl, aiCompatibleUrl, language } = useSettings.getState();
   const provider: AiService = aiProvider;
   return {
     provider,
     model: aiModels[provider] ?? DEFAULT_MODELS[provider],
-    endpoint: provider === 'local' ? aiLocalUrl.trim() : undefined,
+    endpoint:
+      provider === 'local'
+        ? aiLocalUrl.trim()
+        : provider === 'compatible'
+          ? aiCompatibleUrl.trim()
+          : undefined,
     language: promptLanguage(language),
   };
 }
