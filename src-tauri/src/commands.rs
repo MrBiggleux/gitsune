@@ -1278,6 +1278,45 @@ pub async fn remote_repos(
     providers::remote_repos(&state.http, &account, &token).await
 }
 
+/// Compte GitHub (le panneau des pull requests d'une organisation n'existe que pour GitHub).
+async fn github_account(state: &AppState, account_id: &str) -> CmdResult<(Account, String)> {
+    let (account, token) = account_and_token(state, account_id).await?;
+    if account.provider != gitsune_core::types::ProviderKind::Github {
+        return Err(providers::unsupported(account.provider));
+    }
+    Ok((account, token))
+}
+
+/// Organisations d'un compte GitHub, puis le compte lui-même.
+#[tauri::command]
+pub async fn org_owners(state: State<'_, AppState>, account_id: String) -> CmdResult<Vec<String>> {
+    let (account, token) = github_account(&state, &account_id).await?;
+    providers::github_org::owners(&state.http, &account, &token).await
+}
+
+/// Dépôts d'une organisation, avec leur nombre de pull requests ouvertes.
+#[tauri::command]
+pub async fn org_repos(
+    state: State<'_, AppState>,
+    account_id: String,
+    owner: String,
+) -> CmdResult<providers::github_org::OrgRepos> {
+    let (account, token) = github_account(&state, &account_id).await?;
+    providers::github_org::repos(&state.http, &account, &token, &owner).await
+}
+
+/// Pull requests ouvertes des dépôts choisis d'une organisation (requêtes groupées).
+#[tauri::command]
+pub async fn org_pull_requests(
+    state: State<'_, AppState>,
+    account_id: String,
+    owner: String,
+    repos: Vec<String>,
+) -> CmdResult<providers::github_org::OrgPullRequests> {
+    let (account, token) = github_account(&state, &account_id).await?;
+    providers::github_org::pull_requests(&state.http, &account, &token, &owner, &repos).await
+}
+
 #[tauri::command]
 pub async fn pull_requests(
     state: State<'_, AppState>,

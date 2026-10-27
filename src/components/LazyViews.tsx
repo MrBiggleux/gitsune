@@ -20,6 +20,9 @@ export const RepoStatsView = lazy(() =>
   loaders.stats().then((m) => ({ default: m.RepoStatsView })),
 );
 export const AgentsView = lazy(() => loaders.agents().then((m) => ({ default: m.AgentsView })));
+export const OrgPullRequests = lazy(() =>
+  loaders.orgPrs().then((m) => ({ default: m.OrgPullRequests })),
+);
 export const SettingsDialog = lazy(() =>
   loaders.settings().then((m) => ({ default: m.SettingsDialog })),
 );

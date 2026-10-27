@@ -1,10 +1,11 @@
 import { motion } from 'motion/react';
-import { Download, FolderOpen, FolderPlus, Users } from 'lucide-react';
+import { Download, FolderOpen, FolderPlus, GitPullRequest, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocale, useT, type MessageKey } from '../../i18n';
 import { openRepoFolder } from '../../lib/open';
 import { formatShortcut } from '../../lib/shortcuts';
 import { useAccounts } from '../../store/accounts';
+import { openOrgPulls } from '../../store/orgPulls';
 import { useUi } from '../../store/ui';
 import { Avatar, Kbd } from '../ui';
 import { rise } from './shared';
@@ -30,6 +31,16 @@ export function HomeHeader({ identity, compact }: { identity: Identity | null; c
   const now = new Date();
   const firstName = identity?.name?.trim().split(/\s+/)[0];
   const date = now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  // Pull requests de l'organisation : avec un compte GitHub, même sans dépôt récent.
+  const hasGithub = accounts.some((a) => a.provider === 'github');
+  const prsAction = (
+    <QuickAction
+      icon={<GitPullRequest size={18} />}
+      title={t('home.actions.prs')}
+      hint={<span className="faint">{t('home.actions.prsHint')}</span>}
+      onClick={openOrgPulls}
+    />
+  );
 
   return (
     <motion.header className="home-header" variants={rise}>
@@ -45,6 +56,7 @@ export function HomeHeader({ identity, compact }: { identity: Identity | null; c
         <p>{date.charAt(0).toUpperCase() + date.slice(1)}</p>
       </div>
 
+      {compact && hasGithub && <div className="quick-actions">{prsAction}</div>}
       {!compact && (
         <div className="quick-actions">
           <QuickAction
@@ -82,6 +94,7 @@ export function HomeHeader({ identity, compact }: { identity: Identity | null; c
             }
             onClick={() => open({ kind: 'accounts' })}
           />
+          {hasGithub && prsAction}
         </div>
       )}
     </motion.header>

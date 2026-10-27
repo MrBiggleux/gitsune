@@ -559,6 +559,7 @@ export const dialogs = {
     init: 'Créer un dépôt…',
     accounts: 'Comptes et clés SSH',
     settings: 'Réglages',
+    orgPrs: 'Pull requests de l’organisation',
     home: 'Accueil',
     help: 'Aide',
     releaseNotes: 'Notes de version',

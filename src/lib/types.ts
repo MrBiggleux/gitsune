@@ -833,6 +833,34 @@ export interface PullRequest {
   updatedAt: UnixTime;
 }
 
+/** Dépôt d'une organisation (archivés exclus), pour le panneau de ses pull requests. */
+export interface OrgRepo {
+  name: string;
+  private: boolean;
+  /** Pull requests ouvertes : les dépôts sans PR ne sont pas interrogés. */
+  openPrs: number;
+  pushedAt: UnixTime;
+}
+
+export interface OrgRepos {
+  owner: string;
+  /** Compte connecté (filtre « à relire par moi »). */
+  viewer: string;
+  repos: OrgRepo[];
+  truncated: boolean;
+}
+
+/** Pull request ouverte d'une organisation, avec son dépôt. */
+export interface OrgPullRequest extends PullRequest {
+  repo: string;
+}
+
+export interface OrgPullRequests {
+  items: OrgPullRequest[];
+  /** Dépôts illisibles (droits, dépôt renommé…) et l'erreur. */
+  failed: [string, string][];
+}
+
 /** PR à lister : ouvertes, fermées (fusionnées ou abandonnées) ou toutes. */
 export type PrFilter = 'open' | 'closed' | 'all';
 

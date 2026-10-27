@@ -554,6 +554,7 @@ export const dialogs: Messages['dialogs'] = {
     init: 'Create a repository…',
     accounts: 'Accounts and SSH keys',
     settings: 'Settings',
+    orgPrs: 'Organization pull requests',
     home: 'Home',
     help: 'Help',
     releaseNotes: 'Release notes',

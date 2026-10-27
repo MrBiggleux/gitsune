@@ -83,6 +83,7 @@ import {
   demoFilePatch,
   submitDemoReview,
 } from './demoReview';
+import { demoOrgOwners, demoOrgPullRequests, demoOrgRepos } from './demoOrg';
 import {
   demoAiFiles,
   demoDeleteRepoFile,
@@ -3135,6 +3136,30 @@ export const demoBackend: Backend = {
     const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
     if (!account.hasToken) fail('missingToken', account.label);
     return copy(remoteReposFor(account));
+  },
+  async orgOwners(accountId) {
+    await sleep(300);
+    const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
+    if (account.provider !== 'github') fail('unsupportedProvider', account.provider);
+    if (!account.hasToken) fail('missingToken', account.label);
+    return demoOrgOwners(account.username);
+  },
+  async orgRepos(accountId, owner) {
+    // 13 pages de 100 dépôts : un peu plus long qu'une requête.
+    await sleep(700 + Math.floor(runtimeRng() * 500));
+    const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
+    return (
+      demoOrgRepos(owner) ?? {
+        owner,
+        viewer: account.username,
+        repos: [],
+        truncated: false,
+      }
+    );
+  },
+  async orgPullRequests(_accountId, owner, repos) {
+    await sleep(400 + Math.min(1200, repos.length * 15));
+    return demoOrgPullRequests(owner, repos);
   },
   async pullRequests(path, accountId, filter = 'open') {
     await sleep(300 + Math.floor(runtimeRng() * 400));

@@ -369,6 +369,10 @@ export const tauriBackend: Backend = {
   checkAccount: (id) => call<never>('check_account')({ id }),
   checkAccountInput: (input) => call<never>('check_account_input')({ input }),
   remoteRepos: (accountId) => call<never>('remote_repos')({ accountId }),
+  orgOwners: (accountId) => call<never>('org_owners')({ accountId }),
+  orgRepos: (accountId, owner) => call<never>('org_repos')({ accountId, owner }),
+  orgPullRequests: (accountId, owner, repos) =>
+    call<never>('org_pull_requests')({ accountId, owner, repos }),
   pullRequests: (path, accountId, filter = 'open') =>
     call<never>('pull_requests')({ path, accountId, filter }),
   prDetail: (path, number, accountId) => call<never>('pr_detail')({ path, accountId, number }),

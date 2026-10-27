@@ -1,8 +1,9 @@
 import { motion } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useAnimations } from '../../hooks/useTheme';
 import { backend } from '../../lib/backend';
 import type { ActivityStats, RepoSummary } from '../../lib/types';
+import { useOrgPulls } from '../../store/orgPulls';
 import { sortRecent, useRecent } from '../../store/recent';
 import { useSettings } from '../../store/settings';
 import { ActivityCard } from './ActivityCard';
@@ -13,6 +14,8 @@ import { RecentRepos } from './RecentRepos';
 import { ACTIVITY_DAYS, rise, stagger } from './shared';
 import { StatsCards } from './StatsCards';
 import { Workspaces } from './Workspaces';
+import { OrgPullRequests } from '../LazyViews';
+import { Spinner } from '../ui';
 
 /**
  * Accueil : salutation et actions rapides, statistiques personnelles, carte d'activité et
@@ -89,6 +92,26 @@ export function Home() {
   }, [pathsKey, emailsKey, identity, tick]);
 
   const empty = recents.length === 0;
+  // Pull requests de l'organisation : à la place de la vue d'ensemble.
+  const orgPrs = useOrgPulls((s) => s.open);
+
+  if (orgPrs) {
+    return (
+      <div className="home">
+        <div className="home-inner home-org-prs">
+          <Suspense
+            fallback={
+              <div className="details-loading">
+                <Spinner />
+              </div>
+            }
+          >
+            <OrgPullRequests />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="home">

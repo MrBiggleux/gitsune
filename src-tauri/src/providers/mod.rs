@@ -9,6 +9,7 @@ mod bitbucket_issues;
 mod github;
 mod github_agents;
 mod github_issues;
+pub mod github_org;
 mod github_review;
 mod gitlab;
 mod gitlab_issues;

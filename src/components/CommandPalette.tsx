@@ -53,6 +53,7 @@ import { ALL_BRANCHES, scopeOf } from '../store/graphScope';
 import { requestTogglePanel } from '../store/layout';
 import { useIssues } from '../store/issues';
 import { useAccounts } from '../store/accounts';
+import { openOrgPulls } from '../store/orgPulls';
 import { useRepos } from '../store/repos';
 import { notify } from '../store/toasts';
 import { AccountAvatar } from './dialogs/common';
@@ -528,6 +529,16 @@ function useCommands(close: () => void): Command[] {
       icon: <ScrollText size={15} />,
       run: act(() => useHelp.getState().show('releases')),
     });
+    if (accounts.some((a) => a.provider === 'github'))
+      add({
+        id: 'org-prs',
+        label: label('dialogs.palette.orgPrs'),
+        icon: <GitPullRequest size={15} />,
+        run: act(() => {
+          useTabs.getState().activate(null);
+          openOrgPulls();
+        }),
+      });
     add({
       id: 'home',
       label: label('dialogs.palette.home'),

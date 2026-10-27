@@ -557,6 +557,7 @@ export const dialogs: Messages['dialogs'] = {
     init: 'Napravi repozitorijum…',
     accounts: 'Nalozi i SSH ključevi',
     settings: 'Podešavanja',
+    orgPrs: 'Pull requestovi organizacije',
     home: 'Početna',
     help: 'Pomoć',
     releaseNotes: 'Beleške o izdanjima',

@@ -18,6 +18,8 @@ import type {
   AiRepoRequest,
   AiStatus,
   CopilotDeviceCode,
+  OrgPullRequests,
+  OrgRepos,
   CopilotStatus,
   AiText,
   BranchMergeState,
@@ -429,6 +431,12 @@ export interface Backend {
   /** Vérifie un compte avant de l'enregistrer (jeton saisi, sinon celui du trousseau). */
   checkAccountInput(input: AccountInput): Promise<AccountCheck>;
   remoteRepos(accountId: string): Promise<RemoteRepo[]>;
+  /** Organisations d'un compte GitHub, puis le compte lui-même. */
+  orgOwners(accountId: string): Promise<string[]>;
+  /** Dépôts d'une organisation, avec leur nombre de pull requests ouvertes. */
+  orgRepos(accountId: string, owner: string): Promise<OrgRepos>;
+  /** Pull requests ouvertes des dépôts choisis (requêtes GraphQL groupées). */
+  orgPullRequests(accountId: string, owner: string, repos: string[]): Promise<OrgPullRequests>;
   /** `filter` : ouvertes par défaut. */
   pullRequests(path: string, accountId?: string, filter?: PrFilter): Promise<PullRequestList>;
   /* Revue d'une PR (GitHub) */

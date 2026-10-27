@@ -12,6 +12,7 @@ export const loaders = {
   issues: () => import('../components/repo/Issues'),
   stats: () => import('../components/repo/RepoStatsView'),
   agents: () => import('../components/repo/AgentsView'),
+  orgPrs: () => import('../components/home/OrgPullRequests'),
   accounts: () => import('../components/dialogs/AccountsDialog'),
   settings: () => import('../components/dialogs/SettingsDialog'),
   clone: () => import('../components/dialogs/CloneDialog'),
