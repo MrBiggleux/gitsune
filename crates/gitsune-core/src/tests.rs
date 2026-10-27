@@ -442,6 +442,30 @@ fn cherry_pick_revert_reset_tags() {
 }
 
 #[test]
+fn commits_recents_bornes() {
+    let r = Repo::new();
+    let ids: Vec<String> = (0..5)
+        .map(|i| r.commit("a.txt", &format!("{i}\n"), &format!("c{i}")))
+        .collect();
+    let git = git2::Repository::open(r.p()).unwrap();
+    let head = git2::Oid::from_str(&ids[4]).unwrap();
+    // Les plus récents d'abord, au plus `limit`.
+    let got: Vec<String> = history::recent_commits(&git, [head], None, 3)
+        .iter()
+        .map(|c| c.id().to_string())
+        .collect();
+    assert_eq!(got, [ids[4].clone(), ids[3].clone(), ids[2].clone()]);
+    // Rien d'antérieur à `since` (ici : après tous les commits).
+    let later = git.find_commit(head).unwrap().time().seconds() + 1;
+    assert!(history::recent_commits(&git, [head], Some(later), 10).is_empty());
+    // Sommets en double : chaque commit une fois.
+    assert_eq!(
+        history::recent_commits(&git, [head, head], None, 100).len(),
+        5
+    );
+}
+
+#[test]
 fn reference_vers_un_objet_absent() {
     // Dépôt abîmé, clone partiel, fetch interrompu : une branche distante désigne un commit
     // absent de la copie. Le dépôt s'ouvre quand même (branche ignorée), comme avec Git.

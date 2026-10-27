@@ -715,3 +715,43 @@ pub fn ahead_behind_many(repo: &Repository, pairs: &[(Oid, Oid)]) -> Vec<(usize,
         })
         .collect()
 }
+
+/// Commits accessibles depuis `tips`, du plus récent au plus ancien (date de commit), au
+/// plus `limit`, et aucun commit antérieur à `since` (secondes). Un `revwalk` trié de
+/// libgit2 lit tout l'historique avant de rendre le premier commit (`limit_list`), même
+/// suivi d'un `take(n)` : ici, seuls les commits utiles sont lus (file de priorité sur la
+/// date, comme `git log`).
+pub fn recent_commits<'r>(
+    repo: &'r Repository,
+    tips: impl IntoIterator<Item = Oid>,
+    since: Option<i64>,
+    limit: usize,
+) -> Vec<git2::Commit<'r>> {
+    use std::collections::BinaryHeap;
+    let mut heap: BinaryHeap<(i64, Oid)> = BinaryHeap::new();
+    let mut seen: HashSet<Oid> = HashSet::new();
+    let mut push = |heap: &mut BinaryHeap<(i64, Oid)>, id: Oid| {
+        if seen.insert(id) {
+            if let Ok(commit) = repo.find_commit(id) {
+                heap.push((commit.time().seconds(), id));
+            }
+        }
+    };
+    for tip in tips {
+        push(&mut heap, tip);
+    }
+    let mut out = Vec::new();
+    while let Some((time, id)) = heap.pop() {
+        if out.len() >= limit || since.is_some_and(|s| time < s) {
+            break;
+        }
+        let Ok(commit) = repo.find_commit(id) else {
+            continue;
+        };
+        for parent in commit.parent_ids() {
+            push(&mut heap, parent);
+        }
+        out.push(commit);
+    }
+    out
+}

@@ -415,14 +415,8 @@ impl Server {
             ))
         })?;
         // Parcours borné (date décroissante) : jamais tout l'historique.
-        let mut walk = git.revwalk().map_err(|e| failed(e.message()))?;
-        walk.set_sorting(git2::Sort::TIME)
-            .map_err(|e| failed(e.message()))?;
-        walk.push(start.id()).map_err(|e| failed(e.message()))?;
-        let commits: Vec<Value> = walk
-            .filter_map(|id| id.ok())
-            .take(limit)
-            .filter_map(|id| git.find_commit(id).ok())
+        let commits: Vec<Value> = crate::history::recent_commits(&git, [start.id()], None, limit)
+            .into_iter()
             .map(|c| {
                 let author = c.author();
                 json!({

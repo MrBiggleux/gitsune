@@ -12,7 +12,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use git2::{Commit, Oid, Repository, Sort};
+use git2::{Commit, Oid, Repository};
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
@@ -113,25 +113,43 @@ fn touches(commit: &Commit, paths: &HashSet<PathBuf>) -> bool {
     })
 }
 
-/// Commits atteignables depuis `tip` mais pas depuis `hide` (du plus récent au plus ancien).
+/// Commits atteignables depuis `tip` jusqu'à l'ancêtre commun `hide` (exclu), du plus
+/// récent au plus ancien, au plus `limit` (`true` : liste tronquée). Parcours borné : un
+/// `revwalk` trié ou avec `hide` lit tout l'intervalle avant de rendre un commit, quelle
+/// que soit la limite. On s'arrête à l'ancêtre commun, et un jour avant sa date (dates
+/// de commit approximatives d'un poste à l'autre).
 fn commits_between(
     repo: &Repository,
     tip: Oid,
     hide: Option<Oid>,
     limit: usize,
 ) -> Result<(Vec<Oid>, bool)> {
-    let mut walk = repo.revwalk()?;
-    walk.set_sorting(Sort::TOPOLOGICAL)?;
-    walk.push(tip)?;
-    if let Some(hide) = hide {
-        walk.hide(hide)?;
-    }
+    use std::collections::BinaryHeap;
+    let floor = match hide {
+        Some(h) => Some(repo.find_commit(h)?.time().seconds() - 86_400),
+        None => None,
+    };
+    let mut heap: BinaryHeap<(i64, Oid)> = BinaryHeap::new();
+    let mut seen: HashSet<Oid> = HashSet::new();
+    seen.insert(tip);
+    heap.push((repo.find_commit(tip)?.time().seconds(), tip));
     let mut out = Vec::new();
-    for id in walk {
+    while let Some((time, id)) = heap.pop() {
+        if Some(id) == hide || floor.is_some_and(|f| time < f) {
+            continue;
+        }
         if out.len() >= limit {
             return Ok((out, true));
         }
-        out.push(id?);
+        let commit = repo.find_commit(id)?;
+        for parent in commit.parent_ids() {
+            if seen.insert(parent) {
+                if let Ok(p) = repo.find_commit(parent) {
+                    heap.push((p.time().seconds(), parent));
+                }
+            }
+        }
+        out.push(id);
     }
     Ok((out, false))
 }
@@ -153,10 +171,11 @@ fn merge_state_cached(
 ) -> Result<MergeState> {
     let tip = commit_of(repo, branch)?;
     let target = commit_of(repo, into)?;
-    if tip.id() == target.id() || repo.graph_descendant_of(target.id(), tip.id())? {
+    // Un seul calcul d'ancêtre commun : la branche est fusionnée s'il est son sommet.
+    let base = repo.merge_base(tip.id(), target.id()).ok();
+    if tip.id() == target.id() || base == Some(tip.id()) {
         return Ok(MergeState::new(MergeStatus::Merged));
     }
-    let base = repo.merge_base(tip.id(), target.id()).ok();
 
     // Commits propres à la branche (hors fusions de la branche principale dans la branche).
     let (own, truncated) = commits_between(repo, tip.id(), base, MAX_BRANCH_COMMITS)?;
@@ -230,11 +249,15 @@ fn merge_state_cached(
         &tip.tree()?,
         None,
     )?;
-    if !merged.has_conflicts() {
-        let mut index = merged;
-        if index.write_tree_to(repo)? == target.tree_id() {
-            return Ok(MergeState::new(MergeStatus::Squashed));
-        }
+    // Comparaison sans écrire d'arbre dans le dépôt de l'utilisateur.
+    if !merged.has_conflicts()
+        && repo
+            .diff_tree_to_index(Some(&target.tree()?), Some(&merged), None)?
+            .deltas()
+            .len()
+            == 0
+    {
+        return Ok(MergeState::new(MergeStatus::Squashed));
     }
     let count = wanted
         .iter()

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 use chrono::{Duration, Local, NaiveDate, TimeZone};
-use git2::{Repository, Sort};
+use git2::Repository;
 
 use crate::repo::{self, dir_name};
 use crate::types::{ActivityStats, DayCount, LastCommit, RepoActivity, RepoProblem, RepoSummary};
@@ -93,7 +93,21 @@ fn problem(path: &Path, error: &git2::Error) -> RepoProblem {
 
 /// Résumé de chaque dépôt (`exists` faux s'il a disparu) ; jamais d'erreur globale.
 pub fn summaries(paths: &[String]) -> Vec<RepoSummary> {
-    paths.iter().map(|p| summary(p)).collect()
+    // Un statut complet par dépôt (le plus long) : plusieurs dépôts à la fois, dans l'ordre.
+    let workers = std::thread::available_parallelism()
+        .map_or(4, |n| n.get())
+        .clamp(1, 6);
+    let chunk = paths.len().div_ceil(workers).max(1);
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = paths
+            .chunks(chunk)
+            .map(|part| scope.spawn(move || part.iter().map(|p| summary(p)).collect::<Vec<_>>()))
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().unwrap_or_default())
+            .collect()
+    })
 }
 
 fn local_date(time: i64) -> Option<NaiveDate> {
@@ -117,25 +131,26 @@ pub fn activity(paths: &[String], emails: &[String], days: u32) -> ActivityStats
         let Ok(repo) = Repository::open(path) else {
             continue;
         };
-        let Ok(mut walk) = repo.revwalk() else {
-            continue;
-        };
-        let _ = walk.set_sorting(Sort::TIME);
-        let _ = walk.push_glob("refs/heads");
-        let _ = walk.push_head();
+        // Branches locales et HEAD ; parcours borné à la période (et 30 jours de marge pour
+        // les dates d'auteur antérieures à celles de commit) : jamais tout l'historique.
+        let mut tips: Vec<git2::Oid> = repo
+            .references_glob("refs/heads/*")
+            .map(|refs| refs.flatten().filter_map(|r| r.target()).collect())
+            .unwrap_or_default();
+        tips.extend(repo.head().ok().and_then(|h| h.target()));
+        let since = Local
+            .from_local_datetime(
+                &(first - Duration::days(30))
+                    .and_hms_opt(0, 0, 0)
+                    .unwrap_or_default(),
+            )
+            .earliest()
+            .map(|d| d.timestamp());
         let mut count = 0;
-        for id in walk.flatten() {
-            let Ok(commit) = repo.find_commit(id) else {
-                continue;
-            };
+        for commit in crate::history::recent_commits(&repo, tips, since, usize::MAX) {
             let Some(date) = local_date(commit.author().when().seconds()) else {
                 continue;
             };
-            // Tri par date de commit : on s'arrête nettement avant la période.
-            let committed = local_date(commit.time().seconds()).unwrap_or(date);
-            if committed < first - Duration::days(30) {
-                break;
-            }
             if date < first || date > today {
                 continue;
             }

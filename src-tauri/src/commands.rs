@@ -343,13 +343,15 @@ pub async fn hooks_info(state: State<'_, AppState>, path: String) -> CmdResult<H
     blocking(move || hooks::hooks_info(&path, &global)).await
 }
 
-#[tauri::command]
-pub fn global_hooks_info(state: State<'_, AppState>) -> GlobalHooksInfo {
-    hooks::global_hooks_info(&state.global_hooks.get())
+// `async` : commande lancée hors du fil principal (lecture de dossiers), l'interface ne
+// se fige pas sur un disque lent ou un partage réseau.
+#[tauri::command(async)]
+pub fn global_hooks_info(state: State<'_, AppState>) -> CmdResult<GlobalHooksInfo> {
+    Ok(hooks::global_hooks_info(&state.global_hooks.get()))
 }
 
 /// Dossier des hooks globaux (`None` : aucun hook global).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_global_hooks_dir(
     state: State<'_, AppState>,
     dir: Option<String>,
@@ -368,7 +370,7 @@ pub fn set_global_hooks_dir(
 }
 
 /// Crée (si besoin) le dossier proposé par défaut et en fait le dossier global.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn default_global_hooks_dir(state: State<'_, AppState>) -> CmdResult<GlobalHooksInfo> {
     let dir = state.global_hooks.default_dir();
     std::fs::create_dir_all(&dir)?;
@@ -380,7 +382,7 @@ pub fn default_global_hooks_dir(state: State<'_, AppState>) -> CmdResult<GlobalH
     Ok(hooks::global_hooks_info(&global))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_global_hook_enabled(
     state: State<'_, AppState>,
     name: String,
@@ -2347,14 +2349,14 @@ pub async fn resolve_source_skill(
     blocking(move || store.resolve(&id, &skill, target, keep)).await
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_sources_check_hours(state: State<'_, AppState>, hours: u32) -> CmdResult<SourcesInfo> {
     state.sources.set_check_hours(hours)
 }
 
 /// Hooks globaux fournis par une source (`None` : plus de source). Le dossier global
 /// pointe vers la copie locale : mettre la source à jour met les hooks à jour.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn use_source_hooks(
     state: State<'_, AppState>,
     id: Option<String>,
@@ -2378,9 +2380,9 @@ pub fn use_source_hooks(
 }
 
 /// Skills déployées dans les dossiers de l'utilisateur (valables dans tous les dépôts).
-#[tauri::command]
-pub fn global_skills(state: State<'_, AppState>) -> Vec<sources::GlobalSkill> {
-    state.sources.global_skills()
+#[tauri::command(async)]
+pub fn global_skills(state: State<'_, AppState>) -> CmdResult<Vec<sources::GlobalSkill>> {
+    Ok(state.sources.global_skills())
 }
 
 /* ── Registre des dépôts ──────────────────────────────────────────────────── */

@@ -120,8 +120,23 @@ pub fn lfs_patterns(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Version de git-lfs, lue une fois par programme (un processus lancé à chaque ouverture
+/// d'un dépôt coûte des dizaines de millisecondes, davantage sous Windows).
 fn lfs_version(runtime: &GitRuntime) -> Option<String> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static VERSIONS: OnceLock<Mutex<HashMap<PathBuf, Option<String>>>> = OnceLock::new();
     let lfs = runtime.lfs()?;
+    let cache = VERSIONS.get_or_init(Default::default);
+    if let Some(known) = cache.lock().ok()?.get(&lfs) {
+        return known.clone();
+    }
+    let version = read_lfs_version(&lfs);
+    cache.lock().ok()?.insert(lfs, version.clone());
+    version
+}
+
+fn read_lfs_version(lfs: &Path) -> Option<String> {
     let mut cmd = Command::new(lfs);
     cmd.arg("version");
     #[cfg(windows)]
