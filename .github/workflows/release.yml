@@ -4,7 +4,8 @@
 #    version de package.json et Cargo) ;
 # 2. quand cette PR est fusionnée, il crée le tag et la release GitHub ;
 # 3. les installateurs Windows, macOS et Linux sont alors construits et attachés à la release.
-# Un tag `v*` poussé à la main (première version, rattrapage) construit et publie de même ;
+# Un tag `v*` poussé à la main (première version, rattrapage) construit et publie de même,
+# sauf publication locale (job `verifier` : release déjà pourvue, variable PUBLICATION_LOCALE) ;
 # une exécution manuelle ne produit que des artefacts. Le Git portable (pour Git LFS) est
 # téléchargé par `npm run git:bundle` et embarqué dans les ressources.
 # Le CHANGELOG.md est aussi lu par l'application : notes de version de l'aide, affichées
@@ -47,11 +48,48 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  build:
+  # Publication locale (`npm run publication -- --release`, README.md) : la release a déjà ses
+  # installateurs, compilés sur un poste ; rien à recompiler (minutes Actions). La variable
+  # PUBLICATION_LOCALE à `true` supprime toute compilation automatique (release-please ou tag) ;
+  # une exécution manuelle compile toujours.
+  verifier:
     needs: release-please
-    # `always()` : le job release-please est sauté pour un tag ou une exécution manuelle.
     if: >-
       always() && (needs.release-please.outputs.release_created == 'true' ||
+      github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
+    name: Compilation nécessaire ?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      compiler: ${{ steps.decision.outputs.compiler }}
+    steps:
+      - id: decision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLICATION_LOCALE: ${{ vars.PUBLICATION_LOCALE }}
+          TAG: ${{ needs.release-please.outputs.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+        run: |
+          compiler=true
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            if [ "$PUBLICATION_LOCALE" = true ]; then
+              compiler=false
+              echo "Variable PUBLICATION_LOCALE : pas de compilation automatique."
+            elif [ -n "$TAG" ]; then
+              fichiers=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
+              if [ "${fichiers:-0}" -gt 0 ]; then
+                compiler=false
+                echo "Release $TAG déjà pourvue ($fichiers fichier(s)) : publication locale, pas de compilation."
+              fi
+            fi
+          fi
+          echo "compiler=$compiler" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: [release-please, verifier]
+    # `always()` : le job release-please est sauté pour un tag ou une exécution manuelle.
+    if: >-
+      always() && needs.verifier.outputs.compiler == 'true' &&
+      (needs.release-please.outputs.release_created == 'true' ||
       github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
     name: Installateur ${{ matrix.name }}
     strategy:

@@ -74,7 +74,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
     // Palettes lues par lib/themes.test.ts (contrastes) ; les autres styles restent ignorés.
     css: { include: /themes\.css/ },
   },
