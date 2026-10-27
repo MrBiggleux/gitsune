@@ -1828,6 +1828,59 @@
 .diff {
   container-type: inline-size;
 }
+/* Recherche dans un diff (Ctrl+F) : barre sous les options, correspondances surlignées. */
+.diff-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 4px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  animation: diff-search-in 0.16s var(--ease);
+}
+.diff-search input {
+  flex: 1;
+  min-width: 80px;
+  max-width: 420px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  outline: none;
+  background: var(--bg);
+  color: var(--text);
+  font: 12.5px var(--font-code);
+}
+.diff-search input.no-match {
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 8%, var(--bg));
+}
+.diff-search-count {
+  min-width: 72px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.diff-search .icon-btn.on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+@keyframes diff-search-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+mark.diff-match {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--warn) 38%, transparent);
+  color: inherit;
+}
+mark.diff-match.current {
+  background: color-mix(in srgb, var(--warn) 75%, transparent);
+  box-shadow: 0 0 0 1px var(--warn);
+}
 .diff-options {
   display: flex;
   align-items: center;

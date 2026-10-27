@@ -454,6 +454,8 @@ export const dialogs: Messages['dialogs'] = {
       sidebar: 'Show or hide branches',
       details: 'Show or hide details',
       searchNext: 'Graph search: next / previous match',
+      find: 'Search the diff (file or PR review)',
+      findNext: 'Diff search: next / previous result',
       diffChange: 'Diff: next / previous change',
       diffFile: 'Diff: next / previous file',
       diffBack: 'Diff: back to the graph',

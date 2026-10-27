@@ -327,6 +327,16 @@ export const repo: Messages['repo'] = {
       tooLarge: 'Prevelik za pregled ({size})',
       dimensions: '{w} × {h} px',
     },
+    search: {
+      title: 'Pretraži diff',
+      placeholder: 'Pretraži diff',
+      position: '{current} od {total}',
+      none: 'Nema rezultata',
+      caseSensitive: 'Razlikuj velika i mala slova',
+      prev: 'Prethodni rezultat',
+      next: 'Sledeći rezultat',
+      close: 'Zatvori pretragu (Esc)',
+    },
     nav: {
       prevChange: 'Prethodna izmena',
       nextChange: 'Sledeća izmena',

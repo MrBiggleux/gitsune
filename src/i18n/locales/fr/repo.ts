@@ -307,6 +307,16 @@ export const repo = {
       tooLarge: 'Trop volumineux pour l’aperçu ({size})',
       dimensions: '{w} × {h} px',
     },
+    search: {
+      title: 'Rechercher dans le diff',
+      placeholder: 'Rechercher dans le diff',
+      position: '{current} sur {total}',
+      none: 'Aucun résultat',
+      caseSensitive: 'Respecter la casse',
+      prev: 'Résultat précédent',
+      next: 'Résultat suivant',
+      close: 'Fermer la recherche (Échap)',
+    },
     nav: {
       prevChange: 'Changement précédent',
       nextChange: 'Changement suivant',

@@ -304,6 +304,16 @@ export const repo: Messages['repo'] = {
       tooLarge: 'Too large to preview ({size})',
       dimensions: '{w} × {h} px',
     },
+    search: {
+      title: 'Search the diff',
+      placeholder: 'Search the diff',
+      position: '{current} of {total}',
+      none: 'No results',
+      caseSensitive: 'Match case',
+      prev: 'Previous result',
+      next: 'Next result',
+      close: 'Close the search (Esc)',
+    },
     nav: {
       prevChange: 'Previous change',
       nextChange: 'Next change',

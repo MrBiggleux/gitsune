@@ -457,6 +457,8 @@ export const dialogs: Messages['dialogs'] = {
       sidebar: 'Prikaži ili sakrij grane',
       details: 'Prikaži ili sakrij detalje',
       searchNext: 'Pretraga grafa: sledeći / prethodni rezultat',
+      find: 'Pretraga diffa (fajl ili pregled PR-a)',
+      findNext: 'Pretraga diffa: sledeći / prethodni rezultat',
       diffChange: 'Diff: sledeća / prethodna izmena',
       diffFile: 'Diff: sledeći / prethodni fajl',
       diffBack: 'Diff: povratak na graf',

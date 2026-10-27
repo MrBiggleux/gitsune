@@ -11,6 +11,7 @@ import {
   Pilcrow,
   Plus,
   Rows3,
+  Search,
   Space,
   UnfoldVertical,
   Undo2,
@@ -38,9 +39,12 @@ import { confirm } from '../../store/ui';
 import { openMenu, type MenuItem } from '../Menu';
 import { Empty, Segmented, Spinner } from '../ui';
 import { buildFileTree, type TreeNode } from '../../lib/fileTree';
-import { formatShortcut } from '../../lib/shortcuts';
+import { formatShortcut, shortcutText } from '../../lib/shortcuts';
 import { FileIcon, StatusLetter } from './FileList';
 import { isMedia, MediaDiff } from './MediaDiff';
+import { DiffSearchBar } from './DiffSearch';
+import { useDiffSearch } from '../../hooks/useDiffSearch';
+import { lineText, type Mark, type Match } from '../../lib/diffSearch';
 
 /** Lignes de contexte proposées par les boutons − / +. */
 const CONTEXT_STEPS = [0, 1, 3, 5, 10, 25, 50];
@@ -156,6 +160,31 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
     overscan: 30,
   });
 
+  // Recherche (Ctrl+F) dans toutes les lignes, pas seulement celles affichées : chaque
+  // ligne une fois (côte à côte, une ligne de contexte est des deux côtés), et sa position
+  // dans la liste pour y défiler.
+  const viewRef = useRef<HTMLDivElement>(null);
+  const { searchLines, itemOf } = useMemo(() => {
+    const at = new Map<DiffLine, number>();
+    items.forEach((item, i) => {
+      if (item.kind === 'line') at.set(item.line, i);
+      else if (item.kind === 'pair') {
+        if (item.left && !at.has(item.left)) at.set(item.left, i);
+        if (item.right && !at.has(item.right)) at.set(item.right, i);
+      }
+    });
+    return { searchLines: [...at.keys()], itemOf: at };
+  }, [items]);
+  const search = useDiffSearch(
+    searchLines,
+    lineText,
+    (match: Match<DiffLine>) => {
+      const index = itemOf.get(match.line);
+      if (index !== undefined) virtualizer.scrollToIndex(index, { align: 'center' });
+    },
+    viewRef,
+  );
+
   const close = () => useRepos.getState().setView(path, { kind: 'graph' });
 
   // Navigation entre les changements : début de chaque suite de lignes ajoutées/supprimées.
@@ -222,7 +251,8 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return close();
+      // Échap : ferme d'abord la recherche, puis le diff.
+      if (e.key === 'Escape') return search.open ? search.close() : close();
       const typing = (e.target as Element | null)?.closest?.('input, textarea, select');
       if (!e.altKey || typing) return;
       const moves: Record<string, () => void> = {
@@ -320,7 +350,7 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
   };
 
   return (
-    <div className="diff">
+    <div className="diff" ref={viewRef}>
       <div className="diff-header">
         <button type="button" className="icon-btn" title={t('repo.diff.back')} onClick={close}>
           <ArrowLeft size={17} />
@@ -496,8 +526,18 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
             icon={<Highlighter size={14} />}
             label={t('repo.diff.syntax')}
           />
+          <span className="grow" />
+          <Toggle
+            on={search.open}
+            onChange={(v) => (v ? search.show() : search.close())}
+            icon={<Search size={14} />}
+            label={t('repo.diff.search.title')}
+            tip={`${t('repo.diff.search.title')} (${shortcutText('find', t)})`}
+            iconOnly
+          />
         </div>
       )}
+      <DiffSearchBar search={search} />
 
       {error ? (
         <Empty icon={<FileWarning size={36} />} title={t('repo.diff.unavailable')}>
@@ -592,6 +632,8 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
                         tokens={tokens.get(item.line)}
                         fallback={item.line.text}
                         eol={showWhitespace}
+                        marks={search.marks.get(item.line)}
+                        current={search.currentMarkOf(item.line)}
                       />
                     </div>
                   ) : (
@@ -601,12 +643,16 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
                         side="old"
                         tokens={item.left ? tokens.get(item.left) : undefined}
                         eol={showWhitespace}
+                        marks={item.left ? search.marks.get(item.left) : undefined}
+                        current={item.left ? search.currentMarkOf(item.left) : null}
                       />
                       <Half
                         line={item.right}
                         side="new"
                         tokens={item.right ? tokens.get(item.right) : undefined}
                         eol={showWhitespace}
+                        marks={item.right ? search.marks.get(item.right) : undefined}
+                        current={item.right ? search.currentMarkOf(item.right) : null}
                       />
                     </div>
                   )}
@@ -629,17 +675,21 @@ function Half({
   side,
   tokens,
   eol,
+  marks,
+  current,
 }: {
   line: DiffLine | null;
   side: 'old' | 'new';
   tokens?: Token[];
   eol: boolean;
+  marks?: Mark[];
+  current: number | null;
 }) {
   if (!line) return <div className="diff-line blank" />;
   return (
     <div className={`diff-line ${line.kind}`}>
       <span className="ln">{side === 'old' ? line.oldNo : line.newNo}</span>
-      <Code tokens={tokens} fallback={line.text} eol={eol} />
+      <Code tokens={tokens} fallback={line.text} eol={eol} marks={marks} current={current} />
     </div>
   );
 }

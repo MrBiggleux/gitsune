@@ -1,4 +1,5 @@
 import { memo, type ReactNode } from 'react';
+import { markPieces, type Mark } from '../../lib/diffSearch';
 import type { Token } from '../../lib/highlight';
 
 /**
@@ -37,16 +38,48 @@ export function Toggle({
   );
 }
 
-/** Texte d'une ligne, coloré (astuce React : `memo` évite de redessiner les lignes inchangées). */
+/**
+ * Texte d'une ligne, coloré (astuce React : `memo` évite de redessiner les lignes
+ * inchangées), avec les correspondances de la recherche surlignées (`marks`, et `current` :
+ * celle où l'on se trouve).
+ */
 export const Code = memo(function Code({
   tokens,
   fallback,
   eol,
+  marks,
+  current = null,
 }: {
   tokens?: Token[];
   fallback: string;
   eol: boolean;
+  marks?: Mark[];
+  current?: number | null;
 }) {
+  if (marks?.length) {
+    const pieces = markPieces(tokens ?? [{ text: fallback, cls: '' }], marks, current);
+    return (
+      <span className="code">
+        {pieces.map((piece, i) =>
+          piece.mark ? (
+            <mark
+              key={i}
+              className={`diff-match${piece.current ? ' current' : ''}${piece.cls ? ` ${piece.cls}` : ''}`}
+            >
+              {piece.text}
+            </mark>
+          ) : piece.cls ? (
+            <span key={i} className={piece.cls}>
+              {piece.text}
+            </span>
+          ) : (
+            piece.text
+          ),
+        )}
+        {eol && <span className="eol">¬</span>}
+      </span>
+    );
+  }
   return (
     <span className="code">
       {tokens

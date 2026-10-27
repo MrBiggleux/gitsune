@@ -542,10 +542,19 @@
 .review-status.renamed {
   color: var(--info);
 }
+/* Colonne du diff : barre de recherche (Ctrl+F) au-dessus des lignes. */
+.review-diff-col {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
 .review-diff {
   position: relative;
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
 }
 .review-row {

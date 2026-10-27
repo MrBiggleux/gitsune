@@ -458,6 +458,8 @@ export const dialogs = {
       sidebar: 'Afficher ou masquer les branches',
       details: 'Afficher ou masquer les détails',
       searchNext: 'Recherche du graphe : résultat suivant / précédent',
+      find: 'Rechercher dans le diff (fichier ou revue de PR)',
+      findNext: 'Recherche du diff : résultat suivant / précédent',
       diffChange: 'Diff : modification suivante / précédente',
       diffFile: 'Diff : fichier suivant / précédent',
       diffBack: 'Diff : retour au graphe',

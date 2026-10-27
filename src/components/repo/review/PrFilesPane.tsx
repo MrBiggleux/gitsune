@@ -9,6 +9,7 @@ import {
   MessageSquare,
   Pilcrow,
   Plus,
+  Search,
   Space,
   Sparkles,
 } from 'lucide-react';
@@ -45,6 +46,10 @@ import { reviewKey, usePrReview, type PendingComment } from '../../../store/prRe
 import { useReviewViewed, viewedStates } from '../../../store/reviewViewed';
 import { useSettings } from '../../../store/settings';
 import { Splitter } from '../../Splitter';
+import { lineText, type Mark, type Match } from '../../../lib/diffSearch';
+import { shortcutText } from '../../../lib/shortcuts';
+import { DiffSearchBar } from '../DiffSearch';
+import { useDiffSearch } from '../../../hooks/useDiffSearch';
 import { Spinner } from '../../ui';
 import { Code, Toggle } from '../CodeParts';
 import { FileIcon, FileViewToggle } from '../FileList';
@@ -280,6 +285,27 @@ export function PrFilesPane({
     composer,
   ]);
 
+  // Recherche (Ctrl+F) dans tous les fichiers, même repliés : la correspondance choisie
+  // déplie son fichier, puis la vue défile jusqu'à elle (une fois les lignes recalculées).
+  const viewRef = useRef<HTMLDivElement>(null);
+  const { searchLines, fileOf } = useMemo(() => {
+    const file = new Map<DiffLine, string>();
+    for (const { file: f, hunks } of parsed)
+      for (const hunk of hunks ?? []) for (const line of hunk.lines) file.set(line, f.path);
+    return { searchLines: [...file.keys()], fileOf: file };
+  }, [parsed]);
+  const [found, setFound] = useState<{ line: DiffLine; nonce: number } | null>(null);
+  const search = useDiffSearch(
+    searchLines,
+    lineText,
+    (match: Match<DiffLine>) => {
+      const file = fileOf.get(match.line);
+      if (file && collapsedRef.current(file)) fold(file, false);
+      setFound({ line: match.line, nonce: Date.now() });
+    },
+    viewRef,
+  );
+
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
@@ -308,6 +334,17 @@ export function PrFilesPane({
     // Astuce React : seul `focus` déclenche le défilement, pas chaque nouvelle liste de lignes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus]);
+
+  useEffect(() => {
+    if (!found) return;
+    const frame = requestAnimationFrame(() => {
+      const index = rows.findIndex((r) => r.kind === 'line' && r.line === found.line);
+      if (index >= 0) virtualizer.scrollToIndex(index, { align: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+    // Astuce React : relancé quand la cible change ou que son fichier vient d'être déplié.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [found, rows]);
 
   const addComment = useCallback(
     (file: string, target: LineTarget, extend: boolean) =>
@@ -373,7 +410,10 @@ export function PrFilesPane({
   return (
     <div
       className="review-files"
-      ref={paneRef}
+      ref={(el) => {
+        paneRef(el);
+        viewRef.current = el;
+      }}
       style={{ '--review-files-width': `${sideWidth}px` } as CSSProperties}
     >
       <aside className="review-files-side">
@@ -402,6 +442,14 @@ export function PrFilesPane({
             tip={t('repo.diff.showWhitespaceHint')}
             iconOnly
           />
+          <Toggle
+            on={search.open}
+            onChange={(v) => (v ? search.show() : search.close())}
+            icon={<Search size={14} />}
+            label={t('repo.diff.search.title')}
+            tip={`${t('repo.diff.search.title')} (${shortcutText('find', t)})`}
+            iconOnly
+          />
           <span
             className="review-viewed-bar"
             style={{ transform: `scaleX(${total ? seen / total : 0})` }}
@@ -410,113 +458,118 @@ export function PrFilesPane({
         <ReviewFileNav files={detail.files} counts={counts} viewed={viewed} onShow={showFile} />
       </aside>
       <Splitter panel="reviewFiles" edge="end" max={sideMax} current={sideWidth} />
-      <div className="review-diff diff-scroll" ref={scrollRef}>
-        <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-          {virtualizer.getVirtualItems().map((item) => {
-            const row = rows[item.index];
-            return (
-              <div
-                key={item.key}
-                data-index={item.index}
-                ref={virtualizer.measureElement}
-                className="review-row"
-                style={{ transform: `translateY(${item.start}px)` }}
-              >
-                {row.kind === 'file' ? (
-                  <FileHeader
-                    file={row.file}
-                    collapsed={row.collapsed}
-                    open={row.open}
-                    viewed={row.viewed}
-                    synced={!!detail.features.viewedSync}
-                    onToggle={toggleFile}
-                    onViewed={markViewed}
-                  />
-                ) : row.kind === 'nopatch' ? (
-                  <NoPatch
-                    path={path}
-                    number={number}
-                    file={row.file}
-                    missing={detail.missingCommits}
-                    canLoad={!!detail.baseSha}
-                  />
-                ) : row.kind === 'hunk' ? (
-                  <div className="diff-hunk review-hunk mono">{row.header}</div>
-                ) : row.kind === 'line' ? (
-                  <ReviewLine
-                    path={row.path}
-                    line={row.line}
-                    tokens={row.tokens}
-                    target={detail.features.lineComments ? row.target : null}
-                    eol={showWs}
-                    composing={
-                      !!composer &&
-                      composer.path === row.path &&
-                      !!row.target &&
-                      composer.side === row.target.side &&
-                      row.target.line >= (composer.startLine ?? composer.line) &&
-                      row.target.line <= composer.line
-                    }
-                    onAdd={addComment}
-                  />
-                ) : (
-                  <div className="review-inline">
-                    {row.kind === 'threads' ? (
-                      row.threads.map((thread) => (
-                        <ThreadCard
-                          key={thread.id}
-                          path={path}
-                          number={number}
-                          thread={thread}
-                          canResolve={detail.features.resolveThreads}
-                          showLocation={thread.line === null}
-                        />
-                      ))
-                    ) : row.kind === 'pending' ? (
-                      <PendingCard path={path} number={number} comment={row.comment} />
-                    ) : row.kind === 'finding' ? (
-                      <FindingCard path={path} number={number} finding={row.finding} located />
-                    ) : (
-                      <div className="review-composer">
-                        <div className="review-composer-title faint">
-                          {t('review.composer.title', {
-                            where: lineLabel(
-                              t,
-                              row.composer.line,
-                              row.composer.startLine,
-                              row.composer.side,
-                            ),
-                          })}
-                          {!row.composer.startLine && (
-                            <span className="review-editor-hint">
-                              {' '}
-                              · {t('review.composer.rangeHint')}
-                            </span>
-                          )}
+      <div className="review-diff-col">
+        <DiffSearchBar search={search} />
+        <div className="review-diff diff-scroll" ref={scrollRef}>
+          <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+            {virtualizer.getVirtualItems().map((item) => {
+              const row = rows[item.index];
+              return (
+                <div
+                  key={item.key}
+                  data-index={item.index}
+                  ref={virtualizer.measureElement}
+                  className="review-row"
+                  style={{ transform: `translateY(${item.start}px)` }}
+                >
+                  {row.kind === 'file' ? (
+                    <FileHeader
+                      file={row.file}
+                      collapsed={row.collapsed}
+                      open={row.open}
+                      viewed={row.viewed}
+                      synced={!!detail.features.viewedSync}
+                      onToggle={toggleFile}
+                      onViewed={markViewed}
+                    />
+                  ) : row.kind === 'nopatch' ? (
+                    <NoPatch
+                      path={path}
+                      number={number}
+                      file={row.file}
+                      missing={detail.missingCommits}
+                      canLoad={!!detail.baseSha}
+                    />
+                  ) : row.kind === 'hunk' ? (
+                    <div className="diff-hunk review-hunk mono">{row.header}</div>
+                  ) : row.kind === 'line' ? (
+                    <ReviewLine
+                      path={row.path}
+                      line={row.line}
+                      tokens={row.tokens}
+                      target={detail.features.lineComments ? row.target : null}
+                      eol={showWs}
+                      marks={search.marks.get(row.line)}
+                      current={search.currentMarkOf(row.line)}
+                      composing={
+                        !!composer &&
+                        composer.path === row.path &&
+                        !!row.target &&
+                        composer.side === row.target.side &&
+                        row.target.line >= (composer.startLine ?? composer.line) &&
+                        row.target.line <= composer.line
+                      }
+                      onAdd={addComment}
+                    />
+                  ) : (
+                    <div className="review-inline">
+                      {row.kind === 'threads' ? (
+                        row.threads.map((thread) => (
+                          <ThreadCard
+                            key={thread.id}
+                            path={path}
+                            number={number}
+                            thread={thread}
+                            canResolve={detail.features.resolveThreads}
+                            showLocation={thread.line === null}
+                          />
+                        ))
+                      ) : row.kind === 'pending' ? (
+                        <PendingCard path={path} number={number} comment={row.comment} />
+                      ) : row.kind === 'finding' ? (
+                        <FindingCard path={path} number={number} finding={row.finding} located />
+                      ) : (
+                        <div className="review-composer">
+                          <div className="review-composer-title faint">
+                            {t('review.composer.title', {
+                              where: lineLabel(
+                                t,
+                                row.composer.line,
+                                row.composer.startLine,
+                                row.composer.side,
+                              ),
+                            })}
+                            {!row.composer.startLine && (
+                              <span className="review-editor-hint">
+                                {' '}
+                                · {t('review.composer.rangeHint')}
+                              </span>
+                            )}
+                          </div>
+                          <CommentEditor
+                            placeholder={t('review.composer.placeholder')}
+                            submitLabel={t('review.composer.add')}
+                            onSubmit={(body) => {
+                              usePrReview.getState().addPending(path, number, {
+                                path: row.composer.path,
+                                line: row.composer.line,
+                                startLine: row.composer.startLine,
+                                side: row.composer.side,
+                                otherLine: row.composer.other,
+                                body,
+                              });
+                              setComposer(null);
+                            }}
+                            onCancel={() => setComposer(null)}
+                          />
                         </div>
-                        <CommentEditor
-                          placeholder={t('review.composer.placeholder')}
-                          submitLabel={t('review.composer.add')}
-                          onSubmit={(body) => {
-                            usePrReview.getState().addPending(path, number, {
-                              path: row.composer.path,
-                              line: row.composer.line,
-                              startLine: row.composer.startLine,
-                              side: row.composer.side,
-                              otherLine: row.composer.other,
-                              body,
-                            });
-                            setComposer(null);
-                          }}
-                          onCancel={() => setComposer(null)}
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>
@@ -794,6 +847,8 @@ const ReviewLine = memo(function ReviewLine({
   tokens,
   target,
   eol,
+  marks,
+  current,
   composing,
   onAdd,
 }: {
@@ -803,6 +858,9 @@ const ReviewLine = memo(function ReviewLine({
   target: LineTarget | null;
   /** Fin de ligne visible (symboles invisibles). */
   eol: boolean;
+  /** Correspondances de la recherche, et la courante. */
+  marks: Mark[] | undefined;
+  current: number | null;
   composing: boolean;
   onAdd: (path: string, target: LineTarget, extend: boolean) => void;
 }) {
@@ -827,7 +885,7 @@ const ReviewLine = memo(function ReviewLine({
           {line.kind === 'add' ? '+' : line.kind === 'del' ? '−' : ' '}
         </span>
       </span>
-      <Code tokens={tokens} fallback={line.text} eol={eol} />
+      <Code tokens={tokens} fallback={line.text} eol={eol} marks={marks} current={current} />
     </div>
   );
 });

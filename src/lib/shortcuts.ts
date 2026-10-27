@@ -92,6 +92,8 @@ const DEFS = {
   details: { combo: { mod: true, alt: true, key: 'B' } },
   commit: { combo: { mod: true, key: 'Enter' } },
   searchNext: { combo: { key: 'Enter' }, also: { shift: true, key: 'Enter' } },
+  find: { combo: { mod: true, key: 'F' } },
+  findNext: { combo: { key: 'F3' }, also: { shift: true, key: 'F3' } },
   diffChange: { combo: { alt: true, key: '↓' }, also: { alt: true, key: '↑' } },
   diffFile: {
     combo: { alt: true, shift: true, key: '↓' },
