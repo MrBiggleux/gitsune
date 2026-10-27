@@ -6,7 +6,7 @@
   još nije prevedena prikazuje se na francuskom. CHANGELOG.md se nikada ne menja ručno.
 -->
 
-## 0.5.0
+## 0.5.0-beta.1
 
 ### ✨ Novosti
 
@@ -39,6 +39,7 @@
 
 ### 🐛 Ispravke
 
+- **app:** probne verzije prepoznate u beleškama o izdanju i ažuriranjima
 - **accounts:** svaki remote se prijavljuje sopstvenim nalogom
 - **accounts:** issues i pull request-ovi sa nalogom glavnog remote-a
 - **repositories:** prihvataju se repozitorijumi kojima Git već veruje

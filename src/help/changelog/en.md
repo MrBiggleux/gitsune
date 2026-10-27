@@ -6,7 +6,7 @@
   A version not translated yet is shown in French. Never edit CHANGELOG.md by hand.
 -->
 
-## 0.5.0
+## 0.5.0-beta.1
 
 ### ✨ New features
 
@@ -39,6 +39,7 @@
 
 ### 🐛 Fixes
 
+- **app:** pre-releases recognized by release notes and updates
 - **accounts:** each remote signs in with its own account
 - **accounts:** issues and pull requests with the main remote's account
 - **repositories:** repositories Git already trusts are accepted

@@ -9,8 +9,10 @@
 # téléchargé par `npm run git:bundle` et embarqué dans les ressources.
 # Le CHANGELOG.md est aussi lu par l'application : notes de version de l'aide, affichées
 # après une mise à jour.
-# Préversion : `"prerelease": true` dans release-please-config.json marque la release GitHub
-# « Pre-release » (versions 0.x ou à suffixe `-beta.1`…) ; à retirer pour une version stable.
+# Préversions (release-please-config.json) : `"versioning": "prerelease"` et
+# `"prerelease-type": "beta.1"` numérotent 0.5.0-beta.1, puis 0.5.0-beta.2… ; `"prerelease":
+# true` les marque « Pre-release » sur GitHub. Version finale : `"prerelease": false` (la
+# suivante devient alors 0.5.0) ; nouvelle série de préversions : le remettre à `true`.
 # macOS : signé (Developer ID) et notarisé si les secrets Apple sont définis
 # (scripts/macos-signing.sh, docs/SIGNATURE.md) ; sinon construit sans signature.
 # Mises à jour : avec la clé `TAURI_SIGNING_PRIVATE_KEY` (secret) et la variable
@@ -122,31 +124,41 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
-      # Authenticode (SmartScreen, origine garantie) : certificat `.pfx` en base64 dans
-      # WINDOWS_CERTIFICATE ; sans lui, installateur non signé. Tauri lit la configuration
-      # propre à Windows (src-tauri/tauri.windows.conf.json) et signe avec signtool.
-      - name: Signature Windows (certificat Authenticode)
+      # Configuration propre à Windows (src-tauri/tauri.windows.conf.json, lue par Tauri) :
+      # - version du MSI : WiX n'accepte que des chiffres (`0.5.0-beta.1` devient `0.5.0.1`) ;
+      # - Authenticode (SmartScreen, origine garantie) : certificat `.pfx` en base64 dans
+      #   WINDOWS_CERTIFICATE ; sans lui, installateur non signé (signtool).
+      - name: Configuration Windows (version du MSI, certificat Authenticode)
         if: matrix.platform == 'windows-latest'
         shell: pwsh
         env:
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
-          if (-not $env:WINDOWS_CERTIFICATE) {
-            Write-Host "Pas de certificat Windows : installateur non signé."
-            exit 0
+          $windows = @{}
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($version -match '^(\d+\.\d+\.\d+)-(?:.*\D)?(\d+)$') {
+            $windows.wix = @{ version = "$($Matches[1]).$($Matches[2])" }
+          } elseif ($version -match '^(\d+\.\d+\.\d+)-') {
+            $windows.wix = @{ version = $Matches[1] }
           }
-          $pfx = Join-Path $env:RUNNER_TEMP 'gitsune.pfx'
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
-          $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
-          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password
-          Remove-Item $pfx
-          $config = @{ bundle = @{ windows = @{
-            certificateThumbprint = $cert.Thumbprint
-            digestAlgorithm = 'sha256'
-            timestampUrl = 'http://timestamp.digicert.com'
-          } } } | ConvertTo-Json -Depth 5
-          Set-Content -Path src-tauri/tauri.windows.conf.json -Value $config -Encoding utf8
+          if ($env:WINDOWS_CERTIFICATE) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'gitsune.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+            $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password
+            Remove-Item $pfx
+            $windows.certificateThumbprint = $cert.Thumbprint
+            $windows.digestAlgorithm = 'sha256'
+            $windows.timestampUrl = 'http://timestamp.digicert.com'
+          } else {
+            Write-Host "Pas de certificat Windows : installateur non signé."
+          }
+          if ($windows.Count -gt 0) {
+            $config = @{ bundle = @{ windows = $windows } } | ConvertTo-Json -Depth 5
+            Set-Content -Path src-tauri/tauri.windows.conf.json -Value $config -Encoding utf8
+            Write-Host $config
+          }
 
       - name: Construire et publier
         if: github.event_name == 'push'
