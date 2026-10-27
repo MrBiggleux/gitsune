@@ -6,7 +6,7 @@
   još nije prevedena prikazuje se na francuskom. CHANGELOG.md se nikada ne menja ručno.
 -->
 
-## 0.5.0-beta.1
+## 0.5.0
 
 ### ✨ Novosti
 

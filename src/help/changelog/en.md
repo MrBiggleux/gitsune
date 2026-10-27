@@ -6,7 +6,7 @@
   A version not translated yet is shown in French. Never edit CHANGELOG.md by hand.
 -->
 
-## 0.5.0-beta.1
+## 0.5.0
 
 ### ✨ New features
 
