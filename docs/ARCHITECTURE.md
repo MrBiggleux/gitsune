@@ -133,6 +133,14 @@
   GitHub (GraphQL groupé, `github_org.rs`), groupes GitLab et projets Azure DevOps (une liste
   des PR ouvertes du groupe ou du projet, gardée une minute, sert aux comptes par dépôt et aux
   PR elles-mêmes).
+- **Mises à jour** (`src-tauri/src/updater.rs`, `src/store/updates.ts`) : manifeste du site
+  Bestiaire (`telechargements/manifeste.json`), version la plus récente au-delà de celle
+  installée, installateur du système téléchargé (progression `gitsune://progress`), vérifié
+  (taille, SHA-256, signature minisign si `GITSUNE_UPDATE_PUBKEY` est compilée) puis lancé ;
+  le moteur garde le chemin du fichier vérifié, l'interface ne donne qu'une version.
+- **Relecture d'une PR de l'organisation** (`src/lib/reviewPr.ts`,
+  `gitsune_core::hosted::find_clone`) : clone local retrouvé parmi les dépôts connus d'après
+  leurs remotes, sinon clonage proposé puis vue de relecture.
 - **Aides IA** (`src-tauri/src/ai.rs`, `copilot.rs`) : désactivées par défaut. Claude (API
   Messages), OpenAI (API Responses) et Gemini (`streamGenerateContent`) en HTTP direct, réponse en
   flux (SSE) relayée à l'interface par l'événement `gitsune://ai`, demandes annulables ; clés

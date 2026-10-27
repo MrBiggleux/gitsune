@@ -41,7 +41,7 @@ export const OrgPrRow = memo(function OrgPrRow({
   pr: OrgPullRequest;
   mine: boolean;
   viewer: string;
-  /** Ouverture (par défaut : dans le navigateur). */
+  /** Ouverture (par défaut : dans le navigateur) : relecture dans Gitsune. */
   onOpen?: (pr: OrgPullRequest) => void;
 }) {
   const t = useT();
@@ -57,11 +57,16 @@ export const OrgPrRow = memo(function OrgPrRow({
     <button
       type="button"
       className={`org-pr${pr.draft ? ' draft' : ''}${forMe ? ' for-me' : ''}`}
-      title={onOpen ? undefined : t('repo.prs.openInBrowser')}
+      title={onOpen ? t('home.review.reviewHint') : t('repo.prs.openInBrowser')}
       onClick={() => (onOpen ? onOpen(pr) : void openLink(pr.url))}
       onContextMenu={(e) =>
         openMenu(e, [
           `#${pr.repo} #${pr.number}`,
+          onOpen && {
+            label: t('home.review.inGitsune'),
+            icon: <GitPullRequest size={15} />,
+            onClick: () => onOpen(pr),
+          },
           {
             label: t('repo.prs.openInBrowser'),
             icon: <ExternalLink size={15} />,

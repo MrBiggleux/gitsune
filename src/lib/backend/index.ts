@@ -42,6 +42,9 @@ import type {
   AiFiles,
   IgnoreTarget,
   AccountCheck,
+  InstallOutcome,
+  UpdateInfo,
+  HostedRepo,
   DeviceCode,
   AccountInput,
   ActivityStats,
@@ -488,6 +491,12 @@ export interface Backend {
   checkAccount(id: string): Promise<AccountCheck>;
   /** Vérifie un compte avant de l'enregistrer (jeton saisi, sinon celui du trousseau). */
   checkAccountInput(input: AccountInput): Promise<AccountCheck>;
+  /** Version plus récente de Gitsune (`null` : à jour) ; préversions si `prerelease`. */
+  checkUpdate(prerelease: boolean): Promise<UpdateInfo | null>;
+  /** Télécharge et vérifie (empreinte, signature) l'installateur de `version`. */
+  downloadUpdate(version: string, opId: string): Promise<void>;
+  /** Lance l'installateur téléchargé (Gitsune se ferme), ou l'ouvre. */
+  installUpdate(): Promise<InstallOutcome>;
   /** Connexion Microsoft Entra ID (Azure DevOps) : code à saisir dans le navigateur. */
   entraStart(organization: string): Promise<DeviceCode>;
   /** Attend la saisie du code, puis vérifie le compte dans l'organisation. */
@@ -502,6 +511,11 @@ export interface Backend {
    * Azure DevOps.
    */
   orgOwners(accountId: string): Promise<string[]>;
+  /**
+   * Clone local de `target` parmi `paths` (dans cet ordre), d'après les remotes : où relire
+   * une pull request de l'organisation ; `null` s'il n'est pas cloné.
+   */
+  findClone(paths: string[], target: HostedRepo): Promise<string | null>;
   /** Dépôts d'une organisation, avec leur nombre de pull requests ouvertes. */
   orgRepos(accountId: string, owner: string): Promise<OrgRepos>;
   /** Pull requests ouvertes des dépôts choisis (requêtes groupées). */

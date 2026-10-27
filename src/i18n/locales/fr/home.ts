@@ -46,6 +46,14 @@ export const home = {
     push: 'Push',
     openRepo: 'Ouvrir le dépôt',
   },
+  review: {
+    reviewHint: 'Relire dans Gitsune',
+    inGitsune: 'Relire dans Gitsune',
+    notClonedTitle: '« {repo} » n’est pas cloné',
+    notClonedMessage:
+      'Aucun dépôt connu (récents, espaces de travail) n’a ce dépôt pour remote. Le cloner pour relire la pull request #{number} dans Gitsune ?',
+    cloneAndReview: 'Cloner et relire',
+  },
   orgPrs: {
     title: 'Pull requests de l’organisation',
     back: 'Retour à l’accueil',

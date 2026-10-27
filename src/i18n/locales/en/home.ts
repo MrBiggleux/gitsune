@@ -44,6 +44,14 @@ export const home: Messages['home'] = {
     push: 'Push',
     openRepo: 'Open repository',
   },
+  review: {
+    reviewHint: 'Review in Gitsune',
+    inGitsune: 'Review in Gitsune',
+    notClonedTitle: '“{repo}” is not cloned',
+    notClonedMessage:
+      'No known repository (recent, workspaces) has this repository as a remote. Clone it to review pull request #{number} in Gitsune?',
+    cloneAndReview: 'Clone and review',
+  },
   orgPrs: {
     title: 'Organization pull requests',
     back: 'Back to home',

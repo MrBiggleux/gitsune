@@ -101,6 +101,10 @@ export const errors: Messages['errors'] = {
     'Microsoft sign-in expired for “{subject}”: sign the account in again (Accounts › Sign in with Microsoft).',
   signInDenied: 'Microsoft sign-in denied (by you or by the tenant administrator).',
   signInFailed: 'Microsoft sign-in failed.',
+  updateFailed: 'The update failed.',
+  updateChecksum:
+    'The downloaded file ({subject}) does not match the published one: it was not installed.',
+  updateSignature: 'The update’s signature is missing or invalid: it was not installed.',
   tokenRejected: 'Token rejected by {subject}: it is invalid or expired.',
   forbidden: 'Access denied by {subject}: the token lacks permissions.',
   providerNotFound: 'Not found on {subject}: check the host, organization or token permissions.',

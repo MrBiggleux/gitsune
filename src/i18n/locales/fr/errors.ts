@@ -112,6 +112,11 @@ export const errors = {
     'Connexion Microsoft expirée pour « {subject} » : reconnectez le compte (Comptes › Se connecter avec Microsoft).',
   signInDenied: 'Connexion Microsoft refusée (par vous ou par l’administrateur du tenant).',
   signInFailed: 'La connexion Microsoft a échoué.',
+  updateFailed: 'La mise à jour a échoué.',
+  updateChecksum:
+    'Le fichier téléchargé ({subject}) ne correspond pas à celui publié : il n’a pas été installé.',
+  updateSignature:
+    'La signature de la mise à jour est absente ou invalide : elle n’a pas été installée.',
   tokenRejected: 'Jeton refusé par {subject} : il est invalide ou expiré.',
   forbidden: 'Accès refusé par {subject} : les droits du jeton sont insuffisants.',
   providerNotFound:

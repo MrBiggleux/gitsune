@@ -19,9 +19,10 @@ import { useT } from '../../i18n';
 import { describeError } from '../../i18n/errors';
 import { git } from '../../lib/actions';
 import { formatTime } from '../../lib/format';
-import { openRepo, openRepoView } from '../../lib/open';
+import { openRepo } from '../../lib/open';
+import { prHosted, reviewInGitsune } from '../../lib/reviewPr';
 import { openLink } from '../../lib/openLink';
-import type { BranchWork, HostedRepo, OrgPullRequest, RepoWork } from '../../lib/types';
+import type { BranchWork, OrgPullRequest, RepoWork } from '../../lib/types';
 import { useAccounts } from '../../store/accounts';
 import { useMyWork } from '../../store/myWork';
 import { useRecent } from '../../store/recent';
@@ -31,15 +32,11 @@ import { openMenu } from '../Menu';
 import { Empty, Spinner } from '../ui';
 import { OrgPrRow } from './OrgPrRow';
 
-/** Clé d'un dépôt chez son hébergeur (`propriétaire/dépôt`, `projet/dépôt` pour Azure). */
-const hostedKey = (h: HostedRepo) =>
-  `${h.provider === 'azure' ? (h.project ?? h.owner) : h.owner}/${h.name}`.toLowerCase();
-
 /**
  * « Mon travail » (accueil) : d'un coup d'œil, ce qui est en cours. À gauche, les branches
  * des dépôts récents qui ont des commits à pousser, ou qui n'ont jamais été poussées ; à
  * droite, vos pull requests ouvertes et celles dont on attend votre relecture, sur tous vos
- * comptes. Une PR d'un dépôt cloné s'ouvre dans Gitsune, les autres dans le navigateur.
+ * comptes. Une PR s'ouvre en relecture dans Gitsune (clone proposé s'il n'y en a pas).
  */
 export function MyWork() {
   const t = useT();
@@ -64,20 +61,21 @@ export function MyWork() {
     () => (repos ?? []).filter((r) => !r.missing && (r.branches.length > 0 || r.stashes > 0)),
     [repos],
   );
-  // Dépôts clonés, par leur nom chez l'hébergeur : une PR s'y ouvre dans Gitsune.
-  const local = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const r of repos ?? []) if (r.hosted) map.set(hostedKey(r.hosted), r.path);
-    return map;
-  }, [repos]);
-  const openPr = useCallback(
-    (pr: OrgPullRequest) => {
-      const path = local.get(pr.repo.toLowerCase());
-      if (path) void openRepoView(path, { kind: 'pr-review', number: pr.number });
-      else void openLink(pr.url);
-    },
-    [local],
-  );
+  // Une PR s'ouvre en relecture dans Gitsune : dans son clone local (récents, espaces de
+  // travail), sinon après l'avoir cloné ; une PR d'un hébergeur inconnu, dans le navigateur.
+  // Astuce React : une fonction par compte, créée une fois (`useMemo`), garde stables les
+  // props des lignes `memo`.
+  const openers = useMemo(() => {
+    const out: Record<string, (pr: OrgPullRequest) => void> = {};
+    for (const account of accounts) {
+      out[account.id] = (pr) => {
+        const hosted = prHosted(account, pr.repo, null);
+        if (hosted) void reviewInGitsune(hosted, pr.number, account.id);
+        else void openLink(pr.url);
+      };
+    }
+    return out;
+  }, [accounts]);
 
   const branchCount = pending.reduce((n, r) => n + r.branches.length, 0);
   const authored = (prs ?? []).flatMap((p) => p.authored.map((pr) => ({ pr, account: p })));
@@ -171,7 +169,7 @@ export function MyWork() {
                   pr={pr}
                   mine={false}
                   viewer={login(account.accountId)}
-                  onOpen={openPr}
+                  onOpen={openers[account.accountId]}
                 />
               ))}
             </div>
@@ -191,7 +189,7 @@ export function MyWork() {
                   pr={pr}
                   mine={false}
                   viewer={login(account.accountId)}
-                  onOpen={openPr}
+                  onOpen={openers[account.accountId]}
                 />
               ))}
             </div>

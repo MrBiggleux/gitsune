@@ -1,9 +1,11 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowLeft, Filter, GitPullRequest, RefreshCw, Search, TriangleAlert } from 'lucide-react';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import { describeError } from '../../i18n/errors';
 import type { OrgPullRequest, ProviderKind } from '../../lib/types';
+import { openLink } from '../../lib/openLink';
+import { prHosted, reviewInGitsune } from '../../lib/reviewPr';
 import { useAccounts } from '../../store/accounts';
 import {
   AUTO_LOAD_LIMIT,
@@ -62,7 +64,17 @@ export function OrgPullRequests() {
   const error = useOrgPulls((s) => s.error);
   const { set, load, loadOwners } = useOrgPulls.getState();
 
-  const provider = usable.find((a) => a.id === accountId)?.provider ?? 'github';
+  const account = usable.find((a) => a.id === accountId);
+  const provider = account?.provider ?? 'github';
+  // Clic sur une PR : relecture dans Gitsune (clone local, ou proposé), sinon le navigateur.
+  const review = useCallback(
+    (pr: OrgPullRequest) => {
+      const hosted = account && prHosted(account, pr.repo, owner);
+      if (hosted) void reviewInGitsune(hosted, pr.number, account.id);
+      else void openLink(pr.url);
+    },
+    [account, owner],
+  );
   // Compte choisi d'office : un compte GitHub d'organisation, sinon le premier. Pour
   // GitLab et Azure DevOps, le groupe ou le projet vient de la liste lue ensuite.
   useEffect(() => {
@@ -308,6 +320,7 @@ export function OrgPullRequests() {
                   pr={items[v.index]}
                   mine={items[v.index].author === viewer}
                   viewer={viewer}
+                  onOpen={review}
                 />
               </div>
             ))}

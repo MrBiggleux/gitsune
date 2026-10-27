@@ -14,6 +14,7 @@ import { identity } from './identity';
 import { workspaces } from './workspaces';
 import { submodules } from './submodules';
 import { worktrees } from './worktrees';
+import { updates } from './updates';
 import { spell } from './spell';
 import { stats } from './stats';
 import { hooks } from './hooks';
@@ -47,6 +48,7 @@ export const fr = {
   identity,
   submodules,
   worktrees,
+  updates,
   spell,
   stats,
   hooks,

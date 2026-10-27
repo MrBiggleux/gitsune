@@ -428,7 +428,7 @@ export type FileDropEvent =
 
 export interface ProgressEvent {
   opId: string;
-  phase: 'counting' | 'receiving' | 'resolving' | 'checkout' | 'pushing' | 'done';
+  phase: 'counting' | 'receiving' | 'resolving' | 'checkout' | 'pushing' | 'downloading' | 'done';
   current: number;
   total: number;
   bytes: number;
@@ -2085,3 +2085,23 @@ export interface AiFiles {
   truncated: boolean;
   elapsedMs: number;
 }
+
+/** Version de Gitsune plus récente publiée sur le site des téléchargements (Bestiaire). */
+export interface UpdateInfo {
+  current: string;
+  version: string;
+  date: string | null;
+  /** Notes de version (Markdown). */
+  notes: string;
+  prerelease: boolean;
+  /** Installateur pour ce système ; `null` : rien à télécharger ici (page du site). */
+  file: { name: string; size: number } | null;
+  /** L'installateur sera vérifié par signature (en plus de son empreinte SHA-256). */
+  signed: boolean;
+  /** Installation sur place puis redémarrage (Windows, AppImage) ; sinon fichier ouvert. */
+  installs: boolean;
+  pageUrl: string;
+}
+
+/** Issue de l'installation : redémarrage, ou fichier ouvert par le système. */
+export type InstallOutcome = 'restarting' | 'opened';

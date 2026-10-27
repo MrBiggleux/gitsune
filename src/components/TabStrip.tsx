@@ -39,6 +39,7 @@ import { useSettings } from '../store/settings';
 import { useUi } from '../store/ui';
 import { openMenu, type MenuItem } from './Menu';
 import { NotificationCenter } from './NotificationCenter';
+import { UpdateBadge } from './UpdateBadge';
 import { GoneMark } from './repo/GoneMark';
 import { labelSubmenu } from './RepoLabels';
 import { gitMenuItems, openRepoInfo, placeMenuItems, tabGroupMenuItems } from './repoMenu';
@@ -365,6 +366,7 @@ export function TabStrip() {
           <span>{t('app.tabs.search')}</span>
           <kbd className="kbd">{formatShortcut({ mod: true, key: 'K' }, t)}</kbd>
         </button>
+        <UpdateBadge />
         <NotificationCenter />
         <button
           type="button"

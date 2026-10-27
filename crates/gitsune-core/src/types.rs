@@ -413,6 +413,8 @@ pub enum ProgressPhase {
     Resolving,
     Checkout,
     Pushing,
+    /// Téléchargement d'un fichier (mise à jour de Gitsune).
+    Downloading,
     Done,
 }
 

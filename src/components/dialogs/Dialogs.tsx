@@ -23,6 +23,7 @@ import {
   TagDialog,
   WorktreeDialog,
 } from './SimpleDialogs';
+import { UpdateDialog } from './UpdateDialog';
 
 /** Propriétés communes : le descripteur du dialogue, son état d'ouverture et la fermeture. */
 export interface DialogProps<K extends Dialog['kind']> {
@@ -86,6 +87,8 @@ function MainDialog() {
       return <CloneDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'init':
       return <InitDialog key={key} dialog={shown} open={open} onClose={close} />;
+    case 'update':
+      return <UpdateDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'accounts':
       // Les comptes sont une section des Réglages : les commandes « Comptes » y mènent.
       return (

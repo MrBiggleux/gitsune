@@ -1486,6 +1486,51 @@ pub async fn org_pull_requests(
     providers::org::pull_requests(&state.http, &account, &token, &owner, &repos).await
 }
 
+/// Version de Gitsune plus récente sur le site des téléchargements (`None` : à jour).
+#[tauri::command]
+pub async fn check_update(
+    state: State<'_, AppState>,
+    prerelease: bool,
+) -> CmdResult<Option<crate::updater::UpdateInfo>> {
+    crate::updater::check(&state.http, prerelease).await
+}
+
+/// Télécharge et vérifie l'installateur de `version` (progression : `op_id`).
+#[tauri::command]
+pub async fn download_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    version: String,
+    op_id: String,
+) -> CmdResult<()> {
+    let report = reporter(app, op_id);
+    crate::updater::download(&state.http, &version, |received, total| {
+        report(Progress {
+            phase: gitsune_core::types::ProgressPhase::Downloading,
+            current: received as usize,
+            total: total as usize,
+            bytes: received as usize,
+        })
+    })
+    .await
+}
+
+/// Lance l'installateur téléchargé (Gitsune se ferme puis redémarre), ou l'ouvre.
+#[tauri::command]
+pub fn install_update(app: AppHandle) -> CmdResult<crate::updater::InstallOutcome> {
+    crate::updater::install(&app)
+}
+
+/// Clone local d'un dépôt hébergé parmi les dépôts connus (récents, espaces de travail) :
+/// où relire une pull request de l'organisation.
+#[tauri::command]
+pub async fn find_clone(
+    paths: Vec<String>,
+    target: gitsune_core::types::HostedRepo,
+) -> CmdResult<Option<String>> {
+    blocking(move || Ok(gitsune_core::hosted::find_clone(&paths, &target))).await
+}
+
 /// « Mon travail » : branches à pousser et remises des dépôts donnés (sans réseau).
 #[tauri::command]
 pub async fn my_work(

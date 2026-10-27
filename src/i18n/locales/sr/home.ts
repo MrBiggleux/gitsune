@@ -57,6 +57,14 @@ export const home: Messages['home'] = {
     push: 'Push',
     openRepo: 'Otvori repozitorijum',
   },
+  review: {
+    reviewHint: 'Pregledaj u Gitsune-u',
+    inGitsune: 'Pregledaj u Gitsune-u',
+    notClonedTitle: '„{repo}” nije kloniran',
+    notClonedMessage:
+      'Nijedan poznati repozitorijum (nedavni, radni prostori) nema ovaj repozitorijum kao remote. Klonirati ga da biste pregledali pull request #{number} u Gitsune-u?',
+    cloneAndReview: 'Kloniraj i pregledaj',
+  },
   orgPrs: {
     title: 'Pull requestovi organizacije',
     back: 'Nazad na početnu',

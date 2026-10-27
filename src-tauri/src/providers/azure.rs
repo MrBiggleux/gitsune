@@ -115,7 +115,7 @@ fn server_api_version(url: &mut reqwest::Url) {
 }
 
 /// Encodage d'un segment d'URL (projets avec espaces…).
-pub(super) fn encode(segment: &str) -> String {
+pub(crate) fn encode(segment: &str) -> String {
     let mut out = String::new();
     for b in segment.bytes() {
         match b {

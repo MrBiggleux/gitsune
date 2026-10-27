@@ -20,7 +20,7 @@ import { backend } from '../../lib/backend';
 import { cloneFromText } from '../../lib/cloneLinks';
 import { openLink } from '../../lib/openLink';
 import { hueOf, relativeTime } from '../../lib/format';
-import { openRepo } from '../../lib/open';
+import { openRepo, openRepoView } from '../../lib/open';
 import { linkProvidedHooks } from '../../store/hooks';
 import type { RemoteRepo } from '../../lib/types';
 import { useAccounts } from '../../store/accounts';
@@ -211,7 +211,12 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
             url: target,
             parent: parent.trim(),
             name: dirName,
-            accountId: effectiveSource === 'repos' ? (effectiveAccount ?? undefined) : undefined,
+            accountId:
+              effectiveSource === 'repos'
+                ? (effectiveAccount ?? undefined)
+                : target === dialog.url
+                  ? dialog.accountId
+                  : undefined,
             submodules: withSubmodules,
             branch: effectiveSource === 'url' ? branch.trim() || undefined : undefined,
           },
@@ -219,7 +224,9 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
         ),
     );
     if (path && withHooks) await linkProvidedHooks(path);
-    if (path) await openRepo(path);
+    // Clone demandé pour relire une PR (panneau de l'organisation) : la relecture s'ouvre.
+    if (path && dialog.then) await openRepoView(path, dialog.then);
+    else if (path) await openRepo(path);
   };
   useEffect(() => {
     latest.current = { clone: (url: string) => clone(url), protocol };

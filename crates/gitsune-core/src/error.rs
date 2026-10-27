@@ -112,6 +112,13 @@ pub enum ErrorCode {
     WindowsAuthRejected,
     /// Adresse en clair (HTTP) refusée pour s'authentifier ; `subject` : l'adresse.
     InsecureUrl,
+    /// Mise à jour impossible (manifeste illisible, téléchargement, lancement) ; `detail`.
+    UpdateFailed,
+    /// Installateur téléchargé dont la taille ou l'empreinte SHA-256 ne correspond pas au
+    /// manifeste ; `subject` : le fichier.
+    UpdateChecksum,
+    /// Signature de l'installateur absente ou invalide (clé publique de Gitsune).
+    UpdateSignature,
     /// Connexion Microsoft expirée (code non saisi à temps, session révoquée) : se
     /// reconnecter ; `subject` : le compte.
     SignInExpired,
@@ -408,6 +415,9 @@ impl fmt::Display for Error {
                 format!("connexion Microsoft expirée pour « {s} » : reconnectez-vous")
             }
             ErrorCode::SignInDenied => "connexion Microsoft refusée".into(),
+            ErrorCode::UpdateFailed => "mise à jour impossible".into(),
+            ErrorCode::UpdateChecksum => format!("empreinte incorrecte pour « {s} »"),
+            ErrorCode::UpdateSignature => "signature de la mise à jour invalide".into(),
             ErrorCode::SignInFailed => "échec de la connexion Microsoft".into(),
             ErrorCode::TokenRejected => format!("jeton refusé par « {s} »"),
             ErrorCode::Forbidden => format!("accès refusé par « {s} »"),

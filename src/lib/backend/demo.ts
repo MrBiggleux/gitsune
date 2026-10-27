@@ -18,6 +18,7 @@ import type {
   HookFolder,
   Account,
   AccountInput,
+  HostedRepo,
   PullRequest,
   AppError,
   ChangeStatus,
@@ -362,6 +363,17 @@ const aiListeners = new Set<(chunk: AiChunk) => void>();
 const demoAiKeys = new Set<string>();
 /** Démo : GitHub Copilot CLI présente, connectée après « Se connecter ». */
 let demoCopilotLogged = false;
+/** Démo : notes de la version « publiée » sur le site des téléchargements. */
+const DEMO_UPDATE_NOTES = `### ✨ Nouveautés
+
+* **pr:** relire dans Gitsune une pull request de l'organisation (clone proposé)
+* **azure:** connexion Microsoft Entra ID et compte Windows
+* **app:** mises à jour automatiques depuis le site Bestiaire
+
+### 🐛 Corrections
+
+* **moteur:** un pull qui écraserait des modifications locales est refusé`;
+
 /** Démo : connexions Microsoft en cours ou terminées (pas encore enregistrées). */
 const demoEntraFlows = new Map<string, 'pending' | 'done'>();
 
@@ -1473,8 +1485,13 @@ function demoPr(path: string, number: number, accountId?: string) {
   if (!REVIEW_HOSTS.includes(hosted.provider)) fail('unsupportedProvider', hosted.provider);
   const account = accountFor(hosted.host, accountId) ?? fail('accountNotFound', hosted.host);
   const open = pullRequestsFor(hosted);
+  // Dépôt de l'organisation de démonstration cloné pour relire une de ses PR (panneau de
+  // l'organisation) : ses PR sont celles du panneau.
   const pr =
     [...open, ...closedFrom(open)].find((p) => p.number === number) ??
+    demoOrgPullRequests(hosted.owner, [hosted.name], demoOrgHost(account)).items.find(
+      (p) => p.number === number,
+    ) ??
     fail('providerNotFound', hosted.host);
   // Azure désigne les personnes par leur nom affiché, pas par l'identifiant du compte.
   const viewer = hosted.provider === 'azure' ? 'MrBiggleux' : account.username;
@@ -3734,6 +3751,21 @@ export const demoBackend: Backend = {
     const pattern = parseRepoPattern(all ? '' : (account.repoFilter ?? ''));
     return copy(remoteReposFor(account).filter((r) => matchesRepo(pattern, r.name)));
   },
+  async findClone(paths, target) {
+    await sleep(150);
+    const same = (h: HostedRepo | null) =>
+      !!h &&
+      h.provider === target.provider &&
+      h.host.toLowerCase() === target.host.toLowerCase() &&
+      h.owner.toLowerCase() === target.owner.toLowerCase() &&
+      h.name.toLowerCase() === target.name.toLowerCase();
+    return (
+      paths.find((p) => {
+        const repo = repos.get(normalize(p));
+        return !!repo?.remotes.some((r) => same(parseHosted(r.url)));
+      }) ?? null
+    );
+  },
   async orgOwners(accountId) {
     await sleep(300);
     const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
@@ -3761,6 +3793,37 @@ export const demoBackend: Backend = {
     await sleep(400 + Math.min(1200, repos.length * 15));
     const account = accounts.find((a) => a.id === accountId) ?? fail('accountNotFound', accountId);
     return demoOrgPullRequests(owner, repos, demoOrgHost(account));
+  },
+  async checkUpdate(prerelease) {
+    await sleep(700);
+    // Démo : une version plus récente est toujours publiée (préversion en plus si demandé).
+    const version = prerelease ? '0.6.0-beta.1' : '0.5.0';
+    return {
+      current: __APP_VERSION__,
+      version,
+      date: '2026-11-03',
+      notes: DEMO_UPDATE_NOTES,
+      prerelease,
+      file: { name: `Gitsune_${version}_x64-setup.exe`, size: 43_120_512 },
+      signed: true,
+      installs: true,
+      pageUrl: 'https://bestiaire-apps.runasp.net/#/',
+    };
+  },
+  async downloadUpdate(_version, opId) {
+    const total = 43_120_512;
+    for (let i = 1; i <= 20; i++) {
+      await sleep(120);
+      const current = Math.round((total * i) / 20);
+      progressListeners.forEach((l) =>
+        l({ opId, phase: 'downloading', current, total, bytes: current }),
+      );
+    }
+  },
+  async installUpdate() {
+    // Démo : rien n'est installé ; une vraie installation fermerait Gitsune.
+    await sleep(400);
+    return 'opened';
   },
   async entraStart(organization) {
     await sleep(500);

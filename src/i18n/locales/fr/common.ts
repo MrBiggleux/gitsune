@@ -76,6 +76,7 @@ export const common = {
     resolving: 'Résolution des deltas…',
     checkout: 'Extraction des fichiers…',
     pushing: 'Envoi des objets…',
+    downloading: 'Téléchargement…',
     done: 'Terminé',
     failed: '{title} : échec',
   },

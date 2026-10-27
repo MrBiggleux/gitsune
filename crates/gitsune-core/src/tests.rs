@@ -4282,3 +4282,23 @@ fn remise_avec_modification_locale() {
     refused(&r, &before, stash::stash_apply(r.p(), 0, true));
     assert_eq!(stash::stashes(r.p()).unwrap().len(), 1, "remise gardée");
 }
+
+#[test]
+fn clone_local_d_un_depot_heberge() {
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", "https://github.com/contoso/paie-api.git").unwrap();
+    let b = Repo::new();
+    remote::add_remote(b.p(), "upstream", "git@gitlab.com:equipe/paie/web.git").unwrap();
+    let paths = vec![
+        "/chemin/introuvable".to_string(),
+        a.p().to_string(),
+        b.p().to_string(),
+    ];
+    let target = hosted::parse_remote_url("https://github.com/Contoso/Paie-API").unwrap();
+    assert_eq!(hosted::find_clone(&paths, &target).as_deref(), Some(a.p()));
+    let gitlab = hosted::parse_remote_url("https://gitlab.com/equipe/paie/web").unwrap();
+    assert_eq!(hosted::find_clone(&paths, &gitlab).as_deref(), Some(b.p()));
+    let absent = hosted::parse_remote_url("https://github.com/contoso/autre").unwrap();
+    assert_eq!(hosted::find_clone(&paths, &absent), None);
+}

@@ -11,6 +11,9 @@
 # après une mise à jour.
 # macOS : signé (Developer ID) et notarisé si les secrets Apple sont définis
 # (scripts/macos-signing.sh, docs/SIGNATURE.md) ; sinon construit sans signature.
+# Mises à jour : avec la clé `TAURI_SIGNING_PRIVATE_KEY` (secret) et la variable
+# `GITSUNE_UPDATE_PUBKEY`, chaque installateur reçoit sa signature `.sig` et la clé publique
+# est compilée dans Gitsune, qui refuse alors une mise à jour non signée (docs/SIGNATURE.md).
 name: Release
 
 on:
@@ -118,6 +121,8 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Clé publique des mises à jour, compilée dans Gitsune (vide : empreinte seule).
+          GITSUNE_UPDATE_PUBKEY: ${{ vars.GITSUNE_UPDATE_PUBKEY }}
         with:
           tagName: ${{ needs.release-please.outputs.tag_name || github.ref_name }}
           releaseName: Gitsune ${{ needs.release-please.outputs.tag_name || github.ref_name }}
@@ -127,6 +132,34 @@ jobs:
       - name: Construire seulement
         if: github.event_name == 'workflow_dispatch'
         run: npx tauri build ${{ matrix.args }}
+        env:
+          GITSUNE_UPDATE_PUBKEY: ${{ vars.GITSUNE_UPDATE_PUBKEY }}
+
+      # Signature des installateurs pour les mises à jour (`.sig` à publier à côté sur le
+      # site) ; rien sans la clé privée.
+      - name: Signer les installateurs (mises à jour)
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release-please.outputs.tag_name || github.ref_name }}
+          PUBLISH: ${{ github.event_name == 'push' }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "Pas de clé de signature des mises à jour : étape sautée."
+            exit 0
+          fi
+          shopt -s nullglob globstar
+          files=(target/**/release/bundle/{nsis/*.exe,msi/*.msi,dmg/*.dmg,appimage/*.AppImage,deb/*.deb,rpm/*.rpm})
+          for f in "${files[@]}"; do
+            npx tauri signer sign "$f"
+          done
+          if [ "$PUBLISH" = "true" ] && [ ${#files[@]} -gt 0 ]; then
+            sigs=()
+            for f in "${files[@]}"; do sigs+=("$f.sig"); done
+            gh release upload "$TAG" "${sigs[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          fi
 
       - name: Artefacts (exécution manuelle)
         if: github.event_name == 'workflow_dispatch'

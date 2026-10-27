@@ -188,6 +188,39 @@ fn azure_server(
     }
 }
 
+/// Même dépôt hébergé (hôte sans port, propriétaire, projet et nom, casse ignorée).
+pub fn same_repo(a: &HostedRepo, b: &HostedRepo) -> bool {
+    let host = |h: &str| h.split(':').next().unwrap_or(h).to_ascii_lowercase();
+    let eq = |x: &str, y: &str| x.eq_ignore_ascii_case(y);
+    a.provider == b.provider
+        && host(&a.host) == host(&b.host)
+        && eq(&a.owner, &b.owner)
+        && eq(&a.name, &b.name)
+        && match (&a.project, &b.project) {
+            (Some(x), Some(y)) => eq(x, y),
+            _ => true,
+        }
+}
+
+/// Premier dépôt local (parmi `paths`, dans cet ordre) dont un remote désigne `target` :
+/// clone où relire une pull request. Seule la configuration de chaque dépôt est lue, en
+/// parallèle ; un chemin illisible est ignoré.
+pub fn find_clone(paths: &[String], target: &HostedRepo) -> Option<String> {
+    let found = crate::stats::in_parallel(paths, |path| {
+        let repo = git2::Repository::open(path).ok()?;
+        let names = crate::repo::strings(&repo.remotes().ok()?);
+        let matches = names.iter().any(|name| {
+            repo.find_remote(name)
+                .ok()
+                .and_then(|r| r.url().ok().map(str::to_string))
+                .and_then(|url| parse_remote_url(&url))
+                .is_some_and(|h| same_repo(&h, target))
+        });
+        matches.then(|| path.to_string())
+    });
+    found.into_iter().flatten().next()
+}
+
 fn generic(host: &str, path: &str) -> Option<HostedRepo> {
     let (owner, name) = path.rsplit_once('/')?;
     Some(HostedRepo {
@@ -320,5 +353,19 @@ mod tests {
         );
         let ssh = parse_remote_url("ssh://devops.local:22/Coll/Projet/_git/web").unwrap();
         assert_eq!(ssh.web_url, "https://devops.local/Coll/Projet/_git/web");
+    }
+
+    #[test]
+    fn meme_depot_heberge() {
+        let a = parse_remote_url("https://github.com/Contoso/Paie-API.git").unwrap();
+        let b = parse_remote_url("git@github.com:contoso/paie-api.git").unwrap();
+        assert!(same_repo(&a, &b));
+        let other = parse_remote_url("https://github.com/contoso/paie-web").unwrap();
+        assert!(!same_repo(&a, &other));
+        let azure = parse_remote_url("https://contoso.visualstudio.com/Paie/_git/api").unwrap();
+        let cloud = parse_remote_url("https://dev.azure.com/contoso/Paie/_git/api").unwrap();
+        assert!(same_repo(&azure, &cloud));
+        let projet = parse_remote_url("https://dev.azure.com/contoso/Autre/_git/api").unwrap();
+        assert!(!same_repo(&projet, &cloud));
     }
 }

@@ -3,6 +3,7 @@ import {
   ArrowRightLeft,
   BarChart3,
   Check,
+  CircleArrowUp,
   CircleHelp,
   ScrollText,
   FolderGit2,
@@ -34,6 +35,8 @@ import { useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import { openLogsFolder } from '../../lib/appLog';
 import { backend } from '../../lib/backend';
+import { describeError } from '../../i18n/errors';
+import { useUpdates } from '../../store/updates';
 import { useWorkspaces } from '../../store/workspaces';
 import { SIDEBAR_SECTION_LABELS, SIDEBAR_SECTIONS } from '../../lib/sidebarSections';
 import { themeName } from '../../lib/themeName';
@@ -54,8 +57,8 @@ import {
 } from '../../store/settings';
 import { repoName } from '../../store/recent';
 import { notify } from '../../store/toasts';
-import { confirm } from '../../store/ui';
-import { Modal, Segmented, Setting, Switch } from '../ui';
+import { confirm, useUi } from '../../store/ui';
+import { Modal, Segmented, Setting, Spinner, Switch } from '../ui';
 import { Select } from '../Select';
 import type { DialogProps } from './Dialogs';
 import { LanguageSelect } from './LanguageSelect';
@@ -867,6 +870,76 @@ function Stats() {
 
 /* ── À propos ────────────────────────────────────────────────────────────── */
 
+/** Mises à jour : recherche à la demande, recherche automatique, préversions. */
+function Updates() {
+  const t = useT();
+  const auto = useUpdates((s) => s.auto);
+  const prerelease = useUpdates((s) => s.prerelease);
+  const checking = useUpdates((s) => s.checking);
+  const checked = useUpdates((s) => s.checked);
+  const info = useUpdates((s) => s.info);
+  const skipped = useUpdates((s) => s.skipped);
+  const error = useUpdates((s) => s.error);
+  const { check, set } = useUpdates.getState();
+  return (
+    <>
+      <h3>{t('updates.title')}</h3>
+      <Setting
+        title={t('updates.settings.current', { version: __APP_VERSION__ })}
+        desc={
+          error
+            ? describeError(error, t)
+            : info
+              ? t('updates.settings.available', { version: info.version })
+              : checked
+                ? t('updates.settings.upToDate')
+                : ''
+        }
+      >
+        <div className="row-gap">
+          {info && (
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => useUi.getState().open({ kind: 'update' })}
+            >
+              <CircleArrowUp size={14} /> {t('updates.settings.show')}
+            </button>
+          )}
+          <button type="button" className="btn" disabled={checking} onClick={() => void check()}>
+            {checking ? <Spinner size={13} /> : <RefreshCw size={14} />}
+            {t(checking ? 'updates.settings.checking' : 'updates.settings.check')}
+          </button>
+        </div>
+      </Setting>
+      <Setting title={t('updates.settings.auto')} desc={t('updates.settings.autoDesc')}>
+        <Switch on={auto} onChange={(on) => set({ auto: on })} label={t('updates.settings.auto')} />
+      </Setting>
+      <Setting title={t('updates.settings.prerelease')} desc={t('updates.settings.prereleaseDesc')}>
+        <Switch
+          on={prerelease}
+          onChange={(on) => {
+            set({ prerelease: on });
+            void check();
+          }}
+          label={t('updates.settings.prerelease')}
+        />
+      </Setting>
+      {skipped && (
+        <Setting title={t('updates.settings.skipped', { version: skipped })} desc="">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => useUpdates.setState({ skipped: null })}
+          >
+            {t('updates.settings.unskip')}
+          </button>
+        </Setting>
+      )}
+    </>
+  );
+}
+
 function About() {
   const t = useT();
   const releaseNotes = useOnboarding((s) => s.releaseNotes);
@@ -880,6 +953,7 @@ function About() {
           <div className="faint">{t('dialogs.settings.tagline')}</div>
         </div>
       </div>
+      <Updates />
       <Setting title={t('notifications.logsTitle')} desc={t('notifications.logsDesc')}>
         <button
           type="button"

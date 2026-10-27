@@ -30,6 +30,11 @@ futures = "0.3"
 # Attente entre deux interrogations (connexion Microsoft), réponse WinHTTP en `http::Response`.
 tokio = { version = "1", features = ["time"] }
 http = "1"
+# Mises à jour : versions, empreinte SHA-256 et signature minisign des installateurs.
+semver = "1"
+sha2 = "0.10"
+base64 = "0.22"
+minisign-verify = "0.2"
 notify = "8"
 # Dossiers à surveiller : ceux que .gitignore n’exclut pas (inotify, un par dossier).
 ignore = "0.4"

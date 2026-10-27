@@ -17,6 +17,7 @@ mod repo_filter;
 mod secrets;
 mod ssh_keys;
 mod terminal;
+mod updater;
 mod watch;
 mod winauth;
 
@@ -304,6 +305,10 @@ pub fn run() {
             commands::entra_start,
             commands::entra_wait,
             commands::entra_cancel,
+            commands::check_update,
+            commands::download_update,
+            commands::install_update,
+            commands::find_clone,
             commands::org_owners,
             commands::org_repos,
             commands::org_pull_requests,
