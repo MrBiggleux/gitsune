@@ -41,8 +41,16 @@ function comparePre(a: string, b: string) {
 
 /** Ordre croissant des versions ; les noms qui ne sont pas des versions viennent après. */
 export function compareVersions(a: string, b: string) {
-  const va = parse(a);
-  const vb = parse(b);
+  return compareParsed(a, parse(a), b, parse(b));
+}
+
+/** Comme `compareVersions`, avec les versions déjà lues (tri : une lecture par nom). */
+function compareParsed(
+  a: string,
+  va: ReturnType<typeof parse>,
+  b: string,
+  vb: ReturnType<typeof parse>,
+) {
   if (!va || !vb) {
     if (va) return -1;
     if (vb) return 1;
@@ -61,23 +69,29 @@ export function compareVersions(a: string, b: string) {
   return naturalCompare(a, b);
 }
 
-/** Tri « naturel » (les nombres comparés comme des nombres), insensible à la casse. */
-export const naturalCompare = (a: string, b: string) =>
-  a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+/**
+ * Tri « naturel » (les nombres comparés comme des nombres), insensible à la casse. Un seul
+ * `Intl.Collator` : `localeCompare` avec options en recrée un à chaque comparaison (coûteux
+ * pour trier des milliers de tags ou de branches).
+ */
+export const naturalCompare = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+  .compare;
 
 export function sortTags(tags: RefInfo[], mode: TagSort): RefInfo[] {
   const list = tags.slice();
   switch (mode) {
     case 'version':
       // La plus récente en haut ; les tags qui ne sont pas des versions à la fin.
-      return list.sort((a, b) => {
-        const va = parse(a.shorthand);
-        const vb = parse(b.shorthand);
-        if (!va !== !vb) return va ? -1 : 1;
-        return va
-          ? compareVersions(b.shorthand, a.shorthand)
-          : naturalCompare(a.shorthand, b.shorthand);
-      });
+      // Chaque nom lu une fois (et non à chaque comparaison).
+      return list
+        .map((ref) => ({ ref, v: parse(ref.shorthand) }))
+        .sort((a, b) => {
+          if (!a.v !== !b.v) return a.v ? -1 : 1;
+          return a.v
+            ? compareParsed(b.ref.shorthand, b.v, a.ref.shorthand, a.v)
+            : naturalCompare(a.ref.shorthand, b.ref.shorthand);
+        })
+        .map(({ ref }) => ref);
     case 'name-asc':
       return list.sort((a, b) => naturalCompare(a.shorthand, b.shorthand));
     case 'name-desc':

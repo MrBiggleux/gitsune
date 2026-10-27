@@ -48,8 +48,13 @@ export function Home() {
   }, []);
 
   useEffect(() => {
+    // Au plus un rechargement par minute : `focus` et `visibilitychange` arrivent souvent
+    // ensemble, et passer d'une fenêtre à l'autre ne doit pas relire tous les dépôts.
+    let last = Date.now();
     const onVisible = () => {
-      if (document.visibilityState === 'visible') setTick((t) => t + 1);
+      if (document.visibilityState !== 'visible' || Date.now() - last < 60_000) return;
+      last = Date.now();
+      setTick((t) => t + 1);
     };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);

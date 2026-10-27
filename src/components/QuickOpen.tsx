@@ -9,7 +9,15 @@ import {
   House,
   Search,
 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useT } from '../i18n';
 import { openRepo, openRepoFolder } from '../lib/open';
 import { formatShortcut } from '../lib/shortcuts';
@@ -101,7 +109,11 @@ function QuickOpenPanel({ at }: { at: { x: number; y: number } }) {
     setLeft(Math.max(8, Math.min(at.x, window.innerWidth - width - 8)));
   }, [at.x]);
 
-  const parsed = parseLabelQuery(query);
+  // Astuce React : `useDeferredValue` laisse le champ réagir à chaque frappe ; la liste
+  // (dépôts récents et ceux de tous les espaces de travail) se recalcule ensuite, en
+  // priorité basse, sur la dernière valeur.
+  const deferredQuery = useDeferredValue(query);
+  const parsed = parseLabelQuery(deferredQuery);
   const searching = parsed.words.length + parsed.labels.length > 0;
 
   const entries = useMemo<Entry[]>(() => {
@@ -232,9 +244,20 @@ function QuickOpenPanel({ at }: { at: { x: number; y: number } }) {
           }),
       };
     }
-    // `parsed` dépend de `query` (déjà dans les dépendances).
+    // `parsed` dépend de `deferredQuery` (déjà dans les dépendances).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recent, scans, workspaces, tabs, aliases, t, query, collapsed, allLabels, assignments]);
+  }, [
+    recent,
+    scans,
+    workspaces,
+    tabs,
+    aliases,
+    t,
+    deferredQuery,
+    collapsed,
+    allLabels,
+    assignments,
+  ]);
 
   const shown = entries;
   const repoCount = shown.filter((e) => e.path).length;

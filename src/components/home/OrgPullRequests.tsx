@@ -30,7 +30,7 @@ import {
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
-import { CheckIcon } from '../repo/PullRequests';
+import { CheckIcon } from '../repo/CheckIcon';
 import { Select } from '../Select';
 import { Avatar, Empty, Segmented, Spinner, Switch } from '../ui';
 

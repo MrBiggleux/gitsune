@@ -101,8 +101,10 @@ export function DiffView({ path, target }: { path: string; target: DiffTarget })
   const { showWhitespace, syntaxHighlight } = settings;
   const [diff, setDiff] = useState<FileDiff | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Les modifications du dépôt (indexation d'un bloc…) rechargent le diff.
-  const status = useRepo(path)?.status;
+  // Les modifications du dépôt (indexation d'un bloc…) rechargent le diff de la copie de
+  // travail ; celui d'un commit ne change jamais (pas de relecture à chaque enregistrement).
+  const liveStatus = useRepo(path)?.status;
+  const status = target.kind === 'workdir' ? liveStatus : null;
   const scrollRef = useRef<HTMLDivElement>(null);
   const key = JSON.stringify(target);
 

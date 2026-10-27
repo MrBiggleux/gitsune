@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'motion/react';
 import {
   CircleAlert,
   ClipboardCheck,
@@ -14,7 +13,8 @@ import {
   Search,
   UserPlus,
 } from 'lucide-react';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { cloneFromText } from '../../lib/cloneLinks';
@@ -186,6 +186,18 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
   const folder = name ?? folderFromUrl(cloneUrl);
   const valid = !!cloneUrl && !!parent.trim() && !!folder.trim();
 
+  // Astuce React : une ref garde les dernières valeurs (`clone`, `protocol`) pour que
+  // `pick` reste la même fonction d'un rendu à l'autre : les lignes (`memo`) ne se
+  // redessinent pas à chaque frappe dans le formulaire.
+  const latest = useRef({ clone: (_url: string) => Promise.resolve(), protocol });
+  const pick = useCallback((r: RemoteRepo, action: 'select' | 'clone') => {
+    setSelected(r);
+    if (action === 'select') setName(null);
+    else {
+      const { clone: run, protocol: p } = latest.current;
+      void run(p === 'ssh' && r.sshUrl ? r.sshUrl : r.httpsUrl);
+    }
+  }, []);
   const clone = async (target = cloneUrl) => {
     const dirName = name ?? folderFromUrl(target);
     if (!target || !parent.trim() || !dirName) return;
@@ -209,6 +221,9 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
     if (path && withHooks) await linkProvidedHooks(path);
     if (path) await openRepo(path);
   };
+  useEffect(() => {
+    latest.current = { clone: (url: string) => clone(url), protocol };
+  });
 
   return (
     <Modal
@@ -327,94 +342,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
               ) : filtered.length === 0 ? (
                 <div className="list-placeholder faint">{t('dialogs.clone.noMatch')}</div>
               ) : (
-                <AnimatePresence initial={false}>
-                  {filtered.map((r) => (
-                    <motion.button
-                      key={r.fullName}
-                      type="button"
-                      role="option"
-                      aria-selected={selected?.fullName === r.fullName}
-                      className={`repo-item${selected?.fullName === r.fullName ? ' selected' : ''}`}
-                      layout="position"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.12 }}
-                      onClick={() => {
-                        setSelected(r);
-                        setName(null);
-                      }}
-                      onDoubleClick={() => {
-                        setSelected(r);
-                        void clone(protocol === 'ssh' && r.sshUrl ? r.sshUrl : r.httpsUrl);
-                      }}
-                      onContextMenu={(e) => {
-                        setSelected(r);
-                        const copy = (text: string) => {
-                          void navigator.clipboard.writeText(text);
-                          notify.flash(t('dialogs.menus.copied'));
-                        };
-                        openMenu(e, [
-                          `#${r.fullName}`,
-                          {
-                            label: t('dialogs.menus.clone'),
-                            icon: <Download size={15} />,
-                            onClick: () =>
-                              void clone(protocol === 'ssh' && r.sshUrl ? r.sshUrl : r.httpsUrl),
-                          },
-                          {
-                            label: t('dialogs.menus.openWeb'),
-                            icon: <ExternalLink size={15} />,
-                            onClick: () => void openLink(r.webUrl),
-                          },
-                          '-',
-                          {
-                            label: t('dialogs.menus.copyHttps'),
-                            icon: <Copy size={15} />,
-                            onClick: () => copy(r.httpsUrl),
-                          },
-                          r.sshUrl && {
-                            label: t('dialogs.menus.copySsh'),
-                            icon: <Copy size={15} />,
-                            onClick: () => copy(r.sshUrl!),
-                          },
-                        ]);
-                      }}
-                    >
-                      <div className="repo-item-main">
-                        <div className="repo-item-name">
-                          <span className="faint">{r.owner}/</span>
-                          <strong>{r.name}</strong>
-                          {r.private && (
-                            <span className="badge" title={t('dialogs.clone.privateTitle')}>
-                              <Lock size={10} /> {t('dialogs.clone.private')}
-                            </span>
-                          )}
-                          {r.fork && (
-                            <span className="badge" title="Fork">
-                              <GitFork size={10} /> {t('dialogs.clone.fork')}
-                            </span>
-                          )}
-                        </div>
-                        {r.description && (
-                          <div className="repo-item-desc ellipsis">{r.description}</div>
-                        )}
-                      </div>
-                      <div className="repo-item-meta">
-                        {r.language && (
-                          <span className="lang">
-                            <span
-                              className="lang-dot"
-                              style={{ background: langColor(r.language) }}
-                            />
-                            {r.language}
-                          </span>
-                        )}
-                        {r.updatedAt && <span className="faint">{relativeTime(r.updatedAt)}</span>}
-                      </div>
-                    </motion.button>
-                  ))}
-                </AnimatePresence>
+                <RepoList repos={filtered} selected={selected?.fullName ?? null} onPick={pick} />
               )}
             </div>
           </div>
@@ -510,3 +438,126 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
     </Modal>
   );
 }
+
+/**
+ * Dépôts du compte : liste virtualisée (un compte peut en avoir des milliers) ; seules les
+ * lignes visibles existent, et une ligne ne se redessine que si elle change.
+ */
+function RepoList({
+  repos,
+  selected,
+  onPick,
+}: {
+  repos: RemoteRepo[];
+  selected: string | null;
+  onPick: (repo: RemoteRepo, action: 'select' | 'clone') => void;
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: repos.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 52,
+    getItemKey: (i) => repos[i].fullName,
+    overscan: 10,
+  });
+  return (
+    <div className="repo-list-scroll" ref={scrollRef}>
+      <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+        {virtualizer.getVirtualItems().map((v) => {
+          const repo = repos[v.index];
+          return (
+            <div
+              key={v.key}
+              data-index={v.index}
+              ref={virtualizer.measureElement}
+              className="repo-list-row"
+              style={{ transform: `translateY(${v.start}px)` }}
+            >
+              <RepoRow repo={repo} selected={selected === repo.fullName} onPick={onPick} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const RepoRow = memo(function RepoRow({
+  repo: r,
+  selected,
+  onPick,
+}: {
+  repo: RemoteRepo;
+  selected: boolean;
+  onPick: (repo: RemoteRepo, action: 'select' | 'clone') => void;
+}) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={selected}
+      className={`repo-item${selected ? ' selected' : ''}`}
+      onClick={() => onPick(r, 'select')}
+      onDoubleClick={() => onPick(r, 'clone')}
+      onContextMenu={(e) => {
+        onPick(r, 'select');
+        const copy = (text: string) => {
+          void navigator.clipboard.writeText(text);
+          notify.flash(t('dialogs.menus.copied'));
+        };
+        openMenu(e, [
+          `#${r.fullName}`,
+          {
+            label: t('dialogs.menus.clone'),
+            icon: <Download size={15} />,
+            onClick: () => onPick(r, 'clone'),
+          },
+          {
+            label: t('dialogs.menus.openWeb'),
+            icon: <ExternalLink size={15} />,
+            onClick: () => void openLink(r.webUrl),
+          },
+          '-',
+          {
+            label: t('dialogs.menus.copyHttps'),
+            icon: <Copy size={15} />,
+            onClick: () => copy(r.httpsUrl),
+          },
+          r.sshUrl && {
+            label: t('dialogs.menus.copySsh'),
+            icon: <Copy size={15} />,
+            onClick: () => copy(r.sshUrl!),
+          },
+        ]);
+      }}
+    >
+      <div className="repo-item-main">
+        <div className="repo-item-name">
+          <span className="faint">{r.owner}/</span>
+          <strong>{r.name}</strong>
+          {r.private && (
+            <span className="badge" title={t('dialogs.clone.privateTitle')}>
+              <Lock size={10} /> {t('dialogs.clone.private')}
+            </span>
+          )}
+          {r.fork && (
+            <span className="badge" title="Fork">
+              <GitFork size={10} /> {t('dialogs.clone.fork')}
+            </span>
+          )}
+        </div>
+        {r.description && <div className="repo-item-desc ellipsis">{r.description}</div>}
+      </div>
+      <div className="repo-item-meta">
+        {r.language && (
+          <span className="lang">
+            <span className="lang-dot" style={{ background: langColor(r.language) }} />
+            {r.language}
+          </span>
+        )}
+        {r.updatedAt && <span className="faint">{relativeTime(r.updatedAt)}</span>}
+      </div>
+    </button>
+  );
+});

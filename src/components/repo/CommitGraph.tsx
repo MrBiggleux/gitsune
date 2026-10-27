@@ -17,7 +17,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { t as translate, useLocale, useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { formatTime, shortId } from '../../lib/format';
@@ -169,21 +169,26 @@ export function CommitGraph({ path }: { path: string }) {
   // Largeur minimale : le titre « Graphe » de l'en-tête doit tenir avec une seule voie.
   const width = Math.max(graphWidth(Math.min(lanes, MAX_LANES)), MIN_GRAPH_WIDTH);
 
+  // Recherche : texte de chaque commit mis en minuscules une seule fois (pas à chaque
+  // frappe), et saisie « en retard » (`useDeferredValue`) pour rester fluide sur 50 000
+  // commits.
+  const haystacks = useMemo(
+    () =>
+      (commits ?? []).map(
+        (c) => [c.id, `${c.summary}\0${c.author.name}\0${c.author.email}`.toLowerCase()] as const,
+      ),
+    [commits],
+  );
+  const deferredQuery = useDeferredValue(query);
   const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     if (!q) return null;
     const set = new Set<string>();
-    for (const c of commits ?? []) {
-      if (
-        c.summary.toLowerCase().includes(q) ||
-        c.id.startsWith(q) ||
-        c.author.name.toLowerCase().includes(q) ||
-        c.author.email.toLowerCase().includes(q)
-      )
-        set.add(c.id);
+    for (const [id, text] of haystacks) {
+      if (id.startsWith(q) || text.includes(q)) set.add(id);
     }
     return set;
-  }, [commits, query]);
+  }, [haystacks, deferredQuery]);
 
   const virtualizer = useVirtualizer({
     count: rows.length,

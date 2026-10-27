@@ -3,8 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  CircleDashed,
-  CircleDot,
   Copy,
   CornerDownRight,
   ExternalLink,
@@ -37,6 +35,7 @@ import { LinkedText, useLinkRules } from '../LinkedText';
 import { openMenu } from '../Menu';
 import { Select } from '../Select';
 import { Avatar, Empty, Segmented, Spinner } from '../ui';
+import { CheckIcon } from './CheckIcon';
 
 const REVIEW: Record<ReviewState, { key: MessageKey; tone: string }> = {
   approved: { key: 'repo.prs.review.approved', tone: 'ok' },
@@ -53,17 +52,6 @@ const CHECK: Record<CheckState, { key: MessageKey; tone: string }> = {
   neutral: { key: 'repo.prs.checks.neutral', tone: '' },
   none: { key: 'repo.prs.checks.none', tone: '' },
 };
-
-export const CheckIcon = ({ state, size = 14 }: { state: CheckState; size?: number }) =>
-  state === 'success' ? (
-    <Check size={size} className="tone-ok" strokeWidth={3} />
-  ) : state === 'failure' ? (
-    <X size={size} className="tone-error" strokeWidth={3} />
-  ) : state === 'pending' ? (
-    <CircleDot size={size} className="tone-warn pulse" />
-  ) : (
-    <CircleDashed size={size} className="faint" />
-  );
 
 /** Une PR correspond-elle au filtre (titre, auteur, branche, numéro) ? */
 const matchesFilter = (pr: PullRequest, query: string) =>

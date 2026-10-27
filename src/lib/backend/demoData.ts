@@ -4,6 +4,7 @@
  * Tout est déterministe : mêmes données à chaque chargement (seules les dates suivent
  * « maintenant »).
  */
+import { DEMO_ORG, demoOrgRepos } from './demoOrg';
 import type {
   Account,
   ChangeStatus,
@@ -1612,8 +1613,17 @@ export function remoteReposFor(account: Account): RemoteRepo[] {
     updatedAt: ago(i),
   });
   if (account.id === 'acc-perso') return PERSO_REPOS.map((r, i) => github('MrBiggleux', r, i));
-  if (account.id === 'acc-travail')
-    return TRAVAIL_REPOS.map(([owner, ...r], i) => github(owner, r, i));
+  if (account.id === 'acc-travail') {
+    // Plus les 1 300 dépôts de l'organisation commune (filtre du compte, liste virtualisée).
+    const team = TRAVAIL_REPOS.map(([owner, ...r], i) => github(owner, r, i));
+    const known = new Set(team.map((r) => r.name));
+    const org = (demoOrgRepos(DEMO_ORG)?.repos ?? [])
+      .filter((r) => !known.has(r.name))
+      .map((r, i) =>
+        github(DEMO_ORG, [r.name, '', null, r.private], team.length + Math.floor(i / 20)),
+      );
+    return [...team, ...org];
+  }
   if (account.provider === 'azure') {
     const org = account.organization ?? 'contoso';
     return AZURE_REPOS.map(([project, name, description], i) => ({

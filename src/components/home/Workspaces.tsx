@@ -15,7 +15,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { openRepo } from '../../lib/open';
@@ -52,6 +52,8 @@ export function Workspaces() {
   const t = useT();
   const workspaces = useWorkspaces((s) => s.workspaces);
   const [filter, setFilter] = useState('');
+  // Filtrer des centaines de dépôts suit la frappe sans la ralentir.
+  const deferredFilter = useDeferredValue(filter);
 
   // Premier affichage : parcours des espaces pas encore parcourus dans cette session.
   useEffect(() => {
@@ -108,7 +110,7 @@ export function Workspaces() {
       ) : (
         <div className="ws-list">
           {workspaces.map((w) => (
-            <WorkspaceBlock key={w.path} workspace={w} filter={filter} />
+            <WorkspaceBlock key={w.path} workspace={w} filter={deferredFilter} />
           ))}
         </div>
       )}
@@ -325,7 +327,8 @@ function DirRow({
   );
 }
 
-function RepoRow({
+// Mémoïsée : le résumé d'un dépôt arrivé ne redessine que sa ligne.
+const RepoRow = memo(function RepoRow({
   repo,
   name,
   depth,
@@ -399,7 +402,7 @@ function RepoRow({
       )}
     </div>
   );
-}
+});
 
 /** Ouvre tous les dépôts d'un dossier, réunis dans un groupe d'onglets du nom du dossier. */
 async function openAllInGroup(dir: WsDir) {
