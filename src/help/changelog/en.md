@@ -10,6 +10,7 @@
 
 ### ✨ New features
 
+- **review:** side-by-side review and wrapping of long lines
 - **AI:** “OpenAI-compatible” provider, taken from Kodama
 - **home:** pending reviews badge and notification of new review requests
 - **home:** “My work” view, branches to push and pull requests from every account
@@ -41,6 +42,7 @@
 
 ### 🐛 Fixes
 
+- **engine:** discarding files where only line endings or the encoding changed
 - **app:** pre-releases recognized by release notes and updates
 - **accounts:** each remote signs in with its own account
 - **accounts:** issues and pull requests with the main remote's account

@@ -14,6 +14,7 @@ import {
   Pilcrow,
   Plus,
   Rows3,
+  WrapText,
   Search,
   Space,
   UnfoldVertical,
@@ -52,6 +53,7 @@ import { isMedia, MediaDiff } from './MediaDiff';
 import { DiffSearchBar } from './DiffSearch';
 import { openBlame, openFileHistory } from './historyMenu';
 import { useDiffSearch } from '../../hooks/useDiffSearch';
+import { pairDiffLines } from '../../lib/diffPairs';
 import { lineText, type Mark, type Match } from '../../lib/diffSearch';
 
 /** Lignes de contexte proposées par les boutons − / +. */
@@ -73,27 +75,9 @@ type Item =
   | { kind: 'line'; hunk: number; line: DiffLine }
   | { kind: 'pair'; hunk: number; left: DiffLine | null; right: DiffLine | null };
 
-/** Côte à côte : on aligne chaque bloc de suppressions avec les ajouts qui le suivent. */
-function pairLines(lines: DiffLine[], hunk: number): Item[] {
-  const items: Item[] = [];
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-    if (line.kind === 'context' || line.kind === 'meta') {
-      items.push({ kind: 'pair', hunk, left: line, right: line });
-      i++;
-      continue;
-    }
-    const dels: DiffLine[] = [];
-    const adds: DiffLine[] = [];
-    while (lines[i]?.kind === 'del') dels.push(lines[i++]);
-    while (lines[i]?.kind === 'add') adds.push(lines[i++]);
-    for (let k = 0; k < Math.max(dels.length, adds.length); k++) {
-      items.push({ kind: 'pair', hunk, left: dels[k] ?? null, right: adds[k] ?? null });
-    }
-  }
-  return items;
-}
+/** Côte à côte : chaque bloc de suppressions aligné avec les ajouts qui le suivent. */
+const pairLines = (lines: DiffLine[], hunk: number): Item[] =>
+  pairDiffLines(lines).map((pair) => ({ kind: 'pair', hunk, ...pair }));
 
 /** Texte d'un bloc au format patch (pour le presse-papiers). */
 const hunkPatch = (hunk: Hunk) =>
@@ -130,6 +114,7 @@ export function DiffView({
   const diffWholeFile = useSettings((s) => s.diffWholeFile);
   const ignoreWhitespace = useSettings((s) => s.ignoreWhitespace);
   const showWhitespace = useSettings((s) => s.showWhitespace);
+  const wrap = useSettings((s) => s.diffWrap);
   const syntaxHighlight = useSettings((s) => s.syntaxHighlight);
   const set = useSettings((s) => s.set);
   const [diff, setDiff] = useState<FileDiff | null>(null);
@@ -718,6 +703,14 @@ export function DiffView({
             iconOnly
           />
           <Toggle
+            on={wrap}
+            onChange={(v) => set({ diffWrap: v })}
+            icon={<WrapText size={14} />}
+            label={t('repo.diff.wrap')}
+            tip={t('repo.diff.wrapHint')}
+            iconOnly
+          />
+          <Toggle
             on={syntaxHighlight}
             onChange={(v) => set({ syntaxHighlight: v })}
             icon={<Highlighter size={14} />}
@@ -757,7 +750,7 @@ export function DiffView({
       ) : !diff.hunks.length ? (
         <Empty title={t('repo.diff.noContentTitle')}>{t('repo.diff.noContentBody')}</Empty>
       ) : (
-        <div className={`diff-scroll ${mode}`} ref={scrollRef}>
+        <div className={`diff-scroll ${mode}${wrap ? ' wrap' : ''}`} ref={scrollRef}>
           <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
             {virtualizer.getVirtualItems().map((v) => {
               const item = items[v.index];

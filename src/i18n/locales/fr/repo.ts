@@ -366,6 +366,9 @@ export const repo = {
       'Ignorer les espaces : masque les lignes dont seuls les espaces ou l’indentation ont changé',
     showWhitespaceHint:
       'Symboles invisibles : affiche les espaces (·), les tabulations (→) et les fins de ligne (¬) ; les espaces en fin de ligne sont surlignés',
+    wrap: 'Retour à la ligne',
+    wrapHint:
+      'Retour à la ligne : les longues lignes continuent sur la ligne suivante ; sinon, la vue défile horizontalement (Maj + molette)',
     media: {
       side: 'Côte à côte',
       swipe: 'Glissière',

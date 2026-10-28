@@ -2,6 +2,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   Check,
   ChevronRight,
+  Columns2,
   FileDiff,
   FileWarning,
   Folder,
@@ -9,9 +10,11 @@ import {
   MessageSquare,
   Pilcrow,
   Plus,
+  Rows3,
   Search,
   Space,
   Sparkles,
+  WrapText,
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useWidthRef } from '../../../hooks/useWidth';
@@ -50,7 +53,8 @@ import { lineText, type Mark, type Match } from '../../../lib/diffSearch';
 import { shortcutText } from '../../../lib/shortcuts';
 import { DiffSearchBar } from '../DiffSearch';
 import { useDiffSearch } from '../../../hooks/useDiffSearch';
-import { Spinner } from '../../ui';
+import { pairDiffLines } from '../../../lib/diffPairs';
+import { Segmented, Spinner } from '../../ui';
 import { Code, Toggle } from '../CodeParts';
 import { FileIcon, FileViewToggle } from '../FileList';
 import { CommentEditor, FindingCard, PendingCard, ThreadCard } from './ReviewParts';
@@ -93,6 +97,18 @@ type Row =
       tokens: Token[] | undefined;
       target: LineTarget | null;
     }
+  | {
+      /** Côte à côte : ancienne version à gauche, nouvelle à droite. */
+      kind: 'pair';
+      key: string;
+      path: string;
+      left: DiffLine | null;
+      right: DiffLine | null;
+      leftTokens: Token[] | undefined;
+      rightTokens: Token[] | undefined;
+      leftTarget: LineTarget | null;
+      rightTarget: LineTarget | null;
+    }
   | { kind: 'threads'; key: string; threads: PrThread[] }
   | { kind: 'pending'; key: string; comment: PendingComment }
   | { kind: 'finding'; key: string; finding: AiFinding }
@@ -133,6 +149,9 @@ export function PrFilesPane({
   const syntax = useSettings((s) => s.syntaxHighlight);
   const ignoreWs = useSettings((s) => s.ignoreWhitespace);
   const showWs = useSettings((s) => s.showWhitespace);
+  // Unifié ou côte à côte, retour à la ligne : mêmes réglages que la vue de diff.
+  const mode = useSettings((s) => s.diffMode);
+  const wrap = useSettings((s) => s.diffWrap);
   const highlighter = useHighlighter(syntax);
   // Fichiers repliés ou dépliés à la main ; sinon, un fichier vu est replié.
   const [folded, setFolded] = useState<ReadonlyMap<string, boolean>>(() => new Map());
@@ -246,28 +265,69 @@ export function PrFilesPane({
         out.push({ kind: 'nopatch', key: `n:${file.path}`, file });
         continue;
       }
+      const tokensOf = (line: DiffLine) =>
+        tokens.get(line) ?? tokens.get(pairedFrom.get(line) ?? line);
+      // Fils, commentaires en attente, remarques et formulaire ouvert d'une ligne, sous elle.
+      const attach = (target: LineTarget | null) => {
+        if (!target) return;
+        const where = lineKey(file.path, target.side, target.line);
+        const threads = byLine.get(where);
+        if (threads) out.push({ kind: 'threads', key: `t:${where}`, threads });
+        for (const comment of pendingAt.get(where) ?? [])
+          out.push({ kind: 'pending', key: `p:${comment.id}`, comment });
+        for (const finding of findingsAt.get(where) ?? [])
+          out.push({ kind: 'finding', key: `a:${finding.id}`, finding });
+        if (
+          composer &&
+          composer.path === file.path &&
+          composer.side === target.side &&
+          composer.line === target.line
+        )
+          out.push({ kind: 'composer', key: `c:${where}`, composer });
+      };
+      // Ligne de contexte : un fil posé côté ancienne version (côte à côte chez l'hébergeur)
+      // est montré aussi.
+      const contextLeft = (line: DiffLine | null): LineTarget | null =>
+        line?.kind === 'context' && line.oldNo !== null
+          ? { side: 'left', line: line.oldNo, other: line.newNo }
+          : null;
+      const attachContextLeft = (line: DiffLine | null) => {
+        const left = contextLeft(line);
+        if (!left) return;
+        const where = lineKey(file.path, 'left', left.line);
+        const threads = byLine.get(where);
+        if (threads) out.push({ kind: 'threads', key: `t:${where}`, threads });
+      };
       hunks.forEach((hunk, h) => {
         out.push({ kind: 'hunk', key: `h:${file.path}:${h}`, header: hunk.header });
+        if (mode === 'split') {
+          pairDiffLines(hunk.lines).forEach(({ left, right }, i) => {
+            // Ligne de contexte (la même des deux côtés) : commentée depuis la droite.
+            const leftTarget = left && left !== right ? lineTarget(left) : null;
+            const rightTarget = right ? lineTarget(right) : null;
+            out.push({
+              kind: 'pair',
+              key: `l:${file.path}:${h}:${i}`,
+              path: file.path,
+              left,
+              right,
+              leftTokens: left ? tokensOf(left) : undefined,
+              rightTokens: right ? tokensOf(right) : undefined,
+              leftTarget,
+              rightTarget,
+            });
+            attach(leftTarget);
+            attach(rightTarget);
+            attachContextLeft(right);
+          });
+          return;
+        }
         hunk.lines.forEach((line, i) => {
           const target = lineTarget(line);
           const key = `l:${file.path}:${h}:${i}`;
-          const lineTokens = tokens.get(line) ?? tokens.get(pairedFrom.get(line) ?? line);
-          out.push({ kind: 'line', key, path: file.path, line, tokens: lineTokens, target });
-          if (!target) return;
-          const where = lineKey(file.path, target.side, target.line);
-          const threads = byLine.get(where);
-          if (threads) out.push({ kind: 'threads', key: `t:${where}`, threads });
-          for (const comment of pendingAt.get(where) ?? [])
-            out.push({ kind: 'pending', key: `p:${comment.id}`, comment });
-          for (const finding of findingsAt.get(where) ?? [])
-            out.push({ kind: 'finding', key: `a:${finding.id}`, finding });
-          if (
-            composer &&
-            composer.path === file.path &&
-            composer.side === target.side &&
-            composer.line === target.line
-          )
-            out.push({ kind: 'composer', key: `c:${where}`, composer });
+          out.push({ kind: 'line', key, path: file.path, line, tokens: tokensOf(line), target });
+          attach(target);
+          attachContextLeft(line);
         });
       });
     }
@@ -283,6 +343,7 @@ export function PrFilesPane({
     pending,
     located,
     composer,
+    mode,
   ]);
 
   // Recherche (Ctrl+F) dans tous les fichiers, même repliés : la correspondance choisie
@@ -311,7 +372,13 @@ export function PrFilesPane({
     getScrollElement: () => scrollRef.current,
     estimateSize: (i) => {
       const kind = rows[i].kind;
-      return kind === 'line' ? 20 : kind === 'file' ? 38 : kind === 'hunk' ? 28 : 120;
+      return kind === 'line' || kind === 'pair'
+        ? 20
+        : kind === 'file'
+          ? 38
+          : kind === 'hunk'
+            ? 28
+            : 120;
     },
     getItemKey: (i) => rows[i].key,
     overscan: 24,
@@ -321,12 +388,14 @@ export function PrFilesPane({
   useEffect(() => {
     if (!focus) return;
     const frame = requestAnimationFrame(() => {
+      const hits = (target: LineTarget | null) =>
+        target?.side === focus.side && target.line === focus.line;
       const index = rows.findIndex(
         (r) =>
-          r.kind === 'line' &&
-          r.path === focus.path &&
-          r.target?.side === focus.side &&
-          r.target.line === focus.line,
+          (r.kind === 'line' && r.path === focus.path && hits(r.target)) ||
+          (r.kind === 'pair' &&
+            r.path === focus.path &&
+            (hits(r.leftTarget) || hits(r.rightTarget))),
       );
       if (index >= 0) virtualizer.scrollToIndex(index, { align: 'center' });
     });
@@ -338,7 +407,11 @@ export function PrFilesPane({
   useEffect(() => {
     if (!found) return;
     const frame = requestAnimationFrame(() => {
-      const index = rows.findIndex((r) => r.kind === 'line' && r.line === found.line);
+      const index = rows.findIndex(
+        (r) =>
+          (r.kind === 'line' && r.line === found.line) ||
+          (r.kind === 'pair' && (r.left === found.line || r.right === found.line)),
+      );
       if (index >= 0) virtualizer.scrollToIndex(index, { align: 'center' });
     });
     return () => cancelAnimationFrame(frame);
@@ -419,6 +492,14 @@ export function PrFilesPane({
       <aside className="review-files-side">
         <div className="review-file-tools">
           <FileViewToggle />
+          <Segmented<'unified' | 'split'>
+            value={mode}
+            onChange={(m) => useSettings.getState().set({ diffMode: m })}
+            options={[
+              { value: 'unified', label: <Rows3 size={14} />, title: t('repo.diff.unified') },
+              { value: 'split', label: <Columns2 size={14} />, title: t('repo.diff.split') },
+            ]}
+          />
           <span
             className="review-viewed-count"
             title={t('review.files.viewedProgress', { n: seen, total })}
@@ -443,6 +524,14 @@ export function PrFilesPane({
             iconOnly
           />
           <Toggle
+            on={wrap}
+            onChange={(v) => useSettings.getState().set({ diffWrap: v })}
+            icon={<WrapText size={14} />}
+            label={t('repo.diff.wrap')}
+            tip={t('repo.diff.wrapHint')}
+            iconOnly
+          />
+          <Toggle
             on={search.open}
             onChange={(v) => (v ? search.show() : search.close())}
             icon={<Search size={14} />}
@@ -460,7 +549,7 @@ export function PrFilesPane({
       <Splitter panel="reviewFiles" edge="end" max={sideMax} current={sideWidth} />
       <div className="review-diff-col">
         <DiffSearchBar search={search} />
-        <div className="review-diff diff-scroll" ref={scrollRef}>
+        <div className={`review-diff diff-scroll${wrap ? ' wrap' : ''}`} ref={scrollRef}>
           <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
             {virtualizer.getVirtualItems().map((item) => {
               const row = rows[item.index];
@@ -469,7 +558,7 @@ export function PrFilesPane({
                   key={item.key}
                   data-index={item.index}
                   ref={virtualizer.measureElement}
-                  className="review-row"
+                  className={`review-row${row.kind === 'line' || row.kind === 'pair' ? ' code-row' : ''}`}
                   style={{ transform: `translateY(${item.start}px)` }}
                 >
                   {row.kind === 'file' ? (
@@ -492,6 +581,35 @@ export function PrFilesPane({
                     />
                   ) : row.kind === 'hunk' ? (
                     <div className="diff-hunk review-hunk mono">{row.header}</div>
+                  ) : row.kind === 'pair' ? (
+                    <div className="diff-pair">
+                      {(['left', 'right'] as const).map((side) => {
+                        const line = side === 'left' ? row.left : row.right;
+                        const target = side === 'left' ? row.leftTarget : row.rightTarget;
+                        return (
+                          <ReviewLine
+                            key={side}
+                            half={side === 'left' ? 'old' : 'new'}
+                            path={row.path}
+                            line={line}
+                            tokens={side === 'left' ? row.leftTokens : row.rightTokens}
+                            target={detail.features.lineComments ? target : null}
+                            eol={showWs}
+                            marks={line ? search.marks.get(line) : undefined}
+                            current={line ? search.currentMarkOf(line) : null}
+                            composing={
+                              !!composer &&
+                              composer.path === row.path &&
+                              !!target &&
+                              composer.side === target.side &&
+                              target.line >= (composer.startLine ?? composer.line) &&
+                              target.line <= composer.line
+                            }
+                            onAdd={addComment}
+                          />
+                        );
+                      })}
+                    </div>
                   ) : row.kind === 'line' ? (
                     <ReviewLine
                       path={row.path}
@@ -842,6 +960,7 @@ const hasStats = (file: PrFile) => file.patch !== null || file.additions + file.
 
 /** Ligne du diff (astuce React : `memo` + props stables, seules les lignes touchées se redessinent). */
 const ReviewLine = memo(function ReviewLine({
+  half,
   path,
   line,
   tokens,
@@ -852,8 +971,11 @@ const ReviewLine = memo(function ReviewLine({
   composing,
   onAdd,
 }: {
+  /** Côte à côte : moitié gauche (ancienne version) ou droite ; absent : diff unifié. */
+  half?: 'old' | 'new';
   path: string;
-  line: DiffLine;
+  /** `null` : case vide d'une moitié (ligne ajoutée ou supprimée en face). */
+  line: DiffLine | null;
   tokens: Token[] | undefined;
   target: LineTarget | null;
   /** Fin de ligne visible (symboles invisibles). */
@@ -865,10 +987,11 @@ const ReviewLine = memo(function ReviewLine({
   onAdd: (path: string, target: LineTarget, extend: boolean) => void;
 }) {
   const t = useT();
+  if (!line) return <div className="diff-line blank" />;
   return (
     <div className={`diff-line ${line.kind}${composing ? ' composing' : ''}`}>
-      <span className="ln">{line.oldNo ?? ''}</span>
-      <span className="ln">{line.newNo ?? ''}</span>
+      {half !== 'new' && <span className="ln">{line.oldNo ?? ''}</span>}
+      {half !== 'old' && <span className="ln">{line.newNo ?? ''}</span>}
       <span className="sign review-sign">
         {target && (
           <button

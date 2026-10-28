@@ -10,6 +10,7 @@
 
 ### ✨ Novosti
 
+- **review:** pregled uporedo i prelom dugih linija
 - **AI:** dobavljač „kompatibilan sa OpenAI”, preuzet iz Kodame
 - **home:** bedž pregleda na čekanju i obaveštenje o novim zahtevima za pregled
 - **home:** prikaz „Moj rad”, grane za push i pull request-ovi sa svih naloga
@@ -41,6 +42,7 @@
 
 ### 🐛 Ispravke
 
+- **engine:** odbacivanje fajlova kojima su se promenili samo krajevi linija ili kodiranje
 - **app:** probne verzije prepoznate u beleškama o izdanju i ažuriranjima
 - **accounts:** svaki remote se prijavljuje sopstvenim nalogom
 - **accounts:** issues i pull request-ovi sa nalogom glavnog remote-a

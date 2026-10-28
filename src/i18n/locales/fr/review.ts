@@ -49,7 +49,7 @@ export const review = {
     unresolve: 'Rouvrir',
   },
   composer: {
-    title: 'Commentaire sur la {where}',
+    title: 'Commentaire : {where}',
     rangeHint: 'Maj+clic sur un autre « + » pour une plage',
     placeholder: 'Votre remarque (Markdown)…',
     add: 'Ajouter à la revue',
