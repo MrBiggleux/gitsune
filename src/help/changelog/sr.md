@@ -43,6 +43,7 @@
 ### 🐛 Ispravke
 
 - **engine:** odbacivanje fajlova kojima su se promenili samo krajevi linija ili kodiranje
+- **signing:** SSH potpisivanje sa 1Password-om instaliranim iz Microsoft Store-a
 - **app:** probne verzije prepoznate u beleškama o izdanju i ažuriranjima
 - **accounts:** svaki remote se prijavljuje sopstvenim nalogom
 - **accounts:** issues i pull request-ovi sa nalogom glavnog remote-a

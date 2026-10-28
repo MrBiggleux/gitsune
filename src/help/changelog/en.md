@@ -43,6 +43,7 @@
 ### 🐛 Fixes
 
 - **engine:** discarding files where only line endings or the encoding changed
+- **signing:** SSH signing with 1Password installed from the Microsoft Store
 - **app:** pre-releases recognized by release notes and updates
 - **accounts:** each remote signs in with its own account
 - **accounts:** issues and pull requests with the main remote's account

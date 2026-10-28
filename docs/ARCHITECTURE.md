@@ -371,7 +371,9 @@ se définissent aussi aux niveaux supérieurs (voir « Hiérarchie des règles �
   (`commit_create_buffer`), signé (`gpg --status-fd=2 -bsau <clé>` sur l'entrée standard, ligne
   `SIG_CREATED` exigée ; `ssh-keygen -Y sign -n git -f <clé> <fichier>`, signature dans
   `<fichier>.sig`, forme attendue aussi par les remplaçants comme `op-ssh-sign` ; clé SSH donnée
-  en clair : fichier temporaire et `-U`), enregistré (`commit_signed`), puis la branche (ou HEAD
+  en clair : fichier temporaire et `-U` ; fichiers temporaires dans `.git`, pas dans `%TEMP%` où
+  Windows redirige les fichiers créés par un programme empaqueté comme 1Password du Store),
+  enregistré (`commit_signed`), puis la branche (ou HEAD
   détachée) avancée avec son reflog. Sans `commit.gpgsign`, `repo.commit` comme avant. Concerne
   commit, amend, commit de fusion, cherry-pick, revert et leur suite après conflits (pas les
   remises, ni les étapes de rebase qui passent par libgit2). Les phrases de passe restent chez
