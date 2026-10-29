@@ -16,7 +16,7 @@
 //!
 //! Ce module ne dépend pas de Tauri : l'application lui donne ses dossiers.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -1735,10 +1735,16 @@ fn make_hooks_executable(dir: &Path) {
 /// Empreinte stable (FNV-1a 64 bits) des chemins et contenus d'un dossier, `.git` exclu.
 /// Stable d'une version de Rust à l'autre (contrairement au hachage de la bibliothèque
 /// standard) : elle est gardée dans la configuration.
+///
+/// Le contenu n'est relu que si un fichier a changé (chemin, taille ou date) depuis le
+/// dernier calcul : une source dossier de 200 Mo sur un partage réseau n'est plus lue
+/// octet par octet à chaque vérification.
 pub fn folder_hash(dir: &Path) -> Result<String> {
     let mut files = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
     let mut bytes = 0u64;
+    // Empreinte rapide des métadonnées (chemins, tailles, dates).
+    let mut listing: Vec<(PathBuf, u64, u128)> = Vec::new();
     while let Some(d) = stack.pop() {
         for entry in fs::read_dir(&d)? {
             let entry = entry?;
@@ -1751,13 +1757,34 @@ pub fn folder_hash(dir: &Path) -> Result<String> {
             if kind.is_dir() {
                 stack.push(path);
             } else if kind.is_file() || kind.is_symlink() {
-                bytes += entry.metadata().map(|m| m.len()).unwrap_or(0);
+                let meta = entry.metadata().ok();
+                let len = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+                let modified = meta
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                bytes += len;
+                listing.push((path.clone(), len, modified));
                 files.push(path);
                 if files.len() > MAX_FILES || bytes > MAX_BYTES {
                     bail!(FileTooLarge, dir.to_string_lossy());
                 }
             }
         }
+    }
+    listing.sort();
+    let signature = fnv(listing.iter().flat_map(|(path, len, modified)| {
+        let mut part = path.to_string_lossy().into_owned().into_bytes();
+        part.extend_from_slice(&len.to_le_bytes());
+        part.extend_from_slice(&modified.to_le_bytes());
+        part
+    }));
+    if let Some(hash) = FOLDER_HASHES.lock().ok().and_then(|cache| {
+        let (seen, hash) = cache.as_ref()?.get(dir)?;
+        (*seen == signature).then(|| hash.clone())
+    }) {
+        return Ok(hash);
     }
     files.sort();
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
@@ -1774,7 +1801,26 @@ pub fn folder_hash(dir: &Path) -> Result<String> {
         feed(&fs::read(&path).unwrap_or_default());
         feed(&[0]);
     }
-    Ok(format!("{hash:016x}"))
+    let hash = format!("{hash:016x}");
+    if let Ok(mut cache) = FOLDER_HASHES.lock() {
+        cache
+            .get_or_insert_with(HashMap::new)
+            .insert(dir.to_path_buf(), (signature, hash.clone()));
+    }
+    Ok(hash)
+}
+
+/// Empreintes des dossiers déjà calculées, avec la signature de leurs métadonnées.
+static FOLDER_HASHES: Mutex<Option<HashMap<PathBuf, (u64, String)>>> = Mutex::new(None);
+
+/// FNV-1a 64 bits d'une suite d'octets.
+fn fnv(bytes: impl Iterator<Item = u8>) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in bytes {
+        hash ^= u64::from(b);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    hash
 }
 
 /// Copie récursive (`.git` et liens symboliques exclus : jamais un fichier pris hors de la

@@ -1,13 +1,13 @@
 //! GitLab (gitlab.com et instances auto-hébergées) : API v4 avec un jeton personnel.
 
-use futures::future::join_all;
+use futures::stream::{self, StreamExt};
 use gitsune_core::types::{HostedRepo, ProviderKind};
 use gitsune_core::Error;
 use serde_json::{json, Value};
 
 use super::{
     check_status, net_error, parse_time, text, AvatarRequest, AvatarResult, CheckRun, CheckState,
-    PrFilter, PullRequest, RemoteRepo, ReviewState, Reviewer,
+    PrFilter, PullRequest, RemoteRepo, ReviewState, Reviewer, PR_DETAILS_PARALLEL,
 };
 use crate::accounts::{Account, AccountCheck};
 
@@ -115,6 +115,7 @@ pub async fn pull_requests(
     token: &str,
     hosted: &HostedRepo,
     filter: PrFilter,
+    light: bool,
 ) -> Result<Vec<PullRequest>, Error> {
     let project = format!(
         "{}/projects/{}",
@@ -134,17 +135,35 @@ pub async fn pull_requests(
     )
     .await?;
     let items: Vec<Value> = list.as_array().cloned().unwrap_or_default();
-    let details = join_all(items.iter().map(|mr| {
-        let iid = mr["iid"].as_u64().unwrap_or(0);
-        let approvals = format!("{project}/merge_requests/{iid}/approvals");
-        let pipelines = format!("{project}/merge_requests/{iid}/pipelines?per_page=1");
-        async move {
-            let approvals = get(client, &approvals, token).await.ok();
-            let pipeline = get(client, &pipelines, token).await.ok();
-            (approvals, pipeline)
-        }
-    }))
-    .await;
+    // Approbations et dernier pipeline de chaque MR : au plus `PR_DETAILS_PARALLEL` requêtes
+    // à la fois (au lieu de 2 × 50 d'un coup), aucune en mode léger. Astuce Rust :
+    // `buffered` garde l'ordre des MR, contrairement à `buffer_unordered`.
+    let project = &project;
+    let details: Vec<(Option<Value>, Option<Value>)> = if light {
+        vec![(None, None); items.len()]
+    } else {
+        // Futures construites d'abord (pas de fermeture dans le flux : les commandes Tauri
+        // exigent des futures `Send` pour toute durée de vie).
+        let requests: Vec<_> = items
+            .iter()
+            .map(|mr| {
+                let iid = mr["iid"].as_u64().unwrap_or(0);
+                let approvals = format!("{project}/merge_requests/{iid}/approvals");
+                let pipelines = format!("{project}/merge_requests/{iid}/pipelines?per_page=1");
+                async move {
+                    let (approvals, pipeline) = futures::join!(
+                        get(client, &approvals, token),
+                        get(client, &pipelines, token)
+                    );
+                    (approvals.ok(), pipeline.ok())
+                }
+            })
+            .collect();
+        stream::iter(requests)
+            .buffered(PR_DETAILS_PARALLEL / 2)
+            .collect()
+            .await
+    };
 
     Ok(items
         .iter()
@@ -260,23 +279,30 @@ pub async fn avatars(
     requests: &[AvatarRequest],
 ) -> Result<Vec<AvatarResult>, Error> {
     let base = api(account);
-    let results = join_all(requests.iter().map(|r| async {
-        let url = reqwest::Url::parse_with_params(
-            &format!("{base}/avatar"),
-            &[("size", "96"), ("email", r.email.as_str())],
-        );
-        let avatar = match url {
-            Ok(url) => get(client, url.as_str(), token).await.ok(),
-            Err(_) => None,
-        }
-        .and_then(|v| v["avatar_url"].as_str().map(str::to_string))
-        .filter(|u| !u.contains("gravatar.com"));
-        AvatarResult {
-            email: r.email.clone(),
-            url: avatar,
-        }
-    }))
-    .await;
+    // Une requête par adresse (pas de recherche groupée chez GitLab) : 6 à la fois au plus.
+    let lookups: Vec<_> = requests
+        .iter()
+        .map(|r| {
+            let email = r.email.clone();
+            let url = reqwest::Url::parse_with_params(
+                &format!("{base}/avatar"),
+                &[("size", "96"), ("email", r.email.as_str())],
+            );
+            async move {
+                let avatar = match url {
+                    Ok(url) => get(client, url.as_str(), token).await.ok(),
+                    Err(_) => None,
+                }
+                .and_then(|v| v["avatar_url"].as_str().map(str::to_string))
+                .filter(|u| !u.contains("gravatar.com"));
+                AvatarResult { email, url: avatar }
+            }
+        })
+        .collect();
+    let results: Vec<AvatarResult> = stream::iter(lookups)
+        .buffer_unordered(PR_DETAILS_PARALLEL)
+        .collect()
+        .await;
     Ok(results)
 }
 

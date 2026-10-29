@@ -79,8 +79,18 @@
 - **Rechargements** (`store/repos.ts`) : après un changement de fichier, l'historique n'est relu
   que si les références, HEAD, les remises ou la portée du graphe ont changé ; les données
   identiques gardent le même objet, pour que les composants ne se re-rendent pas. Les longues
-  listes (graphe, fichiers modifiés) sont virtualisées. Les rafraîchissements d'un dépôt sont
-  en série : une rafale d'événements du watcher n'en lance qu'un de plus après celui en cours.
+  listes (graphe, fichiers modifiés) sont virtualisées ; celles qui défilent avec d'autres contenus
+  (branches et tags de la barre latérale, espaces de travail, recherche rapide, issues, PR)
+  sont montées par tranches de 150 lignes à l'approche du bas (`hooks/useChunks.ts`), lignes
+  en `memo`, animations limitées aux 30 premières. Les rafraîchissements d'un dépôt sont
+  en série : une rafale d'événements du watcher n'en lance qu'un de plus après celui en cours,
+  avec les besoins réunis. Le watcher dit ce qui a changé (`RepoChange`, `lib/repoChange.ts`) :
+  fichier ou index → l'état seul ; branches distantes, tags, remises → les références seules ;
+  HEAD, branche locale, opération en cours → tout. Un changement déjà couvert par un
+  rechargement commencé après lui (celui qui suit une opération de l'application) est ignoré,
+  et ceux du watcher seul sont espacés d'au moins la durée du précédent (400 ms à 10 s). Les
+  fichiers signalés font relire le diff affiché (`store/fileChanges.ts`), même si l'état ne
+  change pas.
   À l'ouverture, l'onglet n'attend que la lecture légère du dépôt (`openRepo` sans comptes) ;
   le graphe s'affiche avant l'état de la copie de travail, dont sont déduits les nombres de
   fichiers modifiés.
@@ -207,7 +217,10 @@
   surveillance par dossier), seuls les dossiers non ignorés par .gitignore sont surveillés,
   complétés quand des dossiers apparaissent ou que .gitignore change ; ailleurs, surveillance
   récursive. Partout, les changements de chemins ignorés et les simples lectures ne
-  déclenchent pas de rafraîchissement.
+  déclenchent pas de rafraîchissement. Anti-rebond glissant : un lot part après 300 ms sans
+  événement, au plus tard après 2 s ; il est classé (copie de travail avec ses fichiers, au
+  plus 500, index, HEAD/branches locales, autres références) et envoyé avec la date de son
+  dernier événement.
 - **Chargement à la demande** (`lib/lazyViews.ts`, `components/LazyViews.tsx`) : vues et
   dialogues lourds ou rares (conflits, PR, issues, statistiques, comptes, paramètres, aide…) et
   coloration syntaxique (Prism, `lib/highlight/lazy.ts`) sont chargés au premier besoin, puis
@@ -358,7 +371,9 @@ se définissent aussi aux niveaux supérieurs (voir « Hiérarchie des règles �
   (`commit_create_buffer`), signé (`gpg --status-fd=2 -bsau <clé>` sur l'entrée standard, ligne
   `SIG_CREATED` exigée ; `ssh-keygen -Y sign -n git -f <clé> <fichier>`, signature dans
   `<fichier>.sig`, forme attendue aussi par les remplaçants comme `op-ssh-sign` ; clé SSH donnée
-  en clair : fichier temporaire et `-U`), enregistré (`commit_signed`), puis la branche (ou HEAD
+  en clair : fichier temporaire et `-U` ; fichiers temporaires dans `.git`, pas dans `%TEMP%` où
+  Windows redirige les fichiers créés par un programme empaqueté comme 1Password du Store),
+  enregistré (`commit_signed`), puis la branche (ou HEAD
   détachée) avancée avec son reflog. Sans `commit.gpgsign`, `repo.commit` comme avant. Concerne
   commit, amend, commit de fusion, cherry-pick, revert et leur suite après conflits (pas les
   remises, ni les étapes de rebase qui passent par libgit2). Les phrases de passe restent chez

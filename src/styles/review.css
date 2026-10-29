@@ -422,8 +422,10 @@
 .review-file-tools {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
+  row-gap: 4px;
   padding: 5px 6px;
   border-bottom: 1px solid var(--border);
 }
@@ -562,6 +564,12 @@
   top: 0;
   left: 0;
   width: 100%;
+}
+/* Sans retour à la ligne : une ligne de code prend toute sa largeur (fond coloré compris),
+   la vue défile horizontalement. */
+.review-diff:not(.wrap) .review-row.code-row {
+  width: max-content;
+  min-width: 100%;
 }
 .review-file-head {
   display: flex;

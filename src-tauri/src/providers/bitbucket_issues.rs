@@ -3,6 +3,9 @@
 //! couleur). Authentification Basic : nom d'utilisateur et mot de passe d'application, ou
 //! adresse et jeton d'API Atlassian. Portées : `issue` pour lire, `issue:write` pour modifier.
 
+use std::collections::HashMap;
+use std::sync::Mutex;
+
 use gitsune_core::types::HostedRepo;
 use gitsune_core::{err, Error};
 use serde_json::{json, Value};
@@ -25,8 +28,13 @@ const KINDS: &[&str] = &["bug", "enhancement", "proposal", "task"];
 
 /* ── Requêtes ─────────────────────────────────────────────────────────────── */
 
-/// Identifiants essayés pour l'authentification Basic : le nom d'utilisateur (mot de passe
-/// d'application), puis l'adresse du compte (jeton d'API Atlassian).
+/// Identifiant accepté par compte (nom d'utilisateur ou adresse), retenu pour la session :
+/// les requêtes suivantes l'essaient d'abord, au lieu d'être toutes doublées après un 401.
+static WORKING_LOGIN: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+/// Identifiants essayés pour l'authentification Basic : celui qui a déjà fonctionné pour ce
+/// compte, sinon le nom d'utilisateur (mot de passe d'application), puis l'adresse du compte
+/// (jeton d'API Atlassian).
 fn logins(account: &Account) -> Vec<String> {
     let mut out = vec![account.username.clone()];
     if let Some(email) = account.email.as_ref().filter(|e| !e.is_empty()) {
@@ -34,7 +42,22 @@ fn logins(account: &Account) -> Vec<String> {
             out.push(email.clone());
         }
     }
+    let known = WORKING_LOGIN
+        .lock()
+        .ok()
+        .and_then(|map| map.as_ref()?.get(&account.id).cloned());
+    if let Some(index) = known.and_then(|login| out.iter().position(|l| *l == login)) {
+        let login = out.remove(index);
+        out.insert(0, login);
+    }
     out
+}
+
+fn remember_login(account: &Account, login: &str) {
+    if let Ok(mut map) = WORKING_LOGIN.lock() {
+        map.get_or_insert_with(HashMap::new)
+            .insert(account.id.clone(), login.to_string());
+    }
 }
 
 /// Requête à l'API. 401 : identifiants refusés ; 403 : portée manquante ; 404 : introuvable.
@@ -60,6 +83,7 @@ async fn request(
         let response = builder.send().await.map_err(net_error)?;
         let status = response.status().as_u16();
         if (200..300).contains(&status) {
+            remember_login(account, login);
             if status == 204 {
                 return Ok(Value::Null);
             }

@@ -14,6 +14,7 @@ import {
   Pilcrow,
   Plus,
   Rows3,
+  WrapText,
   Search,
   Space,
   UnfoldVertical,
@@ -38,6 +39,7 @@ import {
   type Hunk,
   type LineRef,
 } from '../../lib/types';
+import { useFileVersion } from '../../store/fileChanges';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { attempt, errorText, notify } from '../../store/toasts';
@@ -51,6 +53,7 @@ import { isMedia, MediaDiff } from './MediaDiff';
 import { DiffSearchBar } from './DiffSearch';
 import { openBlame, openFileHistory } from './historyMenu';
 import { useDiffSearch } from '../../hooks/useDiffSearch';
+import { pairDiffLines } from '../../lib/diffPairs';
 import { lineText, type Mark, type Match } from '../../lib/diffSearch';
 
 /** Lignes de contexte proposées par les boutons − / +. */
@@ -72,27 +75,9 @@ type Item =
   | { kind: 'line'; hunk: number; line: DiffLine }
   | { kind: 'pair'; hunk: number; left: DiffLine | null; right: DiffLine | null };
 
-/** Côte à côte : on aligne chaque bloc de suppressions avec les ajouts qui le suivent. */
-function pairLines(lines: DiffLine[], hunk: number): Item[] {
-  const items: Item[] = [];
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-    if (line.kind === 'context' || line.kind === 'meta') {
-      items.push({ kind: 'pair', hunk, left: line, right: line });
-      i++;
-      continue;
-    }
-    const dels: DiffLine[] = [];
-    const adds: DiffLine[] = [];
-    while (lines[i]?.kind === 'del') dels.push(lines[i++]);
-    while (lines[i]?.kind === 'add') adds.push(lines[i++]);
-    for (let k = 0; k < Math.max(dels.length, adds.length); k++) {
-      items.push({ kind: 'pair', hunk, left: dels[k] ?? null, right: adds[k] ?? null });
-    }
-  }
-  return items;
-}
+/** Côte à côte : chaque bloc de suppressions aligné avec les ajouts qui le suivent. */
+const pairLines = (lines: DiffLine[], hunk: number): Item[] =>
+  pairDiffLines(lines).map((pair) => ({ kind: 'pair', hunk, ...pair }));
 
 /** Texte d'un bloc au format patch (pour le presse-papiers). */
 const hunkPatch = (hunk: Hunk) =>
@@ -122,15 +107,25 @@ export function DiffView({
   embedded?: boolean;
 }) {
   const t = useT();
-  const settings = useSettings();
-  const { diffMode: mode, diffContext, diffWholeFile, ignoreWhitespace } = settings;
-  const { showWhitespace, syntaxHighlight } = settings;
+  // Un sélecteur par réglage : changer un autre réglage (thème, langue…) ne redessine pas
+  // le diff (astuce React : `useSettings()` sans sélecteur s'abonne à tout le store).
+  const mode = useSettings((s) => s.diffMode);
+  const diffContext = useSettings((s) => s.diffContext);
+  const diffWholeFile = useSettings((s) => s.diffWholeFile);
+  const ignoreWhitespace = useSettings((s) => s.ignoreWhitespace);
+  const showWhitespace = useSettings((s) => s.showWhitespace);
+  const wrap = useSettings((s) => s.diffWrap);
+  const syntaxHighlight = useSettings((s) => s.syntaxHighlight);
+  const set = useSettings((s) => s.set);
   const [diff, setDiff] = useState<FileDiff | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Les modifications du dépôt (indexation d'un bloc…) rechargent le diff de la copie de
   // travail ; celui d'un commit ne change jamais (pas de relecture à chaque enregistrement).
   const liveStatus = useRepo(path)?.status;
   const status = target.kind === 'workdir' ? liveStatus : null;
+  // Fichier modifié ailleurs (éditeur) sans que la liste des modifications change : la
+  // surveillance le signale, le diff est relu (voir store/fileChanges.ts).
+  const fileVersion = useFileVersion(path, target.kind === 'workdir' ? target.path : null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const key = JSON.stringify(target);
   // Relecture après une action faite ici (bloc ou lignes) : le statut du dépôt peut rester
@@ -157,7 +152,7 @@ export function DiffView({
     };
     // `key` résume `target` (objet recréé à chaque rendu).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, key, status, options, reloads]);
+  }, [path, key, status, fileVersion, options, reloads]);
 
   // Jetons colorés de chaque ligne, calculés une fois par diff (astuce React : une Map
   // indexée par l'objet ligne évite de recalculer pendant le défilement).
@@ -409,7 +404,6 @@ export function DiffView({
 
   const workdir = target.kind === 'workdir' ? target : null;
   const { dir, file } = splitPath(target.path);
-  const set = settings.set;
   const stepIndex = CONTEXT_STEPS.findIndex((n) => n >= diffContext);
   const changeContext = (step: 1 | -1) => {
     const index = Math.max(
@@ -709,6 +703,14 @@ export function DiffView({
             iconOnly
           />
           <Toggle
+            on={wrap}
+            onChange={(v) => set({ diffWrap: v })}
+            icon={<WrapText size={14} />}
+            label={t('repo.diff.wrap')}
+            tip={t('repo.diff.wrapHint')}
+            iconOnly
+          />
+          <Toggle
             on={syntaxHighlight}
             onChange={(v) => set({ syntaxHighlight: v })}
             icon={<Highlighter size={14} />}
@@ -736,7 +738,7 @@ export function DiffView({
           <Spinner />
         </div>
       ) : (diff.binary || diff.tooLarge) && isMedia(diff.path) ? (
-        <MediaDiff path={path} target={target} watch={status} />
+        <MediaDiff path={path} target={target} watch={status} version={fileVersion} />
       ) : diff.binary ? (
         <Empty icon={<FileWarning size={36} />} title={t('repo.diff.binaryTitle')}>
           {t('repo.diff.binaryBody')}
@@ -748,7 +750,7 @@ export function DiffView({
       ) : !diff.hunks.length ? (
         <Empty title={t('repo.diff.noContentTitle')}>{t('repo.diff.noContentBody')}</Empty>
       ) : (
-        <div className={`diff-scroll ${mode}`} ref={scrollRef}>
+        <div className={`diff-scroll ${mode}${wrap ? ' wrap' : ''}`} ref={scrollRef}>
           <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
             {virtualizer.getVirtualItems().map((v) => {
               const item = items[v.index];

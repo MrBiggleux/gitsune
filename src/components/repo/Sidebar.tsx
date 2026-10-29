@@ -22,12 +22,23 @@ import {
   Lock,
   FolderTree,
 } from 'lucide-react';
-import { memo, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useChunks } from '../../hooks/useChunks';
 import { useT } from '../../i18n';
 import type { SidebarSection } from '../../lib/sidebarSections';
 import { git, mainRemote } from '../../lib/actions';
 import { groupStacks } from '../../lib/prStacks';
 import { sortTags, type TagSort } from '../../lib/refSort';
+import { buildTree, prefixKeys, visibleRows, type TreeNode } from '../../lib/refTree';
 import type { RefInfo, StashInfo } from '../../lib/types';
 import { useIssues } from '../../store/issues';
 import { formatShortcut } from '../../lib/shortcuts';
@@ -51,48 +62,6 @@ import {
   useRepoSettings,
   useVisibleRefs,
 } from '../../store/repoSettings';
-
-interface TreeNode {
-  name: string;
-  key: string;
-  ref?: RefInfo;
-  children: TreeNode[];
-}
-
-const collator = new Intl.Collator();
-
-/** Arbre des branches d'après les « / » de leur nom (feature/x, feature/y → dossier feature). */
-function buildTree(refs: RefInfo[], strip = 0): TreeNode[] {
-  const root: TreeNode = { name: '', key: '', children: [] };
-  // Dossiers par nœud et par nom : pas de recherche linéaire dans les enfants (des milliers
-  // de branches à plat).
-  const folders = new Map<TreeNode, Map<string, TreeNode>>();
-  for (const ref of refs) {
-    const parts = ref.shorthand.split('/').slice(strip);
-    let node = root;
-    parts.forEach((part, i) => {
-      const leaf = i === parts.length - 1;
-      if (leaf) {
-        node.children.push({ name: part, key: parts.join('/'), children: [], ref });
-        return;
-      }
-      let byName = folders.get(node);
-      if (!byName) folders.set(node, (byName = new Map()));
-      let child = byName.get(part);
-      if (!child) {
-        child = { name: part, key: parts.slice(0, i + 1).join('/'), children: [] };
-        byName.set(part, child);
-        node.children.push(child);
-      }
-      node = child;
-    });
-  }
-  const sort = (nodes: TreeNode[]): TreeNode[] =>
-    nodes
-      .sort((a, b) => Number(!!a.ref) - Number(!!b.ref) || collator.compare(a.name, b.name))
-      .map((n) => ({ ...n, children: sort(n.children) }));
-  return sort(root.children);
-}
 
 /**
  * Accès rapide aux modifications en cours : sélectionne la ligne « Modifications en cours »
@@ -178,18 +147,44 @@ export const Sidebar = memo(function Sidebar({
     const locals = refs.filter((r) => r.kind === 'local');
     const remoteRefs = refs.filter((r) => r.kind === 'remote' && !r.shorthand.endsWith('/HEAD'));
     const tags = refs.filter((r) => r.kind === 'tag');
-    const byRemote = new Map(
-      (remoteNames ?? []).map((r) => [
-        r.name,
+    // Un dossier par remote (origin ouvert, les autres repliés), ses branches dessous.
+    const remoteTree: TreeNode[] = (remoteNames ?? []).map((r) => ({
+      name: r.name,
+      key: `remote:${r.name}`,
+      remote: r.name,
+      defaultOpen: r.name === 'origin',
+      children: prefixKeys(
         buildTree(
           remoteRefs.filter((ref) => ref.shorthand.startsWith(`${r.name}/`)),
           1,
         ),
-      ]),
-    );
-    return { locals, localTree: buildTree(locals), remoteRefs, byRemote, tags };
+        `${r.name}/`,
+      ),
+    }));
+    return { locals, localTree: buildTree(locals), remoteRefs, remoteTree, tags };
   }, [refs, remoteNames]);
-  const sortedTags = useMemo(() => sortTags(trees.tags, tagSort), [trees.tags, tagSort]);
+  const tagNodes = useMemo(
+    () =>
+      sortTags(trees.tags, tagSort).map((ref): TreeNode => ({
+        name: ref.shorthand,
+        key: ref.name,
+        ref,
+        children: [],
+      })),
+    [trees.tags, tagSort],
+  );
+  // Fonction stable : les lignes (`memo`) ne se redessinent pas à chaque rendu de la barre.
+  const navigate = useRef(onNavigate);
+  useEffect(() => {
+    navigate.current = onNavigate;
+  });
+  const select = useCallback(
+    (id: string) => {
+      useRepos.getState().select(path, { kind: 'commit', id });
+      navigate.current?.();
+    },
+    [path],
+  );
   // Branches dont la branche suivie a disparu : fusionnées (squash, rebase…) ou non ?
   useEffect(() => {
     void refreshMergeStates(path);
@@ -202,7 +197,6 @@ export const Sidebar = memo(function Sidebar({
   if (!repo?.info) return null;
 
   const { locals, remoteRefs, tags } = trees;
-  const remotes = repo.info.remotes.map((r) => r.name);
   const prs = repo.prs?.items ?? [];
   // PR empilées : la base, puis celles posées dessus, indentées sous elle.
   const prRows = prGroups
@@ -215,11 +209,6 @@ export const Sidebar = memo(function Sidebar({
   const forced = filter.trim().length > 0;
   // Le filtre ne porte que sur les branches et les tags : inutile si tout est masqué.
   const filterable = shows('local') || shows('remote') || shows('tags');
-
-  const select = (id: string) => {
-    useRepos.getState().select(path, { kind: 'commit', id });
-    onNavigate?.();
-  };
 
   return (
     <div className="sidebar">
@@ -275,7 +264,13 @@ export const Sidebar = memo(function Sidebar({
                 }),
             }}
           >
-            <Tree nodes={trees.localTree} path={path} onSelect={select} forced={forced} />
+            <RefTree
+              nodes={trees.localTree}
+              path={path}
+              onSelect={select}
+              forced={forced}
+              reset={deferredFilter}
+            />
           </Section>
         )}
 
@@ -293,25 +288,13 @@ export const Sidebar = memo(function Sidebar({
               onClick: () => useUi.getState().open({ kind: 'remote', path }),
             }}
           >
-            {remotes.map((remote) => (
-              <Folderish
-                key={remote}
-                name={remote}
-                icon={<Cloud size={13} />}
-                depth={0}
-                forced={forced}
-                defaultOpen={remote === 'origin'}
-                onContextMenu={(e) => openMenu(e, remoteMenu(path, remote))}
-              >
-                <Tree
-                  nodes={trees.byRemote.get(remote) ?? []}
-                  path={path}
-                  onSelect={select}
-                  depth={1}
-                  forced={forced}
-                />
-              </Folderish>
-            ))}
+            <RefTree
+              nodes={trees.remoteTree}
+              path={path}
+              onSelect={select}
+              forced={forced}
+              reset={deferredFilter}
+            />
           </Section>
         )}
 
@@ -408,16 +391,13 @@ export const Sidebar = memo(function Sidebar({
                 ]),
             }}
           >
-            {sortedTags.map((ref) => (
-              <RefItem
-                key={ref.name}
-                refInfo={ref}
-                label={ref.shorthand}
-                path={path}
-                depth={0}
-                onSelect={select}
-              />
-            ))}
+            <RefTree
+              nodes={tagNodes}
+              path={path}
+              onSelect={select}
+              forced={forced}
+              reset={deferredFilter}
+            />
           </Section>
         )}
 
@@ -519,91 +499,99 @@ function Section({
   );
 }
 
-function Tree({
+/**
+ * Branches ou tags d'une section, à plat (dossiers d'après les « / » des noms). Seules les
+ * lignes visibles sont montées, par tranches (`useChunks`) : la première lettre tapée
+ * dans le filtre (toutes les sections ouvertes) ne monte plus des milliers de lignes d'un
+ * coup. `reset` (le filtre) : on repart d'une tranche quand il change.
+ */
+const RefTree = memo(function RefTree({
   nodes,
   path,
   onSelect,
-  depth = 0,
   forced,
+  reset,
 }: {
   nodes: TreeNode[];
   path: string;
   onSelect: (id: string) => void;
-  depth?: number;
   forced: boolean;
+  reset: string;
 }) {
+  // Dossiers repliés ou dépliés par rapport à leur état par défaut.
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
+  const rows = useMemo(() => visibleRows(nodes, toggled, forced), [nodes, toggled, forced]);
+  const { limit, more, sentinel } = useChunks(rows.length, reset);
+  const toggle = useCallback(
+    (key: string) =>
+      setToggled((previous) => {
+        const next = new Set(previous);
+        if (!next.delete(key)) next.add(key);
+        return next;
+      }),
+    [],
+  );
   return (
     <>
-      {nodes.map((node) =>
-        node.ref ? (
-          <RefItem
-            key={node.key}
-            refInfo={node.ref}
-            label={node.name}
-            path={path}
-            depth={depth}
-            onSelect={onSelect}
-          />
-        ) : (
-          <Folderish
-            key={node.key}
-            name={node.name}
-            icon={<Folder size={13} />}
-            depth={depth}
-            forced={forced}
-          >
-            <Tree
-              nodes={node.children}
+      {rows
+        .slice(0, limit)
+        .map(({ node, depth, open }) =>
+          node.ref ? (
+            <RefItem
+              key={node.key}
+              refInfo={node.ref}
+              label={node.name}
               path={path}
+              depth={depth}
               onSelect={onSelect}
-              depth={depth + 1}
-              forced={forced}
             />
-          </Folderish>
-        ),
-      )}
+          ) : (
+            <FolderRow
+              key={node.key}
+              node={node}
+              depth={depth}
+              open={open}
+              path={path}
+              onToggle={toggle}
+            />
+          ),
+        )}
+      {more && <div ref={sentinel} className="side-more" aria-hidden />}
     </>
   );
-}
+});
 
-function Folderish({
-  name,
-  icon,
+const FolderRow = memo(function FolderRow({
+  node,
   depth,
-  forced,
-  defaultOpen = true,
-  onContextMenu,
-  children,
+  open,
+  path,
+  onToggle,
 }: {
-  name: string;
-  icon: ReactNode;
+  node: TreeNode;
   depth: number;
-  forced: boolean;
-  defaultOpen?: boolean;
-  onContextMenu?: (e: React.MouseEvent) => void;
-  children: ReactNode;
+  open: boolean;
+  path: string;
+  onToggle: (key: string) => void;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
-  const shown = open || forced;
+  const remote = node.remote;
   return (
-    <>
-      <button
-        type="button"
-        className="side-item folder"
-        style={{ paddingLeft: 12 + depth * 14 }}
-        onClick={() => setOpen(!open)}
-        onContextMenu={onContextMenu}
-      >
-        <ChevronRight size={12} className={`chevron${shown ? ' open' : ''}`} />
-        {icon}
-        <span className="side-label">{name}</span>
-      </button>
-      {shown && children}
-    </>
+    <button
+      type="button"
+      className="side-item folder"
+      style={{ paddingLeft: 12 + depth * 14 }}
+      onClick={() => onToggle(node.key)}
+      onContextMenu={remote ? (e) => openMenu(e, remoteMenu(path, remote)) : undefined}
+    >
+      <ChevronRight size={12} className={`chevron${open ? ' open' : ''}`} />
+      {remote ? <Cloud size={13} /> : <Folder size={13} />}
+      <span className="side-label">{node.name}</span>
+    </button>
   );
-}
+});
 
-function RefItem({
+/** Branche ou tag (`memo` : redessiné seulement si sa référence ou sa sélection change). */
+const RefItem = memo(function RefItem({
   refInfo: ref,
   label,
   path,
@@ -679,7 +667,7 @@ function RefItem({
       )}
     </button>
   );
-}
+});
 
 function StashItem({
   stash,

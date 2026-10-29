@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use git2::{build::CheckoutBuilder, ApplyLocation, ApplyOptions, Repository, Status};
+use git2::{build::CheckoutBuilder, ApplyLocation, ApplyOptions, Repository};
 
 use crate::diff::workdir_diff;
 use crate::error::Result;
@@ -81,10 +81,15 @@ pub fn unstage(path: &str, files: &[String]) -> Result<()> {
 pub fn discard(path: &str, files: &[String]) -> Result<()> {
     let repo = open(path)?;
     let dir = repo::workdir(&repo)?;
+    // Suivi ou non : une lecture de l'index pour tous les fichiers (« Tout abandonner » sur
+    // 5 000 fichiers faisait 5 000 statuts). Absent de l'index, à toutes les étapes d'un
+    // conflit comprises : non suivi (ou suppression indexée, recréé), donc supprimé.
+    let index = repo.index()?;
+    let in_index =
+        |file: &str| (0..=3).any(|stage| index.get_path(Path::new(file), stage).is_some());
     let mut tracked = Vec::new();
     for file in files {
-        let status = repo.status_file(Path::new(file)).unwrap_or(Status::WT_NEW);
-        if status.contains(Status::WT_NEW) {
+        if !in_index(file) {
             let full = dir.join(file);
             if full.is_dir() {
                 std::fs::remove_dir_all(&full)?;
@@ -95,13 +100,48 @@ pub fn discard(path: &str, files: &[String]) -> Result<()> {
             tracked.push(file);
         }
     }
-    if !tracked.is_empty() {
+    if tracked.is_empty() {
+        return Ok(());
+    }
+    drop(index);
+    let restore = |paths: &[&String]| -> Result<()> {
         let mut checkout = CheckoutBuilder::new();
         checkout.force().disable_pathspec_match(true);
-        for file in tracked {
-            checkout.path(file);
+        for file in paths {
+            checkout.path(file.as_str());
         }
         repo.checkout_index(None, Some(&mut checkout))?;
+        Ok(())
+    };
+    restore(&tracked)?;
+    // Fichiers encore modifiés : seules les fins de ligne (ou l'encodage) diffèrent d'une
+    // version que les filtres (`text=auto`, `core.autocrlf`) jugent identique. L'extraction
+    // ne les réécrit donc pas, alors que l'état les voit modifiés (taille de l'index périmée).
+    // Supprimés puis extraits de nouveau : le fichier et l'index sont remis d'accord.
+    let mut options = git2::StatusOptions::new();
+    options
+        .include_untracked(false)
+        .disable_pathspec_match(true);
+    for file in &tracked {
+        options.pathspec(file.as_str());
+    }
+    let stuck: Vec<&String> = repo
+        .statuses(Some(&mut options))?
+        .iter()
+        .filter(|s| s.status().is_wt_modified())
+        .filter_map(|s| {
+            let path = s.path().ok()?.to_string();
+            tracked.iter().copied().find(|f| **f == path)
+        })
+        .collect();
+    if !stuck.is_empty() {
+        for file in &stuck {
+            let full = dir.join(file.as_str());
+            if full.is_file() {
+                std::fs::remove_file(&full)?;
+            }
+        }
+        restore(&stuck)?;
     }
     Ok(())
 }

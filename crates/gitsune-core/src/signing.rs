@@ -7,7 +7,11 @@
 //!   standard, signature sur la sortie ;
 //! - SSH : `ssh-keygen -Y sign -n git -f <clé> <fichier>`, signature dans `<fichier>.sig`,
 //!   exactement comme Git : les remplaçants de ssh-keygen (1Password `op-ssh-sign`,
-//!   agents…) n'acceptent souvent que cette forme.
+//!   agents…) n'acceptent souvent que cette forme. Les fichiers temporaires sont écrits
+//!   dans le dossier `.git` du dépôt plutôt que dans `%TEMP%` : sous Windows, un programme
+//!   empaqueté (1Password du Microsoft Store, lancé par son alias `WindowsApps`) voit ses
+//!   nouveaux fichiers sous `AppData` (dont `%TEMP%`) redirigés vers son dossier privé ; le
+//!   `.sig` y serait introuvable.
 //!
 //! Les phrases de passe ne passent jamais par Gitsune : gpg les demande par son agent
 //! (pinentry), ssh-keygen par l'agent SSH (clé chargée) ou son propre dialogue.
@@ -29,6 +33,9 @@ pub struct SigningConfig {
     /// `user.signingkey` ; sans clé : l'identité du committer (OpenPGP), comme Git.
     pub key: Option<String>,
     pub program: String,
+    /// Dossier des fichiers temporaires (SSH) : le dossier `.git` du dépôt ; sans dossier,
+    /// celui du système.
+    pub dir: Option<PathBuf>,
 }
 
 fn get(config: &Config, key: &str) -> Option<String> {
@@ -45,7 +52,9 @@ pub fn config_of(repo: &Repository) -> Option<SigningConfig> {
     if !config.get_bool("commit.gpgsign").unwrap_or(false) {
         return None;
     }
-    Some(read_config(&config))
+    let mut signing = read_config(&config);
+    signing.dir = Some(repo.path().to_path_buf());
+    Some(signing)
 }
 
 /// Réglages de signature d'une configuration, même si la signature n'est pas activée.
@@ -67,6 +76,7 @@ pub fn read_config(config: &Config) -> SigningConfig {
         format,
         key: get(config, "user.signingkey"),
         program,
+        dir: None,
     }
 }
 
@@ -131,11 +141,13 @@ pub fn sign_command(config: &SigningConfig, committer: &str, data: &[u8]) -> Res
                 .clone()
                 .ok_or_else(|| err!(SigningFailed, &program).detail("user.signingkey"))?;
             let mut args: Vec<String> = vec!["-Y".into(), "sign".into(), "-n".into(), "git".into()];
+            let dir = config.dir.as_deref();
             let mut temp = None;
             match literal_ssh_key(&key) {
                 // Clé publique en clair : la clé privée est dans l'agent SSH (`-U`).
                 Some(public) => {
                     let file = tempfile_lite::TempFile::with(
+                        dir,
                         ".pub",
                         format!("{}\n", public.trim()).as_bytes(),
                     )?;
@@ -144,7 +156,7 @@ pub fn sign_command(config: &SigningConfig, committer: &str, data: &[u8]) -> Res
                 }
                 None => args.extend(["-f".into(), expand(&key).to_string_lossy().into_owned()]),
             }
-            let file = tempfile_lite::TempFile::with(".buf", data)?;
+            let file = tempfile_lite::TempFile::with(dir, ".buf", data)?;
             args.push(file.path_string());
             Ok(SignCommand {
                 program,
@@ -183,15 +195,18 @@ pub fn sign(config: &SigningConfig, committer: &str, data: &[u8]) -> Result<Stri
         .wait_with_output()
         .map_err(|e| failed(e.to_string()))?;
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
-    let signature = match &command.data {
-        Some(file) => {
-            let sig = file.sibling(".sig");
-            let text = std::fs::read_to_string(&sig).unwrap_or_default();
-            let _ = std::fs::remove_file(&sig);
+    let sig = command.data.as_ref().map(|file| file.sibling(".sig"));
+    let signature = match &sig {
+        Some(sig) => {
+            let text = std::fs::read_to_string(sig).unwrap_or_default();
+            let _ = std::fs::remove_file(sig);
             text
         }
         None => String::from_utf8_lossy(&out.stdout).into_owned(),
-    };
+    }
+    // Fins de ligne CRLF (Windows) retirées, comme Git : la signature entre telle quelle
+    // dans l'objet commit.
+    .replace("\r\n", "\n");
     // gpg : Git exige aussi la ligne d'état « SIG_CREATED ».
     let created = match config.format {
         SigningFormat::Ssh => true,
@@ -203,10 +218,15 @@ pub fn sign(config: &SigningConfig, committer: &str, data: &[u8]) -> Result<Stri
             .filter(|l| !l.starts_with("[GNUPG:]"))
             .collect::<Vec<_>>()
             .join("\n");
-        return Err(failed(if detail.trim().is_empty() {
-            format!("code {}", out.status.code().unwrap_or(-1))
-        } else {
-            detail
+        let code = out.status.code().unwrap_or(-1);
+        return Err(failed(match &sig {
+            _ if !detail.trim().is_empty() => detail,
+            // Programme content mais signature absente : le dire (même message que Git).
+            Some(sig) if out.status.success() => format!(
+                "failed reading ssh signing data buffer from '{}' (code {code})",
+                sig.display()
+            ),
+            _ => format!("code {code}"),
         }));
     }
     Ok(signature)
@@ -391,22 +411,25 @@ pub fn signing_keys(path: Option<&str>) -> Vec<SigningKey> {
 /// n'est pas activé) : `Ok` si la signature est produite.
 pub fn test_signing(path: &str) -> Result<()> {
     let repo = crate::repo::open(path)?;
-    let config = read_config(&repo.config()?.snapshot()?);
+    let mut config = read_config(&repo.config()?.snapshot()?);
+    config.dir = Some(repo.path().to_path_buf());
     let committer = repo.signature().map(|s| ident(&s)).unwrap_or_default();
     sign(&config, &committer, b"Gitsune : essai de signature\n").map(|_| ())
 }
 
 /// Fichier temporaire minimal (sans dépendance) : supprimé à la fin.
 mod tempfile_lite {
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     pub struct TempFile(PathBuf);
 
     impl TempFile {
-        pub fn with(suffix: &str, content: &[u8]) -> crate::Result<Self> {
+        /// Fichier créé dans `dir` (dossier temporaire du système sans dossier).
+        pub fn with(dir: Option<&Path>, suffix: &str, content: &[u8]) -> crate::Result<Self> {
             use std::sync::atomic::{AtomicU64, Ordering};
             static N: AtomicU64 = AtomicU64::new(0);
-            let path = std::env::temp_dir().join(format!(
+            let dir = dir.map_or_else(std::env::temp_dir, Path::to_path_buf);
+            let path = dir.join(format!(
                 "gitsune-signing-{}-{}{suffix}",
                 std::process::id(),
                 N.fetch_add(1, Ordering::Relaxed)
@@ -443,6 +466,7 @@ mod tests {
             format,
             key: key.map(str::to_string),
             program: default_program(format).into(),
+            dir: None,
         }
     }
 
@@ -503,6 +527,78 @@ mod tests {
     }
 
     #[test]
+    fn fichiers_ssh_dans_le_dossier_du_depot() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = config(SigningFormat::Ssh, Some("key::ssh-ed25519 AAAA test"));
+        c.dir = Some(dir.path().to_path_buf());
+        let command = sign_command(&c, "", b"x").unwrap();
+        // Clé en clair et données : dans `.git`, pas dans `%TEMP%` (programmes empaquetés).
+        assert!(PathBuf::from(&command.args[5]).starts_with(dir.path()));
+        assert!(PathBuf::from(command.args.last().unwrap()).starts_with(dir.path()));
+    }
+
+    /// Faux ssh-keygen : script shell qui écrit (ou non) `<dernier argument>.sig`.
+    #[cfg(unix)]
+    fn fake_signer(dir: &std::path::Path, body: &str) -> SigningConfig {
+        use std::os::unix::fs::PermissionsExt;
+        let program = dir.join("faux-ssh-keygen");
+        std::fs::write(
+            &program,
+            format!("#!/bin/sh\nfor last; do :; done\n{body}\n"),
+        )
+        .unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        SigningConfig {
+            format: SigningFormat::Ssh,
+            key: Some("/k/id_ed25519".into()),
+            program: program.to_string_lossy().into_owned(),
+            dir: Some(dir.to_path_buf()),
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn signature_ssh_lue_a_cote_des_donnees() {
+        let dir = tempfile::tempdir().unwrap();
+        // Fins de ligne Windows : retirées comme le fait Git.
+        let c = fake_signer(dir.path(), r#"printf 'SIG\r\nNATURE\r\n' > "$last.sig""#);
+        assert_eq!(sign(&c, "", b"x").unwrap(), "SIG\nNATURE\n");
+        // Rien ne reste dans le dossier du dépôt.
+        let left: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("gitsune-signing-")
+            })
+            .collect();
+        assert!(left.is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn signature_ssh_absente_malgre_un_succes() {
+        let dir = tempfile::tempdir().unwrap();
+        let c = fake_signer(dir.path(), "exit 0");
+        let e = sign(&c, "", b"x").unwrap_err();
+        assert_eq!(e.code, crate::ErrorCode::SigningFailed);
+        let detail = e.detail.unwrap_or_default();
+        assert!(
+            detail.starts_with("failed reading ssh signing data buffer from '")
+                && detail.contains(".buf.sig")
+                && detail.ends_with("(code 0)"),
+            "{detail}"
+        );
+        // Sortie d'erreur du programme : préférée au message générique.
+        let c = fake_signer(dir.path(), "echo 'agent refusé' >&2; exit 1");
+        assert_eq!(
+            sign(&c, "", b"x").unwrap_err().detail.as_deref(),
+            Some("agent refusé")
+        );
+    }
+
+    #[test]
     fn cles_gpg() {
         let out = "sec:u:255:22:0123456789ABCDEF:1700000000:::u:::scESC:::+:::23::0:\n\
 fpr:::::::::AAAA0123456789ABCDEF:\n\
@@ -522,6 +618,7 @@ uid:e::::1600000000::HASH::Ancienne \\x3a clé <old@exemple.fr>::::::::::0:\n";
             format: SigningFormat::Openpgp,
             key: Some("x".into()),
             program: "gitsune-programme-introuvable".into(),
+            dir: None,
         };
         let e = sign(&c, "", b"x").unwrap_err();
         assert_eq!(e.code, crate::ErrorCode::SigningFailed);

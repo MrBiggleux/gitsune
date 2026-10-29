@@ -1,4 +1,5 @@
 import type {
+  RepoChange,
   AgentSessionTrace,
   AgentTask,
   AgentTaskDetail,
@@ -449,7 +450,7 @@ export interface Backend {
   ): Promise<void>;
   clone(options: CloneOptions, opId: string): Promise<string>;
   onProgress(listener: (event: ProgressEvent) => void): () => void;
-  onRepoChanged(listener: (path: string) => void): () => void;
+  onRepoChanged(listener: (change: RepoChange) => void): () => void;
 
   /* Sous-modules */
   submodules(path: string): Promise<SubmoduleInfo[]>;
@@ -538,8 +539,16 @@ export interface Backend {
   orgRepos(accountId: string, owner: string): Promise<OrgRepos>;
   /** Pull requests ouvertes des dépôts choisis (requêtes groupées). */
   orgPullRequests(accountId: string, owner: string, repos: string[]): Promise<OrgPullRequests>;
-  /** `filter` : ouvertes par défaut. */
-  pullRequests(path: string, accountId?: string, filter?: PrFilter): Promise<PullRequestList>;
+  /**
+   * `filter` : ouvertes par défaut. `light` : sans approbations ni vérifications (aucune
+   * requête par PR), pour qui ne lit que la branche et l'état.
+   */
+  pullRequests(
+    path: string,
+    accountId?: string,
+    filter?: PrFilter,
+    options?: { light?: boolean },
+  ): Promise<PullRequestList>;
   /* Revue d'une PR (GitHub) */
   /** Détail pour relire : fichiers et patchs, conversation, fils de discussion. */
   prDetail(path: string, number: number, accountId?: string): Promise<PrDetail>;

@@ -1,7 +1,7 @@
 import { Check, ChevronDown, GitBranch, Globe, X } from 'lucide-react';
 import { useT } from '../../i18n';
 import { ALL_BRANCHES, branchScope, useGraphScope, type GraphScope } from '../../store/graphScope';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepos } from '../../store/repos';
 import { openMenuBelow, type MenuItem } from '../Menu';
 
 const sameScope = (a: GraphScope, b: GraphScope) =>
@@ -13,9 +13,8 @@ const sameScope = (a: GraphScope, b: GraphScope) =>
  */
 export function GraphScopeButton({ path }: { path: string }) {
   const t = useT();
-  const repo = useRepo(path);
+  const head = useRepos((s) => s.repos[path]?.info?.head.branch ?? null);
   const scope = useGraphScope((s) => s.scopes[path] ?? ALL_BRANCHES);
-  const head = repo?.info?.head.branch ?? null;
   const filtered = scope.kind !== 'all';
   const label =
     scope.kind === 'all'
@@ -27,7 +26,8 @@ export function GraphScopeButton({ path }: { path: string }) {
   const choose = (next: GraphScope) => void useRepos.getState().setGraphScope(path, next);
 
   const openScopeMenu = (anchor: HTMLElement) => {
-    const refs = repo?.refs ?? [];
+    // Lues au clic : le bouton ne se redessine pas à chaque rechargement des références.
+    const refs = useRepos.getState().repos[path]?.refs ?? [];
     const item = (next: GraphScope, text: string, icon: React.ReactNode): MenuItem => ({
       label: text,
       icon: sameScope(scope, next) ? <Check size={15} /> : icon,

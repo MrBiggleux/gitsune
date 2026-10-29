@@ -422,6 +422,12 @@
   text-align: left;
   font-size: 12.5px;
 }
+/* Fin d'une tranche de lignes (useChunks) : la suite est montée à son approche. */
+.side-more,
+.list-more {
+  height: 1px;
+}
+
 .side-item:hover {
   background: var(--bg-hover);
   color: var(--text);
@@ -1421,6 +1427,21 @@
 }
 .diff-pair .diff-line + .diff-line {
   border-left: 1px solid var(--border);
+}
+/* Retour à la ligne (réglage diffWrap) : les longues lignes continuent dessous, dans le diff
+   comme dans la revue de PR ; deux colonnes de même largeur en côte à côte. */
+.diff-scroll.wrap .diff-line,
+.review-diff.wrap .diff-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diff-scroll.wrap .diff-line .code,
+.review-diff.wrap .diff-line .code {
+  min-width: 0;
+}
+.diff-scroll.wrap .diff-pair,
+.review-diff.wrap .diff-pair {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
 /* ── Conflits ────────────────────────────────────────────────────────────── */

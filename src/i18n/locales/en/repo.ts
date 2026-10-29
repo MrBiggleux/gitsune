@@ -361,6 +361,9 @@ export const repo: Messages['repo'] = {
     ignoreWhitespaceHint: 'Ignore whitespace: hides lines where only spaces or indentation changed',
     showWhitespaceHint:
       'Show hidden symbols: displays spaces (·), tabs (→) and line endings (¬); trailing spaces are highlighted',
+    wrap: 'Wrap lines',
+    wrapHint:
+      'Wrap lines: long lines continue on the next line; otherwise the view scrolls horizontally (Shift + wheel)',
     media: {
       side: 'Side by side',
       swipe: 'Swipe',

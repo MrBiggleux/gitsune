@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import { accountOf } from '../lib/actions';
 import { githubNoreplyAvatar, gravatarHash, gravatarUrl } from '../lib/avatars';
 import { backend } from '../lib/backend';
@@ -33,6 +33,71 @@ interface AvatarsState {
 const key = (email: string) => email.trim().toLowerCase();
 const fresh = (c: Cached | undefined) =>
   !!c && Date.now() - c.at < (c.url ? TTL_FOUND : TTL_MISSING);
+
+/** Adresses gardées au plus (les plus récentes) dans le stockage du navigateur. */
+const MAX_STORED = 5000;
+/** Écriture différée : une rafale de réponses (défilement du graphe) n'écrit qu'une fois. */
+const WRITE_DELAY = 1000;
+
+/** Réponses encore valables, les plus récentes d'abord, au plus `MAX_STORED`. */
+export function prunedHosted(hosted: Record<string, Cached>): Record<string, Cached> {
+  return Object.fromEntries(
+    Object.entries(hosted)
+      .filter(([, c]) => fresh(c))
+      .sort(([, a], [, b]) => b.at - a.at)
+      .slice(0, MAX_STORED),
+  );
+}
+
+type Stored = { hosted: Record<string, Cached> };
+
+/**
+ * Stockage des réponses : écrit seulement quand `hosted` change (pas pour une image en échec
+ * ou une empreinte Gravatar), différé, purgé des entrées expirées et plafonné. Avant, tout
+ * le cache était resérialisé dans localStorage à chaque modification du store.
+ */
+const storage: PersistStorage<Stored> = (() => {
+  let written: Stored['hosted'] | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let next: { name: string; value: StorageValue<Stored> } | null = null;
+  const write = () => {
+    timer = undefined;
+    if (!next) return;
+    const { name, value } = next;
+    next = null;
+    try {
+      const state = { hosted: prunedHosted(value.state.hosted) };
+      localStorage.setItem(name, JSON.stringify({ ...value, state }));
+    } catch {
+      // Stockage plein ou indisponible : le cache reste en mémoire pour la session.
+    }
+  };
+  if (typeof window !== 'undefined') window.addEventListener('beforeunload', write);
+  return {
+    getItem(name) {
+      try {
+        const text = localStorage.getItem(name);
+        return text ? (JSON.parse(text) as StorageValue<Stored>) : null;
+      } catch {
+        return null;
+      }
+    },
+    setItem(name, value) {
+      if (value.state.hosted === written) return;
+      written = value.state.hosted;
+      next = { name, value };
+      if (timer === undefined) timer = setTimeout(write, WRITE_DELAY);
+    },
+    removeItem(name) {
+      next = null;
+      try {
+        localStorage.removeItem(name);
+      } catch {
+        // Rien à retirer.
+      }
+    },
+  };
+})();
 
 // File d'attente par dépôt et adresses en cours de résolution (hors état : pas de rendu).
 const queues = new Map<string, Map<string, string>>();
@@ -103,7 +168,9 @@ export const useAvatars = create<AvatarsState>()(
           );
         },
 
-        markFailed: (url) => set((s) => ({ failed: { ...s.failed, [url]: true } })),
+        markFailed: (url) => {
+          if (!get().failed[url]) set((s) => ({ failed: { ...s.failed, [url]: true } }));
+        },
       };
     },
     {
@@ -111,6 +178,7 @@ export const useAvatars = create<AvatarsState>()(
       version: 1,
       // Seules les réponses des hébergeurs sont gardées (les empreintes se recalculent).
       partialize: ({ hosted }) => ({ hosted }),
+      storage,
     },
   ),
 );

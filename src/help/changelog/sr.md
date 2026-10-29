@@ -6,10 +6,12 @@
   još nije prevedena prikazuje se na francuskom. CHANGELOG.md se nikada ne menja ručno.
 -->
 
-## 0.5.0-beta.1
+## 0.5.0
 
 ### ✨ Novosti
 
+- **review:** pregled uporedo i prelom dugih linija
+- **AI:** dobavljač „kompatibilan sa OpenAI”, preuzet iz Kodame
 - **home:** bedž pregleda na čekanju i obaveštenje o novim zahtevima za pregled
 - **home:** prikaz „Moj rad”, grane za push i pull request-ovi sa svih naloga
 - **help:** beleške o izdanju na jeziku interfejsa
@@ -40,6 +42,8 @@
 
 ### 🐛 Ispravke
 
+- **engine:** odbacivanje fajlova kojima su se promenili samo krajevi linija ili kodiranje
+- **signing:** SSH potpisivanje sa 1Password-om instaliranim iz Microsoft Store-a
 - **app:** probne verzije prepoznate u beleškama o izdanju i ažuriranjima
 - **accounts:** svaki remote se prijavljuje sopstvenim nalogom
 - **accounts:** issues i pull request-ovi sa nalogom glavnog remote-a
@@ -53,6 +57,13 @@
 
 ### ⚡ Performanse
 
+- **surveillance:** ponovo se čita samo ono što se promenilo, razmaknuta ponovna učitavanja i ponovo pročitan diff
+- **interface:** uski selektori, graf u memo i posebna oblast poruke
+- **interface:** dugačke liste prikazane u delovima, redovi u memo
+- **projects:** prevlačenje kartice bez ponovnog iscrtavanja i merenja ostalih
+- **engine:** tagovi pročitani odjednom, detalj commita keširan i odbačen kad zastari
+- pregled .gitignore, odbacivanje fajlova, izvori, početni ekran, spojene grane i avatari
+- **hosts:** ograničeni zahtevi po PR-u, laki režim, paralelan GitHub pregled, Bitbucket bez dupliranja
 - **interface:** dugačke liste virtualizovane, odložene pretrage i ponovna čitanja bez suvišnog iscrtavanja
 - **engine:** ograničeni prolazi kroz istoriju, paralelni rezimei i komande van glavne niti
 

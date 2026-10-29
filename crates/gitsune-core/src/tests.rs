@@ -4302,3 +4302,103 @@ fn clone_local_d_un_depot_heberge() {
     let absent = hosted::parse_remote_url("https://github.com/contoso/autre").unwrap();
     assert_eq!(hosted::find_clone(&paths, &absent), None);
 }
+
+/// Détail d'un commit gardé en cache, et diff d'un de ses fichiers limité à ce fichier (son
+/// ancien nom compris pour un renommage) : même résultat que le diff de tout le commit.
+#[test]
+fn detail_en_cache_et_diff_d_un_fichier_renomme() {
+    let r = Repo::new();
+    let text: String = (1..=40).map(|i| format!("ligne {i}\n")).collect();
+    r.commit("ancien.txt", &text, "base");
+    r.write("autre.txt", "x\n");
+    std::fs::rename(r.path.join("ancien.txt"), r.path.join("nouveau.txt")).unwrap();
+    r.write("nouveau.txt", &format!("{text}ajout\n"));
+    index::stage(
+        r.p(),
+        &[
+            "ancien.txt".to_string(),
+            "nouveau.txt".to_string(),
+            "autre.txt".to_string(),
+        ],
+    )
+    .unwrap();
+    let id = index::commit(r.p(), "renommage", false).unwrap();
+    let target = DiffTarget::Commit {
+        id: id.clone(),
+        path: "nouveau.txt".into(),
+    };
+    // Sans détail en cache : diff de tout le commit.
+    let full = diff::diff(r.p(), &target, &DiffOptions::default()).unwrap();
+    let detail = diff::commit_detail(r.p(), &id, true).unwrap();
+    let renamed = detail
+        .files
+        .iter()
+        .find(|f| f.path == "nouveau.txt")
+        .unwrap();
+    assert_eq!(renamed.status, ChangeStatus::Renamed);
+    assert_eq!(renamed.old_path.as_deref(), Some("ancien.txt"));
+    // Deuxième appel : depuis le cache, identique.
+    let again = diff::commit_detail(r.p(), &id, true).unwrap();
+    assert_eq!(again.files.len(), detail.files.len());
+    assert_eq!(again.additions, detail.additions);
+    // Avec le détail en cache : diff limité au fichier et à son ancien nom.
+    let narrow = diff::diff(r.p(), &target, &DiffOptions::default()).unwrap();
+    assert_eq!(narrow.status, ChangeStatus::Renamed);
+    assert_eq!(narrow.old_path, full.old_path);
+    assert_eq!(narrow.hunks.len(), full.hunks.len());
+}
+
+/// Abandon de modifications sans changement de texte : BOM, droit d'exécution, encodage,
+/// et surtout fins de ligne qu'un filtre (`text=auto`, `core.autocrlf`) normalise. Pour
+/// celles-ci, l'extraction jugeait le fichier identique et ne le réécrivait pas, alors que
+/// l'état le montrait modifié : il ne pouvait jamais être abandonné.
+#[test]
+fn abandon_des_modifications_sans_changement_de_texte() {
+    let unstaged = |r: &Repo| -> Vec<String> {
+        diff::status(r.p(), true)
+            .unwrap()
+            .unstaged
+            .into_iter()
+            .map(|f| f.path)
+            .collect()
+    };
+    let r = Repo::new();
+    // Fin de ligne extraite fixée : sinon CRLF sous Windows (fin de ligne native, ou
+    // `core.autocrlf` de la configuration système de Git pour Windows, qui l'emporte).
+    let mut config = git2::Repository::open(&r.path).unwrap().config().unwrap();
+    config.set_bool("core.autocrlf", false).unwrap();
+    config.set_str("core.eol", "lf").unwrap();
+    r.commit(".gitattributes", "* text=auto\n", "attributs");
+    r.commit("bom.txt", "texte\n", "bom");
+    std::fs::write(r.path.join("bom.txt"), b"\xef\xbb\xbftexte\n").unwrap();
+    r.commit("crlf.txt", "x\ny\n", "fins de ligne");
+    std::fs::write(r.path.join("crlf.txt"), "x\r\ny\r\n").unwrap();
+    r.commit("latin1.txt", "été\n", "encodage");
+    std::fs::write(r.path.join("latin1.txt"), b"\xe9t\xe9\n").unwrap();
+    r.commit("script.sh", "echo\n", "script");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(r.path.join("script.sh"), mode).unwrap();
+    }
+    let changed = unstaged(&r);
+    assert!(changed.contains(&"crlf.txt".to_string()), "{changed:?}");
+    index::discard(r.p(), &changed).unwrap();
+    assert_eq!(unstaged(&r), Vec::<String>::new());
+    assert_eq!(r.read("crlf.txt"), "x\ny\n");
+
+    // `core.autocrlf` (Windows) : fichier passé en LF dans la copie de travail.
+    let r = Repo::new();
+    git2::Repository::open(&r.path)
+        .unwrap()
+        .config()
+        .unwrap()
+        .set_bool("core.autocrlf", true)
+        .unwrap();
+    r.commit("win.txt", "a\r\nb\r\n", "fichier Windows");
+    std::fs::write(r.path.join("win.txt"), "a\nb\n").unwrap();
+    let changed = unstaged(&r);
+    index::discard(r.p(), &changed).unwrap();
+    assert_eq!(unstaged(&r), Vec::<String>::new());
+}

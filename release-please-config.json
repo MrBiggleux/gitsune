@@ -24,7 +24,7 @@
       "changelog-path": "CHANGELOG.md",
       "versioning": "prerelease",
       "prerelease-type": "beta.1",
-      "prerelease": true,
+      "prerelease": false,
       "extra-files": [
         { "type": "generic", "path": "Cargo.toml" },
         {

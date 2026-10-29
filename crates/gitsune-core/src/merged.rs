@@ -11,6 +11,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 use git2::{Commit, Oid, Repository};
 use serde::{Deserialize, Serialize};
@@ -171,6 +172,37 @@ fn merge_state_cached(
 ) -> Result<MergeState> {
     let tip = commit_of(repo, branch)?;
     let target = commit_of(repo, into)?;
+    // Réponse déterminée par les deux commits seuls : gardée (après un fetch, seules les
+    // branches qui ont bougé sont recalculées).
+    let key = (tip.id(), target.id());
+    if let Some(state) = STATES
+        .lock()
+        .ok()
+        .and_then(|cache| cache.as_ref()?.get(&key).cloned())
+    {
+        return Ok(state);
+    }
+    let state = compute_merge_state(repo, &tip, &target, patch_ids)?;
+    if let Ok(mut cache) = STATES.lock() {
+        let cache = cache.get_or_insert_with(HashMap::new);
+        if cache.len() >= STATES_MAX {
+            cache.clear();
+        }
+        cache.insert(key, state.clone());
+    }
+    Ok(state)
+}
+
+/// États déjà calculés, par (sommet de la branche, sommet de la cible).
+static STATES: Mutex<Option<HashMap<(Oid, Oid), MergeState>>> = Mutex::new(None);
+const STATES_MAX: usize = 20_000;
+
+fn compute_merge_state(
+    repo: &Repository,
+    tip: &Commit<'_>,
+    target: &Commit<'_>,
+    patch_ids: &mut PatchIds,
+) -> Result<MergeState> {
     // Un seul calcul d'ancêtre commun : la branche est fusionnée s'il est son sommet.
     let base = repo.merge_base(tip.id(), target.id()).ok();
     if tip.id() == target.id() || base == Some(tip.id()) {

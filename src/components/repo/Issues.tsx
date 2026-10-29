@@ -12,7 +12,8 @@ import {
   UserRoundPlus,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { useChunks } from '../../hooks/useChunks';
 import { useLocale, useT } from '../../i18n';
 import { useRepoAccount } from '../../hooks/useRepoAccount';
 import { describeError, type EngineError } from '../../i18n/errors';
@@ -217,6 +218,8 @@ function IssuesPane({ path }: { path: string }) {
   const [labelsAnchor, setLabelsAnchor] = useState<HTMLElement | null>(null);
   const list = data.list;
   const items = list?.items ?? [];
+  // Centaines d'issues (« charger plus », toutes) : lignes montées par tranches.
+  const { limit, more, sentinel } = useChunks(items.length, JSON.stringify(query));
 
   // Recherche différée : une requête à l'hébergeur quand la saisie se calme.
   useEffect(() => {
@@ -366,14 +369,16 @@ function IssuesPane({ path }: { path: string }) {
               animate="show"
               variants={{ show: { transition: { staggerChildren: 0.025 } } }}
             >
-              {items.map((issue) => (
+              {items.slice(0, limit).map((issue, i) => (
                 <IssueRow
                   key={issue.number}
                   issue={issue}
                   path={path}
                   selected={data.selected === issue.number}
+                  animated={i < ANIMATED_ROWS}
                 />
               ))}
+              {more && <div ref={sentinel} className="list-more" aria-hidden />}
             </motion.div>
           )}
         </div>
@@ -387,7 +392,21 @@ function IssuesPane({ path }: { path: string }) {
   );
 }
 
-function IssueRow({ issue, path, selected }: { issue: Issue; path: string; selected: boolean }) {
+/** Lignes animées (apparition en cascade, déplacement) ; au-delà, pas de mesure de mise en page. */
+const ANIMATED_ROWS = 30;
+
+/** Issue de la liste (`memo` : « charger plus » ne redessine pas les lignes déjà là). */
+const IssueRow = memo(function IssueRow({
+  issue,
+  path,
+  selected,
+  animated,
+}: {
+  issue: Issue;
+  path: string;
+  selected: boolean;
+  animated: boolean;
+}) {
   const t = useT();
   const locale = useLocale();
   const rules = useLinkRules(path);
@@ -399,8 +418,8 @@ function IssueRow({ issue, path, selected }: { issue: Issue; path: string; selec
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      variants={{ hidden: { opacity: 0, y: 6 }, show: { opacity: 1, y: 0 } }}
-      layout="position"
+      variants={animated ? ROW_VARIANTS : undefined}
+      layout={animated ? 'position' : false}
       onClick={() => useIssues.getState().select(path, selected ? null : issue.number)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -448,4 +467,6 @@ function IssueRow({ issue, path, selected }: { issue: Issue; path: string; selec
       </div>
     </motion.div>
   );
-}
+});
+
+const ROW_VARIANTS = { hidden: { opacity: 0, y: 6 }, show: { opacity: 1, y: 0 } };

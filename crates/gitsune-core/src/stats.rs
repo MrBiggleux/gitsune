@@ -1,7 +1,9 @@
 //! Accueil : résumé des dépôts récents et activité (commits par jour).
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
+use std::sync::Mutex;
+use std::time::{Duration as StdDuration, Instant, SystemTime};
 
 use chrono::{Duration, Local, NaiveDate, TimeZone};
 use git2::Repository;
@@ -45,7 +47,7 @@ fn summary(path: &str) -> RepoSummary {
         out.ahead = head.ahead;
         out.behind = head.behind;
     }
-    out.changes = repo::change_counts(&repo).map(|(c, _)| c).unwrap_or(0);
+    out.changes = cached_changes(path, &repo);
     if let Ok(Some(commit)) = repo::head_commit(&repo) {
         out.last_commit = Some(LastCommit {
             summary: commit
@@ -66,6 +68,41 @@ fn summary(path: &str) -> RepoSummary {
             .and_then(|r| r.hosted.clone());
     }
     out
+}
+
+/// Nombre de modifications par dépôt : (index, HEAD) au moment du calcul, moment, nombre.
+type ChangesEntry = (
+    (Option<(SystemTime, u64)>, Option<git2::Oid>),
+    Instant,
+    usize,
+);
+static CHANGES: Mutex<Option<HashMap<String, ChangesEntry>>> = Mutex::new(None);
+/// Une modification faite dans un éditeur (sans toucher l'index) apparaît au plus tard après
+/// ce délai ; un `git add`, un commit ou un changement de branche, aussitôt.
+const CHANGES_TTL: StdDuration = StdDuration::from_secs(180);
+
+/// Nombre de fichiers modifiés (un statut complet, le plus long du résumé), gardé tant que
+/// l'index et HEAD n'ont pas bougé : l'accueil rafraîchi chaque minute ne refait pas le
+/// statut de tous ses dépôts.
+fn cached_changes(path: &str, repo: &Repository) -> usize {
+    let index = std::fs::metadata(repo.path().join("index"))
+        .ok()
+        .and_then(|m| Some((m.modified().ok()?, m.len())));
+    let head = repo.head().ok().and_then(|h| h.target());
+    let key = (index, head);
+    if let Some(count) = CHANGES.lock().ok().and_then(|cache| {
+        let (seen, at, count) = cache.as_ref()?.get(path)?;
+        (*seen == key && at.elapsed() < CHANGES_TTL).then_some(*count)
+    }) {
+        return count;
+    }
+    let count = repo::change_counts(repo).map(|(c, _)| c).unwrap_or(0);
+    if let Ok(mut cache) = CHANGES.lock() {
+        cache
+            .get_or_insert_with(HashMap::new)
+            .insert(path.to_string(), (key, Instant::now(), count));
+    }
+    count
 }
 
 /// Cause d'un échec d'ouverture : propriétaire refusé par Git, droits du système (dossier

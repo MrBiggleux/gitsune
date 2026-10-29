@@ -46,11 +46,19 @@ fn find_renames(diff: &mut Diff<'_>) -> Result<()> {
 
 /// Fichiers d'un diff, avec (`line_stats`) le nombre de lignes ajoutées et supprimées.
 /// Compter oblige à charger les deux versions de chaque fichier : sur un gros commit,
-/// c'est l'essentiel du temps du détail.
-fn changes_of(diff: &Diff<'_>, line_stats: bool) -> Result<Vec<FileChange>> {
+/// c'est l'essentiel du temps du détail. `still_wanted` : interrogé régulièrement, le calcul
+/// s'arrête (`Superseded`) dès qu'il répond non.
+fn changes_of(
+    diff: &Diff<'_>,
+    line_stats: bool,
+    still_wanted: &dyn Fn() -> bool,
+) -> Result<Vec<FileChange>> {
     let with_stats = line_stats && diff.deltas().len() <= MAX_FILES_WITH_STATS;
     let mut out = Vec::with_capacity(diff.deltas().len());
     for (i, delta) in diff.deltas().enumerate() {
+        if i % 64 == 63 && !still_wanted() {
+            return Err(err!(Superseded));
+        }
         let status = status_of(delta.status());
         let path = path_string(delta.new_file().path().or(delta.old_file().path()));
         let old = path_string(delta.old_file().path());
@@ -95,19 +103,38 @@ fn commit_diff<'r>(
     commit: &git2::Commit<'r>,
     view: &DiffOptions,
 ) -> Result<Diff<'r>> {
+    commit_diff_of(repo, commit, view, &[])
+}
+
+/// Diff d'un commit limité à `paths` (tous les fichiers si vide).
+fn commit_diff_of<'r>(
+    repo: &'r Repository,
+    commit: &git2::Commit<'r>,
+    view: &DiffOptions,
+    paths: &[String],
+) -> Result<Diff<'r>> {
+    let options = || {
+        let mut opts = git_options(view);
+        for path in paths {
+            opts.pathspec(path);
+        }
+        if !paths.is_empty() {
+            opts.disable_pathspec_match(true);
+        }
+        opts
+    };
     let tree = commit.tree()?;
     let parent_tree = match commit.parent(0) {
         Ok(parent) => Some(parent.tree()?),
         Err(_) => None,
     };
-    let mut opts = git_options(view);
-    let mut diff = repo.diff_tree_to_tree(parent_tree.as_ref(), Some(&tree), Some(&mut opts))?;
+    let mut diff =
+        repo.diff_tree_to_tree(parent_tree.as_ref(), Some(&tree), Some(&mut options()))?;
     find_renames(&mut diff)?;
     // Stash enregistré avec les fichiers non suivis (`-u`) : ils sont dans le troisième
     // parent, ajoutés à la liste (sinon le détail du stash les tairait).
     if let Some(untracked) = stash_untracked(repo, commit) {
-        let extra =
-            repo.diff_tree_to_tree(None, Some(&untracked.tree()?), Some(&mut git_options(view)))?;
+        let extra = repo.diff_tree_to_tree(None, Some(&untracked.tree()?), Some(&mut options()))?;
         diff.merge(&extra)?;
     }
     Ok(diff)
@@ -136,8 +163,16 @@ fn stash_untracked<'r>(
 pub fn commit_detail(path: &str, id: &str, line_stats: bool) -> Result<CommitDetail> {
     let repo = open(path)?;
     let commit = repo::resolve_commit(&repo, id)?;
+    let key = (path.to_string(), commit.id(), line_stats);
+    if let Some(detail) = cached_detail(&key) {
+        return Ok(detail);
+    }
+    // Génération de ce dépôt : une sélection plus récente (flèche dans le graphe) abandonne
+    // ce calcul au lieu de le laisser tourner pour rien.
+    let generation = next_generation(path);
+    let still_wanted = || current_generation(path) == generation;
     let diff = commit_diff(&repo, &commit, &DiffOptions::default())?;
-    let files = changes_of(&diff, line_stats)?;
+    let files = changes_of(&diff, line_stats, &still_wanted)?;
     let additions = files.iter().map(|f| f.additions).sum();
     let deletions = files.iter().map(|f| f.deletions).sum();
     let summary = repo::summary_of(&commit);
@@ -153,6 +188,66 @@ pub fn commit_detail(path: &str, id: &str, line_stats: bool) -> Result<CommitDet
         deletions,
         signed: repo.extract_signature(&commit.id(), None).is_ok(),
     })
+    .inspect(|detail| remember_detail(key, detail))
+}
+
+/// (dépôt, commit, comptes de lignes) : clé du cache des détails.
+type DetailKey = (String, Oid, bool);
+/// Derniers détails calculés (un commit ne change jamais) : revenir sur un commit ou
+/// ouvrir le diff d'un de ses fichiers ne refait ni le diff des arbres ni les comptes.
+static DETAILS: Mutex<Vec<(DetailKey, CommitDetail)>> = Mutex::new(Vec::new());
+const DETAILS_MAX: usize = 32;
+/// Génération des demandes de détail, par dépôt.
+static GENERATIONS: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
+
+fn cached_detail(key: &DetailKey) -> Option<CommitDetail> {
+    let mut cache = DETAILS.lock().ok()?;
+    let index = cache.iter().position(|(k, _)| k == key)?;
+    // Le plus récent en dernier (LRU).
+    let entry = cache.remove(index);
+    let detail = entry.1.clone();
+    cache.push(entry);
+    Some(detail)
+}
+
+fn remember_detail(key: DetailKey, detail: &CommitDetail) {
+    if let Ok(mut cache) = DETAILS.lock() {
+        cache.retain(|(k, _)| *k != key);
+        if cache.len() >= DETAILS_MAX {
+            cache.remove(0);
+        }
+        cache.push((key, detail.clone()));
+    }
+}
+
+/// Fichiers déjà connus d'un commit (détail en cache, avec ou sans comptes).
+fn cached_files(path: &str, commit: Oid) -> Option<Vec<FileChange>> {
+    let cache = DETAILS.lock().ok()?;
+    cache
+        .iter()
+        .rev()
+        .find(|((p, id, _), _)| p == path && *id == commit)
+        .map(|(_, detail)| detail.files.clone())
+}
+
+fn next_generation(path: &str) -> u64 {
+    let Ok(mut map) = GENERATIONS.lock() else {
+        return 0;
+    };
+    let counter = map
+        .get_or_insert_with(HashMap::new)
+        .entry(path.to_string())
+        .or_insert(0);
+    *counter += 1;
+    *counter
+}
+
+fn current_generation(path: &str) -> u64 {
+    GENERATIONS
+        .lock()
+        .ok()
+        .and_then(|map| map.as_ref()?.get(path).copied())
+        .unwrap_or(0)
 }
 
 /// Diff d'un seul fichier de la copie de travail : index → copie (`staged` faux) ou
@@ -262,7 +357,18 @@ pub fn diff(path: &str, target: &DiffTarget, view: &DiffOptions) -> Result<FileD
     match target {
         DiffTarget::Commit { id, path: file } => {
             let commit = repo::resolve_commit(&repo, id)?;
-            let diff = commit_diff(&repo, &commit, view)?;
+            // Fichiers du commit connus (détail affiché) : diff limité à ce fichier (et à son
+            // ancien nom), au lieu de tout le commit et de la détection des renommages.
+            let known = cached_files(path, commit.id())
+                .and_then(|files| files.into_iter().find(|f| f.path == *file));
+            let diff = match known {
+                Some(change) => {
+                    let mut paths = vec![change.path];
+                    paths.extend(change.old_path);
+                    commit_diff_of(&repo, &commit, view, &paths)?
+                }
+                None => commit_diff(&repo, &commit, view)?,
+            };
             let index = diff
                 .deltas()
                 .position(|d| {

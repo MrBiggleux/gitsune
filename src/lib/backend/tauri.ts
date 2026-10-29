@@ -11,6 +11,7 @@ import {
   type CopilotDeviceCode,
   type LogLevel,
   type ProgressEvent,
+  type RepoChange,
 } from '../types';
 import type { Backend } from './index';
 
@@ -356,7 +357,7 @@ export const tauriBackend: Backend = {
     return () => void unlisten.then((f) => f());
   },
   onRepoChanged(listener) {
-    const unlisten = listen<string>('gitsune://repo-changed', (e) => listener(e.payload));
+    const unlisten = listen<RepoChange>('gitsune://repo-changed', (e) => listener(e.payload));
     return () => void unlisten.then((f) => f());
   },
 
@@ -394,8 +395,8 @@ export const tauriBackend: Backend = {
   orgRepos: (accountId, owner) => call<never>('org_repos')({ accountId, owner }),
   orgPullRequests: (accountId, owner, repos) =>
     call<never>('org_pull_requests')({ accountId, owner, repos }),
-  pullRequests: (path, accountId, filter = 'open') =>
-    call<never>('pull_requests')({ path, accountId, filter }),
+  pullRequests: (path, accountId, filter = 'open', options) =>
+    call<never>('pull_requests')({ path, accountId, filter, light: options?.light ?? false }),
   prDetail: (path, number, accountId) => call<never>('pr_detail')({ path, accountId, number }),
   prSubmitReview: (path, number, review, accountId) =>
     call<void>('pr_submit_review')({ path, accountId, number, review }),

@@ -165,3 +165,55 @@ export function fusionnerHistorique(base, ajouts) {
     if (entree && MOTIF_VERSION.test(entree.version ?? '')) parVersion.set(entree.version, entree);
   return [...parVersion.values()].sort((a, b) => comparerVersions(b.version, a.version));
 }
+
+/**
+ * `package.json` avec sa version remplacée (première clé `"version"`, celle du paquet), mise
+ * en forme gardée. `null` sans version.
+ */
+export function versionDuPaquet(texte, version) {
+  const motif = /^(\s*"version"\s*:\s*")[^"]*(")/m;
+  return motif.test(texte) ? texte.replace(motif, `$1${version}$2`) : null;
+}
+
+/**
+ * `Cargo.toml` avec la version de `[package]` ou de `[workspace.package]` remplacée
+ * (commentaire de fin de ligne gardé, `version.workspace = true` laissé tel quel). `null`
+ * s'il n'en a pas.
+ */
+export function versionDeCargo(texte, version) {
+  let section = '';
+  let change = false;
+  const lignes = texte.split('\n').map((ligne) => {
+    const titre = /^\s*\[([^\]]+)\]\s*(?:#.*)?$/.exec(ligne);
+    if (titre) section = titre[1].trim();
+    if (change || (section !== 'package' && section !== 'workspace.package')) return ligne;
+    const trouve = /^(\s*version\s*=\s*")[^"]*(".*)$/.exec(ligne);
+    if (!trouve) return ligne;
+    change = true;
+    return `${trouve[1]}${version}${trouve[2]}`;
+  });
+  return change ? lignes.join('\n') : null;
+}
+
+/**
+ * Signature des mises à jour : que faire selon la clé privée (`TAURI_SIGNING_PRIVATE_KEY`) et
+ * la clé publique compilée dans l'application (variable nommée par le réglage `clePublique`).
+ * `erreur` : une application qui exige des signatures serait publiée sans elles.
+ */
+export function signatureDesMisesAJour({ clePrivee, nomClePublique, clePublique }) {
+  if (nomClePublique && clePublique && !clePrivee)
+    return {
+      signer: false,
+      erreur:
+        `${nomClePublique} est définie mais pas TAURI_SIGNING_PRIVATE_KEY : l'application exigerait` +
+        ' des signatures que cette version ne publierait pas.',
+    };
+  if (clePrivee && nomClePublique && !clePublique)
+    return {
+      signer: true,
+      avertissement:
+        `${nomClePublique} vide : installateurs signés, mais la clé publique n'est pas compilée` +
+        ' (mises à jour vérifiées par leur empreinte seule).',
+    };
+  return { signer: !!clePrivee };
+}

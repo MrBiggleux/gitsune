@@ -406,6 +406,9 @@ export const repo: Messages['repo'] = {
       'Ignoriši razmake: sakriva linije u kojima su promenjeni samo razmaci ili uvlačenje',
     showWhitespaceHint:
       'Skriveni simboli: prikazuje razmake (·), tabove (→) i krajeve linija (¬); razmaci na kraju linije su istaknuti',
+    wrap: 'Prelom linija',
+    wrapHint:
+      'Prelom linija: duge linije se nastavljaju u sledećem redu; inače se prikaz pomera vodoravno (Shift + točkić)',
     media: {
       side: 'Uporedo',
       swipe: 'Klizač',

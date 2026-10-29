@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { t as translate, useLocale, useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { formatTime, shortId } from '../../lib/format';
@@ -27,7 +28,7 @@ import { commitRefs } from '../../lib/commitRefs';
 import { hasTrackerMatch, type LinkRule } from '../../lib/links';
 import type { CommitSummary, HostedRepo, RefInfo, RepoInfo } from '../../lib/types';
 import { useAvatarUrl, useAvatars } from '../../store/avatars';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepos } from '../../store/repos';
 import { ALL_BRANCHES, scopeIncludesHead, useGraphScope } from '../../store/graphScope';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
@@ -101,11 +102,29 @@ function labelsByCommit(refs: RefInfo[]) {
   return map;
 }
 
-/** Graphe des commits, virtualisé (des dizaines de milliers de lignes restent fluides). */
-export function CommitGraph({ path }: { path: string }) {
+/**
+ * Graphe des commits, virtualisé (des dizaines de milliers de lignes restent fluides).
+ * Astuce React : `memo` (la vue du dépôt qui le contient se redessine sans lui) et un
+ * sélecteur limité aux champs lus ici : le détail du commit sélectionné, chargé après
+ * chaque flèche, ne redessine pas le graphe.
+ */
+export const CommitGraph = memo(function CommitGraph({ path }: { path: string }) {
   const t = useT();
   const locale = useLocale();
-  const repo = useRepo(path);
+  const repo = useRepos(
+    useShallow((s) => {
+      const r = s.repos[path];
+      if (!r) return null;
+      return {
+        info: r.info,
+        commits: r.commits,
+        stashes: r.stashes,
+        refs: r.refs,
+        hasMore: r.hasMore,
+        selection: r.selection,
+      };
+    }),
+  );
   const density = useSettings((s) => s.density);
   const relative = useSettings((s) => s.relativeDates);
   const rowHeight = ROW_HEIGHTS[density];
@@ -381,7 +400,7 @@ export function CommitGraph({ path }: { path: string }) {
       </div>
     </div>
   );
-}
+});
 
 const CommitRow = memo(function CommitRow({
   top,

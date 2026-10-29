@@ -1,7 +1,8 @@
 //! Ouverture d'un dépôt, informations générales, références et historique.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use git2::{BranchType, Oid, Repository, RepositoryState, StatusOptions};
 
@@ -367,6 +368,42 @@ pub fn dir_name(dir: &Path) -> String {
 }
 
 /// Branches locales, distantes et tags.
+/// Commit visé et date d'un objet (commit, ou tag annoté : date du tag), par identifiant :
+/// les objets sont immuables, la réponse vaut pour toujours (et pour tout dépôt qui l'a).
+/// Évite de relire 10 000 tags de CI et les commits des branches à chaque rechargement.
+static PEELED: Mutex<Option<HashMap<Oid, (Oid, i64)>>> = Mutex::new(None);
+/// Au-delà, le cache repart de zéro (mémoire bornée).
+const PEELED_MAX: usize = 200_000;
+
+/// Commit visé par `target` et sa date (celle du tag annoté s'il y en a un), mis en cache.
+fn peeled(repo: &Repository, target: Oid) -> Option<(Oid, i64)> {
+    if let Some(found) = PEELED
+        .lock()
+        .ok()
+        .and_then(|cache| cache.as_ref()?.get(&target).copied())
+    {
+        return Some(found);
+    }
+    let object = repo.find_object(target, None).ok()?;
+    // Tags annotés : le commit visé, pas l'objet tag ; date d'ajout : celle du tagger.
+    let tagged = object
+        .as_tag()
+        .and_then(|tag| tag.tagger().map(|t| t.when().seconds()));
+    let commit = object.peel_to_commit().ok()?;
+    let found = (
+        commit.id(),
+        tagged.unwrap_or_else(|| commit.committer().when().seconds()),
+    );
+    if let Ok(mut cache) = PEELED.lock() {
+        let cache = cache.get_or_insert_with(HashMap::new);
+        if cache.len() >= PEELED_MAX {
+            cache.clear();
+        }
+        cache.insert(target, found);
+    }
+    Some(found)
+}
+
 pub fn refs(path: &str) -> Result<Vec<RefInfo>> {
     let repo = open(path)?;
     let head_name = repo
@@ -404,10 +441,7 @@ pub fn refs(path: &str) -> Result<Vec<RefInfo>> {
             upstream_gone: false,
             ahead: 0,
             behind: 0,
-            time: repo
-                .find_commit(target)
-                .ok()
-                .map(|c| c.committer().when().seconds()),
+            time: peeled(&repo, target).map(|(_, time)| time),
         };
         if kind == BranchType::Local {
             if let Some(state) = upstreams.state(name) {
@@ -420,33 +454,43 @@ pub fn refs(path: &str) -> Result<Vec<RefInfo>> {
         out.push(info);
     }
 
-    for name in strings(&repo.tag_names(None)?) {
-        let full = format!("refs/tags/{name}");
-        let Ok(reference) = repo.find_reference(&full) else {
+    // Tags : une seule lecture des références (`packed-refs` compris), au lieu d'une
+    // recherche par nom pour chacun ; commit visé et date depuis le cache `PEELED`.
+    let mut tags = Vec::new();
+    for reference in repo.references_glob("refs/tags/*")? {
+        let Ok(reference) = reference else {
             continue;
         };
-        // Tags annotés : le commit visé, pas l'objet tag.
-        let Ok(commit) = reference.peel_to_commit() else {
+        let Ok(full) = reference.name() else {
             continue;
         };
-        // Date d'ajout : celle du tag annoté (tagger), sinon celle du commit.
-        let tagged = reference
-            .peel_to_tag()
-            .ok()
-            .and_then(|tag| tag.tagger().map(|t| t.when().seconds()));
-        out.push(RefInfo {
-            name: full,
-            shorthand: name,
+        let target = match reference.target() {
+            Some(target) => target,
+            // Tag symbolique (rare) : résolu.
+            None => match reference.resolve().ok().and_then(|r| r.target()) {
+                Some(target) => target,
+                None => continue,
+            },
+        };
+        let Some((commit, time)) = peeled(&repo, target) else {
+            continue;
+        };
+        tags.push(RefInfo {
+            name: full.to_string(),
+            shorthand: full.trim_start_matches("refs/tags/").to_string(),
             kind: RefKind::Tag,
-            target: commit.id().to_string(),
+            target: commit.to_string(),
             is_head: false,
             upstream: None,
             upstream_gone: false,
             ahead: 0,
             behind: 0,
-            time: Some(tagged.unwrap_or_else(|| commit.committer().when().seconds())),
+            time: Some(time),
         });
     }
+    // Même ordre qu'avant (`tag_names` : par nom).
+    tags.sort_by(|a, b| a.shorthand.cmp(&b.shorthand));
+    out.extend(tags);
     Ok(out)
 }
 

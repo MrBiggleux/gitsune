@@ -6,10 +6,12 @@
   A version not translated yet is shown in French. Never edit CHANGELOG.md by hand.
 -->
 
-## 0.5.0-beta.1
+## 0.5.0
 
 ### ✨ New features
 
+- **review:** side-by-side review and wrapping of long lines
+- **AI:** “OpenAI-compatible” provider, taken from Kodama
 - **home:** pending reviews badge and notification of new review requests
 - **home:** “My work” view, branches to push and pull requests from every account
 - **help:** release notes in the interface language
@@ -40,6 +42,8 @@
 
 ### 🐛 Fixes
 
+- **engine:** discarding files where only line endings or the encoding changed
+- **signing:** SSH signing with 1Password installed from the Microsoft Store
 - **app:** pre-releases recognized by release notes and updates
 - **accounts:** each remote signs in with its own account
 - **accounts:** issues and pull requests with the main remote's account
@@ -53,6 +57,13 @@
 
 ### ⚡ Performance
 
+- **surveillance:** only what changed is reloaded, spaced reloads and diff reloaded
+- **interface:** narrow selectors, graph in memo and separate message area
+- **interface:** long lists rendered in chunks, rows in memo
+- **projects:** dragging a card without redrawing or remeasuring the others
+- **engine:** tags read at once, commit detail cached and dropped when outdated
+- .gitignore preview, discarding files, sources, home, merged branches and avatars
+- **hosts:** bounded per-PR requests, light mode, parallel GitHub review, Bitbucket without duplicates
 - **interface:** long lists virtualized, deferred filters and reloads without needless renders
 - **engine:** bounded history walks, summaries in parallel and commands off the main thread
 

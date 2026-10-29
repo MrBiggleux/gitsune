@@ -250,17 +250,28 @@ pub fn supports_pull_requests(provider: ProviderKind) -> bool {
     )
 }
 
+/// Requêtes simultanées au plus vers un hébergeur pour les détails des PR (approbations,
+/// pipelines, statuts) : les serveurs auto-hébergés limitent ce débit.
+pub(crate) const PR_DETAILS_PARALLEL: usize = 6;
+
+/// PR du dépôt. `light` : sans approbations ni vérifications (aucune requête par PR), pour
+/// qui ne lit que la branche et l'état (recherche des branches fusionnées).
 pub async fn pull_requests(
     client: &reqwest::Client,
     account: &Account,
     token: &str,
     hosted: &HostedRepo,
     filter: PrFilter,
+    light: bool,
 ) -> Result<Vec<PullRequest>, Error> {
     let items = match hosted.provider {
         ProviderKind::Github => github::pull_requests(client, account, token, hosted, filter).await,
-        ProviderKind::Azure => azure::pull_requests(client, account, token, hosted, filter).await,
-        ProviderKind::Gitlab => gitlab::pull_requests(client, account, token, hosted, filter).await,
+        ProviderKind::Azure => {
+            azure::pull_requests(client, account, token, hosted, filter, light).await
+        }
+        ProviderKind::Gitlab => {
+            gitlab::pull_requests(client, account, token, hosted, filter, light).await
+        }
         other => Err(unsupported(other)),
     }?;
     Ok(items

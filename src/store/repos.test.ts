@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CommitSummary, RepoInfo, WorkingStatus } from '../lib/types';
+import type { CommitSummary, RepoChange, RepoInfo, WorkingStatus } from '../lib/types';
 
 // Moteur factice : chaque appel est noté, l'état de la copie de travail se libère à la main.
 const calls: { cmd: string; args: unknown[] }[] = [];
@@ -42,7 +42,7 @@ const file = (path: string) => ({
 vi.mock('../lib/backend', () => ({
   backend: {
     openRepo: async (...args: unknown[]) => (calls.push({ cmd: 'openRepo', args }), info),
-    refs: async () => [],
+    refs: async (...args: unknown[]) => (calls.push({ cmd: 'refs', args }), []),
     stashes: async () => [],
     log: async (...args: unknown[]) => {
       calls.push({ cmd: 'log', args });
@@ -134,6 +134,63 @@ describe('chargement d’un dépôt', () => {
     expect(calls.filter((c) => c.cmd === 'status').at(-1)?.args[1]).toEqual({ lineStats: true });
     expect(calls.filter((c) => c.cmd === 'commitDetail').at(-1)?.args[2]).toEqual({
       lineStats: true,
+    });
+  });
+
+  describe('changements signalés par la surveillance', () => {
+    const change = (patch: Partial<RepoChange>): RepoChange => ({
+      path: '/depot',
+      worktree: false,
+      index: false,
+      head: false,
+      refs: false,
+      files: [],
+      at: Date.now(),
+      ...patch,
+    });
+    // Écart minimal entre deux rechargements dus à la surveillance (lib/repoChange.ts).
+    const gap = () => new Promise((r) => setTimeout(r, 450));
+    const loaded = async () => {
+      const load = useRepos.getState().load('/depot');
+      await tick();
+      releaseStatus[0](status([]));
+      await load;
+      calls.length = 0;
+    };
+
+    it('fichier enregistré : l’état seul, sans les références', async () => {
+      await loaded();
+      useRepos.getState().changed(change({ worktree: true, files: ['a.txt'] }));
+      await gap();
+      expect(count('status')).toBe(1);
+      expect(count('openRepo') + count('refs') + count('log')).toBe(0);
+      releaseStatus[1](status(['a.txt']));
+      await tick();
+      await tick();
+      expect(useRepos.getState().repos['/depot'].info?.changes).toBe(1);
+    });
+
+    it('fetch : les références seules, sans l’état', async () => {
+      await loaded();
+      useRepos.getState().changed(change({ refs: true }));
+      await gap();
+      await tick();
+      expect(count('openRepo')).toBe(1);
+      expect(count('refs')).toBe(1);
+      expect(count('status')).toBe(0);
+    });
+
+    it('déjà couvert par le rechargement d’une opération : rien', async () => {
+      await loaded();
+      const refresh = useRepos.getState().refresh('/depot');
+      await tick();
+      releaseStatus[1](status([]));
+      await refresh;
+      calls.length = 0;
+      // Écritures de l'opération signalées après coup (antérieures au rechargement).
+      useRepos.getState().changed(change({ index: true, head: true, at: Date.now() - 1000 }));
+      await gap();
+      expect(calls).toEqual([]);
     });
   });
 });

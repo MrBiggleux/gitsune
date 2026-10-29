@@ -68,6 +68,8 @@ export interface SettingsState {
   myEmails: string[];
   /** Diff : côte à côte ou unifié, lignes de contexte, fichier entier, espaces. */
   diffMode: 'unified' | 'split';
+  /** Longues lignes du diff (et de la revue de PR) renvoyées à la ligne plutôt que coupées. */
+  diffWrap: boolean;
   diffContext: number;
   diffWholeFile: boolean;
   ignoreWhitespace: boolean;
@@ -158,6 +160,7 @@ export const useSettings = create<SettingsState>()(
       terminalCommand: '',
       myEmails: [],
       diffMode: 'unified',
+      diffWrap: true,
       diffContext: 3,
       diffWholeFile: false,
       ignoreWhitespace: false,

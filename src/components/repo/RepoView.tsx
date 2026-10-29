@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useWidth } from '../../hooks/useWidth';
 import { useT } from '../../i18n';
 import { accountOf, git } from '../../lib/actions';
@@ -17,7 +18,7 @@ import { supportsIssues } from '../../lib/issues';
 import { formatShortcut } from '../../lib/shortcuts';
 import { PANELS, TOGGLE_PANEL_EVENT, useLayout, type PanelCommand } from '../../store/layout';
 import { useRecent } from '../../store/recent';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { autoFetchMinutesOf, useRepoSettings } from '../../store/repoSettings';
 import { attempt } from '../../store/toasts';
@@ -73,7 +74,26 @@ async function autoFetch(path: string) {
  */
 export function RepoView({ path }: { path: string }) {
   const t = useT();
-  const repo = useRepo(path);
+  // Seuls les champs affichés ici : sélectionner un commit (détail chargé ensuite) ne
+  // redessine pas toute la vue du dépôt. Astuce React : `useShallow` compare l'objet
+  // renvoyé champ par champ, au lieu de sa référence (nouvelle à chaque appel).
+  const repo = useRepos(
+    useShallow((s) => {
+      const r = s.repos[path];
+      if (!r) return null;
+      const selection = r.selection;
+      return {
+        loading: r.loading,
+        info: !!r.info,
+        error: r.error,
+        errorCode: r.errorCode,
+        view: r.view,
+        changes: r.info?.changes ?? 0,
+        selectionKind: selection?.kind ?? null,
+        selectionKey: selection ? (selection.kind === 'wip' ? 'wip' : selection.id) : '',
+      };
+    }),
+  );
   const ref = useRef<HTMLDivElement>(null);
   const width = useWidth(ref);
   // Récupération automatique : intervalle du dépôt (ou désactivée), sinon le réglage global.
@@ -97,7 +117,7 @@ export function RepoView({ path }: { path: string }) {
   const sidebarRoom = width - (showDetails ? detailsWidth : 0) - CENTER_MIN;
   const narrowSidebar = width > 0 && sidebarRoom < PANELS.sidebar.min;
   const showSidebar = !narrowSidebar && !hidden.sidebar;
-  const onChanges = repo?.selection?.kind === 'wip' && (narrowDetails ? detailsOpen : showDetails);
+  const onChanges = repo?.selectionKind === 'wip' && (narrowDetails ? detailsOpen : showDetails);
   const sidebarWidth = width > 0 ? Math.min(sidebarPreferred, sidebarRoom) : sidebarPreferred;
   // La zone centrale garde sa largeur minimale ; seule la barre des branches la borne.
   const sidebarMax = sidebarRoom;
@@ -190,8 +210,7 @@ export function RepoView({ path }: { path: string }) {
   // Sur écran étroit, les détails s'ouvrent quand l'utilisateur choisit un autre commit
   // (pas au chargement). Astuce React : une ref garde une valeur entre deux rendus sans en
   // provoquer un nouveau.
-  const selection = repo?.selection;
-  const selectionKey = selection ? (selection.kind === 'wip' ? 'wip' : selection.id) : '';
+  const selectionKey = repo?.selectionKey ?? '';
   const lastSelection = useRef('');
   useEffect(() => {
     if (
@@ -325,11 +344,9 @@ export function RepoView({ path }: { path: string }) {
               onClick={showChanges}
             >
               <GitCommitVertical size={17} />
-              {!!repo?.info?.changes && (
+              {!!repo?.changes && (
                 <span className="tool-count neutral">
-                  <span className="badge-num">
-                    {repo.info.changes > 99 ? '99+' : repo.info.changes}
-                  </span>
+                  <span className="badge-num">{repo.changes > 99 ? '99+' : repo.changes}</span>
                 </span>
               )}
             </button>
