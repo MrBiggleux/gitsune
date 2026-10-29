@@ -4363,6 +4363,11 @@ fn abandon_des_modifications_sans_changement_de_texte() {
             .collect()
     };
     let r = Repo::new();
+    // Fin de ligne extraite fixée : sinon CRLF sous Windows (fin de ligne native, ou
+    // `core.autocrlf` de la configuration système de Git pour Windows, qui l'emporte).
+    let mut config = git2::Repository::open(&r.path).unwrap().config().unwrap();
+    config.set_bool("core.autocrlf", false).unwrap();
+    config.set_str("core.eol", "lf").unwrap();
     r.commit(".gitattributes", "* text=auto\n", "attributs");
     r.commit("bom.txt", "texte\n", "bom");
     std::fs::write(r.path.join("bom.txt"), b"\xef\xbb\xbftexte\n").unwrap();
