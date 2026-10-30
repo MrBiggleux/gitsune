@@ -38,6 +38,7 @@ import type { PullStrategy } from '../../lib/types';
 import { ProviderMark } from '../dialogs/common';
 import { hostedRemotes, openOnHost, openOnHostItems, openOnHostLabel } from './openOnHost';
 import { createPrItem, fetchRemoteItems, pushToItem } from './remoteMenus';
+import { RepoIcon } from '../RepoIcon';
 
 /** Infobulle du bouton Pull selon la stratégie qui s'applique. */
 const PULL_LABELS = {
@@ -103,6 +104,7 @@ export function Toolbar({
           className={`toolbar-repo-name${alias ? ' renamed' : ''}`}
           title={alias ? `${alias}\n${t('app.tabs.realName', { name: info.name })}` : info.name}
         >
+          <RepoIcon path={path} size={15} className="toolbar-repo-icon" />
           {alias ?? info.name}
         </div>
         <button

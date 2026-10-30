@@ -260,6 +260,7 @@ pub fn run() {
             commands::update_remote,
             commands::ai_files,
             commands::read_repo_file,
+            commands::tracked_files_with,
             commands::write_repo_file,
             commands::delete_repo_file,
             commands::read_ignore,

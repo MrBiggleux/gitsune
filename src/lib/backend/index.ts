@@ -412,6 +412,8 @@ export interface Backend {
   /* Fichiers d'exclusion (.gitignore), sans commit */
   /** Fichiers des assistants IA du dépôt (instructions, skills, prompts, agents, réglages). */
   aiFiles(path: string): Promise<AiFiles>;
+  /** Fichiers suivis dont le nom finit par `suffix` (`.svg` : icône du dépôt), 500 au plus. */
+  trackedFilesWith(path: string, suffix: string): Promise<string[]>;
   /** Fichier texte du dépôt, par chemin relatif (vide s'il n'existe pas). */
   readRepoFile(path: string, rel: string): Promise<string>;
   /** Écrit un fichier du dépôt (dossiers créés au besoin), sans commit. */

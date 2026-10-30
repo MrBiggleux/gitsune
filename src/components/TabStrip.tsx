@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  SlidersHorizontal,
   Ungroup,
   UserRound,
   X,
@@ -44,6 +45,8 @@ import { openMenu, type MenuItem } from './Menu';
 import { NotificationCenter } from './NotificationCenter';
 import { UpdateBadge } from './UpdateBadge';
 import { GoneMark } from './repo/GoneMark';
+import { RepoIconGlyph } from './RepoIcon';
+import { useRepoIcon } from '../store/repoIcons';
 import { labelSubmenu } from './RepoLabels';
 import { gitMenuItems, openRepoInfo, placeMenuItems, tabGroupMenuItems } from './repoMenu';
 import { closeGroupEditor, openGroupEditor, useGroupEditor } from '../store/groupEditor';
@@ -505,6 +508,7 @@ function RepoTabButton({
   const name = useTabName(tab.path);
   const renamed = name !== repoName(tab.path);
   const renaming = useTabs((s) => s.renamingId === tab.id);
+  const icon = useRepoIcon(tab.path);
   // Sur le côté, l'onglet s'ouvre en hauteur ; en haut, en largeur.
   const size = vertical ? 'height' : 'width';
   // Panneau réduit aux initiales : un point signale ce qui attend (pull, push, modifications).
@@ -535,9 +539,11 @@ function RepoTabButton({
       {/* Panneau des onglets réduit : l'initiale du dépôt seule (le nom en infobulle). */}
       {vertical && (
         <span className="tab-initial" aria-hidden>
-          {name.trim().slice(0, 1).toUpperCase()}
+          {icon ? <RepoIconGlyph icon={icon} size={16} /> : name.trim().slice(0, 1).toUpperCase()}
         </span>
       )}
+      {/* Icône choisie dans les paramètres du dépôt (Apparence). */}
+      {icon && <RepoIconGlyph icon={icon} size={14} className="tab-icon" />}
       {/* Nom et branche : l'un sous l'autre sur le côté (`display: contents` en haut). */}
       <span className="tab-text">
         {renaming ? (
@@ -791,9 +797,14 @@ function GroupChip({
       onClick={onToggle}
       onDoubleClick={(e) => openGroupEditor(group.id, e.currentTarget)}
       onContextMenu={onMenu}
-      title={`${
-        group.collapsed ? t('app.groups.expandCount', { count }) : t('app.groups.collapseGroup')
-      } · ${t('app.groups.editHint')}`}
+      // Nom en tête de l'infobulle : seul moyen de le lire sur la pastille du panneau réduit.
+      title={[
+        group.name,
+        group.collapsed ? t('app.groups.expandCount', { count }) : t('app.groups.collapseGroup'),
+        t('app.groups.editHint'),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
     >
       {(group.name || group.collapsed) && <span className="group-name">{group.name || count}</span>}
       {group.collapsed && group.name && <span className="group-count">{count}</span>}
@@ -825,6 +836,11 @@ function tabMenu(tab: RepoTab): MenuItem[] {
     ...gitMenuItems(path),
     '-',
     ...placeMenuItems(path),
+    {
+      label: t('identity.repoSettingsEllipsis'),
+      icon: <SlidersHorizontal size={15} />,
+      onClick: () => useUi.getState().open({ kind: 'repo-settings', path }),
+    },
     '-',
     {
       label: t('app.tabs.rename'),

@@ -16,12 +16,14 @@ export const identity: Messages['identity'] = {
   repoSettings: 'Podešavanja repozitorijuma',
   repoSettingsEllipsis: 'Podešavanja repozitorijuma…',
   groups: {
+    general: 'Opšte',
     access: 'Identitet i pristup',
     git: 'Git',
     commits: 'Commit-ovi',
     ai: 'AI',
   },
   sections: {
+    appearance: 'Izgled',
     identity: 'Identitet',
     remotes: 'Remote-ovi i nalozi',
     signing: 'Potpisivanje',
@@ -35,6 +37,23 @@ export const identity: Messages['identity'] = {
     lfs: 'LFS',
     flow: 'Git Flow',
     ai: 'AI asistenti',
+  },
+  appearance: {
+    title: 'Izgled u Gitsune-u',
+    desc: 'Ime kartice i ikona repozitorijuma: svojstvo Gitsune-a, zadržano ako se repozitorijum premesti. Prikazano u karticama, na početnoj strani i u brzom otvaranju.',
+    name: 'Ime kartice',
+    nameDesc: 'Prazno: ime fascikle.',
+    icon: 'Ikona',
+    iconDesc:
+      'Repozitorijum se prepoznaje na prvi pogled, naročito sa mnogo kartica ili karticama sa strane.',
+    none: 'Bez ikone (inicijal imena)',
+    color: 'Boja ikone',
+    svg: 'SVG repozitorijuma',
+    svgDesc:
+      'Praćeni .svg fajl (logo projekta…); kopija se čuva i ponovo čita pri svakom otvaranju ovog odeljka.',
+    svgUse: 'Koristi',
+    svgMissing: 'Fajl nije pronađen u radnoj kopiji.',
+    svgInvalid: 'Ovaj fajl nije SVG, ili je veći od 32 KB.',
   },
   repoTitle: 'Autor commitova',
   commitsAs: 'Commitove u ovom repozitorijumu potpisuje',

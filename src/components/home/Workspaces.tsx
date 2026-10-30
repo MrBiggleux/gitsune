@@ -1,3 +1,5 @@
+import { RepoIconGlyph } from '../RepoIcon';
+import { useRepoIcon } from '../../store/repoIcons';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDown,
@@ -353,6 +355,7 @@ const RepoRow = memo(function RepoRow({
   const opened = useTabs((s) => s.tabs.some((tab) => tab.path === repo.path));
   // Nom donné en renommant l'onglet du dépôt, à la place de celui du dossier.
   const alias = useTabs((s) => s.aliases[repo.path]);
+  const icon = useRepoIcon(repo.path);
   const problem = summary?.problem ?? (summary?.exists === false ? 'missing' : null);
   return (
     <div
@@ -380,7 +383,11 @@ const RepoRow = memo(function RepoRow({
           : repo.path
       }
     >
-      <FolderGit2 size={15} className="ws-repo-icon" />
+      {icon ? (
+        <RepoIconGlyph icon={icon} size={15} className="ws-repo-icon" />
+      ) : (
+        <FolderGit2 size={15} className="ws-repo-icon" />
+      )}
       <span className={`ws-name${alias ? ' renamed' : ''}`}>
         {alias ?? (name || t('workspaces.rootRepo'))}
       </span>

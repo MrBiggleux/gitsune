@@ -853,6 +853,12 @@ pub async fn read_repo_file(path: String, rel: String) -> CmdResult<String> {
     blocking(move || ai::read_repo_file(&path, &rel)).await
 }
 
+/// Fichiers suivis du dépôt d'une extension donnée (icône SVG du dépôt).
+#[tauri::command]
+pub async fn tracked_files_with(path: String, suffix: String) -> CmdResult<Vec<String>> {
+    blocking(move || ai::tracked_files_with(&path, &suffix, 500)).await
+}
+
 #[tauri::command]
 pub async fn write_repo_file(path: String, rel: String, content: String) -> CmdResult<()> {
     blocking(move || ai::write_repo_file(&path, &rel, &content)).await

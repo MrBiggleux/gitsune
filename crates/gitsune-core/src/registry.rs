@@ -55,6 +55,24 @@ pub struct RegistryRepo {
     /// Présent dans les récents.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recent: Option<RecentInfo>,
+    /// Icône choisie pour le dépôt (paramètres du dépôt).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<RepoIcon>,
+}
+
+/// Icône d'un dépôt : nom d'une icône de l'interface et couleur (celles des groupes), ou
+/// SVG pris dans le dépôt.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoIcon {
+    pub name: String,
+    pub color: String,
+    /// SVG pris dans le dépôt : son chemin relatif…
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// … et sa copie (data URL), affichée même si le fichier change de branche.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,10 +111,12 @@ pub struct RepoIdentity {
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<LabelCopy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<RepoIcon>,
 }
 
 /// Dépôt reconnu à son identifiant : déplacé (`from` : ancien chemin) ou à rétablir (registre
-/// perdu : nom et étiquettes relus dans le dépôt).
+/// perdu : nom, étiquettes et icône relus dans le dépôt).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Relink {
@@ -104,6 +124,7 @@ pub struct Relink {
     pub from: Option<String>,
     pub name: Option<String>,
     pub labels: Vec<LabelCopy>,
+    pub icon: Option<RepoIcon>,
 }
 
 /* ── Fichier du registre ────────────────────────────────────────────────── */
@@ -120,7 +141,7 @@ pub fn load(file: &Path) -> Result<Option<Registry>> {
 }
 
 /// Enregistre le registre : identifiants gardés (par chemin) ou attribués, copie dans chaque
-/// dépôt dont le nom ou les étiquettes ont changé, puis écriture d'un coup. Renvoie le
+/// dépôt dont le nom, les étiquettes ou l'icône ont changé, puis écriture d'un coup. Renvoie le
 /// registre enregistré (avec les identifiants).
 pub fn save(file: &Path, mut doc: Registry) -> Result<Registry> {
     let old = load(file).ok().flatten().unwrap_or_default();
@@ -134,6 +155,7 @@ pub fn save(file: &Path, mut doc: Registry) -> Result<Registry> {
         }
         let copy_changed = before.is_none_or(|b| {
             b.name != repo.name
+                || b.icon != repo.icon
                 || copies(&old.labels, &b.labels) != copies(&doc.labels, &repo.labels)
         });
         if repo.id.is_empty() || copy_changed {
@@ -146,6 +168,7 @@ pub fn save(file: &Path, mut doc: Registry) -> Result<Registry> {
                 id: repo.id.clone(),
                 name: repo.name.clone(),
                 labels: copies(&doc.labels, &repo.labels),
+                icon: repo.icon.clone(),
             };
             // Copie dans le dépôt : utile, pas indispensable (dossier absent, lecture seule…).
             let _ = write_identity(&repo.path, &identity);
@@ -157,7 +180,7 @@ pub fn save(file: &Path, mut doc: Registry) -> Result<Registry> {
         .repos
         .iter()
         .filter(|r| !doc.repos.iter().any(|n| n.path == r.path))
-        .filter(|r| r.name.is_some() || !r.labels.is_empty())
+        .filter(|r| r.name.is_some() || !r.labels.is_empty() || r.icon.is_some())
     {
         let _ = write_identity(
             &gone.path,
@@ -202,12 +225,18 @@ pub fn relink(file: &Path, paths: &[String]) -> Result<Vec<Relink>> {
             }),
             // Ancien chemin toujours là : copie du dossier, un autre dépôt.
             Some(_) => {}
-            None if identity.name.is_some() || !identity.labels.is_empty() => found.push(Relink {
-                path: path.clone(),
-                from: None,
-                name: identity.name,
-                labels: identity.labels,
-            }),
+            None if identity.name.is_some()
+                || !identity.labels.is_empty()
+                || identity.icon.is_some() =>
+            {
+                found.push(Relink {
+                    path: path.clone(),
+                    from: None,
+                    name: identity.name,
+                    labels: identity.labels,
+                    icon: identity.icon,
+                })
+            }
             None => {}
         }
     }
@@ -337,6 +366,11 @@ mod tests {
                     path: a.clone(),
                     name: Some("Mon outil".into()),
                     labels: vec!["l1".into()],
+                    icon: Some(RepoIcon {
+                        name: "rocket".into(),
+                        color: "purple".into(),
+                        ..RepoIcon::default()
+                    }),
                     ..RegistryRepo::default()
                 }],
                 ..Registry::default()
@@ -360,6 +394,10 @@ mod tests {
         assert_eq!(found[0].from, None);
         assert_eq!(found[0].name.as_deref(), Some("Mon outil"));
         assert_eq!(found[0].labels[0].name, "Perso");
+        assert_eq!(
+            found[0].icon.as_ref().map(|i| i.name.as_str()),
+            Some("rocket")
+        );
 
         // Sorti du registre : sa copie est vidée, plus rien à rétablir.
         save(

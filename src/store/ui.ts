@@ -4,6 +4,7 @@ import type { FlowKind } from '../lib/types';
 
 /** Sections des paramètres d'un dépôt. */
 export type RepoSettingsSection =
+  | 'appearance'
   | 'identity'
   | 'remotes'
   | 'signing'
@@ -52,6 +53,8 @@ export type Dialog =
   /** Choix de la branche distante suivie par une branche locale. */
   | { kind: 'tracking'; path: string; branch: string; upstream: string | null }
   | { kind: 'tag'; path: string; target: string }
+  /** Terminer une branche Git Flow (feature, bugfix, release, hotfix). */
+  | { kind: 'flow-finish'; path: string; branch: string }
   | { kind: 'stash'; path: string }
   | { kind: 'remote'; path: string; /** Remote à modifier (sinon : ajout). */ name?: string }
   | { kind: 'submodule'; path: string }

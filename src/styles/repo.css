@@ -92,6 +92,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.toolbar-repo-icon {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
 .toolbar-branch {
   display: inline-flex;
   align-items: center;

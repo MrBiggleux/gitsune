@@ -178,6 +178,11 @@ export const demoTuning = { latency: 1 };
 /** Compte de démo dont le jeton n'a pas `write:public_key` (ajout de clé SSH refusé). */
 const DEMO_NO_KEY_SCOPE = 'acc-travail';
 
+/** SVG suivis des dépôts de démo (icône d'un dépôt prise dans le dépôt). */
+const DEMO_SVGS = ['docs/logo.svg', 'public/icone.svg'];
+const DEMO_SVG_LOGO =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#e8590c"/><path d="M7 24 11 8l5 7 5-7 4 16z" fill="#fff"/><circle cx="12.5" cy="17" r="1.6" fill="#e8590c"/><circle cx="19.5" cy="17" r="1.6" fill="#e8590c"/></svg>';
+
 const sleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms * demoTuning.latency));
 const runtimeRng = makeRng(hashString('gitsune-demo-runtime'));
@@ -3018,9 +3023,16 @@ export const demoBackend: Backend = {
     repoAt(path);
     return copy(demoAiFiles(normalize(path)));
   },
+  async trackedFilesWith(path, suffix) {
+    await read();
+    repoAt(path);
+    return DEMO_SVGS.filter((file) => file.toLowerCase().endsWith(suffix.toLowerCase()));
+  },
   async readRepoFile(path, rel) {
     await read();
     repoAt(path);
+    // Logos de la démo : ceux de l'application, servis par Vite.
+    if (DEMO_SVGS.includes(rel)) return DEMO_SVG_LOGO;
     return demoReadRepoFile(normalize(path), rel);
   },
   async writeRepoFile(path, rel, content) {

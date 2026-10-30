@@ -1,7 +1,7 @@
 /**
  * Registre des dépôts : copie durable, dans un fichier du moteur
  * (`<config>/repositories.json`), de ce que l'interface sait des dépôts — récents, nom donné
- * à l'onglet, étiquettes — et des espaces de travail. Les stores gardent ces données en
+ * à l'onglet, étiquettes, icône — et des espaces de travail. Les stores gardent ces données en
  * mémoire (et dans le stockage de la fenêtre, pour un affichage immédiat au lancement) ;
  * le registre fait foi quand il est plus récent (stockage effacé, réinstallation), et les
  * autres programmes (serveur MCP) le lisent.
@@ -12,6 +12,7 @@
 import { backend } from '../lib/backend';
 import type { Registry, RegistryRelink } from '../lib/types';
 import { repoName, useRecent, type RecentRepo } from './recent';
+import { useRepoIcons, type RepoIconChoice } from './repoIcons';
 import { nextLabelColor, useRepoLabels, type RepoLabel } from './repoLabels';
 import { TAB_GROUP_COLORS, type TabGroupColor } from './tabGroups';
 import { useTabs } from './tabs';
@@ -30,17 +31,19 @@ export interface RegistrySource {
   aliases: Record<string, string>;
   labels: RepoLabel[];
   assignments: Record<string, string[]>;
+  icons: Record<string, RepoIconChoice>;
   workspaces: string[];
 }
 
 /** Registre construit à partir des stores (sans identifiants : le moteur les garde). */
 export function toRegistry(source: RegistrySource, updatedAt: number): Registry {
-  const { recents, aliases, labels, assignments, workspaces } = source;
+  const { recents, aliases, labels, assignments, icons, workspaces } = source;
   const paths = [
     ...new Set([
       ...recents.map((r) => r.path),
       ...Object.keys(aliases),
       ...Object.keys(assignments),
+      ...Object.keys(icons),
     ]),
   ];
   return {
@@ -52,6 +55,7 @@ export function toRegistry(source: RegistrySource, updatedAt: number): Registry 
         path,
         ...(aliases[path] && { name: aliases[path] }),
         ...(assignments[path]?.length && { labels: assignments[path] }),
+        ...(icons[path] && { icon: { ...icons[path] } }),
         ...(recent && {
           recent: { lastOpened: recent.lastOpened, opens: recent.opens, pinned: recent.pinned },
         }),
@@ -78,6 +82,11 @@ export function fromRegistry(registry: Registry): RegistrySource {
     labels: registry.labels.map((l) => ({ ...l, color: asColor(l.color) })),
     assignments: Object.fromEntries(
       registry.repos.flatMap((r) => (r.labels?.length ? [[r.path, r.labels]] : [])),
+    ),
+    icons: Object.fromEntries(
+      registry.repos.flatMap((r) =>
+        r.icon ? [[r.path, { ...r.icon, color: asColor(r.icon.color) }]] : [],
+      ),
     ),
     workspaces: registry.workspaces,
   };
@@ -106,6 +115,7 @@ export const registrySource = (): RegistrySource => ({
   aliases: useTabs.getState().aliases,
   labels: useRepoLabels.getState().labels,
   assignments: useRepoLabels.getState().assignments,
+  icons: useRepoIcons.getState().icons,
   workspaces: useWorkspaces.getState().workspaces.map((w) => w.path),
 });
 
@@ -158,6 +168,7 @@ function apply(registry: Registry) {
     });
     useTabs.setState({ aliases: next.aliases });
     useRepoLabels.setState({ labels: next.labels, assignments: next.assignments });
+    useRepoIcons.setState({ icons: next.icons });
     const before = useWorkspaces.getState().workspaces;
     if (before.map((w) => w.path).join('\n') !== next.workspaces.join('\n')) {
       useWorkspaces.setState({
@@ -199,6 +210,9 @@ export async function initRegistry() {
   useRepoLabels.subscribe((state, prev) => {
     if (state.labels !== prev.labels || state.assignments !== prev.assignments) scheduleSave();
   });
+  useRepoIcons.subscribe((state, prev) => {
+    if (state.icons !== prev.icons) scheduleSave();
+  });
   useWorkspaces.subscribe((state, prev) => {
     if (state.workspaces !== prev.workspaces) scheduleSave();
     // Dépôts trouvés par un nouveau parcours : déplacés ou à rétablir ?
@@ -211,7 +225,7 @@ export async function initRegistry() {
   });
 }
 
-/** Nom et étiquettes rétablis ou déplacés, d'après ce que le moteur a reconnu. */
+/** Nom, étiquettes et icône rétablis ou déplacés, d'après ce que le moteur a reconnu. */
 export function applyRelinks(found: RegistryRelink[]) {
   for (const r of found) {
     if (r.from) {
@@ -223,10 +237,18 @@ export function applyRelinks(found: RegistryRelink[]) {
         useTabs.getState().setAlias(from, null);
       }
       useRepoLabels.getState().move([[from, r.path]]);
+      const icon = useRepoIcons.getState().icons[from];
+      if (icon) {
+        useRepoIcons.getState().set(r.path, icon);
+        useRepoIcons.getState().set(from, null);
+      }
       continue;
     }
-    // Registre perdu : nom et étiquettes notés dans le dépôt.
+    // Registre perdu : nom, étiquettes et icône notés dans le dépôt.
     if (r.name && !useTabs.getState().aliases[r.path]) useTabs.getState().setAlias(r.path, r.name);
+    if (r.icon && !useRepoIcons.getState().icons[r.path]) {
+      useRepoIcons.getState().set(r.path, { ...r.icon, color: asColor(r.icon.color) });
+    }
     for (const copy of r.labels) {
       const labels = useRepoLabels.getState();
       const existing = labels.labels.find((l) => l.name === copy.name);

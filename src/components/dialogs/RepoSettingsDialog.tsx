@@ -10,6 +10,7 @@ import {
   HardDriveDownload,
   Globe,
   MessageSquareText,
+  Palette,
   Signature,
   TriangleAlert,
   UserPen,
@@ -26,6 +27,7 @@ import { Avatar, Modal, Setting, Spinner, Switch } from '../ui';
 import type { DialogProps } from './Dialogs';
 import { useIdentityDraft } from '../../hooks/useIdentityDraft';
 import { IdentityFields } from './IdentityForm';
+import { RepoAppearanceSection } from './RepoAppearanceSection';
 import { RepoRemotesSection } from './RepoRemotesSection';
 import { RepoHooksSection } from './RepoHooksSection';
 import { GitignoreSettings } from './GitignoreSettings';
@@ -44,6 +46,10 @@ import {
 
 /** Sections des paramètres d'un dépôt, par groupes séparés dans la navigation (comme les Réglages). */
 const GROUPS: { id: string; sections: { id: RepoSettingsSection; icon: ReactNode }[] }[] = [
+  {
+    id: 'general',
+    sections: [{ id: 'appearance', icon: <Palette size={16} /> }],
+  },
   {
     id: 'access',
     sections: [
@@ -83,7 +89,7 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
   const aiEnabled = useAiEnabled();
   const groups = aiEnabled ? GROUPS : GROUPS.filter((g) => g.id !== 'ai');
   const [section, setSection] = useState<RepoSettingsSection>(() =>
-    !dialog.section || (dialog.section === 'ai' && !aiEnabled) ? 'identity' : dialog.section,
+    !dialog.section || (dialog.section === 'ai' && !aiEnabled) ? 'appearance' : dialog.section,
   );
   // Fichiers des assistants IA modifiés sans être enregistrés : on demande avant de les perdre
   // (changement de section ou fermeture).
@@ -148,6 +154,7 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.14 }}
             >
+              {section === 'appearance' && <RepoAppearanceSection path={dialog.path} />}
               {section === 'identity' && <RepoIdentitySection path={dialog.path} />}
               {section === 'remotes' && <RepoRemotesSection path={dialog.path} />}
               {section === 'signing' && <RepoSigningSection path={dialog.path} />}

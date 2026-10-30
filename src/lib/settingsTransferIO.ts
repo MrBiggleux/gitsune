@@ -12,6 +12,7 @@ import { useGraphScope } from '../store/graphScope';
 import { useHooks } from '../store/hooks';
 import { useLayout } from '../store/layout';
 import { repoName, useRecent } from '../store/recent';
+import { useRepoIcons } from '../store/repoIcons';
 import { fromRegistry, registrySource, toRegistry } from '../store/registry';
 import { useRepoLabels } from '../store/repoLabels';
 import { useSettings } from '../store/settings';
@@ -319,6 +320,7 @@ function importWorkspace(file: SettingsFile) {
     ),
   }));
   useTabs.setState((s) => ({ aliases: { ...s.aliases, ...imported.aliases } }));
+  useRepoIcons.setState((s) => ({ icons: { ...s.icons, ...imported.icons } }));
   const labels = useRepoLabels.getState();
   const merged = mergeLabels(
     labels,

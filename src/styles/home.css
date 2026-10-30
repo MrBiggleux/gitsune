@@ -545,6 +545,11 @@
 [data-kind='light'] .repo-icon {
   color: hsl(var(--hue) 60% 38%);
 }
+/* Icône choisie : fond teinté de sa couleur. */
+.repo-icon.custom {
+  /* SVG du dépôt : ses propres couleurs, sur un fond neutre. */
+  background: color-mix(in srgb, var(--icon-color, var(--text-faint)) 18%, transparent);
+}
 .repo-icon.small {
   width: 24px;
   height: 24px;
