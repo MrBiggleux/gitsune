@@ -565,12 +565,6 @@
   left: 0;
   width: 100%;
 }
-/* Sans retour à la ligne : une ligne de code prend toute sa largeur (fond coloré compris),
-   la vue défile horizontalement. */
-.review-diff:not(.wrap) .review-row.code-row {
-  width: max-content;
-  min-width: 100%;
-}
 .review-file-head {
   display: flex;
   align-items: center;

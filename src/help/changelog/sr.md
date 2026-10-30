@@ -47,6 +47,7 @@
 
 ### 🐛 Ispravke
 
+- **diff:** bez preloma linija, horizontalno pomeranje diff-a i pregleda (uporedo takođe) bez odsečenih ili preklopljenih linija
 - **tabs:** sa karticama sa strane, panel obaveštenja se otvara pored zvona, a grupe su obojene tačke kad je panel skupljen
 - **engine:** odbacivanje fajlova kojima su se promenili samo krajevi linija ili kodiranje
 - **signing:** SSH potpisivanje sa 1Password-om instaliranim iz Microsoft Store-a

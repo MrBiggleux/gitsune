@@ -1,3 +1,4 @@
+import { maxColumns } from '../../lib/diffWidth';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { openInSystem } from '../../lib/open';
 import {
@@ -172,6 +173,12 @@ export function DiffView({
     }
     return map;
   }, [diff, highlighter, showWhitespace]);
+
+  // Sans retour à la ligne : largeur de la plus longue ligne, donnée à toutes (CSS `--cols`).
+  const columns = useMemo(
+    () => maxColumns(diff?.hunks.flatMap((hunk) => hunk.lines.map((l) => l.text)) ?? []),
+    [diff],
+  );
 
   const items = useMemo<Item[]>(() => {
     if (!diff) return [];
@@ -751,7 +758,15 @@ export function DiffView({
         <Empty title={t('repo.diff.noContentTitle')}>{t('repo.diff.noContentBody')}</Empty>
       ) : (
         <div className={`diff-scroll ${mode}${wrap ? ' wrap' : ''}`} ref={scrollRef}>
-          <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+          <div
+            style={
+              {
+                height: virtualizer.getTotalSize(),
+                position: 'relative',
+                '--cols': columns,
+              } as React.CSSProperties
+            }
+          >
             {virtualizer.getVirtualItems().map((v) => {
               const item = items[v.index];
               return (

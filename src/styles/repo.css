@@ -1450,6 +1450,39 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
+/*
+ * Sans retour à la ligne (diff et revue de PR) : les lignes sont virtualisées, chacune ne
+ * connaît que sa largeur. Toutes prennent celle de la plus longue (`--cols`, calculée en
+ * colonnes : police à chasse fixe), fonds colorés compris, et la vue défile en largeur. En
+ * côte à côte, deux colonnes égales, chacune assez large pour sa plus longue ligne. Les
+ * en-têtes (blocs, fichiers) et commentaires restent à gauche, à la largeur de la vue
+ * (`100cqw` : `.diff-scroll` est un conteneur de requêtes).
+ */
+.diff-scroll {
+  container-type: inline-size;
+}
+/* Variables calculées sur la ligne elle-même : `--cols` est posé sur leur conteneur. */
+.diff-scroll:not(.wrap) .diff-item,
+.diff-scroll:not(.wrap) .review-row {
+  --code-w: calc(var(--cols, 0) * 1ch + 16px);
+  width: max(100%, calc(112px + var(--code-w)));
+  min-width: 0;
+}
+.diff-scroll.split:not(.wrap) .diff-item,
+.diff-scroll.split:not(.wrap) .review-row {
+  width: max(100%, calc(2 * (64px + var(--code-w))));
+}
+.diff-scroll:not(.wrap) .diff-pair {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.diff-scroll:not(.wrap) .diff-hunk,
+.diff-scroll:not(.wrap) .review-row:not(.code-row) > * {
+  position: sticky;
+  left: 0;
+  width: 100cqw;
+  max-width: 100cqw;
+}
+
 /* ── Conflits ────────────────────────────────────────────────────────────── */
 
 .conflicts-body {
