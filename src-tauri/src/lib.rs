@@ -11,6 +11,7 @@ mod copilot;
 mod credentials;
 mod entra;
 mod global_hooks;
+mod jira;
 mod links;
 mod programs;
 mod providers;
@@ -262,6 +263,10 @@ pub fn run() {
             commands::read_repo_file,
             commands::tracked_files_with,
             commands::compare,
+            commands::jira_set_token,
+            commands::jira_has_token,
+            commands::jira_test,
+            commands::jira_issues,
             commands::compare_patch,
             commands::save_compare_patch,
             commands::checkout_files,

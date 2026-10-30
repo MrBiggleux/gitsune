@@ -75,6 +75,9 @@ import type {
   FlowConfig,
   CompareMode,
   Comparison,
+  JiraIssue,
+  JiraSite,
+  JiraTest,
   FlowFinishOptions,
   FlowKind,
   Identity,
@@ -414,6 +417,13 @@ export interface Backend {
   /* Fichiers d'exclusion (.gitignore), sans commit */
   /** Fichiers des assistants IA du dépôt (instructions, skills, prompts, agents, réglages). */
   aiFiles(path: string): Promise<AiFiles>;
+  /** Jeton d'un site Jira : enregistré dans le trousseau, ou retiré (`null`). */
+  jiraSetToken(siteId: string, token: string | null): Promise<void>;
+  jiraHasToken(siteId: string): Promise<boolean>;
+  /** Vérifie l'adresse et les identifiants d'un site Jira. */
+  jiraTest(site: JiraSite): Promise<JiraTest>;
+  /** Tickets d'un site Jira, par lots (`key in (…)`) ; les clés introuvables sont omises. */
+  jiraIssues(site: JiraSite, keys: string[]): Promise<JiraIssue[]>;
   /** Compare deux révisions (branches, tags, commits, `stash@{n}`…). */
   compare(path: string, from: string, to: string, mode: CompareMode): Promise<Comparison>;
   /** Patch unifié des fichiers `files` d'une comparaison (`git apply`). */

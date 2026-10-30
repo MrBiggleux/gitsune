@@ -22,6 +22,8 @@ export interface LinkRule {
   /** Règle ajoutée dans les réglages (Jira, Linear…), avec son nom. */
   name?: string;
   custom?: boolean;
+  /** Règle d'un site Jira configuré (identifiant du site) : pastille enrichie. */
+  jiraSite?: string;
 }
 
 /** Référence trouvée par une règle personnalisée (colonne « Issues » du graphe). */
@@ -31,6 +33,8 @@ export interface RuleMatch {
   url: string;
   /** Nom de la règle (« Jira »). */
   rule: string;
+  /** Référence d'un site Jira configuré : titre, statut et assigné affichés. */
+  jiraSite?: string;
 }
 
 export type Segment = { text: string; href?: undefined } | { text: string; href: string };
@@ -204,7 +208,12 @@ export function trackerMatches(text: string, rules: LinkRule[]): RuleMatch[] {
   const out: RuleMatch[] = [];
   for (const f of findLinks(text, rules).sort((a, b) => a.start - b.start)) {
     if (!f.rule?.custom || out.some((m) => m.url === f.href)) continue;
-    out.push({ text: text.slice(f.start, f.end), url: f.href, rule: f.rule.name ?? '' });
+    out.push({
+      text: text.slice(f.start, f.end),
+      url: f.href,
+      rule: f.rule.name ?? '',
+      ...(f.rule.jiraSite && { jiraSite: f.rule.jiraSite }),
+    });
   }
   return out;
 }

@@ -353,6 +353,43 @@ export interface ComparedRev {
   summary: string;
 }
 
+/* ── Jira (connecteur facultatif) ──────────────────────────────────────────── */
+
+/** Cloud (`*.atlassian.net`) ou auto-hébergé (Server / Data Center). */
+export type JiraDeployment = 'cloud' | 'server';
+/** Aucune (lecture anonyme), e-mail ou identifiant + jeton, ou jeton d'accès personnel. */
+export type JiraAuthKind = 'none' | 'basic' | 'bearer';
+
+/** Site Jira tel que le moteur le reçoit (le jeton reste dans le trousseau). */
+export interface JiraSite {
+  id: string;
+  name: string;
+  baseUrl: string;
+  deployment: JiraDeployment;
+  auth: JiraAuthKind;
+  /** Adresse e-mail (Cloud) ou identifiant (auto-hébergé) de l'authentification `basic`. */
+  username: string;
+}
+
+export interface JiraIssue {
+  key: string;
+  url: string;
+  summary: string;
+  /** `category` : `new` (à faire), `indeterminate` (en cours) ou `done` (terminé). */
+  status: { name: string; category: string } | null;
+  issueType: string | null;
+  priority: string | null;
+  assignee: string | null;
+  updated: string | null;
+}
+
+export interface JiraTest {
+  serverTitle: string | null;
+  version: string | null;
+  /** Compte connecté (absent en lecture anonyme). */
+  user: string | null;
+}
+
 export interface Comparison {
   from: ComparedRev;
   to: ComparedRev;

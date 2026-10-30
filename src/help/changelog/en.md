@@ -10,6 +10,7 @@
 
 ### ✨ New features
 
+- **jira:** optional Jira connector: title, status, type, priority and assignee of tickets mentioned in commits
 - **compare:** compare two branches, tags, commits or stashes, and extract files into the working copy (hotfix), copy or save their patch
 - **menus:** repository settings from a tab’s menu, add a remote from the Remotes section’s menu
 - **repositories:** icon per repository, from the catalog or an SVG of the repository (repository settings › Appearance), shown in tabs, home and quick open

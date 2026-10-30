@@ -115,6 +115,7 @@ export const errors: Messages['errors'] = {
   tokenRejected: '{subject} je odbio token: neispravan je ili je istekao.',
   forbidden: '{subject} je odbio pristup: token nema dovoljno dozvola.',
   providerNotFound: 'Nije pronađeno na {subject}: proverite host, organizaciju ili dozvole tokena.',
+  invalidUrl: 'Neispravna adresa: „{subject}”.',
   providerApi: 'Greška servisa {subject}.',
   timeout: '{subject} ne odgovara (isteklo vreme).',
   unsupportedProvider: 'Nije podržano za {subject}.',

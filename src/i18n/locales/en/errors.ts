@@ -114,6 +114,7 @@ export const errors: Messages['errors'] = {
   tokenRejected: 'Token rejected by {subject}: it is invalid or expired.',
   forbidden: 'Access denied by {subject}: the token lacks permissions.',
   providerNotFound: 'Not found on {subject}: check the host, organization or token permissions.',
+  invalidUrl: 'Invalid address: “{subject}”.',
   providerApi: '{subject} returned an error.',
   timeout: '{subject} is not responding (timeout).',
   unsupportedProvider: 'Not supported for {subject}.',

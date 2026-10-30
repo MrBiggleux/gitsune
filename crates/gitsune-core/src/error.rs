@@ -144,6 +144,8 @@ pub enum ErrorCode {
     Forbidden,
     ProviderNotFound,
     ProviderApi,
+    /// Adresse web invalide (site Jira…) ; `subject` : l'adresse.
+    InvalidUrl,
     Timeout,
     UnsupportedProvider,
     /// Le jeton n'a pas la portée (scope) requise ; `subject` : la portée, ex. `read:project`.
@@ -437,6 +439,7 @@ impl fmt::Display for Error {
             ErrorCode::Forbidden => format!("accès refusé par « {s} »"),
             ErrorCode::ProviderNotFound => format!("introuvable chez « {s} »"),
             ErrorCode::ProviderApi => format!("erreur de l'hébergeur « {s} »"),
+            ErrorCode::InvalidUrl => format!("adresse invalide « {s} »"),
             ErrorCode::Timeout => "délai dépassé".into(),
             ErrorCode::UnsupportedProvider => format!("non pris en charge pour « {s} »"),
             ErrorCode::MissingScope => format!("portée « {s} » absente du jeton"),

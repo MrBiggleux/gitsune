@@ -20,6 +20,9 @@ import type { HostedRepo, IssueMention, IssueTitle } from '../../lib/types';
 import { useIssueTitles } from '../../store/issueTitles';
 import { notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
+import { JiraCard, JiraIcon, JiraRow } from './JiraMentions';
+import { jiraTone } from '../../lib/jira';
+import { useLinkIssue } from '../../store/jiraIssues';
 import { openOnLabel } from './issueTools';
 
 /** Pastilles affichées au plus dans une ligne du graphe (les autres : « +n »). */
@@ -277,10 +280,41 @@ const MentionChip = memo(function MentionChip({
   );
 });
 
+/** Pastille d'une référence d'un site Jira configuré : statut en couleur, carte au survol. */
+const JiraChip = memo(function JiraChip({ link }: { link: RuleMatch }) {
+  const t = useT();
+  const issue = useLinkIssue(link);
+  const { rect, onMouseEnter, onMouseLeave } = useHover();
+  return (
+    <button
+      type="button"
+      className={`issue-chip rule-ref jira ${jiraTone(issue)}`}
+      aria-label={issue ? `${link.text} · ${issue.summary}` : link.text}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      onClick={(e) => {
+        e.stopPropagation();
+        onMouseLeave();
+        void openLink(issue?.url ?? link.url);
+      }}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => {
+        e.stopPropagation();
+        linkMenu(e, t, link);
+      }}
+    >
+      <JiraIcon issue={issue} size={11} />
+      <span>{link.text}</span>
+      {rect && <JiraCard anchor={rect} link={link} issue={issue} />}
+    </button>
+  );
+});
+
 /** Pastille d'une référence trouvée par une règle personnalisée (Jira, Linear…). */
 const LinkChip = memo(function LinkChip({ link }: { link: RuleMatch }) {
   const t = useT();
   const { rect, onMouseEnter, onMouseLeave } = useHover();
+  if (link.jiraSite) return <JiraChip link={link} />;
   return (
     <button
       type="button"
@@ -408,6 +442,7 @@ function MentionRow({
 /** Une référence d'un autre outil dans le détail d'un commit : règle, texte, adresse. */
 function LinkRow({ link }: { link: RuleMatch }) {
   const t = useT();
+  if (link.jiraSite) return <JiraRow link={link} onMenu={(e) => linkMenu(e, t, link)} />;
   return (
     <button
       type="button"

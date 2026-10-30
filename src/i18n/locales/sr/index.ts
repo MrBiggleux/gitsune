@@ -31,6 +31,7 @@ import { agents } from './agents';
 import { review } from './review';
 import { transfer } from './transfer';
 import { compare } from './compare';
+import { jira } from './jira';
 
 export const sr: Messages = {
   common,
@@ -65,4 +66,5 @@ export const sr: Messages = {
   review,
   transfer,
   compare,
+  jira,
 };

@@ -262,6 +262,10 @@ export const tauriBackend: Backend = {
   updateRemote: (path, name, newName, url, pushUrl) =>
     call<void>('update_remote')({ path, name, newName, url, pushUrl }),
   aiFiles: (path) => call<never>('ai_files')({ path }),
+  jiraSetToken: (siteId, token) => call<void>('jira_set_token')({ siteId, token }),
+  jiraHasToken: (siteId) => call<boolean>('jira_has_token')({ siteId }),
+  jiraTest: (site) => call<never>('jira_test')({ site }),
+  jiraIssues: (site, keys) => call<never>('jira_issues')({ site, keys }),
   compare: (path, from, to, mode) => call<never>('compare')({ path, from, to, mode }),
   comparePatch: (path, from, to, mode, files) =>
     call<string>('compare_patch')({ path, from, to, mode, files }),

@@ -10,6 +10,7 @@
 
 ### ✨ Novosti
 
+- **jira:** opcioni Jira konektor: naslov, status, tip, prioritet i dodeljena osoba tiketa pomenutih u commitovima
 - **compare:** poređenje dve grane, taga, commita ili stash-a, i izdvajanje fajlova u radnu kopiju (hotfix), kopiranje ili čuvanje patch-a
 - **menus:** podešavanja repozitorijuma iz menija kartice, dodavanje remote-a iz menija odeljka Remote-ovi
 - **repositories:** ikona po repozitorijumu, iz kataloga ili SVG iz repozitorijuma (podešavanja repozitorijuma › Izgled), u karticama, na početnoj strani i u brzom otvaranju

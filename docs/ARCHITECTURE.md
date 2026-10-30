@@ -367,6 +367,13 @@ se définissent aussi aux niveaux supérieurs (voir « Hiérarchie des règles �
   parcourus. Les motifs font partie de l'instantané de `history.rs` (cache en mémoire et
   fichier `history-order`, format v2) : changer de motifs ou basculer met à jour l'ordre par
   morceaux, sans relire tout l'historique. HEAD reste toujours parcourue.
+- **Jira** (`src-tauri/src/jira.rs`, facultatif, repris d'Inkoi) : sites Cloud (e-mail + jeton
+  d'API) ou Server / Data Center (jeton personnel, identifiant + mot de passe, anonyme). Les
+  sites, sans secret, sont gardés par l'interface (`store/jira.ts`) ; le jeton va au trousseau
+  (`jira:<site>:token`) et n'en ressort jamais vers l'interface. Chaque site actif ajoute une
+  règle de lien (`lib/jira.ts`) qui repère ses clés ; les tickets visibles sont demandés par
+  lots (`key in (…)`, clés introuvables retirées puis requête relancée), mis en cache
+  (`store/jiraIssues.ts`, 10 min) et le site n'est pas réinterrogé avant 2 min après une erreur.
 - **Comparaison** (`compare.rs`) : deux révisions résolues par `revparse` (branche, tag, SHA,
   `stash@{n}`, `HEAD~3`), diff arbre contre arbre (`diff::range_diff`, renommages détectés),
   directe ou depuis le point de divergence (`merge_base`), écart en commits par

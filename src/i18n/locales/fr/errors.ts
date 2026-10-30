@@ -127,6 +127,7 @@ export const errors = {
   forbidden: 'Accès refusé par {subject} : les droits du jeton sont insuffisants.',
   providerNotFound:
     'Introuvable chez {subject} : vérifiez l’hôte, l’organisation ou les droits du jeton.',
+  invalidUrl: 'Adresse invalide : « {subject} ».',
   providerApi: 'Erreur de l’hébergeur {subject}.',
   timeout: '{subject} ne répond pas (délai dépassé).',
   unsupportedProvider: 'Fonction non prise en charge pour {subject}.',

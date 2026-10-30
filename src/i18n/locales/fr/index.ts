@@ -30,6 +30,7 @@ import { agents } from './agents';
 import { review } from './review';
 import { transfer } from './transfer';
 import { compare } from './compare';
+import { jira } from './jira';
 
 /** Référence des traductions : son type définit les clés (voir i18n/index.ts). */
 export const fr = {
@@ -65,4 +66,5 @@ export const fr = {
   review,
   transfer,
   compare,
+  jira,
 };

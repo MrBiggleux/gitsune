@@ -178,6 +178,23 @@ export const demoTuning = { latency: 1 };
 /** Compte de démo dont le jeton n'a pas `write:public_key` (ajout de clé SSH refusé). */
 const DEMO_NO_KEY_SCOPE = 'acc-travail';
 
+/** Sites Jira de la démo dont le jeton est « enregistré » (aucun secret réel). */
+const demoJiraTokens = new Set<string>();
+const DEMO_JIRA_STATUSES = [
+  { name: 'À faire', category: 'new' },
+  { name: 'En cours', category: 'indeterminate' },
+  { name: 'En revue', category: 'indeterminate' },
+  { name: 'Terminé', category: 'done' },
+];
+const DEMO_JIRA_SUMMARIES = [
+  'Liens symboliques des fichiers de configuration',
+  'Installer les dépendances sans droits administrateur',
+  'Thème sombre du terminal',
+  'Raccourcis clavier communs à toutes les machines',
+  'Sauvegarde automatique des réglages',
+  'Script d’installation sous Windows',
+];
+
 /** SVG suivis des dépôts de démo (icône d'un dépôt prise dans le dépôt). */
 const DEMO_SVGS = ['docs/logo.svg', 'public/icone.svg'];
 const DEMO_SVG_LOGO =
@@ -3515,6 +3532,47 @@ export const demoBackend: Backend = {
   },
   async homeDir() {
     return '/home/demo';
+  },
+  async jiraSetToken(siteId, token) {
+    await write();
+    if (token?.trim()) demoJiraTokens.add(siteId);
+    else demoJiraTokens.delete(siteId);
+  },
+  async jiraHasToken(siteId) {
+    await read();
+    return demoJiraTokens.has(siteId);
+  },
+  async jiraTest(site) {
+    await sleep(networkDelay());
+    if (site.auth !== 'none' && !demoJiraTokens.has(site.id)) fail('missingToken', site.name);
+    return {
+      serverTitle: site.name || 'Jira',
+      version: site.deployment === 'cloud' ? '1001.0.0' : '9.12.2',
+      user: site.auth === 'none' ? null : 'Mr Biggleux',
+    };
+  },
+  async jiraIssues(site, keys) {
+    await sleep(networkDelay());
+    if (site.auth !== 'none' && !demoJiraTokens.has(site.id)) fail('missingToken', site.name);
+    return keys.flatMap((raw) => {
+      const key = raw.trim().toUpperCase();
+      const n = hashString(key);
+      // Quelques clés introuvables (supprimées, ou d'un projet invisible pour ce compte).
+      if (n % 11 === 0) return [];
+      const status = DEMO_JIRA_STATUSES[n % DEMO_JIRA_STATUSES.length];
+      return [
+        {
+          key,
+          url: `${site.baseUrl.replace(/\/$/, '')}/browse/${key}`,
+          summary: DEMO_JIRA_SUMMARIES[n % DEMO_JIRA_SUMMARIES.length],
+          status,
+          issueType: ['Bug', 'Story', 'Tâche'][n % 3],
+          priority: ['High', 'Medium', 'Low'][(n >> 3) % 3],
+          assignee: [null, 'Léa Martin', 'Karim Benali', 'Mr Biggleux'][(n >> 5) % 4],
+          updated: new Date(Date.now() - (n % 20) * 86_400_000).toISOString(),
+        },
+      ];
+    });
   },
   async compare(path, from, to, mode) {
     await read();

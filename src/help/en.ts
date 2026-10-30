@@ -318,7 +318,7 @@ export const en: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'References like `#12`, `!34`, `AB#12` in commit messages become links, like web and e-mail addresses (opened in the mail app); add your own rules (Jira, Linear…) in Settings › Links and issues.',
+          text: 'References like `#12`, `!34`, `AB#12` in commit messages become links, like web and e-mail addresses (opened in the mail app); add your own rules (Jira, Linear…) in Settings › Links and issues. **Jira connector** (optional, same section): a Jira site (Cloud or self-hosted, token kept in the keychain) finds its keys (`GSN-42`) and their chips show the title, the status in color, the type, the priority and the assignee, on hover and in the commit details.',
         },
       ],
     },
@@ -558,7 +558,7 @@ export const en: HelpContent = {
             '**Skills**: your personal skills, read by Claude Code and GitHub Copilot in every repository; those from a shared source are read-only.',
             '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces. A new terminal command or merge tool is confirmed in a system window (Gitsune only starts programs allowed this way). “Open file” never runs a program or script from the repository: Gitsune offers to show it in its folder.',
             '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',
-            '**Links and issues**: clickable references to Jira, Linear… ([Pull requests and issues](#pullRequests)).',
+            '**Links and issues**: clickable references to Jira, Linear…, and an optional Jira connector (title, status, assignee of tickets) ([Pull requests and issues](#pullRequests)).',
             '**Transfer**: to move to another machine, **Export…** saves a file with the checked parts (preferences, accounts, workspace, repository settings, hooks and sources), without any secret: tokens, passphrases and API keys stay in the keychain. On the other machine, **Choose a file…** shows its content and the **folders** to match (home folder, workspaces…), which you can edit; the import adds accounts, repositories, labels and workspaces to the existing ones, replaces preferences and settings, then offers to **clone again** the missing repositories, which get back their settings and tabs. The merge tool and terminal command stay behind from one system to another; then enter the tokens of the added accounts. Whatever runs code (global hooks, shared sources, terminal, merge tool, signing program, the address of a remote local AI) is listed under **Check before importing** and waits for your confirmation; imported sources offer their updates without applying them automatically. Credentials included in a remote address (`https://me:token@…`) are never exported.',
             '**About**: version and **updates**, application log, shortcuts, and the “Show what’s new after an update” option.',
           ],
