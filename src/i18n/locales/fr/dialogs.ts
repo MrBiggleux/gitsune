@@ -570,6 +570,12 @@ export const dialogs = {
     finished: '{branch} terminée',
     mergedInto: 'mergée dans {into}',
     finishAndMerge: 'Terminer et merger',
+    finishKind: {
+      feature: 'Terminer la feature',
+      bugfix: 'Terminer le bugfix',
+      release: 'Terminer la release',
+      hotfix: 'Terminer le hotfix',
+    },
   },
   palette: {
     label: 'Palette de commandes',

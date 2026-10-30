@@ -567,6 +567,12 @@ export const dialogs: Messages['dialogs'] = {
     finished: '{branch} završena',
     mergedInto: 'merge-ovana u {into}',
     finishAndMerge: 'Završi i merge',
+    finishKind: {
+      feature: 'Završi feature',
+      bugfix: 'Završi bugfix',
+      release: 'Završi release',
+      hotfix: 'Završi hotfix',
+    },
   },
   palette: {
     label: 'Paleta komandi',

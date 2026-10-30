@@ -565,6 +565,12 @@ export const dialogs: Messages['dialogs'] = {
     finished: '{branch} finished',
     mergedInto: 'merged into {into}',
     finishAndMerge: 'Finish and merge',
+    finishKind: {
+      feature: 'Finish feature',
+      bugfix: 'Finish bugfix',
+      release: 'Finish release',
+      hotfix: 'Finish hotfix',
+    },
   },
   palette: {
     label: 'Command palette',

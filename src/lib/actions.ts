@@ -29,7 +29,10 @@ import { confirm, useUi } from '../store/ui';
 import { backend } from './backend';
 import { openRepo } from './open';
 import { useWorktrees } from '../store/worktrees';
+import { isTaggedKind } from './flow';
 import type {
+  FlowFinishOptions,
+  FlowKind,
   NewWorktree,
   WorktreeInfo,
   IgnoreTarget,
@@ -529,6 +532,34 @@ export const git = {
     }
     const url = newPullRequestUrl(hosted, source);
     if (url) await openLink(url);
+  },
+
+  /**
+   * Termine la branche Git Flow `branch` (feature, bugfix : dans develop ; release, hotfix :
+   * aussi dans la production, avec un tag) : notification, relecture, et vue des conflits
+   * s'il y en a.
+   */
+  async flowFinish(path: string, kind: FlowKind, branch: string, options: FlowFinishOptions) {
+    const config = repo(path)?.flow;
+    if (!config) return;
+    const into = isTaggedKind(kind)
+      ? t('dialogs.flow.intoBoth', { master: config.master, develop: config.develop })
+      : config.develop;
+    const name = branch.slice(config.prefixes[kind].length);
+    const result = await attempt(t('dialogs.flow.finishFailed'), () =>
+      backend.flowFinish(path, kind, name, options),
+    );
+    await refresh(path);
+    if (result === 'conflicts') {
+      notify.error(t('dialogs.flow.conflicts', { branch }), undefined, { path });
+      useRepos.getState().setView(path, { kind: 'conflicts', file: null });
+    } else if (result) {
+      notify.success(
+        t('dialogs.flow.finished', { branch }),
+        t('dialogs.flow.mergedInto', { into }),
+        { path },
+      );
+    }
   },
 
   async pushTags(path: string) {

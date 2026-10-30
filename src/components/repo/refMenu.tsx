@@ -18,6 +18,7 @@ import {
 import { t } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
+import { flowKindOf } from '../../lib/flow';
 import { branchWebUrl } from '../../lib/links';
 import { openLink } from '../../lib/openLink';
 import type { RefInfo } from '../../lib/types';
@@ -92,6 +93,7 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
       label: t('repo.refMenu.rebaseOnto', { branch: current, onto: ref.shorthand }),
       onClick: () => void git.rebase(path, ref.shorthand),
     },
+    flowFinishEntry(path, ref),
     '-',
     {
       label: t('repo.refMenu.newBranchHere'),
@@ -177,6 +179,23 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
       onClick: () => git.deleteBranch(path, ref),
     },
   ];
+}
+
+/**
+ * « Terminer la feature / la release… » : branche locale Git Flow (feature, bugfix,
+ * release, hotfix) d'un dépôt où Git Flow est activé ; ouvre une fenêtre simplifiée.
+ */
+function flowFinishEntry(path: string, ref: RefInfo): MenuItem {
+  if (ref.kind !== 'local') return null;
+  const config = useRepos.getState().repos[path]?.flow;
+  if (!config?.enabled) return null;
+  const kind = flowKindOf(config, ref.shorthand);
+  if (!kind || kind === 'support') return null;
+  return {
+    label: `${t(`dialogs.flow.finishKind.${kind}`)}…`,
+    icon: <GitMerge size={15} />,
+    onClick: () => useUi.getState().open({ kind: 'flow-finish', path, branch: ref.shorthand }),
+  };
 }
 
 /**
