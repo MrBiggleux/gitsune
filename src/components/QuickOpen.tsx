@@ -1,3 +1,4 @@
+import { RepoIcon } from './RepoIcon';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ChevronRight,
@@ -400,7 +401,9 @@ const QuickItem = memo(function QuickItem({
           // décalée d'un cran sous celle de son dossier.
           entry.depth !== undefined && <span className="qo-chevron" aria-hidden />
         )}
-        <span className="qo-icon">{entry.icon}</span>
+        <span className="qo-icon">
+          {entry.path ? <RepoIcon path={entry.path} fallback={entry.icon} /> : entry.icon}
+        </span>
         <span className="qo-label">{entry.label}</span>
         {entry.path && <LabelChips path={entry.path} className="qo-labels" />}
         {entry.opened && <span className="qo-opened">{t('app.quickOpen.opened')}</span>}

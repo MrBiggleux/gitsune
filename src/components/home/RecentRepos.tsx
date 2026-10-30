@@ -1,3 +1,5 @@
+import { RepoIconGlyph } from '../RepoIcon';
+import { useRepoIcon } from '../../store/repoIcons';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDown,
@@ -215,6 +217,12 @@ function RepoItem({
   const missing = problem === 'missing' || problem === 'denied';
   const path = middleEllipsis(shortenPath(repo.path), view === 'grid' ? 44 : 60);
   const hue = hueOf(repo.name);
+  // Icône choisie (paramètres du dépôt › Apparence) : à la place de l'initiale.
+  const icon = useRepoIcon(repo.path);
+  const avatarStyle = {
+    '--hue': hue,
+    ...(icon && !icon.data && { '--icon-color': `var(--tg-${icon.color})` }),
+  } as React.CSSProperties;
   // Nom choisi pour l'onglet (renommage), sinon celui du dépôt ; la teinte reste celle du dépôt.
   const alias = useTabs((s) => s.aliases[repo.path]);
   const name = alias ?? repo.name;
@@ -287,8 +295,14 @@ function RepoItem({
         onContextMenu={(e) => openMenu(e, menu())}
         title={repo.path}
       >
-        <span className="repo-icon small" style={{ '--hue': hue } as React.CSSProperties}>
-          {problem ? <FolderX size={13} /> : name.charAt(0).toUpperCase()}
+        <span className={`repo-icon small${icon ? ' custom' : ''}`} style={avatarStyle}>
+          {problem ? (
+            <FolderX size={13} />
+          ) : icon ? (
+            <RepoIconGlyph icon={icon} size={14} />
+          ) : (
+            name.charAt(0).toUpperCase()
+          )}
         </span>
         <span className={`repo-row-name ellipsis${alias ? ' renamed' : ''}`}>
           {name}
@@ -327,8 +341,14 @@ function RepoItem({
       onContextMenu={(e) => openMenu(e, menu())}
     >
       <div className="repo-card-head">
-        <span className="repo-icon" style={{ '--hue': hue } as React.CSSProperties}>
-          {problem ? <FolderX size={16} /> : name.charAt(0).toUpperCase()}
+        <span className={`repo-icon${icon ? ' custom' : ''}`} style={avatarStyle}>
+          {problem ? (
+            <FolderX size={16} />
+          ) : icon ? (
+            <RepoIconGlyph icon={icon} size={18} />
+          ) : (
+            name.charAt(0).toUpperCase()
+          )}
         </span>
         <div className="grow">
           <div className={`repo-card-name ellipsis${alias ? ' renamed' : ''}`}>

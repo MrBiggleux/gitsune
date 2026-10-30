@@ -1,5 +1,6 @@
 import {
   Archive,
+  ArrowRight,
   Check,
   CircleAlert,
   CircleCheck,
@@ -8,6 +9,7 @@ import {
   FolderTree,
   GitBranch,
   GitBranchPlus,
+  GitMerge,
   Globe,
   Loader2,
   PenLine,
@@ -29,6 +31,7 @@ import { Field, Modal, Segmented } from '../ui';
 import type { DialogProps } from './Dialogs';
 import type { RemoteCheck } from '../../lib/types';
 import { refNameError } from './refName';
+import { flowKindOf, isTaggedKind } from '../../lib/flow';
 import { useWorktrees } from '../../store/worktrees';
 import { Combobox } from '../Select';
 
@@ -833,6 +836,72 @@ export function TrackingDialog({ dialog, open, onClose }: DialogProps<'tracking'
         ))}
         {!shown.length && <div className="tracking-empty muted">{t('dialogs.tracking.empty')}</div>}
       </div>
+    </FormModal>
+  );
+}
+
+/**
+ * Terminer une branche Git Flow depuis son menu (barre latérale, graphe) : où elle sera
+ * mergée, le tag d'une release ou d'un hotfix, et la garder ou non. La même chose, pour
+ * toutes les branches en cours, dans Paramètres du dépôt › Git Flow.
+ */
+export function FlowFinishDialog({ dialog, open, onClose }: DialogProps<'flow-finish'>) {
+  const t = useT();
+  const config = useRepos((s) => s.repos[dialog.path]?.flow);
+  const kind = config ? flowKindOf(config, dialog.branch) : null;
+  const tagged = !!kind && isTaggedKind(kind);
+  const version = config && kind ? dialog.branch.slice(config.prefixes[kind].length) : '';
+  const [tagMessage, setTagMessage] = useState(() =>
+    tagged && config?.tag ? t('dialogs.flow.tagPlaceholder', { version }) : '',
+  );
+  const [keepBranch, setKeepBranch] = useState(config?.keepBranches ?? false);
+  if (!config || !kind || kind === 'support') return null;
+  return (
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={t(`dialogs.flow.finishKind.${kind}`)}
+      icon={<GitMerge size={18} />}
+      submit={t('dialogs.flow.finishAndMerge')}
+      valid
+      focusSubmit={!tagged}
+      onSubmit={() => {
+        onClose();
+        void git.flowFinish(dialog.path, kind, dialog.branch, {
+          tagMessage: tagged ? tagMessage.trim() || undefined : undefined,
+          keepBranch,
+        });
+      }}
+    >
+      <p className="dialog-lead">{t(`dialogs.flow.desc.${kind}`)}</p>
+      <div className="flow-route">
+        <span className="ref-pill mono">{dialog.branch}</span>
+        <ArrowRight size={14} className="faint" />
+        {tagged && <span className="ref-pill mono">{config.master}</span>}
+        <span className="ref-pill mono">{config.develop}</span>
+      </div>
+      {tagged && (
+        <Field
+          label={t('dialogs.flow.tagMessage')}
+          help={t('dialogs.flow.tagHelp', { tag: `${config.versionTag}${version}` })}
+        >
+          <input
+            autoFocus
+            className="input"
+            value={tagMessage}
+            onChange={(e) => setTagMessage(e.target.value)}
+            placeholder={t('dialogs.flow.tagPlaceholder', { version })}
+          />
+        </Field>
+      )}
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={keepBranch}
+          onChange={(e) => setKeepBranch(e.target.checked)}
+        />
+        {t('dialogs.flow.keepBranch')}
+      </label>
     </FormModal>
   );
 }

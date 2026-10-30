@@ -4372,3 +4372,73 @@
   margin: 4px 0;
   padding-left: 18px;
 }
+
+/* ── Paramètres du dépôt › Apparence (icône du dépôt) ────────────────────── */
+
+.repo-icon-preview {
+  display: flex;
+  padding: 10px 12px;
+  margin-bottom: 4px;
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+}
+.repo-icon-preview-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 2px 8px rgba(0, 0, 0, 0.12);
+  font-weight: 550;
+}
+.repo-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 4px;
+}
+.repo-icon-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    transform 0.12s var(--ease);
+}
+.repo-icon-choice:hover {
+  background: var(--bg-hover);
+  transform: scale(1.08);
+}
+.repo-icon-choice.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Terminer une branche Git Flow : la branche et où elle sera mergée. */
+.flow-route {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+.repo-icon-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.repo-icon-file .combobox {
+  flex: 1;
+  min-width: 0;
+}

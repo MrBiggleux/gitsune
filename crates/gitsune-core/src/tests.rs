@@ -4402,3 +4402,23 @@ fn abandon_des_modifications_sans_changement_de_texte() {
     index::discard(r.p(), &changed).unwrap();
     assert_eq!(unstaged(&r), Vec::<String>::new());
 }
+
+/// Icône d'un dépôt : SVG suivis proposés (casse de l'extension ignorée, non suivis exclus).
+#[test]
+fn svg_suivis_pour_l_icone() {
+    let r = Repo::new();
+    r.commit("docs/logo.svg", "<svg/>", "logo");
+    r.commit("public/ICONE.SVG", "<svg/>", "icône");
+    r.commit("README.md", "x", "lisez-moi");
+    std::fs::write(r.path.join("brouillon.svg"), "<svg/>").unwrap();
+    assert_eq!(
+        crate::ai::tracked_files_with(r.p(), ".svg", 10).unwrap(),
+        ["docs/logo.svg", "public/ICONE.SVG"]
+    );
+    assert_eq!(
+        crate::ai::tracked_files_with(r.p(), ".svg", 1)
+            .unwrap()
+            .len(),
+        1
+    );
+}

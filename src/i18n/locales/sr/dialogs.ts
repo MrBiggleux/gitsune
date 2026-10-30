@@ -389,6 +389,11 @@ export const dialogs: Messages['dialogs'] = {
     codeFontSystem: 'Sistemski (monospace)',
     codeSize: 'Veličina koda',
     codeSizeValue: '{size} px',
+    tabsPosition: 'Položaj kartica',
+    tabsPositionDesc:
+      'Na vrhu, ili u panelu levo kao vertikalne kartice pregledača: promenljive širine, i može se skupiti na inicijale repozitorijuma.',
+    tabsTop: 'Na vrhu',
+    tabsSide: 'Sa strane',
     tabBranches: 'Grana u karticama',
     tabBranchesDesc:
       'Ime trenutne grane pored imena repozitorijuma. Kad je sakriveno, ostaje u opisu kartice: lakša traka na malom ekranu.',
@@ -562,6 +567,12 @@ export const dialogs: Messages['dialogs'] = {
     finished: '{branch} završena',
     mergedInto: 'merge-ovana u {into}',
     finishAndMerge: 'Završi i merge',
+    finishKind: {
+      feature: 'Završi feature',
+      bugfix: 'Završi bugfix',
+      release: 'Završi release',
+      hotfix: 'Završi hotfix',
+    },
   },
   palette: {
     label: 'Paleta komandi',

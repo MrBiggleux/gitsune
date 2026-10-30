@@ -738,6 +738,22 @@ fn root_of(path: &str) -> Result<PathBuf> {
     workdir(&repo)
 }
 
+/// Fichiers suivis (index) dont le nom finit par `suffix`, casse ignorée (`.svg` pour
+/// l'icône d'un dépôt) : triés, `limit` au plus. Une lecture de l'index, sans le disque.
+pub fn tracked_files_with(path: &str, suffix: &str, limit: usize) -> Result<Vec<String>> {
+    let repo = open(path)?;
+    let index = repo.index()?;
+    let suffix = suffix.to_ascii_lowercase();
+    let mut files: Vec<String> = index
+        .iter()
+        .filter_map(|entry| String::from_utf8(entry.path).ok())
+        .filter(|file| file.to_ascii_lowercase().ends_with(&suffix))
+        .take(limit)
+        .collect();
+    files.sort();
+    Ok(files)
+}
+
 /// Contenu texte d'un fichier du dépôt (vide s'il n'existe pas).
 pub fn read_repo_file(path: &str, rel: &str) -> Result<String> {
     let file = safe_path(&root_of(path)?, rel)?;

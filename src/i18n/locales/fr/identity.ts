@@ -16,12 +16,14 @@ export const identity = {
   repoSettings: 'Paramètres du dépôt',
   repoSettingsEllipsis: 'Paramètres du dépôt…',
   groups: {
+    general: 'Général',
     access: 'Identité et accès',
     git: 'Git',
     commits: 'Commits',
     ai: 'IA',
   },
   sections: {
+    appearance: 'Apparence',
     identity: 'Identité',
     remotes: 'Remotes et comptes',
     signing: 'Signature',
@@ -35,6 +37,23 @@ export const identity = {
     lfs: 'LFS',
     flow: 'Git Flow',
     ai: 'Assistants IA',
+  },
+  appearance: {
+    title: 'Apparence dans Gitsune',
+    desc: 'Nom de l’onglet et icône du dépôt : propres à Gitsune, retrouvés si le dépôt est déplacé. Montrés dans les onglets, l’accueil et l’ouverture rapide.',
+    name: 'Nom de l’onglet',
+    nameDesc: 'Vide : le nom du dossier.',
+    icon: 'Icône',
+    iconDesc:
+      'Repère le dépôt d’un coup d’œil, surtout avec beaucoup d’onglets ou les onglets sur le côté.',
+    none: 'Aucune icône (initiale du nom)',
+    color: 'Couleur de l’icône',
+    svg: 'SVG du dépôt',
+    svgDesc:
+      'Un fichier .svg suivi (logo du projet…) ; sa copie est gardée, et relue à chaque ouverture de cette section.',
+    svgUse: 'Utiliser',
+    svgMissing: 'Fichier introuvable dans la copie de travail.',
+    svgInvalid: 'Ce fichier n’est pas un SVG, ou dépasse 32 Ko.',
   },
   repoTitle: 'Auteur des commits',
   commitsAs: 'Les commits de ce dépôt sont signés',

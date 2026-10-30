@@ -54,6 +54,7 @@ import {
   useSettings,
   type CodeFont,
   type Density,
+  type TabsPosition,
   type ThemeMode,
 } from '../../store/settings';
 import { repoName } from '../../store/recent';
@@ -446,6 +447,19 @@ function Appearance() {
           value={s.codeSize}
           onChange={(e) => s.set({ codeSize: Number(e.target.value) })}
           style={{ fontFamily: CODE_FONTS[s.codeFont] }}
+        />
+      </Setting>
+      <Setting
+        title={t('dialogs.settings.tabsPosition')}
+        desc={t('dialogs.settings.tabsPositionDesc')}
+      >
+        <Segmented<TabsPosition>
+          value={s.tabsPosition}
+          onChange={(tabsPosition) => s.set({ tabsPosition })}
+          options={[
+            { value: 'top', label: t('dialogs.settings.tabsTop') },
+            { value: 'side', label: t('dialogs.settings.tabsSide') },
+          ]}
         />
       </Setting>
       <Setting

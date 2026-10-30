@@ -10,6 +10,11 @@
 
 ### ✨ New features
 
+- **menus:** repository settings from a tab’s menu, add a remote from the Remotes section’s menu
+- **repositories:** icon per repository, from the catalog or an SVG of the repository (repository settings › Appearance), shown in tabs, home and quick open
+- **git-flow:** finish a feature, bugfix, release or hotfix from the branch menu
+- **tabs:** tabs on the side, in a resizable panel that collapses to initials
+- **remotes:** push to a chosen remote, fetch a single remote and create a pull request on its host
 - **review:** side-by-side review and wrapping of long lines
 - **AI:** “OpenAI-compatible” provider, taken from Kodama
 - **home:** pending reviews badge and notification of new review requests
@@ -42,6 +47,7 @@
 
 ### 🐛 Fixes
 
+- **tabs:** with tabs on the side, notifications panel opened beside its bell and groups shown as color dots when collapsed
 - **engine:** discarding files where only line endings or the encoding changed
 - **signing:** SSH signing with 1Password installed from the Microsoft Store
 - **app:** pre-releases recognized by release notes and updates

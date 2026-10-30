@@ -10,6 +10,9 @@ import { defaultSpellLanguages, type SpellLanguage } from '../lib/spell/language
 import { DEFAULT_THEMES } from '../lib/themes';
 
 export type ThemeMode = 'system' | 'dark' | 'light';
+/** Place des onglets : barre en haut, ou panneau vertical à gauche. */
+export type TabsPosition = 'top' | 'side';
+
 export type Density = 'compact' | 'normal' | 'comfortable';
 
 /** Polices de l'interface et du code (diffs, conflits). */
@@ -41,6 +44,8 @@ export interface SettingsState {
   codeSize: number;
   /** Branche courante affichée dans chaque onglet (sinon dans son infobulle seulement). */
   tabBranches: boolean;
+  /** Onglets en haut, ou dans un panneau sur le côté gauche (comme les onglets verticaux). */
+  tabsPosition: TabsPosition;
   /** Animations de l'interface (désactivées aussi si le système le demande). */
   animations: boolean;
   /** Tirer en rebasant plutôt qu'en fusionnant. */
@@ -146,6 +151,7 @@ export const useSettings = create<SettingsState>()(
       codeFont: 'system',
       codeSize: 12.5,
       tabBranches: true,
+      tabsPosition: 'top',
       animations: true,
       pullRebase: false,
       fetchOnSync: false,

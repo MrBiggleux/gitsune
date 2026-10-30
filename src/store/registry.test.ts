@@ -17,6 +17,7 @@ describe('registre des dépôts', () => {
     aliases: { '/r/a': 'Backend', '/r/c': 'Outils' },
     labels: [{ id: 'l1', name: 'Client X', color: 'blue' }],
     assignments: { '/r/b': ['l1'] },
+    icons: { '/r/b': { name: 'rocket', color: 'purple' } },
     workspaces: ['/w'],
   };
 
@@ -36,6 +37,8 @@ describe('registre des dépôts', () => {
     expect(back.aliases).toEqual(source.aliases);
     expect(back.assignments).toEqual(source.assignments);
     expect(back.labels).toEqual(source.labels);
+    expect(registry.repos[1].icon).toEqual({ name: 'rocket', color: 'purple' });
+    expect(back.icons).toEqual(source.icons);
     expect(back.workspaces).toEqual(['/w']);
   });
 

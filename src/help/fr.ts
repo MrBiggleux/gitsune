@@ -61,6 +61,8 @@ export const fr: HelpContent = {
             '**Clic droit** sur un onglet : le renommer, le placer dans un **groupe** (nom, couleur, repli), lui donner une **étiquette** (Perso, Travail…).',
             'Réordonner : glisser-déposer, ou {key:moveTab}.',
             'Les badges d’un onglet signalent les commits à puller ou à pusher, les fichiers modifiés et les conflits, même en arrière-plan. **Clic droit sur un onglet** : fetch, pull et push de son dépôt (même s’il n’est pas affiché), ouvrir sur GitHub, le dossier ou un terminal, groupe et étiquettes (sous-menus). Le même menu, sans les commandes réservées à un dépôt ouvert, s’obtient par clic droit sur un dépôt de l’accueil (récents, espaces de travail). Le nom de la branche peut être masqué pour alléger la barre (clic droit sur la barre d’onglets, ou Réglages › Apparence) : il reste dans l’infobulle.',
+            '**Onglets sur le côté** (Réglages › Apparence, ou clic droit sur la barre d’onglets) : un panneau vertical à gauche, comme dans un navigateur, avec la recherche, l’accueil, les onglets et leurs groupes. Sa largeur se règle en tirant son bord ; le bouton en haut le réduit aux initiales des dépôts (un point signale ce qui attend : pull, push, modifications).',
+            '**Icône d’un dépôt** : paramètres du dépôt › **Apparence** (aussi depuis le clic droit sur un onglet › « Paramètres du dépôt… ») : une icône du catalogue et sa couleur, ou un **SVG du dépôt** (logo du projet, choisi parmi les fichiers suivis), montrés dans l’onglet, l’accueil et l’ouverture rapide ; avec les onglets sur le côté réduits, elle remplace l’initiale. Le nom de l’onglet s’y change aussi. Les groupes y deviennent des pastilles de couleur, leur nom en infobulle.',
           ],
         },
         {
@@ -250,8 +252,10 @@ export const fr: HelpContent = {
             '**Stratégie de pull** : merge, rebase ou avance rapide seulement. Globale dans Réglages › Git, ou propre au dépôt (menu du bouton Pull, ou [paramètres du dépôt](#repoSettings)).',
             '**Modifications locales protégées** : un pull, un merge, un checkout (branche ou commit), un rebase, un cherry-pick, un revert ou l’apply d’un stash qui écraserait un fichier modifié localement est refusé sans rien toucher, avec la liste des fichiers en cause. **Remiser (stash) et réessayer** les met de côté, relance l’opération puis les réapplique (pop) ; en cas de conflit, le stash est gardé.',
             '**Push forcé** : vérifie d’abord que la branche distante n’a pas bougé depuis votre dernier fetch, pour ne pas écraser le travail d’un autre.',
+            '**Plusieurs remotes** : « Push vers » (menu du bouton Push, d’une branche ou d’un onglet) envoie la branche sur le remote choisi ; une branche sans branche suivie la reçoit alors sur ce remote. Le menu du bouton Fetch récupère un seul remote ; « suivi » marque celui de la branche suivie.',
+            '**Créer une pull request** (menu du bouton Push ou d’une branche) : ouvre la page de création chez l’hébergeur du remote choisi (GitHub, GitLab, Azure DevOps, Bitbucket), vers sa branche par défaut. La branche y est d’abord poussée si elle n’y est pas encore, ou si elle a des commits à pousser.',
             '**Fetch automatique** : toutes les N minutes, aussi pour les onglets en arrière-plan (leurs badges restent à jour) et quand la fenêtre est réduite. Réglages › Git, ou par dépôt. **Fetch de tous les onglets** : clic droit sur la barre d’onglets ou palette de commandes ({key:palette}) ; « Fetch des onglets du groupe » dans le menu d’un groupe. **Fetch avec pull et push** (Réglages › Git) : un pull récupère tous les remotes et un push est suivi d’un fetch ; dans la barre latérale, les commits à tirer (bleu) et à pousser (vert) de chaque branche restent à jour.',
-            '**Remotes** : ajoutez-en depuis la barre latérale ; leur compte se choisit dans les paramètres du dépôt, section « Remotes et comptes ». **Ouvrir sur GitHub** (Azure DevOps, GitLab…) : bouton à droite de la barre d’outils (clic droit pour les autres remotes), menu d’un onglet ou palette de commandes.',
+            '**Remotes** : ajoutez-en depuis la barre latérale (bouton + ou clic droit sur le titre de la section) ; leur compte se choisit dans les paramètres du dépôt, section « Remotes et comptes ». **Ouvrir sur GitHub** (Azure DevOps, GitLab…) : bouton à droite de la barre d’outils (clic droit pour les autres remotes), menu d’un onglet ou palette de commandes.',
           ],
         },
         {
@@ -318,7 +322,7 @@ export const fr: HelpContent = {
           items: [
             '**Initialisez** Git Flow dans les paramètres du dépôt, section **Git Flow** : branches de production et de développement, préfixes (`feature/`, `release/`…).',
             '**Démarrez** une branche dans cette même section, ou depuis le menu Git Flow de la barre d’outils : Feature…, Release…, Hotfix… ou Bugfix….',
-            '**Terminez-la** (« Terminer une branche… ») : fusion dans les bonnes branches, tag pour une release ou un hotfix.',
+            '**Terminez-la** (« Terminer une branche… », ou clic droit sur la branche › « Terminer la feature… », « Terminer la release… » : une fenêtre simplifiée) : fusion dans les bonnes branches, tag pour une release ou un hotfix.',
           ],
         },
         {

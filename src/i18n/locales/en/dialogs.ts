@@ -387,6 +387,11 @@ export const dialogs: Messages['dialogs'] = {
     codeFontSystem: 'System (monospace)',
     codeSize: 'Code size',
     codeSizeValue: '{size} px',
+    tabsPosition: 'Tab position',
+    tabsPositionDesc:
+      'At the top, or in a panel on the left like a browser’s vertical tabs: resizable, and collapsible to the repositories’ initials.',
+    tabsTop: 'Top',
+    tabsSide: 'Side',
     tabBranches: 'Branch in tabs',
     tabBranchesDesc:
       'Current branch name next to the repository name. When hidden, it stays in the tab tooltip: a lighter bar on small screens.',
@@ -560,6 +565,12 @@ export const dialogs: Messages['dialogs'] = {
     finished: '{branch} finished',
     mergedInto: 'merged into {into}',
     finishAndMerge: 'Finish and merge',
+    finishKind: {
+      feature: 'Finish feature',
+      bugfix: 'Finish bugfix',
+      release: 'Finish release',
+      hotfix: 'Finish hotfix',
+    },
   },
   palette: {
     label: 'Command palette',

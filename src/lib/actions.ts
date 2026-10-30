@@ -21,13 +21,18 @@ import {
   type ProgressOptions,
 } from '../store/toasts';
 import { appLog, errorForLog } from './appLog';
+import { newPullRequestUrl } from './links';
 import { mergeHow } from './mergeHow';
+import { openLink } from './openLink';
 import { isMergedState, loadMergedPrs, useMergeStates } from '../store/mergeStates';
 import { confirm, useUi } from '../store/ui';
 import { backend } from './backend';
 import { openRepo } from './open';
 import { useWorktrees } from '../store/worktrees';
+import { isTaggedKind } from './flow';
 import type {
+  FlowFinishOptions,
+  FlowKind,
   NewWorktree,
   WorktreeInfo,
   IgnoreTarget,
@@ -37,6 +42,12 @@ import type {
   RefInfo,
   ResetMode,
 } from './types';
+
+/** Destination d'un push : un autre remote que celui de la branche suivie, une autre branche. */
+export interface PushTarget {
+  remote?: string;
+  branch?: string;
+}
 
 const repo = (path: string) => useRepos.getState().repos[path];
 /**
@@ -391,25 +402,47 @@ export const git = {
     }
   },
 
-  async push(path: string, force = false) {
+  /**
+   * Pousse la branche courante, ou `to.branch`, vers son remote (celui de sa branche suivie)
+   * ou `to.remote`. `true` si l'envoi est fait sans attendre de confirmation.
+   */
+  async push(path: string, force = false, to: PushTarget = {}): Promise<boolean> {
     const head = infoOf(path)?.head;
-    if (!head?.branch) {
+    const branch = to.branch ?? head?.branch;
+    if (!head || !branch) {
       notify.error(t('repo.actions.pushDetached'), undefined, { path });
-      return;
+      return false;
     }
+    const other =
+      branch === head.branch
+        ? null
+        : repo(path)?.refs.find((r) => r.kind === 'local' && r.shorthand === branch);
+    const upstream = other ? other.upstream : head.upstream;
+    // Vers un autre remote que celui de la branche suivie : écart inconnu (le serveur
+    // refusera un envoi qui n'est pas une avance rapide).
+    const onUpstream = !to.remote || !upstream || upstream.startsWith(`${to.remote}/`);
+    const behind = onUpstream ? (other ? other.behind : head.behind) : 0;
+    const shown = onUpstream ? upstream : null;
     const send = async (forced: boolean, noVerify = false) => {
       let refused: EngineError | null = null;
       const pushed = await withProgress(
-        t(forced ? 'repo.actions.forcePushing' : 'repo.actions.pushing', { branch: head.branch! }),
+        to.remote
+          ? t(forced ? 'repo.actions.forcePushingTo' : 'repo.actions.pushingTo', {
+              branch,
+              remote: to.remote,
+            })
+          : t(forced ? 'repo.actions.forcePushing' : 'repo.actions.pushing', { branch }),
         t('repo.actions.pushed'),
         (opId) =>
           backend
             .push(
               path,
               {
+                remote: to.remote,
+                branch: to.branch,
                 force: forced,
                 tags: false,
-                accountId: repoAccount(path),
+                accountId: repoAccount(path, to.remote),
                 remoteAccounts: remoteAccounts(path),
                 noVerify,
               },
@@ -440,38 +473,93 @@ export const git = {
             .join('\n'),
           confirm: t('hooks.pushWithoutHooks'),
           danger: true,
-          onConfirm: () => send(forced, true),
+          onConfirm: () => void send(forced, true),
         });
       }
+      return !!pushed && !hookError;
     };
-    if (force || head.behind > 0) {
+    if (force || behind > 0) {
       // Branche protégée (paramètres du dépôt), locale ou distante : avertissement en tête.
       const guard =
-        protectedWarning(path, `refs/heads/${head.branch}`, head.branch) ??
-        (head.upstream
-          ? protectedWarning(path, `refs/remotes/${head.upstream}`, head.upstream)
-          : null);
+        protectedWarning(path, `refs/heads/${branch}`, branch) ??
+        (shown ? protectedWarning(path, `refs/remotes/${shown}`, shown) : null);
       const message = force
         ? t('repo.actions.forcePushMessage', {
-            upstream: head.upstream ?? t('repo.actions.remoteBranch'),
-            branch: head.branch,
+            upstream: shown ?? t('repo.actions.remoteBranch'),
+            branch,
           })
         : t('repo.actions.behindMessage', {
-            upstream: head.upstream ?? t('repo.actions.remoteBranch'),
-            count: head.behind,
+            upstream: shown ?? t('repo.actions.remoteBranch'),
+            count: behind,
           });
       confirm({
         title: guard
-          ? t('repoSettings.protection.forcePushTitle', { name: head.branch })
+          ? t('repoSettings.protection.forcePushTitle', { name: branch })
           : t('repo.actions.forcePushTitle'),
         message: guard ? `${guard}\n\n${message}` : message,
         confirm: guard ? t('repoSettings.protection.forceAnyway') : t('repo.actions.force'),
         danger: true,
-        onConfirm: () => send(true),
+        onConfirm: () => void send(true),
       });
-      return;
+      return false;
     }
-    await send(false);
+    return send(false);
+  },
+
+  /**
+   * Crée une pull request de `branch` sur `remoteName` : page de création de l'hébergeur,
+   * après avoir poussé la branche locale si elle n'y est pas encore (ou en avance sur elle ;
+   * `push: false` pour une branche distante, prise telle qu'elle est sur le serveur).
+   */
+  async createPullRequest(path: string, branch: string, remoteName: string, push = true) {
+    const hosted = infoOf(path)?.remotes.find((r) => r.name === remoteName)?.hosted;
+    if (!hosted) return;
+    const refs = repo(path)?.refs ?? [];
+    const local = refs.find((r) => r.kind === 'local' && r.shorthand === branch);
+    // Nom de la branche sur ce remote : celui de la branche suivie si elle y est.
+    const tracked =
+      local?.upstream && !local.upstreamGone && local.upstream.startsWith(`${remoteName}/`)
+        ? local.upstream.slice(remoteName.length + 1)
+        : null;
+    const source = tracked ?? branch;
+    const published = refs.some(
+      (r) => r.kind === 'remote' && r.shorthand === `${remoteName}/${source}`,
+    );
+    const ahead = tracked !== null && (local?.ahead ?? 0) > 0;
+    if (push && local && (!published || ahead)) {
+      const pushed = await git.push(path, false, { remote: remoteName, branch });
+      if (!pushed) return;
+    }
+    const url = newPullRequestUrl(hosted, source);
+    if (url) await openLink(url);
+  },
+
+  /**
+   * Termine la branche Git Flow `branch` (feature, bugfix : dans develop ; release, hotfix :
+   * aussi dans la production, avec un tag) : notification, relecture, et vue des conflits
+   * s'il y en a.
+   */
+  async flowFinish(path: string, kind: FlowKind, branch: string, options: FlowFinishOptions) {
+    const config = repo(path)?.flow;
+    if (!config) return;
+    const into = isTaggedKind(kind)
+      ? t('dialogs.flow.intoBoth', { master: config.master, develop: config.develop })
+      : config.develop;
+    const name = branch.slice(config.prefixes[kind].length);
+    const result = await attempt(t('dialogs.flow.finishFailed'), () =>
+      backend.flowFinish(path, kind, name, options),
+    );
+    await refresh(path);
+    if (result === 'conflicts') {
+      notify.error(t('dialogs.flow.conflicts', { branch }), undefined, { path });
+      useRepos.getState().setView(path, { kind: 'conflicts', file: null });
+    } else if (result) {
+      notify.success(
+        t('dialogs.flow.finished', { branch }),
+        t('dialogs.flow.mergedInto', { into }),
+        { path },
+      );
+    }
   },
 
   async pushTags(path: string) {

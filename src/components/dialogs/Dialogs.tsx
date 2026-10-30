@@ -21,6 +21,7 @@ import {
   TrackingDialog,
   StashDialog,
   TagDialog,
+  FlowFinishDialog,
   WorktreeDialog,
 } from './SimpleDialogs';
 import { UpdateDialog } from './UpdateDialog';
@@ -114,6 +115,8 @@ function MainDialog() {
       return <TrackingDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'tag':
       return <TagDialog key={key} dialog={shown} open={open} onClose={close} />;
+    case 'flow-finish':
+      return <FlowFinishDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'stash':
       return <StashDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'remote':

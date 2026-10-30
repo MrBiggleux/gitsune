@@ -8,15 +8,10 @@ import { useRepo, useRepos } from '../../store/repos';
 import { attempt, notify } from '../../store/toasts';
 import { Empty, Field, Segmented } from '../ui';
 import { refNameError } from './refName';
+import { git } from '../../lib/actions';
+import { FLOW_KINDS, flowKindOf } from '../../lib/flow';
 
-/** Types de branches Git Flow et branche de départ (libellés : `dialogs.flow.kinds.*`). */
-const KINDS: { kind: FlowKind; from: 'develop' | 'master' }[] = [
-  { kind: 'feature', from: 'develop' },
-  { kind: 'bugfix', from: 'develop' },
-  { kind: 'release', from: 'develop' },
-  { kind: 'hotfix', from: 'master' },
-  { kind: 'support', from: 'master' },
-];
+const KINDS = FLOW_KINDS;
 
 type Tab = 'start' | 'finish';
 
@@ -62,8 +57,7 @@ export function FlowActions({
   const error = name ? refNameError(fullName) : null;
   const exists = refs.some((r) => r.kind === 'local' && r.shorthand === fullName);
 
-  const kindOf = (branch: string) =>
-    KINDS.find(({ kind: k }) => config.prefixes[k] && branch.startsWith(config.prefixes[k]))!.kind;
+  const kindOf = (branch: string) => flowKindOf(config, branch)!;
 
   return (
     <div className="flow-actions">
@@ -234,25 +228,12 @@ export function FlowActions({
                       <button
                         type="button"
                         className="btn primary"
-                        onClick={async () => {
+                        onClick={() => {
                           onClose();
-                          const name = b.shorthand.slice(config.prefixes[k].length);
-                          const result = await attempt(t('dialogs.flow.finishFailed'), () =>
-                            backend.flowFinish(path, k, name, {
-                              tagMessage: tagged ? tagMessage.trim() || undefined : undefined,
-                              keepBranch,
-                            }),
-                          );
-                          await useRepos.getState().refresh(path);
-                          if (result === 'conflicts') {
-                            notify.error(t('dialogs.flow.conflicts', { branch: b.shorthand }));
-                            useRepos.getState().setView(path, { kind: 'conflicts', file: null });
-                          } else if (result) {
-                            notify.success(
-                              t('dialogs.flow.finished', { branch: b.shorthand }),
-                              t('dialogs.flow.mergedInto', { into }),
-                            );
-                          }
+                          void git.flowFinish(path, k, b.shorthand, {
+                            tagMessage: tagged ? tagMessage.trim() || undefined : undefined,
+                            keepBranch,
+                          });
                         }}
                       >
                         <GitMerge size={14} />

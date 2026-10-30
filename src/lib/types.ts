@@ -630,6 +630,17 @@ export interface RegistryRepo {
   /** Identifiants d'étiquettes. */
   labels?: string[];
   recent?: { lastOpened: number; opens: number; pinned: boolean };
+  /** Icône choisie (paramètres du dépôt). */
+  icon?: RepoIcon;
+}
+
+/** Icône d'un dépôt : nom dans le catalogue de l'interface, couleur des groupes d'onglets. */
+export interface RepoIcon {
+  name: string;
+  color: string;
+  /** SVG pris dans le dépôt : chemin relatif et copie (data URL). */
+  file?: string;
+  data?: string;
 }
 
 /* ── Agents cloud ──────────────────────────────────────────────────────────── */
@@ -721,6 +732,7 @@ export interface RegistryRelink {
   from: string | null;
   name: string | null;
   labels: { name: string; color: string }[];
+  icon: RepoIcon | null;
 }
 
 export interface PersonalSkill {

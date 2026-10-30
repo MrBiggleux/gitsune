@@ -605,6 +605,8 @@ textarea {
   color: var(--ok);
 }
 .tab-badge.conflicts {
+  /* Plus précis que `.conflicts` (vue des conflits, pleine hauteur). */
+  height: 17px;
   background: color-mix(in srgb, var(--error) 18%, transparent);
   color: var(--error);
 }
@@ -782,6 +784,269 @@ textarea {
   .tab-home-icon {
     display: block;
   }
+}
+
+/* Nom et branche d'un onglet : à la suite en haut, l'un sous l'autre sur le côté. */
+.tab-text {
+  display: contents;
+}
+.tab-branch-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab-initial {
+  display: none;
+}
+.tab-icon {
+  flex: none;
+}
+
+/* ── Onglets sur le côté (Réglages › Apparence) ──────────────────────────── */
+
+.app.tabs-side {
+  flex-direction: row;
+}
+.app.tabs-side .app-main {
+  min-width: 0;
+}
+.tabstrip.vertical {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  height: auto;
+  padding: 10px 8px 8px;
+  border-bottom: none;
+  border-right: 1px solid var(--border);
+  transition: width 0.18s ease;
+}
+body.resizing-x .tabstrip.vertical {
+  transition: none;
+}
+.tabstrip-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tabstrip.vertical .tab-home {
+  flex: 1;
+  height: 34px;
+  gap: 8px;
+}
+.tabstrip.vertical .palette-btn {
+  width: auto;
+  padding: 0 6px 0 10px;
+  justify-content: flex-start;
+}
+.tabstrip.vertical .palette-btn span,
+.tabstrip.vertical .palette-btn .kbd {
+  display: revert;
+}
+.tabstrip.vertical .tabs-scroll {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  margin: 0 -4px;
+  padding: 0 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scroll-padding-block: 8px;
+  mask-image: none;
+}
+.tabstrip.vertical .tabs-scroll::-webkit-scrollbar {
+  display: revert;
+  width: 6px;
+}
+.tabstrip.vertical .tab {
+  max-width: none;
+  height: auto;
+  min-height: 34px;
+  padding: 5px 6px 5px 10px;
+  gap: 6px;
+}
+.tabstrip.vertical .tab-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+.tabstrip.vertical .tab-title {
+  white-space: nowrap;
+}
+.tabstrip.vertical .tab-branch {
+  max-width: none;
+}
+/* Groupe : trait de couleur à gauche plutôt que souligné, onglets décalés. */
+.tabstrip.vertical .tab.grouped {
+  padding-left: 14px;
+}
+.tabstrip.vertical .tab.grouped::after {
+  left: 4px;
+  right: auto;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  height: auto;
+}
+.tabstrip.vertical .tab.drop::before,
+.tabstrip.vertical .group-chip.drop::before {
+  left: 6px;
+  right: 6px;
+  top: -2px;
+  bottom: auto;
+  width: auto;
+  height: 2px;
+}
+.tabstrip.vertical .tab-drop-end {
+  width: auto;
+  height: 8px;
+}
+.tabstrip.vertical .tab-drop-end.drop::before {
+  left: 6px;
+  right: 6px;
+  top: 3px;
+  bottom: auto;
+  width: auto;
+  height: 2px;
+}
+.tabstrip.vertical .tab-new {
+  /* Repère de son survol (::after), qui sinon couvrirait toute la liste. */
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: auto;
+  height: 32px;
+  padding: 0 10px;
+  color: var(--text-muted);
+}
+.tabstrip.vertical .tab-new::before {
+  content: none;
+}
+.tab-new-label {
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tabstrip.vertical .group-chip {
+  justify-content: flex-start;
+  height: 24px;
+  margin: 8px 0 2px;
+  border-radius: var(--radius-sm);
+}
+.tabstrip.vertical .group-chip:first-child {
+  margin-top: 0;
+}
+.tabstrip.vertical .group-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.group-chevron {
+  flex: none;
+  margin-left: auto;
+  opacity: 0.8;
+  transition: transform 0.15s;
+}
+.group-chevron.rotate-up {
+  transform: rotate(-90deg);
+}
+.tabstrip.vertical .tabstrip-actions {
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* Panneau réduit : une colonne d'initiales, le nom en infobulle. */
+.tabstrip.vertical.compact {
+  width: 56px;
+  padding: 10px 6px 8px;
+}
+.tabstrip.compact .tabstrip-head,
+.tabstrip.compact .tabstrip-actions {
+  flex-direction: column;
+  align-items: center;
+}
+.tabstrip.compact .tab-home,
+.tabstrip.compact .tab-new,
+.tabstrip.compact .palette-btn {
+  flex: none;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
+}
+.tabstrip.compact .tab-home .tab-title,
+.tabstrip.compact .tab-new-label,
+.tabstrip.compact .palette-btn span,
+.tabstrip.compact .palette-btn .kbd,
+.tabstrip.compact .tab:not(.tab-home) > :not(.tab-initial),
+.tabstrip.compact .group-chevron {
+  display: none;
+}
+.tabstrip.compact .tab {
+  justify-content: center;
+  padding: 3px 0;
+}
+.tabstrip.compact .tab.grouped {
+  padding-left: 0;
+}
+.tabstrip.compact .tab-initial {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius);
+  background: var(--bg-hover);
+  color: var(--text);
+  font-weight: 650;
+  font-size: 13px;
+}
+.tabstrip.compact .tab.active .tab-initial {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.tabstrip.compact .tab.pending .tab-initial::after,
+.tabstrip.compact .tab.conflicted .tab-initial::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--bg-elev);
+  background: var(--info);
+}
+.tabstrip.compact .tab.conflicted .tab-initial::after {
+  background: var(--error);
+}
+.tabstrip.compact .group-chip {
+  /* Pastille de la couleur du groupe, son nom en infobulle ; groupe replié : anneau. */
+  align-self: center;
+  width: 12px;
+  min-width: 0;
+  height: 12px;
+  padding: 0;
+  margin: 8px 0 4px;
+  border-radius: 50%;
+}
+.tabstrip.compact .group-chip > * {
+  display: none;
+}
+.tabstrip.compact .group-chip.collapsed {
+  background: transparent;
+  box-shadow: inset 0 0 0 2.5px var(--group);
 }
 
 /* ── Menus ───────────────────────────────────────────────────────────────── */
@@ -1749,6 +2014,9 @@ body.dragging-tab * {
   background: var(--bg-elev-2);
   box-shadow: var(--shadow);
   transform-origin: top right;
+}
+.notifications.side {
+  transform-origin: bottom left;
 }
 .notifications header {
   display: flex;

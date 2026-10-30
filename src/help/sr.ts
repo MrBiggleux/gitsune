@@ -62,6 +62,8 @@ export const sr: HelpContent = {
             '**Desni klik** na karticu: preimenujte je, stavite u **grupu** (ime, boja, skupljanje), dodelite joj **oznaku** (Lično, Posao…).',
             'Promena redosleda: prevlačenjem, ili {key:moveTab}.',
             'Značke kartice pokazuju commitove za pull ili push, izmenjene fajlove i konflikte, čak i u pozadini. **Desni klik na karticu**: fetch, pull i push njenog repozitorijuma (i kad nije prikazan), otvaranje na GitHub-u, folder ili terminal, grupa i oznake (podmeniji). Isti meni, bez komandi koje traže otvoren repozitorijum, dobija se desnim klikom na repozitorijum na početnoj strani (nedavni, radni prostori). Ime grane može da se sakrije da bi traka bila lakša (desni klik na traku kartica, ili Podešavanja › Izgled): ostaje u opisu.',
+            '**Kartice sa strane** (Podešavanja › Izgled, ili desni klik na traku kartica): vertikalni panel levo, kao u pregledaču, sa pretragom, početnom stranom, karticama i njihovim grupama. Širina se menja povlačenjem ivice; dugme na vrhu ga skuplja na inicijale repozitorijuma (tačka označava šta čeka: pull, push, izmene).',
+            '**Ikona repozitorijuma**: podešavanja repozitorijuma › **Izgled** (i desnim klikom na karticu › „Podešavanja repozitorijuma…”): ikona iz kataloga i njena boja, ili **SVG repozitorijuma** (logo projekta, izabran među praćenim fajlovima), prikazani u kartici, na početnoj strani i u brzom otvaranju; kod skupljenih kartica sa strane zamenjuje inicijal. Tu se menja i ime kartice. Grupe tu postaju obojene tačke, sa imenom u opisu.',
           ],
         },
         {
@@ -250,8 +252,10 @@ export const sr: HelpContent = {
             '**Strategija pull-a**: merge, rebase ili samo unapred. Globalno u Podešavanja › Git, ili po repozitorijumu (meni dugmeta Pull, ili [podešavanja repozitorijuma](#repoSettings)).',
             '**Zaštićene lokalne izmene**: pull, merge, checkout (grane ili commita), rebase, cherry-pick, revert ili apply stasha koji bi prepisao lokalno izmenjenu datoteku odbija se bez ikakve izmene, uz spisak datoteka. **Stash i pokušaj ponovo** ih sklanja, ponovo pokreće operaciju, pa ih vraća (pop); u slučaju konflikta stash se čuva.',
             '**Force push**: prvo proverava da se udaljena grana nije pomerila od vašeg poslednjeg fetch-a, da ne biste prepisali tuđi rad.',
+            '**Više remote-ova**: „Push na” (meni dugmeta Push, grane ili kartice) šalje granu na izabrani remote; grana bez praćene grane tada prati granu na tom remote-u. Meni dugmeta Fetch preuzima samo jedan remote; „praćen” označava remote praćene grane.',
+            '**Napravi pull request** (meni dugmeta Push ili grane): otvara stranicu za pravljenje kod hostinga izabranog remote-a (GitHub, GitLab, Azure DevOps, Bitbucket), ka njegovoj podrazumevanoj grani. Grana se prvo push-uje tamo ako je još nema, ili ako ima commit-ove za push.',
             '**Automatski fetch**: na svakih N minuta, i za kartice u pozadini (njihove značke ostaju ažurne) i kad je prozor umanjen. Podešavanja › Git, ili po repozitorijumu. **Fetch svih kartica**: desni klik na traku kartica ili paleta komandi ({key:palette}); „Fetch kartica iz grupe” u meniju grupe. **Fetch uz pull i push** (Podešavanja › Git): pull preuzima sve remote-ove, a posle push-a sledi fetch; u bočnoj traci commitovi za povlačenje (plavo) i za slanje (zeleno) svake grane ostaju ažurni.',
-            '**Remote-ovi**: dodajte ih sa bočne trake; njihov nalog se bira u podešavanjima repozitorijuma, odeljak „Remote-ovi i nalozi”. **Otvori na GitHub-u** (Azure DevOps, GitLab…): dugme desno na traci sa alatkama (desni klik za ostale remote-ove), meni kartice ili paleta komandi.',
+            '**Remote-ovi**: dodajte ih sa bočne trake (dugme + ili desni klik na naslov odeljka); njihov nalog se bira u podešavanjima repozitorijuma, odeljak „Remote-ovi i nalozi”. **Otvori na GitHub-u** (Azure DevOps, GitLab…): dugme desno na traci sa alatkama (desni klik za ostale remote-ove), meni kartice ili paleta komandi.',
           ],
         },
         {
@@ -319,7 +323,7 @@ export const sr: HelpContent = {
           items: [
             '**Inicijalizujte** Git Flow u podešavanjima repozitorijuma, odeljak **Git Flow**: produkciona i razvojna grana, prefiksi (`feature/`, `release/`…).',
             '**Započnite** granu u istom odeljku ili iz Git Flow menija na traci alata: Feature…, Release…, Hotfix… ili Bugfix….',
-            '**Završite je** („Završi granu…”): spajanje u prave grane, tag za release ili hotfix.',
+            '**Završite je** („Završi granu…”, ili desni klik na granu › „Završi feature…”, „Završi release…”: pojednostavljeni prozor): spajanje u prave grane, tag za release ili hotfix.',
           ],
         },
         {

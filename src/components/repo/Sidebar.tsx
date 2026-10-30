@@ -255,6 +255,7 @@ export const Sidebar = memo(function Sidebar({
             action={{
               icon: <Plus size={14} />,
               title: t('repo.sidebar.newBranch'),
+              inMenu: true,
               onClick: () =>
                 useUi.getState().open({
                   kind: 'branch',
@@ -285,6 +286,7 @@ export const Sidebar = memo(function Sidebar({
             action={{
               icon: <Plus size={14} />,
               title: t('repo.sidebar.addRemote'),
+              inMenu: true,
               onClick: () => useUi.getState().open({ kind: 'remote', path }),
             }}
           >
@@ -442,7 +444,13 @@ function Section({
   children: ReactNode;
   forced: boolean;
   defaultOpen?: boolean;
-  action?: { icon: ReactNode; title: string; onClick: (e: React.MouseEvent<HTMLElement>) => void };
+  /** Bouton du titre ; `inMenu` : repris en tête du clic droit sur le titre. */
+  action?: {
+    icon: ReactNode;
+    title: string;
+    onClick: (e: React.MouseEvent<HTMLElement>) => void;
+    inMenu?: boolean;
+  };
 }) {
   const t = useT();
   const [open, setOpen] = useState(() =>
@@ -462,7 +470,17 @@ function Section({
       <div
         className="side-header"
         onClick={toggle}
-        onContextMenu={(e) => openMenu(e, sectionMenu(id, t))}
+        onContextMenu={(e) =>
+          openMenu(e, [
+            action?.inMenu && {
+              label: `${action.title}…`,
+              icon: action.icon,
+              onClick: () => action.onClick(e),
+            },
+            action?.inMenu && '-',
+            ...sectionMenu(id, t),
+          ])
+        }
       >
         <ChevronRight size={13} className={`chevron${shown ? ' open' : ''}`} />
         {icon}
