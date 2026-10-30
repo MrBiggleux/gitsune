@@ -130,8 +130,15 @@ function NotificationPanel({
   }, [anchor, onClose]);
 
   const rect = anchor?.getBoundingClientRect();
-  const right = rect ? Math.max(8, window.innerWidth - rect.right - 4) : 8;
-  const top = rect ? rect.bottom + 6 : 48;
+  // Onglets sur le côté : la cloche est en bas du panneau, le panneau s'ouvre à sa droite,
+  // aligné sur son bas (en dessous, il sortirait de la fenêtre).
+  const side = !!rect && !!anchor?.closest('.tabstrip.vertical');
+  const position = side
+    ? { left: rect.right + 8, bottom: Math.max(8, window.innerHeight - rect.bottom) }
+    : {
+        right: rect ? Math.max(8, window.innerWidth - rect.right - 4) : 8,
+        top: rect ? rect.bottom + 6 : 48,
+      };
   const shown =
     filter === 'errors' ? items.filter((n) => n.kind === 'error' || n.kind === 'warning') : items;
   const demo = backend.kind === 'demo';
@@ -139,8 +146,8 @@ function NotificationPanel({
   return (
     <motion.div
       ref={ref}
-      className="notifications"
-      style={{ right, top }}
+      className={`notifications${side ? ' side' : ''}`}
+      style={position}
       role="dialog"
       aria-label={t('notifications.title')}
       initial={{ opacity: 0, y: -6, scale: 0.98 }}

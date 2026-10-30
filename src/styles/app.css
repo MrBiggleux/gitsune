@@ -799,6 +799,9 @@ textarea {
 .tab-initial {
   display: none;
 }
+.tab-icon {
+  flex: none;
+}
 
 /* ── Onglets sur le côté (Réglages › Apparence) ──────────────────────────── */
 
@@ -1029,14 +1032,21 @@ body.resizing-x .tabstrip.vertical {
   background: var(--error);
 }
 .tabstrip.compact .group-chip {
-  justify-content: center;
-  height: 18px;
-  padding: 0 4px;
-  font-size: 10.5px;
+  /* Pastille de la couleur du groupe, son nom en infobulle ; groupe replié : anneau. */
+  align-self: center;
+  width: 12px;
+  min-width: 0;
+  height: 12px;
+  padding: 0;
+  margin: 8px 0 4px;
+  border-radius: 50%;
 }
-.tabstrip.compact .group-name {
-  flex: none;
-  max-width: 40px;
+.tabstrip.compact .group-chip > * {
+  display: none;
+}
+.tabstrip.compact .group-chip.collapsed {
+  background: transparent;
+  box-shadow: inset 0 0 0 2.5px var(--group);
 }
 
 /* ── Menus ───────────────────────────────────────────────────────────────── */
@@ -2004,6 +2014,9 @@ body.dragging-tab * {
   background: var(--bg-elev-2);
   box-shadow: var(--shadow);
   transform-origin: top right;
+}
+.notifications.side {
+  transform-origin: bottom left;
 }
 .notifications header {
   display: flex;

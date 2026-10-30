@@ -10,6 +10,9 @@
 
 ### ✨ Novosti
 
+- **menus:** podešavanja repozitorijuma iz menija kartice, dodavanje remote-a iz menija odeljka Remote-ovi
+- **repositories:** ikona po repozitorijumu, iz kataloga ili SVG iz repozitorijuma (podešavanja repozitorijuma › Izgled), u karticama, na početnoj strani i u brzom otvaranju
+- **git-flow:** završetak feature, bugfix, release ili hotfix grane iz menija grane
 - **tabs:** kartice sa strane, u panelu promenljive širine koji se skuplja na inicijale
 - **remotes:** push na izabrani remote, fetch jednog remote-a i pravljenje pull request-a kod njegovog hostinga
 - **review:** pregled uporedo i prelom dugih linija
@@ -44,6 +47,7 @@
 
 ### 🐛 Ispravke
 
+- **tabs:** sa karticama sa strane, panel obaveštenja se otvara pored zvona, a grupe su obojene tačke kad je panel skupljen
 - **engine:** odbacivanje fajlova kojima su se promenili samo krajevi linija ili kodiranje
 - **signing:** SSH potpisivanje sa 1Password-om instaliranim iz Microsoft Store-a
 - **app:** probne verzije prepoznate u beleškama o izdanju i ažuriranjima

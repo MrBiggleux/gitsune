@@ -62,6 +62,7 @@ export const en: HelpContent = {
             'Reorder: drag and drop, or {key:moveTab}.',
             'Tab badges show commits to pull or push, changed files and conflicts, even in the background. **Right-click a tab**: fetch, pull and push its repository (even when it is not shown), open it on GitHub, its folder or a terminal, group and labels (submenus). The same menu, without the commands that need an open repository, comes up when right-clicking a repository on the home page (recent, workspaces). The branch name can be hidden to lighten the bar (right-click the tab bar, or Settings › Appearance): it stays in the tooltip.',
             '**Tabs on the side** (Settings › Appearance, or right-click the tab bar): a vertical panel on the left, like in a browser, with search, home, tabs and their groups. Drag its edge to resize it; the button at the top collapses it to the repositories’ initials (a dot flags what is waiting: pull, push, changes).',
+            '**Repository icon**: repository settings › **Appearance** (also from right-clicking a tab › “Repository settings…”): an icon from the catalog and its color, or a **repository SVG** (project logo, picked among tracked files), shown in the tab, on the home page and in quick open; with collapsed side tabs, it replaces the initial. The tab name can be changed there too. Groups become color dots there, their name in the tooltip.',
           ],
         },
         {
@@ -253,7 +254,7 @@ export const en: HelpContent = {
             '**Several remotes**: “Push to” (menu of the Push button, of a branch or of a tab) sends the branch to the chosen remote; a branch without an upstream then tracks it on that remote. The Fetch button’s menu fetches a single remote; “tracked” marks the upstream’s remote.',
             '**Create pull request** (menu of the Push button or of a branch): opens the creation page on the chosen remote’s host (GitHub, GitLab, Azure DevOps, Bitbucket), toward its default branch. The branch is pushed there first if it is not there yet, or if it has commits to push.',
             '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date) and while the window is minimized. Settings › Git, or per repository. **Fetch all tabs**: right-click the tab bar or use the command palette ({key:palette}); “Fetch the group’s tabs” in a group’s menu. **Fetch with pull and push** (Settings › Git): a pull fetches every remote and a push is followed by a fetch; in the sidebar, each branch’s commits to pull (blue) and to push (green) stay up to date.',
-            '**Remotes**: add them from the sidebar; their account is chosen in the repository settings, “Remotes and accounts” section. **Open on GitHub** (Azure DevOps, GitLab…): button on the right of the toolbar (right-click for the other remotes), a tab’s menu or the command palette.',
+            '**Remotes**: add them from the sidebar (+ button or right-click the section title); their account is chosen in the repository settings, “Remotes and accounts” section. **Open on GitHub** (Azure DevOps, GitLab…): button on the right of the toolbar (right-click for the other remotes), a tab’s menu or the command palette.',
           ],
         },
         {
@@ -321,7 +322,7 @@ export const en: HelpContent = {
           items: [
             '**Initialize** Git Flow in the repository settings, **Git Flow** section: production and development branches, prefixes (`feature/`, `release/`…).',
             '**Start** a branch in this same section, or from the Git Flow menu of the toolbar: Feature…, Release…, Hotfix… or Bugfix….',
-            '**Finish** it (“Finish a branch…”): merged into the right branches, tagged for a release or a hotfix.',
+            '**Finish** it (“Finish a branch…”, or right-click the branch › “Finish feature…”, “Finish release…”: a simplified window): merged into the right branches, tagged for a release or a hotfix.',
           ],
         },
         {
