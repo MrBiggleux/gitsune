@@ -764,6 +764,52 @@ function resolveRef(repo: DemoRepo, ref: string): Resolved {
   return fail('refNotFound', ref);
 }
 
+/** Commit d'une révision de la démo, `stash@{n}` compris. */
+function revCommit(repo: DemoRepo, rev: string): string {
+  const stash = /^stash@\{(\d+)\}$/.exec(rev.trim());
+  if (stash) {
+    return repo.stashes[Number(stash[1])]?.commit.id ?? fail('refNotFound', rev);
+  }
+  return resolveRef(repo, rev.trim()).id;
+}
+
+/** Fichier d'une comparaison de la démo et le commit qui l'apporte (à l'envers : retiré). */
+type DemoCompared = { change: FileChange; commit: string; reversed: boolean };
+
+/**
+ * Comparaison de la démo : les fichiers des commits de `to` absents de `from` (et, en
+ * comparaison directe, ceux de `from` absents de `to`, à l'envers), le plus récent l'emportant.
+ */
+function demoCompare(repo: DemoRepo, fromId: string, toId: string, direct: boolean) {
+  const inFrom = ancestors(repo, [fromId]);
+  const inTo = ancestors(repo, [toId]);
+  const bySeq = (ids: string[]) =>
+    ids.sort((a, b) => repo.commits.get(a)!.seq - repo.commits.get(b)!.seq);
+  const ahead = bySeq([...inTo].filter((id) => !inFrom.has(id)));
+  const behind = bySeq([...inFrom].filter((id) => !inTo.has(id)));
+  const files = new Map<string, DemoCompared>();
+  const take = (ids: string[], reversed: boolean) => {
+    for (const id of ids) {
+      for (const f of repo.commits.get(id)!.files) {
+        const status: ChangeStatus = !reversed
+          ? f.status
+          : f.status === 'added'
+            ? 'deleted'
+            : f.status === 'deleted'
+              ? 'added'
+              : f.status;
+        const change = reversed
+          ? { ...f, status, additions: f.deletions, deletions: f.additions }
+          : { ...f, status };
+        files.set(f.path, { change, commit: id, reversed });
+      }
+    }
+  };
+  if (direct) take(behind, true);
+  take(ahead, false);
+  return { files, ahead: ahead.length, behind: behind.length };
+}
+
 /**
  * État de fusion (démo) : comme le moteur, mais l'« empreinte » d'un commit est la liste de
  * ses fichiers avec leurs lignes ajoutées et supprimées ; un squash a l'empreinte cumulée.
@@ -1850,6 +1896,38 @@ export const demoBackend: Backend = {
             ),
       });
     }
+    if (target.kind === 'range') {
+      const entry =
+        demoCompare(repo, target.from, target.to, true).files.get(target.path) ??
+        fail('fileNotInCommit', target.path);
+      const c = repo.commits.get(entry.commit)!;
+      const f = entry.change;
+      const hunks = f.binary
+        ? []
+        : rehunk(
+            c.hunks?.[f.path] ?? makeHunks(c.id, f.path, f.status, f.deletions, f.additions),
+            options.contextLines,
+            hashString(f.path),
+          );
+      // Fichier pris à l'envers (comparaison directe, commit seulement dans `from`).
+      const flip = (h: Hunk): Hunk => ({
+        ...h,
+        lines: h.lines.map((l) => ({
+          ...l,
+          kind: l.kind === 'add' ? 'del' : l.kind === 'del' ? 'add' : l.kind,
+          oldNo: l.newNo,
+          newNo: l.oldNo,
+        })),
+      });
+      return copy({
+        path: f.path,
+        oldPath: f.oldPath,
+        status: f.status,
+        binary: f.binary,
+        tooLarge: false,
+        hunks: entry.reversed ? hunks.map(flip) : hunks,
+      });
+    }
     const conflict = unresolved(repo).find((f) => f.path === target.path);
     if (conflict) {
       const lines = conflict.current.split('\n').slice(0, -1);
@@ -1896,6 +1974,15 @@ export const demoBackend: Backend = {
   async fileBlob(path, target, side) {
     await read();
     const repo = repoAt(path);
+    if (target.kind === 'range') {
+      if (!/\.(png|jpe?g|gif|webp|svg)$/i.test(target.path)) return null;
+      const status = demoCompare(repo, target.from, target.to, true).files.get(target.path)?.change
+        .status;
+      if (side === 'old' && status === 'added') return null;
+      if (side === 'new' && status === 'deleted') return null;
+      const svg = demoImage(target.path, side);
+      return { data: btoa(svg), size: svg.length, mime: 'image/svg+xml' };
+    }
     // Démo : une image dessinée à la volée, différente avant et après ; rien avant pour un
     // fichier ajouté, rien après pour un fichier supprimé.
     if (!/\.(png|jpe?g|gif|webp|svg)$/i.test(target.path)) return null;
@@ -3428,6 +3515,91 @@ export const demoBackend: Backend = {
   },
   async homeDir() {
     return '/home/demo';
+  },
+  async compare(path, from, to, mode) {
+    await read();
+    const repo = repoAt(path);
+    const fromId = revCommit(repo, from);
+    const toId = revCommit(repo, to);
+    const { files, ahead, behind } = demoCompare(repo, fromId, toId, mode === 'direct');
+    // Point de divergence : le plus récent ancêtre commun.
+    const inFrom = ancestors(repo, [fromId]);
+    const base =
+      mode === 'merge-base'
+        ? ([...ancestors(repo, [toId])]
+            .filter((id) => inFrom.has(id))
+            .sort((a, b) => repo.commits.get(b)!.seq - repo.commits.get(a)!.seq)[0] ?? null)
+        : null;
+    const list = [...files.values()]
+      .map((f) => f.change)
+      .sort((a, b) => a.path.localeCompare(b.path));
+    const rev = (asked: string, id: string) => ({
+      rev: asked,
+      id,
+      summary: repo.commits.get(id)!.summary,
+    });
+    return copy({
+      from: rev(from, fromId),
+      to: rev(to, toId),
+      base,
+      files: list,
+      additions: list.reduce((n, f) => n + f.additions, 0),
+      deletions: list.reduce((n, f) => n + f.deletions, 0),
+      ahead,
+      behind,
+    });
+  },
+  async comparePatch(path, from, to, mode, files) {
+    await read();
+    const repo = repoAt(path);
+    const compared = demoCompare(
+      repo,
+      revCommit(repo, from),
+      revCommit(repo, to),
+      mode === 'direct',
+    ).files;
+    return files
+      .map((file) => {
+        const f = compared.get(file)?.change;
+        if (!f) return '';
+        const lines = makeHunks(file, file, f.status, f.additions, f.deletions)
+          .map((h) =>
+            [
+              h.header,
+              ...h.lines.map(
+                (l) => `${l.kind === 'add' ? '+' : l.kind === 'del' ? '-' : ' '}${l.text}`,
+              ),
+            ].join('\n'),
+          )
+          .join('\n');
+        return `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n${lines}\n`;
+      })
+      .join('');
+  },
+  async saveComparePatch(path, from, to, mode, files, fileName) {
+    const patch = await this.comparePatch(path, from, to, mode, files);
+    // Démo : téléchargement du navigateur à la place du dialogue d'enregistrement.
+    const url = URL.createObjectURL(new Blob([patch], { type: 'text/x-diff' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: fileName });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return fileName;
+  },
+  async checkoutFiles(path, rev, files) {
+    await write();
+    const repo = repoAt(path);
+    const target = revCommit(repo, rev);
+    const head = requireHead(repo);
+    // Démo : chaque fichier devient une modification indexée, comme après
+    // `git checkout <rev> -- fichiers` (supprimé s'il n'existe pas dans `rev`).
+    const compared = demoCompare(repo, head, target, true).files;
+    for (const file of files) {
+      const f = compared.get(file)?.change;
+      if (!f) continue;
+      repo.work = repo.work.filter((w) => w.path !== file);
+      repo.work.push(workFile(`${target}:${file}`, file, f.status, f.additions, f.deletions, true));
+    }
+    changed(repo);
   },
   async saveSettingsFile(content, fileName) {
     // Démo : téléchargement du navigateur à la place du dialogue d'enregistrement.

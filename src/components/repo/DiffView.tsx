@@ -360,14 +360,17 @@ export function DiffView({
   const fileView = useSettings((s) => s.fileView);
   const fileIcons = useSettings((s) => s.fileIcons);
   const siblings = useMemo(() => {
+    // Comparaison : la vue qui l'affiche a sa propre liste de fichiers.
     const files =
-      target.kind === 'commit'
-        ? repoData?.detail?.id === target.id
-          ? repoData.detail.files
-          : []
-        : target.staged
-          ? (repoData?.status?.staged ?? [])
-          : (repoData?.status?.unstaged ?? []);
+      target.kind === 'range'
+        ? []
+        : target.kind === 'commit'
+          ? repoData?.detail?.id === target.id
+            ? repoData.detail.files
+            : []
+          : target.staged
+            ? (repoData?.status?.staged ?? [])
+            : (repoData?.status?.unstaged ?? []);
     if (fileView === 'list') return files.map((f) => f.path);
     const leaves = (nodes: TreeNode[]): string[] =>
       nodes.flatMap((n) => (n.kind === 'file' ? [n.file.path] : leaves(n.children)));

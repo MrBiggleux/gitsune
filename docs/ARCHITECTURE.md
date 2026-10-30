@@ -367,6 +367,14 @@ se définissent aussi aux niveaux supérieurs (voir « Hiérarchie des règles �
   parcourus. Les motifs font partie de l'instantané de `history.rs` (cache en mémoire et
   fichier `history-order`, format v2) : changer de motifs ou basculer met à jour l'ordre par
   morceaux, sans relire tout l'historique. HEAD reste toujours parcourue.
+- **Comparaison** (`compare.rs`) : deux révisions résolues par `revparse` (branche, tag, SHA,
+  `stash@{n}`, `HEAD~3`), diff arbre contre arbre (`diff::range_diff`, renommages détectés),
+  directe ou depuis le point de divergence (`merge_base`), écart en commits par
+  `graph_ahead_behind`. Le diff d'un fichier passe par `DiffTarget::Range`. Extraction de
+  fichiers (`checkout_files`, comme `git checkout <rév> -- fichiers` : index et copie de
+  travail, chemins vérifiés par `ai::safe_path`, absents de la révision supprimés) et patch
+  des fichiers choisis (`compare_patch`, applicable par `git apply`). Interface : vue
+  `CompareView` (chargée à la demande), liste virtualisée.
 - **Signature** (`signing.rs`) : comme Git, le commit est écrit dans un tampon
   (`commit_create_buffer`), signé (`gpg --status-fd=2 -bsau <clé>` sur l'entrée standard, ligne
   `SIG_CREATED` exigée ; `ssh-keygen -Y sign -n git -f <clé> <fichier>`, signature dans

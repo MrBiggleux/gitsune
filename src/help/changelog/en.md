@@ -10,6 +10,7 @@
 
 ### ✨ New features
 
+- **compare:** compare two branches, tags, commits or stashes, and extract files into the working copy (hotfix), copy or save their patch
 - **menus:** repository settings from a tab’s menu, add a remote from the Remotes section’s menu
 - **repositories:** icon per repository, from the catalog or an SVG of the repository (repository settings › Appearance), shown in tabs, home and quick open
 - **git-flow:** finish a feature, bugfix, release or hotfix from the branch menu

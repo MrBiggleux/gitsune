@@ -262,6 +262,12 @@ export const tauriBackend: Backend = {
   updateRemote: (path, name, newName, url, pushUrl) =>
     call<void>('update_remote')({ path, name, newName, url, pushUrl }),
   aiFiles: (path) => call<never>('ai_files')({ path }),
+  compare: (path, from, to, mode) => call<never>('compare')({ path, from, to, mode }),
+  comparePatch: (path, from, to, mode, files) =>
+    call<string>('compare_patch')({ path, from, to, mode, files }),
+  saveComparePatch: (path, from, to, mode, files, fileName, title) =>
+    call<never>('save_compare_patch')({ path, from, to, mode, files, fileName, title }),
+  checkoutFiles: (path, rev, files) => call<void>('checkout_files')({ path, rev, files }),
   trackedFilesWith: (path, suffix) => call<string[]>('tracked_files_with')({ path, suffix }),
   readRepoFile: (path, rel) => call<string>('read_repo_file')({ path, rel }),
   writeRepoFile: (path, rel, content) => call<void>('write_repo_file')({ path, rel, content }),

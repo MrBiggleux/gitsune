@@ -853,6 +853,56 @@ pub async fn read_repo_file(path: String, rel: String) -> CmdResult<String> {
     blocking(move || ai::read_repo_file(&path, &rel)).await
 }
 
+/// Comparaison de deux révisions (branches, tags, commits, stashs).
+#[tauri::command]
+pub async fn compare(
+    path: String,
+    from: String,
+    to: String,
+    mode: gitsune_core::types::CompareMode,
+) -> CmdResult<gitsune_core::types::Comparison> {
+    blocking(move || gitsune_core::compare::compare(&path, &from, &to, mode)).await
+}
+
+/// Patch des fichiers choisis d'une comparaison, enregistré là où l'utilisateur le choisit
+/// (`None` : annulé).
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn save_compare_patch(
+    app: AppHandle,
+    path: String,
+    from: String,
+    to: String,
+    mode: gitsune_core::types::CompareMode,
+    files: Vec<String>,
+    file_name: String,
+    title: String,
+) -> CmdResult<Option<String>> {
+    blocking(move || {
+        let patch = gitsune_core::compare::compare_patch(&path, &from, &to, mode, &files)?;
+        crate::programs::save_text_file(&app, &patch, &file_name, &title, "Patch", "patch")
+    })
+    .await
+}
+
+/// Patch des fichiers choisis d'une comparaison (copie dans le presse-papiers).
+#[tauri::command]
+pub async fn compare_patch(
+    path: String,
+    from: String,
+    to: String,
+    mode: gitsune_core::types::CompareMode,
+    files: Vec<String>,
+) -> CmdResult<String> {
+    blocking(move || gitsune_core::compare::compare_patch(&path, &from, &to, mode, &files)).await
+}
+
+/// Fichiers remis dans l'état de `rev` (index et copie de travail).
+#[tauri::command]
+pub async fn checkout_files(path: String, rev: String, files: Vec<String>) -> CmdResult<()> {
+    blocking(move || gitsune_core::compare::checkout_files(&path, &rev, &files)).await
+}
+
 /// Fichiers suivis du dépôt d'une extension donnée (icône SVG du dépôt).
 #[tauri::command]
 pub async fn tracked_files_with(path: String, suffix: String) -> CmdResult<Vec<String>> {

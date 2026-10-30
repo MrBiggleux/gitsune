@@ -4517,3 +4517,136 @@ button.history-card-pr.merged {
   align-items: center;
   color: var(--info);
 }
+
+/* ── Comparaison de révisions ────────────────────────────────────────────── */
+
+.compare-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.compare-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.compare-head-icon {
+  color: var(--accent);
+  flex: none;
+}
+.compare-revs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.compare-rev {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 140px;
+  font-size: 12px;
+}
+.compare-rev .combobox {
+  flex: 1;
+  min-width: 0;
+}
+.compare-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.compare-loading {
+  display: flex;
+  justify-content: center;
+  padding: 40px;
+}
+.compare-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.compare-files {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-width: 0;
+  border-right: 1px solid var(--border);
+}
+.compare-files-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.compare-filter {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+}
+.compare-file-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.compare-file {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.compare-file:hover {
+  background: var(--bg-hover);
+}
+.compare-file.active {
+  background: var(--accent-soft);
+}
+.compare-file-name {
+  flex: 1;
+  min-width: 0;
+}
+/* Actions sur les fichiers cochés : discrètes tant que rien n'est coché. */
+.compare-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-elev);
+  font-size: 12px;
+  opacity: 0.7;
+  transition: opacity 0.15s;
+}
+.compare-actions.active {
+  opacity: 1;
+}
+.compare-actions > .faint {
+  flex-basis: 100%;
+}
+.compare-diff {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}

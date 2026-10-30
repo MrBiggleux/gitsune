@@ -100,6 +100,16 @@ export const sr: HelpContent = {
             '**Desni klik** na commit: checkout, nova grana ili tag ovde, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), kopiranje SHA ili poruke.',
           ],
         },
+        { type: 'h', text: 'Poređenje dve revizije' },
+        {
+          type: 'list',
+          items: [
+            '**Uporedite** dve grane, tagove, commitove ili stash-eve: desni klik › „Uporedi sa main” (trenutna grana) ili „Uporedi odavde…”, ili paleta komandi ({key:palette}) › „Uporedi revizije…”. Polja **Od** i **Do** prihvataju i SHA, `stash@{0}` ili `HEAD~3`.',
+            '**Direktno** prikazuje sve razlike između njih; **Od razdvajanja**, samo ono što druga donosi od zajedničkog pretka. Diff svakog fajla prikazuje se desno.',
+            '**Priprema hotfix-a**: sa grane hotfix-a uporedite je sa granom koja sadrži ispravke, označite potrebne fajlove pa **Izdvoji**: preuzimaju sadržaj iz te revizije, u radnoj kopiji i indeksu, spremni za commit (fajl koji ne postoji u reviziji se briše; Gitsune upozorava ako bi lokalno izmenjeni fajlovi bili zamenjeni).',
+            'Za označene fajlove još: **kopiraj putanje**, **kopiraj patch** ili ga **sačuvaj** (primenljiv sa `git apply`).',
+          ],
+        },
         {
           type: 'tip',
           text: '**Statistika** repozitorijuma (aktivnost, autori, radni sati, po grani) otvara se iz palete ({key:palette}, „Statistika”).',

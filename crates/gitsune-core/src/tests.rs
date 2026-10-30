@@ -4422,3 +4422,109 @@ fn svg_suivis_pour_l_icone() {
         1
     );
 }
+
+/// Bascule HEAD sur la branche `name` (créée depuis `from` si absente), copie de travail comprise.
+fn switch_to(r: &Repo, name: &str, from: &str) {
+    let repo = git2::Repository::open(&r.path).unwrap();
+    if repo.find_branch(name, git2::BranchType::Local).is_err() {
+        let commit = repo
+            .find_commit(git2::Oid::from_str(from).unwrap())
+            .unwrap();
+        repo.branch(name, &commit, false).unwrap();
+    }
+    repo.set_head(&format!("refs/heads/{name}")).unwrap();
+    repo.checkout_head(Some(git2::build::CheckoutBuilder::new().force()))
+        .unwrap();
+}
+
+/// Comparaison de deux branches : fichiers, écart, patch, et extraction de fichiers dans la
+/// copie de travail (préparation d'un hotfix).
+#[test]
+fn comparaison_de_branches_et_extraction_pour_un_hotfix() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "a");
+    let base = r.commit("b.txt", "b\n", "b");
+    switch_to(&r, "feature", &base);
+    r.commit("a.txt", "a\nmodifié\n", "a modifié");
+    std::fs::remove_file(r.path.join("b.txt")).unwrap();
+    index::stage(r.p(), &["b.txt".to_string()]).unwrap();
+    index::commit(r.p(), "b supprimé", false).unwrap();
+    let tip = r.commit("src/c.txt", "c\n", "c ajouté");
+    switch_to(&r, "main", &base);
+    r.commit("d.txt", "d\n", "d sur main");
+
+    // Directe : main contre feature, d.txt (seulement sur main) compris.
+    let direct = compare::compare(r.p(), "main", "feature", CompareMode::Direct).unwrap();
+    let mut files: Vec<_> = direct
+        .files
+        .iter()
+        .map(|f| (f.path.as_str(), f.status))
+        .collect();
+    files.sort_by_key(|(path, _)| *path);
+    assert_eq!(
+        files,
+        [
+            ("a.txt", ChangeStatus::Modified),
+            ("b.txt", ChangeStatus::Deleted),
+            ("d.txt", ChangeStatus::Deleted),
+            ("src/c.txt", ChangeStatus::Added),
+        ]
+    );
+    assert_eq!((direct.ahead, direct.behind), (3, 1));
+    assert_eq!(direct.to.id, tip);
+    assert!(direct.base.is_none());
+    // Depuis la divergence : seulement ce que feature apporte.
+    let since = compare::compare(r.p(), "main", "feature", CompareMode::MergeBase).unwrap();
+    assert_eq!(since.files.len(), 3);
+    assert_eq!(since.base.as_deref(), Some(base.as_str()));
+    // Révision inconnue : erreur explicite.
+    assert_eq!(
+        compare::compare(r.p(), "main", "inconnue", CompareMode::Direct)
+            .unwrap_err()
+            .code,
+        ErrorCode::RefNotFound
+    );
+
+    // Diff d'un fichier de la comparaison.
+    let a = diff::diff(
+        r.p(),
+        &DiffTarget::Range {
+            from: direct.from.id.clone(),
+            to: direct.to.id.clone(),
+            path: "a.txt".into(),
+            old_path: None,
+        },
+        &DiffOptions::default(),
+    )
+    .unwrap();
+    assert!(a.hunks[0].lines.iter().any(|l| l.text == "modifié"));
+
+    // Patch des fichiers choisis, applicable par git apply.
+    let patch = compare::compare_patch(
+        r.p(),
+        "main",
+        "feature",
+        CompareMode::MergeBase,
+        &["a.txt".into(), "src/c.txt".into()],
+    )
+    .unwrap();
+    assert!(patch.contains("+++ b/src/c.txt") && patch.contains("+modifié"));
+    assert!(!patch.contains("b.txt"));
+
+    // Hotfix : sur main, a.txt et c.txt pris dans feature, b.txt supprimé comme dans feature.
+    compare::checkout_files(
+        r.p(),
+        "feature",
+        &["a.txt".into(), "src/c.txt".into(), "b.txt".into()],
+    )
+    .unwrap();
+    assert_eq!(r.read("a.txt"), "a\nmodifié\n");
+    assert_eq!(r.read("src/c.txt"), "c\n");
+    assert!(!r.path.join("b.txt").exists());
+    assert_eq!(r.read("d.txt"), "d\n");
+    let status = diff::status(r.p(), false).unwrap();
+    let mut staged: Vec<_> = status.staged.iter().map(|f| f.path.as_str()).collect();
+    staged.sort();
+    assert_eq!(staged, ["a.txt", "b.txt", "src/c.txt"]);
+    assert!(compare::checkout_files(r.p(), "feature", &["../dehors.txt".into()]).is_err());
+}

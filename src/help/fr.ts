@@ -99,6 +99,16 @@ export const fr: HelpContent = {
             '**Clic droit** sur un commit : checkout, nouvelle branche ou tag ici, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copier le SHA ou le message.',
           ],
         },
+        { type: 'h', text: 'Comparer deux révisions' },
+        {
+          type: 'list',
+          items: [
+            '**Comparer** deux branches, tags, commits ou stashs : clic droit › « Comparer avec main » (la branche courante) ou « Comparer à partir d’ici… », ou palette de commandes ({key:palette}) › « Comparer des révisions… ». Les champs **De** et **À** acceptent aussi un SHA, `stash@{0}` ou `HEAD~3`.',
+            '**Directe** montre toutes les différences entre les deux ; **Depuis la divergence**, seulement ce que la seconde apporte depuis leur ancêtre commun. Le diff de chaque fichier s’affiche à droite.',
+            '**Préparer un hotfix** : depuis la branche du hotfix, comparez-la avec la branche qui contient les corrections, cochez les fichiers voulus puis **Extraire** : ils prennent leur contenu de cette révision, dans la copie de travail et l’index, prêts à être commités (un fichier absent de la révision est supprimé ; Gitsune prévient si des fichiers modifiés localement seraient remplacés).',
+            'Sur les fichiers cochés, aussi : **copier les chemins**, **copier le patch** ou **l’enregistrer** (applicable avec `git apply`).',
+          ],
+        },
         {
           type: 'tip',
           text: 'Les **statistiques** du dépôt (activité, auteurs, heures de travail, par branche) s’ouvrent depuis la palette ({key:palette}, « Statistiques »).',

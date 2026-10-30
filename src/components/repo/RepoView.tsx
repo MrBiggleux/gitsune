@@ -38,6 +38,7 @@ import {
   AgentsView,
   BlameView,
   FileHistoryView,
+  CompareView,
   ConflictView,
   IssuesView,
   PrReview,
@@ -307,6 +308,14 @@ export function RepoView({ path }: { path: string }) {
       />
     ) : view.kind === 'history' ? (
       <FileHistoryView key={view.file} path={path} file={view.file} />
+    ) : view.kind === 'compare' ? (
+      <CompareView
+        key={`${view.from}\u0000${view.to}`}
+        path={path}
+        from={view.from}
+        to={view.to}
+        mode={view.mode}
+      />
     ) : null;
   const center = lazyView ? (
     <Suspense fallback={null}>{lazyView}</Suspense>

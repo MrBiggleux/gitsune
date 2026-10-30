@@ -4,7 +4,7 @@
 use base64::Engine;
 use git2::Oid;
 
-use crate::diff::{commit_diff_default, workdir_diff_default};
+use crate::diff::{commit_diff_default, range_diff, workdir_diff_default};
 use crate::error::Result;
 use crate::repo::{self, open};
 use crate::types::{DiffTarget, FileBlob, FileSide};
@@ -74,6 +74,38 @@ pub fn file_blob(path: &str, target: &DiffTarget, side: FileSide) -> Result<Opti
                 .unwrap_or(file)
                 .to_string();
             blob(&repo, entry.id(), &name)
+        }
+        DiffTarget::Range {
+            from,
+            to,
+            path: file,
+            old_path,
+        } => {
+            let (from, to) = (
+                repo::resolve_commit(&repo, from)?,
+                repo::resolve_commit(&repo, to)?,
+            );
+            let mut paths = vec![file.clone()];
+            paths.extend(old_path.clone());
+            let diff = range_diff(
+                &repo,
+                &from,
+                &to,
+                &crate::types::DiffOptions::default(),
+                &paths,
+            )?;
+            let Some(delta) = diff.deltas().find(|d| {
+                d.new_file().path().and_then(|p| p.to_str()) == Some(file.as_str())
+                    || d.old_file().path().and_then(|p| p.to_str()) == Some(file.as_str())
+            }) else {
+                bail!(FileNotInCommit, file.as_str());
+            };
+            let entry = if side == FileSide::Old {
+                delta.old_file()
+            } else {
+                delta.new_file()
+            };
+            blob(&repo, entry.id(), file)
         }
         DiffTarget::Workdir { path: file, staged } => {
             // Non indexé, côté nouveau : le fichier tel qu'il est sur le disque.

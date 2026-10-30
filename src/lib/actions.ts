@@ -562,6 +562,24 @@ export const git = {
     }
   },
 
+  /**
+   * Met les fichiers `files` dans l'état de `rev` (index et copie de travail), comme
+   * `git checkout <rev> -- fichiers` : préparation d'un hotfix depuis une comparaison.
+   */
+  async checkoutFiles(path: string, rev: string, files: string[]) {
+    const done = await run(path, t('compare.extractFailed'), () =>
+      backend.checkoutFiles(path, rev, files).then(() => true),
+    );
+    if (done) {
+      notify.success(
+        t('compare.extracted', { count: files.length }),
+        t('compare.extractedFrom', { rev }),
+        { path },
+      );
+    }
+    return !!done;
+  },
+
   async pushTags(path: string) {
     await withProgress(
       t('repo.actions.pushingTags'),
