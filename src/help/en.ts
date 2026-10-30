@@ -61,6 +61,7 @@ export const en: HelpContent = {
             '**Right-click** a tab: rename it, put it in a **group** (name, color, collapse), give it a **label** (Personal, Work…).',
             'Reorder: drag and drop, or {key:moveTab}.',
             'Tab badges show commits to pull or push, changed files and conflicts, even in the background. **Right-click a tab**: fetch, pull and push its repository (even when it is not shown), open it on GitHub, its folder or a terminal, group and labels (submenus). The same menu, without the commands that need an open repository, comes up when right-clicking a repository on the home page (recent, workspaces). The branch name can be hidden to lighten the bar (right-click the tab bar, or Settings › Appearance): it stays in the tooltip.',
+            '**Tabs on the side** (Settings › Appearance, or right-click the tab bar): a vertical panel on the left, like in a browser, with search, home, tabs and their groups. Drag its edge to resize it; the button at the top collapses it to the repositories’ initials (a dot flags what is waiting: pull, push, changes).',
           ],
         },
         {

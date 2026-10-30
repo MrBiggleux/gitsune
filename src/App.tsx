@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
 import { HelpDialog } from './components/LazyViews';
 import { DropOverlay } from './components/DropOverlay';
+import { Splitter } from './components/Splitter';
 import { ContextMenu } from './components/Menu';
 import { QuickOpen } from './components/QuickOpen';
 import { Dialogs } from './components/dialogs/Dialogs';
@@ -18,6 +19,7 @@ import { languageInfo } from './i18n';
 import { useAccounts } from './store/accounts';
 import { greetAfterUpdate, useHelp } from './store/help';
 import { useRepos } from './store/repos';
+import { useLayout } from './store/layout';
 import { useSettings } from './store/settings';
 import { useRepoSourcesSync } from './store/repoSources';
 import { useSourcesSchedule } from './store/sources';
@@ -41,6 +43,9 @@ export function App() {
   const { tabs, activeId } = useTabs();
   const active = tabs.find((t) => t.id === activeId);
   const language = useSettings((s) => s.language);
+  // Onglets sur le côté : panneau à gauche, redimensionnable sauf réduit aux initiales.
+  const sideTabs = useSettings((s) => s.tabsPosition === 'side');
+  const compactTabs = useLayout((s) => s.tabsCompact);
   // Aide : chargée à la première ouverture (`React.lazy`), puis gardée pour son animation
   // de fermeture. Astuce React : mettre à jour un état pendant le rendu pour « suivre » une
   // valeur, sans effet ni rendu intermédiaire.
@@ -77,8 +82,9 @@ export function App() {
   }, []);
 
   return (
-    <div className="app">
+    <div className={`app${sideTabs ? ' tabs-side' : ''}`}>
       <TabStrip />
+      {sideTabs && !compactTabs && <Splitter panel="tabs" edge="end" />}
       <main className="app-main">
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div

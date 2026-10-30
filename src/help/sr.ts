@@ -62,6 +62,7 @@ export const sr: HelpContent = {
             '**Desni klik** na karticu: preimenujte je, stavite u **grupu** (ime, boja, skupljanje), dodelite joj **oznaku** (Lično, Posao…).',
             'Promena redosleda: prevlačenjem, ili {key:moveTab}.',
             'Značke kartice pokazuju commitove za pull ili push, izmenjene fajlove i konflikte, čak i u pozadini. **Desni klik na karticu**: fetch, pull i push njenog repozitorijuma (i kad nije prikazan), otvaranje na GitHub-u, folder ili terminal, grupa i oznake (podmeniji). Isti meni, bez komandi koje traže otvoren repozitorijum, dobija se desnim klikom na repozitorijum na početnoj strani (nedavni, radni prostori). Ime grane može da se sakrije da bi traka bila lakša (desni klik na traku kartica, ili Podešavanja › Izgled): ostaje u opisu.',
+            '**Kartice sa strane** (Podešavanja › Izgled, ili desni klik na traku kartica): vertikalni panel levo, kao u pregledaču, sa pretragom, početnom stranom, karticama i njihovim grupama. Širina se menja povlačenjem ivice; dugme na vrhu ga skuplja na inicijale repozitorijuma (tačka označava šta čeka: pull, push, izmene).',
           ],
         },
         {

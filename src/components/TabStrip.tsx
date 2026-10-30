@@ -21,6 +21,8 @@ import {
   UserRound,
   X,
   Pencil,
+  PanelLeftClose,
+  PanelLeftOpen,
   RotateCcw,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
@@ -35,6 +37,7 @@ import { useRepos } from '../store/repos';
 import { relativeTime } from '../lib/format';
 import { TAB_GROUP_COLORS, dropGroup, type TabGroup, type TabGroupColor } from '../store/tabGroups';
 import { useTabName, useTabs, type RepoTab } from '../store/tabs';
+import { useLayout } from '../store/layout';
 import { useSettings } from '../store/settings';
 import { useUi } from '../store/ui';
 import { openMenu, type MenuItem } from './Menu';
@@ -56,7 +59,13 @@ const colorName = (color: TabGroupColor) => t(`app.groups.colors.${color}`);
 export function toggleQuickOpen(button?: Element | null) {
   const ui = useUi.getState();
   if (ui.quickOpen) return ui.setQuickOpen(null);
-  const rect = (button ?? document.querySelector('.tab-new'))?.getBoundingClientRect();
+  const anchor = button ?? document.querySelector('.tab-new');
+  const rect = anchor?.getBoundingClientRect();
+  // Onglets sur le côté : à droite du bouton, gardé dans la hauteur de la fenêtre.
+  if (rect && anchor?.closest('.tabstrip.vertical')) {
+    const y = Math.max(8, Math.min(rect.top, window.innerHeight - 580));
+    return ui.setQuickOpen({ x: rect.right + 8, y });
+  }
   ui.setQuickOpen({ x: rect?.left ?? 80, y: (rect?.bottom ?? 40) + 6 });
 }
 
@@ -81,14 +90,17 @@ type ReorderProps = Pick<
 const dropKey = (before: number | 'end', chipOf?: string) =>
   chipOf ? `${before}:${chipOf}` : `${before}`;
 
-/** Cible sous le pointeur : insertion avant `before` (dans le groupe `chipOf` s'il est donné). */
-function dropTargetAt(x: number, y: number) {
+/**
+ * Cible sous le pointeur : insertion avant `before` (dans le groupe `chipOf` s'il est donné).
+ * `vertical` : onglets sur le côté, la moitié haute d'un élément vaut sa moitié gauche.
+ */
+function dropTargetAt(x: number, y: number, vertical: boolean) {
   for (const el of document.elementsFromPoint(x, y)) {
     if (el.classList.contains('tab-drop-end')) return { before: 'end' as const };
     const item = el.closest<HTMLElement>('[data-reorder]');
     if (!item || item.classList.contains('dragging')) continue;
     const rect = item.getBoundingClientRect();
-    const left = x < rect.left + rect.width / 2;
+    const left = vertical ? y < rect.top + rect.height / 2 : x < rect.left + rect.width / 2;
     // Entre l'étiquette d'un groupe ouvert et son premier onglet : en tête du groupe.
     const chipOf = left ? item.dataset.chipLeft : item.dataset.chipRight;
     const raw = left || item.dataset.chipRight ? item.dataset.before : item.dataset.next;
@@ -110,6 +122,10 @@ export function TabStrip() {
   const [dropAt, setDropAt] = useState<string | null>(null);
   const open = useUi((s) => s.open);
   const setPalette = useUi((s) => s.setPalette);
+  // Onglets sur le côté (Réglages › Apparence) : panneau vertical, réductible aux initiales.
+  const vertical = useSettings((s) => s.tabsPosition === 'side');
+  const compact = useLayout((s) => s.tabsCompact) && vertical;
+  const width = useLayout((s) => s.sizes.tabs);
 
   const groupOf = (id?: string) => groups.find((g) => g.id === id);
   // Onglet activé (clic, raccourci, palette…) : amené à l'écran si la barre déborde.
@@ -122,8 +138,8 @@ export function TabStrip() {
     );
     return () => cancelAnimationFrame(frame);
   }, [activeId]);
-  useScrollFades(scrollRef, tabs.length);
-  useWheelScroll(scrollRef);
+  useScrollFades(scrollRef, tabs.length, !vertical);
+  useWheelScroll(scrollRef, !vertical);
   // Onglets inactifs : état et fetch en arrière-plan, pour les badges.
   useTabMonitor(
     tabs.map((tab) => tab.path),
@@ -148,7 +164,8 @@ export function TabStrip() {
   // chaque pixel pour lui) ; seuls le décalage affiché et la cible sont des états.
   const gesture = useRef<{
     drag: NonNullable<Drag>;
-    startX: number;
+    /** Position de départ sur l'axe des onglets (x en haut, y sur le côté). */
+    start: number;
     moved: boolean;
     before: number | 'end' | null;
     chipOf?: string;
@@ -170,13 +187,18 @@ export function TabStrip() {
     'data-chip-right': chip?.right,
     onPointerDown: (e) => {
       if (e.button !== 0 || (e.target as Element).closest('.tab-close, input')) return;
-      gesture.current = { drag, startX: e.clientX, moved: false, before: null };
+      gesture.current = {
+        drag,
+        start: vertical ? e.clientY : e.clientX,
+        moved: false,
+        before: null,
+      };
       e.currentTarget.setPointerCapture(e.pointerId);
     },
     onPointerMove: (e) => {
       const g = gesture.current;
       if (!g) return;
-      const delta = e.clientX - g.startX;
+      const delta = (vertical ? e.clientY : e.clientX) - g.start;
       if (!g.moved) {
         if (Math.abs(delta) < 5) return;
         g.moved = true;
@@ -184,7 +206,7 @@ export function TabStrip() {
         document.body.classList.add('dragging-tab');
       }
       setDx(delta);
-      const target = dropTargetAt(e.clientX, e.clientY);
+      const target = dropTargetAt(e.clientX, e.clientY, vertical);
       g.before = target?.before ?? null;
       g.chipOf = target?.chipOf;
       setDropAt(g.before === null ? null : dropKey(g.before, g.chipOf));
@@ -233,18 +255,54 @@ export function TabStrip() {
     return !next ? 'end' : next.kind === 'tab' ? next.tab.id : next.before;
   };
 
+  const home = (
+    <button
+      type="button"
+      className={`tab tab-home${activeId === null ? ' active' : ''}`}
+      onClick={() => activate(null)}
+      title={`${t('app.tabs.home')} (${keys('H', true)})`}
+    >
+      <img src="/gitsune.svg" alt="" className="tab-logo" draggable={false} />
+      <House size={15} className="tab-home-icon" />
+      {vertical && <span className="tab-title">{t('app.tabs.home')}</span>}
+    </button>
+  );
+  const palette = (
+    <button
+      type="button"
+      className="palette-btn"
+      onClick={() => setPalette(true)}
+      title={t('app.tabs.palette')}
+    >
+      <Search size={14} />
+      <span>{t('app.tabs.search')}</span>
+      <kbd className="kbd">{formatShortcut({ mod: true, key: 'K' }, t)}</kbd>
+    </button>
+  );
+
   return (
-    <div className="tabstrip">
+    <div
+      className={`tabstrip${vertical ? ' vertical' : ''}${compact ? ' compact' : ''}`}
+      style={vertical && !compact ? { width } : undefined}
+    >
       <GroupEditor />
-      <button
-        type="button"
-        className={`tab tab-home${activeId === null ? ' active' : ''}`}
-        onClick={() => activate(null)}
-        title={`${t('app.tabs.home')} (${keys('H', true)})`}
-      >
-        <img src="/gitsune.svg" alt="" className="tab-logo" draggable={false} />
-        <House size={15} className="tab-home-icon" />
-      </button>
+      {vertical ? (
+        <div className="tabstrip-head">
+          {home}
+          <button
+            type="button"
+            className="icon-btn tabs-compact"
+            title={t(compact ? 'app.tabs.expandPanel' : 'app.tabs.compactPanel')}
+            aria-label={t(compact ? 'app.tabs.expandPanel' : 'app.tabs.compactPanel')}
+            onClick={() => useLayout.getState().toggleTabsCompact()}
+          >
+            {compact ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
+        </div>
+      ) : (
+        home
+      )}
+      {vertical && palette}
 
       <div
         ref={scrollRef}
@@ -286,6 +344,12 @@ export function TabStrip() {
             },
             '-',
             {
+              label: t('app.tabs.sideTabs'),
+              icon: vertical ? <Check size={15} /> : undefined,
+              onClick: () =>
+                useSettings.getState().set({ tabsPosition: vertical ? 'top' : 'side' }),
+            },
+            {
               label: t('app.tabs.showBranches'),
               icon: useSettings.getState().tabBranches ? <Check size={15} /> : undefined,
               onClick: () => {
@@ -313,6 +377,7 @@ export function TabStrip() {
                 dropTarget={dropAt === dropKey(item.before)}
                 dragging={drag?.kind === 'group' && drag.id === item.group.id}
                 dx={dx}
+                vertical={vertical}
                 reorder={reorder(
                   { kind: 'group', id: item.group.id },
                   item.before,
@@ -334,6 +399,7 @@ export function TabStrip() {
                 dropTarget={dropAt === dropKey(item.tab.id, firstOf(i))}
                 dragging={drag?.kind === 'tab' && drag.id === item.tab.id}
                 dx={dx}
+                vertical={vertical}
                 reorder={reorder({ kind: 'tab', id: item.tab.id }, item.tab.id, nextOf(i), {
                   left: firstOf(i),
                 })}
@@ -352,20 +418,12 @@ export function TabStrip() {
           onClick={(e) => toggleQuickOpen(e.currentTarget)}
         >
           <Plus size={16} />
+          {vertical && <span className="tab-new-label">{t('app.tabs.newTab')}</span>}
         </button>
       </div>
 
       <div className="tabstrip-actions">
-        <button
-          type="button"
-          className="palette-btn"
-          onClick={() => setPalette(true)}
-          title={t('app.tabs.palette')}
-        >
-          <Search size={14} />
-          <span>{t('app.tabs.search')}</span>
-          <kbd className="kbd">{formatShortcut({ mod: true, key: 'K' }, t)}</kbd>
-        </button>
+        {!vertical && palette}
         <UpdateBadge />
         <NotificationCenter />
         <button
@@ -405,6 +463,7 @@ function RepoTabButton({
   dropTarget,
   dragging,
   dx,
+  vertical,
   reorder,
   onClick,
   onClose,
@@ -414,9 +473,10 @@ function RepoTabButton({
   group?: TabGroup;
   active: boolean;
   dropTarget: boolean;
-  /** Onglet en cours de glisser : il suit le pointeur (`dx`). */
+  /** Onglet en cours de glisser : il suit le pointeur (`dx`, vers le bas sur le côté). */
   dragging: boolean;
   dx: number;
+  vertical: boolean;
   reorder: ReorderProps;
   onClick: () => void;
   onClose: () => void;
@@ -445,18 +505,23 @@ function RepoTabButton({
   const name = useTabName(tab.path);
   const renamed = name !== repoName(tab.path);
   const renaming = useTabs((s) => s.renamingId === tab.id);
+  // Sur le côté, l'onglet s'ouvre en hauteur ; en haut, en largeur.
+  const size = vertical ? 'height' : 'width';
+  // Panneau réduit aux initiales : un point signale ce qui attend (pull, push, modifications).
+  const pending = !!info && info.head.ahead + info.head.behind + info.changes > 0;
   return (
     <motion.div
       layout="position"
-      initial={{ opacity: 0, width: 0 }}
-      animate={{ opacity: 1, width: 'auto' }}
-      exit={{ opacity: 0, width: 0 }}
+      initial={{ opacity: 0, [size]: 0 }}
+      animate={{ opacity: 1, [size]: 'auto' }}
+      exit={{ opacity: 0, [size]: 0 }}
       transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
-      className={`tab${active ? ' active' : ''}${dropTarget ? ' drop' : ''}${group ? ' grouped' : ''}${dragging ? ' dragging' : ''}`}
+      className={`tab${active ? ' active' : ''}${dropTarget ? ' drop' : ''}${group ? ' grouped' : ''}${dragging ? ' dragging' : ''}${pending ? ' pending' : ''}${info?.conflicts ? ' conflicted' : ''}`}
       style={
         {
           ...(group ? { '--group': `var(--tg-${group.color})` } : {}),
-          x: dragging ? dx : 0,
+          x: dragging && !vertical ? dx : 0,
+          y: dragging && vertical ? dx : 0,
         } as MotionStyle
       }
       {...reorder}
@@ -467,18 +532,27 @@ function RepoTabButton({
       onContextMenu={onMenu}
       title={renaming ? undefined : tabTitle}
     >
-      {renaming ? (
-        <TabNameInput path={tab.path} initial={name} />
-      ) : (
-        <span className={`tab-title${renamed ? ' renamed' : ''}`}>{name}</span>
-      )}
-      {/* Nom masqué : l'icône reste seulement pendant une opération (fusion, rebase…). */}
-      {branch && (showBranch || busy) && (
-        <span className={`tab-branch${busy ? ' busy' : ''}`}>
-          <GitBranch size={11} />
-          {showBranch && branch}
+      {/* Panneau des onglets réduit : l'initiale du dépôt seule (le nom en infobulle). */}
+      {vertical && (
+        <span className="tab-initial" aria-hidden>
+          {name.trim().slice(0, 1).toUpperCase()}
         </span>
       )}
+      {/* Nom et branche : l'un sous l'autre sur le côté (`display: contents` en haut). */}
+      <span className="tab-text">
+        {renaming ? (
+          <TabNameInput path={tab.path} initial={name} />
+        ) : (
+          <span className={`tab-title${renamed ? ' renamed' : ''}`}>{name}</span>
+        )}
+        {/* Nom masqué : l'icône reste seulement pendant une opération (fusion, rebase…). */}
+        {branch && (showBranch || busy) && (
+          <span className={`tab-branch${busy ? ' busy' : ''}`}>
+            <GitBranch size={11} />
+            {showBranch && <span className="tab-branch-name">{branch}</span>}
+          </span>
+        )}
+      </span>
       {fetching && (
         <RefreshCw size={11} className="tab-fetching" aria-label={t('app.tabs.fetching')} />
       )}
@@ -507,10 +581,20 @@ function RepoTabButton({
  * posés selon la position de défilement. Astuce React : on écrit directement sur l'élément
  * du DOM (via la ref) plutôt que dans un état : défiler ne provoque aucun rendu.
  */
-function useScrollFades(ref: React.RefObject<HTMLDivElement | null>, count: number) {
+function useScrollFades(
+  ref: React.RefObject<HTMLDivElement | null>,
+  count: number,
+  enabled: boolean,
+) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    if (!enabled) {
+      // Onglets sur le côté : défilement vertical ordinaire, sans fondus.
+      el.removeAttribute('data-fade-left');
+      el.removeAttribute('data-fade-right');
+      return;
+    }
     const update = () => {
       const max = el.scrollWidth - el.clientWidth;
       el.toggleAttribute('data-fade-left', el.scrollLeft > 1);
@@ -526,7 +610,7 @@ function useScrollFades(ref: React.RefObject<HTMLDivElement | null>, count: numb
       el.removeEventListener('scroll', update);
       observer.disconnect();
     };
-  }, [ref, count]);
+  }, [ref, count, enabled]);
 }
 
 /**
@@ -534,10 +618,10 @@ function useScrollFades(ref: React.RefObject<HTMLDivElement | null>, count: numb
  * douceur, cran par cran ; un trackpad garde son glissement naturel). Écouteur natif non
  * passif : astuce React, `onWheel` est passif et ne peut pas appeler `preventDefault`.
  */
-function useWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
+function useWheelScroll(ref: React.RefObject<HTMLDivElement | null>, enabled: boolean) {
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || !enabled) return;
     // Destination des crans enchaînés : chaque cran part de la précédente, pas de la
     // position en cours d'animation (sinon des crans rapides se perdent).
     let target: number | null = null;
@@ -562,7 +646,7 @@ function useWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
       el.removeEventListener('wheel', onWheel);
       window.clearTimeout(idle);
     };
-  }, [ref]);
+  }, [ref, enabled]);
 }
 
 /**
@@ -672,6 +756,7 @@ function GroupChip({
   dropTarget,
   dragging,
   dx,
+  vertical,
   reorder,
   onToggle,
   onMenu,
@@ -680,6 +765,7 @@ function GroupChip({
   dropTarget: boolean;
   dragging: boolean;
   dx: number;
+  vertical: boolean;
   reorder: ReorderProps;
   onToggle: () => void;
   onMenu: (e: React.MouseEvent) => void;
@@ -693,7 +779,13 @@ function GroupChip({
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.8 }}
       className={`group-chip${group.collapsed ? ' collapsed' : ''}${dropTarget ? ' drop' : ''}${dragging ? ' dragging' : ''}`}
-      style={{ '--group': `var(--tg-${group.color})`, x: dragging ? dx : 0 } as MotionStyle}
+      style={
+        {
+          '--group': `var(--tg-${group.color})`,
+          x: dragging && !vertical ? dx : 0,
+          y: dragging && vertical ? dx : 0,
+        } as MotionStyle
+      }
       {...reorder}
       data-group-chip={group.id}
       onClick={onToggle}
@@ -703,8 +795,11 @@ function GroupChip({
         group.collapsed ? t('app.groups.expandCount', { count }) : t('app.groups.collapseGroup')
       } · ${t('app.groups.editHint')}`}
     >
-      {(group.name || group.collapsed) && <span>{group.name || count}</span>}
+      {(group.name || group.collapsed) && <span className="group-name">{group.name || count}</span>}
       {group.collapsed && group.name && <span className="group-count">{count}</span>}
+      {vertical && (
+        <ChevronDown size={13} className={`group-chevron${group.collapsed ? ' rotate-up' : ''}`} />
+      )}
     </motion.div>
   );
 }
@@ -802,7 +897,12 @@ function GroupEditor() {
   }, [groupId]);
 
   const s = useTabs.getState();
-  const left = anchor ? Math.max(8, Math.min(anchor.left, window.innerWidth - 268)) : 0;
+  // Onglets sur le côté : la bulle s'ouvre à droite de l'étiquette, sinon en dessous.
+  const side = useSettings((s) => s.tabsPosition === 'side');
+  const left = anchor
+    ? Math.max(8, Math.min(side ? anchor.right + 8 : anchor.left, window.innerWidth - 268))
+    : 0;
+  const top = anchor ? (side ? anchor.top : anchor.bottom + 6) : 0;
   return (
     <AnimatePresence>
       {group && anchor && (
@@ -810,7 +910,7 @@ function GroupEditor() {
           ref={ref}
           key={group.id}
           className="group-editor"
-          style={{ left, top: anchor.bottom + 6 }}
+          style={{ left, top }}
           onKeyDown={(e) => {
             // Entrée valide, même depuis une pastille de couleur (le clic est déjà fait).
             if (e.key === 'Enter') {

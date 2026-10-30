@@ -389,6 +389,11 @@ export const dialogs = {
     codeFontSystem: 'Système (monospace)',
     codeSize: 'Taille du code',
     codeSizeValue: '{size} px',
+    tabsPosition: 'Position des onglets',
+    tabsPositionDesc:
+      'En haut, ou dans un panneau à gauche comme les onglets verticaux d’un navigateur : redimensionnable, et réductible aux initiales des dépôts.',
+    tabsTop: 'En haut',
+    tabsSide: 'Sur le côté',
     tabBranches: 'Branche dans les onglets',
     tabBranchesDesc:
       'Nom de la branche courante à côté de celui du dépôt. Masqué, il reste dans l’infobulle de l’onglet : une barre plus légère sur un petit écran.',

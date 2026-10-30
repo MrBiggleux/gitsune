@@ -19,6 +19,8 @@ export const PANELS = {
   resolverResult: { initial: 260, min: 120, max: 900 },
   // Revue d'une PR : largeur de la liste des fichiers (le diff garde au moins 320 px).
   reviewFiles: { initial: 280, min: 160, max: 10_000 },
+  // Onglets sur le côté : largeur du panneau.
+  tabs: { initial: 240, min: 170, max: 480 },
 } as const;
 
 export type Panel = keyof typeof PANELS;
@@ -30,6 +32,9 @@ interface LayoutState {
   sizes: Record<Panel, number>;
   /** Panneaux latéraux masqués (la zone centrale prend la place). */
   hidden: Record<SidePanel, boolean>;
+  /** Onglets sur le côté : panneau réduit à une colonne d'initiales. */
+  tabsCompact: boolean;
+  toggleTabsCompact: () => void;
   toggle: (panel: SidePanel) => void;
   resize: (panel: Panel, size: number) => void;
   reset: (panel: Panel) => void;
@@ -47,6 +52,8 @@ export const useLayout = create<LayoutState>()(
     (set) => ({
       sizes: initial,
       hidden: { sidebar: false, details: false },
+      tabsCompact: false,
+      toggleTabsCompact: () => set((s) => ({ tabsCompact: !s.tabsCompact })),
       toggle: (panel) => set((s) => ({ hidden: { ...s.hidden, [panel]: !s.hidden[panel] } })),
       resize: (panel, size) =>
         set((s) => ({ sizes: { ...s.sizes, [panel]: clampSize(panel, size) } })),
@@ -60,6 +67,7 @@ export const useLayout = create<LayoutState>()(
         ...current,
         sizes: { ...current.sizes, ...((saved as Partial<LayoutState>)?.sizes ?? {}) },
         hidden: { ...current.hidden, ...((saved as Partial<LayoutState>)?.hidden ?? {}) },
+        tabsCompact: (saved as Partial<LayoutState>)?.tabsCompact ?? current.tabsCompact,
       }),
     },
   ),

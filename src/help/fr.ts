@@ -61,6 +61,7 @@ export const fr: HelpContent = {
             '**Clic droit** sur un onglet : le renommer, le placer dans un **groupe** (nom, couleur, repli), lui donner une **étiquette** (Perso, Travail…).',
             'Réordonner : glisser-déposer, ou {key:moveTab}.',
             'Les badges d’un onglet signalent les commits à puller ou à pusher, les fichiers modifiés et les conflits, même en arrière-plan. **Clic droit sur un onglet** : fetch, pull et push de son dépôt (même s’il n’est pas affiché), ouvrir sur GitHub, le dossier ou un terminal, groupe et étiquettes (sous-menus). Le même menu, sans les commandes réservées à un dépôt ouvert, s’obtient par clic droit sur un dépôt de l’accueil (récents, espaces de travail). Le nom de la branche peut être masqué pour alléger la barre (clic droit sur la barre d’onglets, ou Réglages › Apparence) : il reste dans l’infobulle.',
+            '**Onglets sur le côté** (Réglages › Apparence, ou clic droit sur la barre d’onglets) : un panneau vertical à gauche, comme dans un navigateur, avec la recherche, l’accueil, les onglets et leurs groupes. Sa largeur se règle en tirant son bord ; le bouton en haut le réduit aux initiales des dépôts (un point signale ce qui attend : pull, push, modifications).',
           ],
         },
         {

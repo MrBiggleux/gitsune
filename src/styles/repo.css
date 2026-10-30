@@ -220,7 +220,9 @@
   box-shadow: 0 0 0 1px var(--border-strong);
 }
 
-@container (max-width: 860px) {
+/* Libellés masqués dès que les boutons ne tiennent plus (dépôt avec Git Flow et LFS) :
+   fenêtre étroite, ou onglets sur le côté. */
+@container (max-width: 1240px) {
   .toolbar-repo {
     width: 140px;
   }
