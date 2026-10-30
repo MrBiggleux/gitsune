@@ -37,6 +37,7 @@ import { formatShortcut } from '../../lib/shortcuts';
 import type { PullStrategy } from '../../lib/types';
 import { ProviderMark } from '../dialogs/common';
 import { hostedRemotes, openOnHost, openOnHostItems, openOnHostLabel } from './openOnHost';
+import { createPrItem, fetchRemoteItems, pushToItem } from './remoteMenus';
 
 /** Infobulle du bouton Pull selon la stratégie qui s'applique. */
 const PULL_LABELS = {
@@ -158,6 +159,17 @@ export function Toolbar({
           title={t('repo.toolbar.fetchTitle')}
           disabled={!hasRemote}
           onClick={() => void git.fetch(path)}
+          // Plusieurs remotes : le menu permet de n'en récupérer qu'un.
+          menu={
+            info.remotes.length > 1
+              ? (el) =>
+                  openMenuBelow(el, [
+                    { label: t('repo.toolbar.fetchAll'), onClick: () => void git.fetch(path) },
+                    '-',
+                    ...fetchRemoteItems(path),
+                  ])
+              : undefined
+          }
         />
         <ToolButton
           icon={<ArrowDownToLine size={17} />}
@@ -200,6 +212,9 @@ export function Toolbar({
           menu={(el) =>
             openMenuBelow(el, [
               { label: t('repo.toolbar.push'), onClick: () => void git.push(path) },
+              head.branch && pushToItem(path, head.branch, head.upstream),
+              head.branch && createPrItem(path, head.branch, head.upstream),
+              '-',
               {
                 label: t('repo.toolbar.forcePush'),
                 danger: true,

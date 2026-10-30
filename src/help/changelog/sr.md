@@ -10,6 +10,7 @@
 
 ### ✨ Novosti
 
+- **remotes:** push na izabrani remote, fetch jednog remote-a i pravljenje pull request-a kod njegovog hostinga
 - **review:** pregled uporedo i prelom dugih linija
 - **AI:** dobavljač „kompatibilan sa OpenAI”, preuzet iz Kodame
 - **home:** bedž pregleda na čekanju i obaveštenje o novim zahtevima za pregled

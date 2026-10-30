@@ -93,6 +93,29 @@ export function branchWebUrl(hosted: HostedRepo, branch: string): string | null 
   }
 }
 
+/**
+ * Page de création d'une pull request chez l'hébergeur, de la branche `source` (déjà sur
+ * ce dépôt) vers sa branche par défaut, que la page laisse changer. `null` : hébergeur sans
+ * page connue.
+ */
+export function newPullRequestUrl(hosted: HostedRepo, source: string): string | null {
+  const web = hosted.webUrl.replace(/\/$/, '');
+  const encoded = encodeURIComponent(source);
+  switch (hosted.provider) {
+    case 'github':
+      // Les `/` restent des séparateurs : `compare/feature/x` compare à la branche par défaut.
+      return `${web}/compare/${source.split('/').map(encodeURIComponent).join('/')}?expand=1`;
+    case 'gitlab':
+      return `${web}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${encoded}`;
+    case 'azure':
+      return `${web}/pullrequestcreate?sourceRef=${encoded}`;
+    case 'bitbucket':
+      return `${web}/pull-requests/new?source=${encoded}`;
+    default:
+      return null;
+  }
+}
+
 /** Expression régulière d'une règle saisie dans les réglages (`null` : invalide). */
 export function compileTracker(tracker: Pick<IssueTracker, 'pattern'>): RegExp | null {
   if (!tracker.pattern.trim()) return null;

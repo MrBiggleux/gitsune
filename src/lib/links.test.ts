@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { branchWebUrl, hostedRules, linkify, trackerRules, type IssueTracker } from './links';
+import {
+  branchWebUrl,
+  hostedRules,
+  newPullRequestUrl,
+  linkify,
+  trackerRules,
+  type IssueTracker,
+} from './links';
 import type { HostedRepo } from './types';
 
 const github: HostedRepo = {
@@ -31,6 +38,27 @@ describe('liens et tickets', () => {
       'https://dev.azure.com/org/Projet/_git/depot?version=GBfeature%2Fx',
     );
     expect(branchWebUrl({ ...github, provider: 'generic' }, 'main')).toBeNull();
+  });
+
+  it("page de création d'une pull request selon l'hébergeur", () => {
+    expect(newPullRequestUrl(github, 'feature/équipe#2')).toBe(
+      'https://github.com/MrBiggleux/gitsune/compare/feature/%C3%A9quipe%232?expand=1',
+    );
+    const at = (provider: HostedRepo['provider'], webUrl: string) => ({
+      ...github,
+      provider,
+      webUrl,
+    });
+    expect(newPullRequestUrl(at('gitlab', 'https://gitlab.com/a/b/'), 'fix/x')).toBe(
+      'https://gitlab.com/a/b/-/merge_requests/new?merge_request%5Bsource_branch%5D=fix%2Fx',
+    );
+    expect(
+      newPullRequestUrl(at('azure', 'https://dev.azure.com/org/P/_git/depot'), 'feature/x'),
+    ).toBe('https://dev.azure.com/org/P/_git/depot/pullrequestcreate?sourceRef=feature%2Fx');
+    expect(newPullRequestUrl(at('bitbucket', 'https://bitbucket.org/a/b'), 'x')).toBe(
+      'https://bitbucket.org/a/b/pull-requests/new?source=x',
+    );
+    expect(newPullRequestUrl(at('generic', 'https://git.example.org/a/b'), 'x')).toBeNull();
   });
 
   it('adresses web, sans ponctuation finale', () => {

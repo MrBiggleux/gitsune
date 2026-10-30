@@ -10,6 +10,7 @@
 
 ### ✨ New features
 
+- **remotes:** push to a chosen remote, fetch a single remote and create a pull request on its host
 - **review:** side-by-side review and wrapping of long lines
 - **AI:** “OpenAI-compatible” provider, taken from Kodama
 - **home:** pending reviews badge and notification of new review requests

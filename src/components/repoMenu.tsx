@@ -21,6 +21,7 @@ import { useTabStatus } from '../store/tabStatus';
 import { ProviderMark } from './dialogs/common';
 import type { MenuItem } from './Menu';
 import { hostLabel, openOnHostItems } from './repo/openOnHost';
+import { fetchFromItem, pushToItem } from './repo/remoteMenus';
 
 /**
  * Entrées communes aux menus d'un dépôt (onglet, dépôts récents, espaces de travail) :
@@ -68,8 +69,10 @@ export function gitMenuItems(path: string): MenuItem[] {
       icon: <ArrowUpFromLine size={15} />,
       shortcut: head?.ahead ? `↑${head.ahead}` : undefined,
       disabled: !hasRemote || !head?.branch,
-      onClick: () => withSettings(path, () => git.push(path)),
+      onClick: () => withSettings(path, () => git.push(path).then(() => undefined)),
     },
+    fetchFromItem(path),
+    head?.branch && pushToItem(path, head.branch, head.upstream),
   ];
 }
 

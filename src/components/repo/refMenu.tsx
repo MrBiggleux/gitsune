@@ -31,6 +31,7 @@ import { confirm, useUi } from '../../store/ui';
 import { ProviderMark } from '../dialogs/common';
 import type { MenuItem } from '../Menu';
 import { hostLabel } from './openOnHost';
+import { createPrFromRemoteItem, createPrItem, pushToItem } from './remoteMenus';
 
 /** Menu contextuel d'une branche ou d'un tag (aussi utilisé par le graphe). */
 export function refMenu(path: string, ref: RefInfo): MenuItem[] {
@@ -139,6 +140,10 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
         icon: <Upload size={15} />,
         onClick: () => void git.push(path),
       },
+    ref.kind === 'local' && pushToItem(path, ref.shorthand, ref.upstreamGone ? null : ref.upstream),
+    ref.kind === 'local'
+      ? createPrItem(path, ref.shorthand, ref.upstreamGone ? null : ref.upstream)
+      : createPrFromRemoteItem(path, ref.shorthand),
     { label: t('repo.refMenu.copyName'), icon: <Copy size={15} />, onClick: copy },
     openBranchEntry(path, ref),
     useSettings.getState().aiEnabled && {
