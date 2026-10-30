@@ -38,5 +38,9 @@ export const jira: Messages['jira'] = {
   connectedAnonymous: 'Reachable anonymously',
   notFound: 'Ticket not found, or not visible to this account',
   unassigned: 'Unassigned',
+  mine: 'Assigned Jira tickets',
+  mineNone: 'No ticket in progress is assigned to you.',
+  mineFailed: 'Tickets from {site} unavailable',
+  mineSummary: { one: '{count} Jira ticket', other: '{count} Jira tickets' },
   enabled: 'Active',
 };

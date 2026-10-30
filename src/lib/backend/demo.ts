@@ -3551,12 +3551,26 @@ export const demoBackend: Backend = {
       user: site.auth === 'none' ? null : 'Mr Biggleux',
     };
   },
+  async jiraMyIssues(site) {
+    if (site.auth === 'none') return [];
+    // Démo : quelques tickets en cours des projets du site (GSN par défaut), assignés.
+    const issues = await this.jiraIssues(
+      site,
+      [12, 18, 31, 44, 57, 63, 72].map((n) => `GSN-${n}`),
+    );
+    // Comme la requête JQL : en cours seulement, du plus récemment modifié au plus ancien.
+    return issues
+      .filter((issue) => issue.status?.category !== 'done')
+      .map((issue) => ({ ...issue, assignee: 'Mr Biggleux' }))
+      .sort((a, b) => (b.updated ?? '').localeCompare(a.updated ?? ''));
+  },
   async jiraIssues(site, keys) {
     await sleep(networkDelay());
     if (site.auth !== 'none' && !demoJiraTokens.has(site.id)) fail('missingToken', site.name);
     return keys.flatMap((raw) => {
       const key = raw.trim().toUpperCase();
-      const n = hashString(key);
+      // Entier positif : sert d'indice dans les listes ci-dessous.
+      const n = hashString(key) >>> 0;
       // Quelques clés introuvables (supprimées, ou d'un projet invisible pour ce compte).
       if (n % 11 === 0) return [];
       const status = DEMO_JIRA_STATUSES[n % DEMO_JIRA_STATUSES.length];
@@ -3567,8 +3581,8 @@ export const demoBackend: Backend = {
           summary: DEMO_JIRA_SUMMARIES[n % DEMO_JIRA_SUMMARIES.length],
           status,
           issueType: ['Bug', 'Story', 'Tâche'][n % 3],
-          priority: ['High', 'Medium', 'Low'][(n >> 3) % 3],
-          assignee: [null, 'Léa Martin', 'Karim Benali', 'Mr Biggleux'][(n >> 5) % 4],
+          priority: ['High', 'Medium', 'Low'][(n >>> 3) % 3],
+          assignee: [null, 'Léa Martin', 'Karim Benali', 'Mr Biggleux'][(n >>> 5) % 4],
           updated: new Date(Date.now() - (n % 20) * 86_400_000).toISOString(),
         },
       ];

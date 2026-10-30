@@ -309,6 +309,40 @@ async fn batch(
     Ok(Vec::new())
 }
 
+/// Tickets en cours au plus, pour « Mon travail ».
+const MY_ISSUES: usize = 50;
+
+/// Tickets assignés au compte connecté et pas encore terminés, du plus récemment modifié
+/// au plus ancien (« Mon travail »). Vide en lecture anonyme : aucun compte à qui assigner.
+pub async fn my_issues(
+    http: &reqwest::Client,
+    site: &JiraSite,
+    token: Option<&str>,
+) -> Result<Vec<JiraIssue>, Error> {
+    if site.auth == AuthKind::None {
+        return Ok(Vec::new());
+    }
+    let base = normalize_base_url(&site.base_url)?;
+    let jql = "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC";
+    let limit = MY_ISSUES.to_string();
+    let params = [
+        ("jql", jql),
+        ("maxResults", limit.as_str()),
+        ("fields", FIELDS),
+    ];
+    let path = match site.deployment {
+        Deployment::Cloud => "/rest/api/3/search/jql",
+        Deployment::Server => "/rest/api/2/search",
+    };
+    let body = get(http, site, token, path, &params).await?;
+    Ok(body["issues"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|issue| issue_of(issue, &base))
+        .collect())
+}
+
 /// Vérifie l'adresse et les identifiants : titre et version du serveur, compte connecté.
 pub async fn test(
     http: &reqwest::Client,

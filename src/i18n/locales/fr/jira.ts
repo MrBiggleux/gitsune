@@ -37,5 +37,9 @@ export const jira = {
   connectedAnonymous: 'Joignable en lecture anonyme',
   notFound: 'Ticket introuvable, ou invisible pour ce compte',
   unassigned: 'Non assigné',
+  mine: 'Tickets Jira assignés',
+  mineNone: 'Aucun ticket en cours ne vous est assigné.',
+  mineFailed: 'Tickets de {site} indisponibles',
+  mineSummary: { one: '{count} ticket Jira', other: '{count} tickets Jira' },
   enabled: 'Actif',
 };

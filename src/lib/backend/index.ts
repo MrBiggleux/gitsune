@@ -424,6 +424,8 @@ export interface Backend {
   jiraTest(site: JiraSite): Promise<JiraTest>;
   /** Tickets d'un site Jira, par lots (`key in (…)`) ; les clés introuvables sont omises. */
   jiraIssues(site: JiraSite, keys: string[]): Promise<JiraIssue[]>;
+  /** Tickets assignés au compte connecté et pas encore terminés (« Mon travail »). */
+  jiraMyIssues(site: JiraSite): Promise<JiraIssue[]>;
   /** Compare deux révisions (branches, tags, commits, `stash@{n}`…). */
   compare(path: string, from: string, to: string, mode: CompareMode): Promise<Comparison>;
   /** Patch unifié des fichiers `files` d'une comparaison (`git apply`). */

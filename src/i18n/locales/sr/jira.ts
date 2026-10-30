@@ -38,5 +38,13 @@ export const jira: Messages['jira'] = {
   connectedAnonymous: 'Dostupno anonimno',
   notFound: 'Tiket nije pronađen ili nije vidljiv ovom nalogu',
   unassigned: 'Nije dodeljeno',
+  mine: 'Dodeljeni Jira tiketi',
+  mineNone: 'Nijedan tiket u toku nije vam dodeljen.',
+  mineFailed: 'Tiketi sa {site} nisu dostupni',
+  mineSummary: {
+    one: '{count} Jira tiket',
+    few: '{count} Jira tiketa',
+    other: '{count} Jira tiketa',
+  },
   enabled: 'Aktivno',
 };

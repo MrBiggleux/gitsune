@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { backend } from '../lib/backend';
+import type { JiraSiteSettings } from '../lib/jira';
 import type { RuleMatch } from '../lib/links';
 import type { JiraIssue } from '../lib/types';
 import { useJira } from './jira';
@@ -24,6 +25,11 @@ interface JiraIssuesState {
   /** Dernière erreur d'un site (réglages), ou absente. */
   errors: Record<string, string>;
   request: (siteId: string, key: string) => void;
+  /** « Mon travail » : tickets assignés et en cours, par site (et erreur éventuelle). */
+  mine: Record<string, { issues: JiraIssue[]; at: number; error?: string }>;
+  mineBusy: boolean;
+  /** Recharge « mes tickets » de chaque site utilisable (sinon gardés `MINE_FRESH`). */
+  loadMine: (force?: boolean) => Promise<void>;
   /** Oublie un site (réglages changés : jeton, adresse). */
   reset: (siteId: string) => void;
 }
@@ -32,6 +38,11 @@ const DELAY = 200;
 const STALE = 10 * 60_000;
 const RETRY = 2 * 60_000;
 const BATCH = 100;
+const MINE_FRESH = 5 * 60_000;
+
+/** Sites dont on peut demander les tickets assignés : actifs, avec un compte et un jeton. */
+export const mineSites = (sites: JiraSiteSettings[]) =>
+  sites.filter((s) => s.enabled && s.baseUrl.trim() && s.auth !== 'none' && s.hasToken);
 
 // Hors état (pas de rendu) : clés en attente, en cours, et site en pause après une erreur.
 const pending = new Map<string, Set<string>>();
@@ -74,6 +85,47 @@ export const useJiraIssues = create<JiraIssuesState>()((set, get) => {
   return {
     known: {},
     errors: {},
+    mine: {},
+    mineBusy: false,
+    async loadMine(force = false) {
+      const sites = mineSites(useJira.getState().sites);
+      const now = Date.now();
+      const stale = sites.filter(
+        (site) => force || now - (get().mine[site.id]?.at ?? 0) > MINE_FRESH,
+      );
+      if (!stale.length || get().mineBusy) return;
+      set({ mineBusy: true });
+      // Un site à la fois n'attend pas les autres : requêtes en parallèle (une par site).
+      await Promise.all(
+        stale.map(async (site) => {
+          try {
+            const issues = await backend.jiraMyIssues(site);
+            const at = Date.now();
+            set((s) => {
+              // Les tickets reçus servent aussi aux pastilles des commits.
+              const known = { ...(s.known[site.id] ?? {}) };
+              for (const issue of issues) known[issue.key] = { issue, at };
+              return {
+                mine: { ...s.mine, [site.id]: { issues, at } },
+                known: { ...s.known, [site.id]: known },
+              };
+            });
+          } catch (error) {
+            set((s) => ({
+              mine: {
+                ...s.mine,
+                [site.id]: {
+                  issues: s.mine[site.id]?.issues ?? [],
+                  at: Date.now(),
+                  error: errorText(error),
+                },
+              },
+            }));
+          }
+        }),
+      );
+      set({ mineBusy: false });
+    },
     request(siteId, key) {
       const entry = get().known[siteId]?.[key];
       if (entry && Date.now() - entry.at < STALE) return;
@@ -95,7 +147,9 @@ export const useJiraIssues = create<JiraIssuesState>()((set, get) => {
         delete known[siteId];
         const errors = { ...s.errors };
         delete errors[siteId];
-        return { known, errors };
+        const mine = { ...s.mine };
+        delete mine[siteId];
+        return { known, errors, mine };
       });
     },
   };

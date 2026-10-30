@@ -266,6 +266,7 @@ export const tauriBackend: Backend = {
   jiraHasToken: (siteId) => call<boolean>('jira_has_token')({ siteId }),
   jiraTest: (site) => call<never>('jira_test')({ site }),
   jiraIssues: (site, keys) => call<never>('jira_issues')({ site, keys }),
+  jiraMyIssues: (site) => call<never>('jira_my_issues')({ site }),
   compare: (path, from, to, mode) => call<never>('compare')({ path, from, to, mode }),
   comparePatch: (path, from, to, mode, files) =>
     call<string>('compare_patch')({ path, from, to, mode, files }),

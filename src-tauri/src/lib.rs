@@ -267,6 +267,7 @@ pub fn run() {
             commands::jira_has_token,
             commands::jira_test,
             commands::jira_issues,
+            commands::jira_my_issues,
             commands::compare_patch,
             commands::save_compare_patch,
             commands::checkout_files,

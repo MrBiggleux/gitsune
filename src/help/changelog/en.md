@@ -10,6 +10,7 @@
 
 ### ✨ New features
 
+- **my-work:** Jira tickets assigned to you and not done yet
 - **jira:** optional Jira connector: title, status, type, priority and assignee of tickets mentioned in commits
 - **compare:** compare two branches, tags, commits or stashes, and extract files into the working copy (hotfix), copy or save their patch
 - **menus:** repository settings from a tab’s menu, add a remote from the Remotes section’s menu

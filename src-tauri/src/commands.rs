@@ -896,6 +896,16 @@ pub async fn jira_test(
     crate::jira::test(&state.http, &site, token.as_deref()).await
 }
 
+/// Tickets Jira assignés au compte connecté et pas encore terminés (« Mon travail »).
+#[tauri::command]
+pub async fn jira_my_issues(
+    state: State<'_, AppState>,
+    site: crate::jira::JiraSite,
+) -> CmdResult<Vec<crate::jira::JiraIssue>> {
+    let token = jira_token(&state, &site.id).await?;
+    crate::jira::my_issues(&state.http, &site, token.as_deref()).await
+}
+
 /// Tickets d'un site Jira (cités dans les commits), en une requête par lot de clés.
 #[tauri::command]
 pub async fn jira_issues(
