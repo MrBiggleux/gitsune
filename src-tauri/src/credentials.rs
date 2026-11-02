@@ -137,6 +137,7 @@ mod tests {
                 organization: None,
                 auth: Default::default(),
                 entra_flow: None,
+                device_flow: None,
                 tenant: None,
                 repo_filter: None,
                 ssh_key_path: None,

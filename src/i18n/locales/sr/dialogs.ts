@@ -231,6 +231,12 @@ export const dialogs: Messages['dialogs'] = {
         'Azure DevOps Server: vaša Windows sesija (Kerberos ili NTLM), bez lozinke i tokena. Samo na Windowsu.',
       serverHelp: 'Adresa servera, preko HTTPS-a (port po želji: devops.contoso.local:8443).',
     },
+    github: {
+      title: 'Prijava kodom',
+      help: 'Bez pravljenja tokena: kod se kopira i otvara se GitHub stranica; nalepite ga, pa odobrite Gitsune. Dobijeni token ide u sistemski privezak ključeva, kao lični token.',
+      signIn: 'Prijavi se preko GitHuba',
+      signedIn: 'Prijavljeni ste: sačuvajte nalog',
+    },
     entra: {
       title: 'Microsoft nalog',
       help: 'Kod se kopira i otvara se stranica za prijavu: nalepite ga, pa se prijavite. Gitsune čuva sesiju u sistemskom privesku ključeva.',

@@ -159,11 +159,11 @@ export function demoOrgPullRequests(
     login === VIEWER ? host.viewer : host.displayNames ? (DISPLAY_NAMES[login] ?? login) : login;
   const now = Math.floor(Date.now() / 1000);
   const items: OrgPullRequest[] = [];
-  const failed: [string, string][] = [];
+  const failed: OrgPullRequests['failed'] = [];
   for (const name of names) {
     const repo = byName.get(name);
     if (!repo) {
-      failed.push([name, 'Could not resolve to a Repository']);
+      failed.push({ repo: name, error: { code: 'providerNotFound', subject: `${owner}/${name}` } });
       continue;
     }
     const rng = rngOf(name);

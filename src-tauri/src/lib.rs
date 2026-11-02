@@ -10,7 +10,10 @@ mod commands;
 mod copilot;
 mod credentials;
 mod entra;
+mod github_login;
 mod global_hooks;
+mod jira;
+mod kit;
 mod links;
 mod programs;
 mod providers;
@@ -308,6 +311,15 @@ pub fn run() {
             commands::entra_start,
             commands::entra_wait,
             commands::entra_cancel,
+            commands::github_device_available,
+            commands::github_device_start,
+            commands::github_device_wait,
+            commands::github_device_cancel,
+            commands::jira_set_token,
+            commands::jira_has_token,
+            commands::jira_test,
+            commands::jira_issues,
+            commands::jira_my_issues,
             commands::check_update,
             commands::download_update,
             commands::install_update,

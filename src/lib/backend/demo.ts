@@ -9,6 +9,7 @@
  */
 import type {
   RepoChange,
+  JiraIssue,
   BrokenRef,
   AgentTaskDetail,
   GlobalHooksInfo,
@@ -177,6 +178,23 @@ export const demoTuning = { latency: 1 };
 
 /** Compte de démo dont le jeton n'a pas `write:public_key` (ajout de clé SSH refusé). */
 const DEMO_NO_KEY_SCOPE = 'acc-travail';
+
+/** Sites Jira de la démo dont le jeton est « enregistré » (aucun secret réel). */
+const demoJiraTokens = new Set<string>();
+const DEMO_JIRA_STATUSES = [
+  { name: 'À faire', category: 'new' },
+  { name: 'En cours', category: 'indeterminate' },
+  { name: 'En revue', category: 'indeterminate' },
+  { name: 'Terminé', category: 'done' },
+];
+const DEMO_JIRA_SUMMARIES = [
+  'Liens symboliques des fichiers de configuration',
+  'Installer les dépendances sans droits administrateur',
+  'Thème sombre du terminal',
+  'Raccourcis clavier communs à toutes les machines',
+  'Sauvegarde automatique des réglages',
+  'Script d’installation sous Windows',
+];
 
 /** SVG suivis des dépôts de démo (icône d'un dépôt prise dans le dépôt). */
 const DEMO_SVGS = ['docs/logo.svg', 'public/icone.svg'];
@@ -384,7 +402,7 @@ const DEMO_UPDATE_NOTES = `### ✨ Nouveautés
 
 * **moteur:** un pull qui écraserait des modifications locales est refusé`;
 
-/** Démo : connexions Microsoft en cours ou terminées (pas encore enregistrées). */
+/** Démo : connexions Microsoft (et par code GitHub) en cours ou terminées (pas encore enregistrées). */
 const demoEntraFlows = new Map<string, 'pending' | 'done'>();
 
 /** Secret du compte après enregistrement (comme `AccountStore::save`). */
@@ -396,6 +414,11 @@ function demoHasToken(input: AccountInput, existing: Account | undefined) {
       return true;
     }
     return existing?.auth === 'entra' && existing.hasToken;
+  }
+  // Connexion par code GitHub terminée : son jeton devient celui du compte.
+  if (input.deviceFlow && demoEntraFlows.get(input.deviceFlow) === 'done') {
+    demoEntraFlows.delete(input.deviceFlow);
+    return true;
   }
   return input.token === undefined ? (existing?.hasToken ?? false) : input.token !== '';
 }
@@ -3429,6 +3452,73 @@ export const demoBackend: Backend = {
   async homeDir() {
     return '/home/demo';
   },
+  async jiraSetToken(siteId, token) {
+    await write();
+    if (token?.trim()) demoJiraTokens.add(siteId);
+    else demoJiraTokens.delete(siteId);
+  },
+  async jiraHasToken(siteId) {
+    await read();
+    return demoJiraTokens.has(siteId);
+  },
+  async jiraTest(site) {
+    await sleep(networkDelay());
+    if (site.auth !== 'none' && !demoJiraTokens.has(site.id)) fail('missingToken', site.name);
+    return {
+      serverTitle: site.name || 'Jira',
+      version: site.deployment === 'cloud' ? '1001.0.0' : '9.12.2',
+      deploymentType: site.deployment === 'cloud' ? 'Cloud' : 'Server',
+      user: site.auth === 'none' ? null : 'Mr Biggleux',
+    };
+  },
+  async jiraMyIssues(site) {
+    if (site.auth === 'none') return [];
+    // Démo : quelques tickets en cours des projets du site (GSN par défaut), assignés.
+    const issues = await this.jiraIssues(
+      site,
+      [12, 18, 31, 44, 57, 63, 72].map((n) => `GSN-${n}`),
+    );
+    // Comme la requête JQL : en cours seulement, du plus récemment modifié au plus ancien.
+    return issues
+      .filter((issue) => issue.status?.category !== 'done')
+      .map((issue) => ({ ...issue, assignee: { name: 'Mr Biggleux', avatarUrl: null } }))
+      .sort((a, b) => (b.updated ?? '').localeCompare(a.updated ?? ''));
+  },
+  async jiraIssues(site, keys) {
+    await sleep(networkDelay());
+    if (site.auth !== 'none' && !demoJiraTokens.has(site.id)) fail('missingToken', site.name);
+    return keys.flatMap((raw) => {
+      const key = raw.trim().toUpperCase();
+      // Entier positif : sert d'indice dans les listes ci-dessous.
+      const n = hashString(key) >>> 0;
+      // Quelques clés introuvables (supprimées, ou d'un projet invisible pour ce compte).
+      if (n % 11 === 0) return [];
+      const status = DEMO_JIRA_STATUSES[n % DEMO_JIRA_STATUSES.length];
+      const named = (name: string) => ({ name, iconUrl: null });
+      const assignee = [null, 'Léa Martin', 'Karim Benali', 'Mr Biggleux'][(n >>> 5) % 4];
+      // Même forme que le ticket du kit (`bestiaire_connectors::jira::JiraIssue`).
+      const issue: JiraIssue = {
+        key,
+        siteId: site.id,
+        siteName: site.name || site.baseUrl,
+        url: `${site.baseUrl.replace(/\/$/, '')}/browse/${key}`,
+        summary: DEMO_JIRA_SUMMARIES[n % DEMO_JIRA_SUMMARIES.length],
+        status,
+        issueType: named(['Bug', 'Story', 'Tâche'][n % 3]),
+        priority: named(['High', 'Medium', 'Low'][(n >>> 3) % 3]),
+        assignee: assignee ? { name: assignee, avatarUrl: null } : null,
+        reporter: null,
+        project: key.split('-')[0],
+        created: null,
+        updated: new Date(Date.now() - (n % 20) * 86_400_000).toISOString(),
+        dueDate: null,
+        resolution: null,
+        labels: [],
+        description: null,
+      };
+      return [issue];
+    });
+  },
   async saveSettingsFile(content, fileName) {
     // Démo : téléchargement du navigateur à la place du dialogue d'enregistrement.
     const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
@@ -3781,7 +3871,9 @@ export const demoBackend: Backend = {
       // Démo : comme hors de Windows, le compte de la session n'est pas disponible.
       return failed({ code: 'windowsAuthUnsupported' });
     }
-    const signedIn = !!input.entraFlow && demoEntraFlows.get(input.entraFlow) === 'done';
+    const signedIn =
+      (!!input.entraFlow && demoEntraFlows.get(input.entraFlow) === 'done') ||
+      (!!input.deviceFlow && demoEntraFlows.get(input.deviceFlow) === 'done');
     if (!token && !existing?.hasToken && !signedIn) {
       return failed({ code: 'missingToken', subject: input.label || input.username });
     }
@@ -3914,6 +4006,41 @@ export const demoBackend: Backend = {
     };
   },
   async entraCancel(flowId) {
+    demoEntraFlows.delete(flowId);
+  },
+  async githubDeviceAvailable() {
+    return true;
+  },
+  async githubDeviceStart(host) {
+    await sleep(500);
+    if (host.trim() && host.trim() !== 'github.com') fail('authModeUnsupported', 'device');
+    const flowId = `github-${hexId(runtimeRng, 8)}`;
+    demoEntraFlows.set(flowId, 'pending');
+    return {
+      flowId,
+      userCode: 'WDJB-MJHT',
+      verificationUri: 'https://github.com/login/device',
+      expiresIn: 900,
+    };
+  },
+  async githubDeviceWait(flowId) {
+    // Démo : la saisie du code sur github.com prend quelques secondes.
+    for (let i = 0; i < 16; i++) {
+      await sleep(250);
+      if (!demoEntraFlows.has(flowId)) fail('superseded');
+    }
+    demoEntraFlows.set(flowId, 'done');
+    return {
+      ok: true,
+      username: 'MrBiggleux',
+      name: 'Sylvain Fournier',
+      avatarUrl: null,
+      email: null,
+      error: null,
+      missingScopes: [],
+    };
+  },
+  async githubDeviceCancel(flowId) {
     demoEntraFlows.delete(flowId);
   },
   async pullRequests(path, accountId, filter = 'open') {

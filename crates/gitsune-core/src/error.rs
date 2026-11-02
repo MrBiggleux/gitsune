@@ -150,6 +150,29 @@ pub enum ErrorCode {
     MissingScope,
     /// Le suivi des issues est désactivé pour ce dépôt chez l'hébergeur ; `subject` : le dépôt.
     IssuesDisabled,
+    /// Organisation GitHub protégée par SAML : le jeton doit y être autorisé ; `subject` :
+    /// l'hôte, `detail` : l'adresse d'autorisation donnée par GitHub.
+    SsoRequired,
+    /// Limite de débit de l'hébergeur atteinte, même après les reprises ; `subject` : l'hôte,
+    /// `detail` : le statut et le moment où réessayer (`retry-after`, `reset`).
+    RateLimited,
+    /// Adresse locale ou privée refusée (protection du client HTTP du kit) ; `subject` : l'hôte.
+    /// Pour un serveur Jira du réseau local, cocher l'option du site.
+    Blocked,
+    /// Adresse web invalide (site Jira, hôte GitHub…) ; `subject` : l'adresse.
+    InvalidUrl,
+    /// Issue (ou ticket Jira) inexistante ou invisible pour ce compte ; `subject` :
+    /// `propriétaire/dépôt#42` ou la clé du ticket.
+    IssueNotFound,
+    /// Pull request inexistante ou invisible pour ce compte ; `subject` : `propriétaire/dépôt#42`.
+    PullRequestNotFound,
+    /// Connexion par code GitHub : code expiré avant l'autorisation ; recommencer.
+    DeviceCodeExpired,
+    /// Connexion par code GitHub refusée sur la page de GitHub.
+    AuthorizationDenied,
+    /// Connexion par code indisponible : application OAuth de Gitsune non configurée, ou
+    /// device flow désactivé dans ses réglages chez GitHub ; `subject` : l'identifiant client.
+    DeviceFlowDisabled,
     /* Fichiers du dépôt (édition dans Gitsune) */
     /// Chemin hors de la copie de travail, dans `.git`, ou absolu ; `subject` : le chemin.
     UnsafePath,
@@ -441,6 +464,15 @@ impl fmt::Display for Error {
             ErrorCode::UnsupportedProvider => format!("non pris en charge pour « {s} »"),
             ErrorCode::MissingScope => format!("portée « {s} » absente du jeton"),
             ErrorCode::IssuesDisabled => format!("suivi des issues désactivé pour « {s} »"),
+            ErrorCode::SsoRequired => format!("autorisation SSO du jeton requise par « {s} »"),
+            ErrorCode::RateLimited => format!("limite de débit atteinte chez « {s} »"),
+            ErrorCode::Blocked => format!("adresse locale ou privée refusée « {s} »"),
+            ErrorCode::InvalidUrl => format!("adresse invalide « {s} »"),
+            ErrorCode::IssueNotFound => format!("issue introuvable « {s} »"),
+            ErrorCode::PullRequestNotFound => format!("pull request introuvable « {s} »"),
+            ErrorCode::DeviceCodeExpired => "code de connexion expiré".into(),
+            ErrorCode::AuthorizationDenied => "connexion refusée sur la page de GitHub".into(),
+            ErrorCode::DeviceFlowDisabled => "connexion par code indisponible".into(),
             ErrorCode::UnsafePath => format!("chemin non autorisé « {s} »"),
             ErrorCode::FileTooLarge => format!("fichier trop volumineux « {s} »"),
             ErrorCode::NotText => format!("« {s} » n'est pas un fichier texte"),

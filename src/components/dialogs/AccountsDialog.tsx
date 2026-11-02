@@ -411,9 +411,19 @@ function AccountForm({
   const [signingIn, setSigningIn] = useState(false);
   // Connexion abandonnée (dialogue fermé sans enregistrer) : oubliée par le moteur.
   const pendingFlow = useRef<string | null>(null);
+  // Connexion par code GitHub (OAuth device flow, kit du Bestiaire) : même déroulé, le jeton
+  // OAuth reste dans le moteur jusqu'à l'enregistrement du compte.
+  const [ghFlow, setGhFlow] = useState<{ code: DeviceCode; done: boolean } | null>(null);
+  const pendingGhFlow = useRef<string | null>(null);
+  const [deviceAvailable, setDeviceAvailable] = useState(false);
   useEffect(() => {
+    void backend
+      .githubDeviceAvailable()
+      .then(setDeviceAvailable)
+      .catch(() => setDeviceAvailable(false));
     return () => {
       if (pendingFlow.current) void backend.entraCancel(pendingFlow.current);
+      if (pendingGhFlow.current) void backend.githubDeviceCancel(pendingGhFlow.current);
     };
   }, []);
   // Options avancées (serveur auto-hébergé, adresse, clé SSH) : ouvertes si déjà utilisées.
@@ -439,6 +449,12 @@ function AccountForm({
   const auth: AccountAuth = input.provider === 'azure' ? (input.auth ?? 'token') : 'token';
   const onServer = input.host.trim() !== '' && input.host.trim() !== PROVIDERS.azure.host;
   const signedIn = !!flow?.done || (account?.auth === 'entra' && account.hasToken);
+  // github.com seulement : un GitHub Enterprise Server aurait sa propre application OAuth.
+  const deviceFlow =
+    deviceAvailable &&
+    input.provider === 'github' &&
+    (input.host.trim() || PROVIDERS.github.host) === PROVIDERS.github.host;
+  const ghSignedIn = !!ghFlow?.done;
   const valid =
     !!input.host.trim() &&
     !!input.username.trim() &&
@@ -453,7 +469,7 @@ function AccountForm({
       ? onServer
       : auth === 'entra'
         ? signedIn
-        : !!token.trim() || !!account?.hasToken) &&
+        : !!token.trim() || !!account?.hasToken || ghSignedIn) &&
     (input.provider !== 'azure' || !!input.organization?.trim()) &&
     (input.provider !== 'bitbucket' || !!input.username.trim() || !!input.email?.trim());
 
@@ -468,6 +484,7 @@ function AccountForm({
     repoFilter: input.repoFilter?.trim() || null,
     auth,
     entraFlow: auth === 'entra' && flow?.done ? flow.code.flowId : null,
+    deviceFlow: auth === 'token' && ghFlow?.done ? ghFlow.code.flowId : null,
     ...(auth !== 'token' ? {} : removeToken ? { token: '' } : token ? { token } : {}),
   });
 
@@ -476,9 +493,11 @@ function AccountForm({
     try {
       const saved = await save(payload(removeToken));
       setToken('');
-      // Connexion Microsoft enregistrée : plus rien à annuler.
+      // Connexion Microsoft ou GitHub enregistrée : plus rien à annuler.
       pendingFlow.current = null;
       setFlow(null);
+      pendingGhFlow.current = null;
+      setGhFlow(null);
       notify.success(t(account ? 'dialogs.accounts.saved' : 'dialogs.accounts.added'), saved.label);
       onSaved(saved);
     } catch (e) {
@@ -528,6 +547,39 @@ function AccountForm({
     }
   };
 
+  // Connexion par code GitHub : code copié et page github.com/login/device ouverte ; le
+  // moteur attend la saisie du code, puis vérifie le compte et ses portées.
+  const gitHubSignIn = async () => {
+    setCheck(null);
+    setSigningIn(true);
+    try {
+      if (pendingGhFlow.current) void backend.githubDeviceCancel(pendingGhFlow.current);
+      const code = await backend.githubDeviceStart(input.host.trim() || PROVIDERS.github.host);
+      pendingGhFlow.current = code.flowId;
+      setGhFlow({ code, done: false });
+      setToken('');
+      void navigator.clipboard.writeText(code.userCode).catch(() => undefined);
+      void openLink(code.verificationUri);
+      const result = await backend.githubDeviceWait(code.flowId);
+      setGhFlow({ code, done: true });
+      setCheck(result);
+      if (result.ok) fillFrom(result);
+    } catch (e) {
+      pendingGhFlow.current = null;
+      setGhFlow(null);
+      // Connexion abandonnée (« Annuler ») : rien à signaler.
+      if (!(isEngineError(e) && e.code === 'superseded')) setCheck(failedCheck(e));
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const cancelGitHubSignIn = () => {
+    if (pendingGhFlow.current) void backend.githubDeviceCancel(pendingGhFlow.current);
+    pendingGhFlow.current = null;
+    setGhFlow(null);
+  };
+
   const cancelSignIn = () => {
     if (pendingFlow.current) void backend.entraCancel(pendingFlow.current);
     pendingFlow.current = null;
@@ -561,6 +613,7 @@ function AccountForm({
   const changeProvider = (provider: ProviderKind) => {
     setCheck(null);
     cancelSignIn();
+    cancelGitHubSignIn();
     set({
       auth: 'token',
       provider,
@@ -720,6 +773,64 @@ function AccountForm({
                   {check === 'checking' ? <Spinner size={13} /> : <ShieldCheck size={15} />}
                   {t('dialogs.accounts.verify')}
                 </button>
+              )}
+            </div>
+          )}
+        </Field>
+      )}
+
+      {deviceFlow && (
+        <Field label={t('dialogs.accounts.github.title')} help={t('dialogs.accounts.github.help')}>
+          {ghFlow && !ghFlow.done ? (
+            <motion.div
+              className="entra-code"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+            >
+              <span className="faint">{t('dialogs.accounts.entra.enterCode')}</span>
+              <code className="entra-code-value">{ghFlow.code.userCode}</code>
+              <button
+                type="button"
+                className="icon-btn"
+                title={t('common.copy')}
+                aria-label={t('common.copy')}
+                onClick={() => {
+                  void navigator.clipboard.writeText(ghFlow.code.userCode);
+                  notify.flash(t('repo.menus.copied'));
+                }}
+              >
+                <Copy size={14} />
+              </button>
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => void openLink(ghFlow.code.verificationUri)}
+              >
+                {t('dialogs.accounts.entra.openPage')} <ExternalLink size={12} />
+              </button>
+              <span className="grow" />
+              <span className="entra-waiting faint">
+                <Spinner size={12} /> {t('dialogs.accounts.entra.waiting')}
+              </span>
+              <button type="button" className="btn small ghost" onClick={cancelGitHubSignIn}>
+                {t('common.cancel')}
+              </button>
+            </motion.div>
+          ) : (
+            <div className="input-row">
+              <button
+                type="button"
+                className="btn"
+                disabled={signingIn}
+                onClick={() => void gitHubSignIn()}
+              >
+                {signingIn ? <Spinner size={13} /> : <LogIn size={15} />}
+                {t(ghSignedIn ? 'dialogs.accounts.entra.again' : 'dialogs.accounts.github.signIn')}
+              </button>
+              {ghSignedIn && (
+                <span className="entra-state ok">
+                  <Check size={14} /> {t('dialogs.accounts.github.signedIn')}
+                </span>
               )}
             </div>
           )}

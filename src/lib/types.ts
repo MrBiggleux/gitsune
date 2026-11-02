@@ -4,6 +4,8 @@
  * deux côtés alignés.
  */
 
+import type { Deployment, JiraIssue } from '@bestiaire/connectors';
+
 /** Erreur structurée du moteur : `code` traduit côté interface (i18n, namespace `errors`). */
 export interface AppError {
   code: string;
@@ -336,6 +338,33 @@ export const DEFAULT_DIFF_OPTIONS: DiffOptions = { contextLines: 3, ignoreWhites
 /** Ce que l'on compare. */
 export type DiffTarget =
   { kind: 'commit'; id: string; path: string } | { kind: 'workdir'; path: string; staged: boolean };
+
+/* ── Jira (connecteur facultatif, kit du Bestiaire) ─────────────────────────── */
+
+/** Cloud (`*.atlassian.net`) ou auto-hébergé (Server / Data Center), choisi par l'utilisateur. */
+export type JiraDeployment = Deployment;
+/** Aucune (lecture anonyme), e-mail ou identifiant + jeton, ou jeton d'accès personnel. */
+export type JiraAuthKind = 'none' | 'basic' | 'bearer';
+
+/** Site Jira tel que le moteur le reçoit (le jeton reste dans le trousseau). */
+export interface JiraSite {
+  id: string;
+  name: string;
+  baseUrl: string;
+  deployment: JiraDeployment;
+  auth: JiraAuthKind;
+  /** Adresse e-mail (Cloud) ou identifiant (auto-hébergé) de l'authentification `basic`. */
+  username: string;
+  /**
+   * Serveur du réseau local (Data Center interne) : le client du kit refuse sinon les
+   * adresses locales et privées.
+   */
+  localNetwork?: boolean;
+}
+
+/** Ticket (`bestiaire-connectors`), test d'un site : types du kit. */
+export type { JiraIssue };
+export type { JiraTestResult as JiraTest } from '@bestiaire/connectors';
 
 export interface StashInfo {
   index: number;
@@ -922,6 +951,8 @@ export interface AccountInput {
   auth?: AccountAuth;
   /** Connexion Microsoft terminée à enregistrer (son jeton reste dans le moteur). */
   entraFlow?: string | null;
+  /** Connexion par code GitHub terminée à enregistrer (son jeton reste dans le moteur). */
+  deviceFlow?: string | null;
   repoFilter?: string | null;
   sshKeyPath: string | null;
   /** `undefined` : inchangé ; chaîne vide : supprimé. */
@@ -1035,7 +1066,7 @@ export interface OrgPullRequest extends PullRequest {
 export interface OrgPullRequests {
   items: OrgPullRequest[];
   /** Dépôts illisibles (droits, dépôt renommé…) et l'erreur. */
-  failed: [string, string][];
+  failed: { repo: string; error: AppError }[];
 }
 
 /** PR à lister : ouvertes, fermées (fusionnées ou abandonnées) ou toutes. */

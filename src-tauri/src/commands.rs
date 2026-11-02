@@ -1275,6 +1275,11 @@ pub async fn save_account(
             access = Some((token, expires));
         }
     }
+    // Connexion par code GitHub terminée : son jeton OAuth devient le jeton du compte, rangé
+    // au trousseau sans passer par l'interface.
+    if let Some(flow) = input.device_flow.take() {
+        input.token = Some(crate::github_login::take(&flow)?);
+    }
     let store = state.accounts.clone();
     let account = tauri::async_runtime::spawn_blocking(move || store.save(input))
         .await
@@ -1337,6 +1342,121 @@ pub async fn entra_wait(
 #[tauri::command]
 pub fn entra_cancel(flow_id: String) {
     crate::entra::cancel(&flow_id);
+}
+
+/* ── Jira (connecteur facultatif, kit du Bestiaire) ───────────────────────────── */
+
+/// Jeton d'un site Jira lu dans le trousseau (sur un fil à part : le trousseau peut bloquer).
+async fn jira_token(state: &AppState, site_id: &str) -> CmdResult<Option<String>> {
+    let secrets = state.accounts.secrets.clone();
+    let key = crate::jira::token_key(site_id);
+    tauri::async_runtime::spawn_blocking(move || secrets.get(&key))
+        .await
+        .map_err(|e| err!(Task).detail(e))?
+}
+
+/// Enregistre (ou retire, `None`) le jeton d'un site Jira dans le trousseau. Il n'en ressort
+/// jamais vers l'interface : seules les requêtes à ce site le lisent.
+#[tauri::command]
+pub async fn jira_set_token(
+    state: State<'_, AppState>,
+    site_id: String,
+    token: Option<String>,
+) -> CmdResult<()> {
+    let secrets = state.accounts.secrets.clone();
+    let key = crate::jira::token_key(&site_id);
+    tauri::async_runtime::spawn_blocking(move || match token.filter(|t| !t.trim().is_empty()) {
+        Some(token) => secrets.set(&key, token.trim()),
+        None => secrets.delete(&key),
+    })
+    .await
+    .map_err(|e| err!(Task).detail(e))?
+}
+
+/// Un jeton est-il enregistré pour ce site ?
+#[tauri::command]
+pub async fn jira_has_token(state: State<'_, AppState>, site_id: String) -> CmdResult<bool> {
+    Ok(jira_token(&state, &site_id).await?.is_some())
+}
+
+/// Vérifie un site Jira (adresse, identifiants).
+#[tauri::command]
+pub async fn jira_test(
+    state: State<'_, AppState>,
+    site: crate::jira::SiteInput,
+) -> CmdResult<serde_json::Value> {
+    let token = jira_token(&state, &site.id).await?;
+    crate::jira::test(&site, token).await
+}
+
+/// Tickets d'un site Jira (cités dans les commits), en une requête par lot de clés.
+#[tauri::command]
+pub async fn jira_issues(
+    state: State<'_, AppState>,
+    site: crate::jira::SiteInput,
+    keys: Vec<String>,
+) -> CmdResult<Vec<bestiaire_connectors::jira::JiraIssue>> {
+    let token = jira_token(&state, &site.id).await?;
+    crate::jira::issues(&site, token, &keys).await
+}
+
+/// Tickets Jira assignés au compte connecté et pas encore terminés (« Mon travail »).
+#[tauri::command]
+pub async fn jira_my_issues(
+    state: State<'_, AppState>,
+    site: crate::jira::SiteInput,
+) -> CmdResult<Vec<bestiaire_connectors::jira::JiraIssue>> {
+    let token = jira_token(&state, &site.id).await?;
+    crate::jira::my_issues(&site, token).await
+}
+
+/// Connexion par code GitHub proposée ? (application OAuth de Gitsune configurée).
+#[tauri::command]
+pub fn github_device_available() -> bool {
+    crate::github_login::available()
+}
+
+/// Connexion par code GitHub (OAuth device flow) : code à saisir sur github.com/login/device.
+#[tauri::command]
+pub async fn github_device_start(host: String) -> CmdResult<crate::github_login::DeviceLogin> {
+    crate::github_login::start(&host).await
+}
+
+/// Attend la fin de la connexion par code, puis vérifie le compte (identifiant, nom, adresse,
+/// portées) ; le jeton reste dans le moteur jusqu'à l'enregistrement du compte.
+#[tauri::command]
+pub async fn github_device_wait(flow_id: String) -> CmdResult<AccountCheck> {
+    let token = crate::github_login::wait(&flow_id).await?;
+    let account = Account {
+        id: String::new(),
+        provider: gitsune_core::types::ProviderKind::Github,
+        label: String::new(),
+        host: "github.com".into(),
+        username: String::new(),
+        email: None,
+        organization: None,
+        auth: AccountAuth::Token,
+        tenant: None,
+        repo_filter: None,
+        ssh_key_path: None,
+        avatar_url: None,
+        has_token: true,
+        has_ssh_passphrase: false,
+        is_default: false,
+    };
+    Ok(providers::github::check(&account, &token)
+        .await
+        .unwrap_or_else(|error| AccountCheck {
+            ok: false,
+            error: Some(error),
+            ..Default::default()
+        }))
+}
+
+/// Abandonne une connexion par code GitHub (dialogue fermé, code expiré).
+#[tauri::command]
+pub fn github_device_cancel(flow_id: String) {
+    crate::github_login::cancel(&flow_id);
 }
 
 #[tauri::command]
@@ -1420,6 +1540,14 @@ pub async fn check_account_input(
         let mut input = input;
         if input.auth == AccountAuth::Entra {
             input.token = pending;
+        }
+        // Connexion par code GitHub : jeton OAuth de la connexion terminée.
+        if let Some(token) = input
+            .device_flow
+            .as_deref()
+            .and_then(crate::github_login::pending)
+        {
+            input.token = Some(token);
         }
         store
             .preview(&input)

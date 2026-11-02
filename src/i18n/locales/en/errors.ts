@@ -114,6 +114,17 @@ export const errors: Messages['errors'] = {
   tokenRejected: 'Token rejected by {subject}: it is invalid or expired.',
   forbidden: 'Access denied by {subject}: the token lacks permissions.',
   providerNotFound: 'Not found on {subject}: check the host, organization or token permissions.',
+  invalidUrl: 'Invalid address: “{subject}”.',
+  ssoRequired:
+    'SAML-protected organization ({subject}): authorize the token for this organization (GitHub › Settings › Tokens › Configure SSO), then try again.',
+  rateLimited: 'Rate limit reached on {subject}: try again in a few minutes.',
+  blocked:
+    'Local or private address refused ({subject}): for a server on the local network, check “Server on the local network” in its settings.',
+  issueNotFound: '{subject} not found, or not visible to this account.',
+  pullRequestNotFound: 'Pull request {subject} not found, or not visible to this account.',
+  deviceCodeExpired: 'The sign-in code expired: start again.',
+  authorizationDenied: 'Sign-in denied on the GitHub page.',
+  deviceFlowDisabled: 'Sign-in with a code is unavailable: use a personal access token.',
   providerApi: '{subject} returned an error.',
   timeout: '{subject} is not responding (timeout).',
   unsupportedProvider: 'Not supported for {subject}.',

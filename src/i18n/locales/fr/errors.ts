@@ -127,6 +127,17 @@ export const errors = {
   forbidden: 'Accès refusé par {subject} : les droits du jeton sont insuffisants.',
   providerNotFound:
     'Introuvable chez {subject} : vérifiez l’hôte, l’organisation ou les droits du jeton.',
+  invalidUrl: 'Adresse invalide : « {subject} ».',
+  ssoRequired:
+    'Organisation protégée par SAML ({subject}) : autorisez le jeton pour cette organisation (GitHub › Settings › Tokens › Configure SSO), puis réessayez.',
+  rateLimited: 'Limite de requêtes atteinte chez {subject} : réessayez dans quelques minutes.',
+  blocked:
+    'Adresse locale ou privée refusée ({subject}) : pour un serveur du réseau local, cochez « Serveur du réseau local » dans ses réglages.',
+  issueNotFound: '{subject} est introuvable, ou invisible pour ce compte.',
+  pullRequestNotFound: 'Pull request {subject} introuvable, ou invisible pour ce compte.',
+  deviceCodeExpired: 'Le code de connexion a expiré : recommencez.',
+  authorizationDenied: 'Connexion refusée sur la page de GitHub.',
+  deviceFlowDisabled: 'Connexion par code indisponible : utilisez un jeton d’accès personnel.',
   providerApi: 'Erreur de l’hébergeur {subject}.',
   timeout: '{subject} ne répond pas (délai dépassé).',
   unsupportedProvider: 'Fonction non prise en charge pour {subject}.',

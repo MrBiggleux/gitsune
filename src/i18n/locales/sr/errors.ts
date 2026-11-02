@@ -115,6 +115,17 @@ export const errors: Messages['errors'] = {
   tokenRejected: '{subject} je odbio token: neispravan je ili je istekao.',
   forbidden: '{subject} je odbio pristup: token nema dovoljno dozvola.',
   providerNotFound: 'Nije pronađeno na {subject}: proverite host, organizaciju ili dozvole tokena.',
+  invalidUrl: 'Neispravna adresa: „{subject}”.',
+  ssoRequired:
+    'Organizacija zaštićena SAML-om ({subject}): odobrite token za ovu organizaciju (GitHub › Settings › Tokens › Configure SSO), pa pokušajte ponovo.',
+  rateLimited: 'Dostignuto ograničenje zahteva na {subject}: pokušajte ponovo za nekoliko minuta.',
+  blocked:
+    'Lokalna ili privatna adresa je odbijena ({subject}): za server u lokalnoj mreži uključite „Server u lokalnoj mreži” u njegovim podešavanjima.',
+  issueNotFound: '{subject} nije pronađen ili nije vidljiv ovom nalogu.',
+  pullRequestNotFound: 'Pull request {subject} nije pronađen ili nije vidljiv ovom nalogu.',
+  deviceCodeExpired: 'Kod za prijavu je istekao: počnite ponovo.',
+  authorizationDenied: 'Prijava je odbijena na GitHub stranici.',
+  deviceFlowDisabled: 'Prijava kodom nije dostupna: koristite lični pristupni token.',
   providerApi: 'Greška servisa {subject}.',
   timeout: '{subject} ne odgovara (isteklo vreme).',
   unsupportedProvider: 'Nije podržano za {subject}.',

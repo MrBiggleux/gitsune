@@ -64,7 +64,7 @@ pub async fn owners(
     token: &str,
 ) -> Result<Vec<String>, Error> {
     match account.provider {
-        ProviderKind::Github => github_org::owners(client, account, token).await,
+        ProviderKind::Github => github_org::owners(account, token).await,
         ProviderKind::Gitlab => gitlab_groups(client, account, token).await,
         ProviderKind::Azure => azure_projects(client, account, token).await,
         other => Err(super::unsupported(other)),
@@ -79,7 +79,7 @@ pub async fn repos(
     owner: &str,
 ) -> Result<OrgRepos, Error> {
     match account.provider {
-        ProviderKind::Github => github_org::repos(client, account, token, owner).await,
+        ProviderKind::Github => github_org::repos(account, token, owner).await,
         ProviderKind::Gitlab => gitlab_repos(client, account, token, owner).await,
         ProviderKind::Azure => azure_repos(client, account, token, owner).await,
         other => Err(super::unsupported(other)),
@@ -96,7 +96,7 @@ pub async fn pull_requests(
 ) -> Result<OrgPullRequests, Error> {
     let list = match account.provider {
         ProviderKind::Github => {
-            return github_org::pull_requests(client, account, token, owner, repos).await
+            return github_org::pull_requests(account, token, owner, repos).await
         }
         ProviderKind::Gitlab => match cached(account, owner) {
             Some(list) => list,
