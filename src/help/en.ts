@@ -128,7 +128,7 @@ export const en: HelpContent = {
         {
           type: 'steps',
           items: [
-            '**Stage** a file (hover button or right-click), everything at once (“Stage all”), or only some **hunks** from the file diff (“Stage hunk”).',
+            '**Stage** a file (hover button or right-click), everything at once (“Stage all”), or only some **hunks** from the file diff (“Stage hunk”). With **Ignore whitespace**, Stage hunk, Discard and line selection only take the changes shown: whitespace-only changes stay where they are.',
             '**Line by line**: in the diff of a changed file, click the margin (line numbers) of the added or removed lines to take; **Shift+click** picks a range, **dragging** takes several. The bar at the bottom then offers “Stage lines”, “Unstage lines” on the staged side, or “Discard lines”; right-click a line for that line only. Esc clears the selection.',
             '**Write the summary** of the commit, then an optional description (Markdown allowed). The commit area shows the target branch; a padlock marks a protected branch.',
             '**Commit** ({key:commit}), or “Commit and push” in one go. “Amend” replaces the last commit.',

@@ -1047,15 +1047,66 @@ fn reglages_de_diff() {
     assert_eq!(context, 17);
     assert_eq!(d.hunks[0].old_start, 1);
 
-    // Espaces ignorés : la ligne 16 disparaît du diff ; indexer un bloc est refusé.
+    // Espaces ignorés : la ligne 16 disparaît du diff. Un bloc affiché s'indexe, se
+    // désindexe et s'abandonne quand même, sans toucher aux modifications d'espaces.
+    let ws = view(3, true);
     let d = diff::diff(r.p(), &target(false), &view(0, true)).unwrap();
     assert_eq!(d.hunks.len(), 2);
-    assert_eq!(
-        index::stage_hunk(r.p(), "f.txt", 0, false, &view(0, true))
-            .unwrap_err()
-            .code,
-        ErrorCode::HunkWithIgnoredWhitespace
-    );
+    let d = diff::diff(r.p(), &target(false), &ws).unwrap();
+    assert_eq!(d.hunks.len(), 1);
+    index::stage_hunk(r.p(), "f.txt", 0, false, &ws).unwrap();
+    let staged = diff::diff(r.p(), &target(true), &view(0, false)).unwrap();
+    let texts: Vec<&str> = staged
+        .hunks
+        .iter()
+        .flat_map(|h| &h.lines)
+        .filter(|l| l.kind == DiffLineKind::Add)
+        .map(|l| l.text.as_str())
+        .collect();
+    assert_eq!(texts, ["TROIS", "HUIT"]);
+    let rest = diff::diff(r.p(), &target(false), &view(0, false)).unwrap();
+    assert_eq!(rest.hunks.len(), 1);
+    assert!(rest.hunks[0].lines.iter().any(|l| l.text == "  ligne 16"));
+    index::stage_hunk(r.p(), "f.txt", 0, true, &ws).unwrap();
+    assert!(diff::diff(r.p(), &target(true), &ws)
+        .unwrap()
+        .hunks
+        .is_empty());
+    // Abandonner : sur une copie, pour garder le fichier modifié pour la suite.
+    let saved = std::fs::read_to_string(r.path.join("f.txt")).unwrap();
+    index::discard_hunk(r.p(), "f.txt", 0, &ws).unwrap();
+    let after = std::fs::read_to_string(r.path.join("f.txt")).unwrap();
+    assert!(after.contains("\nligne 3\n") && after.contains("\nligne 8\n"));
+    assert!(after.contains("  ligne 16\n"));
+    r.write("f.txt", &saved);
+    // Choix de lignes : seule la ligne choisie (« HUIT ») est indexée.
+    let d = diff::diff(r.p(), &target(false), &ws).unwrap();
+    let huit = d.hunks[0]
+        .lines
+        .iter()
+        .position(|l| l.text == "HUIT")
+        .unwrap();
+    index::stage_lines(
+        r.p(),
+        "f.txt",
+        false,
+        &[LineRef {
+            hunk: 0,
+            line: huit,
+        }],
+        &ws,
+    )
+    .unwrap();
+    let staged = diff::diff(r.p(), &target(true), &view(0, false)).unwrap();
+    let added: Vec<&str> = staged
+        .hunks
+        .iter()
+        .flat_map(|h| &h.lines)
+        .filter(|l| l.kind == DiffLineKind::Add)
+        .map(|l| l.text.as_str())
+        .collect();
+    assert_eq!(added, ["HUIT"]);
+    index::stage_hunk(r.p(), "f.txt", 0, true, &view(3, false)).unwrap();
 
     // Contexte 1 : les lignes 3 et 8 restent séparées ; on indexe le bloc du milieu.
     let one = view(1, false);

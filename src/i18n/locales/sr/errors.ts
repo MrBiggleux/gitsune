@@ -19,7 +19,6 @@ export const errors: Messages['errors'] = {
   emptyMessage: 'Poruka komita je prazna.',
   noIdentity: 'Nedostaje Git identitet: unesite ime i adresu (user.name, user.email).',
   hunkNotFound: 'Blok nije pronađen: fajl se promenio, osvežite prikaz.',
-  hunkWithIgnoredWhitespace: 'Stage hunka nije moguć dok se razmaci ignorišu.',
   branchCheckedOut: 'Grana je već izvučena u drugoj radnoj kopiji ({subject}).',
   worktreeLocked: 'Worktree „{subject}” je zaključan: prvo ga otključajte.',
   worktreeHasChanges: 'Worktree „{subject}” ima izmene koje nisu commit-ovane.',

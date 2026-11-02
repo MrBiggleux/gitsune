@@ -196,7 +196,6 @@ export function DiffView({
   // rapporte ; un nouveau diff, après une indexation, la vide sans effet ni rendu de plus).
   const selectable =
     target.kind === 'workdir' &&
-    !ignoreWhitespace &&
     !!diff &&
     !diff.binary &&
     !diff.tooLarge &&
@@ -448,7 +447,7 @@ export function DiffView({
   const hunkMenu = (e: React.MouseEvent, hunkIndex: number, line?: DiffLine | null) => {
     const hunk = diff?.hunks[hunkIndex];
     if (!hunk) return;
-    const canStage = !!workdir && !ignoreWhitespace;
+    const canStage = !!workdir;
     // Lignes : la sélection si la ligne en fait partie, sinon la ligne seule.
     const lineTarget = line && lineRefs.refs.has(line) && selectable ? line : null;
     const many = lineTarget && selected.has(lineTarget) && selected.size > 1;
@@ -800,8 +799,6 @@ export function DiffView({
                           <button
                             type="button"
                             className="btn small ghost"
-                            disabled={ignoreWhitespace}
-                            title={ignoreWhitespace ? t('repo.diff.hunkDisabledWs') : undefined}
                             onClick={() => hunkAction(item.hunk, 'discard')}
                           >
                             <Undo2 size={13} /> {t('repo.diff.discard')}
@@ -809,8 +806,6 @@ export function DiffView({
                           <button
                             type="button"
                             className="btn small"
-                            disabled={ignoreWhitespace}
-                            title={ignoreWhitespace ? t('repo.diff.hunkDisabledWs') : undefined}
                             onClick={() => hunkAction(item.hunk, 'stage')}
                           >
                             <Plus size={13} /> {t('repo.diff.stageHunk')}
@@ -821,8 +816,6 @@ export function DiffView({
                         <button
                           type="button"
                           className="btn small"
-                          disabled={ignoreWhitespace}
-                          title={ignoreWhitespace ? t('repo.diff.hunkDisabledWs') : undefined}
                           onClick={() => hunkAction(item.hunk, 'unstage')}
                         >
                           <Minus size={13} /> {t('repo.diff.unstageHunk')}

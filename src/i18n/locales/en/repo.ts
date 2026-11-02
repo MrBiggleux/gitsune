@@ -354,7 +354,6 @@ export const repo: Messages['repo'] = {
     ignoreWhitespace: 'Ignore whitespace',
     showWhitespace: 'Show hidden symbols',
     syntax: 'Syntax highlighting',
-    hunkDisabledWs: 'Hunk staging is unavailable while whitespace is ignored',
     copyLine: 'Copy line',
     copyHunk: 'Copy hunk (patch)',
     copied: 'Copied to clipboard',

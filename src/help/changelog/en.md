@@ -51,6 +51,7 @@
 ### 🐛 Fixes
 
 - **diff:** without line wrapping, horizontal scrolling of the diff and of the review (side by side included) without clipped or overlapping lines
+- **diff:** with “Ignore whitespace”, Stage hunk, Discard and line selection available again: only the changes shown are taken
 - **tabs:** with tabs on the side, notifications panel opened beside its bell and groups shown as color dots when collapsed
 - **engine:** discarding files where only line endings or the encoding changed
 - **signing:** SSH signing with 1Password installed from the Microsoft Store

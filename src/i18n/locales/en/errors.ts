@@ -19,7 +19,6 @@ export const errors: Messages['errors'] = {
   emptyMessage: 'The commit message is empty.',
   noIdentity: 'Missing Git identity: set your name and email (user.name, user.email).',
   hunkNotFound: 'Hunk not found: the file has changed, refresh the view.',
-  hunkWithIgnoredWhitespace: 'Cannot stage a hunk while whitespace is ignored.',
   branchCheckedOut: 'Branch already checked out in another working copy ({subject}).',
   worktreeLocked: 'Worktree “{subject}” is locked: unlock it first.',
   worktreeHasChanges: 'Worktree “{subject}” has uncommitted changes.',

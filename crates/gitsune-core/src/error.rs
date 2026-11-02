@@ -29,7 +29,6 @@ pub enum ErrorCode {
     EmptyMessage,
     NoIdentity,
     HunkNotFound,
-    HunkWithIgnoredWhitespace,
     NoLinesSelected,
     BranchCheckedOut,
     WorktreeLocked,
@@ -333,9 +332,6 @@ impl fmt::Display for Error {
             ErrorCode::EmptyMessage => "message de commit vide".into(),
             ErrorCode::NoIdentity => "identité Git manquante (user.name, user.email)".into(),
             ErrorCode::HunkNotFound => "bloc introuvable, le fichier a changé".into(),
-            ErrorCode::HunkWithIgnoredWhitespace => {
-                "indexation d'un bloc impossible quand les espaces sont ignorés".into()
-            }
             ErrorCode::NoLinesSelected => "aucune ligne modifiée choisie".into(),
             ErrorCode::BranchCheckedOut => format!("branche déjà extraite dans un worktree ({s})"),
             ErrorCode::WorktreeLocked => format!("le worktree « {s} » est verrouillé"),

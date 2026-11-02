@@ -398,7 +398,6 @@ export const repo: Messages['repo'] = {
     ignoreWhitespace: 'Ignoriši razmake',
     showWhitespace: 'Prikaži skrivene simbole',
     syntax: 'Isticanje sintakse',
-    hunkDisabledWs: 'Stage hunka nije dostupan dok se razmaci ignorišu',
     copyLine: 'Kopiraj liniju',
     copyHunk: 'Kopiraj blok (patch)',
     copied: 'Kopirano u privremenu memoriju',
