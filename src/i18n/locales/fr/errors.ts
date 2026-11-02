@@ -63,6 +63,8 @@ export const errors = {
   authFailed: 'Authentification refusée par {subject} : ajoutez un compte avec un jeton.',
   sshKey:
     'Aucune clé SSH acceptée par {subject} : ajoutez votre clé à l’agent SSH ou associez-la à un compte.',
+  sshHostKey:
+    'Clé d’hôte SSH de {subject} inconnue ou modifiée : connectez-vous une fois depuis un terminal (`ssh -T git@{subject}`) pour l’enregistrer dans ~/.ssh/known_hosts, après avoir vérifié son empreinte.',
   certificate: 'Certificat refusé ({subject}).',
   network: 'Erreur réseau ({subject}).',
   transportInterrupted:

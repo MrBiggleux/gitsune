@@ -52,6 +52,7 @@
 
 - **diff:** bez preloma linija, horizontalno pomeranje diff-a i pregleda (uporedo takođe) bez odsečenih ili preklopljenih linija
 - **diff:** uz „Ignoriši razmake”, Stage hunk, Discard i izbor linija ponovo dostupni: uzimaju se samo prikazane izmene
+- **fetch:** automatski fetch više ne zapinje iza servera koji ćuti ili SSH agenta koji čeka (mrežni rok od 90 s, ostale kartice nastavljaju); sa više remote-ova, ostali se preuzimaju i kad jedan ne uspe, uz jasnu poruku za nepoznat SSH ključ hosta
 - **tabs:** sa karticama sa strane, panel obaveštenja se otvara pored zvona, a grupe su obojene tačke kad je panel skupljen
 - **engine:** odbacivanje fajlova kojima su se promenili samo krajevi linija ili kodiranje
 - **signing:** SSH potpisivanje sa 1Password-om instaliranim iz Microsoft Store-a

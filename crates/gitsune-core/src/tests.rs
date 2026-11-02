@@ -678,6 +678,71 @@ fn bare_server() -> (TempDir, String) {
 }
 
 #[test]
+fn fetch_de_plusieurs_remotes_dont_un_en_echec() {
+    let (_server, url) = bare_server();
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", &url).unwrap();
+    let progress = no_progress();
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+
+    // B, clone de A, avec un remote injoignable, premier dans l'ordre (alphabétique) des
+    // remotes : il ne doit plus empêcher la récupération des autres.
+    let parent = tempfile::tempdir().unwrap();
+    let cloned = remote::clone(
+        &CloneOptions {
+            url: url.clone(),
+            parent: parent.path().to_string_lossy().into_owned(),
+            name: Some("b".into()),
+            account_id: None,
+            submodules: false,
+            branch: None,
+        },
+        &NoCredentials,
+        &progress,
+    )
+    .unwrap();
+    configure(Path::new(&cloned));
+    let b = Repo {
+        _dir: parent,
+        path: PathBuf::from(&cloned),
+    };
+    let missing = b.path.join("absent.git").to_string_lossy().into_owned();
+    remote::add_remote(b.p(), "aaa", &missing).unwrap();
+    let err =
+        remote::fetch(b.p(), &FetchOptions::default(), &NoCredentials, &progress).unwrap_err();
+    assert!(
+        err.detail.as_deref().unwrap_or("").starts_with("« aaa »"),
+        "{err:?}"
+    );
+    let repo = git2::Repository::open(b.p()).unwrap();
+    let before = repo.refname_to_id("refs/remotes/origin/main").unwrap();
+
+    // Pull avec « fetch de tous les remotes » : le remote de la branche suivie suffit.
+    let c2 = a.commit("a.txt", "a2\n", "second");
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    // Fetch de tous les remotes : `origin` récupéré malgré l'échec de `aaa`.
+    assert!(remote::fetch(b.p(), &FetchOptions::default(), &NoCredentials, &progress).is_err());
+    let after = repo.refname_to_id("refs/remotes/origin/main").unwrap();
+    assert_ne!(before, after);
+    assert_eq!(after.to_string(), c2);
+    let c3 = a.commit("a.txt", "a3\n", "troisième");
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    let pulled = remote::pull(
+        b.p(),
+        &PullOptions {
+            fetch_all: true,
+            ..Default::default()
+        },
+        &NoCredentials,
+        &progress,
+    )
+    .unwrap();
+    assert_eq!(pulled, MergeOutcome::FastForward);
+    assert_eq!(repo::info(b.p()).unwrap().head.commit, Some(c3));
+}
+
+#[test]
 fn clonage_poussee_recuperation_tirage() {
     let (_server, url) = bare_server();
     let a = Repo::new();

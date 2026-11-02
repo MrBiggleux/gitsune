@@ -56,6 +56,8 @@ export const errors: Messages['errors'] = {
   authFailed: '{subject} je odbio prijavu: dodajte nalog sa tokenom.',
   sshKey:
     '{subject} nije prihvatio nijedan SSH ključ: dodajte ključ SSH agentu ili ga povežite sa nalogom.',
+  sshHostKey:
+    'SSH ključ hosta {subject} je nepoznat ili promenjen: povežite se jednom iz terminala (`ssh -T git@{subject}`) da ga sačuvate u ~/.ssh/known_hosts, pošto proverite njegov otisak.',
   certificate: 'Sertifikat je odbijen ({subject}).',
   network: 'Mrežna greška ({subject}).',
   transportInterrupted:

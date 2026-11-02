@@ -69,6 +69,9 @@ pub enum ErrorCode {
     StaleLease,
     AuthFailed,
     SshKey,
+    /// Clé d'hôte SSH absente de `~/.ssh/known_hosts`, ou différente de celle qui y est
+    /// notée ; `subject` : l'hôte.
+    SshHostKey,
     Certificate,
     Network,
     /// Connexion coupée pendant un transfert (fin de flux inattendue, connexion
@@ -269,6 +272,8 @@ impl From<git2::Error> for Error {
             G::Locked => ErrorCode::Locked,
             G::InvalidSpec => ErrorCode::InvalidRefName,
             G::Timeout => ErrorCode::Timeout,
+            // Délai réseau dépassé côté SSH (libssh2) : « Timed out waiting on socket ».
+            _ if e.message().to_ascii_lowercase().contains("timed out") => ErrorCode::Timeout,
             G::Owner => ErrorCode::DubiousOwnership,
             _ => match e.class() {
                 C::Net | C::Ssh | C::Http | C::Ssl => ErrorCode::Network,
@@ -376,6 +381,9 @@ impl fmt::Display for Error {
             ErrorCode::StaleLease => "la branche distante a changé depuis la récupération".into(),
             ErrorCode::AuthFailed => format!("authentification refusée par « {s} »"),
             ErrorCode::SshKey => format!("aucune clé SSH acceptée par « {s} »"),
+            ErrorCode::SshHostKey => {
+                format!("clé d'hôte SSH de « {s} » inconnue ou modifiée (known_hosts)")
+            }
             ErrorCode::Certificate => "certificat refusé".into(),
             ErrorCode::Network => "erreur réseau".into(),
             ErrorCode::TransportInterrupted => {
@@ -526,5 +534,13 @@ mod tests {
             serde_json::to_value(Error::new(ErrorCode::RejectedNonFastForward)).unwrap()["code"],
             "rejectedNonFastForward"
         );
+        // Délai SSH dépassé (libssh2) : « délai dépassé », pas une erreur réseau vague.
+        let e: Error = git2::Error::new(
+            git2::ErrorCode::GenericError,
+            git2::ErrorClass::Ssh,
+            "failed to start SSH session: Timed out waiting on socket",
+        )
+        .into();
+        assert_eq!(e.code, ErrorCode::Timeout);
     }
 }

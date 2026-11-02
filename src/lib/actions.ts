@@ -186,6 +186,7 @@ const NETWORK_ERRORS = new Set([
   'timeout',
   'authFailed',
   'sshKey',
+  'sshHostKey',
   'certificate',
   'remoteNotFound',
   'missingToken',

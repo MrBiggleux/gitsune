@@ -20,6 +20,7 @@ import { PANELS, TOGGLE_PANEL_EVENT, useLayout, type PanelCommand } from '../../
 import { useRecent } from '../../store/recent';
 import { useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
+import { exclusiveFetch } from '../../store/tabStatus';
 import { autoFetchMinutesOf, useRepoSettings } from '../../store/repoSettings';
 import { attempt } from '../../store/toasts';
 import { useTabs } from '../../store/tabs';
@@ -53,19 +54,19 @@ import { Toolbar } from './Toolbar';
 /** Largeur minimale de la zone centrale : en dessous, les panneaux passent en superposition. */
 const CENTER_MIN = 260;
 
-// Fetchs automatiques en cours : la fenêtre qui revient (`focus` puis `visibilitychange`)
-// ou le fetch d'ouverture ne doivent pas en lancer un second sur le même dépôt.
-const autoFetching = new Set<string>();
+// Dernière tentative de fetch automatique par dépôt : après un échec (hôte SSH injoignable,
+// clé refusée…), le suivant attend l'intervalle entier au lieu de repartir chaque minute.
+const autoFetchTried = new Map<string, number>();
 
-/** Fetch automatique (silencieux) du dépôt de l'onglet actif, un seul à la fois. */
+/**
+ * Fetch automatique (silencieux) du dépôt de l'onglet actif. Un seul à la fois par dépôt,
+ * y compris avec le fetch d'arrière-plan : la fenêtre qui revient (`focus` puis
+ * `visibilitychange`), le fetch d'ouverture ou un fetch commencé quand l'onglet était
+ * inactif n'en lancent pas un second.
+ */
 async function autoFetch(path: string) {
-  if (autoFetching.has(path)) return;
-  autoFetching.add(path);
-  try {
-    await git.fetch(path, true);
-  } finally {
-    autoFetching.delete(path);
-  }
+  autoFetchTried.set(path, Date.now());
+  await exclusiveFetch(path, () => git.fetch(path, true));
 }
 
 /**
@@ -194,7 +195,8 @@ export function RepoView({ path }: { path: string }) {
     if (!autoFetchMinutes) return;
     const check = () => {
       const r = useRepos.getState().repos[path];
-      if (r?.info?.remotes.length && Date.now() - r.lastFetch > autoFetchMinutes * 60_000 - 5000)
+      const last = Math.max(r?.lastFetch ?? 0, autoFetchTried.get(path) ?? 0);
+      if (r?.info?.remotes.length && Date.now() - last > autoFetchMinutes * 60_000 - 5000)
         void autoFetch(path);
     };
     const onVisible = () => document.visibilityState === 'visible' && check();
