@@ -25,7 +25,11 @@ chrono.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots", "http2"] }
+# reqwest 0.13, aligné sur le kit du Bestiaire (rustls, certificats du système) ; `form` pour
+# la connexion Microsoft.
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "http2", "form"] }
+bestiaire-net.workspace = true
+bestiaire-connectors.workspace = true
 futures = "0.3"
 # Attente entre deux interrogations (connexion Microsoft), réponse WinHTTP en `http::Response`.
 tokio = { version = "1", features = ["time"] }

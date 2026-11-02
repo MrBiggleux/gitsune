@@ -50,6 +50,9 @@ jobs:
               - 'eslint.config.js'
               - '.prettier*'
               - 'CHANGELOG.md'
+              # Montée du kit du Bestiaire (paquets @bestiaire/*).
+              - '.gitmodules'
+              - 'vendor/**'
               - '.github/workflows/ci.yml'
             rust:
               - 'crates/**'
@@ -57,6 +60,9 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
+              # Montée du kit du Bestiaire (bestiaire-net, bestiaire-connectors).
+              - '.gitmodules'
+              - 'vendor/**'
               - '.github/workflows/ci.yml'
             core:
               - 'crates/gitsune-core/**'
@@ -72,6 +78,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
+          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -91,6 +102,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
+          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - name: Dépendances système de Tauri
         run: |
           sudo apt-get update
