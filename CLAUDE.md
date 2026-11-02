@@ -5,6 +5,17 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
 
 - Moteur : `crates/gitsune-core` (sans Tauri, testable seul). Commandes Tauri, comptes, trousseau,
   hébergeurs (GitHub, Azure DevOps, GitLab) : `src-tauri/src/`.
+- Kit du Bestiaire : sous-module `vendor/bestiaire` (`git submodule update --init` après un
+  clone ; `vendor/bestiaire/docs/KIT.md`). GitHub (PR, revue, issues, projets, « mes PR »,
+  connexion par code) et Jira passent par `bestiaire-connectors` (`github`, `jira`) et
+  `bestiaire-net` (client HTTP) : `src-tauri/src/providers/github*.rs`, `jira.rs`,
+  `github_login.rs` ne sont que des enveloppes, `kit.rs` convertit erreurs et types. Un défaut
+  du code partagé se corrige dans le dépôt `bestiaire`, puis on monte le sous-module
+  (`build(kit): …`) ; jamais de modification dans `vendor/`. Cargo : dépendances `path`,
+  `exclude = ["vendor"]` ; TypeScript : alias `@bestiaire/*` (types seulement dans les
+  moteurs `tauri.ts` / `demo.ts`). CI : `submodules: true` et le secret `BESTIAIRE_TOKEN`
+  (jeton à grain fin, Contents en lecture seule sur `bestiaire`). Docs : section « Kit du
+  Bestiaire » de docs/ARCHITECTURE.md.
 - Interface : `src/` (zustand, @tanstack/react-virtual, motion, lucide-react). Le contrat interface ↔
   moteur est `src/lib/backend/index.ts` + `src/lib/types.ts` ; garder `tauri.ts`, `demo.ts` et les
   commandes Rust (`src-tauri/src/commands.rs`) alignés. Les types Rust sont sérialisés en camelCase

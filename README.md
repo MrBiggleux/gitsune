@@ -44,6 +44,9 @@
   d’élément chez Azure et Bitbucket), fermeture (terminée ou non prévue), étiquettes et personnes
   assignées, branche pour une issue ; tableaux avec glisser-déposer des cartes : GitHub Projects
   (colonne « Status »), tableaux GitLab (listes d’étiquettes) et tableaux d’équipe Azure Boards.
+- **Jira** (facultatif, Réglages › Liens et tickets) : sites Cloud ou Server / Data Center, titre,
+  statut, type, priorité et personne assignée des tickets cités dans les commits ; tickets qui
+  vous sont assignés dans « Mon travail ».
 - **Paramètres du dépôt** (dans son `.git/config`) : branche principale et **branches
   protégées** (cadenas, confirmation avant suppression ou poussée forcée) ; stratégie de pull
   (fusion, rebase, avance rapide seulement), élagage et récupération automatique propres au
@@ -78,6 +81,11 @@ Prérequis : Node.js 22, Rust stable ; sous Linux, les dépendances de Tauri
 compilation C++ de Visual Studio et [Strawberry Perl](https://strawberryperl.com/) (OpenSSL,
 compilé avec l'application pour les clés SSH ed25519 : le Perl de Git pour Windows ne
 convient pas, `OPENSSL_SRC_PERL` peut désigner le bon).
+
+Le code partagé de la suite (connecteurs GitHub et Jira, client HTTP) vient du kit du
+Bestiaire, sous-module privé `vendor/bestiaire` : `git clone --recurse-submodules`, ou
+`git submodule update --init` après un clone. La CI le lit avec le secret `BESTIAIRE_TOKEN`
+(jeton à grain fin limité au dépôt `bestiaire`, Contents en lecture seule).
 
 ```sh
 npm install
