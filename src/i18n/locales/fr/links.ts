@@ -21,4 +21,24 @@ export const links = {
   presets: 'Modèles…',
   test: 'Essai',
   sampleText: 'PROJ-42 : corrige le calcul (voir https://exemple.fr/doc)',
+  deep: {
+    invalidTitle: 'Lien gitsune:// refusé',
+    invalid: {
+      repo: 'Le dépôt doit être le chemin absolu d’un dossier local.',
+      path: 'Chemin de fichier invalide : relatif au dépôt, sans « .. ».',
+      sha: 'Identifiant de commit invalide.',
+      line: 'Numéro de ligne invalide.',
+      name: 'Nom de branche invalide.',
+      message: 'Message de commit vide ou trop long.',
+    },
+    branchCurrent: 'Déjà sur la branche {name}',
+    branchMissing: 'La branche {name} n’existe pas',
+    switchTitle: 'Basculer sur la branche {name} ?',
+    switchMessage: 'Un lien d’une autre application demande d’extraire la branche {name}.',
+    switch: 'Basculer',
+    replaceTitle: 'Remplacer le message de commit ?',
+    replaceMessage:
+      'Un lien d’une autre application propose un message. Le brouillon en cours (« {message} ») sera remplacé.',
+    replace: 'Remplacer',
+  },
 };

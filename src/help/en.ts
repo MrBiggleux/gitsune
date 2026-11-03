@@ -512,13 +512,14 @@ export const en: HelpContent = {
       title: 'Links, terminal and clipboard',
       summary: 'Hosts’ “Open with…” buttons, copied URL, terminal in the repository.',
       keywords:
-        'clone link open with x-github-client git-client clipboard url terminal administrator command folder',
+        'clone link open with x-github-client git-client clipboard url terminal administrator command folder deep links gitsune baku blame history message',
       blocks: [
         {
           type: 'list',
           items: [
             '**Clone links**: the hosts’ “Open with…” buttons (GitHub Desktop, Azure DevOps…) open the clone dialog prefilled. Turn them on in Settings › Git.',
             '**Clipboard**: a copied repository URL (link, repository page, `git clone` command) is picked up when the clone dialog opens.',
+            '**`gitsune://` links**: the other applications of the suite (Baku) open Gitsune at a precise place: a repository, a file’s history, a commit, the blame of a line, a branch, or a prefilled commit message. The repository must exist on this machine (absolute path) and the parameters are checked; checking out or creating a branch asks for confirmation, and a prefilled message is never committed automatically. This protocol stays associated even when clone links are disabled.',
             '**Terminal** in the repository: {key:terminal}, or the toolbar button (right-click: as administrator on Windows).',
           ],
         },
@@ -527,6 +528,11 @@ export const en: HelpContent = {
           text: 'For another terminal, set its command in Settings › Git; `{path}` is replaced by the repository folder:',
         },
         { type: 'code', title: 'Terminal command', code: 'wezterm start --cwd {path}' },
+        {
+          type: 'code',
+          title: 'gitsune:// links (encoded parameters)',
+          code: 'gitsune://open?repo=<repo>\ngitsune://history?repo=<repo>&path=<file>\ngitsune://commit?repo=<repo>&sha=<commit>\ngitsune://blame?repo=<repo>&path=<file>&line=<line>\ngitsune://branch?repo=<repo>&name=<branch>&create=1\ngitsune://commit-message?repo=<repo>&message=<message>',
+        },
       ],
     },
     settings: {

@@ -132,6 +132,18 @@
   jusqu'à ce que l'interface les prenne, `src/lib/cloneLinks.ts` les analyse (et le texte du
   presse-papier à l'ouverture du dialogue de clone) en n'acceptant que https, http, ssh, git
   et la forme `utilisateur@hôte:chemin`.
+- **Liens profonds `gitsune://`** (pour les autres applications de la suite, Baku d'abord) :
+  `open?repo=`, `history?repo=&path=`, `commit?repo=&sha=`, `blame?repo=&path=&line=`,
+  `branch?repo=&name=&create=1` et `commit-message?repo=&message=` (paramètres encodés, chemin
+  absolu du dépôt). Même chemin que les liens de clonage (instance unique, `links.rs`, 16 Kio
+  au plus pour `gitsune:`) ; `src/lib/gitsuneLinks.ts` les analyse et valide chaque paramètre
+  (dépôt absolu sans `..`, fichier relatif au dépôt, SHA hexadécimal, ligne, nom de branche
+  `check-ref-format`, message sans caractère de contrôle, tailles bornées ; testé),
+  `src/lib/gitsuneLinkActions.ts` les exécute : le dépôt doit s'ouvrir (onglet), extraire une
+  branche se confirme, la créer passe par le dialogue de création prérempli, et le message
+  n'est que prérempli dans la zone de commit (`store/commitPrefill.ts`, remplacement d'un
+  brouillon confirmé), jamais commité. Le protocole `gitsune:` reste associé même quand le
+  réglage des liens de clonage est désactivé : Baku détecte Gitsune par lui.
 - **Connexion GitHub** (`src-tauri/src/github_login.rs`) : jeton personnel, ou connexion par
   code (OAuth device flow du kit, github.com seulement) avec l'application OAuth de Gitsune
   (identifiant client public `CLIENT_ID`, aucun secret ; tant qu'il manque, le bouton est

@@ -22,4 +22,24 @@ export const links: Messages['links'] = {
   presets: 'Šabloni…',
   test: 'Proba',
   sampleText: 'PROJ-42: ispravlja proračun (vidi https://primer.rs/doc)',
+  deep: {
+    invalidTitle: 'Link gitsune:// je odbijen',
+    invalid: {
+      repo: 'Repozitorijum mora biti apsolutna putanja lokalnog foldera.',
+      path: 'Neispravna putanja fajla: relativna u odnosu na repozitorijum, bez „..”.',
+      sha: 'Neispravan identifikator commita.',
+      line: 'Neispravan broj linije.',
+      name: 'Neispravno ime grane.',
+      message: 'Poruka commita je prazna ili predugačka.',
+    },
+    branchCurrent: 'Već ste na grani {name}',
+    branchMissing: 'Grana {name} ne postoji',
+    switchTitle: 'Preći na granu {name}?',
+    switchMessage: 'Link iz druge aplikacije traži checkout grane {name}.',
+    switch: 'Pređi',
+    replaceTitle: 'Zameniti poruku commita?',
+    replaceMessage:
+      'Link iz druge aplikacije predlaže poruku. Trenutni nacrt („{message}”) biće zamenjen.',
+    replace: 'Zameni',
+  },
 };

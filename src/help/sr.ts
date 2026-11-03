@@ -514,13 +514,14 @@ export const sr: HelpContent = {
       title: 'Linkovi, terminal i privremena memorija',
       summary: '„Otvori sa…” dugmad hostova, kopirani URL, terminal u repozitorijumu.',
       keywords:
-        'link kloniranje otvori sa x-github-client git-client clipboard privremena memorija url terminal administrator komanda folder',
+        'link kloniranje otvori sa x-github-client git-client clipboard privremena memorija url terminal administrator komanda folder duboki linkovi gitsune baku blame istorija poruka',
       blocks: [
         {
           type: 'list',
           items: [
             '**Linkovi za kloniranje**: dugmad „Otvori sa…” hostova (GitHub Desktop, Azure DevOps…) otvaraju popunjen dijalog za clone. Uključuju se u Podešavanja › Git.',
             '**Privremena memorija**: kopirani URL repozitorijuma (link, stranica repozitorijuma, komanda `git clone`) preuzima se pri otvaranju dijaloga za clone.',
+            '**Linkovi `gitsune://`**: druge aplikacije iz paketa (Baku) otvaraju Gitsune na tačno određenom mestu: repozitorijum, istoriju fajla, commit, blame linije, granu ili unapred popunjenu poruku commita. Repozitorijum mora postojati na ovom računaru (apsolutna putanja), a parametri se proveravaju; checkout ili pravljenje grane traži potvrdu, a popunjena poruka se nikad ne commituje automatski. Ovaj protokol ostaje povezan i kada su linkovi za clone isključeni.',
             '**Terminal** u repozitorijumu: {key:terminal}, ili dugme na traci alata (desni klik: kao administrator na Windows-u).',
           ],
         },
@@ -529,6 +530,11 @@ export const sr: HelpContent = {
           text: 'Za drugi terminal, upišite njegovu komandu u Podešavanja › Git; `{path}` se zamenjuje folderom repozitorijuma:',
         },
         { type: 'code', title: 'Komanda terminala', code: 'wezterm start --cwd {path}' },
+        {
+          type: 'code',
+          title: 'Linkovi gitsune:// (kodirani parametri)',
+          code: 'gitsune://open?repo=<repo>\ngitsune://history?repo=<repo>&path=<fajl>\ngitsune://commit?repo=<repo>&sha=<commit>\ngitsune://blame?repo=<repo>&path=<fajl>&line=<linija>\ngitsune://branch?repo=<repo>&name=<grana>&create=1\ngitsune://commit-message?repo=<repo>&message=<message>',
+        },
       ],
     },
     settings: {

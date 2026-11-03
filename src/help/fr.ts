@@ -516,13 +516,14 @@ export const fr: HelpContent = {
       title: 'Liens, terminal et presse-papier',
       summary: '« Ouvrir avec… » des hébergeurs, URL copiée, terminal dans le dépôt.',
       keywords:
-        'lien clonage ouvrir avec x-github-client git-client presse-papier url terminal administrateur commande dossier',
+        'lien liens profonds gitsune baku blame historique message clonage ouvrir avec x-github-client git-client presse-papier url terminal administrateur commande dossier',
       blocks: [
         {
           type: 'list',
           items: [
             '**Liens de clonage** : les boutons « Ouvrir avec… » des hébergeurs (GitHub Desktop, Azure DevOps…) ouvrent le dialogue de clone prérempli. À activer dans Réglages › Git.',
             '**Presse-papier** : une URL de dépôt copiée (lien, page du dépôt, commande `git clone`) est reprise à l’ouverture du dialogue de clone.',
+            '**Liens `gitsune://`** : les autres applications de la suite (Baku) ouvrent Gitsune à un endroit précis : un dépôt, l’historique d’un fichier, un commit, le blame d’une ligne, une branche, ou le message de commit prérempli. Le dépôt doit exister sur ce poste (chemin absolu) et les paramètres sont vérifiés ; extraire ou créer une branche se confirme, et un message prérempli n’est jamais commité d’office. Ce protocole reste associé même si les liens de clonage sont désactivés.',
             '**Terminal** dans le dépôt : {key:terminal}, ou le bouton de la barre d’outils (clic droit : en administrateur sous Windows).',
           ],
         },
@@ -531,6 +532,11 @@ export const fr: HelpContent = {
           text: 'Pour un autre terminal, renseignez sa commande dans Réglages › Git ; `{path}` y est remplacé par le dossier du dépôt :',
         },
         { type: 'code', title: 'Commande du terminal', code: 'wezterm start --cwd {path}' },
+        {
+          type: 'code',
+          title: 'Liens gitsune:// (paramètres encodés)',
+          code: 'gitsune://open?repo=<dépôt>\ngitsune://history?repo=<dépôt>&path=<fichier>\ngitsune://commit?repo=<dépôt>&sha=<commit>\ngitsune://blame?repo=<dépôt>&path=<fichier>&line=<ligne>\ngitsune://branch?repo=<dépôt>&name=<branche>&create=1\ngitsune://commit-message?repo=<dépôt>&message=<message>',
+        },
       ],
     },
     settings: {

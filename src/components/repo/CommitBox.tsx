@@ -16,6 +16,7 @@ import { formatShortcut } from '../../lib/shortcuts';
 import type { SpellLanguage } from '../../lib/spell/languages';
 import type { HeadInfo, RepoState } from '../../lib/types';
 import { useAiEnabled } from '../../store/assist';
+import { commitDrafts as drafts, useCommitPrefill } from '../../store/commitPrefill';
 import { useHooks } from '../../store/hooks';
 import { useLayout } from '../../store/layout';
 import { useRepoSettings } from '../../store/repoSettings';
@@ -25,9 +26,6 @@ import { Kbd } from '../ui';
 import { CommitAuthor, CommitTarget } from './CommitAuthor';
 import { CommitAiButton, ReviewButton } from './CommitAiButton';
 import { ConventionBar } from './CommitConvention';
-
-/** Brouillons de message de commit, par dépôt (gardés en changeant d'onglet). */
-const drafts = new Map<string, { summary: string; body: string }>();
 
 /** Hooks que « Sans hooks » saute (post-commit s'exécute toujours, comme avec Git). */
 const COMMIT_HOOKS = ['pre-commit', 'commit-msg'];
@@ -93,6 +91,23 @@ export const CommitBox = memo(function CommitBox({
   useEffect(() => {
     drafts.set(path, { summary, body });
   }, [path, summary, body]);
+
+  // Message proposé par un lien `gitsune://commit-message` (Baku…) : repris une fois, puis
+  // retiré du store. Astuce React : même motif que le modèle ci-dessus, pendant le rendu.
+  const prefill = useCommitPrefill((s) => s.messages[path]);
+  const [seenPrefill, setSeenPrefill] = useState<string | undefined>(undefined);
+  if (prefill !== seenPrefill) {
+    setSeenPrefill(prefill);
+    if (prefill !== undefined) {
+      const [first, ...rest] = prefill.split('\n');
+      setSummary(first.trim());
+      setBody(rest.join('\n').trim());
+      setAmend(false);
+    }
+  }
+  useEffect(() => {
+    if (prefill !== undefined) useCommitPrefill.getState().take(path);
+  }, [path, prefill]);
 
   const messageHeight = useLayout((s) => s.sizes.wipMessage);
 

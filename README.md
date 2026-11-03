@@ -70,6 +70,9 @@
 - **Thèmes** : Gitsune, Darcula, One Dark, Nord, Solarized, GitHub, IntelliJ… ; couleur d’accent,
   densité, police du code ; mise en page adaptée aux grands écrans comme aux fenêtres étroites ;
   animations (désactivables).
+- **Liens `gitsune://`** pour les autres applications de la suite (Baku) : ouvrir un dépôt,
+  l’historique d’un fichier, un commit, le blame d’une ligne, une branche (avec confirmation)
+  ou préremplir le message de commit (jamais commité d’office).
 - **Palette de commandes** (Ctrl+K) : actions, branches, dépôts récents, onglets.
 - **Aide intégrée** (F1) : guide par sujets avec recherche, raccourcis clavier, notes de
   version affichées après chaque mise à jour.
