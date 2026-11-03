@@ -19,9 +19,11 @@ serde_json = "1.0"
 thiserror = "2"
 chrono = "0.4"
 tempfile = "3.27"
-# Kit du Bestiaire : client HTTP commun et connecteurs (GitHub, Jira).
+# Kit du Bestiaire : client HTTP commun, connecteurs (GitHub, Jira) et couche IA.
 bestiaire-net = { path = "vendor/bestiaire/crates/bestiaire-net" }
 bestiaire-connectors = { path = "vendor/bestiaire/crates/bestiaire-connectors" }
+bestiaire-ai = { path = "vendor/bestiaire/crates/bestiaire-ai" }
+bestiaire-secrets = { path = "vendor/bestiaire/crates/bestiaire-secrets" }
 
 [profile.release]
 codegen-units = 1

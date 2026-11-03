@@ -158,20 +158,27 @@
 - **Relecture d'une PR de l'organisation** (`src/lib/reviewPr.ts`,
   `gitsune_core::hosted::find_clone`) : clone local retrouvé parmi les dépôts connus d'après
   leurs remotes, sinon clonage proposé puis vue de relecture.
-- **Aides IA** (`src-tauri/src/ai.rs`, `copilot.rs`) : désactivées par défaut. Claude (API
-  Messages), OpenAI (API Responses) et Gemini (`streamGenerateContent`) en HTTP direct, réponse en
-  flux (SSE) relayée à l'interface par l'événement `gitsune://ai`, demandes annulables ; clés
-  d'API dans le trousseau (`ai:<fournisseur>`). GitHub Copilot passe par la CLI de l'utilisateur
-  (`copilot`, connectée par `copilot login` ou `gh`) en mode non interactif, sans aucun outil
-  (`--available-tools none`), demande sur l'entrée standard, dans un dossier de travail vide.
-  Modèle local : tout serveur compatible avec l'API « Chat Completions » d'OpenAI (LM Studio,
-  Ollama, Jan, llama.cpp), à l'adresse réglée dans l'interface (`aiLocalUrl`), sans clé, par
-  un client sans proxy ; modèles listés par `GET /models`, diff plus court (petite fenêtre de
-  contexte), réflexion `<think>` retirée par l'interface (`withoutThinking`).
-  Point d'accès compatible OpenAI (repris de Kodama : corriger ensemble) : même API et même
-  chemin que le modèle local (`complete_local`, `local_models`), mais à l'adresse
-  `aiCompatibleUrl`, avec la clé personnelle du trousseau (`ai:compatible`, en `Bearer`) et
-  le client ordinaire (proxy du système) ; 401 / 403 → clé refusée.
+- **Aides IA** (`src-tauri/src/ai.rs`, couche `bestiaire-ai` du kit) : désactivées par
+  défaut. `ai.rs` ne garde que les consignes de Gitsune (message de commit, explications d'un
+  commit et d'une branche, revue avant commit, revue de PR, conflits, fichiers d'assistant,
+  hooks) ; les commandes `ai_*` et `copilot_*` de `commands.rs` transmettent au service
+  `bestiaire_ai::Ai` (`AppState.ai`, construit par `kit::ai` avec le trousseau de Gitsune :
+  clés sous `ai:<fournisseur>`, jamais envoyées à l'interface). Le kit fait le reste : Claude
+  (API Messages), OpenAI (API Responses) et Gemini (`streamGenerateContent`) en HTTP direct,
+  réponse en flux (SSE) relayée à l'interface par l'événement `gitsune://ai`, demandes
+  annulables (`ai_cancel`), reprises sur 429 / 503 / 529 avant le flux, flux coupé signalé
+  (`network`). GitHub Copilot passe par la CLI de l'utilisateur (`bestiaire_ai::copilot`,
+  connectée par `copilot login` ou `gh`) en mode non interactif, sans aucun outil, dans un
+  dossier de travail vide. Modèle local : tout serveur compatible avec l'API « Chat
+  Completions » d'OpenAI (LM Studio, Ollama, Jan, llama.cpp), à l'adresse réglée dans
+  l'interface (`aiLocalUrl`), sans clé ni proxy ; modèles listés par `GET /models`, contexte
+  plus court (`Provider::input_budget`), réflexion `<think>` retirée par l'interface
+  (`withoutThinking`). Point d'accès compatible OpenAI : même API, à l'adresse
+  `aiCompatibleUrl`, avec la clé personnelle du trousseau (`ai:compatible`) et le proxy du
+  système. Erreurs du kit converties par `kit::ai_error` (sujet : la marque, l'hôte de
+  l'adresse ou le modèle). Catalogue des fournisseurs et des modèles côté interface :
+  `@bestiaire/ai` (`knownModels`, `providerInfo`, `formatPrice` dans la langue de
+  l'interface), relu par `src/lib/assist.ts`.
   Le contexte (diff indexé ou d'un commit, borné ; résumés récents) vient de
   `gitsune-core::assist` ; les consignes sont dans `ai.rs`.
   L'interrupteur « Fonctions IA » (`aiEnabled`) masque toute l'interface liée à l'IA
@@ -507,26 +514,37 @@ dans `vendor/`, puis on monte le sous-module (`build(kit): …`).
   `providerNotFound`, `api` → `providerApi`… ; nouveaux : `ssoRequired`, `rateLimited`,
   `blocked`, `issueNotFound`, `pullRequestNotFound`, `deviceCodeExpired`,
   `authorizationDenied`, `deviceFlowDisabled`) et leurs types (même sérialisation que le
-  contrat commun). reqwest 0.13 comme le kit (Azure DevOps, GitLab, Bitbucket, mises à jour et
-  IA gardent leur client `providers::client()`).
+  contrat commun). `bestiaire-ai` : couche IA (fournisseurs, flux, Copilot CLI) par le service
+  `Ai` de `kit::ai`, qui lui prête le trousseau de Gitsune (`SecretStore` adapté à
+  `bestiaire-secrets`, même service `gitsune`, mêmes noms `ai:<fournisseur>`) ;
+  `kit::ai_error` convertit ses codes (`aiProvider` remplace `providerApi` pour l'IA,
+  `processFailed` → `commandFailed`, `internal` → `task`, `aiKeystore` →
+  `keyringUnavailable` ; un test vérifie que chaque code a sa traduction). reqwest 0.13 comme
+  le kit (Azure DevOps, GitLab, Bitbucket et mises à jour gardent leur client
+  `providers::client()`).
 - **Un GitHub Enterprise Server** est un hôte saisi par l'utilisateur : la protection du kit
   contre les adresses locales et privées est levée pour lui (`local_network`), jamais pour
   github.com.
 - **TypeScript** : alias `@bestiaire/*` (`vite.config.ts`, `tsconfig.app.json`) vers les
   sources de `vendor/bestiaire/packages/*`. `@bestiaire/connectors` donne le type `JiraIssue`
-  et les aides `suggestDeployment`, `looksLocal`, `atlassianDate`. Les moteurs (`tauri.ts`,
+  et les aides `suggestDeployment`, `looksLocal`, `atlassianDate` ; `@bestiaire/ai` les types
+  de la couche IA (`AiProvider`, `AiKeyStatus`, `CopilotStatus`…), le catalogue des modèles
+  (`catalog.json`, d'où `resolveJsonModule` dans `tsconfig.app.json`) et `withoutThinking`,
+  `withoutFence`, `promptLanguage`. Les moteurs (`tauri.ts`,
   `demo.ts`) n'en importent que des types (découpage, `scripts/check-bundle.mjs`). ESLint et
   Prettier ignorent `vendor/`.
 - **CI** : `actions/checkout` avec `submodules: true` et `token: ${{ secrets.BESTIAIRE_TOKEN }}`
   (jeton à grain fin limité au dépôt `bestiaire`, Contents en lecture seule) ; `vendor/**` et
   `.gitmodules` dans les filtres de chemins.
 
-| Repris dans le kit                                  | Depuis Gitsune                                                                                 | Enveloppe dans Gitsune                                         |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `bestiaire_connectors::github`                      | `providers/{github,github_issues,github_review,github_org,my_prs}.rs`, `accounts.rs` (ae9906a) | `providers/github*.rs`, `my_prs.rs`, `github_login.rs`         |
-| `bestiaire_connectors::jira`                        | branche `claude/jolly-turing-klsrc2` (2bfee43) `src-tauri/src/jira.rs`                         | `src-tauri/src/jira.rs` (interface reprise de la même branche) |
-| `bestiaire-net`                                     | `providers/mod.rs` (`client`, `check_status`, `net_error`)                                     | `kit.rs` (`client_config`)                                     |
-| `@bestiaire/connectors` (`hostedRules`, `linkify`…) | `src/lib/links.ts` (ae9906a)                                                                   | `src/lib/links.ts` reste la version utilisée                   |
+| Repris dans le kit                                  | Depuis Gitsune                                                                                 | Enveloppe dans Gitsune                                          |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `bestiaire_connectors::github`                      | `providers/{github,github_issues,github_review,github_org,my_prs}.rs`, `accounts.rs` (ae9906a) | `providers/github*.rs`, `my_prs.rs`, `github_login.rs`          |
+| `bestiaire_connectors::jira`                        | branche `claude/jolly-turing-klsrc2` (2bfee43) `src-tauri/src/jira.rs`                         | `src-tauri/src/jira.rs` (interface reprise de la même branche)  |
+| `bestiaire-net`                                     | `providers/mod.rs` (`client`, `check_status`, `net_error`)                                     | `kit.rs` (`client_config`)                                      |
+| `bestiaire-ai`                                      | `src-tauri/src/ai.rs` (transport), `copilot.rs`, `commands.rs` (`ai_*`, `copilot_*`) (d1e8270) | `ai.rs` (consignes), `commands.rs`, `kit.rs` (`ai`, `ai_error`) |
+| `@bestiaire/ai` (catalogue, `withoutFence`…)        | `src/lib/assist.ts` (d1e8270)                                                                  | `src/lib/assist.ts` (lecture propre à Gitsune)                  |
+| `@bestiaire/connectors` (`hostedRules`, `linkify`…) | `src/lib/links.ts` (ae9906a)                                                                   | `src/lib/links.ts` reste la version utilisée                    |
 
 ## Journal de l'application et centre de notifications
 

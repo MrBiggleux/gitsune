@@ -173,9 +173,10 @@ export const errors = {
   aiServerUnreachable:
     'Le serveur de modèles local ne répond pas à « {subject} » : démarrez-le (LM Studio : Developer › Start Server ; Ollama : lancez l’application) ou corrigez l’adresse dans Réglages › IA.',
   aiModelMissing:
-    'Modèle « {subject} » introuvable sur le serveur local : téléchargez-le ou chargez-le, ou choisissez-en un autre dans Réglages › IA.',
+    'Modèle « {subject} » introuvable : choisissez-en un autre dans Réglages › IA (serveur local : téléchargez-le ou chargez-le).',
   aiContextExceeded:
-    'La demande dépasse la fenêtre de contexte de {subject} : augmentez-la dans le serveur local (LM Studio : Context Length ; Ollama : num_ctx) ou envoyez moins de modifications.',
+    'La demande dépasse la fenêtre de contexte de {subject} : envoyez moins de modifications, ou augmentez-la dans le serveur local (LM Studio : Context Length ; Ollama : num_ctx).',
+  aiProvider: 'Erreur du service d’IA {subject}.',
   agentTasksDenied:
     'GitHub refuse l’accès aux tâches de l’agent Copilot ({subject}) : il faut un jeton à granularité fine (ou d’application GitHub) avec la permission « Agent tasks », un abonnement Copilot qui inclut l’agent cloud, et l’agent activé pour ce dépôt.',
   claudeMissing:

@@ -30,6 +30,10 @@ tauri-plugin-opener = "2"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "http2", "form"] }
 bestiaire-net.workspace = true
 bestiaire-connectors.workspace = true
+# Couche IA (fournisseurs, flux, Copilot CLI) ; `bestiaire-secrets` pour lui prêter le
+# trousseau de Gitsune.
+bestiaire-ai.workspace = true
+bestiaire-secrets.workspace = true
 futures = "0.3"
 # Attente entre deux interrogations (connexion Microsoft), réponse WinHTTP en `http::Response`.
 tokio = { version = "1", features = ["time"] }

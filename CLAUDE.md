@@ -16,6 +16,13 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
   moteurs `tauri.ts` / `demo.ts`). CI : `submodules: true` et le secret `BESTIAIRE_TOKEN`
   (jeton à grain fin, Contents en lecture seule sur `bestiaire`). Docs : section « Kit du
   Bestiaire » de docs/ARCHITECTURE.md.
+- Aides IA (désactivées par défaut) : couche `bestiaire-ai` du kit (fournisseurs, flux
+  annulables, Copilot CLI, clés `ai:<fournisseur>` au trousseau) par le service `Ai`
+  (`kit::ai`, `AppState.ai`) ; `src-tauri/src/ai.rs` ne garde que les consignes de Gitsune,
+  les commandes `ai_*` / `copilot_*` de `commands.rs` ne font que transmettre, `kit::ai_error`
+  convertit les erreurs (tout code du kit doit avoir sa traduction, vérifié par un test).
+  Catalogue des modèles et lecture des réponses : `@bestiaire/ai`, relu par `src/lib/assist.ts`
+  (prix par `formatPrice`, jamais de modèle recopié dans Gitsune).
 - Interface : `src/` (zustand, @tanstack/react-virtual, motion, lucide-react). Le contrat interface ↔
   moteur est `src/lib/backend/index.ts` + `src/lib/types.ts` ; garder `tauri.ts`, `demo.ts` et les
   commandes Rust (`src-tauri/src/commands.rs`) alignés. Les types Rust sont sérialisés en camelCase

@@ -211,13 +211,17 @@ pub enum ErrorCode {
     AiBusy,
     /// Le modèle a refusé de répondre ; `subject` : la catégorie donnée par le service.
     AiRefused,
-    /// Serveur de modèles local injoignable (LM Studio, Ollama… arrêté) ; `subject` : son
-    /// adresse.
+    /// Serveur de modèles local injoignable (LM Studio, Ollama… arrêté) ou adresse invalide ;
+    /// `subject` : son adresse.
     AiServerUnreachable,
-    /// Modèle inconnu du serveur local (ni téléchargé ni chargé) ; `subject` : le modèle.
+    /// Modèle inconnu du service, ou absent du serveur local (ni téléchargé ni chargé) ;
+    /// `subject` : le modèle.
     AiModelMissing,
-    /// Demande plus longue que la fenêtre de contexte du modèle local ; `subject` : le modèle.
+    /// Demande plus longue que la fenêtre de contexte du modèle ; `subject` : le modèle.
     AiContextExceeded,
+    /// Autre erreur du service d'IA, ou réponse illisible ; `subject` : l'hôte ou le
+    /// fournisseur, `detail` : le statut et le message du service.
+    AiProvider,
     /// API des tâches de l'agent cloud de Copilot refusée (jeton, permission « Agent tasks »,
     /// agent non activé) ; `subject` : l'hôte, `detail` : le message de GitHub.
     AgentTasksDenied,
@@ -492,8 +496,9 @@ impl fmt::Display for Error {
             ErrorCode::AiBusy => format!("{s} saturé ou limite de requêtes atteinte"),
             ErrorCode::AiRefused => format!("le modèle a refusé de répondre ({s})"),
             ErrorCode::AiServerUnreachable => format!("serveur de modèles injoignable : {s}"),
-            ErrorCode::AiModelMissing => format!("modèle introuvable sur le serveur local : {s}"),
+            ErrorCode::AiModelMissing => format!("modèle introuvable : {s}"),
             ErrorCode::AiContextExceeded => format!("demande trop longue pour le contexte de {s}"),
+            ErrorCode::AiProvider => format!("erreur du service d'IA « {s} »"),
             ErrorCode::AgentTasksDenied => format!("tâches de l'agent Copilot refusées par {s}"),
             ErrorCode::ClaudeMissing => "Claude Code (CLI claude) introuvable".to_string(),
             ErrorCode::CopilotMissing => "GitHub Copilot CLI introuvable".to_string(),

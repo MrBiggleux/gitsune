@@ -4,6 +4,17 @@
  * deux côtés alignés.
  */
 
+import type {
+  AiChunk,
+  AiKeyedService,
+  AiKeyHolder,
+  AiKeyStatus,
+  AiProvider,
+  AiText,
+  CopilotAuth,
+  CopilotStatus,
+  DeviceCode as CopilotCode,
+} from '@bestiaire/ai';
 import type { Deployment, JiraIssue } from '@bestiaire/connectors';
 
 /** Erreur structurée du moteur : `code` traduit côté interface (i18n, namespace `errors`). */
@@ -484,58 +495,24 @@ export interface ProgressEvent {
   bytes: number;
 }
 
+/*
+ * Aides IA : types du contrat de `bestiaire-ai` (kit du Bestiaire), sérialisés tels quels
+ * par les commandes de Gitsune.
+ */
+
 /**
  * Fournisseur d'IA : Claude, OpenAI, Gemini (clé d'API), GitHub Copilot (sa CLI), modèle
  * local (serveur compatible OpenAI : LM Studio, Ollama…, sans clé) ou point d'accès
  * compatible OpenAI avec sa clé (Azure OpenAI, Mistral, OpenRouter…).
  */
-export type AiService = 'anthropic' | 'openai' | 'gemini' | 'copilot' | 'local' | 'compatible';
-
-/** Fournisseurs à clé d'API (modèles proposés par Gitsune), rangée dans le trousseau. */
-export type AiKeyedService = Exclude<AiService, 'copilot' | 'local' | 'compatible'>;
-
-/** Fournisseurs dont la clé est au trousseau (dont le point d'accès compatible). */
-export type AiKeyHolder = AiKeyedService | 'compatible';
+export type AiService = AiProvider;
+export type { AiChunk, AiKeyedService, AiKeyHolder, AiText, CopilotAuth, CopilotStatus };
 
 /** Aides IA : clés enregistrées (les clés elles-mêmes ne quittent jamais le moteur). */
-export interface AiStatus {
-  anthropicKey: boolean;
-  openaiKey: boolean;
-  geminiKey: boolean;
-  compatibleKey: boolean;
-}
+export type AiStatus = AiKeyStatus;
 
 /** Code à saisir sur GitHub pour connecter Copilot CLI (flux « device code »). */
-export interface CopilotDeviceCode {
-  code: string;
-  /** Page où le saisir (`https://github.com/login/device`). */
-  url: string;
-}
-
-/** GitHub Copilot CLI : installée (trouvée) ou non, et sa version. */
-export interface CopilotStatus {
-  installed: boolean;
-  version: string | null;
-  /**
-   * Identification que la CLI utilisera, lue sur la machine sans requête (`null` ou absente :
-   * aucune, connexion à faire). Ne dit pas si le jeton est encore accepté.
-   */
-  auth?: CopilotAuth | null;
-}
-
-export interface CopilotAuth {
-  /** Variable d'environnement, `copilot login` ou session de GitHub CLI. */
-  source: 'env' | 'login' | 'gh';
-  login: string | null;
-  /** Hôte, ou nom de la variable d'environnement. */
-  detail: string | null;
-}
-
-/** Morceau de texte reçu pour une demande IA en cours (flux). */
-export interface AiChunk {
-  opId: string;
-  text: string;
-}
+export type CopilotDeviceCode = CopilotCode;
 
 /** Message de commit à rédiger : dépôt, modèle, langue à défaut d'historique, convention. */
 export interface AiCommitMessageRequest {
@@ -548,12 +525,6 @@ export interface AiCommitMessageRequest {
   language: string;
   convention: { types: string[]; scopes: string[] } | null;
   maxSummary: number;
-}
-
-/** Texte reçu, et s'il a été interrompu par l'utilisateur. */
-export interface AiText {
-  text: string;
-  cancelled: boolean;
 }
 
 /** Réponse portant sur un diff ; `truncated` : fichiers seulement résumés (diff trop long). */

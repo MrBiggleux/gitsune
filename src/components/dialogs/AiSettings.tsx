@@ -14,19 +14,20 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useT } from '../../i18n';
+import { useLocale, useT } from '../../i18n';
 import {
   AI_PROVIDERS,
   COMPATIBLE_EXAMPLES,
   COPILOT_AUTO,
   COPILOT_INSTALL_URL,
   DEFAULT_MODELS,
-  KEYED_SERVICES,
+  formatPrice,
+  knownModels,
   LOCAL_SERVERS,
   localServerOf,
+  providerInfo,
   type AiKeyedService,
   type AiProvider,
-  type LocalServerId,
 } from '../../lib/assist';
 import { backend } from '../../lib/backend';
 import type { CopilotDeviceCode } from '../../lib/types';
@@ -96,7 +97,10 @@ export function AiSettings() {
 /** Fournisseur à clé d'API : modèle et clé. */
 function KeyedSettings({ provider }: { provider: AiKeyedService }) {
   const t = useT();
-  const service = KEYED_SERVICES[provider];
+  const locale = useLocale();
+  // Catalogue du kit : modèles proposés (prix en dollars par million de jetons), page des clés.
+  const models = knownModels(provider);
+  const info = providerInfo(provider);
   const model = useSettings((s) => s.aiModels[provider] ?? DEFAULT_MODELS[provider]);
   const set = useSettings((s) => s.set);
   const status = useAssist((s) => s.status);
@@ -110,7 +114,7 @@ function KeyedSettings({ provider }: { provider: AiKeyedService }) {
 
   const saved = hasKey(status, provider);
   const typed = key.trim();
-  const tier = service.models.find((m) => m.id === model)?.tier;
+  const tier = models.find((m) => m.id === model)?.tier;
 
   /** Astuce React : une seule fonction pour les trois boutons, `busy` dit lequel tourne. */
   const run = async (kind: 'save' | 'verify' | 'remove', action: () => Promise<string>) => {
@@ -155,7 +159,11 @@ function KeyedSettings({ provider }: { provider: AiKeyedService }) {
             set({ aiModels: { ...useSettings.getState().aiModels, [provider]: id } })
           }
           aria-label={t('assist.model')}
-          options={service.models.map((m) => ({ value: m.id, label: m.name, hint: m.price }))}
+          options={models.map((m) => ({
+            value: m.id,
+            label: m.name,
+            hint: formatPrice(m, locale),
+          }))}
         />
       </Setting>
       <div className="setting column">
@@ -189,7 +197,7 @@ function KeyedSettings({ provider }: { provider: AiKeyedService }) {
               autoComplete="off"
               spellCheck={false}
               value={key}
-              placeholder={service.keyPlaceholder}
+              placeholder={info.keyPlaceholder ?? undefined}
               aria-label={t('assist.key')}
               onChange={(e) => setKey(e.target.value)}
             />
@@ -207,13 +215,15 @@ function KeyedSettings({ provider }: { provider: AiKeyedService }) {
           </button>
         </form>
         <div className="ai-key-actions">
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => void openLink(service.keysUrl)}
-          >
-            <ExternalLink size={14} /> {t('assist.createKey')}
-          </button>
+          {info.keysUrl && (
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => void openLink(info.keysUrl ?? '')}
+            >
+              <ExternalLink size={14} /> {t('assist.createKey')}
+            </button>
+          )}
           {saved && (
             <button
               type="button"
@@ -464,7 +474,7 @@ function LocalSettings() {
   return (
     <>
       <Setting title={t('assist.local.server')} desc={t('assist.local.serverDesc')}>
-        <Select<LocalServerId | 'custom'>
+        <Select<string>
           className="settings-select ai-select"
           value={server?.id ?? 'custom'}
           onChange={(id) => {
@@ -476,7 +486,7 @@ function LocalSettings() {
           aria-label={t('assist.local.server')}
           options={[
             ...LOCAL_SERVERS.map((s) => ({ value: s.id, label: s.name, hint: s.url })),
-            { value: 'custom' as const, label: t('assist.local.custom') },
+            { value: 'custom', label: t('assist.local.custom') },
           ]}
         />
       </Setting>

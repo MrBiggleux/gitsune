@@ -4176,7 +4176,7 @@ export const demoBackend: Backend = {
   },
   async claudeStatus() {
     await sleep(120);
-    return { installed: true, version: '2.1.310' };
+    return { installed: true, version: '2.1.310', auth: null };
   },
   async claudeSessions(path) {
     await sleep(150);

@@ -7,7 +7,6 @@ mod ai;
 mod applog;
 mod claude_cli;
 mod commands;
-mod copilot;
 mod credentials;
 mod entra;
 mod github_login;
@@ -122,8 +121,8 @@ pub fn run() {
             }
             app.manage(applog::FrontLimiter::default());
             let config = app.path().app_config_dir()?;
-            let accounts =
-                AccountStore::load(config.join("accounts.json"), Arc::new(KeyringStore::new()));
+            let secrets: Arc<dyn secrets::SecretStore> = Arc::new(KeyringStore::new());
+            let accounts = AccountStore::load(config.join("accounts.json"), secrets.clone());
             // Git et Git LFS embarqués (facultatifs, voir scripts/git-bundle.mjs).
             let bundled = app.path().resource_dir().ok().map(|d| d.join("git"));
             let global_hooks = GlobalHooksStore::load(config.join("global-hooks.json"));
@@ -144,13 +143,12 @@ pub fn run() {
                 sources: Arc::new(sources),
                 runtime: GitRuntime::new(bundled),
                 http: providers::client(),
-                local_http: ai::local_client(),
                 registry: config.join("repositories.json"),
                 mcp_settings: config.join("mcp.json"),
                 watchers: Watchers::default(),
                 rules_dir: config.join("workspaces"),
                 common_rules: config.join("common.gitconfig"),
-                ai: ai::AiJobs::default(),
+                ai: Arc::new(kit::ai(secrets)?),
                 programs: Arc::new(programs::ProgramsStore::load(config.join("programs.json"))),
             });
             Ok(())

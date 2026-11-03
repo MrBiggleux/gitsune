@@ -348,13 +348,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "bestiaire-ai"
+version = "0.1.0"
+dependencies = [
+ "bestiaire-net",
+ "bestiaire-secrets",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "bestiaire-connectors"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "base64 0.23.1",
  "bestiaire-net",
  "bestiaire-secrets",
+ "flate2",
  "futures-util",
+ "pulldown-cmark",
  "serde",
  "serde_json",
  "tokio",
@@ -1905,8 +1921,10 @@ version = "0.4.0"
 dependencies = [
  "arboard",
  "base64 0.22.1",
+ "bestiaire-ai",
  "bestiaire-connectors",
  "bestiaire-net",
+ "bestiaire-secrets",
  "chrono",
  "futures",
  "git2",
@@ -3953,6 +3971,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pulldown-cmark"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
+dependencies = [
+ "bitflags 2.13.2",
+ "memchr",
+ "unicase",
+]
+
+[[package]]
 name = "quick-xml"
 version = "0.41.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5957,6 +5986,12 @@ dependencies = [
  "tempfile",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "unicase"
+version = "2.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
 
 [[package]]
 name = "unicode-ident"

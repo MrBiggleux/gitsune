@@ -155,9 +155,10 @@ export const errors: Messages['errors'] = {
   aiServerUnreachable:
     'The local model server does not answer at “{subject}”: start it (LM Studio: Developer › Start Server; Ollama: open the app) or fix the address in Settings › AI.',
   aiModelMissing:
-    'Model “{subject}” was not found on the local server: download or load it, or choose another one in Settings › AI.',
+    'Model “{subject}” was not found: choose another one in Settings › AI (local server: download or load it).',
   aiContextExceeded:
-    'The request exceeds the context window of {subject}: raise it in the local server (LM Studio: Context Length; Ollama: num_ctx) or send fewer changes.',
+    'The request exceeds the context window of {subject}: send fewer changes, or raise it in the local server (LM Studio: Context Length; Ollama: num_ctx).',
+  aiProvider: 'Error from the AI service {subject}.',
   agentTasksDenied:
     'GitHub denies access to Copilot agent tasks ({subject}): this needs a fine-grained (or GitHub App) token with the “Agent tasks” permission, a Copilot plan that includes the cloud agent, and the agent enabled for this repository.',
   claudeMissing:

@@ -158,9 +158,10 @@ export const errors: Messages['errors'] = {
   aiServerUnreachable:
     'Lokalni server modela ne odgovara na „{subject}”: pokrenite ga (LM Studio: Developer › Start Server; Ollama: otvorite aplikaciju) ili ispravite adresu u Podešavanja › AI.',
   aiModelMissing:
-    'Model „{subject}” nije pronađen na lokalnom serveru: preuzmite ga ili učitajte, ili izaberite drugi u Podešavanja › AI.',
+    'Model „{subject}” nije pronađen: izaberite drugi u Podešavanja › AI (lokalni server: preuzmite ga ili učitajte).',
   aiContextExceeded:
-    'Zahtev premašuje kontekst modela {subject}: povećajte ga u lokalnom serveru (LM Studio: Context Length; Ollama: num_ctx) ili pošaljite manje izmena.',
+    'Zahtev premašuje kontekst modela {subject}: pošaljite manje izmena ili ga povećajte u lokalnom serveru (LM Studio: Context Length; Ollama: num_ctx).',
+  aiProvider: 'Greška AI servisa {subject}.',
   agentTasksDenied:
     'GitHub odbija pristup zadacima Copilot agenta ({subject}): potreban je token sa preciznim dozvolama (ili GitHub App) sa dozvolom „Agent tasks”, Copilot pretplata koja uključuje cloud agenta i agent uključen za ovaj repozitorijum.',
   claudeMissing:
