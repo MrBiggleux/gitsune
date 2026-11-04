@@ -256,9 +256,12 @@ mod tests {
                 let request = String::from_utf8_lossy(&request[..n]).to_string();
                 if request.starts_with("GET /v1/models") {
                     let body = r#"{"data":[{"id":"qwen3-8b"},{"id":"Gemma-3"}]}"#;
+                    // `connection: close` : sans cela, le client garde la connexion et peut
+                    // la réutiliser pour le POST suivant alors que ce serveur l'a refermée
+                    // (« connection reset by peer », aléatoire sur la CI).
                     let _ = write!(
                         stream,
-                        "HTTP/1.1 200 OK\r\ncontent-length: {}\r\n\r\n{body}",
+                        "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
                         body.len()
                     );
                     continue;
