@@ -1,52 +1,31 @@
-//! GitHub (github.com et GitHub Enterprise Server) : REST pour le compte et les dépôts,
-//! GraphQL pour les pull requests (revues et checks en une seule requête).
+//! GitHub (github.com et GitHub Enterprise Server) par le module partagé du kit du Bestiaire
+//! (`bestiaire_connectors::github`, sous-module `vendor/bestiaire`) : compte, dépôts, pull
+//! requests, issues, revue, projets, connexion par code. Ce fichier n'est qu'une enveloppe :
+//! compte de Gitsune (`Account` + jeton du trousseau) → `GitHubAccount`, `HostedRepo` →
+//! `RepoRef`, types et erreurs du kit → contrat commun des hébergeurs.
+//!
+//! Restent propres à Gitsune : avatars des auteurs (requête GraphQL à alias), ajout d'une clé
+//! SSH, organisations et leurs dépôts (`github_org.rs`), tâches de l'agent Copilot
+//! (`github_agents.rs`).
 
+use std::sync::OnceLock;
+
+use bestiaire_connectors::github::{GitHubAccount, GitHubApi, RepoRef, Repository};
 use gitsune_core::types::{HostedRepo, ProviderKind};
 use gitsune_core::{err, Error};
 use serde_json::{json, Value};
 
 use super::{
-    check_status, net_error, parse_time, text, AvatarRequest, AvatarResult, CheckRun, CheckState,
-    PrFilter, PullRequest, RemoteRepo, ReviewState, Reviewer,
+    check_status, net_error, AvatarRequest, AvatarResult, CommitPullRequest, PrFilter, PullRequest,
+    RemoteRepo,
 };
 use crate::accounts::{Account, AccountCheck};
-
-pub(super) fn api(account: &Account) -> String {
-    if account.host == "github.com" {
-        "https://api.github.com".into()
-    } else {
-        format!("https://{}/api/v3", account.host)
-    }
-}
-
-pub(super) fn graphql(account: &Account) -> String {
-    if account.host == "github.com" {
-        "https://api.github.com/graphql".into()
-    } else {
-        format!("https://{}/api/graphql", account.host)
-    }
-}
-
-pub(super) async fn get(client: &reqwest::Client, url: &str, token: &str) -> Result<Value, Error> {
-    let response = client
-        .get(url)
-        .bearer_auth(token)
-        .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28")
-        .send()
-        .await
-        .map_err(net_error)?;
-    check_status(response)
-        .await?
-        .json()
-        .await
-        .map_err(net_error)
-}
+use crate::kit;
 
 /// Portées du jeton classique utilisées par Gitsune : dépôts, workflows (pousser un fichier
 /// de `.github/workflows`), organisations et projets des issues en lecture, clés SSH (ajout
 /// depuis Réglages › Clés SSH). Les mêmes que celles pré-cochées par l'interface
-/// (`GITHUB_SCOPES`, AccountsDialog.tsx).
+/// (`GITHUB_SCOPES`, AccountsDialog.tsx) et demandées par la connexion par code.
 pub(crate) const SCOPES: [&str; 5] = [
     "repo",
     "workflow",
@@ -55,315 +34,108 @@ pub(crate) const SCOPES: [&str; 5] = [
     "write:public_key",
 ];
 
-/// Portées de `wanted` absentes de `granted` (en-tête `X-OAuth-Scopes`), en tenant compte des
-/// portées qui en incluent d'autres : `admin:org` ou `write:org` donnent `read:org`,
-/// `project` donne `read:project`, `admin:public_key` donne `write:public_key`…
-pub(crate) fn missing_scopes(granted: &str, wanted: &[&str]) -> Vec<String> {
-    let granted: Vec<&str> = granted.split(',').map(str::trim).collect();
-    let covered = |scope: &str| {
-        granted.contains(&scope)
-            || match scope.split_once(':') {
-                Some(("read", base)) => {
-                    ["write", "admin"]
-                        .iter()
-                        .any(|level| granted.contains(&format!("{level}:{base}").as_str()))
-                        || granted.contains(&base)
-                }
-                Some(("write", base)) => granted.contains(&format!("admin:{base}").as_str()),
-                _ => false,
-            }
-    };
-    wanted
-        .iter()
-        .filter(|scope| !covered(scope))
-        .map(|scope| scope.to_string())
-        .collect()
+/// Client GitHub du kit, partagé par toute l'application (reprises, limites de débit vues).
+pub(crate) fn github() -> &'static GitHubApi {
+    static API: OnceLock<GitHubApi> = OnceLock::new();
+    API.get_or_init(|| GitHubApi::new(kit::client_config()))
 }
 
-pub async fn check(
-    client: &reqwest::Client,
-    account: &Account,
-    token: &str,
-) -> Result<AccountCheck, Error> {
-    let response = client
-        .get(format!("{}/user", api(account)))
-        .bearer_auth(token)
-        .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28")
-        .send()
-        .await
-        .map_err(net_error)?;
-    let response = check_status(response).await?;
-    // Jeton classique (ou OAuth) seulement : un jeton à granularité fine n'envoie pas
-    // l'en-tête, ses droits ne se lisent pas ici.
-    let scopes = response
-        .headers()
-        .get("x-oauth-scopes")
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_string);
-    let user: Value = response.json().await.map_err(net_error)?;
-    Ok(parse_user(&user, scopes.as_deref()))
+/// Compte du kit : l'hôte et le jeton du compte de Gitsune. Un GitHub Enterprise Server est
+/// un hôte que l'utilisateur a saisi lui-même : il peut être sur le réseau local (adresse
+/// privée), la protection du kit contre ces adresses est levée pour lui, jamais pour
+/// github.com.
+pub(crate) fn account_of(account: &Account, token: &str) -> Result<GitHubAccount, Error> {
+    let gh = GitHubAccount::with_token(&account.host, token).map_err(kit::error)?;
+    let local = !gh.is_dotcom();
+    Ok(gh.local_network(local))
 }
 
-/// Profil de `GET /user` et portées du jeton classique (`X-OAuth-Scopes`, absent pour un
-/// jeton à granularité fine). `email` : l'adresse publique du profil, `null` si elle est
-/// privée.
-pub(crate) fn parse_user(user: &Value, scopes: Option<&str>) -> AccountCheck {
-    AccountCheck {
+pub(crate) fn repo_of(hosted: &HostedRepo) -> Result<RepoRef, Error> {
+    RepoRef::new(&hosted.owner, &hosted.name).map_err(kit::error)
+}
+
+/// Racine de l'API REST (`https://api.github.com`, `https://<hôte>/api/v3`), pour les appels
+/// propres à Gitsune (clé SSH, tâches de l'agent).
+pub(crate) fn api(account: &Account) -> String {
+    GitHubAccount::with_token(&account.host, "")
+        .map(|a| a.api_url())
+        .unwrap_or_else(|_| format!("https://{}/api/v3", account.host))
+}
+
+pub async fn check(account: &Account, token: &str) -> Result<AccountCheck, Error> {
+    let gh = account_of(account, token)?;
+    let check = github().check(&gh, &SCOPES).await.map_err(kit::error)?;
+    Ok(AccountCheck {
         ok: true,
-        username: text(&user["login"]),
-        name: text(&user["name"]).filter(|n| !n.is_empty()),
-        avatar_url: text(&user["avatar_url"]),
-        email: text(&user["email"]).filter(|e| !e.is_empty()),
+        username: Some(check.login).filter(|l| !l.is_empty()),
+        name: check.name,
+        avatar_url: check.avatar_url,
+        email: check.email,
         error: None,
-        missing_scopes: scopes
-            .map(|granted| missing_scopes(granted, &SCOPES))
-            .unwrap_or_default(),
-    }
+        missing_scopes: check.missing_scopes,
+    })
 }
 
-/// Pages de 100 dépôts lues au plus (5 000 dépôts : grandes organisations comprises).
-const REPO_PAGES: u32 = 50;
-/// Pages lues en parallèle.
-const REPO_PARALLEL: u32 = 4;
-
-fn remote_repo(account: &Account, r: &Value) -> RemoteRepo {
+fn remote_repo(account: &Account, r: Repository) -> RemoteRepo {
     RemoteRepo {
         account_id: account.id.clone(),
         provider: ProviderKind::Github,
-        full_name: text(&r["full_name"]).unwrap_or_default(),
-        name: text(&r["name"]).unwrap_or_default(),
-        owner: text(&r["owner"]["login"]).unwrap_or_default(),
-        description: text(&r["description"]),
-        https_url: text(&r["clone_url"]).unwrap_or_default(),
-        ssh_url: text(&r["ssh_url"]),
-        web_url: text(&r["html_url"]).unwrap_or_default(),
-        private: r["private"].as_bool().unwrap_or(false),
-        fork: r["fork"].as_bool().unwrap_or(false),
-        default_branch: text(&r["default_branch"]),
-        language: text(&r["language"]),
-        updated_at: Some(parse_time(&r["pushed_at"])).filter(|t| *t > 0),
+        full_name: r.full_name,
+        name: r.name,
+        owner: r.owner,
+        description: r.description,
+        https_url: r.https_url,
+        ssh_url: r.ssh_url,
+        web_url: r.web_url,
+        private: r.private,
+        fork: r.fork,
+        default_branch: r.default_branch,
+        language: r.language,
+        updated_at: r.pushed_at,
     }
 }
 
-/// Dépôts accessibles au compte (les siens, ceux de ses organisations), par pages de 100
-/// lues `REPO_PARALLEL` à la fois : une organisation de 1 300 dépôts se lit en 4 vagues
-/// au lieu de 14 requêtes l'une après l'autre.
-pub async fn repos(
-    client: &reqwest::Client,
-    account: &Account,
-    token: &str,
-) -> Result<Vec<RemoteRepo>, Error> {
-    let page = |n: u32| async move {
-        let url = format!(
-            "{}/user/repos?per_page=100&sort=updated&page={n}",
-            api(account)
-        );
-        get(client, &url, token).await
-    };
-    let mut out = Vec::new();
-    let mut next = 1;
-    while next <= REPO_PAGES {
-        let wave: Vec<u32> = (next..(next + REPO_PARALLEL).min(REPO_PAGES + 1)).collect();
-        next += REPO_PARALLEL;
-        // Pages d'une vague dans l'ordre (tri « mis à jour récemment » conservé).
-        let pages = futures::future::join_all(wave.iter().map(|n| page(*n))).await;
-        let mut last = false;
-        for items in pages {
-            let items = items?;
-            let items = items.as_array().map(Vec::as_slice).unwrap_or_default();
-            out.extend(items.iter().map(|r| remote_repo(account, r)));
-            last |= items.len() < 100;
-        }
-        if last {
-            break;
-        }
-    }
-    Ok(out)
-}
-
-const PR_QUERY: &str = r#"
-query($owner: String!, $name: String!, $states: [PullRequestState!]) {
-  repository(owner: $owner, name: $name) {
-    pullRequests(states: $states, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
-      nodes {
-        id number title url isDraft state createdAt updatedAt additions deletions
-        headRefName baseRefName reviewDecision
-        author { login avatarUrl }
-        comments { totalCount }
-        latestReviews(first: 20) { nodes { state author { login avatarUrl } } }
-        reviewRequests(first: 20) {
-          nodes { requestedReviewer { ... on User { login avatarUrl } ... on Team { name } } }
-        }
-        commits(last: 1) {
-          nodes { commit { statusCheckRollup {
-            state
-            contexts(first: 50) { nodes {
-              __typename
-              ... on CheckRun { name conclusion status detailsUrl }
-              ... on StatusContext { context state targetUrl }
-            } }
-          } } }
-        }
-      }
-    }
-  }
-}"#;
-
-fn review_state(value: &str) -> ReviewState {
-    match value {
-        "APPROVED" => ReviewState::Approved,
-        "CHANGES_REQUESTED" => ReviewState::ChangesRequested,
-        "REVIEW_REQUIRED" => ReviewState::ReviewRequired,
-        "COMMENTED" => ReviewState::Commented,
-        _ => ReviewState::None,
-    }
-}
-
-fn rollup_state(value: &str) -> CheckState {
-    match value {
-        "SUCCESS" => CheckState::Success,
-        "FAILURE" | "ERROR" => CheckState::Failure,
-        "PENDING" | "EXPECTED" => CheckState::Pending,
-        "" => CheckState::None,
-        _ => CheckState::Neutral,
-    }
-}
-
-fn check_run(node: &Value) -> CheckRun {
-    if node["__typename"] == "StatusContext" {
-        return CheckRun {
-            name: text(&node["context"]).unwrap_or_default(),
-            state: rollup_state(node["state"].as_str().unwrap_or("")),
-            url: text(&node["targetUrl"]),
-        };
-    }
-    let state = if node["status"].as_str() != Some("COMPLETED") {
-        CheckState::Pending
-    } else {
-        match node["conclusion"].as_str().unwrap_or("") {
-            "SUCCESS" => CheckState::Success,
-            "NEUTRAL" | "SKIPPED" | "STALE" => CheckState::Neutral,
-            _ => CheckState::Failure,
-        }
-    };
-    CheckRun {
-        name: text(&node["name"]).unwrap_or_default(),
-        state,
-        url: text(&node["detailsUrl"]),
-    }
-}
-
-/// Convertit un nœud GraphQL en pull request.
-pub(crate) fn parse_pull_request(n: &Value) -> PullRequest {
-    let mut reviewers: Vec<Reviewer> = n["latestReviews"]["nodes"]
-        .as_array()
-        .map(|a| {
-            a.iter()
-                .map(|r| Reviewer {
-                    name: text(&r["author"]["login"]).unwrap_or_default(),
-                    avatar_url: text(&r["author"]["avatarUrl"]),
-                    state: review_state(r["state"].as_str().unwrap_or("")),
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    for r in n["reviewRequests"]["nodes"]
-        .as_array()
+/// Dépôts accessibles au compte (les siens, ceux de ses organisations), les plus récemment
+/// modifiés d'abord ; pages lues d'après l'en-tête `Link`, par vagues parallèles.
+pub async fn repos(account: &Account, token: &str) -> Result<Vec<RemoteRepo>, Error> {
+    let gh = account_of(account, token)?;
+    let list = github().repositories(&gh).await.map_err(kit::error)?;
+    Ok(list
+        .items
         .into_iter()
-        .flatten()
-    {
-        let who = &r["requestedReviewer"];
-        let name = text(&who["login"]).or_else(|| text(&who["name"]));
-        if let Some(name) = name {
-            if !reviewers.iter().any(|x| x.name == name) {
-                reviewers.push(Reviewer {
-                    name,
-                    avatar_url: text(&who["avatarUrl"]),
-                    state: ReviewState::ReviewRequired,
-                });
-            }
-        }
-    }
-    let review = match n["reviewDecision"].as_str() {
-        Some(decision) => review_state(decision),
-        None if reviewers.iter().any(|r| r.state == ReviewState::Commented) => {
-            ReviewState::Commented
-        }
-        None => ReviewState::None,
-    };
-    let rollup = &n["commits"]["nodes"][0]["commit"]["statusCheckRollup"];
-    let check_runs: Vec<CheckRun> = rollup["contexts"]["nodes"]
-        .as_array()
-        .map(|a| a.iter().map(check_run).collect())
-        .unwrap_or_default();
-    PullRequest {
-        id: text(&n["id"]).unwrap_or_default(),
-        number: n["number"].as_u64().unwrap_or(0),
-        title: text(&n["title"]).unwrap_or_default(),
-        author: text(&n["author"]["login"]).unwrap_or_else(|| "fantôme".into()),
-        author_avatar: text(&n["author"]["avatarUrl"]),
-        source_branch: text(&n["headRefName"]).unwrap_or_default(),
-        target_branch: text(&n["baseRefName"]).unwrap_or_default(),
-        url: text(&n["url"]).unwrap_or_default(),
-        draft: n["isDraft"].as_bool().unwrap_or(false),
-        state: match n["state"].as_str() {
-            Some("MERGED") => "merged",
-            Some("CLOSED") => "closed",
-            _ => "open",
-        }
-        .into(),
-        review,
-        reviewers,
-        checks: rollup_state(rollup["state"].as_str().unwrap_or("")),
-        check_runs,
-        comments: n["comments"]["totalCount"].as_u64().unwrap_or(0),
-        additions: n["additions"].as_u64(),
-        deletions: n["deletions"].as_u64(),
-        created_at: parse_time(&n["createdAt"]),
-        updated_at: parse_time(&n["updatedAt"]),
-    }
+        .map(|r| remote_repo(account, r))
+        .collect())
 }
 
+/// PR du dépôt, avec revues et vérifications, en une requête GraphQL.
 pub async fn pull_requests(
-    client: &reqwest::Client,
     account: &Account,
     token: &str,
     hosted: &HostedRepo,
     filter: PrFilter,
 ) -> Result<Vec<PullRequest>, Error> {
-    let states = match filter {
-        PrFilter::Open => json!(["OPEN"]),
-        PrFilter::Closed => json!(["CLOSED", "MERGED"]),
-        PrFilter::All => json!(["OPEN", "CLOSED", "MERGED"]),
-    };
-    let response = client
-        .post(graphql(account))
-        .bearer_auth(token)
-        .json(&json!({
-            "query": PR_QUERY,
-            "variables": { "owner": hosted.owner, "name": hosted.name, "states": states },
-        }))
-        .send()
+    let gh = account_of(account, token)?;
+    let filter = kit::convert(filter)?;
+    let items = github()
+        .pull_requests(&gh, &repo_of(hosted)?, filter)
         .await
-        .map_err(net_error)?;
-    let body: Value = check_status(response)
-        .await?
-        .json()
+        .map_err(kit::error)?;
+    kit::convert(items)
+}
+
+/// Pull request qui a apporté `sha` (celle fusionnée d'abord).
+pub async fn commit_pull_request(
+    account: &Account,
+    token: &str,
+    hosted: &HostedRepo,
+    sha: &str,
+) -> Result<Option<CommitPullRequest>, Error> {
+    let gh = account_of(account, token)?;
+    let pr = github()
+        .commit_pull_request(&gh, &repo_of(hosted)?, sha)
         .await
-        .map_err(net_error)?;
-    if let Some(errors) = body["errors"].as_array().filter(|e| !e.is_empty()) {
-        let message = errors
-            .iter()
-            .filter_map(|e| e["message"].as_str())
-            .collect::<Vec<_>>()
-            .join(" ; ");
-        return Err(err!(ProviderApi, account.host.clone()).detail(message));
-    }
-    Ok(body["data"]["repository"]["pullRequests"]["nodes"]
-        .as_array()
-        .map(|nodes| nodes.iter().map(parse_pull_request).collect())
-        .unwrap_or_default())
+        .map_err(kit::error)?;
+    kit::convert(pr)
 }
 
 /// Commits demandés par requête GraphQL (alias `c0`, `c1`… dans une seule requête).
@@ -371,12 +143,12 @@ const AVATAR_BATCH: usize = 50;
 
 /// Avatars des auteurs : le compte GitHub lié à l'adresse d'un commit (`author.user`).
 pub async fn avatars(
-    client: &reqwest::Client,
     account: &Account,
     token: &str,
     hosted: &HostedRepo,
     requests: &[AvatarRequest],
 ) -> Result<Vec<AvatarResult>, Error> {
+    let gh = account_of(account, token)?;
     let mut out = Vec::new();
     for batch in requests.chunks(AVATAR_BATCH) {
         let fields: String = batch
@@ -393,22 +165,16 @@ pub async fn avatars(
         let query = format!(
             "query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ {fields} }} }}"
         );
-        let response = client
-            .post(graphql(account))
-            .bearer_auth(token)
-            .json(&json!({
-                "query": query,
-                "variables": { "owner": hosted.owner, "name": hosted.name },
-            }))
-            .send()
+        // Données partielles admises : un commit inconnu n'empêche pas les autres.
+        let reply = github()
+            .graphql(
+                &gh,
+                &query,
+                json!({ "owner": hosted.owner, "name": hosted.name }),
+            )
             .await
-            .map_err(net_error)?;
-        let body: Value = check_status(response)
-            .await?
-            .json()
-            .await
-            .map_err(net_error)?;
-        let repository = &body["data"]["repository"];
+            .map_err(kit::error)?;
+        let repository = &reply.data["repository"];
         for (i, request) in batch.iter().enumerate() {
             let url = repository[format!("c{i}")]["author"]["user"]["avatarUrl"]
                 .as_str()
@@ -420,6 +186,21 @@ pub async fn avatars(
         }
     }
     Ok(out)
+}
+
+/// Requête GraphQL de Gitsune (organisations, dépôts d'un propriétaire) : données, même
+/// partielles, et erreurs par alias.
+pub(crate) async fn graphql(
+    account: &Account,
+    token: &str,
+    query: &str,
+    variables: Value,
+) -> Result<bestiaire_connectors::github::Graphql, Error> {
+    let gh = account_of(account, token)?;
+    github()
+        .graphql(&gh, query, variables)
+        .await
+        .map_err(kit::error)
 }
 
 pub async fn upload_key(
@@ -448,99 +229,96 @@ pub async fn upload_key(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bestiaire_connectors::github as kit_gh;
 
-    /// Formes réelles de `GET /user` : jeton classique (en-tête des portées) avec une adresse
-    /// publique, puis jeton à granularité fine (sans en-tête) au profil privé.
-    #[test]
-    fn verification_du_compte() {
-        let classic = parse_user(
-            &json!({
-                "login": "MrBiggleux", "name": "Sylvain", "email": "moi@exemple.fr",
-                "avatar_url": "https://avatars.githubusercontent.com/u/25501848?v=4"
-            }),
-            Some("repo, read:org, workflow"),
-        );
-        assert!(classic.ok);
-        assert_eq!(classic.username.as_deref(), Some("MrBiggleux"));
-        assert_eq!(classic.email.as_deref(), Some("moi@exemple.fr"));
-        assert_eq!(classic.missing_scopes, ["read:project", "write:public_key"]);
-        let fine = parse_user(
-            &json!({ "login": "MrBiggleux", "name": null, "email": null, "avatar_url": "a" }),
-            None,
-        );
-        assert_eq!(fine.name, None);
-        assert_eq!(fine.email, None);
-        assert!(fine.missing_scopes.is_empty());
+    fn account(host: &str) -> Account {
+        Account {
+            id: "a1".into(),
+            provider: ProviderKind::Github,
+            label: "Moi".into(),
+            host: host.into(),
+            username: "moi".into(),
+            email: None,
+            organization: None,
+            auth: Default::default(),
+            tenant: None,
+            repo_filter: None,
+            ssh_key_path: None,
+            avatar_url: None,
+            has_token: true,
+            has_ssh_passphrase: false,
+            is_default: false,
+        }
     }
 
     #[test]
-    fn scopes() {
-        let all = "repo, workflow, read:org, read:project, write:public_key";
-        assert!(missing_scopes(all, &SCOPES).is_empty());
-        // Portées qui en incluent d'autres.
-        assert!(missing_scopes(
-            "repo, workflow, admin:org, project, admin:public_key",
-            &SCOPES
-        )
-        .is_empty());
+    fn comptes_et_adresses() {
+        let dotcom = account_of(&account("github.com"), "t").unwrap();
+        assert!(!dotcom.local_network);
+        assert_eq!(api(&account("github.com")), "https://api.github.com");
+        let ghe = account_of(&account("ghe.acme.fr"), "t").unwrap();
+        assert!(ghe.local_network, "hôte saisi par l'utilisateur");
+        assert_eq!(api(&account("ghe.acme.fr")), "https://ghe.acme.fr/api/v3");
         assert_eq!(
-            missing_scopes("repo, workflow, read:org, read:project", &SCOPES),
-            ["write:public_key"]
+            repo_of(&HostedRepo {
+                provider: ProviderKind::Github,
+                host: "github.com".into(),
+                owner: "a".into(),
+                name: "b".into(),
+                project: None,
+                web_url: String::new(),
+            })
+            .unwrap()
+            .to_string(),
+            "a/b"
         );
-        assert_eq!(
-            missing_scopes("read:public_key, repo", &["write:public_key", "read:org"]),
-            ["write:public_key", "read:org"]
-        );
-        assert_eq!(missing_scopes("", &["repo"]), ["repo"]);
     }
 
+    /// Les types du kit se lisent tels quels dans le contrat commun de Gitsune.
     #[test]
-    fn pull_request_graphql() {
-        let node = json!({
-            "id": "PR_1", "number": 42, "title": "Ajoute le graphe", "url": "https://github.com/a/b/pull/42",
-            "isDraft": false, "state": "OPEN", "createdAt": "2026-10-01T10:00:00Z",
-            "updatedAt": "2026-10-02T10:00:00Z", "additions": 120, "deletions": 8,
-            "headRefName": "feature/graphe", "baseRefName": "main", "reviewDecision": "CHANGES_REQUESTED",
-            "author": { "login": "alice", "avatarUrl": "https://avatars/alice" },
-            "comments": { "totalCount": 3 },
-            "latestReviews": { "nodes": [
-                { "state": "CHANGES_REQUESTED", "author": { "login": "bob", "avatarUrl": null } }
-            ] },
-            "reviewRequests": { "nodes": [
-                { "requestedReviewer": { "login": "carole", "avatarUrl": null } },
-                { "requestedReviewer": { "name": "equipe-web" } }
-            ] },
-            "commits": { "nodes": [ { "commit": { "statusCheckRollup": {
-                "state": "FAILURE",
-                "contexts": { "nodes": [
-                    { "__typename": "CheckRun", "name": "build", "conclusion": "SUCCESS", "status": "COMPLETED", "detailsUrl": "u1" },
-                    { "__typename": "CheckRun", "name": "tests", "conclusion": null, "status": "IN_PROGRESS", "detailsUrl": null },
-                    { "__typename": "CheckRun", "name": "lint", "conclusion": "FAILURE", "status": "COMPLETED", "detailsUrl": null },
-                    { "__typename": "StatusContext", "context": "ci/legacy", "state": "SUCCESS", "targetUrl": "u2" }
-                ] }
-            } } } ] }
-        });
-        let pr = parse_pull_request(&node);
-        assert_eq!(pr.number, 42);
-        assert_eq!(pr.review, ReviewState::ChangesRequested);
-        assert_eq!(pr.checks, CheckState::Failure);
-        assert_eq!(pr.reviewers.len(), 3);
-        assert_eq!(pr.reviewers[1].state, ReviewState::ReviewRequired);
-        assert_eq!(pr.reviewers[2].name, "equipe-web");
-        let states: Vec<CheckState> = pr.check_runs.iter().map(|c| c.state).collect();
+    fn types_du_kit_convertis() {
+        let pr: kit_gh::PullRequest = serde_json::from_value(json!({
+            "id": "PR_1", "number": 42, "title": "Ajoute le graphe", "author": "alice",
+            "authorAvatar": null, "sourceBranch": "feature/graphe", "targetBranch": "main",
+            "url": "u", "draft": false, "state": "open", "review": "changes-requested",
+            "reviewers": [ { "name": "bob", "avatarUrl": null, "state": "changes-requested" } ],
+            "checks": "failure",
+            "checkRuns": [ { "name": "build", "state": "success", "url": null } ],
+            "comments": 3, "additions": 120, "deletions": null,
+            "createdAt": 1_790_848_800, "updatedAt": 1_790_935_200
+        }))
+        .unwrap();
+        let ours: PullRequest = kit::convert(pr).unwrap();
+        assert_eq!(ours.number, 42);
+        assert_eq!(ours.review, super::super::ReviewState::ChangesRequested);
+        assert_eq!(ours.checks, super::super::CheckState::Failure);
+        assert_eq!(ours.check_runs[0].state, super::super::CheckState::Success);
+        assert_eq!(ours.created_at, 1_790_848_800);
+
+        let issue: kit_gh::Issue = serde_json::from_value(json!({
+            "id": "I_1", "number": 7, "title": "Bogue", "state": "closed",
+            "stateReason": "not-planned", "author": { "login": "bob", "avatarUrl": null },
+            "labels": [ { "name": "bug", "color": "d73a4a", "description": null } ],
+            "assignees": [], "comments": 0, "milestone": null, "url": "u",
+            "createdAt": 1, "updatedAt": 2, "closedAt": 3
+        }))
+        .unwrap();
+        let ours: super::super::Issue = kit::convert(issue).unwrap();
+        assert_eq!(ours.state, super::super::IssueState::Closed);
         assert_eq!(
-            states,
-            vec![
-                CheckState::Success,
-                CheckState::Pending,
-                CheckState::Failure,
-                CheckState::Success
-            ]
+            ours.state_reason,
+            Some(super::super::IssueStateReason::NotPlanned)
         );
-        assert_eq!(pr.created_at, 1_790_848_800);
-        let v = serde_json::to_value(&pr).unwrap();
-        assert_eq!(v["review"], "changes-requested");
-        assert_eq!(v["checkRuns"][0]["state"], "success");
-        assert_eq!(v["sourceBranch"], "feature/graphe");
+        assert_eq!(ours.labels[0].name, "bug");
+        assert_eq!(ours.work_item_type, None);
+
+        // Dans l'autre sens : une revue de Gitsune (avec `otherLine`) pour le kit.
+        let review: kit_gh::ReviewSubmission = kit::convert(json!({
+            "event": "request-changes", "body": "", "commitId": "abc",
+            "comments": [ { "path": "a.rs", "line": 3, "side": "left", "otherLine": 4, "body": "?" } ]
+        }))
+        .unwrap();
+        assert_eq!(review.event, kit_gh::ReviewEvent::RequestChanges);
+        assert_eq!(review.comments[0].side, kit_gh::DiffSide::Left);
     }
 }

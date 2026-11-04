@@ -1,3 +1,4 @@
+import { maxColumns } from '../../../lib/diffWidth';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   Check,
@@ -367,6 +368,22 @@ export function PrFilesPane({
     viewRef,
   );
 
+  // Sans retour à la ligne : toutes les lignes (et les fichiers ouverts) prennent la largeur
+  // de la plus longue ; en-têtes, blocs et commentaires restent à gauche (CSS sticky).
+  const columns = useMemo(
+    () =>
+      maxColumns(
+        rows.flatMap((row) =>
+          row.kind === 'line'
+            ? [row.line.text]
+            : row.kind === 'pair'
+              ? [row.left?.text ?? '', row.right?.text ?? '']
+              : [],
+        ),
+      ),
+    [rows],
+  );
+
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
@@ -549,8 +566,16 @@ export function PrFilesPane({
       <Splitter panel="reviewFiles" edge="end" max={sideMax} current={sideWidth} />
       <div className="review-diff-col">
         <DiffSearchBar search={search} />
-        <div className={`review-diff diff-scroll${wrap ? ' wrap' : ''}`} ref={scrollRef}>
-          <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+        <div className={`review-diff diff-scroll ${mode}${wrap ? ' wrap' : ''}`} ref={scrollRef}>
+          <div
+            style={
+              {
+                height: virtualizer.getTotalSize(),
+                position: 'relative',
+                '--cols': columns,
+              } as React.CSSProperties
+            }
+          >
             {virtualizer.getVirtualItems().map((item) => {
               const row = rows[item.index];
               return (

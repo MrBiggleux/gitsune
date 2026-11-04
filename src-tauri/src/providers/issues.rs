@@ -450,7 +450,7 @@ pub async fn projects(
     hosted: &HostedRepo,
 ) -> Result<Vec<ProjectSummary>, Error> {
     match hosted.provider {
-        ProviderKind::Github => github_issues::projects(client, account, token, hosted).await,
+        ProviderKind::Github => github_issues::projects(account, token, hosted).await,
         ProviderKind::Gitlab => gitlab_issues::projects(client, account, token, hosted).await,
         ProviderKind::Azure => azure_issues::projects(client, account, token, hosted).await,
         other => Err(unsupported(other)),
@@ -465,9 +465,7 @@ pub async fn project_board(
     project_id: &str,
 ) -> Result<ProjectBoard, Error> {
     match hosted.provider {
-        ProviderKind::Github => {
-            github_issues::project_board(client, account, token, project_id).await
-        }
+        ProviderKind::Github => github_issues::project_board(account, token, project_id).await,
         ProviderKind::Gitlab => {
             gitlab_issues::project_board(client, account, token, hosted, project_id).await
         }
@@ -488,9 +486,7 @@ pub async fn move_project_item(
     target: &ProjectItemMove,
 ) -> Result<(), Error> {
     match hosted.provider {
-        ProviderKind::Github => {
-            github_issues::move_project_item(client, account, token, target).await
-        }
+        ProviderKind::Github => github_issues::move_project_item(account, token, target).await,
         ProviderKind::Gitlab => {
             gitlab_issues::move_project_item(client, account, token, hosted, target).await
         }
@@ -504,7 +500,7 @@ pub async fn move_project_item(
 /// Ajoute une issue (ou une PR) à un projet ; renvoie l'identifiant du nouvel élément. Propre
 /// à GitHub : ailleurs, un tableau montre d'office les issues de son périmètre.
 pub async fn add_to_project(
-    client: &reqwest::Client,
+    _client: &reqwest::Client,
     account: &Account,
     token: &str,
     hosted: &HostedRepo,
@@ -513,7 +509,7 @@ pub async fn add_to_project(
 ) -> Result<String, Error> {
     match hosted.provider {
         ProviderKind::Github => {
-            github_issues::add_to_project(client, account, token, project_id, content_id).await
+            github_issues::add_to_project(account, token, project_id, content_id).await
         }
         other => Err(unsupported(other)),
     }
@@ -522,16 +518,14 @@ pub async fn add_to_project(
 /// Crée un projet lié au dépôt. Propre à GitHub : les tableaux GitLab et Azure se créent
 /// chez l'hébergeur, avec leurs propres réglages.
 pub async fn create_project(
-    client: &reqwest::Client,
+    _client: &reqwest::Client,
     account: &Account,
     token: &str,
     hosted: &HostedRepo,
     title: &str,
 ) -> Result<ProjectSummary, Error> {
     match hosted.provider {
-        ProviderKind::Github => {
-            github_issues::create_project(client, account, token, hosted, title).await
-        }
+        ProviderKind::Github => github_issues::create_project(account, token, hosted, title).await,
         other => Err(unsupported(other)),
     }
 }

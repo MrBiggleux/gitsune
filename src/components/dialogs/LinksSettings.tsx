@@ -5,6 +5,7 @@ import { compileTracker, TRACKER_PRESETS, trackerRules, type IssueTracker } from
 import { useSettings } from '../../store/settings';
 import { confirm } from '../../store/ui';
 import { LinkedText } from '../LinkedText';
+import { JiraSettings } from './JiraSettings';
 import { openMenuBelow } from '../Menu';
 import { Setting, Switch } from '../ui';
 
@@ -148,6 +149,8 @@ export function LinksSettings() {
           {t('links.presets')}
         </button>
       </div>
+
+      <JiraSettings />
 
       <h3>{t('links.test')}</h3>
       <textarea

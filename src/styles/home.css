@@ -1380,3 +1380,65 @@
 .my-work-col > * {
   flex: none;
 }
+
+/* Mon travail › tickets Jira assignés. */
+.my-jira-site {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.my-jira-site-name {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.my-jira-issue {
+  --chip-tone: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+.my-jira-issue:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+.my-jira-issue.progress {
+  --chip-tone: var(--info);
+}
+.my-jira-issue.done {
+  --chip-tone: var(--ok);
+}
+.my-jira-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.my-jira-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+.my-jira-meta {
+  font-size: 11.5px;
+}
+/* État vide d'une colonne : sa taille, pas toute la hauteur (la section Jira suit). */
+.my-work-col > .empty {
+  flex: none;
+  height: auto;
+  padding: 24px;
+}

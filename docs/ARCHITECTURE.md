@@ -132,6 +132,24 @@
   jusqu'à ce que l'interface les prenne, `src/lib/cloneLinks.ts` les analyse (et le texte du
   presse-papier à l'ouverture du dialogue de clone) en n'acceptant que https, http, ssh, git
   et la forme `utilisateur@hôte:chemin`.
+- **Liens profonds `gitsune://`** (pour les autres applications de la suite, Baku d'abord) :
+  `open?repo=`, `history?repo=&path=`, `commit?repo=&sha=`, `blame?repo=&path=&line=`,
+  `branch?repo=&name=&create=1` et `commit-message?repo=&message=` (paramètres encodés, chemin
+  absolu du dépôt). Même chemin que les liens de clonage (instance unique, `links.rs`, 16 Kio
+  au plus pour `gitsune:`) ; `src/lib/gitsuneLinks.ts` les analyse et valide chaque paramètre
+  (dépôt absolu sans `..`, fichier relatif au dépôt, SHA hexadécimal, ligne, nom de branche
+  `check-ref-format`, message sans caractère de contrôle, tailles bornées ; testé),
+  `src/lib/gitsuneLinkActions.ts` les exécute : le dépôt doit s'ouvrir (onglet), extraire une
+  branche se confirme, la créer passe par le dialogue de création prérempli, et le message
+  n'est que prérempli dans la zone de commit (`store/commitPrefill.ts`, remplacement d'un
+  brouillon confirmé), jamais commité. Le protocole `gitsune:` reste associé même quand le
+  réglage des liens de clonage est désactivé : Baku détecte Gitsune par lui.
+- **Connexion GitHub** (`src-tauri/src/github_login.rs`) : jeton personnel, ou connexion par
+  code (OAuth device flow du kit, github.com seulement) avec l'application OAuth de Gitsune
+  (identifiant client public `CLIENT_ID`, aucun secret ; tant qu'il manque, le bouton est
+  masqué). Même déroulé que la connexion Microsoft : le jeton OAuth reste dans le moteur
+  (`github_device_wait`) jusqu'à l'enregistrement du compte (`AccountInput.deviceFlow`), puis va
+  au trousseau comme un jeton personnel. Portées demandées : `providers::github::SCOPES`.
 - **Connexion Azure DevOps** (`src-tauri/src/accounts.rs`, `entra.rs`, `winauth.rs`) : jeton
   (PAT), Microsoft Entra ID pour dev.azure.com (flux « code d'appareil » ; jeton
   d'actualisation dans le trousseau, jetons d'accès en mémoire, renouvelés à la demande, et
@@ -140,7 +158,8 @@
   `providers::azure::execute` choisit l'authentification et ramène la version d'API d'un
   serveur à 6.0.
 - **Pull requests d'une organisation** (`src-tauri/src/providers/org.rs`) : organisations
-  GitHub (GraphQL groupé, `github_org.rs`), groupes GitLab et projets Azure DevOps (une liste
+  GitHub (GraphQL groupé, `github_org.rs` ; PR des dépôts retenus par `open_pull_requests` du
+  kit, dépôts illisibles avec une erreur codée), groupes GitLab et projets Azure DevOps (une liste
   des PR ouvertes du groupe ou du projet, gardée une minute, sert aux comptes par dépôt et aux
   PR elles-mêmes).
 - **Mises à jour** (`src-tauri/src/updater.rs`, `src/store/updates.ts`) : manifeste du site
@@ -151,20 +170,27 @@
 - **Relecture d'une PR de l'organisation** (`src/lib/reviewPr.ts`,
   `gitsune_core::hosted::find_clone`) : clone local retrouvé parmi les dépôts connus d'après
   leurs remotes, sinon clonage proposé puis vue de relecture.
-- **Aides IA** (`src-tauri/src/ai.rs`, `copilot.rs`) : désactivées par défaut. Claude (API
-  Messages), OpenAI (API Responses) et Gemini (`streamGenerateContent`) en HTTP direct, réponse en
-  flux (SSE) relayée à l'interface par l'événement `gitsune://ai`, demandes annulables ; clés
-  d'API dans le trousseau (`ai:<fournisseur>`). GitHub Copilot passe par la CLI de l'utilisateur
-  (`copilot`, connectée par `copilot login` ou `gh`) en mode non interactif, sans aucun outil
-  (`--available-tools none`), demande sur l'entrée standard, dans un dossier de travail vide.
-  Modèle local : tout serveur compatible avec l'API « Chat Completions » d'OpenAI (LM Studio,
-  Ollama, Jan, llama.cpp), à l'adresse réglée dans l'interface (`aiLocalUrl`), sans clé, par
-  un client sans proxy ; modèles listés par `GET /models`, diff plus court (petite fenêtre de
-  contexte), réflexion `<think>` retirée par l'interface (`withoutThinking`).
-  Point d'accès compatible OpenAI (repris de Kodama : corriger ensemble) : même API et même
-  chemin que le modèle local (`complete_local`, `local_models`), mais à l'adresse
-  `aiCompatibleUrl`, avec la clé personnelle du trousseau (`ai:compatible`, en `Bearer`) et
-  le client ordinaire (proxy du système) ; 401 / 403 → clé refusée.
+- **Aides IA** (`src-tauri/src/ai.rs`, couche `bestiaire-ai` du kit) : désactivées par
+  défaut. `ai.rs` ne garde que les consignes de Gitsune (message de commit, explications d'un
+  commit et d'une branche, revue avant commit, revue de PR, conflits, fichiers d'assistant,
+  hooks) ; les commandes `ai_*` et `copilot_*` de `commands.rs` transmettent au service
+  `bestiaire_ai::Ai` (`AppState.ai`, construit par `kit::ai` avec le trousseau de Gitsune :
+  clés sous `ai:<fournisseur>`, jamais envoyées à l'interface). Le kit fait le reste : Claude
+  (API Messages), OpenAI (API Responses) et Gemini (`streamGenerateContent`) en HTTP direct,
+  réponse en flux (SSE) relayée à l'interface par l'événement `gitsune://ai`, demandes
+  annulables (`ai_cancel`), reprises sur 429 / 503 / 529 avant le flux, flux coupé signalé
+  (`network`). GitHub Copilot passe par la CLI de l'utilisateur (`bestiaire_ai::copilot`,
+  connectée par `copilot login` ou `gh`) en mode non interactif, sans aucun outil, dans un
+  dossier de travail vide. Modèle local : tout serveur compatible avec l'API « Chat
+  Completions » d'OpenAI (LM Studio, Ollama, Jan, llama.cpp), à l'adresse réglée dans
+  l'interface (`aiLocalUrl`), sans clé ni proxy ; modèles listés par `GET /models`, contexte
+  plus court (`Provider::input_budget`), réflexion `<think>` retirée par l'interface
+  (`withoutThinking`). Point d'accès compatible OpenAI : même API, à l'adresse
+  `aiCompatibleUrl`, avec la clé personnelle du trousseau (`ai:compatible`) et le proxy du
+  système. Erreurs du kit converties par `kit::ai_error` (sujet : la marque, l'hôte de
+  l'adresse ou le modèle). Catalogue des fournisseurs et des modèles côté interface :
+  `@bestiaire/ai` (`knownModels`, `providerInfo`, `formatPrice` dans la langue de
+  l'interface), relu par `src/lib/assist.ts`.
   Le contexte (diff indexé ou d'un commit, borné ; résumés récents) vient de
   `gitsune-core::assist` ; les consignes sont dans `ai.rs`.
   L'interrupteur « Fonctions IA » (`aiEnabled`) masque toute l'interface liée à l'IA
@@ -230,7 +256,13 @@
 - **Hébergeurs** : appels REST / GraphQL depuis Rust (reqwest) pour lister les dépôts d'un compte,
   les pull requests, leurs relectures et leurs vérifications, ainsi que les issues et les
   tableaux (`providers/issues.rs` : types communs et aiguillage selon l'hébergeur).
-  `github_issues.rs` : GraphQL pour la lecture et les projets v2, REST pour créer et modifier.
+  **GitHub** passe par le module `github` du kit du Bestiaire (voir plus bas) : `github.rs`,
+  `github_issues.rs`, `github_review.rs` ne sont que des enveloppes (compte de Gitsune et jeton
+  du trousseau → `GitHubAccount`, `HostedRepo` → `RepoRef`, types du kit convertis en types du
+  contrat commun par `kit::convert`, erreurs par `kit::error`). Restent propres à Gitsune :
+  avatars des auteurs (GraphQL à alias), ajout d'une clé SSH (REST), organisations et leurs
+  dépôts (`github_org.rs`, GraphQL envoyé par le client du kit), tâches de l'agent Copilot
+  (`github_agents.rs`, REST).
   `gitlab_issues.rs` : API v4 ; un tableau GitLab est fait de listes d'étiquettes encadrées par
   « Open » et « Closed », déplacer une carte change donc les étiquettes et l'état de l'issue.
   `azure_issues.rs` : éléments de travail par WIQL puis lecture groupée des champs, textes HTML
@@ -367,6 +399,34 @@ se définissent aussi aux niveaux supérieurs (voir « Hiérarchie des règles �
   parcourus. Les motifs font partie de l'instantané de `history.rs` (cache en mémoire et
   fichier `history-order`, format v2) : changer de motifs ou basculer met à jour l'ordre par
   morceaux, sans relire tout l'historique. HEAD reste toujours parcourue.
+- **Jira** (facultatif ; module `jira` du kit du Bestiaire, voir plus bas, enveloppé par
+  `src-tauri/src/jira.rs`) : sites Cloud (e-mail + jeton d'API) ou Server / Data Center (jeton
+  personnel, identifiant + mot de passe, anonyme), hébergement choisi par l'utilisateur ; un
+  serveur interne (adresse privée) doit être déclaré « Serveur du réseau local »
+  (`localNetwork`), sinon le client du kit le refuse (`blocked`). Les sites, sans secret, sont
+  gardés par l'interface (`store/jira.ts`) ; le jeton va au trousseau (`jira:<site>:token`) et
+  n'en ressort jamais vers l'interface ; chaque commande donne le site au connecteur du kit
+  (un seul, partagé, sites ajoutés ou remplacés sous verrou). Chaque site actif ajoute une
+  règle de lien (`lib/jira.ts`) qui repère ses clés ; les tickets visibles sont demandés par
+  lots (`key in (…)`, clés introuvables retirées puis requête relancée), mis en cache
+  (`store/jiraIssues.ts`, 10 min) et le site n'est pas réinterrogé avant 2 min après une
+  erreur. « Mon travail » : `my_issues` du kit (assignés, pas terminés). Tickets au format du
+  kit (`JiraIssue` de `@bestiaire/connectors`).
+- **Jira** (`src-tauri/src/jira.rs`, facultatif, repris d'Inkoi) : sites Cloud (e-mail + jeton
+  d'API) ou Server / Data Center (jeton personnel, identifiant + mot de passe, anonyme). Les
+  sites, sans secret, sont gardés par l'interface (`store/jira.ts`) ; le jeton va au trousseau
+  (`jira:<site>:token`) et n'en ressort jamais vers l'interface. Chaque site actif ajoute une
+  règle de lien (`lib/jira.ts`) qui repère ses clés ; les tickets visibles sont demandés par
+  lots (`key in (…)`, clés introuvables retirées puis requête relancée), mis en cache
+  (`store/jiraIssues.ts`, 10 min) et le site n'est pas réinterrogé avant 2 min après une erreur.
+- **Comparaison** (`compare.rs`) : deux révisions résolues par `revparse` (branche, tag, SHA,
+  `stash@{n}`, `HEAD~3`), diff arbre contre arbre (`diff::range_diff`, renommages détectés),
+  directe ou depuis le point de divergence (`merge_base`), écart en commits par
+  `graph_ahead_behind`. Le diff d'un fichier passe par `DiffTarget::Range`. Extraction de
+  fichiers (`checkout_files`, comme `git checkout <rév> -- fichiers` : index et copie de
+  travail, chemins vérifiés par `ai::safe_path`, absents de la révision supprimés) et patch
+  des fichiers choisis (`compare_patch`, applicable par `git apply`). Interface : vue
+  `CompareView` (chargée à la demande), liste virtualisée.
 - **Signature** (`signing.rs`) : comme Git, le commit est écrit dans un tampon
   (`commit_create_buffer`), signé (`gpg --status-fd=2 -bsau <clé>` sur l'entrée standard, ligne
   `SIG_CREATED` exigée ; `ssh-keygen -Y sign -n git -f <clé> <fichier>`, signature dans
@@ -464,6 +524,54 @@ page « Assistants IA » de ses paramètres :
   « Voir », « Appliquer » (au besoin sur une nouvelle branche
   `chore/gitsune-sources-<version>`), « Plus tard » (pour la session) et « Ignorer cette
   version » (noté dans le manifeste) ; les fichiers écrits attendent ensuite un commit.
+
+## Kit du Bestiaire (code partagé de la suite)
+
+Le code commun aux applications de la suite vient du dépôt `bestiaire`, en sous-module
+`vendor/bestiaire` (`git submodule update --init` après un clone ; documentation :
+`vendor/bestiaire/docs/KIT.md`). Un défaut s'y corrige **dans le dépôt `bestiaire`**, jamais
+dans `vendor/`, puis on monte le sous-module (`build(kit): …`).
+
+- **Rust** : dépendances `path` (`Cargo.toml`, `[workspace.dependencies]`), le sous-module exclu
+  de l'espace de travail (`exclude = ["vendor"]`, il a le sien) ; `cargo clippy --workspace`
+  ne l'analyse pas (CI du kit). `bestiaire-net` : client HTTP (rustls, user agent
+  `Gitsune/x.y.z` par `kit::client_config`, reprises sur 429 / 503 selon `Retry-After`,
+  internet public seulement sauf déclaration) ; `bestiaire-connectors` : modules `github` et
+  `jira`. `src-tauri/src/kit.rs` convertit leurs erreurs codées (`notFound` →
+  `providerNotFound`, `api` → `providerApi`… ; nouveaux : `ssoRequired`, `rateLimited`,
+  `blocked`, `issueNotFound`, `pullRequestNotFound`, `deviceCodeExpired`,
+  `authorizationDenied`, `deviceFlowDisabled`) et leurs types (même sérialisation que le
+  contrat commun). `bestiaire-ai` : couche IA (fournisseurs, flux, Copilot CLI) par le service
+  `Ai` de `kit::ai`, qui lui prête le trousseau de Gitsune (`SecretStore` adapté à
+  `bestiaire-secrets`, même service `gitsune`, mêmes noms `ai:<fournisseur>`) ;
+  `kit::ai_error` convertit ses codes (`aiProvider` remplace `providerApi` pour l'IA,
+  `processFailed` → `commandFailed`, `internal` → `task`, `aiKeystore` →
+  `keyringUnavailable` ; un test vérifie que chaque code a sa traduction). reqwest 0.13 comme
+  le kit (Azure DevOps, GitLab, Bitbucket et mises à jour gardent leur client
+  `providers::client()`).
+- **Un GitHub Enterprise Server** est un hôte saisi par l'utilisateur : la protection du kit
+  contre les adresses locales et privées est levée pour lui (`local_network`), jamais pour
+  github.com.
+- **TypeScript** : alias `@bestiaire/*` (`vite.config.ts`, `tsconfig.app.json`) vers les
+  sources de `vendor/bestiaire/packages/*`. `@bestiaire/connectors` donne le type `JiraIssue`
+  et les aides `suggestDeployment`, `looksLocal`, `atlassianDate` ; `@bestiaire/ai` les types
+  de la couche IA (`AiProvider`, `AiKeyStatus`, `CopilotStatus`…), le catalogue des modèles
+  (`catalog.json`, d'où `resolveJsonModule` dans `tsconfig.app.json`) et `withoutThinking`,
+  `withoutFence`, `promptLanguage`. Les moteurs (`tauri.ts`,
+  `demo.ts`) n'en importent que des types (découpage, `scripts/check-bundle.mjs`). ESLint et
+  Prettier ignorent `vendor/`.
+- **CI** : `actions/checkout` avec `submodules: true` et `token: ${{ secrets.BESTIAIRE_TOKEN }}`
+  (jeton à grain fin limité au dépôt `bestiaire`, Contents en lecture seule) ; `vendor/**` et
+  `.gitmodules` dans les filtres de chemins.
+
+| Repris dans le kit                                  | Depuis Gitsune                                                                                 | Enveloppe dans Gitsune                                          |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `bestiaire_connectors::github`                      | `providers/{github,github_issues,github_review,github_org,my_prs}.rs`, `accounts.rs` (ae9906a) | `providers/github*.rs`, `my_prs.rs`, `github_login.rs`          |
+| `bestiaire_connectors::jira`                        | branche `claude/jolly-turing-klsrc2` (2bfee43) `src-tauri/src/jira.rs`                         | `src-tauri/src/jira.rs` (interface reprise de la même branche)  |
+| `bestiaire-net`                                     | `providers/mod.rs` (`client`, `check_status`, `net_error`)                                     | `kit.rs` (`client_config`)                                      |
+| `bestiaire-ai`                                      | `src-tauri/src/ai.rs` (transport), `copilot.rs`, `commands.rs` (`ai_*`, `copilot_*`) (d1e8270) | `ai.rs` (consignes), `commands.rs`, `kit.rs` (`ai`, `ai_error`) |
+| `@bestiaire/ai` (catalogue, `withoutFence`…)        | `src/lib/assist.ts` (d1e8270)                                                                  | `src/lib/assist.ts` (lecture propre à Gitsune)                  |
+| `@bestiaire/connectors` (`hostedRules`, `linkify`…) | `src/lib/links.ts` (ae9906a)                                                                   | `src/lib/links.ts` reste la version utilisée                    |
 
 ## Journal de l'application et centre de notifications
 

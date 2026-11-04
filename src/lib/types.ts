@@ -4,6 +4,19 @@
  * deux côtés alignés.
  */
 
+import type {
+  AiChunk,
+  AiKeyedService,
+  AiKeyHolder,
+  AiKeyStatus,
+  AiProvider,
+  AiText,
+  CopilotAuth,
+  CopilotStatus,
+  DeviceCode as CopilotCode,
+} from '@bestiaire/ai';
+import type { Deployment, JiraIssue } from '@bestiaire/connectors';
+
 /** Erreur structurée du moteur : `code` traduit côté interface (i18n, namespace `errors`). */
 export interface AppError {
   code: string;
@@ -335,7 +348,63 @@ export const DEFAULT_DIFF_OPTIONS: DiffOptions = { contextLines: 3, ignoreWhites
 
 /** Ce que l'on compare. */
 export type DiffTarget =
-  { kind: 'commit'; id: string; path: string } | { kind: 'workdir'; path: string; staged: boolean };
+  | { kind: 'commit'; id: string; path: string }
+  | { kind: 'workdir'; path: string; staged: boolean }
+  /** Fichier d'une comparaison : du commit `from` au commit `to` (identifiants). */
+  | { kind: 'range'; from: string; to: string; path: string; oldPath?: string | null };
+
+/**
+ * Comparaison de deux révisions : directe (arbre contre arbre, `git diff a b`) ou depuis
+ * leur point de divergence (`git diff a...b` : ce que `b` apporte).
+ */
+export type CompareMode = 'direct' | 'merge-base';
+
+export interface ComparedRev {
+  /** Ce qui a été demandé (`main`, `v1.2`, `stash@{0}`, `abc1234`…). */
+  rev: string;
+  id: string;
+  summary: string;
+}
+
+export interface Comparison {
+  from: ComparedRev;
+  to: ComparedRev;
+  /** Point de divergence (mode `merge-base`) : le commit d'où part le diff. */
+  base: string | null;
+  files: FileChange[];
+  additions: number;
+  deletions: number;
+  /** Commits de `to` absents de `from`, et inversement. */
+  ahead: number;
+  behind: number;
+}
+
+/* ── Jira (connecteur facultatif, kit du Bestiaire) ─────────────────────────── */
+
+/** Cloud (`*.atlassian.net`) ou auto-hébergé (Server / Data Center), choisi par l'utilisateur. */
+export type JiraDeployment = Deployment;
+/** Aucune (lecture anonyme), e-mail ou identifiant + jeton, ou jeton d'accès personnel. */
+export type JiraAuthKind = 'none' | 'basic' | 'bearer';
+
+/** Site Jira tel que le moteur le reçoit (le jeton reste dans le trousseau). */
+export interface JiraSite {
+  id: string;
+  name: string;
+  baseUrl: string;
+  deployment: JiraDeployment;
+  auth: JiraAuthKind;
+  /** Adresse e-mail (Cloud) ou identifiant (auto-hébergé) de l'authentification `basic`. */
+  username: string;
+  /**
+   * Serveur du réseau local (Data Center interne) : le client du kit refuse sinon les
+   * adresses locales et privées.
+   */
+  localNetwork?: boolean;
+}
+
+/** Ticket (`bestiaire-connectors`), test d'un site : types du kit. */
+export type { JiraIssue };
+export type { JiraTestResult as JiraTest } from '@bestiaire/connectors';
 
 export interface StashInfo {
   index: number;
@@ -455,58 +524,24 @@ export interface ProgressEvent {
   bytes: number;
 }
 
+/*
+ * Aides IA : types du contrat de `bestiaire-ai` (kit du Bestiaire), sérialisés tels quels
+ * par les commandes de Gitsune.
+ */
+
 /**
  * Fournisseur d'IA : Claude, OpenAI, Gemini (clé d'API), GitHub Copilot (sa CLI), modèle
  * local (serveur compatible OpenAI : LM Studio, Ollama…, sans clé) ou point d'accès
  * compatible OpenAI avec sa clé (Azure OpenAI, Mistral, OpenRouter…).
  */
-export type AiService = 'anthropic' | 'openai' | 'gemini' | 'copilot' | 'local' | 'compatible';
-
-/** Fournisseurs à clé d'API (modèles proposés par Gitsune), rangée dans le trousseau. */
-export type AiKeyedService = Exclude<AiService, 'copilot' | 'local' | 'compatible'>;
-
-/** Fournisseurs dont la clé est au trousseau (dont le point d'accès compatible). */
-export type AiKeyHolder = AiKeyedService | 'compatible';
+export type AiService = AiProvider;
+export type { AiChunk, AiKeyedService, AiKeyHolder, AiText, CopilotAuth, CopilotStatus };
 
 /** Aides IA : clés enregistrées (les clés elles-mêmes ne quittent jamais le moteur). */
-export interface AiStatus {
-  anthropicKey: boolean;
-  openaiKey: boolean;
-  geminiKey: boolean;
-  compatibleKey: boolean;
-}
+export type AiStatus = AiKeyStatus;
 
 /** Code à saisir sur GitHub pour connecter Copilot CLI (flux « device code »). */
-export interface CopilotDeviceCode {
-  code: string;
-  /** Page où le saisir (`https://github.com/login/device`). */
-  url: string;
-}
-
-/** GitHub Copilot CLI : installée (trouvée) ou non, et sa version. */
-export interface CopilotStatus {
-  installed: boolean;
-  version: string | null;
-  /**
-   * Identification que la CLI utilisera, lue sur la machine sans requête (`null` ou absente :
-   * aucune, connexion à faire). Ne dit pas si le jeton est encore accepté.
-   */
-  auth?: CopilotAuth | null;
-}
-
-export interface CopilotAuth {
-  /** Variable d'environnement, `copilot login` ou session de GitHub CLI. */
-  source: 'env' | 'login' | 'gh';
-  login: string | null;
-  /** Hôte, ou nom de la variable d'environnement. */
-  detail: string | null;
-}
-
-/** Morceau de texte reçu pour une demande IA en cours (flux). */
-export interface AiChunk {
-  opId: string;
-  text: string;
-}
+export type CopilotDeviceCode = CopilotCode;
 
 /** Message de commit à rédiger : dépôt, modèle, langue à défaut d'historique, convention. */
 export interface AiCommitMessageRequest {
@@ -519,12 +554,6 @@ export interface AiCommitMessageRequest {
   language: string;
   convention: { types: string[]; scopes: string[] } | null;
   maxSummary: number;
-}
-
-/** Texte reçu, et s'il a été interrompu par l'utilisateur. */
-export interface AiText {
-  text: string;
-  cancelled: boolean;
 }
 
 /** Réponse portant sur un diff ; `truncated` : fichiers seulement résumés (diff trop long). */
@@ -922,6 +951,8 @@ export interface AccountInput {
   auth?: AccountAuth;
   /** Connexion Microsoft terminée à enregistrer (son jeton reste dans le moteur). */
   entraFlow?: string | null;
+  /** Connexion par code GitHub terminée à enregistrer (son jeton reste dans le moteur). */
+  deviceFlow?: string | null;
   repoFilter?: string | null;
   sshKeyPath: string | null;
   /** `undefined` : inchangé ; chaîne vide : supprimé. */
@@ -1035,7 +1066,7 @@ export interface OrgPullRequest extends PullRequest {
 export interface OrgPullRequests {
   items: OrgPullRequest[];
   /** Dépôts illisibles (droits, dépôt renommé…) et l'erreur. */
-  failed: [string, string][];
+  failed: { repo: string; error: AppError }[];
 }
 
 /** PR à lister : ouvertes, fermées (fusionnées ou abandonnées) ou toutes. */

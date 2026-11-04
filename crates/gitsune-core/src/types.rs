@@ -251,12 +251,62 @@ pub struct FileDiff {
     pub hunks: Vec<Hunk>,
 }
 
-/// Ce que l'on compare : un fichier d'un commit, ou de la copie de travail.
+/// Ce que l'on compare : un fichier d'un commit, de la copie de travail, ou entre deux
+/// commits (comparaison de branches, tags, stashs…).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum DiffTarget {
-    Commit { id: String, path: String },
-    Workdir { path: String, staged: bool },
+    Commit {
+        id: String,
+        path: String,
+    },
+    Workdir {
+        path: String,
+        staged: bool,
+    },
+    /// Du commit `from` au commit `to` ; `old_path` : ancien nom d'un fichier renommé.
+    Range {
+        from: String,
+        to: String,
+        path: String,
+        #[serde(default, rename = "oldPath")]
+        old_path: Option<String>,
+    },
+}
+
+/// Comparaison de deux révisions : directe (arbre contre arbre, comme `git diff a b`) ou
+/// depuis leur point de divergence (`git diff a...b` : ce que `b` apporte).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum CompareMode {
+    #[default]
+    Direct,
+    MergeBase,
+}
+
+/// Révision comparée : ce qui a été demandé, le commit trouvé et son résumé.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ComparedRev {
+    pub rev: String,
+    pub id: String,
+    pub summary: String,
+}
+
+/// Résultat d'une comparaison : les fichiers qui diffèrent et l'écart entre les deux.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Comparison {
+    pub from: ComparedRev,
+    pub to: ComparedRev,
+    /// Point de divergence (mode `merge-base`) : le commit d'où part le diff.
+    pub base: Option<String>,
+    pub files: Vec<FileChange>,
+    pub additions: usize,
+    pub deletions: usize,
+    /// Commits de `to` absents de `from`, et inversement.
+    pub ahead: usize,
+    pub behind: usize,
 }
 
 /// Réglages d'affichage d'un diff : lignes de contexte (« fichier entier » : très grand

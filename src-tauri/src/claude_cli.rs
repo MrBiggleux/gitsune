@@ -11,8 +11,8 @@ use std::process::{Command, Stdio};
 
 use gitsune_core::{err, Error};
 
-use crate::copilot::CopilotStatus;
 use crate::terminal::{self, Os, Script};
+use bestiaire_ai::copilot::CopilotStatus;
 
 #[cfg(windows)]
 const NAMES: &[&str] = &["claude.exe", "claude.cmd"];
@@ -22,7 +22,7 @@ const NAMES: &[&str] = &["claude"];
 /// Dossiers où chercher la CLI : ceux de Copilot CLI (PATH, npm, Homebrew…) et
 /// l'installation locale de Claude Code (`~/.claude/local`).
 fn search_path() -> Vec<PathBuf> {
-    let mut dirs = crate::copilot::search_path();
+    let mut dirs = bestiaire_ai::copilot::search_path();
     let home =
         std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
     if let Some(home) = home {

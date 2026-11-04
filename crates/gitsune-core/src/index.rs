@@ -182,21 +182,24 @@ pub fn stage_hunk(
     staged: bool,
     view: &DiffOptions,
 ) -> Result<()> {
-    // Un bloc calculé sans les espaces ne correspond pas au contenu réel du fichier.
-    if view.ignore_whitespace {
-        bail!(HunkWithIgnoredWhitespace);
-    }
     let repo = open(path)?;
+    // Espaces ignorés : le bloc affiché ne s'applique pas tel quel au fichier réel ; ses
+    // lignes modifiées passent par l'indexation de lignes.
+    if view.ignore_whitespace {
+        let lines = hunk_lines(&repo, file, staged, hunk, view)?;
+        return stage_lines_in(&repo, file, staged, &lines, view);
+    }
     let diff = workdir_diff(&repo, file, staged, staged, view)?;
     apply_hunk(&repo, &diff, hunk, ApplyLocation::Index)
 }
 
 /// Abandonne un bloc non indexé de la copie de travail.
 pub fn discard_hunk(path: &str, file: &str, hunk: usize, view: &DiffOptions) -> Result<()> {
-    if view.ignore_whitespace {
-        bail!(HunkWithIgnoredWhitespace);
-    }
     let repo = open(path)?;
+    if view.ignore_whitespace {
+        let lines = hunk_lines(&repo, file, false, hunk, view)?;
+        return discard_lines_in(&repo, file, &lines, view);
+    }
     let diff = workdir_diff(&repo, file, false, true, view)?;
     apply_hunk(&repo, &diff, hunk, ApplyLocation::WorkDir)
 }
@@ -211,13 +214,19 @@ pub fn stage_lines(
     lines: &[LineRef],
     view: &DiffOptions,
 ) -> Result<()> {
-    if view.ignore_whitespace {
-        bail!(HunkWithIgnoredWhitespace);
-    }
-    let repo = open(path)?;
-    let diff = workdir_diff(&repo, file, staged, false, view)?;
+    stage_lines_in(&open(path)?, file, staged, lines, view)
+}
+
+fn stage_lines_in(
+    repo: &Repository,
+    file: &str,
+    staged: bool,
+    lines: &[LineRef],
+    view: &DiffOptions,
+) -> Result<()> {
+    let (diff, lines) = real_lines(repo, file, staged, lines, view)?;
     // Désindexer : les lignes choisies sont retirées de l'index (patch inverse).
-    let patch = partial_patch(&diff, file, lines, staged)?;
+    let patch = partial_patch(&diff, file, &lines, staged)?;
     let patch = git2::Diff::from_buffer(&patch)?;
     repo.apply(&patch, ApplyLocation::Index, None)?;
     Ok(())
@@ -225,15 +234,101 @@ pub fn stage_lines(
 
 /// Abandonne seulement les lignes choisies des modifications non indexées.
 pub fn discard_lines(path: &str, file: &str, lines: &[LineRef], view: &DiffOptions) -> Result<()> {
-    if view.ignore_whitespace {
-        bail!(HunkWithIgnoredWhitespace);
-    }
-    let repo = open(path)?;
-    let diff = workdir_diff(&repo, file, false, false, view)?;
-    let patch = partial_patch(&diff, file, lines, true)?;
+    discard_lines_in(&open(path)?, file, lines, view)
+}
+
+fn discard_lines_in(
+    repo: &Repository,
+    file: &str,
+    lines: &[LineRef],
+    view: &DiffOptions,
+) -> Result<()> {
+    let (diff, lines) = real_lines(repo, file, false, lines, view)?;
+    let patch = partial_patch(&diff, file, &lines, true)?;
     let patch = git2::Diff::from_buffer(&patch)?;
     repo.apply(&patch, ApplyLocation::WorkDir, None)?;
     Ok(())
+}
+
+/// Toutes les lignes du bloc `hunk` du diff affiché (les lignes de contexte sont ignorées
+/// ensuite).
+fn hunk_lines(
+    repo: &Repository,
+    file: &str,
+    staged: bool,
+    hunk: usize,
+    view: &DiffOptions,
+) -> Result<Vec<LineRef>> {
+    let shown = workdir_diff(repo, file, staged, false, view)?;
+    let Some(patch) = git2::Patch::from_diff(&shown, 0)? else {
+        bail!(HunkNotFound);
+    };
+    if hunk >= patch.num_hunks() {
+        bail!(HunkNotFound);
+    }
+    let count = patch.num_lines_in_hunk(hunk)?;
+    Ok((0..count).map(|line| LineRef { hunk, line }).collect())
+}
+
+/// Diff réel du fichier et lignes choisies dans ce diff. Sans réglage particulier, c'est le
+/// diff affiché. Espaces ignorés : le diff affiché masque des modifications d'espaces et ses
+/// blocs ne correspondent pas au contenu réel du fichier. Les lignes choisies y sont donc
+/// retrouvées par leur numéro (côté ancien pour une suppression, nouveau pour un ajout) dans
+/// le diff complet : seules les modifications visibles sont prises, celles des espaces
+/// restent où elles sont.
+fn real_lines<'r>(
+    repo: &'r Repository,
+    file: &str,
+    staged: bool,
+    lines: &[LineRef],
+    view: &DiffOptions,
+) -> Result<(git2::Diff<'r>, Vec<LineRef>)> {
+    use std::collections::HashSet;
+    let shown = workdir_diff(repo, file, staged, false, view)?;
+    if !view.ignore_whitespace {
+        return Ok((shown, lines.to_vec()));
+    }
+    let Some(patch) = git2::Patch::from_diff(&shown, 0)? else {
+        bail!(HunkNotFound);
+    };
+    let mut wanted: HashSet<(char, u32)> = HashSet::new();
+    for r in lines {
+        let Ok(line) = patch.line_in_hunk(r.hunk, r.line) else {
+            bail!(HunkNotFound);
+        };
+        match line.origin() {
+            '-' => wanted.extend(line.old_lineno().map(|n| ('-', n))),
+            '+' => wanted.extend(line.new_lineno().map(|n| ('+', n))),
+            _ => {}
+        }
+    }
+    let real = workdir_diff(
+        repo,
+        file,
+        staged,
+        false,
+        &DiffOptions {
+            ignore_whitespace: false,
+            ..*view
+        },
+    )?;
+    let mut out = Vec::new();
+    if let Some(patch) = git2::Patch::from_diff(&real, 0)? {
+        for h in 0..patch.num_hunks() {
+            for l in 0..patch.num_lines_in_hunk(h)? {
+                let line = patch.line_in_hunk(h, l)?;
+                let number = match line.origin() {
+                    '-' => line.old_lineno(),
+                    '+' => line.new_lineno(),
+                    _ => None,
+                };
+                if number.is_some_and(|n| wanted.contains(&(line.origin(), n))) {
+                    out.push(LineRef { hunk: h, line: l });
+                }
+            }
+        }
+    }
+    Ok((real, out))
 }
 
 /// Chemin d'un en-tête de patch, entre guillemets à la façon de Git s'il le faut

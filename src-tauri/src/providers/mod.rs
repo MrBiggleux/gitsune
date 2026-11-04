@@ -6,7 +6,7 @@ pub(crate) mod azure;
 mod azure_issues;
 mod azure_review;
 mod bitbucket_issues;
-mod github;
+pub(crate) mod github;
 mod github_agents;
 mod github_issues;
 pub mod github_org;
@@ -187,7 +187,7 @@ pub async fn check_account(
     token: &str,
 ) -> AccountCheck {
     let result = match account.provider {
-        ProviderKind::Github => github::check(client, account, token).await,
+        ProviderKind::Github => github::check(account, token).await,
         ProviderKind::Azure => azure::check(client, account, token).await,
         ProviderKind::Gitlab => gitlab::check(client, account, token).await,
         ProviderKind::Bitbucket => bitbucket_issues::check(client, account, token).await,
@@ -209,7 +209,7 @@ pub async fn remote_repos(
     all: bool,
 ) -> Result<Vec<RemoteRepo>, Error> {
     let mut repos = match account.provider {
-        ProviderKind::Github => github::repos(client, account, token).await,
+        ProviderKind::Github => github::repos(account, token).await,
         ProviderKind::Azure => azure::repos(client, account, token).await,
         ProviderKind::Gitlab => gitlab::repos(client, account, token).await,
         other => Err(unsupported(other)),
@@ -265,7 +265,7 @@ pub async fn pull_requests(
     light: bool,
 ) -> Result<Vec<PullRequest>, Error> {
     let items = match hosted.provider {
-        ProviderKind::Github => github::pull_requests(client, account, token, hosted, filter).await,
+        ProviderKind::Github => github::pull_requests(account, token, hosted, filter).await,
         ProviderKind::Azure => {
             azure::pull_requests(client, account, token, hosted, filter, light).await
         }
@@ -301,31 +301,7 @@ pub async fn commit_pull_request(
     sha: &str,
 ) -> Result<Option<CommitPullRequest>, Error> {
     match hosted.provider {
-        ProviderKind::Github => {
-            let url = format!(
-                "{}/repos/{}/{}/commits/{sha}/pulls",
-                github::api(account),
-                hosted.owner,
-                hosted.name
-            );
-            let list = github::get(client, &url, token).await?;
-            let items = list.as_array().cloned().unwrap_or_default();
-            // Celle qui a été fusionnée d'abord, sinon la première.
-            let pick = items
-                .iter()
-                .find(|p| !p["merged_at"].is_null())
-                .or(items.first());
-            Ok(pick.map(|p| CommitPullRequest {
-                number: p["number"].as_u64().unwrap_or_default(),
-                title: p["title"].as_str().unwrap_or_default().to_string(),
-                url: p["html_url"].as_str().unwrap_or_default().to_string(),
-                state: if !p["merged_at"].is_null() {
-                    "merged".into()
-                } else {
-                    p["state"].as_str().unwrap_or("open").to_string()
-                },
-            }))
-        }
+        ProviderKind::Github => github::commit_pull_request(account, token, hosted, sha).await,
         ProviderKind::Gitlab => {
             let url = format!(
                 "{}/projects/{}/repository/commits/{sha}/merge_requests",
@@ -378,7 +354,7 @@ pub async fn avatars(
     requests: &[AvatarRequest],
 ) -> Result<Vec<AvatarResult>, Error> {
     match hosted.provider {
-        ProviderKind::Github => github::avatars(client, account, token, hosted, requests).await,
+        ProviderKind::Github => github::avatars(account, token, hosted, requests).await,
         ProviderKind::Gitlab => gitlab::avatars(client, account, token, requests).await,
         _ => Ok(Vec::new()),
     }

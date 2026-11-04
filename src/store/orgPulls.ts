@@ -4,7 +4,7 @@ import { isEngineError, type EngineError } from '../i18n/errors';
 import { backend } from '../lib/backend';
 import { useAccounts } from './accounts';
 import { matchesRepo, parseRepoPattern } from '../lib/repoPattern';
-import type { OrgPullRequest, OrgRepos } from '../lib/types';
+import type { AppError, OrgPullRequest, OrgRepos } from '../lib/types';
 
 /** Liste des dépôts gardée ce temps-là (ms) avant d'être relue ; « Actualiser » la relit. */
 const REPOS_TTL = 30 * 60_000;
@@ -22,7 +22,7 @@ export type OrgPrSort = 'updated' | 'created' | 'repo';
 interface Loaded {
   /** Pull requests ouvertes par dépôt (dépôts déjà lus seulement). */
   byRepo: Record<string, OrgPullRequest[]>;
-  failed: Record<string, string>;
+  failed: Record<string, AppError>;
   at: number;
 }
 
@@ -136,7 +136,7 @@ export const useOrgPulls = create<OrgPullsState>()(
             for (const name of wanted) byRepo[name] = [];
             for (const pr of result.items) byRepo[pr.repo].push(pr);
             const failed = force || stale ? {} : { ...previous?.failed };
-            for (const [name, message] of result.failed) failed[name] = message;
+            for (const f of result.failed) failed[f.repo] = f.error;
             set((s) => ({ loaded: { ...s.loaded, [key]: { byRepo, failed, at: Date.now() } } }));
           } catch (e) {
             set({ error: asError(e) });

@@ -6,10 +6,10 @@ use futures::future::join_all;
 use gitsune_core::types::{HostedRepo, ProviderKind};
 use gitsune_core::{err, Error};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use super::github_org::OrgPullRequest;
-use super::{azure, github, gitlab, text};
+use super::{azure, gitlab, text};
 use crate::accounts::Account;
 
 /// PR lues au plus par liste (les plus récemment modifiées).
@@ -28,55 +28,20 @@ pub struct MyPullRequests {
     pub error: Option<Error>,
 }
 
-/* ── GitHub : deux recherches dans une requête GraphQL ─────────────────────── */
-
-fn github_query() -> String {
-    format!(
-        r#"query($mine: String!, $review: String!) {{
-  mine: search(query: $mine, type: ISSUE, first: {LIMIT}) {{
-    nodes {{ ... on PullRequest {{ repository {{ nameWithOwner }} {fields} }} }}
-  }}
-  review: search(query: $review, type: ISSUE, first: {LIMIT}) {{
-    nodes {{ ... on PullRequest {{ repository {{ nameWithOwner }} {fields} }} }}
-  }}
-}}"#,
-        fields = super::github_org::PR_FIELDS
-    )
-}
-
-fn github_list(nodes: &Value) -> Vec<OrgPullRequest> {
-    nodes
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|n| n["number"].is_u64())
-        .map(|n| OrgPullRequest {
-            repo: text(&n["repository"]["nameWithOwner"]).unwrap_or_default(),
-            pr: github::parse_pull_request(n),
-        })
-        .collect()
-}
+/* ── GitHub : deux recherches dans une requête GraphQL (kit du Bestiaire) ─────── */
 
 async fn github(
-    client: &reqwest::Client,
     account: &Account,
     token: &str,
 ) -> Result<(Vec<OrgPullRequest>, Vec<OrgPullRequest>), Error> {
-    let body = json!({
-        "query": github_query(),
-        "variables": {
-            "mine": "is:pr is:open author:@me archived:false sort:updated-desc",
-            "review": "is:pr is:open review-requested:@me archived:false sort:updated-desc",
-        },
-    });
-    let data = super::github_org::post(client, account, token, body).await?;
-    if data["data"].is_null() {
-        let message = text(&data["errors"][0]["message"]).unwrap_or_default();
-        return Err(err!(ProviderApi, account.host.clone()).detail(message));
-    }
+    let gh = super::github::account_of(account, token)?;
+    let mine = super::github::github()
+        .my_pull_requests(&gh)
+        .await
+        .map_err(crate::kit::error)?;
     Ok((
-        github_list(&data["data"]["mine"]["nodes"]),
-        github_list(&data["data"]["review"]["nodes"]),
+        crate::kit::convert(mine.authored)?,
+        crate::kit::convert(mine.review_requested)?,
     ))
 }
 
@@ -197,7 +162,7 @@ pub async fn my_pull_requests(
     token: &str,
 ) -> Result<MyPullRequests, Error> {
     let (authored, review_requested) = match account.provider {
-        ProviderKind::Github => github(client, account, token).await?,
+        ProviderKind::Github => github(account, token).await?,
         ProviderKind::Gitlab => gitlab(client, account, token).await?,
         ProviderKind::Azure => azure(client, account, token).await?,
         other => return Err(super::unsupported(other)),

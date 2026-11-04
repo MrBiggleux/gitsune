@@ -41,6 +41,7 @@ import { MentionChips } from './IssueMentions';
 import { openIssueHref } from '../../lib/openMention';
 import { LinkedText, useLinkRules } from '../LinkedText';
 import { refMenu } from './refMenu';
+import { compareItems } from './compareMenu';
 import { formatShortcut } from '../../lib/shortcuts';
 import { useVisibleRefs } from '../../store/repoSettings';
 
@@ -607,6 +608,8 @@ function commitMenu(path: string, commit: CommitSummary, info: RepoInfo): MenuIt
       icon: <Tag size={15} />,
       onClick: () => open({ kind: 'tag', path, target: commit.id }),
     },
+    // Comparer avec la branche courante (commit abrégé : plus lisible dans la vue).
+    ...compareItems(path, isHead ? (branch ?? 'HEAD') : shortId(commit.id)),
     '-',
     !isHead && {
       label: t('repo.commitMenu.cherryPickInto', { branch: branch ?? 'HEAD' }),

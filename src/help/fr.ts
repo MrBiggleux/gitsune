@@ -99,6 +99,16 @@ export const fr: HelpContent = {
             '**Clic droit** sur un commit : checkout, nouvelle branche ou tag ici, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copier le SHA ou le message.',
           ],
         },
+        { type: 'h', text: 'Comparer deux révisions' },
+        {
+          type: 'list',
+          items: [
+            '**Comparer** deux branches, tags, commits ou stashs : clic droit › « Comparer avec main » (la branche courante) ou « Comparer à partir d’ici… », ou palette de commandes ({key:palette}) › « Comparer des révisions… ». Les champs **De** et **À** acceptent aussi un SHA, `stash@{0}` ou `HEAD~3`.',
+            '**Directe** montre toutes les différences entre les deux ; **Depuis la divergence**, seulement ce que la seconde apporte depuis leur ancêtre commun. Le diff de chaque fichier s’affiche à droite.',
+            '**Préparer un hotfix** : depuis la branche du hotfix, comparez-la avec la branche qui contient les corrections, cochez les fichiers voulus puis **Extraire** : ils prennent leur contenu de cette révision, dans la copie de travail et l’index, prêts à être commités (un fichier absent de la révision est supprimé ; Gitsune prévient si des fichiers modifiés localement seraient remplacés).',
+            'Sur les fichiers cochés, aussi : **copier les chemins**, **copier le patch** ou **l’enregistrer** (applicable avec `git apply`).',
+          ],
+        },
         {
           type: 'tip',
           text: 'Les **statistiques** du dépôt (activité, auteurs, heures de travail, par branche) s’ouvrent depuis la palette ({key:palette}, « Statistiques »).',
@@ -118,7 +128,7 @@ export const fr: HelpContent = {
         {
           type: 'steps',
           items: [
-            '**Stagez** un fichier (bouton au survol ou clic droit), tout d’un coup (« Stage all »), ou seulement certains **blocs** depuis le diff du fichier (« Stage hunk »).',
+            '**Stagez** un fichier (bouton au survol ou clic droit), tout d’un coup (« Stage all »), ou seulement certains **blocs** depuis le diff du fichier (« Stage hunk »). Avec **Ignorer les espaces**, Stage hunk, Discard et le choix de lignes ne prennent que les modifications affichées : celles qui ne touchent que des espaces restent où elles sont.',
             '**Ligne par ligne** : dans le diff d’un fichier modifié, cliquez dans la marge (numéros de ligne) des lignes ajoutées ou supprimées à prendre ; **Maj+clic** choisit une plage, **glisser** en prend plusieurs. La barre en bas propose alors « Stage les lignes », « Unstage les lignes » côté staged, ou « Abandonner les lignes » ; clic droit sur une ligne pour la seule ligne. Échap vide le choix.',
             '**Écrivez le résumé** du commit, puis une description facultative (Markdown accepté). La zone indique la branche visée ; un cadenas signale une branche protégée.',
             '**Commitez** ({key:commit}), ou « Commit puis push » en une fois. « Amend » remplace le dernier commit.',
@@ -254,7 +264,7 @@ export const fr: HelpContent = {
             '**Push forcé** : vérifie d’abord que la branche distante n’a pas bougé depuis votre dernier fetch, pour ne pas écraser le travail d’un autre.',
             '**Plusieurs remotes** : « Push vers » (menu du bouton Push, d’une branche ou d’un onglet) envoie la branche sur le remote choisi ; une branche sans branche suivie la reçoit alors sur ce remote. Le menu du bouton Fetch récupère un seul remote ; « suivi » marque celui de la branche suivie.',
             '**Créer une pull request** (menu du bouton Push ou d’une branche) : ouvre la page de création chez l’hébergeur du remote choisi (GitHub, GitLab, Azure DevOps, Bitbucket), vers sa branche par défaut. La branche y est d’abord poussée si elle n’y est pas encore, ou si elle a des commits à pousser.',
-            '**Fetch automatique** : toutes les N minutes, aussi pour les onglets en arrière-plan (leurs badges restent à jour) et quand la fenêtre est réduite. Réglages › Git, ou par dépôt. **Fetch de tous les onglets** : clic droit sur la barre d’onglets ou palette de commandes ({key:palette}) ; « Fetch des onglets du groupe » dans le menu d’un groupe. **Fetch avec pull et push** (Réglages › Git) : un pull récupère tous les remotes et un push est suivi d’un fetch ; dans la barre latérale, les commits à tirer (bleu) et à pousser (vert) de chaque branche restent à jour.',
+            '**Fetch automatique** : toutes les N minutes, aussi pour les onglets en arrière-plan (leurs badges restent à jour) et quand la fenêtre est réduite. Réglages › Git, ou par dépôt. Un dépôt à plusieurs remotes les récupère tous, même si l’un d’eux échoue (hôte SSH injoignable, clé refusée) : l’erreur nomme le remote en cause. Un serveur qui ne répond plus est abandonné après 90 secondes, sans retenir les autres onglets ; un fetch automatique en échec attend l’intervalle suivant. **Fetch de tous les onglets** : clic droit sur la barre d’onglets ou palette de commandes ({key:palette}) ; « Fetch des onglets du groupe » dans le menu d’un groupe. **Fetch avec pull et push** (Réglages › Git) : un pull récupère tous les remotes et un push est suivi d’un fetch ; dans la barre latérale, les commits à tirer (bleu) et à pousser (vert) de chaque branche restent à jour.',
             '**Remotes** : ajoutez-en depuis la barre latérale (bouton + ou clic droit sur le titre de la section) ; leur compte se choisit dans les paramètres du dépôt, section « Remotes et comptes ». **Ouvrir sur GitHub** (Azure DevOps, GitLab…) : bouton à droite de la barre d’outils (clic droit pour les autres remotes), menu d’un onglet ou palette de commandes.',
           ],
         },
@@ -268,7 +278,7 @@ export const fr: HelpContent = {
       title: 'Comptes et hébergeurs',
       summary: 'GitHub, Azure DevOps, GitLab, Bitbucket : jetons, clés SSH et compte par dépôt.',
       keywords:
-        'compte github gitlab azure devops bitbucket enterprise jeton token trousseau ssh clé ed25519 agent identité auteur sso entra microsoft windows ntlm kerberos serveur collection tfs',
+        'compte github gitlab azure devops bitbucket enterprise jeton token trousseau ssh clé ed25519 agent identité auteur sso entra microsoft windows ntlm kerberos serveur collection tfs oauth code connexion saml limite',
       blocks: [
         {
           type: 'p',
@@ -279,6 +289,7 @@ export const fr: HelpContent = {
           items: [
             '**Plusieurs comptes** par hébergeur : le compte de chaque remote se choisit dans les paramètres du dépôt (Remotes), si bien que deux remotes d’un même hôte peuvent utiliser chacun le leur ; à défaut, le premier compte de l’hôte est utilisé. **Vérifier l’accès**, dans l’édition d’un remote, teste l’URL et le compte sans rien récupérer.',
             '**Clés SSH** (Réglages › Clés SSH) : agent SSH, clé par compte, création d’une clé ed25519 (phrase de passe dans le trousseau) ou ajout d’une clé existante (`.pub`, laissée à sa place), copie de la clé publique dans le presse-papier, envoi à GitHub (portée « write:public_key » du jeton ; en cas d’échec, Gitsune propose d’ouvrir la page de GitHub avec la clé copiée). Organisation avec SSO (SAML) : autorisez la clé et le jeton pour l’organisation (« Configure SSO »). La corbeille d’une clé la **supprime** du disque (clé privée et `.pub`, après confirmation), avec sa phrase de passe et son association aux comptes.',
+            '**GitHub** : un jeton d’accès personnel (classique ou à granularité fine), ou, quand Gitsune la propose, la connexion par code **Se connecter avec GitHub** (github.com) : le code est copié et la page de GitHub s’ouvre, collez-le puis autorisez Gitsune ; le jeton obtenu va au trousseau, comme un jeton personnel. Organisation protégée par SAML : autorisez le jeton pour elle (« Configure SSO »), Gitsune le signale. Limite de requêtes atteinte : Gitsune patiente puis réessaie, et vous prévient si elle persiste.',
             '**Azure DevOps** : trois façons de se connecter. **Jeton (PAT)** ; **Microsoft (SSO)** pour dev.azure.com : « Se connecter avec Microsoft » copie un code et ouvre la page de connexion, où l’on se connecte avec son compte professionnel (MFA, accès conditionnel) ; la session est gardée dans le trousseau et renouvelée seule. **Compte Windows** pour un Azure DevOps Server : adresse du serveur et chemin de la collection (`tfs/DefaultCollection`), puis votre session Windows (Kerberos ou NTLM) sert, sans mot de passe ni jeton — sous Windows seulement, en HTTPS.',
             '**Identité Git** (nom et adresse des commits) : globale dans Réglages › Git, ou propre au dépôt.',
             'Une **portée** de jeton manquante (issues, projets…) est signalée par son nom, à ajouter chez l’hébergeur ; pour un jeton classique GitHub, « Vérifier » liste aussi celles qui manquent. « Vérifier » (GitHub, GitLab, Azure DevOps, Bitbucket) teste le jeton avant l’enregistrement, complète l’identifiant et propose l’adresse publique du compte ; pour Bitbucket, saisissez d’abord votre nom d’utilisateur (mot de passe d’application) ou l’adresse du compte (jeton d’API).',
@@ -297,7 +308,7 @@ export const fr: HelpContent = {
           items: [
             '**Pull requests** (GitHub, Azure DevOps, GitLab) : bouton de la barre d’outils ou barre latérale. État de relecture, vérifications (CI) détaillées, checkout de la branche, PR fermées.',
             '**Piles** : les PR qui s’appuient les unes sur les autres sont regroupées.',
-            '**Mon travail** : action de l’accueil. À gauche, les branches de vos dépôts récents qui attendent un push (commits en avance) ou qui n’ont jamais été poussées (les vôtres, pas encore fusionnées), et les remises en attente ; **Push** sur la branche courante, double-clic pour ouvrir le dépôt. À droite, **vos pull requests ouvertes** et les **relectures demandées**, sur tous vos comptes GitHub, GitLab et Azure DevOps (quelques requêtes par compte, gardées 5 minutes ; **Actualiser** les relit). Une PR s’ouvre en relecture dans Gitsune : dans son clone local, retrouvé parmi les dépôts récents et les espaces de travail d’après leurs remotes, sinon Gitsune propose de le cloner (avec le bon compte) puis ouvre la relecture. Les **relectures demandées** sont vérifiées toutes les 10 minutes : leur nombre s’affiche en pastille sur l’action « Mon travail », et chaque nouvelle demande donne une notification (Réglages › Git, « Surveiller les relectures demandées »).',
+            '**Mon travail** : action de l’accueil. À gauche, les branches de vos dépôts récents qui attendent un push (commits en avance) ou qui n’ont jamais été poussées (les vôtres, pas encore fusionnées), et les remises en attente ; **Push** sur la branche courante, double-clic pour ouvrir le dépôt. À droite, **vos pull requests ouvertes** et les **relectures demandées**, sur tous vos comptes GitHub, GitLab et Azure DevOps (quelques requêtes par compte, gardées 5 minutes ; **Actualiser** les relit). Une PR s’ouvre en relecture dans Gitsune : dans son clone local, retrouvé parmi les dépôts récents et les espaces de travail d’après leurs remotes, sinon Gitsune propose de le cloner (avec le bon compte) puis ouvre la relecture. Les **relectures demandées** sont vérifiées toutes les 10 minutes : leur nombre s’affiche en pastille sur l’action « Mon travail », et chaque nouvelle demande donne une notification (Réglages › Git, « Surveiller les relectures demandées »). Avec un site Jira connecté (Réglages › Liens et tickets), les **tickets Jira qui vous sont assignés** et pas encore terminés s’ajoutent sous les branches, du plus récemment modifié au plus ancien (clic : ouvrir dans Jira).',
             '**Pull requests de l’organisation** (GitHub, GitLab, Azure DevOps) : action **Pull requests** de l’accueil, ou la palette. Choisissez le compte et l’organisation (un **groupe** GitLab, sous-groupes compris, ou un **projet** Azure DevOps), puis filtrez les dépôts par nom (filtre enregistré dans le compte, modifiable aussi dans Comptes, et appliqué à la liste des dépôts du clone, avec **Tout afficher** pour l’ignorer) : texte contenu ou motif avec `*` (`equipe-*`, `*-api`), plusieurs motifs séparés par des espaces, `!motif` pour exclure. Toutes les pull requests ouvertes des dépôts retenus s’affichent dans une seule liste : **À relire par moi** (relecture demandée, signalée d’une barre orange), **Les miennes**, brouillons masquables, recherche et tri ; un clic ouvre sa **relecture dans Gitsune**, comme dans « Mon travail » (clone proposé s’il n’y en a pas) ; clic droit pour le navigateur. Seuls les dépôts qui ont des PR ouvertes sont interrogés, par lots ; la liste des dépôts est gardée 30 minutes (**Actualiser** la relit). Sans filtre, une très grande organisation n’est pas lue d’office.',
             '**Relire une PR** (GitHub, GitLab, Azure DevOps) : bouton **Relire** d’une carte, ou son titre. Onglet **Conversation** : description, commentaires, revues et fils de discussion (répondre, résoudre, « Voir dans le diff »). Onglet **Fichiers** : diff de tous les fichiers, **unifié ou côte à côte**, liste à plat ou en **arborescence** (mêmes réglages que la vue de diff et les autres listes), espaces ignorés, symboles invisibles et retour à la ligne au-dessus de la liste, largeur de la liste réglable au séparateur ; {key:find} recherche dans tous les fichiers, et déplie celui du résultat s’il était replié ; la case **Vu** d’un fichier le replie et le grise, pour reprendre la revue plus tard (avancement « vus / total » au-dessus de la liste) : gardé par GitHub, mémorisé sur ce poste pour GitLab et Azure DevOps ; un fichier modifié depuis est signalé **Modifié depuis** ; un fichier trop volumineux pour l’hébergeur (sans diff) s’affiche avec **Afficher le diff**, calculé dans votre copie (commits de la PR récupérés par un fetch) ; le **+** au survol d’une ligne la commente (Maj+clic sur un autre **+** pour une plage). Les commentaires de ligne restent **en attente** jusqu’à **Terminer la revue** : synthèse, puis **Commenter**, **Approuver** ou **Demander des changements** (synthèse obligatoire) ; tout part d’un bloc. Sur sa propre PR, seul le commentaire est possible. « Fils ouverts » ne montre que les fils non résolus.',
             '**GitLab** : les commentaires partent en brouillons publiés d’un bloc, l’approbation suit ; pas de « Demander des changements » (absent de l’API de GitLab). **Azure DevOps** : « Demander des changements » vote « En attente de l’auteur » ; le diff est calculé dans le dépôt local : faites un **fetch** si Gitsune signale des commits absents.',
@@ -308,7 +319,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Les références `#12`, `!34`, `AB#12` des messages de commit deviennent des liens, comme les adresses web et électroniques (ouvertes dans la messagerie) ; ajoutez vos propres règles (Jira, Linear…) dans Réglages › Liens et tickets.',
+          text: 'Les références `#12`, `!34`, `AB#12` des messages de commit deviennent des liens, comme les adresses web et électroniques (ouvertes dans la messagerie) ; ajoutez vos propres règles (Jira, Linear…) dans Réglages › Liens et tickets. **Connecteur Jira** (facultatif, même section) : un site Jira (Cloud ou auto-hébergé, jeton gardé dans le trousseau) repère ses clés (`GSN-42`) et leurs pastilles montrent le titre, le statut en couleur, le type, la priorité et la personne assignée, au survol et dans le détail du commit. Un serveur Jira interne (adresse privée, `localhost`) demande de cocher « Serveur du réseau local » dans ses réglages : sinon Gitsune refuse ces adresses.',
         },
       ],
     },
@@ -515,13 +526,14 @@ export const fr: HelpContent = {
       title: 'Liens, terminal et presse-papier',
       summary: '« Ouvrir avec… » des hébergeurs, URL copiée, terminal dans le dépôt.',
       keywords:
-        'lien clonage ouvrir avec x-github-client git-client presse-papier url terminal administrateur commande dossier',
+        'lien liens profonds gitsune baku blame historique message clonage ouvrir avec x-github-client git-client presse-papier url terminal administrateur commande dossier',
       blocks: [
         {
           type: 'list',
           items: [
             '**Liens de clonage** : les boutons « Ouvrir avec… » des hébergeurs (GitHub Desktop, Azure DevOps…) ouvrent le dialogue de clone prérempli. À activer dans Réglages › Git.',
             '**Presse-papier** : une URL de dépôt copiée (lien, page du dépôt, commande `git clone`) est reprise à l’ouverture du dialogue de clone.',
+            '**Liens `gitsune://`** : les autres applications de la suite (Baku) ouvrent Gitsune à un endroit précis : un dépôt, l’historique d’un fichier, un commit, le blame d’une ligne, une branche, ou le message de commit prérempli. Le dépôt doit exister sur ce poste (chemin absolu) et les paramètres sont vérifiés ; extraire ou créer une branche se confirme, et un message prérempli n’est jamais commité d’office. Ce protocole reste associé même si les liens de clonage sont désactivés.',
             '**Terminal** dans le dépôt : {key:terminal}, ou le bouton de la barre d’outils (clic droit : en administrateur sous Windows).',
           ],
         },
@@ -530,6 +542,11 @@ export const fr: HelpContent = {
           text: 'Pour un autre terminal, renseignez sa commande dans Réglages › Git ; `{path}` y est remplacé par le dossier du dépôt :',
         },
         { type: 'code', title: 'Commande du terminal', code: 'wezterm start --cwd {path}' },
+        {
+          type: 'code',
+          title: 'Liens gitsune:// (paramètres encodés)',
+          code: 'gitsune://open?repo=<dépôt>\ngitsune://history?repo=<dépôt>&path=<fichier>\ngitsune://commit?repo=<dépôt>&sha=<commit>\ngitsune://blame?repo=<dépôt>&path=<fichier>&line=<ligne>\ngitsune://branch?repo=<dépôt>&name=<branche>&create=1\ngitsune://commit-message?repo=<dépôt>&message=<message>',
+        },
       ],
     },
     settings: {
@@ -553,7 +570,7 @@ export const fr: HelpContent = {
             '**Skills** : vos skills personnelles, lues par Claude Code et GitHub Copilot dans tous les dépôts ; celles d’une source partagée sont en lecture seule.',
             '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail. Une nouvelle commande du terminal ou un nouvel outil de fusion se confirme dans une fenêtre du système (Gitsune ne lance que les programmes ainsi autorisés). « Ouvrir le fichier » ne lance jamais un programme ou un script du dépôt : Gitsune propose de le montrer dans son dossier.',
             '**Règles communes** : branches protégées et masquées, convention des messages… pour tous les dépôts ou ceux d’un espace de travail ([Paramètres du dépôt](#repoSettings)).',
-            '**Liens et tickets** : références cliquables vers Jira, Linear… ([Pull requests et issues](#pullRequests)).',
+            '**Liens et tickets** : références cliquables vers Jira, Linear…, et connecteur Jira facultatif (titre, statut, assigné des tickets) ([Pull requests et issues](#pullRequests)).',
             '**Transfert** : pour changer de machine, **Exporter…** enregistre un fichier avec les parties cochées (préférences, comptes, espace de travail, paramètres des dépôts, hooks et sources), sans aucun secret : jetons, phrases de passe et clés d’API restent dans le trousseau. Sur l’autre machine, **Choisir un fichier…** montre son contenu et les **dossiers** à faire correspondre (dossier personnel, espaces de travail…), modifiables ; l’import ajoute comptes, dépôts, étiquettes et espaces à ceux qui existent, remplace préférences et paramètres, puis propose de **recloner** les dépôts absents, qui retrouvent leurs paramètres et leurs onglets. Outil de fusion et commande du terminal restent de côté d’un système à l’autre ; saisissez ensuite les jetons des comptes ajoutés. Ce qui lance du code (hooks globaux, sources partagées, terminal, outil de fusion, programme de signature, adresse d’une IA locale distante) est listé **À vérifier avant l’import** et attend votre confirmation ; les sources importées proposent leurs mises à jour sans les appliquer d’office. Les identifiants inclus dans l’adresse d’un remote (`https://moi:jeton@…`) ne sont jamais exportés.',
             '**À propos** : version et **mises à jour**, journal de l’application, raccourcis, et l’option « Afficher les nouveautés après une mise à jour ».',
           ],

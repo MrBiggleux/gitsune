@@ -120,6 +120,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`, secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
 
       - name: Dépendances système (Linux)
         if: matrix.platform == 'ubuntu-22.04'

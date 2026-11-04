@@ -80,6 +80,10 @@ pub struct AccountInput {
     /// jeton lui-même ne passe jamais par l'interface.
     #[serde(default)]
     pub entra_flow: Option<String>,
+    /// Connexion par code GitHub terminée (`github_device_wait`) dont le jeton OAuth est à
+    /// enregistrer comme jeton du compte ; le jeton ne passe jamais par l'interface.
+    #[serde(default)]
+    pub device_flow: Option<String>,
     /// Tenant de cette connexion (renseigné par le moteur, jamais par l'interface).
     #[serde(skip_deserializing, default)]
     pub tenant: Option<String>,
@@ -537,6 +541,7 @@ mod tests {
             organization: None,
             auth: AccountAuth::Token,
             entra_flow: None,
+            device_flow: None,
             tenant: None,
             repo_filter: None,
             ssh_key_path: None,

@@ -70,6 +70,41 @@ const lastFetch = new Map<string, number>();
 // sur un même dépôt (retour sur la fenêtre pendant le tour régulier, par exemple).
 const inFlight = new Set<string>();
 
+/**
+ * Fetch d'un dépôt, jamais en même temps qu'un autre fetch automatique ou d'onglet sur ce
+ * dépôt : celui d'arrière-plan, commencé avant que l'onglet devienne actif, peut encore
+ * attendre un serveur (SSH lent, agent qui demande une confirmation). Renvoie `false` sans
+ * rien faire dans ce cas.
+ */
+export async function exclusiveFetch(path: string, work: () => Promise<void>): Promise<boolean> {
+  if (inFlight.has(path)) return false;
+  inFlight.add(path);
+  try {
+    await work();
+    return true;
+  } finally {
+    inFlight.delete(path);
+  }
+}
+
+/**
+ * Attente maximale d'un fetch d'arrière-plan avant de passer à l'onglet suivant : un serveur
+ * muet ou un agent SSH en attente de confirmation ne fige plus le suivi de tous les onglets
+ * (le moteur abandonne lui-même au bout de son délai réseau).
+ */
+const FETCH_WAIT = 30_000;
+
+/** Attend `work`, au plus `ms` ; au-delà, il continue seul, sans retenir l'appelant. */
+const atMost = (work: Promise<unknown>, ms: number) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    const end = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    work.then(end, end);
+  });
+
 /** Pastille « Fetch en cours » d'un onglet ; `done` : fetch réussi, à l'instant. */
 const mark = (path: string, fetching: boolean, done = false) =>
   useTabStatus.setState((s) => ({
@@ -198,7 +233,7 @@ export function useTabMonitor(paths: string[], activePath: string | null) {
         for (const path of background) {
           if (!alive) return;
           await refresh(path);
-          if (withFetch && alive) await fetchQuietly(path);
+          if (withFetch && alive) await atMost(fetchQuietly(path), FETCH_WAIT);
         }
       } finally {
         running = false;

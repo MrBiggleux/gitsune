@@ -7,10 +7,12 @@ mod ai;
 mod applog;
 mod claude_cli;
 mod commands;
-mod copilot;
 mod credentials;
 mod entra;
+mod github_login;
 mod global_hooks;
+mod jira;
+mod kit;
 mod links;
 mod programs;
 mod providers;
@@ -119,8 +121,8 @@ pub fn run() {
             }
             app.manage(applog::FrontLimiter::default());
             let config = app.path().app_config_dir()?;
-            let accounts =
-                AccountStore::load(config.join("accounts.json"), Arc::new(KeyringStore::new()));
+            let secrets: Arc<dyn secrets::SecretStore> = Arc::new(KeyringStore::new());
+            let accounts = AccountStore::load(config.join("accounts.json"), secrets.clone());
             // Git et Git LFS embarqués (facultatifs, voir scripts/git-bundle.mjs).
             let bundled = app.path().resource_dir().ok().map(|d| d.join("git"));
             let global_hooks = GlobalHooksStore::load(config.join("global-hooks.json"));
@@ -141,13 +143,12 @@ pub fn run() {
                 sources: Arc::new(sources),
                 runtime: GitRuntime::new(bundled),
                 http: providers::client(),
-                local_http: ai::local_client(),
                 registry: config.join("repositories.json"),
                 mcp_settings: config.join("mcp.json"),
                 watchers: Watchers::default(),
                 rules_dir: config.join("workspaces"),
                 common_rules: config.join("common.gitconfig"),
-                ai: ai::AiJobs::default(),
+                ai: Arc::new(kit::ai(secrets)?),
                 programs: Arc::new(programs::ProgramsStore::load(config.join("programs.json"))),
             });
             Ok(())
@@ -261,6 +262,10 @@ pub fn run() {
             commands::ai_files,
             commands::read_repo_file,
             commands::tracked_files_with,
+            commands::compare,
+            commands::compare_patch,
+            commands::save_compare_patch,
+            commands::checkout_files,
             commands::write_repo_file,
             commands::delete_repo_file,
             commands::read_ignore,
@@ -308,6 +313,15 @@ pub fn run() {
             commands::entra_start,
             commands::entra_wait,
             commands::entra_cancel,
+            commands::github_device_available,
+            commands::github_device_start,
+            commands::github_device_wait,
+            commands::github_device_cancel,
+            commands::jira_set_token,
+            commands::jira_has_token,
+            commands::jira_test,
+            commands::jira_issues,
+            commands::jira_my_issues,
             commands::check_update,
             commands::download_update,
             commands::install_update,

@@ -40,8 +40,6 @@ pub struct AppState {
     pub sources: Arc<sources::SourcesStore>,
     pub runtime: GitRuntime,
     pub http: reqwest::Client,
-    /// Client sans proxy du modèle local (LM Studio, Ollama…).
-    pub local_http: reqwest::Client,
     /// Registre des dépôts (`<config>/repositories.json`).
     pub registry: std::path::PathBuf,
     /// Réglages du serveur MCP (`<config>/mcp.json`).
@@ -51,8 +49,8 @@ pub struct AppState {
     pub rules_dir: std::path::PathBuf,
     /// Fichier des règles communes (`<config>/common.gitconfig`).
     pub common_rules: std::path::PathBuf,
-    /// Demandes IA en cours (annulables).
-    pub ai: crate::ai::AiJobs,
+    /// Service IA du kit : fournisseurs, clés au trousseau, demandes en cours (annulables).
+    pub ai: Arc<bestiaire_ai::Ai>,
     /// Programmes approuvés (terminal, outil de fusion), `<config>/programs.json`.
     pub programs: Arc<crate::programs::ProgramsStore>,
 }
@@ -853,6 +851,56 @@ pub async fn read_repo_file(path: String, rel: String) -> CmdResult<String> {
     blocking(move || ai::read_repo_file(&path, &rel)).await
 }
 
+/// Comparaison de deux révisions (branches, tags, commits, stashs).
+#[tauri::command]
+pub async fn compare(
+    path: String,
+    from: String,
+    to: String,
+    mode: gitsune_core::types::CompareMode,
+) -> CmdResult<gitsune_core::types::Comparison> {
+    blocking(move || gitsune_core::compare::compare(&path, &from, &to, mode)).await
+}
+
+/// Patch des fichiers choisis d'une comparaison, enregistré là où l'utilisateur le choisit
+/// (`None` : annulé).
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn save_compare_patch(
+    app: AppHandle,
+    path: String,
+    from: String,
+    to: String,
+    mode: gitsune_core::types::CompareMode,
+    files: Vec<String>,
+    file_name: String,
+    title: String,
+) -> CmdResult<Option<String>> {
+    blocking(move || {
+        let patch = gitsune_core::compare::compare_patch(&path, &from, &to, mode, &files)?;
+        crate::programs::save_text_file(&app, &patch, &file_name, &title, "Patch", "patch")
+    })
+    .await
+}
+
+/// Patch des fichiers choisis d'une comparaison (copie dans le presse-papiers).
+#[tauri::command]
+pub async fn compare_patch(
+    path: String,
+    from: String,
+    to: String,
+    mode: gitsune_core::types::CompareMode,
+    files: Vec<String>,
+) -> CmdResult<String> {
+    blocking(move || gitsune_core::compare::compare_patch(&path, &from, &to, mode, &files)).await
+}
+
+/// Fichiers remis dans l'état de `rev` (index et copie de travail).
+#[tauri::command]
+pub async fn checkout_files(path: String, rev: String, files: Vec<String>) -> CmdResult<()> {
+    blocking(move || gitsune_core::compare::checkout_files(&path, &rev, &files)).await
+}
+
 /// Fichiers suivis du dépôt d'une extension donnée (icône SVG du dépôt).
 #[tauri::command]
 pub async fn tracked_files_with(path: String, suffix: String) -> CmdResult<Vec<String>> {
@@ -1275,6 +1323,11 @@ pub async fn save_account(
             access = Some((token, expires));
         }
     }
+    // Connexion par code GitHub terminée : son jeton OAuth devient le jeton du compte, rangé
+    // au trousseau sans passer par l'interface.
+    if let Some(flow) = input.device_flow.take() {
+        input.token = Some(crate::github_login::take(&flow)?);
+    }
     let store = state.accounts.clone();
     let account = tauri::async_runtime::spawn_blocking(move || store.save(input))
         .await
@@ -1337,6 +1390,121 @@ pub async fn entra_wait(
 #[tauri::command]
 pub fn entra_cancel(flow_id: String) {
     crate::entra::cancel(&flow_id);
+}
+
+/* ── Jira (connecteur facultatif, kit du Bestiaire) ───────────────────────────── */
+
+/// Jeton d'un site Jira lu dans le trousseau (sur un fil à part : le trousseau peut bloquer).
+async fn jira_token(state: &AppState, site_id: &str) -> CmdResult<Option<String>> {
+    let secrets = state.accounts.secrets.clone();
+    let key = crate::jira::token_key(site_id);
+    tauri::async_runtime::spawn_blocking(move || secrets.get(&key))
+        .await
+        .map_err(|e| err!(Task).detail(e))?
+}
+
+/// Enregistre (ou retire, `None`) le jeton d'un site Jira dans le trousseau. Il n'en ressort
+/// jamais vers l'interface : seules les requêtes à ce site le lisent.
+#[tauri::command]
+pub async fn jira_set_token(
+    state: State<'_, AppState>,
+    site_id: String,
+    token: Option<String>,
+) -> CmdResult<()> {
+    let secrets = state.accounts.secrets.clone();
+    let key = crate::jira::token_key(&site_id);
+    tauri::async_runtime::spawn_blocking(move || match token.filter(|t| !t.trim().is_empty()) {
+        Some(token) => secrets.set(&key, token.trim()),
+        None => secrets.delete(&key),
+    })
+    .await
+    .map_err(|e| err!(Task).detail(e))?
+}
+
+/// Un jeton est-il enregistré pour ce site ?
+#[tauri::command]
+pub async fn jira_has_token(state: State<'_, AppState>, site_id: String) -> CmdResult<bool> {
+    Ok(jira_token(&state, &site_id).await?.is_some())
+}
+
+/// Vérifie un site Jira (adresse, identifiants).
+#[tauri::command]
+pub async fn jira_test(
+    state: State<'_, AppState>,
+    site: crate::jira::SiteInput,
+) -> CmdResult<serde_json::Value> {
+    let token = jira_token(&state, &site.id).await?;
+    crate::jira::test(&site, token).await
+}
+
+/// Tickets d'un site Jira (cités dans les commits), en une requête par lot de clés.
+#[tauri::command]
+pub async fn jira_issues(
+    state: State<'_, AppState>,
+    site: crate::jira::SiteInput,
+    keys: Vec<String>,
+) -> CmdResult<Vec<bestiaire_connectors::jira::JiraIssue>> {
+    let token = jira_token(&state, &site.id).await?;
+    crate::jira::issues(&site, token, &keys).await
+}
+
+/// Tickets Jira assignés au compte connecté et pas encore terminés (« Mon travail »).
+#[tauri::command]
+pub async fn jira_my_issues(
+    state: State<'_, AppState>,
+    site: crate::jira::SiteInput,
+) -> CmdResult<Vec<bestiaire_connectors::jira::JiraIssue>> {
+    let token = jira_token(&state, &site.id).await?;
+    crate::jira::my_issues(&site, token).await
+}
+
+/// Connexion par code GitHub proposée ? (application OAuth de Gitsune configurée).
+#[tauri::command]
+pub fn github_device_available() -> bool {
+    crate::github_login::available()
+}
+
+/// Connexion par code GitHub (OAuth device flow) : code à saisir sur github.com/login/device.
+#[tauri::command]
+pub async fn github_device_start(host: String) -> CmdResult<crate::github_login::DeviceLogin> {
+    crate::github_login::start(&host).await
+}
+
+/// Attend la fin de la connexion par code, puis vérifie le compte (identifiant, nom, adresse,
+/// portées) ; le jeton reste dans le moteur jusqu'à l'enregistrement du compte.
+#[tauri::command]
+pub async fn github_device_wait(flow_id: String) -> CmdResult<AccountCheck> {
+    let token = crate::github_login::wait(&flow_id).await?;
+    let account = Account {
+        id: String::new(),
+        provider: gitsune_core::types::ProviderKind::Github,
+        label: String::new(),
+        host: "github.com".into(),
+        username: String::new(),
+        email: None,
+        organization: None,
+        auth: AccountAuth::Token,
+        tenant: None,
+        repo_filter: None,
+        ssh_key_path: None,
+        avatar_url: None,
+        has_token: true,
+        has_ssh_passphrase: false,
+        is_default: false,
+    };
+    Ok(providers::github::check(&account, &token)
+        .await
+        .unwrap_or_else(|error| AccountCheck {
+            ok: false,
+            error: Some(error),
+            ..Default::default()
+        }))
+}
+
+/// Abandonne une connexion par code GitHub (dialogue fermé, code expiré).
+#[tauri::command]
+pub fn github_device_cancel(flow_id: String) {
+    crate::github_login::cancel(&flow_id);
 }
 
 #[tauri::command]
@@ -1420,6 +1588,14 @@ pub async fn check_account_input(
         let mut input = input;
         if input.auth == AccountAuth::Entra {
             input.token = pending;
+        }
+        // Connexion par code GitHub : jeton OAuth de la connexion terminée.
+        if let Some(token) = input
+            .device_flow
+            .as_deref()
+            .and_then(crate::github_login::pending)
+        {
+            input.token = Some(token);
         }
         store
             .preview(&input)
@@ -2004,7 +2180,7 @@ pub async fn start_agent_task(
 
 /// Claude Code (CLI) : installée ou non, et sa version.
 #[tauri::command]
-pub async fn claude_status() -> CmdResult<crate::copilot::CopilotStatus> {
+pub async fn claude_status() -> CmdResult<bestiaire_ai::copilot::CopilotStatus> {
     Ok(
         tauri::async_runtime::spawn_blocking(crate::claude_cli::status)
             .await
@@ -3016,6 +3192,9 @@ pub async fn open_terminal(state: State<'_, AppState>, path: String, admin: bool
 }
 
 /* ── Aides IA ─────────────────────────────────────────────────────────────── */
+//
+// Transport, clés et Copilot CLI : service `bestiaire_ai::Ai` du kit (`kit::ai`) ; ces
+// commandes ne font que transmettre, et construire la consigne (`crate::ai`).
 
 /// Événement des aides IA : morceau de texte reçu pour la demande `op_id`.
 pub const AI: &str = "gitsune://ai";
@@ -3028,35 +3207,10 @@ struct AiChunk {
 }
 
 /// Fournisseurs configurés : clés présentes (sans jamais renvoyer les clés elles-mêmes).
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AiStatus {
-    pub anthropic_key: bool,
-    pub openai_key: bool,
-    pub gemini_key: bool,
-    /// Point d'accès compatible OpenAI (Azure OpenAI, Mistral, OpenRouter…).
-    pub compatible_key: bool,
-}
-
-/// Clé d'API d'un fournisseur, dans le trousseau (`None` : absente, Copilot ou local).
-async fn ai_key(state: &AppState, provider: crate::ai::Provider) -> CmdResult<Option<String>> {
-    let Some(name) = provider.key_name() else {
-        return Ok(None);
-    };
-    let secrets = state.accounts.secrets.clone();
-    let key = blocking(move || secrets.get(name)).await?;
-    Ok(key.filter(|k| !k.is_empty()))
-}
-
 #[tauri::command]
-pub async fn ai_status(state: State<'_, AppState>) -> CmdResult<AiStatus> {
-    use crate::ai::Provider;
-    Ok(AiStatus {
-        anthropic_key: ai_key(&state, Provider::Anthropic).await?.is_some(),
-        openai_key: ai_key(&state, Provider::Openai).await?.is_some(),
-        gemini_key: ai_key(&state, Provider::Gemini).await?.is_some(),
-        compatible_key: ai_key(&state, Provider::Compatible).await?.is_some(),
-    })
+pub async fn ai_status(state: State<'_, AppState>) -> CmdResult<bestiaire_ai::KeyStatus> {
+    let ai = state.ai.clone();
+    blocking(move || ai.key_status().map_err(crate::kit::ai_error)).await
 }
 
 /// Enregistre la clé d'API d'un fournisseur dans le trousseau (vide ou `None` : la
@@ -3064,17 +3218,13 @@ pub async fn ai_status(state: State<'_, AppState>) -> CmdResult<AiStatus> {
 #[tauri::command]
 pub async fn set_ai_key(
     state: State<'_, AppState>,
-    provider: crate::ai::Provider,
+    provider: bestiaire_ai::Provider,
     key: Option<String>,
 ) -> CmdResult<()> {
-    let name = provider
-        .key_name()
-        .ok_or_else(|| err!(ProviderApi, provider.label()))?;
-    let secrets = state.accounts.secrets.clone();
-    let key = key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty());
-    blocking(move || match key {
-        Some(key) => secrets.set(name, &key),
-        None => secrets.delete(name),
+    let ai = state.ai.clone();
+    blocking(move || {
+        ai.set_key(provider, key.as_deref())
+            .map_err(crate::kit::ai_error)
     })
     .await
 }
@@ -3083,16 +3233,14 @@ pub async fn set_ai_key(
 #[tauri::command]
 pub async fn ai_check(
     state: State<'_, AppState>,
-    provider: crate::ai::Provider,
+    provider: bestiaire_ai::Provider,
     key: Option<String>,
 ) -> CmdResult<()> {
-    let key = match key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
-        Some(key) => key,
-        None => ai_key(&state, provider)
-            .await?
-            .ok_or_else(|| err!(AiKeyMissing, provider.label()))?,
-    };
-    crate::ai::check_key(&state.http, provider, &key).await
+    state
+        .ai
+        .check(provider, key)
+        .await
+        .map_err(crate::kit::ai_error)
 }
 
 /// Modèles du serveur local `endpoint`, ou d'un point d'accès compatible OpenAI
@@ -3102,20 +3250,19 @@ pub async fn ai_check(
 pub async fn ai_local_models(
     state: State<'_, AppState>,
     endpoint: String,
-    provider: Option<crate::ai::Provider>,
+    provider: Option<bestiaire_ai::Provider>,
     key: Option<String>,
 ) -> CmdResult<Vec<String>> {
-    use crate::ai::Provider;
-    let endpoint = crate::ai::local_endpoint(Some(&endpoint))?;
-    if provider == Some(Provider::Compatible) {
-        let key = match key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
-            Some(key) => Some(key),
-            None => ai_key(&state, Provider::Compatible).await?,
-        };
-        // Point d'accès en ligne : client ordinaire (proxy du système), pas celui du local.
-        return crate::ai::local_models(&state.http, &endpoint, key.as_deref()).await;
-    }
-    crate::ai::local_models(&state.local_http, &endpoint, None).await
+    let provider = match provider {
+        Some(bestiaire_ai::Provider::Compatible) => bestiaire_ai::Provider::Compatible,
+        _ => bestiaire_ai::Provider::Local,
+    };
+    let target = bestiaire_ai::Target::new(provider, "").endpoint(endpoint);
+    state
+        .ai
+        .models(&target, key)
+        .await
+        .map_err(crate::kit::ai_error)
 }
 
 /// Envoie une demande au modèle avec la clé du trousseau : le texte part en flux vers
@@ -3123,15 +3270,13 @@ pub async fn ai_local_models(
 async fn ai_stream(
     app: &AppHandle,
     state: &AppState,
-    provider: crate::ai::Provider,
-    model: &str,
-    endpoint: Option<&str>,
-    prompt: &crate::ai::Prompt,
+    target: &bestiaire_ai::Target,
+    prompt: &bestiaire_ai::Prompt,
     op_id: String,
-) -> CmdResult<crate::ai::AiText> {
-    let job = op_id.clone();
+) -> CmdResult<bestiaire_ai::AiText> {
     let emit = {
         let app = app.clone();
+        let op_id = op_id.clone();
         move |text: &str| {
             let _ = app.emit(
                 AI,
@@ -3142,61 +3287,11 @@ async fn ai_stream(
             );
         }
     };
-    if provider == crate::ai::Provider::Copilot {
-        let model = model.to_string();
-        let prompt = prompt.clone();
-        return state
-            .ai
-            .run(&job, |cancel| async move {
-                tauri::async_runtime::spawn_blocking(move || {
-                    crate::copilot::complete(&model, &prompt, cancel, emit)
-                })
-                .await
-                .map_err(|e| err!(Task).detail(e.to_string()))?
-            })
-            .await;
-    }
-    if matches!(
-        provider,
-        crate::ai::Provider::Local | crate::ai::Provider::Compatible
-    ) {
-        let endpoint = crate::ai::local_endpoint(endpoint)?;
-        // Point d'accès compatible : sa clé du trousseau et le client ordinaire (proxy du
-        // système) ; modèle local : sans clé ni proxy.
-        let (client, key) = if provider == crate::ai::Provider::Compatible {
-            let key = ai_key(state, provider)
-                .await?
-                .ok_or_else(|| err!(AiKeyMissing, provider.label()))?;
-            (&state.http, Some(key))
-        } else {
-            (&state.local_http, None)
-        };
-        return state
-            .ai
-            .run(&job, |cancel| async move {
-                crate::ai::complete_local(
-                    client,
-                    &endpoint,
-                    key.as_deref(),
-                    model,
-                    prompt,
-                    &cancel,
-                    emit,
-                )
-                .await
-            })
-            .await;
-    }
-    let key = ai_key(state, provider)
-        .await?
-        .ok_or_else(|| err!(AiKeyMissing, provider.label()))?;
-    let text = state
+    state
         .ai
-        .run(&job, |cancel| async move {
-            crate::ai::complete(&state.http, provider, &key, model, prompt, &cancel, emit).await
-        })
-        .await?;
-    Ok(text)
+        .complete(&op_id, target, prompt, emit)
+        .await
+        .map_err(crate::kit::ai_error)
 }
 
 /// Réponse portant sur un diff, et les fichiers de ce diff résumés faute de place.
@@ -3204,7 +3299,7 @@ async fn ai_stream(
 #[serde(rename_all = "camelCase")]
 pub struct AiAnswer {
     #[serde(flatten)]
-    pub text: crate::ai::AiText,
+    pub text: bestiaire_ai::AiText,
     pub truncated: Vec<String>,
 }
 
@@ -3218,7 +3313,7 @@ pub async fn ai_commit_message(
     op_id: String,
 ) -> CmdResult<AiAnswer> {
     let path = request.path.clone();
-    let budget = request.provider.patch_budget();
+    let budget = request.target.provider.input_budget();
     let (patch, recent) = blocking(move || {
         let patch = gitsune_core::assist::staged_patch(&path, budget)?;
         let recent = gitsune_core::assist::recent_subjects(&path, 10)?;
@@ -3229,16 +3324,7 @@ pub async fn ai_commit_message(
         return Err(err!(NothingToCommit));
     }
     let prompt = crate::ai::commit_message_prompt(&request, &recent, &patch);
-    let text = ai_stream(
-        &app,
-        &state,
-        request.provider,
-        &request.model,
-        request.endpoint.as_deref(),
-        &prompt,
-        op_id,
-    )
-    .await?;
+    let text = ai_stream(&app, &state, &request.target, &prompt, op_id).await?;
     Ok(AiAnswer {
         text,
         truncated: patch.truncated,
@@ -3254,20 +3340,11 @@ pub async fn ai_explain_commit(
     op_id: String,
 ) -> CmdResult<AiAnswer> {
     let path = request.path.clone();
-    let budget = request.provider.patch_budget();
+    let budget = request.target.provider.input_budget();
     let id = request.commit.clone().unwrap_or_else(|| "HEAD".into());
     let commit = blocking(move || gitsune_core::assist::commit_patch(&path, &id, budget)).await?;
     let prompt = crate::ai::explain_commit_prompt(&request, &commit);
-    let text = ai_stream(
-        &app,
-        &state,
-        request.provider,
-        &request.model,
-        request.endpoint.as_deref(),
-        &prompt,
-        op_id,
-    )
-    .await?;
+    let text = ai_stream(&app, &state, &request.target, &prompt, op_id).await?;
     Ok(AiAnswer {
         text,
         truncated: commit.patch.truncated,
@@ -3284,7 +3361,7 @@ pub async fn ai_explain_branch(
     op_id: String,
 ) -> CmdResult<AiAnswer> {
     let path = request.path.clone();
-    let budget = request.provider.patch_budget();
+    let budget = request.target.provider.input_budget();
     let branch = request.branch.clone().unwrap_or_else(|| "HEAD".into());
     let base = request.base.clone();
     let context = blocking(move || {
@@ -3292,16 +3369,7 @@ pub async fn ai_explain_branch(
     })
     .await?;
     let prompt = crate::ai::explain_branch_prompt(&request, &context);
-    let text = ai_stream(
-        &app,
-        &state,
-        request.provider,
-        &request.model,
-        request.endpoint.as_deref(),
-        &prompt,
-        op_id,
-    )
-    .await?;
+    let text = ai_stream(&app, &state, &request.target, &prompt, op_id).await?;
     Ok(AiAnswer {
         text,
         truncated: context.patch.truncated,
@@ -3317,22 +3385,13 @@ pub async fn ai_review(
     op_id: String,
 ) -> CmdResult<AiAnswer> {
     let path = request.path.clone();
-    let budget = request.provider.patch_budget();
+    let budget = request.target.provider.input_budget();
     let patch = blocking(move || gitsune_core::assist::staged_patch(&path, budget)).await?;
     if patch.files == 0 {
         return Err(err!(NothingToCommit));
     }
     let prompt = crate::ai::review_prompt(&request, &patch);
-    let text = ai_stream(
-        &app,
-        &state,
-        request.provider,
-        &request.model,
-        request.endpoint.as_deref(),
-        &prompt,
-        op_id,
-    )
-    .await?;
+    let text = ai_stream(&app, &state, &request.target, &prompt, op_id).await?;
     Ok(AiAnswer {
         text,
         truncated: patch.truncated,
@@ -3352,16 +3411,7 @@ pub async fn ai_review_pr(
         return Err(err!(NothingToCommit));
     }
     let (prompt, truncated) = crate::ai::pr_review_prompt(&request);
-    let text = ai_stream(
-        &app,
-        &state,
-        request.provider,
-        &request.model,
-        request.endpoint.as_deref(),
-        &prompt,
-        op_id,
-    )
-    .await?;
+    let text = ai_stream(&app, &state, &request.target, &prompt, op_id).await?;
     Ok(AiAnswer { text, truncated })
 }
 
@@ -3371,7 +3421,7 @@ pub async fn ai_review_pr(
 #[serde(rename_all = "camelCase")]
 pub struct AiConflicts {
     #[serde(flatten)]
-    pub text: crate::ai::AiText,
+    pub text: bestiaire_ai::AiText,
     pub omitted: usize,
 }
 
@@ -3385,16 +3435,7 @@ pub async fn ai_resolve_conflicts(
     op_id: String,
 ) -> CmdResult<AiConflicts> {
     let (prompt, omitted) = crate::ai::conflicts_prompt(&request);
-    let text = ai_stream(
-        &app,
-        &state,
-        request.provider,
-        &request.model,
-        request.endpoint.as_deref(),
-        &prompt,
-        op_id,
-    )
-    .await?;
+    let text = ai_stream(&app, &state, &request.target, &prompt, op_id).await?;
     Ok(AiConflicts { text, omitted })
 }
 
@@ -3406,18 +3447,9 @@ pub async fn ai_hook_script(
     state: State<'_, AppState>,
     request: crate::ai::HookScriptRequest,
     op_id: String,
-) -> CmdResult<crate::ai::AiText> {
+) -> CmdResult<bestiaire_ai::AiText> {
     let prompt = crate::ai::hook_script_prompt(&request);
-    ai_stream(
-        &app,
-        &state,
-        request.provider,
-        &request.model,
-        request.endpoint.as_deref(),
-        &prompt,
-        op_id,
-    )
-    .await
+    ai_stream(&app, &state, &request.target, &prompt, op_id).await
 }
 
 /// Rédige (ou modifie) un fichier d'assistant (skill, instructions…) ; le texte arrive en
@@ -3428,24 +3460,15 @@ pub async fn ai_assistant_file(
     state: State<'_, AppState>,
     request: crate::ai::AssistantFileRequest,
     op_id: String,
-) -> CmdResult<crate::ai::AiText> {
+) -> CmdResult<bestiaire_ai::AiText> {
     let prompt = crate::ai::assistant_file_prompt(&request);
-    ai_stream(
-        &app,
-        &state,
-        request.provider,
-        &request.model,
-        request.endpoint.as_deref(),
-        &prompt,
-        op_id,
-    )
-    .await
+    ai_stream(&app, &state, &request.target, &prompt, op_id).await
 }
 
-/// GitHub Copilot CLI : installée ou non, et sa version.
+/// GitHub Copilot CLI : installée ou non, sa version et sa connexion.
 #[tauri::command]
-pub async fn copilot_status() -> CmdResult<crate::copilot::CopilotStatus> {
-    tauri::async_runtime::spawn_blocking(crate::copilot::status)
+pub async fn copilot_status() -> CmdResult<bestiaire_ai::copilot::CopilotStatus> {
+    tauri::async_runtime::spawn_blocking(bestiaire_ai::copilot::status)
         .await
         .map_err(|e| err!(Task).detail(e.to_string()))
 }
@@ -3458,9 +3481,10 @@ const COPILOT_CODE: &str = "gitsune://copilot-code";
 #[tauri::command]
 pub async fn copilot_login(app: AppHandle) -> CmdResult<()> {
     tauri::async_runtime::spawn_blocking(move || {
-        crate::copilot::login(|code| {
+        bestiaire_ai::copilot::login(|code| {
             let _ = app.emit(COPILOT_CODE, code);
         })
+        .map_err(crate::kit::ai_error)
     })
     .await
     .map_err(|e| err!(Task).detail(e.to_string()))?
@@ -3469,7 +3493,7 @@ pub async fn copilot_login(app: AppHandle) -> CmdResult<()> {
 /// Annule la connexion de Copilot CLI en cours.
 #[tauri::command]
 pub fn copilot_login_cancel() {
-    crate::copilot::cancel_login();
+    bestiaire_ai::copilot::cancel_login();
 }
 
 /// Interrompt une demande IA en cours (le texte déjà reçu est gardé).

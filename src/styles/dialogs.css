@@ -4442,3 +4442,37 @@
   flex: 1;
   min-width: 0;
 }
+
+/* Réglages › Liens et tickets › Jira. */
+.jira-token-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.jira-token {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.jira-token .input {
+  flex: 1;
+  min-width: 0;
+}
+.jira-help {
+  font-size: 11.5px;
+}
+.jira-test {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+.jira-test-ok {
+  color: var(--ok);
+}
+.jira-test-error {
+  color: var(--error);
+}

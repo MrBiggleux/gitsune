@@ -266,12 +266,29 @@ pub fn save_settings_file(
     title: &str,
     filter: &str,
 ) -> Result<Option<String>, Error> {
+    let saved = save_text_file(app, content, file_name, title, filter, "json")?;
+    if let Some(path) = &saved {
+        log::info!("réglages exportés dans {path}");
+    }
+    Ok(saved)
+}
+
+/// Texte enregistré là où l'utilisateur le choisit (dialogue natif, dossier personnel
+/// proposé) ; `None` : annulé.
+pub fn save_text_file(
+    app: &tauri::AppHandle,
+    content: &str,
+    file_name: &str,
+    title: &str,
+    filter: &str,
+    extension: &str,
+) -> Result<Option<String>, Error> {
     let mut dialog = app
         .dialog()
         .file()
         .set_title(title)
         .set_file_name(safe_file_name(file_name))
-        .add_filter(filter, &["json"]);
+        .add_filter(filter, &[extension]);
     if let Some(home) = dirs_home() {
         dialog = dialog.set_directory(home);
     }
@@ -282,7 +299,6 @@ pub fn save_settings_file(
         return Ok(None);
     };
     std::fs::write(&path, content)?;
-    log::info!("réglages exportés dans {}", path.display());
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 

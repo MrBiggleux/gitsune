@@ -229,6 +229,12 @@ export const dialogs: Messages['dialogs'] = {
         'Azure DevOps Server: your Windows session (Kerberos or NTLM), no password or token. Windows only.',
       serverHelp: 'Server address, over HTTPS (optional port: devops.contoso.local:8443).',
     },
+    github: {
+      title: 'Sign in with a code',
+      help: 'No token to create: the code is copied and the GitHub page opens; paste it, then authorize Gitsune. The token obtained goes to the system keychain, like a personal token.',
+      signIn: 'Sign in with GitHub',
+      signedIn: 'Signed in: save the account',
+    },
     entra: {
       title: 'Microsoft account',
       help: 'The code is copied and the sign-in page opens: paste it, then sign in. Gitsune keeps the session in the system keychain.',

@@ -99,6 +99,16 @@ export const en: HelpContent = {
             '**Right-click** a commit: checkout, new branch or tag here, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copy the SHA or the message.',
           ],
         },
+        { type: 'h', text: 'Comparing two revisions' },
+        {
+          type: 'list',
+          items: [
+            '**Compare** two branches, tags, commits or stashes: right-click › “Compare with main” (the current branch) or “Compare from here…”, or the command palette ({key:palette}) › “Compare revisions…”. The **From** and **To** fields also accept a SHA, `stash@{0}` or `HEAD~3`.',
+            '**Direct** shows every difference between the two; **Since divergence**, only what the second brings since their common ancestor. Each file’s diff shows on the right.',
+            '**Preparing a hotfix**: from the hotfix branch, compare it with the branch holding the fixes, check the files you need, then **Extract**: they take their content from that revision, in the working copy and the index, ready to be committed (a file missing from the revision is deleted; Gitsune warns if locally modified files would be replaced).',
+            'For the checked files, also: **copy paths**, **copy the patch** or **save it** (applies with `git apply`).',
+          ],
+        },
         {
           type: 'tip',
           text: 'Repository **statistics** (activity, authors, working hours, per branch) open from the palette ({key:palette}, “Statistics”).',
@@ -118,7 +128,7 @@ export const en: HelpContent = {
         {
           type: 'steps',
           items: [
-            '**Stage** a file (hover button or right-click), everything at once (“Stage all”), or only some **hunks** from the file diff (“Stage hunk”).',
+            '**Stage** a file (hover button or right-click), everything at once (“Stage all”), or only some **hunks** from the file diff (“Stage hunk”). With **Ignore whitespace**, Stage hunk, Discard and line selection only take the changes shown: whitespace-only changes stay where they are.',
             '**Line by line**: in the diff of a changed file, click the margin (line numbers) of the added or removed lines to take; **Shift+click** picks a range, **dragging** takes several. The bar at the bottom then offers “Stage lines”, “Unstage lines” on the staged side, or “Discard lines”; right-click a line for that line only. Esc clears the selection.',
             '**Write the summary** of the commit, then an optional description (Markdown allowed). The commit area shows the target branch; a padlock marks a protected branch.',
             '**Commit** ({key:commit}), or “Commit and push” in one go. “Amend” replaces the last commit.',
@@ -253,7 +263,7 @@ export const en: HelpContent = {
             '**Force push**: first checks that the remote branch has not moved since your last fetch, so you do not overwrite someone else’s work.',
             '**Several remotes**: “Push to” (menu of the Push button, of a branch or of a tab) sends the branch to the chosen remote; a branch without an upstream then tracks it on that remote. The Fetch button’s menu fetches a single remote; “tracked” marks the upstream’s remote.',
             '**Create pull request** (menu of the Push button or of a branch): opens the creation page on the chosen remote’s host (GitHub, GitLab, Azure DevOps, Bitbucket), toward its default branch. The branch is pushed there first if it is not there yet, or if it has commits to push.',
-            '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date) and while the window is minimized. Settings › Git, or per repository. **Fetch all tabs**: right-click the tab bar or use the command palette ({key:palette}); “Fetch the group’s tabs” in a group’s menu. **Fetch with pull and push** (Settings › Git): a pull fetches every remote and a push is followed by a fetch; in the sidebar, each branch’s commits to pull (blue) and to push (green) stay up to date.',
+            '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date) and while the window is minimized. Settings › Git, or per repository. A repository with several remotes fetches them all, even when one fails (unreachable SSH host, rejected key): the error names that remote. A server that stops answering is dropped after 90 seconds without holding up the other tabs; a failed automatic fetch waits for the next interval. **Fetch all tabs**: right-click the tab bar or use the command palette ({key:palette}); “Fetch the group’s tabs” in a group’s menu. **Fetch with pull and push** (Settings › Git): a pull fetches every remote and a push is followed by a fetch; in the sidebar, each branch’s commits to pull (blue) and to push (green) stay up to date.',
             '**Remotes**: add them from the sidebar (+ button or right-click the section title); their account is chosen in the repository settings, “Remotes and accounts” section. **Open on GitHub** (Azure DevOps, GitLab…): button on the right of the toolbar (right-click for the other remotes), a tab’s menu or the command palette.',
           ],
         },
@@ -268,7 +278,7 @@ export const en: HelpContent = {
       summary:
         'GitHub, Azure DevOps, GitLab, Bitbucket: tokens, SSH keys and account per repository.',
       keywords:
-        'account github gitlab azure devops bitbucket enterprise token keychain ssh key ed25519 agent identity author',
+        'account github gitlab azure devops bitbucket enterprise token keychain ssh key ed25519 agent identity author oauth device code sign in saml sso rate limit',
       blocks: [
         {
           type: 'p',
@@ -279,6 +289,7 @@ export const en: HelpContent = {
           items: [
             '**Several accounts** per host: each remote’s account is chosen in the repository settings (Remotes), so two remotes on the same host can each use their own; otherwise the first account of the host is used. **Verify access**, when editing a remote, tests the URL and the account without fetching anything.',
             '**SSH keys** (Settings › SSH keys): SSH agent, key per account, ed25519 key creation (passphrase in the keychain) or adding an existing key (`.pub`, left where it is), copying the public key to the clipboard, sending it to GitHub (token scope “write:public_key”; if it fails, Gitsune offers to open GitHub’s page with the key copied). Organization with SSO (SAML): authorize the key and the token for the organization (“Configure SSO”). A key’s bin icon **deletes** it from disk (private key and `.pub`, after confirmation), with its passphrase and its link to accounts.',
+            '**GitHub**: a personal access token (classic or fine-grained), or, when Gitsune offers it, code sign-in with **Sign in with GitHub** (github.com): the code is copied and the GitHub page opens; paste it, then authorize Gitsune; the token obtained goes to the keychain, like a personal token. SAML-protected organization: authorize the token for it (“Configure SSO”), Gitsune tells you so. Rate limit reached: Gitsune waits and tries again, and warns you if it persists.',
             '**Azure DevOps**: three ways to sign in. **Token (PAT)**; **Microsoft (SSO)** for dev.azure.com: “Sign in with Microsoft” copies a code and opens the sign-in page, where you sign in with your work account (MFA, conditional access); the session is kept in the keychain and renewed on its own. **Windows account** for an Azure DevOps Server: server address and collection path (`tfs/DefaultCollection`), then your Windows session (Kerberos or NTLM) is used, with no password or token — Windows only, over HTTPS.',
             '**Git identity** (name and email of commits): global in Settings › Git, or per repository.',
             'A missing token **scope** (issues, projects…) is reported by name, to add at the host; for a classic GitHub token, “Verify” also lists the missing ones. “Verify” (GitHub, GitLab, Azure DevOps, Bitbucket) tests the token before saving, fills in the username and offers the account’s public address; for Bitbucket, first enter your username (app password) or the account address (API token).',
@@ -297,7 +308,7 @@ export const en: HelpContent = {
           items: [
             '**Pull requests** (GitHub, Azure DevOps, GitLab): toolbar button or sidebar. Review state, detailed checks (CI), branch checkout, closed PRs.',
             '**Stacks**: PRs built on top of each other are grouped.',
-            '**My work**: a home action. On the left, the branches of your recent repositories waiting for a push (commits ahead) or never pushed (yours, not merged yet), and pending stashes; **Push** on the current branch, double-click to open the repository. On the right, **your open pull requests** and **review requests**, across all your GitHub, GitLab and Azure DevOps accounts (a few requests per account, kept 5 minutes; **Refresh** reloads them). A PR opens for review in Gitsune: in its local clone, found among recent repositories and workspaces from their remotes; otherwise Gitsune offers to clone it (with the right account) and then opens the review. **Requested reviews** are checked every 10 minutes: their number shows as a badge on the My work action, and each new request gives a notification (Settings › Git, “Watch requested reviews”).',
+            '**My work**: a home action. On the left, the branches of your recent repositories waiting for a push (commits ahead) or never pushed (yours, not merged yet), and pending stashes; **Push** on the current branch, double-click to open the repository. On the right, **your open pull requests** and **review requests**, across all your GitHub, GitLab and Azure DevOps accounts (a few requests per account, kept 5 minutes; **Refresh** reloads them). A PR opens for review in Gitsune: in its local clone, found among recent repositories and workspaces from their remotes; otherwise Gitsune offers to clone it (with the right account) and then opens the review. **Requested reviews** are checked every 10 minutes: their number shows as a badge on the My work action, and each new request gives a notification (Settings › Git, “Watch requested reviews”). With a connected Jira site (Settings › Links and issues), the **Jira tickets assigned to you** and not done yet show under the branches, most recently updated first (click: open in Jira).',
             '**Organization pull requests** (GitHub, GitLab, Azure DevOps): the home page’s **Pull requests** action, or the palette. Choose the account and the organization (a GitLab **group**, subgroups included, or an Azure DevOps **project**), then filter repositories by name (filter saved in the account, also editable in Accounts, and applied to the clone repository list, with **Show all** to ignore it): contained text or a pattern with `*` (`team-*`, `*-api`), several patterns separated by spaces, `!pattern` to exclude. All open pull requests of the kept repositories show in a single list: **Review requested** (flagged with an orange bar), **Mine**, drafts can be hidden, search and sort; a click opens its **review in Gitsune**, as in My work (clone offered if there is none); right-click for the browser. Only repositories with open PRs are queried, in batches; the repository list is kept 30 minutes (**Refresh** reads it again). Without a filter, a very large organization is not read automatically.',
             '**Review a PR** (GitHub, GitLab, Azure DevOps): a card’s **Review** button, or its title. **Conversation** tab: description, comments, reviews and discussion threads (reply, resolve, “Show in the diff”). **Files** tab: diff of every file, **unified or side by side**, flat list or **tree** (same settings as the diff view and the other lists), whitespace ignored, invisible symbols and line wrapping above the list, list width adjustable with the splitter; {key:find} searches every file, and expands the result’s file if it was collapsed; a file’s **Viewed** box collapses and dims it, to resume the review later (“viewed / total” progress above the list): kept by GitHub, remembered on this computer for GitLab and Azure DevOps; a file changed since is flagged **Changed since**; a file too large for the host (no diff) can be shown with **Show the diff**, computed in your copy (PR commits fetched); the **+** shown when hovering a line comments on it (Shift+click another **+** for a range). Line comments stay **pending** until **Finish review**: a summary, then **Comment**, **Approve** or **Request changes** (summary required); everything is sent at once. On your own PR, only commenting is possible. “Open threads” shows only unresolved threads.',
             '**GitLab**: comments are sent as drafts published at once, then the approval; no “Request changes” (missing from GitLab’s API). **Azure DevOps**: “Request changes” votes “Waiting for author”; the diff is computed in the local repository: **fetch** if Gitsune reports missing commits.',
@@ -308,7 +319,7 @@ export const en: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'References like `#12`, `!34`, `AB#12` in commit messages become links, like web and e-mail addresses (opened in the mail app); add your own rules (Jira, Linear…) in Settings › Links and issues.',
+          text: 'References like `#12`, `!34`, `AB#12` in commit messages become links, like web and e-mail addresses (opened in the mail app); add your own rules (Jira, Linear…) in Settings › Links and issues. **Jira connector** (optional, same section): a Jira site (Cloud or self-hosted, token kept in the keychain) finds its keys (`GSN-42`) and their chips show the title, the status in color, the type, the priority and the assignee, on hover and in the commit details. An internal Jira server (private address, `localhost`) needs “Server on the local network” checked in its settings: otherwise Gitsune refuses such addresses.',
         },
       ],
     },
@@ -511,13 +522,14 @@ export const en: HelpContent = {
       title: 'Links, terminal and clipboard',
       summary: 'Hosts’ “Open with…” buttons, copied URL, terminal in the repository.',
       keywords:
-        'clone link open with x-github-client git-client clipboard url terminal administrator command folder',
+        'clone link open with x-github-client git-client clipboard url terminal administrator command folder deep links gitsune baku blame history message',
       blocks: [
         {
           type: 'list',
           items: [
             '**Clone links**: the hosts’ “Open with…” buttons (GitHub Desktop, Azure DevOps…) open the clone dialog prefilled. Turn them on in Settings › Git.',
             '**Clipboard**: a copied repository URL (link, repository page, `git clone` command) is picked up when the clone dialog opens.',
+            '**`gitsune://` links**: the other applications of the suite (Baku) open Gitsune at a precise place: a repository, a file’s history, a commit, the blame of a line, a branch, or a prefilled commit message. The repository must exist on this machine (absolute path) and the parameters are checked; checking out or creating a branch asks for confirmation, and a prefilled message is never committed automatically. This protocol stays associated even when clone links are disabled.',
             '**Terminal** in the repository: {key:terminal}, or the toolbar button (right-click: as administrator on Windows).',
           ],
         },
@@ -526,6 +538,11 @@ export const en: HelpContent = {
           text: 'For another terminal, set its command in Settings › Git; `{path}` is replaced by the repository folder:',
         },
         { type: 'code', title: 'Terminal command', code: 'wezterm start --cwd {path}' },
+        {
+          type: 'code',
+          title: 'gitsune:// links (encoded parameters)',
+          code: 'gitsune://open?repo=<repo>\ngitsune://history?repo=<repo>&path=<file>\ngitsune://commit?repo=<repo>&sha=<commit>\ngitsune://blame?repo=<repo>&path=<file>&line=<line>\ngitsune://branch?repo=<repo>&name=<branch>&create=1\ngitsune://commit-message?repo=<repo>&message=<message>',
+        },
       ],
     },
     settings: {
@@ -548,7 +565,7 @@ export const en: HelpContent = {
             '**Skills**: your personal skills, read by Claude Code and GitHub Copilot in every repository; those from a shared source are read-only.',
             '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces. A new terminal command or merge tool is confirmed in a system window (Gitsune only starts programs allowed this way). “Open file” never runs a program or script from the repository: Gitsune offers to show it in its folder.',
             '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',
-            '**Links and issues**: clickable references to Jira, Linear… ([Pull requests and issues](#pullRequests)).',
+            '**Links and issues**: clickable references to Jira, Linear…, and an optional Jira connector (title, status, assignee of tickets) ([Pull requests and issues](#pullRequests)).',
             '**Transfer**: to move to another machine, **Export…** saves a file with the checked parts (preferences, accounts, workspace, repository settings, hooks and sources), without any secret: tokens, passphrases and API keys stay in the keychain. On the other machine, **Choose a file…** shows its content and the **folders** to match (home folder, workspaces…), which you can edit; the import adds accounts, repositories, labels and workspaces to the existing ones, replaces preferences and settings, then offers to **clone again** the missing repositories, which get back their settings and tabs. The merge tool and terminal command stay behind from one system to another; then enter the tokens of the added accounts. Whatever runs code (global hooks, shared sources, terminal, merge tool, signing program, the address of a remote local AI) is listed under **Check before importing** and waits for your confirmation; imported sources offer their updates without applying them automatically. Credentials included in a remote address (`https://me:token@…`) are never exported.',
             '**About**: version and **updates**, application log, shortcuts, and the “Show what’s new after an update” option.',
           ],

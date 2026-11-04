@@ -19,7 +19,6 @@ export const errors: Messages['errors'] = {
   emptyMessage: 'Poruka komita je prazna.',
   noIdentity: 'Nedostaje Git identitet: unesite ime i adresu (user.name, user.email).',
   hunkNotFound: 'Blok nije pronađen: fajl se promenio, osvežite prikaz.',
-  hunkWithIgnoredWhitespace: 'Stage hunka nije moguć dok se razmaci ignorišu.',
   branchCheckedOut: 'Grana je već izvučena u drugoj radnoj kopiji ({subject}).',
   worktreeLocked: 'Worktree „{subject}” je zaključan: prvo ga otključajte.',
   worktreeHasChanges: 'Worktree „{subject}” ima izmene koje nisu commit-ovane.',
@@ -57,6 +56,8 @@ export const errors: Messages['errors'] = {
   authFailed: '{subject} je odbio prijavu: dodajte nalog sa tokenom.',
   sshKey:
     '{subject} nije prihvatio nijedan SSH ključ: dodajte ključ SSH agentu ili ga povežite sa nalogom.',
+  sshHostKey:
+    'SSH ključ hosta {subject} je nepoznat ili promenjen: povežite se jednom iz terminala (`ssh -T git@{subject}`) da ga sačuvate u ~/.ssh/known_hosts, pošto proverite njegov otisak.',
   certificate: 'Sertifikat je odbijen ({subject}).',
   network: 'Mrežna greška ({subject}).',
   transportInterrupted:
@@ -115,6 +116,17 @@ export const errors: Messages['errors'] = {
   tokenRejected: '{subject} je odbio token: neispravan je ili je istekao.',
   forbidden: '{subject} je odbio pristup: token nema dovoljno dozvola.',
   providerNotFound: 'Nije pronađeno na {subject}: proverite host, organizaciju ili dozvole tokena.',
+  invalidUrl: 'Neispravna adresa: „{subject}”.',
+  ssoRequired:
+    'Organizacija zaštićena SAML-om ({subject}): odobrite token za ovu organizaciju (GitHub › Settings › Tokens › Configure SSO), pa pokušajte ponovo.',
+  rateLimited: 'Dostignuto ograničenje zahteva na {subject}: pokušajte ponovo za nekoliko minuta.',
+  blocked:
+    'Lokalna ili privatna adresa je odbijena ({subject}): za server u lokalnoj mreži uključite „Server u lokalnoj mreži” u njegovim podešavanjima.',
+  issueNotFound: '{subject} nije pronađen ili nije vidljiv ovom nalogu.',
+  pullRequestNotFound: 'Pull request {subject} nije pronađen ili nije vidljiv ovom nalogu.',
+  deviceCodeExpired: 'Kod za prijavu je istekao: počnite ponovo.',
+  authorizationDenied: 'Prijava je odbijena na GitHub stranici.',
+  deviceFlowDisabled: 'Prijava kodom nije dostupna: koristite lični pristupni token.',
   providerApi: 'Greška servisa {subject}.',
   timeout: '{subject} ne odgovara (isteklo vreme).',
   unsupportedProvider: 'Nije podržano za {subject}.',
@@ -147,9 +159,10 @@ export const errors: Messages['errors'] = {
   aiServerUnreachable:
     'Lokalni server modela ne odgovara na „{subject}”: pokrenite ga (LM Studio: Developer › Start Server; Ollama: otvorite aplikaciju) ili ispravite adresu u Podešavanja › AI.',
   aiModelMissing:
-    'Model „{subject}” nije pronađen na lokalnom serveru: preuzmite ga ili učitajte, ili izaberite drugi u Podešavanja › AI.',
+    'Model „{subject}” nije pronađen: izaberite drugi u Podešavanja › AI (lokalni server: preuzmite ga ili učitajte).',
   aiContextExceeded:
-    'Zahtev premašuje kontekst modela {subject}: povećajte ga u lokalnom serveru (LM Studio: Context Length; Ollama: num_ctx) ili pošaljite manje izmena.',
+    'Zahtev premašuje kontekst modela {subject}: pošaljite manje izmena ili ga povećajte u lokalnom serveru (LM Studio: Context Length; Ollama: num_ctx).',
+  aiProvider: 'Greška AI servisa {subject}.',
   agentTasksDenied:
     'GitHub odbija pristup zadacima Copilot agenta ({subject}): potreban je token sa preciznim dozvolama (ili GitHub App) sa dozvolom „Agent tasks”, Copilot pretplata koja uključuje cloud agenta i agent uključen za ovaj repozitorijum.',
   claudeMissing:

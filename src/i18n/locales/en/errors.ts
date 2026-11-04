@@ -19,7 +19,6 @@ export const errors: Messages['errors'] = {
   emptyMessage: 'The commit message is empty.',
   noIdentity: 'Missing Git identity: set your name and email (user.name, user.email).',
   hunkNotFound: 'Hunk not found: the file has changed, refresh the view.',
-  hunkWithIgnoredWhitespace: 'Cannot stage a hunk while whitespace is ignored.',
   branchCheckedOut: 'Branch already checked out in another working copy ({subject}).',
   worktreeLocked: 'Worktree “{subject}” is locked: unlock it first.',
   worktreeHasChanges: 'Worktree “{subject}” has uncommitted changes.',
@@ -57,6 +56,8 @@ export const errors: Messages['errors'] = {
   authFailed: 'Authentication rejected by {subject}: add an account with a token.',
   sshKey:
     'No SSH key accepted by {subject}: add your key to the SSH agent or link it to an account.',
+  sshHostKey:
+    'Unknown or changed SSH host key for {subject}: connect once from a terminal (`ssh -T git@{subject}`) to save it in ~/.ssh/known_hosts, after checking its fingerprint.',
   certificate: 'Certificate rejected ({subject}).',
   network: 'Network error ({subject}).',
   transportInterrupted:
@@ -114,6 +115,17 @@ export const errors: Messages['errors'] = {
   tokenRejected: 'Token rejected by {subject}: it is invalid or expired.',
   forbidden: 'Access denied by {subject}: the token lacks permissions.',
   providerNotFound: 'Not found on {subject}: check the host, organization or token permissions.',
+  invalidUrl: 'Invalid address: “{subject}”.',
+  ssoRequired:
+    'SAML-protected organization ({subject}): authorize the token for this organization (GitHub › Settings › Tokens › Configure SSO), then try again.',
+  rateLimited: 'Rate limit reached on {subject}: try again in a few minutes.',
+  blocked:
+    'Local or private address refused ({subject}): for a server on the local network, check “Server on the local network” in its settings.',
+  issueNotFound: '{subject} not found, or not visible to this account.',
+  pullRequestNotFound: 'Pull request {subject} not found, or not visible to this account.',
+  deviceCodeExpired: 'The sign-in code expired: start again.',
+  authorizationDenied: 'Sign-in denied on the GitHub page.',
+  deviceFlowDisabled: 'Sign-in with a code is unavailable: use a personal access token.',
   providerApi: '{subject} returned an error.',
   timeout: '{subject} is not responding (timeout).',
   unsupportedProvider: 'Not supported for {subject}.',
@@ -144,9 +156,10 @@ export const errors: Messages['errors'] = {
   aiServerUnreachable:
     'The local model server does not answer at “{subject}”: start it (LM Studio: Developer › Start Server; Ollama: open the app) or fix the address in Settings › AI.',
   aiModelMissing:
-    'Model “{subject}” was not found on the local server: download or load it, or choose another one in Settings › AI.',
+    'Model “{subject}” was not found: choose another one in Settings › AI (local server: download or load it).',
   aiContextExceeded:
-    'The request exceeds the context window of {subject}: raise it in the local server (LM Studio: Context Length; Ollama: num_ctx) or send fewer changes.',
+    'The request exceeds the context window of {subject}: send fewer changes, or raise it in the local server (LM Studio: Context Length; Ollama: num_ctx).',
+  aiProvider: 'Error from the AI service {subject}.',
   agentTasksDenied:
     'GitHub denies access to Copilot agent tasks ({subject}): this needs a fine-grained (or GitHub App) token with the “Agent tasks” permission, a Copilot plan that includes the cloud agent, and the agent enabled for this repository.',
   claudeMissing:

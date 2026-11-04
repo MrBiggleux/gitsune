@@ -19,6 +19,8 @@ export const PANELS = {
   resolverResult: { initial: 260, min: 120, max: 900 },
   // Revue d'une PR : largeur de la liste des fichiers (le diff garde au moins 320 px).
   reviewFiles: { initial: 280, min: 160, max: 10_000 },
+  // Comparaison de révisions : largeur de la liste des fichiers.
+  compareFiles: { initial: 340, min: 220, max: 10_000 },
   // Onglets sur le côté : largeur du panneau.
   tabs: { initial: 240, min: 170, max: 480 },
 } as const;

@@ -32,12 +32,12 @@ pub fn status_of(delta: Delta) -> ChangeStatus {
     }
 }
 
-fn path_string(path: Option<&std::path::Path>) -> String {
+pub(crate) fn path_string(path: Option<&std::path::Path>) -> String {
     path.map(|p| p.to_string_lossy().replace('\\', "/"))
         .unwrap_or_default()
 }
 
-fn find_renames(diff: &mut Diff<'_>) -> Result<()> {
+pub(crate) fn find_renames(diff: &mut Diff<'_>) -> Result<()> {
     let mut find = DiffFindOptions::new();
     find.renames(true).copies(false).rename_threshold(50);
     diff.find_similar(Some(&mut find))?;
@@ -48,7 +48,7 @@ fn find_renames(diff: &mut Diff<'_>) -> Result<()> {
 /// Compter oblige à charger les deux versions de chaque fichier : sur un gros commit,
 /// c'est l'essentiel du temps du détail. `still_wanted` : interrogé régulièrement, le calcul
 /// s'arrête (`Superseded`) dès qu'il répond non.
-fn changes_of(
+pub(crate) fn changes_of(
     diff: &Diff<'_>,
     line_stats: bool,
     still_wanted: &dyn Fn() -> bool,
@@ -95,6 +95,28 @@ fn git_options(view: &DiffOptions) -> git2::DiffOptions {
         .ignore_whitespace(view.ignore_whitespace)
         .ignore_whitespace_eol(view.ignore_whitespace);
     opts
+}
+
+/// Diff entre deux commits (comparaison), limité à `paths` (tous les fichiers si vide), avec
+/// détection des renommages.
+pub(crate) fn range_diff<'r>(
+    repo: &'r Repository,
+    from: &git2::Commit<'r>,
+    to: &git2::Commit<'r>,
+    view: &DiffOptions,
+    paths: &[String],
+) -> Result<Diff<'r>> {
+    let mut opts = git_options(view);
+    for path in paths {
+        opts.pathspec(path);
+    }
+    if !paths.is_empty() {
+        opts.disable_pathspec_match(true);
+    }
+    let mut diff =
+        repo.diff_tree_to_tree(Some(&from.tree()?), Some(&to.tree()?), Some(&mut opts))?;
+    find_renames(&mut diff)?;
+    Ok(diff)
 }
 
 /// Diff d'un commit avec son premier parent (ou l'arbre vide pour le premier commit).
@@ -369,6 +391,28 @@ pub fn diff(path: &str, target: &DiffTarget, view: &DiffOptions) -> Result<FileD
                 }
                 None => commit_diff(&repo, &commit, view)?,
             };
+            let index = diff
+                .deltas()
+                .position(|d| {
+                    path_string(d.new_file().path()) == *file
+                        || path_string(d.old_file().path()) == *file
+                })
+                .ok_or_else(|| err!(FileNotInCommit, file.as_str()))?;
+            file_diff_of(&diff, index)
+        }
+        DiffTarget::Range {
+            from,
+            to,
+            path: file,
+            old_path,
+        } => {
+            let (from, to) = (
+                repo::resolve_commit(&repo, from)?,
+                repo::resolve_commit(&repo, to)?,
+            );
+            let mut paths = vec![file.clone()];
+            paths.extend(old_path.clone());
+            let diff = range_diff(&repo, &from, &to, view, &paths)?;
             let index = diff
                 .deltas()
                 .position(|d| {

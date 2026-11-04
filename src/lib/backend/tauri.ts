@@ -262,6 +262,17 @@ export const tauriBackend: Backend = {
   updateRemote: (path, name, newName, url, pushUrl) =>
     call<void>('update_remote')({ path, name, newName, url, pushUrl }),
   aiFiles: (path) => call<never>('ai_files')({ path }),
+  jiraSetToken: (siteId, token) => call<void>('jira_set_token')({ siteId, token }),
+  jiraHasToken: (siteId) => call<boolean>('jira_has_token')({ siteId }),
+  jiraTest: (site) => call<never>('jira_test')({ site }),
+  jiraIssues: (site, keys) => call<never>('jira_issues')({ site, keys }),
+  jiraMyIssues: (site) => call<never>('jira_my_issues')({ site }),
+  compare: (path, from, to, mode) => call<never>('compare')({ path, from, to, mode }),
+  comparePatch: (path, from, to, mode, files) =>
+    call<string>('compare_patch')({ path, from, to, mode, files }),
+  saveComparePatch: (path, from, to, mode, files, fileName, title) =>
+    call<never>('save_compare_patch')({ path, from, to, mode, files, fileName, title }),
+  checkoutFiles: (path, rev, files) => call<void>('checkout_files')({ path, rev, files }),
   trackedFilesWith: (path, suffix) => call<string[]>('tracked_files_with')({ path, suffix }),
   readRepoFile: (path, rel) => call<string>('read_repo_file')({ path, rel }),
   writeRepoFile: (path, rel, content) => call<void>('write_repo_file')({ path, rel, content }),
@@ -389,6 +400,10 @@ export const tauriBackend: Backend = {
   entraStart: (organization) => call<never>('entra_start')({ organization }),
   entraWait: (flowId, organization) => call<never>('entra_wait')({ flowId, organization }),
   entraCancel: (flowId) => call<void>('entra_cancel')({ flowId }),
+  githubDeviceAvailable: () => call<boolean>('github_device_available')({}),
+  githubDeviceStart: (host) => call<never>('github_device_start')({ host }),
+  githubDeviceWait: (flowId) => call<never>('github_device_wait')({ flowId }),
+  githubDeviceCancel: (flowId) => call<void>('github_device_cancel')({ flowId }),
   remoteRepos: (accountId, all) => call<never>('remote_repos')({ accountId, all: !!all }),
   setAccountRepoFilter: (id, filter) => call<never>('set_account_repo_filter')({ id, filter }),
   findClone: (paths, target) => call<never>('find_clone')({ paths, target }),

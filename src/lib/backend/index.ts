@@ -73,6 +73,11 @@ import type {
   FileDiff,
   FileSide,
   FlowConfig,
+  CompareMode,
+  Comparison,
+  JiraIssue,
+  JiraSite,
+  JiraTest,
   FlowFinishOptions,
   FlowKind,
   Identity,
@@ -412,6 +417,37 @@ export interface Backend {
   /* Fichiers d'exclusion (.gitignore), sans commit */
   /** Fichiers des assistants IA du dépôt (instructions, skills, prompts, agents, réglages). */
   aiFiles(path: string): Promise<AiFiles>;
+  /** Jeton d'un site Jira : enregistré dans le trousseau, ou retiré (`null`). */
+  jiraSetToken(siteId: string, token: string | null): Promise<void>;
+  jiraHasToken(siteId: string): Promise<boolean>;
+  /** Vérifie l'adresse et les identifiants d'un site Jira. */
+  jiraTest(site: JiraSite): Promise<JiraTest>;
+  /** Tickets d'un site Jira, par lots (`key in (…)`) ; les clés introuvables sont omises. */
+  jiraIssues(site: JiraSite, keys: string[]): Promise<JiraIssue[]>;
+  /** Tickets assignés au compte connecté et pas encore terminés (« Mon travail »). */
+  jiraMyIssues(site: JiraSite): Promise<JiraIssue[]>;
+  /** Compare deux révisions (branches, tags, commits, `stash@{n}`…). */
+  compare(path: string, from: string, to: string, mode: CompareMode): Promise<Comparison>;
+  /** Patch unifié des fichiers `files` d'une comparaison (`git apply`). */
+  comparePatch(
+    path: string,
+    from: string,
+    to: string,
+    mode: CompareMode,
+    files: string[],
+  ): Promise<string>;
+  /** Même patch, enregistré là où l'utilisateur le choisit (`null` : annulé). */
+  saveComparePatch(
+    path: string,
+    from: string,
+    to: string,
+    mode: CompareMode,
+    files: string[],
+    fileName: string,
+    title: string,
+  ): Promise<string | null>;
+  /** Fichiers remis dans l'état de `rev` (index et copie de travail ; absents : supprimés). */
+  checkoutFiles(path: string, rev: string, files: string[]): Promise<void>;
   /** Fichiers suivis dont le nom finit par `suffix` (`.svg` : icône du dépôt), 500 au plus. */
   trackedFilesWith(path: string, suffix: string): Promise<string[]>;
   /** Fichier texte du dépôt, par chemin relatif (vide s'il n'existe pas). */
@@ -523,6 +559,13 @@ export interface Backend {
   /** Attend la saisie du code, puis vérifie le compte dans l'organisation. */
   entraWait(flowId: string, organization: string): Promise<AccountCheck>;
   entraCancel(flowId: string): Promise<void>;
+  /** Connexion par code GitHub proposée (application OAuth de Gitsune configurée) ? */
+  githubDeviceAvailable(): Promise<boolean>;
+  /** Connexion par code GitHub (github.com) : code à saisir sur github.com/login/device. */
+  githubDeviceStart(host: string): Promise<DeviceCode>;
+  /** Attend la saisie du code, puis vérifie le compte ; le jeton reste dans le moteur. */
+  githubDeviceWait(flowId: string): Promise<AccountCheck>;
+  githubDeviceCancel(flowId: string): Promise<void>;
   /** Dépôts d'un compte, limités à son filtre de noms sauf `all`. */
   remoteRepos(accountId: string, all?: boolean): Promise<RemoteRepo[]>;
   /** Filtre des noms de dépôts d'un compte ; renvoie le compte modifié. */

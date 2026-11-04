@@ -9,6 +9,7 @@
  */
 import type {
   RepoChange,
+  JiraIssue,
   BrokenRef,
   AgentTaskDetail,
   GlobalHooksInfo,
@@ -177,6 +178,23 @@ export const demoTuning = { latency: 1 };
 
 /** Compte de démo dont le jeton n'a pas `write:public_key` (ajout de clé SSH refusé). */
 const DEMO_NO_KEY_SCOPE = 'acc-travail';
+
+/** Sites Jira de la démo dont le jeton est « enregistré » (aucun secret réel). */
+const demoJiraTokens = new Set<string>();
+const DEMO_JIRA_STATUSES = [
+  { name: 'À faire', category: 'new' },
+  { name: 'En cours', category: 'indeterminate' },
+  { name: 'En revue', category: 'indeterminate' },
+  { name: 'Terminé', category: 'done' },
+];
+const DEMO_JIRA_SUMMARIES = [
+  'Liens symboliques des fichiers de configuration',
+  'Installer les dépendances sans droits administrateur',
+  'Thème sombre du terminal',
+  'Raccourcis clavier communs à toutes les machines',
+  'Sauvegarde automatique des réglages',
+  'Script d’installation sous Windows',
+];
 
 /** SVG suivis des dépôts de démo (icône d'un dépôt prise dans le dépôt). */
 const DEMO_SVGS = ['docs/logo.svg', 'public/icone.svg'];
@@ -384,7 +402,7 @@ const DEMO_UPDATE_NOTES = `### ✨ Nouveautés
 
 * **moteur:** un pull qui écraserait des modifications locales est refusé`;
 
-/** Démo : connexions Microsoft en cours ou terminées (pas encore enregistrées). */
+/** Démo : connexions Microsoft (et par code GitHub) en cours ou terminées (pas encore enregistrées). */
 const demoEntraFlows = new Map<string, 'pending' | 'done'>();
 
 /** Secret du compte après enregistrement (comme `AccountStore::save`). */
@@ -396,6 +414,11 @@ function demoHasToken(input: AccountInput, existing: Account | undefined) {
       return true;
     }
     return existing?.auth === 'entra' && existing.hasToken;
+  }
+  // Connexion par code GitHub terminée : son jeton devient celui du compte.
+  if (input.deviceFlow && demoEntraFlows.get(input.deviceFlow) === 'done') {
+    demoEntraFlows.delete(input.deviceFlow);
+    return true;
   }
   return input.token === undefined ? (existing?.hasToken ?? false) : input.token !== '';
 }
@@ -762,6 +785,52 @@ function resolveRef(repo: DemoRepo, ref: string): Resolved {
     }
   }
   return fail('refNotFound', ref);
+}
+
+/** Commit d'une révision de la démo, `stash@{n}` compris. */
+function revCommit(repo: DemoRepo, rev: string): string {
+  const stash = /^stash@\{(\d+)\}$/.exec(rev.trim());
+  if (stash) {
+    return repo.stashes[Number(stash[1])]?.commit.id ?? fail('refNotFound', rev);
+  }
+  return resolveRef(repo, rev.trim()).id;
+}
+
+/** Fichier d'une comparaison de la démo et le commit qui l'apporte (à l'envers : retiré). */
+type DemoCompared = { change: FileChange; commit: string; reversed: boolean };
+
+/**
+ * Comparaison de la démo : les fichiers des commits de `to` absents de `from` (et, en
+ * comparaison directe, ceux de `from` absents de `to`, à l'envers), le plus récent l'emportant.
+ */
+function demoCompare(repo: DemoRepo, fromId: string, toId: string, direct: boolean) {
+  const inFrom = ancestors(repo, [fromId]);
+  const inTo = ancestors(repo, [toId]);
+  const bySeq = (ids: string[]) =>
+    ids.sort((a, b) => repo.commits.get(a)!.seq - repo.commits.get(b)!.seq);
+  const ahead = bySeq([...inTo].filter((id) => !inFrom.has(id)));
+  const behind = bySeq([...inFrom].filter((id) => !inTo.has(id)));
+  const files = new Map<string, DemoCompared>();
+  const take = (ids: string[], reversed: boolean) => {
+    for (const id of ids) {
+      for (const f of repo.commits.get(id)!.files) {
+        const status: ChangeStatus = !reversed
+          ? f.status
+          : f.status === 'added'
+            ? 'deleted'
+            : f.status === 'deleted'
+              ? 'added'
+              : f.status;
+        const change = reversed
+          ? { ...f, status, additions: f.deletions, deletions: f.additions }
+          : { ...f, status };
+        files.set(f.path, { change, commit: id, reversed });
+      }
+    }
+  };
+  if (direct) take(behind, true);
+  take(ahead, false);
+  return { files, ahead: ahead.length, behind: behind.length };
 }
 
 /**
@@ -1850,6 +1919,38 @@ export const demoBackend: Backend = {
             ),
       });
     }
+    if (target.kind === 'range') {
+      const entry =
+        demoCompare(repo, target.from, target.to, true).files.get(target.path) ??
+        fail('fileNotInCommit', target.path);
+      const c = repo.commits.get(entry.commit)!;
+      const f = entry.change;
+      const hunks = f.binary
+        ? []
+        : rehunk(
+            c.hunks?.[f.path] ?? makeHunks(c.id, f.path, f.status, f.deletions, f.additions),
+            options.contextLines,
+            hashString(f.path),
+          );
+      // Fichier pris à l'envers (comparaison directe, commit seulement dans `from`).
+      const flip = (h: Hunk): Hunk => ({
+        ...h,
+        lines: h.lines.map((l) => ({
+          ...l,
+          kind: l.kind === 'add' ? 'del' : l.kind === 'del' ? 'add' : l.kind,
+          oldNo: l.newNo,
+          newNo: l.oldNo,
+        })),
+      });
+      return copy({
+        path: f.path,
+        oldPath: f.oldPath,
+        status: f.status,
+        binary: f.binary,
+        tooLarge: false,
+        hunks: entry.reversed ? hunks.map(flip) : hunks,
+      });
+    }
     const conflict = unresolved(repo).find((f) => f.path === target.path);
     if (conflict) {
       const lines = conflict.current.split('\n').slice(0, -1);
@@ -1896,6 +1997,15 @@ export const demoBackend: Backend = {
   async fileBlob(path, target, side) {
     await read();
     const repo = repoAt(path);
+    if (target.kind === 'range') {
+      if (!/\.(png|jpe?g|gif|webp|svg)$/i.test(target.path)) return null;
+      const status = demoCompare(repo, target.from, target.to, true).files.get(target.path)?.change
+        .status;
+      if (side === 'old' && status === 'added') return null;
+      if (side === 'new' && status === 'deleted') return null;
+      const svg = demoImage(target.path, side);
+      return { data: btoa(svg), size: svg.length, mime: 'image/svg+xml' };
+    }
     // Démo : une image dessinée à la volée, différente avant et après ; rien avant pour un
     // fichier ajouté, rien après pour un fichier supprimé.
     if (!/\.(png|jpe?g|gif|webp|svg)$/i.test(target.path)) return null;
@@ -3429,6 +3539,158 @@ export const demoBackend: Backend = {
   async homeDir() {
     return '/home/demo';
   },
+  async jiraSetToken(siteId, token) {
+    await write();
+    if (token?.trim()) demoJiraTokens.add(siteId);
+    else demoJiraTokens.delete(siteId);
+  },
+  async jiraHasToken(siteId) {
+    await read();
+    return demoJiraTokens.has(siteId);
+  },
+  async jiraTest(site) {
+    await sleep(networkDelay());
+    if (site.auth !== 'none' && !demoJiraTokens.has(site.id)) fail('missingToken', site.name);
+    return {
+      serverTitle: site.name || 'Jira',
+      version: site.deployment === 'cloud' ? '1001.0.0' : '9.12.2',
+      deploymentType: site.deployment === 'cloud' ? 'Cloud' : 'Server',
+      user: site.auth === 'none' ? null : 'Mr Biggleux',
+    };
+  },
+  async jiraMyIssues(site) {
+    if (site.auth === 'none') return [];
+    // Démo : quelques tickets en cours des projets du site (GSN par défaut), assignés.
+    const issues = await this.jiraIssues(
+      site,
+      [12, 18, 31, 44, 57, 63, 72].map((n) => `GSN-${n}`),
+    );
+    // Comme la requête JQL : en cours seulement, du plus récemment modifié au plus ancien.
+    return issues
+      .filter((issue) => issue.status?.category !== 'done')
+      .map((issue) => ({ ...issue, assignee: { name: 'Mr Biggleux', avatarUrl: null } }))
+      .sort((a, b) => (b.updated ?? '').localeCompare(a.updated ?? ''));
+  },
+  async jiraIssues(site, keys) {
+    await sleep(networkDelay());
+    if (site.auth !== 'none' && !demoJiraTokens.has(site.id)) fail('missingToken', site.name);
+    return keys.flatMap((raw) => {
+      const key = raw.trim().toUpperCase();
+      // Entier positif : sert d'indice dans les listes ci-dessous.
+      const n = hashString(key) >>> 0;
+      // Quelques clés introuvables (supprimées, ou d'un projet invisible pour ce compte).
+      if (n % 11 === 0) return [];
+      const status = DEMO_JIRA_STATUSES[n % DEMO_JIRA_STATUSES.length];
+      const named = (name: string) => ({ name, iconUrl: null });
+      const assignee = [null, 'Léa Martin', 'Karim Benali', 'Mr Biggleux'][(n >>> 5) % 4];
+      // Même forme que le ticket du kit (`bestiaire_connectors::jira::JiraIssue`).
+      const issue: JiraIssue = {
+        key,
+        siteId: site.id,
+        siteName: site.name || site.baseUrl,
+        url: `${site.baseUrl.replace(/\/$/, '')}/browse/${key}`,
+        summary: DEMO_JIRA_SUMMARIES[n % DEMO_JIRA_SUMMARIES.length],
+        status,
+        issueType: named(['Bug', 'Story', 'Tâche'][n % 3]),
+        priority: named(['High', 'Medium', 'Low'][(n >>> 3) % 3]),
+        assignee: assignee ? { name: assignee, avatarUrl: null } : null,
+        reporter: null,
+        project: key.split('-')[0],
+        created: null,
+        updated: new Date(Date.now() - (n % 20) * 86_400_000).toISOString(),
+        dueDate: null,
+        resolution: null,
+        labels: [],
+        description: null,
+      };
+      return [issue];
+    });
+  },
+  async compare(path, from, to, mode) {
+    await read();
+    const repo = repoAt(path);
+    const fromId = revCommit(repo, from);
+    const toId = revCommit(repo, to);
+    const { files, ahead, behind } = demoCompare(repo, fromId, toId, mode === 'direct');
+    // Point de divergence : le plus récent ancêtre commun.
+    const inFrom = ancestors(repo, [fromId]);
+    const base =
+      mode === 'merge-base'
+        ? ([...ancestors(repo, [toId])]
+            .filter((id) => inFrom.has(id))
+            .sort((a, b) => repo.commits.get(b)!.seq - repo.commits.get(a)!.seq)[0] ?? null)
+        : null;
+    const list = [...files.values()]
+      .map((f) => f.change)
+      .sort((a, b) => a.path.localeCompare(b.path));
+    const rev = (asked: string, id: string) => ({
+      rev: asked,
+      id,
+      summary: repo.commits.get(id)!.summary,
+    });
+    return copy({
+      from: rev(from, fromId),
+      to: rev(to, toId),
+      base,
+      files: list,
+      additions: list.reduce((n, f) => n + f.additions, 0),
+      deletions: list.reduce((n, f) => n + f.deletions, 0),
+      ahead,
+      behind,
+    });
+  },
+  async comparePatch(path, from, to, mode, files) {
+    await read();
+    const repo = repoAt(path);
+    const compared = demoCompare(
+      repo,
+      revCommit(repo, from),
+      revCommit(repo, to),
+      mode === 'direct',
+    ).files;
+    return files
+      .map((file) => {
+        const f = compared.get(file)?.change;
+        if (!f) return '';
+        const lines = makeHunks(file, file, f.status, f.additions, f.deletions)
+          .map((h) =>
+            [
+              h.header,
+              ...h.lines.map(
+                (l) => `${l.kind === 'add' ? '+' : l.kind === 'del' ? '-' : ' '}${l.text}`,
+              ),
+            ].join('\n'),
+          )
+          .join('\n');
+        return `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n${lines}\n`;
+      })
+      .join('');
+  },
+  async saveComparePatch(path, from, to, mode, files, fileName) {
+    const patch = await this.comparePatch(path, from, to, mode, files);
+    // Démo : téléchargement du navigateur à la place du dialogue d'enregistrement.
+    const url = URL.createObjectURL(new Blob([patch], { type: 'text/x-diff' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: fileName });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return fileName;
+  },
+  async checkoutFiles(path, rev, files) {
+    await write();
+    const repo = repoAt(path);
+    const target = revCommit(repo, rev);
+    const head = requireHead(repo);
+    // Démo : chaque fichier devient une modification indexée, comme après
+    // `git checkout <rev> -- fichiers` (supprimé s'il n'existe pas dans `rev`).
+    const compared = demoCompare(repo, head, target, true).files;
+    for (const file of files) {
+      const f = compared.get(file)?.change;
+      if (!f) continue;
+      repo.work = repo.work.filter((w) => w.path !== file);
+      repo.work.push(workFile(`${target}:${file}`, file, f.status, f.additions, f.deletions, true));
+    }
+    changed(repo);
+  },
   async saveSettingsFile(content, fileName) {
     // Démo : téléchargement du navigateur à la place du dialogue d'enregistrement.
     const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
@@ -3781,7 +4043,9 @@ export const demoBackend: Backend = {
       // Démo : comme hors de Windows, le compte de la session n'est pas disponible.
       return failed({ code: 'windowsAuthUnsupported' });
     }
-    const signedIn = !!input.entraFlow && demoEntraFlows.get(input.entraFlow) === 'done';
+    const signedIn =
+      (!!input.entraFlow && demoEntraFlows.get(input.entraFlow) === 'done') ||
+      (!!input.deviceFlow && demoEntraFlows.get(input.deviceFlow) === 'done');
     if (!token && !existing?.hasToken && !signedIn) {
       return failed({ code: 'missingToken', subject: input.label || input.username });
     }
@@ -3914,6 +4178,41 @@ export const demoBackend: Backend = {
     };
   },
   async entraCancel(flowId) {
+    demoEntraFlows.delete(flowId);
+  },
+  async githubDeviceAvailable() {
+    return true;
+  },
+  async githubDeviceStart(host) {
+    await sleep(500);
+    if (host.trim() && host.trim() !== 'github.com') fail('authModeUnsupported', 'device');
+    const flowId = `github-${hexId(runtimeRng, 8)}`;
+    demoEntraFlows.set(flowId, 'pending');
+    return {
+      flowId,
+      userCode: 'WDJB-MJHT',
+      verificationUri: 'https://github.com/login/device',
+      expiresIn: 900,
+    };
+  },
+  async githubDeviceWait(flowId) {
+    // Démo : la saisie du code sur github.com prend quelques secondes.
+    for (let i = 0; i < 16; i++) {
+      await sleep(250);
+      if (!demoEntraFlows.has(flowId)) fail('superseded');
+    }
+    demoEntraFlows.set(flowId, 'done');
+    return {
+      ok: true,
+      username: 'MrBiggleux',
+      name: 'Sylvain Fournier',
+      avatarUrl: null,
+      email: null,
+      error: null,
+      missingScopes: [],
+    };
+  },
+  async githubDeviceCancel(flowId) {
     demoEntraFlows.delete(flowId);
   },
   async pullRequests(path, accountId, filter = 'open') {
@@ -4049,7 +4348,7 @@ export const demoBackend: Backend = {
   },
   async claudeStatus() {
     await sleep(120);
-    return { installed: true, version: '2.1.310' };
+    return { installed: true, version: '2.1.310', auth: null };
   },
   async claudeSessions(path) {
     await sleep(150);

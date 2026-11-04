@@ -285,7 +285,7 @@ export function OrgPullRequests() {
       {failed.length > 0 && (
         <p
           className="faint org-prs-failed"
-          title={failed.map(([n, m]) => `${n} : ${m}`).join('\n')}
+          title={failed.map(([n, e]) => `${n} : ${describeError(e, t)}`).join('\n')}
         >
           <TriangleAlert size={12} /> {t('home.orgPrs.failed', { count: failed.length })}
         </p>

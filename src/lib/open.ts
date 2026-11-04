@@ -16,11 +16,16 @@ import { ensureTerminal } from './programs';
  * dépôt, sans rien à l'écran) ; l'onglet charge ensuite le reste en montrant sa progression.
  */
 export async function openRepo(path: string) {
+  return (await openRepoPath(path)) !== null;
+}
+
+/** Comme `openRepo`, mais renvoie la racine du dépôt ouvert (`null` en cas d'échec). */
+export async function openRepoPath(path: string): Promise<string | null> {
   const info = await attempt(t('app.open.failed'), () => backend.openRepo(path, { counts: false }));
-  if (!info) return false;
+  if (!info) return null;
   useRecent.getState().touch(info.path, info.name || repoName(info.path));
   useTabs.getState().open(info.path);
-  return true;
+  return info.path;
 }
 
 /**

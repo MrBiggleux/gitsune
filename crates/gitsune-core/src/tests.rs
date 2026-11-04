@@ -678,6 +678,71 @@ fn bare_server() -> (TempDir, String) {
 }
 
 #[test]
+fn fetch_de_plusieurs_remotes_dont_un_en_echec() {
+    let (_server, url) = bare_server();
+    let a = Repo::new();
+    a.commit("a.txt", "a\n", "premier");
+    remote::add_remote(a.p(), "origin", &url).unwrap();
+    let progress = no_progress();
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+
+    // B, clone de A, avec un remote injoignable, premier dans l'ordre (alphabétique) des
+    // remotes : il ne doit plus empêcher la récupération des autres.
+    let parent = tempfile::tempdir().unwrap();
+    let cloned = remote::clone(
+        &CloneOptions {
+            url: url.clone(),
+            parent: parent.path().to_string_lossy().into_owned(),
+            name: Some("b".into()),
+            account_id: None,
+            submodules: false,
+            branch: None,
+        },
+        &NoCredentials,
+        &progress,
+    )
+    .unwrap();
+    configure(Path::new(&cloned));
+    let b = Repo {
+        _dir: parent,
+        path: PathBuf::from(&cloned),
+    };
+    let missing = b.path.join("absent.git").to_string_lossy().into_owned();
+    remote::add_remote(b.p(), "aaa", &missing).unwrap();
+    let err =
+        remote::fetch(b.p(), &FetchOptions::default(), &NoCredentials, &progress).unwrap_err();
+    assert!(
+        err.detail.as_deref().unwrap_or("").starts_with("« aaa »"),
+        "{err:?}"
+    );
+    let repo = git2::Repository::open(b.p()).unwrap();
+    let before = repo.refname_to_id("refs/remotes/origin/main").unwrap();
+
+    // Pull avec « fetch de tous les remotes » : le remote de la branche suivie suffit.
+    let c2 = a.commit("a.txt", "a2\n", "second");
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    // Fetch de tous les remotes : `origin` récupéré malgré l'échec de `aaa`.
+    assert!(remote::fetch(b.p(), &FetchOptions::default(), &NoCredentials, &progress).is_err());
+    let after = repo.refname_to_id("refs/remotes/origin/main").unwrap();
+    assert_ne!(before, after);
+    assert_eq!(after.to_string(), c2);
+    let c3 = a.commit("a.txt", "a3\n", "troisième");
+    remote::push(a.p(), &PushOptions::default(), &NoCredentials, &progress).unwrap();
+    let pulled = remote::pull(
+        b.p(),
+        &PullOptions {
+            fetch_all: true,
+            ..Default::default()
+        },
+        &NoCredentials,
+        &progress,
+    )
+    .unwrap();
+    assert_eq!(pulled, MergeOutcome::FastForward);
+    assert_eq!(repo::info(b.p()).unwrap().head.commit, Some(c3));
+}
+
+#[test]
 fn clonage_poussee_recuperation_tirage() {
     let (_server, url) = bare_server();
     let a = Repo::new();
@@ -1047,15 +1112,66 @@ fn reglages_de_diff() {
     assert_eq!(context, 17);
     assert_eq!(d.hunks[0].old_start, 1);
 
-    // Espaces ignorés : la ligne 16 disparaît du diff ; indexer un bloc est refusé.
+    // Espaces ignorés : la ligne 16 disparaît du diff. Un bloc affiché s'indexe, se
+    // désindexe et s'abandonne quand même, sans toucher aux modifications d'espaces.
+    let ws = view(3, true);
     let d = diff::diff(r.p(), &target(false), &view(0, true)).unwrap();
     assert_eq!(d.hunks.len(), 2);
-    assert_eq!(
-        index::stage_hunk(r.p(), "f.txt", 0, false, &view(0, true))
-            .unwrap_err()
-            .code,
-        ErrorCode::HunkWithIgnoredWhitespace
-    );
+    let d = diff::diff(r.p(), &target(false), &ws).unwrap();
+    assert_eq!(d.hunks.len(), 1);
+    index::stage_hunk(r.p(), "f.txt", 0, false, &ws).unwrap();
+    let staged = diff::diff(r.p(), &target(true), &view(0, false)).unwrap();
+    let texts: Vec<&str> = staged
+        .hunks
+        .iter()
+        .flat_map(|h| &h.lines)
+        .filter(|l| l.kind == DiffLineKind::Add)
+        .map(|l| l.text.as_str())
+        .collect();
+    assert_eq!(texts, ["TROIS", "HUIT"]);
+    let rest = diff::diff(r.p(), &target(false), &view(0, false)).unwrap();
+    assert_eq!(rest.hunks.len(), 1);
+    assert!(rest.hunks[0].lines.iter().any(|l| l.text == "  ligne 16"));
+    index::stage_hunk(r.p(), "f.txt", 0, true, &ws).unwrap();
+    assert!(diff::diff(r.p(), &target(true), &ws)
+        .unwrap()
+        .hunks
+        .is_empty());
+    // Abandonner : sur une copie, pour garder le fichier modifié pour la suite.
+    let saved = std::fs::read_to_string(r.path.join("f.txt")).unwrap();
+    index::discard_hunk(r.p(), "f.txt", 0, &ws).unwrap();
+    let after = std::fs::read_to_string(r.path.join("f.txt")).unwrap();
+    assert!(after.contains("\nligne 3\n") && after.contains("\nligne 8\n"));
+    assert!(after.contains("  ligne 16\n"));
+    r.write("f.txt", &saved);
+    // Choix de lignes : seule la ligne choisie (« HUIT ») est indexée.
+    let d = diff::diff(r.p(), &target(false), &ws).unwrap();
+    let huit = d.hunks[0]
+        .lines
+        .iter()
+        .position(|l| l.text == "HUIT")
+        .unwrap();
+    index::stage_lines(
+        r.p(),
+        "f.txt",
+        false,
+        &[LineRef {
+            hunk: 0,
+            line: huit,
+        }],
+        &ws,
+    )
+    .unwrap();
+    let staged = diff::diff(r.p(), &target(true), &view(0, false)).unwrap();
+    let added: Vec<&str> = staged
+        .hunks
+        .iter()
+        .flat_map(|h| &h.lines)
+        .filter(|l| l.kind == DiffLineKind::Add)
+        .map(|l| l.text.as_str())
+        .collect();
+    assert_eq!(added, ["HUIT"]);
+    index::stage_hunk(r.p(), "f.txt", 0, true, &view(3, false)).unwrap();
 
     // Contexte 1 : les lignes 3 et 8 restent séparées ; on indexe le bloc du milieu.
     let one = view(1, false);
@@ -4421,4 +4537,110 @@ fn svg_suivis_pour_l_icone() {
             .len(),
         1
     );
+}
+
+/// Bascule HEAD sur la branche `name` (créée depuis `from` si absente), copie de travail comprise.
+fn switch_to(r: &Repo, name: &str, from: &str) {
+    let repo = git2::Repository::open(&r.path).unwrap();
+    if repo.find_branch(name, git2::BranchType::Local).is_err() {
+        let commit = repo
+            .find_commit(git2::Oid::from_str(from).unwrap())
+            .unwrap();
+        repo.branch(name, &commit, false).unwrap();
+    }
+    repo.set_head(&format!("refs/heads/{name}")).unwrap();
+    repo.checkout_head(Some(git2::build::CheckoutBuilder::new().force()))
+        .unwrap();
+}
+
+/// Comparaison de deux branches : fichiers, écart, patch, et extraction de fichiers dans la
+/// copie de travail (préparation d'un hotfix).
+#[test]
+fn comparaison_de_branches_et_extraction_pour_un_hotfix() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "a");
+    let base = r.commit("b.txt", "b\n", "b");
+    switch_to(&r, "feature", &base);
+    r.commit("a.txt", "a\nmodifié\n", "a modifié");
+    std::fs::remove_file(r.path.join("b.txt")).unwrap();
+    index::stage(r.p(), &["b.txt".to_string()]).unwrap();
+    index::commit(r.p(), "b supprimé", false).unwrap();
+    let tip = r.commit("src/c.txt", "c\n", "c ajouté");
+    switch_to(&r, "main", &base);
+    r.commit("d.txt", "d\n", "d sur main");
+
+    // Directe : main contre feature, d.txt (seulement sur main) compris.
+    let direct = compare::compare(r.p(), "main", "feature", CompareMode::Direct).unwrap();
+    let mut files: Vec<_> = direct
+        .files
+        .iter()
+        .map(|f| (f.path.as_str(), f.status))
+        .collect();
+    files.sort_by_key(|(path, _)| *path);
+    assert_eq!(
+        files,
+        [
+            ("a.txt", ChangeStatus::Modified),
+            ("b.txt", ChangeStatus::Deleted),
+            ("d.txt", ChangeStatus::Deleted),
+            ("src/c.txt", ChangeStatus::Added),
+        ]
+    );
+    assert_eq!((direct.ahead, direct.behind), (3, 1));
+    assert_eq!(direct.to.id, tip);
+    assert!(direct.base.is_none());
+    // Depuis la divergence : seulement ce que feature apporte.
+    let since = compare::compare(r.p(), "main", "feature", CompareMode::MergeBase).unwrap();
+    assert_eq!(since.files.len(), 3);
+    assert_eq!(since.base.as_deref(), Some(base.as_str()));
+    // Révision inconnue : erreur explicite.
+    assert_eq!(
+        compare::compare(r.p(), "main", "inconnue", CompareMode::Direct)
+            .unwrap_err()
+            .code,
+        ErrorCode::RefNotFound
+    );
+
+    // Diff d'un fichier de la comparaison.
+    let a = diff::diff(
+        r.p(),
+        &DiffTarget::Range {
+            from: direct.from.id.clone(),
+            to: direct.to.id.clone(),
+            path: "a.txt".into(),
+            old_path: None,
+        },
+        &DiffOptions::default(),
+    )
+    .unwrap();
+    assert!(a.hunks[0].lines.iter().any(|l| l.text == "modifié"));
+
+    // Patch des fichiers choisis, applicable par git apply.
+    let patch = compare::compare_patch(
+        r.p(),
+        "main",
+        "feature",
+        CompareMode::MergeBase,
+        &["a.txt".into(), "src/c.txt".into()],
+    )
+    .unwrap();
+    assert!(patch.contains("+++ b/src/c.txt") && patch.contains("+modifié"));
+    assert!(!patch.contains("b.txt"));
+
+    // Hotfix : sur main, a.txt et c.txt pris dans feature, b.txt supprimé comme dans feature.
+    compare::checkout_files(
+        r.p(),
+        "feature",
+        &["a.txt".into(), "src/c.txt".into(), "b.txt".into()],
+    )
+    .unwrap();
+    assert_eq!(r.read("a.txt"), "a\nmodifié\n");
+    assert_eq!(r.read("src/c.txt"), "c\n");
+    assert!(!r.path.join("b.txt").exists());
+    assert_eq!(r.read("d.txt"), "d\n");
+    let status = diff::status(r.p(), false).unwrap();
+    let mut staged: Vec<_> = status.staged.iter().map(|f| f.path.as_str()).collect();
+    staged.sort();
+    assert_eq!(staged, ["a.txt", "b.txt", "src/c.txt"]);
+    assert!(compare::checkout_files(r.p(), "feature", &["../dehors.txt".into()]).is_err());
 }

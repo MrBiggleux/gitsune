@@ -22,7 +22,6 @@ export const errors = {
   noIdentity:
     'Identité Git manquante : renseignez votre nom et votre adresse (user.name, user.email).',
   hunkNotFound: 'Bloc introuvable : le fichier a changé, rafraîchissez l’affichage.',
-  hunkWithIgnoredWhitespace: 'Impossible de stage un hunk quand les espaces sont ignorés.',
   branchCheckedOut: 'Branche déjà extraite dans une autre copie de travail ({subject}).',
   worktreeLocked: 'Le worktree « {subject} » est verrouillé : déverrouillez-le d’abord.',
   worktreeHasChanges: 'Le worktree « {subject} » a des modifications non commitées.',
@@ -64,6 +63,8 @@ export const errors = {
   authFailed: 'Authentification refusée par {subject} : ajoutez un compte avec un jeton.',
   sshKey:
     'Aucune clé SSH acceptée par {subject} : ajoutez votre clé à l’agent SSH ou associez-la à un compte.',
+  sshHostKey:
+    'Clé d’hôte SSH de {subject} inconnue ou modifiée : connectez-vous une fois depuis un terminal (`ssh -T git@{subject}`) pour l’enregistrer dans ~/.ssh/known_hosts, après avoir vérifié son empreinte.',
   certificate: 'Certificat refusé ({subject}).',
   network: 'Erreur réseau ({subject}).',
   transportInterrupted:
@@ -127,6 +128,17 @@ export const errors = {
   forbidden: 'Accès refusé par {subject} : les droits du jeton sont insuffisants.',
   providerNotFound:
     'Introuvable chez {subject} : vérifiez l’hôte, l’organisation ou les droits du jeton.',
+  invalidUrl: 'Adresse invalide : « {subject} ».',
+  ssoRequired:
+    'Organisation protégée par SAML ({subject}) : autorisez le jeton pour cette organisation (GitHub › Settings › Tokens › Configure SSO), puis réessayez.',
+  rateLimited: 'Limite de requêtes atteinte chez {subject} : réessayez dans quelques minutes.',
+  blocked:
+    'Adresse locale ou privée refusée ({subject}) : pour un serveur du réseau local, cochez « Serveur du réseau local » dans ses réglages.',
+  issueNotFound: '{subject} est introuvable, ou invisible pour ce compte.',
+  pullRequestNotFound: 'Pull request {subject} introuvable, ou invisible pour ce compte.',
+  deviceCodeExpired: 'Le code de connexion a expiré : recommencez.',
+  authorizationDenied: 'Connexion refusée sur la page de GitHub.',
+  deviceFlowDisabled: 'Connexion par code indisponible : utilisez un jeton d’accès personnel.',
   providerApi: 'Erreur de l’hébergeur {subject}.',
   timeout: '{subject} ne répond pas (délai dépassé).',
   unsupportedProvider: 'Fonction non prise en charge pour {subject}.',
@@ -162,9 +174,10 @@ export const errors = {
   aiServerUnreachable:
     'Le serveur de modèles local ne répond pas à « {subject} » : démarrez-le (LM Studio : Developer › Start Server ; Ollama : lancez l’application) ou corrigez l’adresse dans Réglages › IA.',
   aiModelMissing:
-    'Modèle « {subject} » introuvable sur le serveur local : téléchargez-le ou chargez-le, ou choisissez-en un autre dans Réglages › IA.',
+    'Modèle « {subject} » introuvable : choisissez-en un autre dans Réglages › IA (serveur local : téléchargez-le ou chargez-le).',
   aiContextExceeded:
-    'La demande dépasse la fenêtre de contexte de {subject} : augmentez-la dans le serveur local (LM Studio : Context Length ; Ollama : num_ctx) ou envoyez moins de modifications.',
+    'La demande dépasse la fenêtre de contexte de {subject} : envoyez moins de modifications, ou augmentez-la dans le serveur local (LM Studio : Context Length ; Ollama : num_ctx).',
+  aiProvider: 'Erreur du service d’IA {subject}.',
   agentTasksDenied:
     'GitHub refuse l’accès aux tâches de l’agent Copilot ({subject}) : il faut un jeton à granularité fine (ou d’application GitHub) avec la permission « Agent tasks », un abonnement Copilot qui inclut l’agent cloud, et l’agent activé pour ce dépôt.',
   claudeMissing:

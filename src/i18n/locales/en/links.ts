@@ -22,4 +22,24 @@ export const links: Messages['links'] = {
   presets: 'Templates…',
   test: 'Try it',
   sampleText: 'PROJ-42: fix the computation (see https://example.com/doc)',
+  deep: {
+    invalidTitle: 'gitsune:// link rejected',
+    invalid: {
+      repo: 'The repository must be the absolute path of a local folder.',
+      path: 'Invalid file path: relative to the repository, without “..”.',
+      sha: 'Invalid commit id.',
+      line: 'Invalid line number.',
+      name: 'Invalid branch name.',
+      message: 'Commit message empty or too long.',
+    },
+    branchCurrent: 'Already on branch {name}',
+    branchMissing: 'Branch {name} does not exist',
+    switchTitle: 'Switch to branch {name}?',
+    switchMessage: 'A link from another application asks to check out branch {name}.',
+    switch: 'Switch',
+    replaceTitle: 'Replace the commit message?',
+    replaceMessage:
+      'A link from another application suggests a message. The current draft (“{message}”) will be replaced.',
+    replace: 'Replace',
+  },
 };

@@ -13,11 +13,22 @@ use tauri::{AppHandle, Emitter, Manager};
 #[derive(Default)]
 pub struct PendingLinks(Mutex<Vec<String>>);
 
-/// Taille maximale d'un lien ou d'un texte du presse-papier pris en compte.
+/// Taille maximale d'un lien de clonage ou d'un texte du presse-papier pris en compte.
 const MAX_LEN: usize = 4096;
+/// Taille maximale d'un lien d'action `gitsune://` (message de commit prérempli) ; ses
+/// paramètres sont validés par l'interface (`src/lib/gitsuneLinks.ts`).
+const MAX_GITSUNE_LEN: usize = 16_384;
+
+/// Lien accepté : `gitsune:` jusqu'à 16 Kio, les autres jusqu'à 4 Kio.
+fn accepted(url: &str) -> bool {
+    let gitsune = url
+        .get(..8)
+        .is_some_and(|s| s.eq_ignore_ascii_case("gitsune:"));
+    url.len() <= if gitsune { MAX_GITSUNE_LEN } else { MAX_LEN }
+}
 
 pub fn push(app: &AppHandle, urls: impl IntoIterator<Item = String>) {
-    let urls: Vec<String> = urls.into_iter().filter(|u| u.len() <= MAX_LEN).collect();
+    let urls: Vec<String> = urls.into_iter().filter(|u| accepted(u)).collect();
     if urls.is_empty() {
         return;
     }
@@ -50,6 +61,8 @@ pub fn take_links(pending: tauri::State<'_, PendingLinks>) -> Vec<String> {
 
 /// Associe (ou dissocie) les protocoles de clonage à Gitsune. Windows et Linux : à
 /// l'exécution ; macOS : déclarés dans l'application (Info.plist), rien à faire.
+/// `gitsune:` reste toujours associé : les autres applications de la suite (Baku) s'en
+/// servent pour ouvrir Gitsune à un endroit précis, et détectent Gitsune par lui.
 #[tauri::command]
 pub fn set_link_handlers(app: AppHandle, enabled: bool) -> Result<(), String> {
     #[cfg(any(windows, target_os = "linux"))]
@@ -59,11 +72,12 @@ pub fn set_link_handlers(app: AppHandle, enabled: bool) -> Result<(), String> {
         let result = if enabled {
             links.register_all()
         } else {
-            let schemes = ["gitsune", "x-github-client", "github-windows", "github-mac"];
+            let schemes = ["x-github-client", "github-windows", "github-mac"];
             ["git-client", "x-git", "git"]
                 .into_iter()
                 .chain(schemes)
                 .try_for_each(|scheme| links.unregister(scheme))
+                .and_then(|()| links.register("gitsune"))
         };
         result.map_err(|e| e.to_string())
     }
@@ -98,4 +112,27 @@ pub async fn write_clipboard(text: String) -> Result<(), String> {
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::accepted;
+
+    #[test]
+    fn limite_la_taille_des_liens() {
+        assert!(accepted(
+            "x-github-client://openRepo/https://github.com/a/b"
+        ));
+        assert!(!accepted(&format!("git://h/{}", "a".repeat(4096))));
+        assert!(accepted(&format!(
+            "gitsune://commit-message?message={}",
+            "a".repeat(8000)
+        )));
+        assert!(accepted(&format!("GITSUNE:open?repo={}", "a".repeat(5000))));
+        assert!(!accepted(&format!(
+            "gitsune://open?repo={}",
+            "a".repeat(16_384)
+        )));
+        assert!(accepted("é"));
+    }
 }

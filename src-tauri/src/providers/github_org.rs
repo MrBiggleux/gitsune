@@ -2,15 +2,19 @@
 //! avec leur nombre de pull requests ouvertes (une requête par centaine de dépôts), puis
 //! les pull requests des seuls dépôts retenus (filtre de l'interface), regroupés par
 //! requêtes GraphQL avec alias. Aucune requête par dépôt ni par pull request.
+//!
+//! Organisations et dépôts : requêtes propres à Gitsune, envoyées par le client GitHub du kit
+//! (`GitHubApi::graphql`) ; pull requests des dépôts retenus : `open_pull_requests` du kit.
 
-use futures::stream::{self, StreamExt};
+use bestiaire_connectors::github::RepoRef;
 use gitsune_core::{err, Error};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::github::{graphql, parse_pull_request};
-use super::{check_status, net_error, parse_time, text, PullRequest, UnixTime};
+use super::github::{account_of, github, graphql};
+use super::{parse_time, text, PullRequest, UnixTime};
 use crate::accounts::Account;
+use crate::kit;
 
 /// Dépôt d'une organisation (archivés exclus).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -43,23 +47,24 @@ pub struct OrgPullRequest {
     pub pr: PullRequest,
 }
 
+/// Dépôt dont la lecture a échoué (droits, dépôt renommé…), avec l'erreur (traduite par
+/// l'interface).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoFailure {
+    pub repo: String,
+    pub error: Error,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct OrgPullRequests {
     pub items: Vec<OrgPullRequest>,
-    /// Dépôts dont la lecture a échoué (droits, dépôt renommé…), avec l'erreur.
-    pub failed: Vec<(String, String)>,
+    pub failed: Vec<RepoFailure>,
 }
 
 /// Au plus 50 000 dépôts (500 pages de 100).
 const MAX_REPO_PAGES: usize = 500;
-/// Dépôts par requête de pull requests (alias `r0`, `r1`…).
-const REPO_BATCH: usize = 20;
-/// Requêtes de pull requests en parallèle.
-const PARALLEL: usize = 3;
-/// Pull requests ouvertes lues par dépôt (les plus récentes).
-const PRS_PER_REPO: usize = 30;
-
 const OWNERS_QUERY: &str = r#"
 query {
   viewer { login organizations(first: 100) { nodes { login } } }
@@ -77,68 +82,23 @@ query($login: String!, $after: String) {
   }
 }"#;
 
-/// Champs d'une pull request pour la liste (plus légers que la vue d'un dépôt : l'état des
-/// checks sans leur détail).
-pub(super) const PR_FIELDS: &str = r#"
-  id number title url isDraft state createdAt updatedAt additions deletions
-  headRefName baseRefName reviewDecision
-  author { login avatarUrl }
-  comments { totalCount }
-  latestReviews(first: 10) { nodes { state author { login avatarUrl } } }
-  reviewRequests(first: 10) {
-    nodes { requestedReviewer { ... on User { login avatarUrl } ... on Team { name } } }
-  }
-  commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
-"#;
-
-pub(super) async fn post(
-    client: &reqwest::Client,
-    account: &Account,
-    token: &str,
-    body: Value,
-) -> Result<Value, Error> {
-    let response = client
-        .post(graphql(account))
-        .bearer_auth(token)
-        .json(&body)
-        .send()
-        .await
-        .map_err(net_error)?;
-    check_status(response)
-        .await?
-        .json()
-        .await
-        .map_err(net_error)
-}
-
-/// Messages d'erreur GraphQL (une réponse peut contenir des données et des erreurs).
-fn errors(body: &Value) -> Vec<(Option<String>, String)> {
-    body["errors"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|e| {
-            let alias = e["path"][0].as_str().map(str::to_string);
-            (alias, text(&e["message"]).unwrap_or_default())
-        })
-        .collect()
+/// Messages d'erreur GraphQL d'une réponse, joints.
+fn messages(reply: &bestiaire_connectors::github::Graphql) -> String {
+    reply
+        .errors
+        .iter()
+        .map(|e| e.message.as_str())
+        .collect::<Vec<_>>()
+        .join(" ; ")
 }
 
 /// Organisations du compte, et le compte lui-même (ses propres dépôts).
-pub async fn owners(
-    client: &reqwest::Client,
-    account: &Account,
-    token: &str,
-) -> Result<Vec<String>, Error> {
-    let body = post(client, account, token, json!({ "query": OWNERS_QUERY })).await?;
-    if body["data"].is_null() {
-        let message = errors(&body)
-            .into_iter()
-            .map(|(_, m)| m)
-            .collect::<Vec<_>>();
-        return Err(err!(ProviderApi, account.host.clone()).detail(message.join(" ; ")));
+pub async fn owners(account: &Account, token: &str) -> Result<Vec<String>, Error> {
+    let reply = graphql(account, token, OWNERS_QUERY, json!({})).await?;
+    if reply.data.is_null() {
+        return Err(err!(ProviderApi, account.host.clone()).detail(messages(&reply)));
     }
-    let viewer = &body["data"]["viewer"];
+    let viewer = &reply.data["viewer"];
     let mut out: Vec<String> = viewer["organizations"]["nodes"]
         .as_array()
         .into_iter()
@@ -153,12 +113,7 @@ pub async fn owners(
 }
 
 /// Dépôts non archivés d'une organisation (ou d'un compte), par ordre alphabétique.
-pub async fn repos(
-    client: &reqwest::Client,
-    account: &Account,
-    token: &str,
-    owner: &str,
-) -> Result<OrgRepos, Error> {
+pub async fn repos(account: &Account, token: &str, owner: &str) -> Result<OrgRepos, Error> {
     let mut out = OrgRepos {
         owner: owner.to_string(),
         viewer: String::new(),
@@ -171,20 +126,16 @@ pub async fn repos(
             out.truncated = true;
             break;
         }
-        let body = post(
-            client,
+        let reply = graphql(
             account,
             token,
-            json!({ "query": REPOS_QUERY, "variables": { "login": owner, "after": after } }),
+            REPOS_QUERY,
+            json!({ "login": owner, "after": after }),
         )
         .await?;
-        let data = &body["data"];
+        let data = &reply.data;
         if data["repositoryOwner"].is_null() {
-            let message = errors(&body)
-                .into_iter()
-                .map(|(_, m)| m)
-                .collect::<Vec<_>>();
-            return Err(err!(NotFound, owner).detail(message.join(" ; ")));
+            return Err(err!(NotFound, owner).detail(messages(&reply)));
         }
         out.viewer = text(&data["viewer"]["login"]).unwrap_or_default();
         if let Some(login) = text(&data["repositoryOwner"]["login"]) {
@@ -217,98 +168,54 @@ fn parse_repos(connection: &Value) -> Vec<OrgRepo> {
         .collect()
 }
 
-/// Nom de dépôt sûr dans une requête GraphQL (lettres, chiffres, `.`, `_`, `-`, comme
-/// GitHub l'impose) : écrit tel quel entre guillemets.
-fn safe_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 100
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
-}
-
-/// Requête des pull requests ouvertes d'un lot de dépôts (un alias par dépôt).
-fn batch_query(repos: &[String]) -> String {
-    let fields: String = repos
-        .iter()
-        .enumerate()
-        .map(|(i, name)| {
-            format!(
-                "r{i}: repository(owner: $owner, name: \"{name}\") {{ pullRequests(states: OPEN, first: {PRS_PER_REPO}, orderBy: {{field: UPDATED_AT, direction: DESC}}) {{ nodes {{ {PR_FIELDS} }} }} }}\n"
-            )
-        })
-        .collect();
-    format!("query($owner: String!) {{\n{fields}}}")
-}
-
-/// Pull requests ouvertes des dépôts donnés, les plus récemment modifiées d'abord.
+/// Pull requests ouvertes des dépôts donnés (noms dans `owner`), les plus récemment
+/// modifiées d'abord : requêtes à alias du kit (20 dépôts par requête, 3 à la fois). Un
+/// dépôt illisible ne fait pas échouer les autres.
 pub async fn pull_requests(
-    client: &reqwest::Client,
     account: &Account,
     token: &str,
     owner: &str,
     repos: &[String],
 ) -> Result<OrgPullRequests, Error> {
-    let mut failed: Vec<(String, String)> = Vec::new();
-    let names: Vec<String> = repos
+    let gh = account_of(account, token)?;
+    let mut failed = Vec::new();
+    let refs: Vec<RepoRef> = repos
         .iter()
-        .filter(|name| {
-            let ok = safe_name(name);
-            if !ok {
-                failed.push(((*name).clone(), "nom de dépôt invalide".into()));
-            }
-            ok
-        })
-        .cloned()
-        .collect();
-    let batches: Vec<Vec<String>> = names.chunks(REPO_BATCH).map(|c| c.to_vec()).collect();
-    // Astuce Rust : `buffer_unordered` lance au plus `PARALLEL` requêtes à la fois.
-    let results: Vec<(Vec<String>, Result<Value, Error>)> = stream::iter(batches)
-        .map(|batch| async move {
-            let body = json!({ "query": batch_query(&batch), "variables": { "owner": owner } });
-            let result = post(client, account, token, body).await;
-            (batch, result)
-        })
-        .buffer_unordered(PARALLEL)
-        .collect()
-        .await;
-    let mut items = Vec::new();
-    for (batch, result) in results {
-        let body = match result {
-            Ok(body) => body,
+        .filter_map(|name| match RepoRef::new(owner, name) {
+            Ok(r) => Some(r),
             Err(e) => {
-                let message = e.detail.clone().unwrap_or_else(|| format!("{:?}", e.code));
-                failed.extend(batch.into_iter().map(|name| (name, message.clone())));
-                continue;
+                failed.push(RepoFailure {
+                    repo: name.clone(),
+                    error: kit::error(e),
+                });
+                None
             }
-        };
-        let errors = errors(&body);
-        for (i, name) in batch.into_iter().enumerate() {
-            let alias = format!("r{i}");
-            let node = &body["data"][&alias];
-            if node.is_null() {
-                let message = errors
-                    .iter()
-                    .find(|(a, _)| a.as_deref() == Some(alias.as_str()))
-                    .map(|(_, m)| m.clone())
-                    .unwrap_or_else(|| "dépôt introuvable".into());
-                failed.push((name, message));
-                continue;
-            }
-            items.extend(
-                node["pullRequests"]["nodes"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .map(|n| OrgPullRequest {
-                        repo: name.clone(),
-                        pr: parse_pull_request(n),
-                    }),
-            );
-        }
-    }
-    items.sort_by_key(|item| std::cmp::Reverse(item.pr.updated_at));
-    failed.sort();
+        })
+        .collect();
+    let list = github()
+        .open_pull_requests(&gh, &refs)
+        .await
+        .map_err(kit::error)?;
+    // Le kit nomme les dépôts `propriétaire/nom` : l'écran d'une organisation, son seul nom.
+    let short = |repo: String| match repo.split_once('/') {
+        Some((_, name)) => name.to_string(),
+        None => repo,
+    };
+    let items = list
+        .items
+        .into_iter()
+        .map(|item| {
+            Ok(OrgPullRequest {
+                repo: short(item.repo),
+                pr: kit::convert(item.pr)?,
+            })
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    failed.extend(list.failed.into_iter().map(|f| RepoFailure {
+        repo: short(f.repo),
+        error: kit::error(f.error),
+    }));
+    failed.sort_by(|a, b| a.repo.cmp(&b.repo));
     Ok(OrgPullRequests { items, failed })
 }
 
@@ -331,16 +238,5 @@ mod tests {
         assert_eq!(repos[0].name, "equipe-api");
         assert_eq!(repos[0].open_prs, 3);
         assert!(repos[0].private);
-    }
-
-    #[test]
-    fn requete_groupee() {
-        let query = batch_query(&["a".into(), "b.c".into()]);
-        assert!(query.starts_with("query($owner: String!)"));
-        assert!(query.contains("r0: repository(owner: $owner, name: \"a\")"));
-        assert!(query.contains("r1: repository(owner: $owner, name: \"b.c\")"));
-        assert!(safe_name("equipe-api_v2.0"));
-        assert!(!safe_name("a\") { x }"));
-        assert!(!safe_name(""));
     }
 }

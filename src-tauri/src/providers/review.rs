@@ -199,9 +199,7 @@ pub async fn pr_detail(
     number: u64,
 ) -> Result<PrDetail, Error> {
     match hosted.provider {
-        ProviderKind::Github => {
-            github_review::pr_detail(client, account, token, hosted, number).await
-        }
+        ProviderKind::Github => github_review::pr_detail(account, token, hosted, number).await,
         ProviderKind::Gitlab => {
             gitlab_review::pr_detail(client, account, token, hosted, number).await
         }
@@ -222,7 +220,7 @@ pub async fn submit_review(
 ) -> Result<(), Error> {
     match hosted.provider {
         ProviderKind::Github => {
-            github_review::submit_review(client, account, token, hosted, number, review).await
+            github_review::submit_review(account, token, hosted, number, review).await
         }
         ProviderKind::Gitlab => {
             gitlab_review::submit_review(client, account, token, hosted, number, review).await
@@ -244,9 +242,7 @@ pub async fn reply_thread(
     body: &str,
 ) -> Result<PrComment, Error> {
     match hosted.provider {
-        ProviderKind::Github => {
-            github_review::reply_thread(client, account, token, thread_id, body).await
-        }
+        ProviderKind::Github => github_review::reply_thread(account, token, thread_id, body).await,
         ProviderKind::Gitlab => {
             gitlab_review::reply_thread(client, account, token, hosted, number, thread_id, body)
                 .await
@@ -270,7 +266,7 @@ pub async fn resolve_thread(
 ) -> Result<bool, Error> {
     match hosted.provider {
         ProviderKind::Github => {
-            github_review::resolve_thread(client, account, token, thread_id, resolved).await
+            github_review::resolve_thread(account, token, thread_id, resolved).await
         }
         ProviderKind::Gitlab => {
             gitlab_review::resolve_thread(
@@ -291,7 +287,7 @@ pub async fn resolve_thread(
 /// Marque un fichier « vu » (ou plus) chez l'hébergeur : GitHub seulement (`pr_id` : son
 /// identifiant GraphQL) ; ailleurs, Gitsune garde cet état sur la machine.
 pub async fn set_file_viewed(
-    client: &reqwest::Client,
+    _client: &reqwest::Client,
     account: &Account,
     token: &str,
     hosted: &HostedRepo,
@@ -301,7 +297,7 @@ pub async fn set_file_viewed(
 ) -> Result<(), Error> {
     match hosted.provider {
         ProviderKind::Github => {
-            github_review::set_file_viewed(client, account, token, pr_id, file, viewed).await
+            github_review::set_file_viewed(account, token, pr_id, file, viewed).await
         }
         other => Err(unsupported(other)),
     }
@@ -317,7 +313,7 @@ pub async fn comment_pr(
 ) -> Result<PrEvent, Error> {
     match hosted.provider {
         ProviderKind::Github => {
-            github_review::comment_pr(client, account, token, hosted, number, body).await
+            github_review::comment_pr(account, token, hosted, number, body).await
         }
         ProviderKind::Gitlab => {
             gitlab_review::comment_pr(client, account, token, hosted, number, body).await

@@ -31,6 +31,9 @@ import { notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
 import { Empty, Spinner } from '../ui';
 import { OrgPrRow } from './OrgPrRow';
+import { MyJiraIssues } from './MyJiraIssues';
+import { useJira } from '../../store/jira';
+import { mineSites, useJiraIssues } from '../../store/jiraIssues';
 
 /**
  * « Mon travail » (accueil) : d'un coup d'œil, ce qui est en cours. À gauche, les branches
@@ -50,9 +53,21 @@ export function MyWork() {
   const paths = useMemo(() => recents.map((r) => r.path), [recents]);
 
   const load = useCallback(
-    (force: boolean) => void useMyWork.getState().load(paths, myEmails, force),
+    (force: boolean) => {
+      void useMyWork.getState().load(paths, myEmails, force);
+      // Tickets Jira assignés (sites connectés seulement), en parallèle.
+      void useJiraIssues.getState().loadMine(force);
+    },
     [paths, myEmails],
   );
+  const jiraSites = useJira((s) => s.sites);
+  const jiraMine = useJiraIssues((s) => s.mine);
+  const jiraBusy = useJiraIssues((s) => s.mineBusy);
+  const jiraCount = useMemo(
+    () => mineSites(jiraSites).reduce((n, site) => n + (jiraMine[site.id]?.issues.length ?? 0), 0),
+    [jiraSites, jiraMine],
+  );
+  const hasJira = useMemo(() => mineSites(jiraSites).length > 0, [jiraSites]);
   useEffect(() => {
     load(false);
   }, [load]);
@@ -100,17 +115,20 @@ export function MyWork() {
             t('home.myWork.summaryBranches', { count: branchCount }),
             t('home.myWork.summaryPrs', { count: authored.length }),
             t('home.myWork.summaryReviews', { count: reviews.length }),
-          ].join(' · ')}
+            hasJira && t('jira.mineSummary', { count: jiraCount }),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
         <span className="grow" />
         <button
           type="button"
           className="icon-btn"
           title={t('home.myWork.refresh')}
-          disabled={busy.repos || busy.prs}
+          disabled={busy.repos || busy.prs || jiraBusy}
           onClick={() => load(true)}
         >
-          {busy.repos || busy.prs ? <Spinner size={15} /> : <RefreshCw size={16} />}
+          {busy.repos || busy.prs || jiraBusy ? <Spinner size={15} /> : <RefreshCw size={16} />}
         </button>
       </div>
       {error && (
@@ -135,6 +153,10 @@ export function MyWork() {
           ) : (
             pending.map((repo, i) => <RepoCard key={repo.path} repo={repo} index={i} />)
           )}
+
+          {/* Tickets Jira assignés : avec le travail local, toujours visibles sans défiler
+              (la colonne des pull requests peut être très longue). */}
+          <MyJiraIssues />
         </section>
 
         <section className="my-work-col">

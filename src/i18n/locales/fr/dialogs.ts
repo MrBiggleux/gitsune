@@ -231,6 +231,12 @@ export const dialogs = {
         'Azure DevOps Server : votre session Windows (Kerberos ou NTLM), sans mot de passe ni jeton. Sous Windows seulement.',
       serverHelp: 'Adresse du serveur, en HTTPS (port facultatif : devops.contoso.local:8443).',
     },
+    github: {
+      title: 'Connexion par code',
+      help: 'Sans créer de jeton : le code est copié et la page de GitHub s’ouvre, collez-le puis autorisez Gitsune. Le jeton obtenu va au trousseau du système, comme un jeton personnel.',
+      signIn: 'Se connecter avec GitHub',
+      signedIn: 'Connecté : enregistrez le compte',
+    },
     entra: {
       title: 'Compte Microsoft',
       help: 'Le code est copié et la page de connexion s’ouvre : collez-le, puis connectez-vous. Gitsune garde la session dans le trousseau du système.',
