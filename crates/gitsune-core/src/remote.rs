@@ -94,8 +94,15 @@ impl<'a> Throttle<'a> {
         if let Some(failure) = self.failure.borrow_mut().take() {
             return failure;
         }
-        let auth_scheme = e.message().to_ascii_lowercase().contains("auth scheme");
+        let message = e.message().to_ascii_lowercase();
+        let auth_scheme = message.contains("auth scheme");
+        // libgit2 refuse la clé d'un hôte SSH absent de ~/.ssh/known_hosts (ou qui a changé)
+        // avec un simple « certificat » : le dire, avec le remède.
+        let host_key = e.code() == git2::ErrorCode::Certificate && message.contains("ssh hostkey");
         let mut error = Error::from(e);
+        if host_key {
+            error.code = ErrorCode::SshHostKey;
+        }
         // Erreur « système » pendant un échange réseau : sous Windows, le transport WinHTTP
         // remonte ses échecs ainsi (« Input/output error ») ; c'est bien le réseau, ou
         // l'identification quand il n'a pas su lire les schémas proposés par le serveur ou
@@ -113,6 +120,7 @@ impl<'a> Throttle<'a> {
                 ErrorCode::AuthFailed
                     | ErrorCode::Network
                     | ErrorCode::Certificate
+                    | ErrorCode::SshHostKey
                     | ErrorCode::TransportInterrupted
                     | ErrorCode::Timeout
             )
@@ -244,11 +252,40 @@ fn tried_keys(keys: &[(PathBuf, Option<String>)], agent: bool) -> String {
         .join(", ")
 }
 
+/// Délai d'établissement d'une connexion (TCP) à un serveur.
+const CONNECT_TIMEOUT_MS: i32 = 15_000;
+/// Silence maximal d'un serveur pendant un échange (SSH compris) : au-delà, l'opération
+/// échoue au lieu d'attendre indéfiniment. Les serveurs Git envoient leur progression
+/// pendant qu'ils préparent les objets ; une minute et demie sans rien est une panne.
+const READ_TIMEOUT_MS: i32 = 90_000;
+
+/// Délais réseau de libgit2, réglés une fois pour tout le processus. Sans eux, un serveur
+/// qui accepte la connexion sans jamais répondre (pare-feu, VPN à moitié coupé, serveur SSH
+/// figé) bloquait la récupération, et avec elle le fetch automatique, indéfiniment.
+pub(crate) fn network_timeouts() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        // SAFETY: réglages globaux de libgit2, faits une seule fois (`Once`) avant l'échange
+        // réseau qui les demande ; ils ne touchent à aucune donnée partagée par ailleurs.
+        unsafe {
+            if let Err(e) =
+                git2::opts::set_server_connect_timeout_in_milliseconds(CONNECT_TIMEOUT_MS)
+            {
+                log::warn!("délai de connexion non réglé : {e}");
+            }
+            if let Err(e) = git2::opts::set_server_timeout_in_milliseconds(READ_TIMEOUT_MS) {
+                log::warn!("délai de lecture non réglé : {e}");
+            }
+        }
+    });
+}
+
 /// Rappels libgit2 : authentification (avec un nombre d'essais borné) et progression.
 pub(crate) fn callbacks<'a>(
     creds: &'a dyn CredentialProvider,
     throttle: &'a Throttle<'a>,
 ) -> RemoteCallbacks<'a> {
+    network_timeouts();
     let mut cb = RemoteCallbacks::new();
     let mut ssh_step = 0usize;
     let mut ssh_keys: Option<Vec<(PathBuf, Option<String>)>> = None;
@@ -587,11 +624,34 @@ pub fn fetch(
         Some(name) => vec![name.clone()],
         None => repo::strings(&repo.remotes()?),
     };
-    for name in names {
-        fetch_remote(&repo, &name, options.prune, creds, progress)?;
-    }
+    let result = fetch_each(&repo, &names, options.prune, creds, progress);
     done(progress);
-    Ok(())
+    result
+}
+
+/// Récupère chacun des remotes `names`, même quand l'un d'eux échoue (hôte SSH injoignable,
+/// clé refusée…) : les autres sont tout de même à jour. Renvoie la première erreur, avec le
+/// nom de son remote quand il y en a plusieurs.
+fn fetch_each(
+    repo: &Repository,
+    names: &[String],
+    prune: bool,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+) -> Result<()> {
+    let mut first: Option<Error> = None;
+    for name in names {
+        if let Err(mut error) = fetch_remote(repo, name, prune, creds, progress) {
+            if names.len() > 1 {
+                error.detail = Some(match error.detail.take() {
+                    Some(detail) => format!("« {name} » : {detail}"),
+                    None => format!("« {name} »"),
+                });
+            }
+            first.get_or_insert(error);
+        }
+    }
+    first.map_or(Ok(()), Err)
 }
 
 pub(crate) fn done(progress: ProgressFn<'_>) {
@@ -633,12 +693,23 @@ pub fn pull(
     let repo = open(path)?;
     let (branch, upstream, upstream_remote) = current_upstream(&repo)?;
     let remote = options.remote.clone().unwrap_or(upstream_remote);
+    // Le remote de la branche suivie d'abord : sans lui, pas de pull. Avec « fetch de tous
+    // les remotes », un autre remote en échec (SSH injoignable…) n'empêche pas le pull.
+    fetch_remote(
+        &repo,
+        &remote,
+        options.fetch_all && options.prune,
+        creds,
+        progress,
+    )?;
     if options.fetch_all {
-        for name in repo::strings(&repo.remotes()?) {
-            fetch_remote(&repo, &name, options.prune, creds, progress)?;
+        let others: Vec<String> = repo::strings(&repo.remotes()?)
+            .into_iter()
+            .filter(|name| *name != remote)
+            .collect();
+        if let Err(error) = fetch_each(&repo, &others, options.prune, creds, progress) {
+            log::warn!("pull : autre remote non récupéré ({error})");
         }
-    } else {
-        fetch_remote(&repo, &remote, false, creds, progress)?;
     }
     done(progress);
     let Ok(upstream_id) = repo.refname_to_id(&upstream) else {

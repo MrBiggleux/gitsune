@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  GitCompareArrows,
   Archive,
   ArrowDownToLine,
   ChartColumnBig,
@@ -48,6 +49,7 @@ import { hostedRemotes, openOnHost, openOnHostLabel } from './repo/openOnHost';
 import { issueFeatures, supportsIssues } from '../lib/issues';
 import { openRepo, openRepoFolder, openTerminal } from '../lib/open';
 import { isWindows } from '../lib/platform';
+import { openCompare } from './repo/compareMenu';
 import type { RefInfo } from '../lib/types';
 import { repoName, sortRecent, useRecent } from '../store/recent';
 import { useWorkspaces, workspaceRepos } from '../store/workspaces';
@@ -338,6 +340,13 @@ function useCommands(close: () => void): Command[] {
             fromLabel: head.branch ?? head.commit?.slice(0, 7) ?? 'HEAD',
           }),
         ),
+      });
+      add({
+        id: 'compare',
+        label: label('compare.open'),
+        hint: head.branch ?? undefined,
+        icon: <GitCompareArrows size={15} />,
+        run: act(() => openCompare(p, head.branch ?? 'HEAD', '')),
       });
       add({
         id: 'stash',

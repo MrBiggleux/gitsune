@@ -1,3 +1,4 @@
+import { maxColumns } from '../../lib/diffWidth';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { openInSystem } from '../../lib/open';
 import {
@@ -173,6 +174,12 @@ export function DiffView({
     return map;
   }, [diff, highlighter, showWhitespace]);
 
+  // Sans retour à la ligne : largeur de la plus longue ligne, donnée à toutes (CSS `--cols`).
+  const columns = useMemo(
+    () => maxColumns(diff?.hunks.flatMap((hunk) => hunk.lines.map((l) => l.text)) ?? []),
+    [diff],
+  );
+
   const items = useMemo<Item[]>(() => {
     if (!diff) return [];
     return diff.hunks.flatMap((hunk, index) => [
@@ -189,7 +196,6 @@ export function DiffView({
   // rapporte ; un nouveau diff, après une indexation, la vide sans effet ni rendu de plus).
   const selectable =
     target.kind === 'workdir' &&
-    !ignoreWhitespace &&
     !!diff &&
     !diff.binary &&
     !diff.tooLarge &&
@@ -353,14 +359,17 @@ export function DiffView({
   const fileView = useSettings((s) => s.fileView);
   const fileIcons = useSettings((s) => s.fileIcons);
   const siblings = useMemo(() => {
+    // Comparaison : la vue qui l'affiche a sa propre liste de fichiers.
     const files =
-      target.kind === 'commit'
-        ? repoData?.detail?.id === target.id
-          ? repoData.detail.files
-          : []
-        : target.staged
-          ? (repoData?.status?.staged ?? [])
-          : (repoData?.status?.unstaged ?? []);
+      target.kind === 'range'
+        ? []
+        : target.kind === 'commit'
+          ? repoData?.detail?.id === target.id
+            ? repoData.detail.files
+            : []
+          : target.staged
+            ? (repoData?.status?.staged ?? [])
+            : (repoData?.status?.unstaged ?? []);
     if (fileView === 'list') return files.map((f) => f.path);
     const leaves = (nodes: TreeNode[]): string[] =>
       nodes.flatMap((n) => (n.kind === 'file' ? [n.file.path] : leaves(n.children)));
@@ -438,7 +447,7 @@ export function DiffView({
   const hunkMenu = (e: React.MouseEvent, hunkIndex: number, line?: DiffLine | null) => {
     const hunk = diff?.hunks[hunkIndex];
     if (!hunk) return;
-    const canStage = !!workdir && !ignoreWhitespace;
+    const canStage = !!workdir;
     // Lignes : la sélection si la ligne en fait partie, sinon la ligne seule.
     const lineTarget = line && lineRefs.refs.has(line) && selectable ? line : null;
     const many = lineTarget && selected.has(lineTarget) && selected.size > 1;
@@ -751,7 +760,15 @@ export function DiffView({
         <Empty title={t('repo.diff.noContentTitle')}>{t('repo.diff.noContentBody')}</Empty>
       ) : (
         <div className={`diff-scroll ${mode}${wrap ? ' wrap' : ''}`} ref={scrollRef}>
-          <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+          <div
+            style={
+              {
+                height: virtualizer.getTotalSize(),
+                position: 'relative',
+                '--cols': columns,
+              } as React.CSSProperties
+            }
+          >
             {virtualizer.getVirtualItems().map((v) => {
               const item = items[v.index];
               return (
@@ -782,8 +799,6 @@ export function DiffView({
                           <button
                             type="button"
                             className="btn small ghost"
-                            disabled={ignoreWhitespace}
-                            title={ignoreWhitespace ? t('repo.diff.hunkDisabledWs') : undefined}
                             onClick={() => hunkAction(item.hunk, 'discard')}
                           >
                             <Undo2 size={13} /> {t('repo.diff.discard')}
@@ -791,8 +806,6 @@ export function DiffView({
                           <button
                             type="button"
                             className="btn small"
-                            disabled={ignoreWhitespace}
-                            title={ignoreWhitespace ? t('repo.diff.hunkDisabledWs') : undefined}
                             onClick={() => hunkAction(item.hunk, 'stage')}
                           >
                             <Plus size={13} /> {t('repo.diff.stageHunk')}
@@ -803,8 +816,6 @@ export function DiffView({
                         <button
                           type="button"
                           className="btn small"
-                          disabled={ignoreWhitespace}
-                          title={ignoreWhitespace ? t('repo.diff.hunkDisabledWs') : undefined}
                           onClick={() => hunkAction(item.hunk, 'unstage')}
                         >
                           <Minus size={13} /> {t('repo.diff.unstageHunk')}

@@ -25,6 +25,7 @@ import type {
   RepoInfo,
   StashInfo,
   WorkingStatus,
+  CompareMode,
 } from '../lib/types';
 import { useFileChanges } from './fileChanges';
 import { ALL_BRANCHES, scopeBranch, scopeOf, useGraphScope, type GraphScope } from './graphScope';
@@ -55,7 +56,9 @@ export type CenterView =
   /** Blame d'un fichier (copie de travail si `rev` est nul), ligne à montrer. */
   | { kind: 'blame'; file: string; rev: string | null; line?: number }
   /** Commits qui modifient un fichier. */
-  | { kind: 'history'; file: string };
+  | { kind: 'history'; file: string }
+  /** Comparaison de deux révisions (branches, tags, commits, stashs). */
+  | { kind: 'compare'; from: string; to: string; mode: CompareMode };
 
 export interface RepoData {
   path: string;

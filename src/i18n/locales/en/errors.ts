@@ -19,7 +19,6 @@ export const errors: Messages['errors'] = {
   emptyMessage: 'The commit message is empty.',
   noIdentity: 'Missing Git identity: set your name and email (user.name, user.email).',
   hunkNotFound: 'Hunk not found: the file has changed, refresh the view.',
-  hunkWithIgnoredWhitespace: 'Cannot stage a hunk while whitespace is ignored.',
   branchCheckedOut: 'Branch already checked out in another working copy ({subject}).',
   worktreeLocked: 'Worktree “{subject}” is locked: unlock it first.',
   worktreeHasChanges: 'Worktree “{subject}” has uncommitted changes.',
@@ -57,6 +56,8 @@ export const errors: Messages['errors'] = {
   authFailed: 'Authentication rejected by {subject}: add an account with a token.',
   sshKey:
     'No SSH key accepted by {subject}: add your key to the SSH agent or link it to an account.',
+  sshHostKey:
+    'Unknown or changed SSH host key for {subject}: connect once from a terminal (`ssh -T git@{subject}`) to save it in ~/.ssh/known_hosts, after checking its fingerprint.',
   certificate: 'Certificate rejected ({subject}).',
   network: 'Network error ({subject}).',
   transportInterrupted:

@@ -348,7 +348,36 @@ export const DEFAULT_DIFF_OPTIONS: DiffOptions = { contextLines: 3, ignoreWhites
 
 /** Ce que l'on compare. */
 export type DiffTarget =
-  { kind: 'commit'; id: string; path: string } | { kind: 'workdir'; path: string; staged: boolean };
+  | { kind: 'commit'; id: string; path: string }
+  | { kind: 'workdir'; path: string; staged: boolean }
+  /** Fichier d'une comparaison : du commit `from` au commit `to` (identifiants). */
+  | { kind: 'range'; from: string; to: string; path: string; oldPath?: string | null };
+
+/**
+ * Comparaison de deux révisions : directe (arbre contre arbre, `git diff a b`) ou depuis
+ * leur point de divergence (`git diff a...b` : ce que `b` apporte).
+ */
+export type CompareMode = 'direct' | 'merge-base';
+
+export interface ComparedRev {
+  /** Ce qui a été demandé (`main`, `v1.2`, `stash@{0}`, `abc1234`…). */
+  rev: string;
+  id: string;
+  summary: string;
+}
+
+export interface Comparison {
+  from: ComparedRev;
+  to: ComparedRev;
+  /** Point de divergence (mode `merge-base`) : le commit d'où part le diff. */
+  base: string | null;
+  files: FileChange[];
+  additions: number;
+  deletions: number;
+  /** Commits de `to` absents de `from`, et inversement. */
+  ahead: number;
+  behind: number;
+}
 
 /* ── Jira (connecteur facultatif, kit du Bestiaire) ─────────────────────────── */
 

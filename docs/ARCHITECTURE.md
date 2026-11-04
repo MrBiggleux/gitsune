@@ -412,6 +412,21 @@ se définissent aussi aux niveaux supérieurs (voir « Hiérarchie des règles �
   (`store/jiraIssues.ts`, 10 min) et le site n'est pas réinterrogé avant 2 min après une
   erreur. « Mon travail » : `my_issues` du kit (assignés, pas terminés). Tickets au format du
   kit (`JiraIssue` de `@bestiaire/connectors`).
+- **Jira** (`src-tauri/src/jira.rs`, facultatif, repris d'Inkoi) : sites Cloud (e-mail + jeton
+  d'API) ou Server / Data Center (jeton personnel, identifiant + mot de passe, anonyme). Les
+  sites, sans secret, sont gardés par l'interface (`store/jira.ts`) ; le jeton va au trousseau
+  (`jira:<site>:token`) et n'en ressort jamais vers l'interface. Chaque site actif ajoute une
+  règle de lien (`lib/jira.ts`) qui repère ses clés ; les tickets visibles sont demandés par
+  lots (`key in (…)`, clés introuvables retirées puis requête relancée), mis en cache
+  (`store/jiraIssues.ts`, 10 min) et le site n'est pas réinterrogé avant 2 min après une erreur.
+- **Comparaison** (`compare.rs`) : deux révisions résolues par `revparse` (branche, tag, SHA,
+  `stash@{n}`, `HEAD~3`), diff arbre contre arbre (`diff::range_diff`, renommages détectés),
+  directe ou depuis le point de divergence (`merge_base`), écart en commits par
+  `graph_ahead_behind`. Le diff d'un fichier passe par `DiffTarget::Range`. Extraction de
+  fichiers (`checkout_files`, comme `git checkout <rév> -- fichiers` : index et copie de
+  travail, chemins vérifiés par `ai::safe_path`, absents de la révision supprimés) et patch
+  des fichiers choisis (`compare_patch`, applicable par `git apply`). Interface : vue
+  `CompareView` (chargée à la demande), liste virtualisée.
 - **Signature** (`signing.rs`) : comme Git, le commit est écrit dans un tampon
   (`commit_create_buffer`), signé (`gpg --status-fd=2 -bsau <clé>` sur l'entrée standard, ligne
   `SIG_CREATED` exigée ; `ssh-keygen -Y sign -n git -f <clé> <fichier>`, signature dans

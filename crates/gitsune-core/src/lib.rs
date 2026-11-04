@@ -11,6 +11,7 @@ pub mod ai;
 pub mod assist;
 pub mod attributes;
 pub mod blame;
+pub mod compare;
 mod config_text;
 pub mod conflicts;
 pub mod diff;

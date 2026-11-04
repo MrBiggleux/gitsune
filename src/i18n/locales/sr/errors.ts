@@ -19,7 +19,6 @@ export const errors: Messages['errors'] = {
   emptyMessage: 'Poruka komita je prazna.',
   noIdentity: 'Nedostaje Git identitet: unesite ime i adresu (user.name, user.email).',
   hunkNotFound: 'Blok nije pronađen: fajl se promenio, osvežite prikaz.',
-  hunkWithIgnoredWhitespace: 'Stage hunka nije moguć dok se razmaci ignorišu.',
   branchCheckedOut: 'Grana je već izvučena u drugoj radnoj kopiji ({subject}).',
   worktreeLocked: 'Worktree „{subject}” je zaključan: prvo ga otključajte.',
   worktreeHasChanges: 'Worktree „{subject}” ima izmene koje nisu commit-ovane.',
@@ -57,6 +56,8 @@ export const errors: Messages['errors'] = {
   authFailed: '{subject} je odbio prijavu: dodajte nalog sa tokenom.',
   sshKey:
     '{subject} nije prihvatio nijedan SSH ključ: dodajte ključ SSH agentu ili ga povežite sa nalogom.',
+  sshHostKey:
+    'SSH ključ hosta {subject} je nepoznat ili promenjen: povežite se jednom iz terminala (`ssh -T git@{subject}`) da ga sačuvate u ~/.ssh/known_hosts, pošto proverite njegov otisak.',
   certificate: 'Sertifikat je odbijen ({subject}).',
   network: 'Mrežna greška ({subject}).',
   transportInterrupted:

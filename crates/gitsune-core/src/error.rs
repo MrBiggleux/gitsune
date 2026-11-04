@@ -29,7 +29,6 @@ pub enum ErrorCode {
     EmptyMessage,
     NoIdentity,
     HunkNotFound,
-    HunkWithIgnoredWhitespace,
     NoLinesSelected,
     BranchCheckedOut,
     WorktreeLocked,
@@ -70,6 +69,9 @@ pub enum ErrorCode {
     StaleLease,
     AuthFailed,
     SshKey,
+    /// Clé d'hôte SSH absente de `~/.ssh/known_hosts`, ou différente de celle qui y est
+    /// notée ; `subject` : l'hôte.
+    SshHostKey,
     Certificate,
     Network,
     /// Connexion coupée pendant un transfert (fin de flux inattendue, connexion
@@ -144,6 +146,8 @@ pub enum ErrorCode {
     Forbidden,
     ProviderNotFound,
     ProviderApi,
+    /// Adresse web invalide (site Jira…) ; `subject` : l'adresse.
+    InvalidUrl,
     Timeout,
     UnsupportedProvider,
     /// Le jeton n'a pas la portée (scope) requise ; `subject` : la portée, ex. `read:project`.
@@ -295,6 +299,8 @@ impl From<git2::Error> for Error {
             G::Locked => ErrorCode::Locked,
             G::InvalidSpec => ErrorCode::InvalidRefName,
             G::Timeout => ErrorCode::Timeout,
+            // Délai réseau dépassé côté SSH (libssh2) : « Timed out waiting on socket ».
+            _ if e.message().to_ascii_lowercase().contains("timed out") => ErrorCode::Timeout,
             G::Owner => ErrorCode::DubiousOwnership,
             _ => match e.class() {
                 C::Net | C::Ssh | C::Http | C::Ssl => ErrorCode::Network,
@@ -358,9 +364,6 @@ impl fmt::Display for Error {
             ErrorCode::EmptyMessage => "message de commit vide".into(),
             ErrorCode::NoIdentity => "identité Git manquante (user.name, user.email)".into(),
             ErrorCode::HunkNotFound => "bloc introuvable, le fichier a changé".into(),
-            ErrorCode::HunkWithIgnoredWhitespace => {
-                "indexation d'un bloc impossible quand les espaces sont ignorés".into()
-            }
             ErrorCode::NoLinesSelected => "aucune ligne modifiée choisie".into(),
             ErrorCode::BranchCheckedOut => format!("branche déjà extraite dans un worktree ({s})"),
             ErrorCode::WorktreeLocked => format!("le worktree « {s} » est verrouillé"),
@@ -405,6 +408,9 @@ impl fmt::Display for Error {
             ErrorCode::StaleLease => "la branche distante a changé depuis la récupération".into(),
             ErrorCode::AuthFailed => format!("authentification refusée par « {s} »"),
             ErrorCode::SshKey => format!("aucune clé SSH acceptée par « {s} »"),
+            ErrorCode::SshHostKey => {
+                format!("clé d'hôte SSH de « {s} » inconnue ou modifiée (known_hosts)")
+            }
             ErrorCode::Certificate => "certificat refusé".into(),
             ErrorCode::Network => "erreur réseau".into(),
             ErrorCode::TransportInterrupted => {
@@ -464,6 +470,7 @@ impl fmt::Display for Error {
             ErrorCode::Forbidden => format!("accès refusé par « {s} »"),
             ErrorCode::ProviderNotFound => format!("introuvable chez « {s} »"),
             ErrorCode::ProviderApi => format!("erreur de l'hébergeur « {s} »"),
+            ErrorCode::InvalidUrl => format!("adresse invalide « {s} »"),
             ErrorCode::Timeout => "délai dépassé".into(),
             ErrorCode::UnsupportedProvider => format!("non pris en charge pour « {s} »"),
             ErrorCode::MissingScope => format!("portée « {s} » absente du jeton"),
@@ -564,5 +571,13 @@ mod tests {
             serde_json::to_value(Error::new(ErrorCode::RejectedNonFastForward)).unwrap()["code"],
             "rejectedNonFastForward"
         );
+        // Délai SSH dépassé (libssh2) : « délai dépassé », pas une erreur réseau vague.
+        let e: Error = git2::Error::new(
+            git2::ErrorCode::GenericError,
+            git2::ErrorClass::Ssh,
+            "failed to start SSH session: Timed out waiting on socket",
+        )
+        .into();
+        assert_eq!(e.code, ErrorCode::Timeout);
     }
 }

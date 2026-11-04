@@ -54,6 +54,7 @@ import { SubmodulesSection } from './SubmodulesSection';
 import { WorktreesSection } from './WorktreesSection';
 import { useBranchWorktree } from '../../store/worktrees';
 import { sectionMenu } from './sidebarMenu';
+import { compareItems } from './compareMenu';
 import { GoneMark, RemoteMergedMark } from './GoneMark';
 import { refreshMergeStates, refreshRemoteMergeStates } from '../../store/mergeStates';
 import {
@@ -715,6 +716,8 @@ function StashItem({
             label: t('repo.sidebar.stashPop'),
             onClick: () => void git.stashApply(path, stash.index, true),
           },
+          '-',
+          ...compareItems(path, `stash@{${stash.index}}`),
           '-',
           {
             label: t('repo.sidebar.stashDrop'),

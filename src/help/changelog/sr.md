@@ -10,6 +10,9 @@
 
 ### ✨ Novosti
 
+- **my-work:** Jira tiketi dodeljeni vama koji još nisu završeni
+- **jira:** opcioni Jira konektor: naslov, status, tip, prioritet i dodeljena osoba tiketa pomenutih u commitovima
+- **compare:** poređenje dve grane, taga, commita ili stash-a, i izdvajanje fajlova u radnu kopiju (hotfix), kopiranje ili čuvanje patch-a
 - **menus:** podešavanja repozitorijuma iz menija kartice, dodavanje remote-a iz menija odeljka Remote-ovi
 - **repositories:** ikona po repozitorijumu, iz kataloga ili SVG iz repozitorijuma (podešavanja repozitorijuma › Izgled), u karticama, na početnoj strani i u brzom otvaranju
 - **git-flow:** završetak feature, bugfix, release ili hotfix grane iz menija grane
@@ -47,6 +50,9 @@
 
 ### 🐛 Ispravke
 
+- **diff:** bez preloma linija, horizontalno pomeranje diff-a i pregleda (uporedo takođe) bez odsečenih ili preklopljenih linija
+- **diff:** uz „Ignoriši razmake”, Stage hunk, Discard i izbor linija ponovo dostupni: uzimaju se samo prikazane izmene
+- **fetch:** automatski fetch više ne zapinje iza servera koji ćuti ili SSH agenta koji čeka (mrežni rok od 90 s, ostale kartice nastavljaju); sa više remote-ova, ostali se preuzimaju i kad jedan ne uspe, uz jasnu poruku za nepoznat SSH ključ hosta
 - **tabs:** sa karticama sa strane, panel obaveštenja se otvara pored zvona, a grupe su obojene tačke kad je panel skupljen
 - **engine:** odbacivanje fajlova kojima su se promenili samo krajevi linija ili kodiranje
 - **signing:** SSH potpisivanje sa 1Password-om instaliranim iz Microsoft Store-a

@@ -100,6 +100,16 @@ export const sr: HelpContent = {
             '**Desni klik** na commit: checkout, nova grana ili tag ovde, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), kopiranje SHA ili poruke.',
           ],
         },
+        { type: 'h', text: 'Poređenje dve revizije' },
+        {
+          type: 'list',
+          items: [
+            '**Uporedite** dve grane, tagove, commitove ili stash-eve: desni klik › „Uporedi sa main” (trenutna grana) ili „Uporedi odavde…”, ili paleta komandi ({key:palette}) › „Uporedi revizije…”. Polja **Od** i **Do** prihvataju i SHA, `stash@{0}` ili `HEAD~3`.',
+            '**Direktno** prikazuje sve razlike između njih; **Od razdvajanja**, samo ono što druga donosi od zajedničkog pretka. Diff svakog fajla prikazuje se desno.',
+            '**Priprema hotfix-a**: sa grane hotfix-a uporedite je sa granom koja sadrži ispravke, označite potrebne fajlove pa **Izdvoji**: preuzimaju sadržaj iz te revizije, u radnoj kopiji i indeksu, spremni za commit (fajl koji ne postoji u reviziji se briše; Gitsune upozorava ako bi lokalno izmenjeni fajlovi bili zamenjeni).',
+            'Za označene fajlove još: **kopiraj putanje**, **kopiraj patch** ili ga **sačuvaj** (primenljiv sa `git apply`).',
+          ],
+        },
         {
           type: 'tip',
           text: '**Statistika** repozitorijuma (aktivnost, autori, radni sati, po grani) otvara se iz palete ({key:palette}, „Statistika”).',
@@ -119,7 +129,7 @@ export const sr: HelpContent = {
         {
           type: 'steps',
           items: [
-            '**Stage-ujte** fajl (dugme pri prelasku mišem ili desni klik), sve odjednom („Stage all”), ili samo neke **blokove** iz diff-a fajla („Stage hunk”).',
+            '**Stage-ujte** fajl (dugme pri prelasku mišem ili desni klik), sve odjednom („Stage all”), ili samo neke **blokove** iz diff-a fajla („Stage hunk”). Uz **Ignoriši razmake**, Stage hunk, Discard i izbor linija uzimaju samo prikazane izmene: one koje menjaju samo razmake ostaju gde jesu.',
             '**Liniju po liniju**: u diff-u izmenjenog fajla kliknite u marginu (brojevi linija) dodatih ili obrisanih linija koje uzimate; **Shift+klik** bira opseg, **prevlačenje** uzima više njih. Traka na dnu tada nudi „Stage linija”, „Unstage linija” na staged strani, ili „Odbaci linije”; desni klik na liniju za samo tu liniju. Esc poništava izbor.',
             '**Napišite rezime** commita, pa opcioni opis (Markdown je dozvoljen). Zona commita prikazuje ciljnu granu; katanac označava zaštićenu granu.',
             '**Commit** ({key:commit}), ili „Commit, pa push” odjednom. „Amend” zamenjuje poslednji commit.',
@@ -254,7 +264,7 @@ export const sr: HelpContent = {
             '**Force push**: prvo proverava da se udaljena grana nije pomerila od vašeg poslednjeg fetch-a, da ne biste prepisali tuđi rad.',
             '**Više remote-ova**: „Push na” (meni dugmeta Push, grane ili kartice) šalje granu na izabrani remote; grana bez praćene grane tada prati granu na tom remote-u. Meni dugmeta Fetch preuzima samo jedan remote; „praćen” označava remote praćene grane.',
             '**Napravi pull request** (meni dugmeta Push ili grane): otvara stranicu za pravljenje kod hostinga izabranog remote-a (GitHub, GitLab, Azure DevOps, Bitbucket), ka njegovoj podrazumevanoj grani. Grana se prvo push-uje tamo ako je još nema, ili ako ima commit-ove za push.',
-            '**Automatski fetch**: na svakih N minuta, i za kartice u pozadini (njihove značke ostaju ažurne) i kad je prozor umanjen. Podešavanja › Git, ili po repozitorijumu. **Fetch svih kartica**: desni klik na traku kartica ili paleta komandi ({key:palette}); „Fetch kartica iz grupe” u meniju grupe. **Fetch uz pull i push** (Podešavanja › Git): pull preuzima sve remote-ove, a posle push-a sledi fetch; u bočnoj traci commitovi za povlačenje (plavo) i za slanje (zeleno) svake grane ostaju ažurni.',
+            '**Automatski fetch**: na svakih N minuta, i za kartice u pozadini (njihove značke ostaju ažurne) i kad je prozor umanjen. Podešavanja › Git, ili po repozitorijumu. Repozitorijum sa više remote-ova preuzima sve, čak i kad jedan ne uspe (nedostupan SSH host, odbijen ključ): greška imenuje taj remote. Server koji prestane da odgovara napušta se posle 90 sekundi, bez zadržavanja ostalih kartica; neuspeli automatski fetch čeka sledeći interval. **Fetch svih kartica**: desni klik na traku kartica ili paleta komandi ({key:palette}); „Fetch kartica iz grupe” u meniju grupe. **Fetch uz pull i push** (Podešavanja › Git): pull preuzima sve remote-ove, a posle push-a sledi fetch; u bočnoj traci commitovi za povlačenje (plavo) i za slanje (zeleno) svake grane ostaju ažurni.',
             '**Remote-ovi**: dodajte ih sa bočne trake (dugme + ili desni klik na naslov odeljka); njihov nalog se bira u podešavanjima repozitorijuma, odeljak „Remote-ovi i nalozi”. **Otvori na GitHub-u** (Azure DevOps, GitLab…): dugme desno na traci sa alatkama (desni klik za ostale remote-ove), meni kartice ili paleta komandi.',
           ],
         },

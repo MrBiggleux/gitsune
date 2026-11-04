@@ -99,6 +99,16 @@ export const fr: HelpContent = {
             '**Clic droit** sur un commit : checkout, nouvelle branche ou tag ici, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copier le SHA ou le message.',
           ],
         },
+        { type: 'h', text: 'Comparer deux révisions' },
+        {
+          type: 'list',
+          items: [
+            '**Comparer** deux branches, tags, commits ou stashs : clic droit › « Comparer avec main » (la branche courante) ou « Comparer à partir d’ici… », ou palette de commandes ({key:palette}) › « Comparer des révisions… ». Les champs **De** et **À** acceptent aussi un SHA, `stash@{0}` ou `HEAD~3`.',
+            '**Directe** montre toutes les différences entre les deux ; **Depuis la divergence**, seulement ce que la seconde apporte depuis leur ancêtre commun. Le diff de chaque fichier s’affiche à droite.',
+            '**Préparer un hotfix** : depuis la branche du hotfix, comparez-la avec la branche qui contient les corrections, cochez les fichiers voulus puis **Extraire** : ils prennent leur contenu de cette révision, dans la copie de travail et l’index, prêts à être commités (un fichier absent de la révision est supprimé ; Gitsune prévient si des fichiers modifiés localement seraient remplacés).',
+            'Sur les fichiers cochés, aussi : **copier les chemins**, **copier le patch** ou **l’enregistrer** (applicable avec `git apply`).',
+          ],
+        },
         {
           type: 'tip',
           text: 'Les **statistiques** du dépôt (activité, auteurs, heures de travail, par branche) s’ouvrent depuis la palette ({key:palette}, « Statistiques »).',
@@ -118,7 +128,7 @@ export const fr: HelpContent = {
         {
           type: 'steps',
           items: [
-            '**Stagez** un fichier (bouton au survol ou clic droit), tout d’un coup (« Stage all »), ou seulement certains **blocs** depuis le diff du fichier (« Stage hunk »).',
+            '**Stagez** un fichier (bouton au survol ou clic droit), tout d’un coup (« Stage all »), ou seulement certains **blocs** depuis le diff du fichier (« Stage hunk »). Avec **Ignorer les espaces**, Stage hunk, Discard et le choix de lignes ne prennent que les modifications affichées : celles qui ne touchent que des espaces restent où elles sont.',
             '**Ligne par ligne** : dans le diff d’un fichier modifié, cliquez dans la marge (numéros de ligne) des lignes ajoutées ou supprimées à prendre ; **Maj+clic** choisit une plage, **glisser** en prend plusieurs. La barre en bas propose alors « Stage les lignes », « Unstage les lignes » côté staged, ou « Abandonner les lignes » ; clic droit sur une ligne pour la seule ligne. Échap vide le choix.',
             '**Écrivez le résumé** du commit, puis une description facultative (Markdown accepté). La zone indique la branche visée ; un cadenas signale une branche protégée.',
             '**Commitez** ({key:commit}), ou « Commit puis push » en une fois. « Amend » remplace le dernier commit.',
@@ -254,7 +264,7 @@ export const fr: HelpContent = {
             '**Push forcé** : vérifie d’abord que la branche distante n’a pas bougé depuis votre dernier fetch, pour ne pas écraser le travail d’un autre.',
             '**Plusieurs remotes** : « Push vers » (menu du bouton Push, d’une branche ou d’un onglet) envoie la branche sur le remote choisi ; une branche sans branche suivie la reçoit alors sur ce remote. Le menu du bouton Fetch récupère un seul remote ; « suivi » marque celui de la branche suivie.',
             '**Créer une pull request** (menu du bouton Push ou d’une branche) : ouvre la page de création chez l’hébergeur du remote choisi (GitHub, GitLab, Azure DevOps, Bitbucket), vers sa branche par défaut. La branche y est d’abord poussée si elle n’y est pas encore, ou si elle a des commits à pousser.',
-            '**Fetch automatique** : toutes les N minutes, aussi pour les onglets en arrière-plan (leurs badges restent à jour) et quand la fenêtre est réduite. Réglages › Git, ou par dépôt. **Fetch de tous les onglets** : clic droit sur la barre d’onglets ou palette de commandes ({key:palette}) ; « Fetch des onglets du groupe » dans le menu d’un groupe. **Fetch avec pull et push** (Réglages › Git) : un pull récupère tous les remotes et un push est suivi d’un fetch ; dans la barre latérale, les commits à tirer (bleu) et à pousser (vert) de chaque branche restent à jour.',
+            '**Fetch automatique** : toutes les N minutes, aussi pour les onglets en arrière-plan (leurs badges restent à jour) et quand la fenêtre est réduite. Réglages › Git, ou par dépôt. Un dépôt à plusieurs remotes les récupère tous, même si l’un d’eux échoue (hôte SSH injoignable, clé refusée) : l’erreur nomme le remote en cause. Un serveur qui ne répond plus est abandonné après 90 secondes, sans retenir les autres onglets ; un fetch automatique en échec attend l’intervalle suivant. **Fetch de tous les onglets** : clic droit sur la barre d’onglets ou palette de commandes ({key:palette}) ; « Fetch des onglets du groupe » dans le menu d’un groupe. **Fetch avec pull et push** (Réglages › Git) : un pull récupère tous les remotes et un push est suivi d’un fetch ; dans la barre latérale, les commits à tirer (bleu) et à pousser (vert) de chaque branche restent à jour.',
             '**Remotes** : ajoutez-en depuis la barre latérale (bouton + ou clic droit sur le titre de la section) ; leur compte se choisit dans les paramètres du dépôt, section « Remotes et comptes ». **Ouvrir sur GitHub** (Azure DevOps, GitLab…) : bouton à droite de la barre d’outils (clic droit pour les autres remotes), menu d’un onglet ou palette de commandes.',
           ],
         },

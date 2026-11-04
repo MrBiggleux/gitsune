@@ -32,6 +32,7 @@ import { confirm, useUi } from '../../store/ui';
 import { ProviderMark } from '../dialogs/common';
 import type { MenuItem } from '../Menu';
 import { hostLabel } from './openOnHost';
+import { compareItems } from './compareMenu';
 import { createPrFromRemoteItem, createPrItem, pushToItem } from './remoteMenus';
 
 /** Menu contextuel d'une branche ou d'un tag (aussi utilisé par le graphe). */
@@ -61,6 +62,7 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
         icon: <Upload size={15} />,
         onClick: () => void git.pushTags(path),
       },
+      ...compareItems(path, ref.shorthand),
       { label: t('repo.refMenu.copyName'), icon: <Copy size={15} />, onClick: copy },
       '-',
       {
@@ -94,6 +96,8 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
       onClick: () => void git.rebase(path, ref.shorthand),
     },
     flowFinishEntry(path, ref),
+    '-',
+    ...compareItems(path, ref.shorthand),
     '-',
     {
       label: t('repo.refMenu.newBranchHere'),

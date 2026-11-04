@@ -851,6 +851,120 @@ pub async fn read_repo_file(path: String, rel: String) -> CmdResult<String> {
     blocking(move || ai::read_repo_file(&path, &rel)).await
 }
 
+/// Jeton d'un site Jira lu dans le trousseau (sur un fil à part : le trousseau peut bloquer).
+async fn jira_token(state: &AppState, site_id: &str) -> CmdResult<Option<String>> {
+    let secrets = state.accounts.secrets.clone();
+    let key = crate::jira::token_key(site_id);
+    tauri::async_runtime::spawn_blocking(move || secrets.get(&key))
+        .await
+        .map_err(|e| err!(Task).detail(e))?
+}
+
+/// Enregistre (ou retire, `None`) le jeton d'un site Jira dans le trousseau. Il n'en ressort
+/// jamais vers l'interface : seules les requêtes à ce site le lisent.
+#[tauri::command]
+pub async fn jira_set_token(
+    state: State<'_, AppState>,
+    site_id: String,
+    token: Option<String>,
+) -> CmdResult<()> {
+    let secrets = state.accounts.secrets.clone();
+    let key = crate::jira::token_key(&site_id);
+    tauri::async_runtime::spawn_blocking(move || match token.filter(|t| !t.trim().is_empty()) {
+        Some(token) => secrets.set(&key, token.trim()),
+        None => secrets.delete(&key),
+    })
+    .await
+    .map_err(|e| err!(Task).detail(e))?
+}
+
+/// Un jeton est-il enregistré pour ce site ?
+#[tauri::command]
+pub async fn jira_has_token(state: State<'_, AppState>, site_id: String) -> CmdResult<bool> {
+    Ok(jira_token(&state, &site_id).await?.is_some())
+}
+
+/// Vérifie un site Jira (adresse, identifiants).
+#[tauri::command]
+pub async fn jira_test(
+    state: State<'_, AppState>,
+    site: crate::jira::JiraSite,
+) -> CmdResult<crate::jira::JiraTest> {
+    let token = jira_token(&state, &site.id).await?;
+    crate::jira::test(&state.http, &site, token.as_deref()).await
+}
+
+/// Tickets Jira assignés au compte connecté et pas encore terminés (« Mon travail »).
+#[tauri::command]
+pub async fn jira_my_issues(
+    state: State<'_, AppState>,
+    site: crate::jira::JiraSite,
+) -> CmdResult<Vec<crate::jira::JiraIssue>> {
+    let token = jira_token(&state, &site.id).await?;
+    crate::jira::my_issues(&state.http, &site, token.as_deref()).await
+}
+
+/// Tickets d'un site Jira (cités dans les commits), en une requête par lot de clés.
+#[tauri::command]
+pub async fn jira_issues(
+    state: State<'_, AppState>,
+    site: crate::jira::JiraSite,
+    keys: Vec<String>,
+) -> CmdResult<Vec<crate::jira::JiraIssue>> {
+    let token = jira_token(&state, &site.id).await?;
+    crate::jira::issues(&state.http, &site, token.as_deref(), &keys).await
+}
+
+/// Comparaison de deux révisions (branches, tags, commits, stashs).
+#[tauri::command]
+pub async fn compare(
+    path: String,
+    from: String,
+    to: String,
+    mode: gitsune_core::types::CompareMode,
+) -> CmdResult<gitsune_core::types::Comparison> {
+    blocking(move || gitsune_core::compare::compare(&path, &from, &to, mode)).await
+}
+
+/// Patch des fichiers choisis d'une comparaison, enregistré là où l'utilisateur le choisit
+/// (`None` : annulé).
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn save_compare_patch(
+    app: AppHandle,
+    path: String,
+    from: String,
+    to: String,
+    mode: gitsune_core::types::CompareMode,
+    files: Vec<String>,
+    file_name: String,
+    title: String,
+) -> CmdResult<Option<String>> {
+    blocking(move || {
+        let patch = gitsune_core::compare::compare_patch(&path, &from, &to, mode, &files)?;
+        crate::programs::save_text_file(&app, &patch, &file_name, &title, "Patch", "patch")
+    })
+    .await
+}
+
+/// Patch des fichiers choisis d'une comparaison (copie dans le presse-papiers).
+#[tauri::command]
+pub async fn compare_patch(
+    path: String,
+    from: String,
+    to: String,
+    mode: gitsune_core::types::CompareMode,
+    files: Vec<String>,
+) -> CmdResult<String> {
+    blocking(move || gitsune_core::compare::compare_patch(&path, &from, &to, mode, &files)).await
+}
+
+/// Fichiers remis dans l'état de `rev` (index et copie de travail).
+#[tauri::command]
+pub async fn checkout_files(path: String, rev: String, files: Vec<String>) -> CmdResult<()> {
+    blocking(move || gitsune_core::compare::checkout_files(&path, &rev, &files)).await
+}
+
 /// Fichiers suivis du dépôt d'une extension donnée (icône SVG du dépôt).
 #[tauri::command]
 pub async fn tracked_files_with(path: String, suffix: String) -> CmdResult<Vec<String>> {

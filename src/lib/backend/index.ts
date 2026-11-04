@@ -73,6 +73,8 @@ import type {
   FileDiff,
   FileSide,
   FlowConfig,
+  CompareMode,
+  Comparison,
   JiraIssue,
   JiraSite,
   JiraTest,
@@ -424,6 +426,28 @@ export interface Backend {
   jiraIssues(site: JiraSite, keys: string[]): Promise<JiraIssue[]>;
   /** Tickets assignés au compte connecté et pas encore terminés (« Mon travail »). */
   jiraMyIssues(site: JiraSite): Promise<JiraIssue[]>;
+  /** Compare deux révisions (branches, tags, commits, `stash@{n}`…). */
+  compare(path: string, from: string, to: string, mode: CompareMode): Promise<Comparison>;
+  /** Patch unifié des fichiers `files` d'une comparaison (`git apply`). */
+  comparePatch(
+    path: string,
+    from: string,
+    to: string,
+    mode: CompareMode,
+    files: string[],
+  ): Promise<string>;
+  /** Même patch, enregistré là où l'utilisateur le choisit (`null` : annulé). */
+  saveComparePatch(
+    path: string,
+    from: string,
+    to: string,
+    mode: CompareMode,
+    files: string[],
+    fileName: string,
+    title: string,
+  ): Promise<string | null>;
+  /** Fichiers remis dans l'état de `rev` (index et copie de travail ; absents : supprimés). */
+  checkoutFiles(path: string, rev: string, files: string[]): Promise<void>;
   /** Fichiers suivis dont le nom finit par `suffix` (`.svg` : icône du dépôt), 500 au plus. */
   trackedFilesWith(path: string, suffix: string): Promise<string[]>;
   /** Fichier texte du dépôt, par chemin relatif (vide s'il n'existe pas). */

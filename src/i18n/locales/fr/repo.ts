@@ -358,7 +358,6 @@ export const repo = {
     ignoreWhitespace: 'Ignorer les espaces',
     showWhitespace: 'Symboles invisibles',
     syntax: 'Coloration syntaxique',
-    hunkDisabledWs: 'Stage par hunk indisponible quand les espaces sont ignorés',
     copyLine: 'Copier la ligne',
     copyHunk: 'Copier le bloc (patch)',
     copied: 'Copié dans le presse-papiers',

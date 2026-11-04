@@ -99,6 +99,16 @@ export const en: HelpContent = {
             '**Right-click** a commit: checkout, new branch or tag here, cherry-pick, merge, rebase, revert, reset (soft, mixed, hard), copy the SHA or the message.',
           ],
         },
+        { type: 'h', text: 'Comparing two revisions' },
+        {
+          type: 'list',
+          items: [
+            '**Compare** two branches, tags, commits or stashes: right-click › “Compare with main” (the current branch) or “Compare from here…”, or the command palette ({key:palette}) › “Compare revisions…”. The **From** and **To** fields also accept a SHA, `stash@{0}` or `HEAD~3`.',
+            '**Direct** shows every difference between the two; **Since divergence**, only what the second brings since their common ancestor. Each file’s diff shows on the right.',
+            '**Preparing a hotfix**: from the hotfix branch, compare it with the branch holding the fixes, check the files you need, then **Extract**: they take their content from that revision, in the working copy and the index, ready to be committed (a file missing from the revision is deleted; Gitsune warns if locally modified files would be replaced).',
+            'For the checked files, also: **copy paths**, **copy the patch** or **save it** (applies with `git apply`).',
+          ],
+        },
         {
           type: 'tip',
           text: 'Repository **statistics** (activity, authors, working hours, per branch) open from the palette ({key:palette}, “Statistics”).',
@@ -118,7 +128,7 @@ export const en: HelpContent = {
         {
           type: 'steps',
           items: [
-            '**Stage** a file (hover button or right-click), everything at once (“Stage all”), or only some **hunks** from the file diff (“Stage hunk”).',
+            '**Stage** a file (hover button or right-click), everything at once (“Stage all”), or only some **hunks** from the file diff (“Stage hunk”). With **Ignore whitespace**, Stage hunk, Discard and line selection only take the changes shown: whitespace-only changes stay where they are.',
             '**Line by line**: in the diff of a changed file, click the margin (line numbers) of the added or removed lines to take; **Shift+click** picks a range, **dragging** takes several. The bar at the bottom then offers “Stage lines”, “Unstage lines” on the staged side, or “Discard lines”; right-click a line for that line only. Esc clears the selection.',
             '**Write the summary** of the commit, then an optional description (Markdown allowed). The commit area shows the target branch; a padlock marks a protected branch.',
             '**Commit** ({key:commit}), or “Commit and push” in one go. “Amend” replaces the last commit.',
@@ -253,7 +263,7 @@ export const en: HelpContent = {
             '**Force push**: first checks that the remote branch has not moved since your last fetch, so you do not overwrite someone else’s work.',
             '**Several remotes**: “Push to” (menu of the Push button, of a branch or of a tab) sends the branch to the chosen remote; a branch without an upstream then tracks it on that remote. The Fetch button’s menu fetches a single remote; “tracked” marks the upstream’s remote.',
             '**Create pull request** (menu of the Push button or of a branch): opens the creation page on the chosen remote’s host (GitHub, GitLab, Azure DevOps, Bitbucket), toward its default branch. The branch is pushed there first if it is not there yet, or if it has commits to push.',
-            '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date) and while the window is minimized. Settings › Git, or per repository. **Fetch all tabs**: right-click the tab bar or use the command palette ({key:palette}); “Fetch the group’s tabs” in a group’s menu. **Fetch with pull and push** (Settings › Git): a pull fetches every remote and a push is followed by a fetch; in the sidebar, each branch’s commits to pull (blue) and to push (green) stay up to date.',
+            '**Automatic fetch**: every N minutes, also for background tabs (their badges stay up to date) and while the window is minimized. Settings › Git, or per repository. A repository with several remotes fetches them all, even when one fails (unreachable SSH host, rejected key): the error names that remote. A server that stops answering is dropped after 90 seconds without holding up the other tabs; a failed automatic fetch waits for the next interval. **Fetch all tabs**: right-click the tab bar or use the command palette ({key:palette}); “Fetch the group’s tabs” in a group’s menu. **Fetch with pull and push** (Settings › Git): a pull fetches every remote and a push is followed by a fetch; in the sidebar, each branch’s commits to pull (blue) and to push (green) stay up to date.',
             '**Remotes**: add them from the sidebar (+ button or right-click the section title); their account is chosen in the repository settings, “Remotes and accounts” section. **Open on GitHub** (Azure DevOps, GitLab…): button on the right of the toolbar (right-click for the other remotes), a tab’s menu or the command palette.',
           ],
         },
