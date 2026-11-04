@@ -10,6 +10,8 @@
 
 ### ✨ New features
 
+- **links:** deep links gitsune:// for the other applications of the suite
+- GitHub and Jira through the Bestiaire kit, GitHub sign-in with a code
 - **my-work:** Jira tickets assigned to you and not done yet
 - **jira:** optional Jira connector: title, status, type, priority and assignee of tickets mentioned in commits
 - **compare:** compare two branches, tags, commits or stashes, and extract files into the working copy (hotfix), copy or save their patch
@@ -50,6 +52,7 @@
 
 ### 🐛 Fixes
 
+- **submodule:** reattach a submodule whose folder lost its .git link
 - **diff:** without line wrapping, horizontal scrolling of the diff and of the review (side by side included) without clipped or overlapping lines
 - **diff:** with “Ignore whitespace”, Stage hunk, Discard and line selection available again: only the changes shown are taken
 - **fetch:** automatic fetch no longer stuck behind a silent server or a waiting SSH agent (90 s network timeout, other tabs keep going); with several remotes, the others are fetched even when one fails, with a clear message for an unknown SSH host key
@@ -78,6 +81,10 @@
 - **hosts:** bounded per-PR requests, light mode, parallel GitHub review, Bitbucket without duplicates
 - **interface:** long lists virtualized, deferred filters and reloads without needless renders
 - **engine:** bounded history walks, summaries in parallel and commands off the main thread
+
+### 📦 Build and dependencies
+
+- Bump base64
 
 ## 0.4.0 (2026-10-26)
 
