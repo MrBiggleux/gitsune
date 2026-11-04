@@ -113,6 +113,12 @@ fn update_in<'a>(
                 continue;
             }
         }
+        if relink(&repo, &name, &workdir.join(sub.path())) {
+            // Dossier vide : l'extraction « sûre » de la mise à jour ne recréerait pas les
+            // fichiers absents ; on restaure d'abord le contenu de HEAD du sous-module.
+            let sub_repo = Repository::open(workdir.join(sub.path()))?;
+            sub_repo.checkout_head(Some(CheckoutBuilder::new().force()))?;
+        }
         let mut opts = update_options(creds, throttle);
         sub.update(init, Some(&mut opts))
             .map_err(|e| throttle.error(e))?;
@@ -121,6 +127,49 @@ fn update_in<'a>(
         }
     }
     Ok(())
+}
+
+/// Chemin relatif de `target` depuis `from` (deux dossiers absolus), avec des `/`.
+fn relative(from: &Path, target: &Path) -> String {
+    let from: Vec<_> = from.components().collect();
+    let target: Vec<_> = target.components().collect();
+    let common = from.iter().zip(&target).take_while(|(a, b)| a == b).count();
+    let mut parts: Vec<String> = vec!["..".into(); from.len() - common];
+    parts.extend(
+        target[common..]
+            .iter()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned()),
+    );
+    parts.join("/")
+}
+
+/// Rattache un sous-module dont le dossier de travail a perdu son fichier `.git` (dossier
+/// vidé par un changement de branche, un nettoyage…) alors que son dépôt est toujours dans
+/// `.git/modules/<nom>`. libgit2 voudrait alors recloner et refuse (« attempt to
+/// reinitialize ») ; comme `git submodule update`, on recrée le lien `gitdir:` et
+/// `core.worktree`, puis la mise à jour habituelle (récupération, extraction) reprend.
+/// Renvoie `true` si un lien a été recréé.
+fn relink(repo: &Repository, name: &str, dir: &Path) -> bool {
+    let gitlink = dir.join(".git");
+    let module = repo.path().join("modules").join(name);
+    if gitlink.exists() || !module.join("HEAD").is_file() {
+        return false;
+    }
+    // Chemins canoniques : `repo.path()` et le dossier de travail peuvent différer par des
+    // liens symboliques ou un préfixe `\\?\` sous Windows.
+    let module = fs::canonicalize(&module).unwrap_or(module);
+    if fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let dir = fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let gitdir = relative(&dir, &module);
+    if fs::write(&gitlink, format!("gitdir: {gitdir}\n")).is_err() {
+        return false;
+    }
+    if let Ok(mut config) = git2::Config::open(&module.join("config")) {
+        let _ = config.set_str("core.worktree", &relative(&module, &dir));
+    }
+    true
 }
 
 /// Ajoute un sous-module : déclaration dans .gitmodules, clonage dans `sub_path`, branche
@@ -391,6 +440,68 @@ mod tests {
         assert!(!main.join("vendor/lib").exists());
         assert!(!main.join(".gitmodules").exists());
         assert!(!main.join(".git/modules/vendor/lib").exists());
+    }
+
+    /// Dossier du sous-module vidé (plus de fichier `.git`) mais dépôt encore dans
+    /// `.git/modules` : la mise à jour le rattache au lieu d'échouer sur « attempt to
+    /// reinitialize ».
+    #[test]
+    fn mise_a_jour_rattache_un_dossier_vide_au_depot_conserve() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = repo_with_file(dir.path(), "lib", "lib.txt", "lib\n");
+        let main = repo_with_file(dir.path(), "main", "a.txt", "a\n");
+        let main_s = main.to_string_lossy().into_owned();
+        let progress = no_progress();
+        add(
+            &main_s,
+            &lib.to_string_lossy(),
+            "vendor/lib",
+            None,
+            &NoCredentials,
+            &progress,
+        )
+        .unwrap();
+        commit_all(&Repository::open(&main).unwrap(), "ajout du sous-module");
+
+        let parent = tempfile::tempdir().unwrap();
+        let options = CloneOptions {
+            url: main_s.clone(),
+            parent: parent.path().to_string_lossy().into_owned(),
+            name: Some("clone".into()),
+            account_id: None,
+            submodules: false,
+            branch: None,
+        };
+        let clone = remote::clone(&options, &NoCredentials, &progress).unwrap();
+        update(&clone, None, true, true, &NoCredentials, &progress).unwrap();
+        let sub_dir = Path::new(&clone).join("vendor/lib");
+        assert!(sub_dir.join(".git").is_file());
+
+        // Dossier vidé puis recréé vide (comme après un changement de branche), dépôt
+        // interne conservé.
+        fs::remove_dir_all(&sub_dir).unwrap();
+        fs::create_dir_all(&sub_dir).unwrap();
+        assert!(Path::new(&clone)
+            .join(".git/modules/vendor/lib/HEAD")
+            .is_file());
+        assert_eq!(
+            list(&clone).unwrap()[0].status,
+            SubmoduleStatus::Uninitialized
+        );
+
+        update(&clone, None, true, true, &NoCredentials, &progress).unwrap();
+        assert!(sub_dir.join("lib.txt").is_file());
+        assert!(fs::read_to_string(sub_dir.join(".git"))
+            .unwrap()
+            .starts_with("gitdir: "));
+        assert_eq!(list(&clone).unwrap()[0].status, SubmoduleStatus::UpToDate);
+        // Une seconde mise à jour, dossier déjà rattaché, passe aussi.
+        update(&clone, None, true, true, &NoCredentials, &progress).unwrap();
+
+        // Dossier carrément supprimé : même rattachement.
+        fs::remove_dir_all(&sub_dir).unwrap();
+        update(&clone, None, true, true, &NoCredentials, &progress).unwrap();
+        assert!(sub_dir.join("lib.txt").is_file());
     }
 
     #[test]
