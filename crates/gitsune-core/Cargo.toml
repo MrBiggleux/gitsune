@@ -16,7 +16,7 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 chrono.workspace = true
-base64 = "0.22"
+base64 = "0.23"
 # Règles .gitignore évaluées à part (aperçu de ce qu'ignoreraient de nouvelles règles).
 ignore = "0.4"
 # Motifs .gitattributes, tous évalués en une passe (aperçu des fichiers concernés).
