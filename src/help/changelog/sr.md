@@ -10,6 +10,8 @@
 
 ### ✨ Novosti
 
+- **links:** duboki linkovi gitsune:// za ostale aplikacije paketa
+- GitHub i Jira preko kompleta Bestiaire, prijava na GitHub kodom
 - **my-work:** Jira tiketi dodeljeni vama koji još nisu završeni
 - **jira:** opcioni Jira konektor: naslov, status, tip, prioritet i dodeljena osoba tiketa pomenutih u commitovima
 - **compare:** poređenje dve grane, taga, commita ili stash-a, i izdvajanje fajlova u radnu kopiju (hotfix), kopiranje ili čuvanje patch-a
@@ -50,6 +52,7 @@
 
 ### 🐛 Ispravke
 
+- **submodule:** ponovno povezivanje podmodula čija je fascikla izgubila .git vezu
 - **diff:** bez preloma linija, horizontalno pomeranje diff-a i pregleda (uporedo takođe) bez odsečenih ili preklopljenih linija
 - **diff:** uz „Ignoriši razmake”, Stage hunk, Discard i izbor linija ponovo dostupni: uzimaju se samo prikazane izmene
 - **fetch:** automatski fetch više ne zapinje iza servera koji ćuti ili SSH agenta koji čeka (mrežni rok od 90 s, ostale kartice nastavljaju); sa više remote-ova, ostali se preuzimaju i kad jedan ne uspe, uz jasnu poruku za nepoznat SSH ključ hosta
@@ -78,6 +81,10 @@
 - **hosts:** ograničeni zahtevi po PR-u, laki režim, paralelan GitHub pregled, Bitbucket bez dupliranja
 - **interface:** dugačke liste virtualizovane, odložene pretrage i ponovna čitanja bez suvišnog iscrtavanja
 - **engine:** ograničeni prolazi kroz istoriju, paralelni rezimei i komande van glavne niti
+
+### 📦 Build i zavisnosti
+
+- Nadogradnja base64
 
 ## 0.4.0 (2026-10-26)
 
