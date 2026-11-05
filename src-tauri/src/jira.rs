@@ -7,7 +7,10 @@
 //! l'utilisateur. Les sites (sans secret) sont gardés par l'interface ; le jeton va au
 //! trousseau du système (`jira:<site>:token`), jamais à l'interface. Le kit demande les
 //! tickets d'un écran par lots (`key in (…)`), retire les clés inconnues et reprend sur 429.
-//! Un serveur du réseau local doit être déclaré comme tel (`localNetwork`).
+//! Un serveur du réseau local, ou un site joint à travers un VPN ou un proxy d'entreprise qui
+//! répond par une adresse privée (Zscaler…), doit être déclaré comme tel (`localNetwork`) ;
+//! un site déclaré auto-hébergé qui est en fait Jira Cloud (recherche 410) est reconnu par
+//! le kit, qui passe à l'API de Cloud.
 
 use std::sync::{Mutex, OnceLock};
 
@@ -52,7 +55,8 @@ pub struct SiteInput {
     /// Adresse e-mail (Cloud) ou identifiant (auto-hébergé) de l'authentification `basic`.
     #[serde(default)]
     pub username: String,
-    /// Serveur du réseau local (Data Center interne), déclaré par l'utilisateur.
+    /// Serveur du réseau local (Data Center interne) ou joint par un proxy d'entreprise,
+    /// déclaré par l'utilisateur.
     #[serde(default)]
     pub local_network: bool,
 }

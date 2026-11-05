@@ -95,10 +95,18 @@ const JiraSiteCard = memo(function JiraSiteCard({ site }: { site: JiraSiteSettin
         title: info.serverTitle ?? 'Jira',
         version: info.version ?? '',
       }).trim();
+      // Un site déclaré auto-hébergé qui est en fait Jira Cloud (adresse personnalisée, ou
+      // type choisi pour l'option « réseau local ») : le kit s'en accommode, on le dit.
+      const cloudHint =
+        !cloud && info.deploymentType?.toLowerCase() === 'cloud'
+          ? ` · ${t('jira.cloudDetected')}`
+          : '';
       setTest({
         ok: true,
-        text: `${info.user ? t('jira.connected', { user: info.user }) : t('jira.connectedAnonymous')} · ${server}`,
+        text: `${info.user ? t('jira.connected', { user: info.user }) : t('jira.connectedAnonymous')} · ${server}${cloudHint}`,
       });
+      // Le test réussi lève la pause après erreur : les tickets sont redemandés tout de suite.
+      useJiraIssues.getState().reset(site.id);
     } catch (error) {
       setTest({ ok: false, text: errorText(error) });
     } finally {
@@ -178,19 +186,19 @@ const JiraSiteCard = memo(function JiraSiteCard({ site }: { site: JiraSiteSettin
           ]}
         />
       </div>
-      {!cloud && (
-        <div className="tracker-field">
-          <span>{t('jira.localNetwork')}</span>
-          <div className="jira-token-col">
-            <Switch
-              label={t('jira.localNetworkLabel')}
-              on={!!site.localNetwork}
-              onChange={(localNetwork) => update({ localNetwork })}
-            />
-            <span className="faint jira-help">{t('jira.localNetworkHelp')}</span>
-          </div>
+      {/* Pour tout type de site : un Jira Cloud derrière un VPN ou un proxy d'entreprise
+          (Zscaler…) répond lui aussi par une adresse privée, refusée sans cette option. */}
+      <div className="tracker-field">
+        <span>{t('jira.localNetwork')}</span>
+        <div className="jira-token-col">
+          <Switch
+            label={t('jira.localNetworkLabel')}
+            on={!!site.localNetwork}
+            onChange={(localNetwork) => update({ localNetwork })}
+          />
+          <span className="faint jira-help">{t('jira.localNetworkHelp')}</span>
         </div>
-      )}
+      </div>
       <div className="tracker-field">
         <span>{t('jira.auth')}</span>
         <Select<JiraAuthKind>

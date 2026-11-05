@@ -319,7 +319,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Les références `#12`, `!34`, `AB#12` des messages de commit deviennent des liens, comme les adresses web et électroniques (ouvertes dans la messagerie) ; ajoutez vos propres règles (Jira, Linear…) dans Réglages › Liens et tickets. **Connecteur Jira** (facultatif, même section) : un site Jira (Cloud ou auto-hébergé, jeton gardé dans le trousseau) repère ses clés (`GSN-42`) et leurs pastilles montrent le titre, le statut en couleur, le type, la priorité et la personne assignée, au survol et dans le détail du commit. Un serveur Jira interne (adresse privée, `localhost`) demande de cocher « Serveur du réseau local » dans ses réglages : sinon Gitsune refuse ces adresses.',
+          text: 'Les références `#12`, `!34`, `AB#12` des messages de commit deviennent des liens, comme les adresses web et électroniques (ouvertes dans la messagerie) ; ajoutez vos propres règles (Jira, Linear…) dans Réglages › Liens et tickets. **Connecteur Jira** (facultatif, même section) : un site Jira (Cloud ou auto-hébergé, jeton gardé dans le trousseau) repère ses clés (`GSN-42`) et leurs pastilles montrent le titre, le statut en couleur, le type, la priorité et la personne assignée, au survol et dans le détail du commit. Un serveur Jira interne (adresse privée, `localhost`), ou un Jira Cloud joint à travers un VPN ou un proxy d’entreprise (Zscaler, Netskope…) qui répond par une adresse privée, demande de cocher « Réseau local ou proxy d’entreprise » dans ses réglages : sinon Gitsune refuse ces adresses. Un site déclaré « Server / Data Center » qui est en fait Jira Cloud reste interrogé correctement.',
         },
       ],
     },
