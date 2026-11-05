@@ -320,7 +320,7 @@ export const sr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Reference `#12`, `!34`, `AB#12` u porukama commitova postaju linkovi, kao i veb i imejl adrese (otvaraju se u programu za poštu); dodajte svoja pravila (Jira, Linear…) u Podešavanja › Linkovi i tiketi. **Jira konektor** (opciono, isti odeljak): Jira sajt (Cloud ili sopstveni server, token u skladištu ključeva) pronalazi svoje ključeve (`GSN-42`), a njihove značke prikazuju naslov, status u boji, tip, prioritet i dodeljenu osobu, pri prelasku mišem i u detaljima commita. Za interni Jira server (privatna adresa, `localhost`) uključite „Server u lokalnoj mreži” u njegovim podešavanjima: u suprotnom Gitsune odbija takve adrese.',
+          text: 'Reference `#12`, `!34`, `AB#12` u porukama commitova postaju linkovi, kao i veb i imejl adrese (otvaraju se u programu za poštu); dodajte svoja pravila (Jira, Linear…) u Podešavanja › Linkovi i tiketi. **Jira konektor** (opciono, isti odeljak): Jira sajt (Cloud ili sopstveni server, token u skladištu ključeva) pronalazi svoje ključeve (`GSN-42`), a njihove značke prikazuju naslov, status u boji, tip, prioritet i dodeljenu osobu, pri prelasku mišem i u detaljima commita. Za interni Jira server (privatna adresa, `localhost`), ili Jira Cloud iza VPN-a ili poslovnog proksija (Zscaler, Netskope…) koji odgovara privatnom adresom, uključite „Lokalna mreža ili poslovni proksi” u njegovim podešavanjima: u suprotnom Gitsune odbija takve adrese. Sajt označen kao „Server / Data Center” koji je zapravo Jira Cloud i dalje se ispravno čita.',
         },
       ],
     },

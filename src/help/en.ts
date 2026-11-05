@@ -319,7 +319,7 @@ export const en: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'References like `#12`, `!34`, `AB#12` in commit messages become links, like web and e-mail addresses (opened in the mail app); add your own rules (Jira, Linear…) in Settings › Links and issues. **Jira connector** (optional, same section): a Jira site (Cloud or self-hosted, token kept in the keychain) finds its keys (`GSN-42`) and their chips show the title, the status in color, the type, the priority and the assignee, on hover and in the commit details. An internal Jira server (private address, `localhost`) needs “Server on the local network” checked in its settings: otherwise Gitsune refuses such addresses.',
+          text: 'References like `#12`, `!34`, `AB#12` in commit messages become links, like web and e-mail addresses (opened in the mail app); add your own rules (Jira, Linear…) in Settings › Links and issues. **Jira connector** (optional, same section): a Jira site (Cloud or self-hosted, token kept in the keychain) finds its keys (`GSN-42`) and their chips show the title, the status in color, the type, the priority and the assignee, on hover and in the commit details. An internal Jira server (private address, `localhost`), or a Jira Cloud site reached through a VPN or corporate proxy (Zscaler, Netskope…) that answers with a private address, needs “Local network or corporate proxy” checked in its settings: otherwise Gitsune refuses such addresses. A site declared “Server / Data Center” that is actually Jira Cloud is still queried correctly.',
         },
       ],
     },
