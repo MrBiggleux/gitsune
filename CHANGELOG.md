@@ -1,5 +1,89 @@
 # Changelog
 
+## [0.5.0](https://github.com/MrBiggleux/gitsune/compare/v0.4.0...v0.5.0) (2026-11-05)
+
+
+### ✨ Nouveautés
+
+* **accueil:** badge des relectures en attente et notification des nouvelles demandes ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **accueil:** vue « Mon travail », branches à pousser et pull requests de tous les comptes ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **aide:** notes de version dans la langue de l'interface ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **app:** mises à jour automatiques depuis le site Bestiaire et relecture des PR d'organisation dans Gitsune ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **azure:** connexion Microsoft Entra ID et compte Windows ; PR d'organisation GitLab et Azure DevOps ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **branches:** ouvrir une branche chez l'hébergeur depuis son menu ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **branches:** signaler les branches distantes déjà fusionnées ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **comparaison:** comparer deux branches, tags, commits ou stashs et extraire des fichiers pour un hotfix ([9ccb2c9](https://github.com/MrBiggleux/gitsune/commit/9ccb2c9d3ea06db0753b7c2001b5df9e189c7f95))
+* **comptes:** « Vérifier » pour Bitbucket, organisation Azure introuvable signalée ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **comptes:** filtre des noms de dépôts par compte, pour le clone et les PR de l'organisation ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **depot:** repérer et réparer les références cassées (objets absents de la copie) ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **depots:** icône par dépôt, du catalogue ou SVG du dépôt (paramètres du dépôt › Apparence) ([ae9906a](https://github.com/MrBiggleux/gitsune/commit/ae9906a0e94ba2e57ed628af4751d34c932b5e07))
+* **diff:** indexer, désindexer ou abandonner des lignes choisies d'un fichier ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **diff:** recherche dans le diff d'un fichier et dans la revue de PR (Ctrl+F) ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **git-flow:** terminer une feature, un bugfix, une release ou un hotfix depuis le menu d'une branche ([ae9906a](https://github.com/MrBiggleux/gitsune/commit/ae9906a0e94ba2e57ed628af4751d34c932b5e07))
+* GitHub et Jira par le kit du Bestiaire, connexion par code GitHub ([9ccb2c9](https://github.com/MrBiggleux/gitsune/commit/9ccb2c9d3ea06db0753b7c2001b5df9e189c7f95))
+* **historique:** blame, historique d'un fichier et d'une ligne, avec la PR d'origine ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **ia:** afficher le compte GitHub utilisé par Copilot CLI ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **ia:** fournisseur « compatible OpenAI » repris de Kodama ([36e18ba](https://github.com/MrBiggleux/gitsune/commit/36e18ba3078bc9ff2a732300986d63f0155e0fc8))
+* **jira:** connecteur Jira facultatif, titre, statut et assigné des tickets cités dans les commits ([9ccb2c9](https://github.com/MrBiggleux/gitsune/commit/9ccb2c9d3ea06db0753b7c2001b5df9e189c7f95))
+* **liens:** adresses électroniques cliquables dans les messages de commit ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **liens:** liens profonds gitsune:// pour les autres applications de la suite ([9ccb2c9](https://github.com/MrBiggleux/gitsune/commit/9ccb2c9d3ea06db0753b7c2001b5df9e189c7f95))
+* **menus:** paramètres du dépôt dans le menu d'un onglet, ajout d'un remote depuis le menu de la section Remotes ([ae9906a](https://github.com/MrBiggleux/gitsune/commit/ae9906a0e94ba2e57ed628af4751d34c932b5e07))
+* **my-work:** tickets Jira assignés et pas encore terminés dans « Mon travail » ([9ccb2c9](https://github.com/MrBiggleux/gitsune/commit/9ccb2c9d3ea06db0753b7c2001b5df9e189c7f95))
+* **onglets:** branche courante supprimée sur le serveur signalée dans l'onglet ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **onglets:** onglets sur le côté, dans un panneau redimensionnable et réductible ([ae9906a](https://github.com/MrBiggleux/gitsune/commit/ae9906a0e94ba2e57ed628af4751d34c932b5e07))
+* **prs:** panneau des pull requests de toute une organisation, filtrées par nom de dépôt ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **publication:** publier une version soi-même pour le site du Bestiaire ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **reglages:** exporter et importer les réglages pour changer de machine ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **remotes:** push vers un remote choisi, fetch d'un seul remote et création de pull request ([ae9906a](https://github.com/MrBiggleux/gitsune/commit/ae9906a0e94ba2e57ed628af4751d34c932b5e07))
+* **review:** arborescence des fichiers et options d'espaces dans la revue de PR ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **review:** diff local des fichiers trop volumineux pour l'hébergeur ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **review:** fichiers « vus » et séparateur redimensionnable dans la revue de PR ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **review:** relire les pull requests dans Gitsune, avec l'aide de l'IA ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **review:** revue côte à côte et retour à la ligne des longues lignes ([ae2c599](https://github.com/MrBiggleux/gitsune/commit/ae2c599524a054728742dda9d3550c303608281d))
+* **review:** revue des merge requests GitLab et des pull requests Azure DevOps ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **sources:** un dépôt commun ou un dépôt par type de ressource, dans les onglets Hooks et Skills ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **stash:** changements d'un stash, fichiers non suivis compris, et ses actions ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **worktrees:** lister, créer, ouvrir et supprimer les worktrees d'un dépôt ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+
+
+### 🐛 Corrections
+
+* **app:** préversions reconnues par les notes de version et les mises à jour ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **comptes:** chaque remote s'identifie avec son propre compte ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **comptes:** issues et pull requests avec le compte du remote principal ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **depots:** accepter les dépôts auxquels Git fait déjà confiance ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **diff:** défilement horizontal du diff et de la revue sans retour à la ligne, côte à côte compris ([9ccb2c9](https://github.com/MrBiggleux/gitsune/commit/9ccb2c9d3ea06db0753b7c2001b5df9e189c7f95))
+* **diff:** Stage hunk, Discard et choix de lignes aussi avec « Ignorer les espaces » ([9ccb2c9](https://github.com/MrBiggleux/gitsune/commit/9ccb2c9d3ea06db0753b7c2001b5df9e189c7f95))
+* **fetch:** auto-fetch jamais bloqué et remotes récupérés même si l'un échoue ([9ccb2c9](https://github.com/MrBiggleux/gitsune/commit/9ccb2c9d3ea06db0753b7c2001b5df9e189c7f95))
+* **historique:** un dépôt avec une référence vers un objet absent s'ouvre quand même ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **ia:** compte Copilot CLI 1.x reconnu après la connexion ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **ia:** connexion de Copilot CLI par code plutôt que par le navigateur ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **moteur:** abandon des fichiers dont seules les fins de ligne ou l'encodage ont changé ([ae2c599](https://github.com/MrBiggleux/gitsune/commit/ae2c599524a054728742dda9d3550c303608281d))
+* **moteur:** refuser un pull ou un changement de branche qui écraserait des modifications locales ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **onglets:** panneau des notifications à côté de sa cloche et groupes en pastilles avec les onglets sur le côté ([ae9906a](https://github.com/MrBiggleux/gitsune/commit/ae9906a0e94ba2e57ed628af4751d34c932b5e07))
+* **securite:** jetons limités à HTTPS et à l'hôte du compte, écritures sans lien symbolique, import vérifié ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **securite:** programmes lancés, redirections, chaîne de publication et sources automatiques ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **signature:** signature SSH avec 1Password installé depuis le Microsoft Store ([ae2c599](https://github.com/MrBiggleux/gitsune/commit/ae2c599524a054728742dda9d3550c303608281d))
+* **submodule:** rattacher un sous-module dont le dossier a perdu son lien .git ([#56](https://github.com/MrBiggleux/gitsune/issues/56)) ([7a63af1](https://github.com/MrBiggleux/gitsune/commit/7a63af121096d0ac68c19a0053468d88fcd2b97f))
+
+
+### ⚡ Performances
+
+* aperçu .gitignore, abandon de fichiers, sources, accueil, branches fusionnées et avatars ([ae2c599](https://github.com/MrBiggleux/gitsune/commit/ae2c599524a054728742dda9d3550c303608281d))
+* **hebergeurs:** requêtes par PR bornées, mode léger, revue GitHub en parallèle, Bitbucket sans doublon ([ae2c599](https://github.com/MrBiggleux/gitsune/commit/ae2c599524a054728742dda9d3550c303608281d))
+* **interface:** listes longues virtualisées, filtres différés et relectures sans rendu inutile ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **interface:** longues listes montées par tranches, lignes en memo ([ae2c599](https://github.com/MrBiggleux/gitsune/commit/ae2c599524a054728742dda9d3550c303608281d))
+* **interface:** sélecteurs étroits, graphe en memo et zone de message à part ([ae2c599](https://github.com/MrBiggleux/gitsune/commit/ae2c599524a054728742dda9d3550c303608281d))
+* **moteur:** parcours d'historique bornés, résumés en parallèle et commandes hors du fil principal ([fda33ee](https://github.com/MrBiggleux/gitsune/commit/fda33ee2a71f55faf3af556a138b95f058b64152))
+* **moteur:** tags lus d'un coup, détail d'un commit en cache et abandonné s'il est dépassé ([ae2c599](https://github.com/MrBiggleux/gitsune/commit/ae2c599524a054728742dda9d3550c303608281d))
+* **projets:** glisser une carte sans redessiner ni remesurer les autres ([ae2c599](https://github.com/MrBiggleux/gitsune/commit/ae2c599524a054728742dda9d3550c303608281d))
+* **surveillance:** ne relire que ce qui a changé, rechargements espacés et diff relu ([ae2c599](https://github.com/MrBiggleux/gitsune/commit/ae2c599524a054728742dda9d3550c303608281d))
+
+
+### 📦 Build et dépendances
+
+* Bump base64 ([#19](https://github.com/MrBiggleux/gitsune/issues/19)) ([78b0be2](https://github.com/MrBiggleux/gitsune/commit/78b0be2e1f02babc97564d904e9a3eba19a95fdd))
+
 ## [0.4.0](https://github.com/MrBiggleux/gitsune/compare/v0.3.0...v0.4.0) (2026-10-26)
 
 
