@@ -360,10 +360,44 @@ pub(crate) fn callbacks<'a>(
     cb.pack_progress(move |_, current, total| {
         throttle.emit(ProgressPhase::Counting, current, total, 0);
     });
+    // Avant le premier objet reçu, le serveur énumère et compresse les objets (plusieurs
+    // secondes, voire dizaines, sur un long historique) : il le dit sur la voie annexe
+    // (« Enumerating objects: 12345 », « Counting objects: 12% (…) », « Compressing
+    // objects: … ») ; sans cela l'interface ne montre rien pendant cette attente.
+    cb.sideband_progress(move |data| {
+        if let Some((current, total)) = sideband_counts(data) {
+            throttle.emit(ProgressPhase::Counting, current, total, 0);
+        }
+        true
+    });
     cb.push_transfer_progress(move |current, total, bytes| {
         throttle.emit(ProgressPhase::Pushing, current, total, bytes);
     });
     cb
+}
+
+/// Avancement lu dans un message de la voie annexe du serveur : « (fait/total) » du dernier
+/// message, sinon le nombre d'une énumération (« Enumerating objects: 12345 », total inconnu).
+pub(crate) fn sideband_counts(data: &[u8]) -> Option<(usize, usize)> {
+    let text = String::from_utf8_lossy(data);
+    let message = text
+        .split(['\r', '\n'])
+        .map(str::trim)
+        .rfind(|m| !m.is_empty())?;
+    let number = |s: &str| s.trim().parse::<usize>().ok();
+    if let Some((_, tail)) = message.rsplit_once('(') {
+        let inner = tail.split(')').next()?;
+        if let Some((done, total)) = inner.split_once('/') {
+            return Some((number(done)?, number(total)?));
+        }
+    }
+    let (_, tail) = message.split_once(':')?;
+    let count = tail
+        .trim()
+        .split(|c: char| !c.is_ascii_digit())
+        .next()
+        .and_then(number)?;
+    Some((count, 0))
 }
 
 /// En-tête d'identification envoyé d'emblée pour une URL HTTPS dont un compte connaît le
@@ -1104,6 +1138,26 @@ mod tests {
             names
         };
         assert!(names.iter().any(|n| n == "ssh-ed25519"), "{names:?}");
+    }
+
+    #[test]
+    fn avancement_de_la_voie_annexe() {
+        assert_eq!(
+            sideband_counts(b"Counting objects:  12% (1234/9999)\r"),
+            Some((1234, 9999))
+        );
+        assert_eq!(
+            sideband_counts(
+                b"Compressing objects:   3% (10/300)\rCompressing objects:   4% (12/300)\r"
+            ),
+            Some((12, 300))
+        );
+        assert_eq!(
+            sideband_counts(b"Enumerating objects: 423134, done.\n"),
+            Some((423134, 0))
+        );
+        assert_eq!(sideband_counts(b"Total 423134 (delta 1), reused 0\n"), None);
+        assert_eq!(sideband_counts(b"\r\n"), None);
     }
 
     #[test]

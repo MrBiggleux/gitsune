@@ -71,8 +71,10 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
 
 Cible : rester fluide sur un dépôt de 50 000 commits, des centaines de branches et des milliers
 de fichiers modifiés. Mesurer avant et après tout changement sur un chemin chaud :
-`cargo run --release -p gitsune-core --example perf -- <dépôt>` (moteur) et un profil Chromium
-du mode démo (tâches longues, images du défilement) pour l'interface.
+`cargo run --release -p gitsune-core --example perf -- <dépôt>` (moteur), `--example clone_perf
+-- <url>` pour un clonage phase par phase (dépôt servi en local par `git daemon`, à comparer
+avec `git clone`), et un profil Chromium du mode démo (tâches longues, images du défilement)
+pour l'interface.
 
 - Moteur : jamais de parcours complet de l'historique ni d'appel coûteux par branche ou par
   fichier dans une boucle ; réutiliser les caches (`history.rs` : ordre de l'historique,
