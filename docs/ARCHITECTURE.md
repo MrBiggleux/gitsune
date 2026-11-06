@@ -527,7 +527,9 @@ page « Assistants IA » de ses paramètres :
 Le code commun aux applications de la suite vient du dépôt `bestiaire`, en sous-module
 `vendor/bestiaire` (`git submodule update --init` après un clone ; documentation :
 `vendor/bestiaire/docs/KIT.md`). Un défaut s'y corrige **dans le dépôt `bestiaire`**, jamais
-dans `vendor/`, puis on monte le sous-module (`build(kit): …`).
+dans `vendor/`, puis on monte le sous-module (`build(kit): …`), toujours sur un commit de
+`main` du kit : ses PR sont fusionnées en « squash » et leur branche supprimée, un commit de
+branche devient injoignable et la mise à jour du sous-module échoue (« object not found »).
 
 - **Rust** : dépendances `path` (`Cargo.toml`, `[workspace.dependencies]`), le sous-module exclu
   de l'espace de travail (`exclude = ["vendor"]`, il a le sien) ; `cargo clippy --workspace`

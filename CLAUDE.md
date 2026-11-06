@@ -11,7 +11,11 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
   `bestiaire-net` (client HTTP) : `src-tauri/src/providers/github*.rs`, `jira.rs`,
   `github_login.rs` ne sont que des enveloppes, `kit.rs` convertit erreurs et types. Un défaut
   du code partagé se corrige dans le dépôt `bestiaire`, puis on monte le sous-module
-  (`build(kit): …`) ; jamais de modification dans `vendor/`. Cargo : dépendances `path`,
+  (`build(kit): …`) ; jamais de modification dans `vendor/`. Le sous-module ne pointe que sur
+  un commit de `main` du kit : les PR de `bestiaire` sont fusionnées en « squash » et leur
+  branche supprimée, un commit de branche devient injoignable (« object not found » à la mise
+  à jour du sous-module). Ordre : fusionner la PR du kit, remonter le sous-module sur le
+  commit de `main` obtenu, puis la PR de Gitsune. Cargo : dépendances `path`,
   `exclude = ["vendor"]` ; TypeScript : alias `@bestiaire/*` (types seulement dans les
   moteurs `tauri.ts` / `demo.ts`). CI : `submodules: true` et le secret `BESTIAIRE_TOKEN`
   (jeton à grain fin, Contents en lecture seule sur `bestiaire`). Docs : section « Kit du
