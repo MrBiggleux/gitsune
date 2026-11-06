@@ -444,7 +444,14 @@ se définissent aussi aux niveaux supérieurs (voir « Hiérarchie des règles �
 `gitsune-core/src/sources.rs` (sans Tauri : l'application lui passe ses dossiers) gère des
 sources : un dépôt Git ou un dossier (chemins Windows et UNC compris) qui fournit `hooks/`,
 `skills/<nom>/SKILL.md`, `instructions/<nom>.md` (en-tête facultatif : `title`, `description`,
-`applyTo`) et un `gitsune-pack.json` facultatif.
+`applyTo`) et un `gitsune-pack.json` facultatif. Dossiers de skills reconnus (`skill_roots`) :
+`skills/`, et les dispositions des assistants pour une source organisée comme un projet,
+`.claude/skills/` et `.github/skills/` (sinon la racine, dépôt dédié) ; instructions dans
+`instructions/` ou `.github/instructions/` (`<nom>.instructions.md`, Copilot). Option
+`recursive` d'une source (« Sous-dossiers ») : skills cherchées à toute profondeur (bornée)
+dans ces dossiers, pour un rangement par thème (`skills/dotnet/revue/SKILL.md`) ; une skill
+garde le nom de son dossier (`dir`, dossier déployé, unique par source) et son chemin dans la
+source (`path`), par lequel le moteur la lit (`skill_source_dir`).
 
 - **Copie locale** dans `<données de l'application>/sources/<id>` : un clone extrait sur la
   version visée (HEAD détachée) pour Git — canal « stable » : plus grand tag `vX.Y.Z` (sans

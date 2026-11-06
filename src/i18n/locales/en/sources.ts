@@ -28,7 +28,7 @@ export const sources: Messages['sources'] = {
     hooks:
       'Add the repository or folder where your team keeps its hooks. Expected layout (hooks at the root, or in hooks/):',
     skills:
-      'Add the repository or folder where your team keeps its skills. Expected layout (skills at the root, or in skills/):',
+      'Add the repository or folder where your team keeps its skills. Expected layout (skills at the root, in skills/, or as in a project: .claude/skills/, .github/skills/, instructions in .github/instructions/):',
   },
   emptyTree: {
     hooks: `team-hooks/
@@ -52,8 +52,12 @@ export const sources: Messages['sources'] = {
   scopeAllHint: 'Common repository: its hooks are in the Hooks tab, its skills in the Skills tab.',
   scopeDesc:
     'The rest of the source’s content is ignored: neither offered to repositories nor deployed.',
+  recursiveLabel: 'Include subfolders',
+  recursiveDesc:
+    'Skills organized by topic (dotnet/review/SKILL.md): searched at any depth in the skills folders, not only at their first level. Each skill keeps its folder name.',
   form: {
     scope: 'Content used',
+    recursive: 'Subfolders',
     from: 'Repository',
     fromAccounts: 'From my accounts',
     fromUrl: 'By URL',

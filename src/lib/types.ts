@@ -1667,6 +1667,11 @@ export interface Source {
   /** Ressources utilisées (le reste du contenu est ignoré). */
   scope: SourceScope;
   /**
+   * Skills cherchées aussi dans les sous-dossiers des dossiers de skills (`<thème>/<nom>/
+   * SKILL.md`), pas seulement à leur premier niveau.
+   */
+  recursive: boolean;
+  /**
    * Mise à jour automatique retenue : ce que la version disponible ajoute (hooks, skills,
    * outils autorisés, exécutables), à valider avant de l'appliquer.
    */
@@ -1674,7 +1679,10 @@ export interface Source {
 }
 
 export interface SourceSkill {
+  /** Nom du dossier de la skill, qui donne le dossier déployé (unique par source). */
   dir: string;
+  /** Chemin du dossier depuis la racine de la source (`skills/<dir>`, `.github/skills/<dir>`…). */
+  path: string;
   name: string;
   description: string | null;
   files: number;
@@ -1691,6 +1699,8 @@ export interface SourceContent {
 
 export interface SourceInstruction {
   name: string;
+  /** Chemin du fichier depuis la racine de la source. */
+  path: string;
   title: string;
   description: string | null;
   applyTo: string | null;
@@ -1747,6 +1757,8 @@ export interface NewSource {
   accountId?: string | null;
   /** Absente : hooks et skills. */
   scope?: SourceScope;
+  /** Skills des sous-dossiers comprises (absente : premier niveau seulement). */
+  recursive?: boolean;
 }
 
 /** Réglages d'une source : seuls les champs présents changent. */
@@ -1760,6 +1772,7 @@ export interface SourceOptions {
   targets?: SkillTarget[];
   excluded?: string[];
   scope?: SourceScope;
+  recursive?: boolean;
 }
 
 /** Skill déployée dans les dossiers de l'utilisateur (valable dans tous les dépôts). */
