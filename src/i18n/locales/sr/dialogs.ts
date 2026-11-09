@@ -110,6 +110,10 @@ export const dialogs: Messages['dialogs'] = {
       'Svaki remote koristi nalog izabran ovde, inače automatski izabran nalog: dva remote-a na istom hostu mogu imati svaki svoj.',
     none: 'Nema remote-ova: ovaj repozitorijum je samo lokalni.',
     addButton: 'Dodaj remote…',
+    submodulesTitle: 'Podmoduli',
+    submodulesDesc:
+      'Nalog koji se koristi za preuzimanje svakog podmodula (update, klon). Automatski: nalog remote-a repozitorijuma koji deli njegov host i vlasnika, inače nalog hosta.',
+    submoduleLocal: 'Lokalni podmodul ili bez URL-a: nalog nije potreban.',
     edit: 'Izmeni…',
     pushLabel: 'push',
     manageAccounts: 'Upravljaj nalozima…',

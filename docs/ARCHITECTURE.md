@@ -120,7 +120,11 @@
   nécessaire pour lire et modifier les dépôts, ni pour cloner, récupérer et pousser (HTTPS et SSH).
 - **Identifiants** : pour une opération réseau, le compte choisi pour le dépôt (sinon le premier
   compte de l'hôte) fournit le jeton HTTPS ; en SSH : agent, clé du compte (phrase de passe dans le
-  trousseau), puis clés usuelles de `~/.ssh`. Les secrets ne quittent jamais le moteur.
+  trousseau), puis clés usuelles de `~/.ssh`. Les secrets ne quittent jamais le moteur. Un compte
+  par remote (`remoteAccounts`) et par sous-module (`submoduleAccounts`, `store/accounts.ts`),
+  reportés sur leurs URL par `AppCredentials::with_remotes` ; sans choix, un sous-module suit
+  le remote du dépôt qui partage son hôte et son propriétaire (`submoduleAccountOf`), pas le
+  compte d'`origin`, qui pouvait être celui d'une autre organisation.
 - **Git LFS** n'est pas géré par libgit2 : les installateurs embarquent une distribution Git
   portable (`npm run git:bundle`, dugite-native, avec git-lfs) utilisée uniquement pour LFS ; à
   défaut, le Git installé sur le système. libgit2 n'exécutant pas les filtres externes, un

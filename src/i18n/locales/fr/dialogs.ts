@@ -109,6 +109,10 @@ export const dialogs = {
       'Chaque remote utilise le compte choisi ici, sinon le compte retenu automatiquement : deux remotes d’un même hôte peuvent avoir chacun le leur.',
     none: 'Aucun remote : ce dépôt est uniquement local.',
     addButton: 'Ajouter un remote…',
+    submodulesTitle: 'Sous-modules',
+    submodulesDesc:
+      'Compte utilisé pour récupérer chaque sous-module (update, clone). Automatique : celui du remote du dépôt qui partage son hôte et son propriétaire, sinon celui de l’hôte.',
+    submoduleLocal: 'Sous-module local ou sans URL : aucun compte nécessaire.',
     edit: 'Modifier…',
     pushLabel: 'push',
     manageAccounts: 'Gérer les comptes…',

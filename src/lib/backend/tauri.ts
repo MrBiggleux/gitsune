@@ -297,8 +297,8 @@ export const tauriBackend: Backend = {
     call<void>('delete_remote_branch')({ path, remote, branch, accountId }),
   clone: (options, opId) => call<string>('clone')({ options, opId }),
   submodules: (path) => call<never>('submodules')({ path }),
-  submoduleUpdate: (path, names, accountId, opId) =>
-    call<void>('submodule_update')({ path, names, accountId, opId }),
+  submoduleUpdate: (path, names, accountId, submoduleAccounts, opId) =>
+    call<void>('submodule_update')({ path, names, accountId, submoduleAccounts, opId }),
   submoduleAdd: (path, url, subPath, branch, accountId, opId) =>
     call<void>('submodule_add')({ path, url, subPath, branch, accountId, opId }),
   submoduleRemove: (path, name) => call<void>('submodule_remove')({ path, name }),

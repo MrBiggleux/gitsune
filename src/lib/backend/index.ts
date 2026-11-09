@@ -492,11 +492,16 @@ export interface Backend {
 
   /* Sous-modules */
   submodules(path: string): Promise<SubmoduleInfo[]>;
-  /** Init + récupération + extraction du commit enregistré, récursivement (tous si `names` absent). */
+  /**
+   * Init + récupération + extraction du commit enregistré, récursivement (tous si `names`
+   * absent). `submoduleAccounts` : compte de chaque sous-module (nom → compte) ; les autres
+   * suivent `accountId`, sinon le compte retenu d'après leur hôte.
+   */
   submoduleUpdate(
     path: string,
     names: string[] | null,
     accountId: string | undefined,
+    submoduleAccounts: Record<string, string>,
     opId: string,
   ): Promise<void>;
   /** Clone `url` dans `subPath` et le déclare comme sous-module (indexé, prêt à commiter). */

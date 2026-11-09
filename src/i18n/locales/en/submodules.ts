@@ -14,6 +14,7 @@ export const submodules: Messages['submodules'] = {
     missing: 'Submodule folder missing',
   },
   menu: {
+    account: 'Account…',
     open: 'Open in a tab',
     update: 'Update',
     sync: 'Sync',
@@ -35,6 +36,9 @@ export const submodules: Messages['submodules'] = {
   synced: 'Submodule URLs synchronized',
   copied: 'URL copied',
   dialog: {
+    account: 'Account',
+    accountHelp:
+      'Token or SSH key used to clone the submodule; can be changed later in the repository settings, Remotes section.',
     title: 'Add a submodule',
     url: 'Repository URL',
     urlPlaceholder: 'https://… or git@…',

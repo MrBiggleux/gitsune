@@ -3352,7 +3352,7 @@ export const demoBackend: Backend = {
     await read();
     return copy(submodulesOf(repoAt(path)));
   },
-  async submoduleUpdate(path, names, _accountId, opId) {
+  async submoduleUpdate(path, names, _accountId, _submoduleAccounts, opId) {
     const repo = repoAt(path);
     const list = submodulesOf(repo);
     await transfer(opId, 'fetch', networkDelay());

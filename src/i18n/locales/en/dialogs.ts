@@ -109,6 +109,10 @@ export const dialogs: Messages['dialogs'] = {
       'Each remote uses the account chosen here, otherwise the one picked automatically: two remotes on the same host can each have their own.',
     none: 'No remote: this repository is local only.',
     addButton: 'Add a remote…',
+    submodulesTitle: 'Submodules',
+    submodulesDesc:
+      'Account used to fetch each submodule (update, clone). Automatic: the one of the repository remote sharing its host and owner, otherwise the host’s.',
+    submoduleLocal: 'Local submodule or no URL: no account needed.',
     edit: 'Edit…',
     pushLabel: 'push',
     manageAccounts: 'Manage accounts…',

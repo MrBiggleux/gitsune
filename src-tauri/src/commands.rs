@@ -1120,7 +1120,9 @@ pub async fn submodules(path: String) -> CmdResult<Vec<SubmoduleInfo>> {
 }
 
 /// Init + récupération + extraction du commit enregistré, récursivement (`names` : tous si
-/// absent).
+/// absent). `submodule_accounts` : compte choisi par sous-module (nom → compte), reporté sur
+/// son URL ; les autres (sous-modules imbriqués compris) suivent `account_id`, sinon le
+/// compte retenu d'après leur hôte.
 #[tauri::command]
 pub async fn submodule_update(
     app: AppHandle,
@@ -1128,11 +1130,22 @@ pub async fn submodule_update(
     path: String,
     names: Option<Vec<String>>,
     account_id: Option<String>,
+    submodule_accounts: Option<std::collections::BTreeMap<String, String>>,
     op_id: String,
 ) -> CmdResult<()> {
     let creds = credentials(&state, account_id);
     let report = reporter(app, op_id);
     blocking(move || {
+        let chosen = submodule_accounts.unwrap_or_default();
+        let creds = if chosen.is_empty() {
+            creds
+        } else {
+            let urls: Vec<(String, Vec<String>)> = gitsune_core::submodule::list(&path)?
+                .into_iter()
+                .map(|s| (s.name, s.url.into_iter().collect()))
+                .collect();
+            creds.with_remotes(&urls, &chosen)
+        };
         gitsune_core::submodule::update(&path, names.as_deref(), true, true, &creds, &report)
     })
     .await
