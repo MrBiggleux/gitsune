@@ -128,7 +128,7 @@ export const fr: HelpContent = {
         {
           type: 'steps',
           items: [
-            '**Stagez** un fichier (bouton au survol ou clic droit), tout d’un coup (« Stage all »), ou seulement certains **blocs** depuis le diff du fichier (« Stage hunk »). Avec **Ignorer les espaces**, Stage hunk, Discard et le choix de lignes ne prennent que les modifications affichées : celles qui ne touchent que des espaces restent où elles sont.',
+            '**Stagez** un fichier (bouton au survol ou clic droit), plusieurs à la fois (**Ctrl + clic** pour ajouter ou retirer un fichier, **Maj + clic** pour une plage, Ctrl ou Maj + clic sur un dossier de l’arborescence pour tout son contenu ; l’en-tête et le clic droit proposent alors « Stage les N fichiers choisis »), tout d’un coup (« Stage all »), ou seulement certains **blocs** depuis le diff du fichier (« Stage hunk »). Avec **Ignorer les espaces**, Stage hunk, Discard et le choix de lignes ne prennent que les modifications affichées : celles qui ne touchent que des espaces restent où elles sont.',
             '**Ligne par ligne** : dans le diff d’un fichier modifié, cliquez dans la marge (numéros de ligne) des lignes ajoutées ou supprimées à prendre ; **Maj+clic** choisit une plage, **glisser** en prend plusieurs. La barre en bas propose alors « Stage les lignes », « Unstage les lignes » côté staged, ou « Abandonner les lignes » ; clic droit sur une ligne pour la seule ligne. Échap vide le choix.',
             '**Écrivez le résumé** du commit, puis une description facultative (Markdown accepté). La zone indique la branche visée ; un cadenas signale une branche protégée.',
             '**Commitez** ({key:commit}), ou « Commit puis push » en une fois. « Amend » remplace le dernier commit.',

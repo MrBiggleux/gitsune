@@ -269,6 +269,16 @@ export const repo = {
     staged: 'Staged',
     stageAll: 'Stage all',
     unstageAll: 'Unstage all',
+    stageSelected: { one: 'Stage le fichier choisi', other: 'Stage les {count} fichiers choisis' },
+    unstageSelected: {
+      one: 'Unstage le fichier choisi',
+      other: 'Unstage les {count} fichiers choisis',
+    },
+    discardSelected: {
+      one: 'Abandonner le fichier choisi',
+      other: 'Abandonner les {count} fichiers choisis',
+    },
+    selectHint: 'Ctrl + clic : ajouter ou retirer un fichier ; Maj + clic : une plage',
     noUnstaged: 'Aucune modification unstaged',
     noStaged: 'Stagez des fichiers pour les commiter',
     summary: 'Résumé du commit',

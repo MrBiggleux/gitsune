@@ -931,6 +931,11 @@
 .file-row.selected {
   background: var(--accent-soft);
 }
+/* Sélection multiple (Ctrl / Maj + clic) : fichiers à stager, unstager ou abandonner ensemble. */
+.file-row.picked {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
 .status-letter {
   display: inline-flex;
   align-items: center;
