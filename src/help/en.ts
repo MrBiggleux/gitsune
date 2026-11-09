@@ -211,7 +211,7 @@ export const en: HelpContent = {
           type: 'steps',
           items: [
             '**Resolve** opens the assistant, file by file and conflict by conflict.',
-            'For each conflict, pick **ours** (current branch), **theirs** (merged branch), **both** (in either order) or the **base**; the result stays editable by hand.',
+            'For each conflict, pick **ours** (current branch), **theirs** (merged or replayed branch), **both** (in either order) or the **base**; the buttons carry each branch’s name. The result stays editable by hand; if it still contains `<<<<<<<` / `>>>>>>>` markers, Gitsune warns before marking it resolved. Same options as diffs: ignored whitespace, invisible symbols, line wrapping, highlighting.',
             '**External tool**: with a merge tool chosen in Settings › Git (WinMerge, Beyond Compare, Araxis Merge, KDiff3, Meld, P4Merge, Sublime Merge, VS Code… or any other with its arguments), “Open in…” resolves the file there; when it closes, Gitsune reads the result and offers to mark it as resolved.',
             '**Suggest with AI**: one suggestion per conflict, with its explanation, joins the choices (**AI** button); “Keep the AI suggestions” takes them all, to review in the result ([AI helpers](#assist)).',
             'A resolved file is staged. When everything is resolved, **Continue** finishes the operation (the merge commit, the next rebase step…).',

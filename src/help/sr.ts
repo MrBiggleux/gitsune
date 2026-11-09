@@ -212,7 +212,7 @@ export const sr: HelpContent = {
           type: 'steps',
           items: [
             '**Razreši** otvara pomoćnika, fajl po fajl i konflikt po konflikt.',
-            'Za svaki konflikt izaberite **našu** (trenutna grana), **njihovu** (spajana grana), **obe** (bilo kojim redom) ili **osnovu**; rezultat ostaje ručno izmenljiv.',
+            'Za svaki konflikt izaberite **našu** (trenutna grana), **njihovu** (spajana ili ponovo primenjena grana), **obe** (bilo kojim redom) ili **osnovu**; dugmad nose ime svake grane. Rezultat ostaje ručno izmenljiv; ako i dalje sadrži oznake `<<<<<<<` / `>>>>>>>`, Gitsune upozorava pre nego što ga označi kao rešen. Iste opcije kao kod diffova: zanemareni razmaci, nevidljivi simboli, prelom redova, bojenje.',
             '**Spoljni alat**: sa alatom za spajanje izabranim u Podešavanja › Git (WinMerge, Beyond Compare, Araxis Merge, KDiff3, Meld, P4Merge, Sublime Merge, VS Code… ili drugi sa svojim argumentima), „Otvori u…“ tamo razrešava fajl; kad se zatvori, Gitsune čita rezultat i nudi da ga označi kao razrešen.',
             '**Predloži uz AI**: po jedan predlog za svaki konflikt, sa objašnjenjem, dodaje se izborima (dugme **AI**); „Zadrži predloge AI-ja“ ih uzima sve, za pregled u rezultatu ([AI pomoć](#assist)).',
             'Razrešen fajl je staged. Kada je sve razrešeno, **Continue** završava operaciju (merge commit, sledeći korak rebase-a…).',

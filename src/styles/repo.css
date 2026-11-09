@@ -1645,6 +1645,22 @@
   white-space: pre;
   user-select: text;
 }
+/* Retour à la ligne (réglage commun aux vues de diff) : côtés, lignes communes, résultat. */
+.resolver.wrap .conflict-side,
+.resolver.wrap .common-lines,
+.resolver.wrap .resolver-preview,
+.resolver.wrap .resolver-editor {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+}
+/* Choix d'un conflit avec le nom de sa branche : coupé plutôt que débordant. */
+.conflict-choice {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @media (max-width: 900px) {
   .conflict-sides {
     grid-template-columns: 1fr;
@@ -4601,28 +4617,14 @@ button.history-card-pr.merged {
   min-height: 0;
   overflow-y: auto;
 }
-.compare-file {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
+/* Case à cocher (ou autre) devant un fichier ou un dossier d'une liste de fichiers. */
+.file-leading {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 30px;
-  padding: 0 10px;
-  font-size: 12.5px;
-  cursor: pointer;
+  flex: none;
 }
-.compare-file:hover {
-  background: var(--bg-hover);
-}
-.compare-file.active {
-  background: var(--accent-soft);
-}
-.compare-file-name {
-  flex: 1;
-  min-width: 0;
+.file-leading input {
+  margin: 0;
 }
 /* Actions sur les fichiers cochés : discrètes tant que rien n'est coché. */
 .compare-actions {

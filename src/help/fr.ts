@@ -211,7 +211,7 @@ export const fr: HelpContent = {
           type: 'steps',
           items: [
             '**Résoudre** ouvre l’assistant, fichier par fichier et conflit par conflit.',
-            'Pour chaque conflit, choisissez **la nôtre** (branche courante), **la leur** (branche fusionnée), **les deux** (dans un ordre ou l’autre) ou l’**origine** ; le résultat reste modifiable à la main.',
+            'Pour chaque conflit, choisissez **la nôtre** (branche courante), **la leur** (branche fusionnée ou rejouée), **les deux** (dans un ordre ou l’autre) ou l’**origine** ; les boutons portent le nom de chaque branche. Le résultat reste modifiable à la main ; s’il contient encore des marqueurs `<<<<<<<` / `>>>>>>>`, Gitsune prévient avant de le marquer comme résolu. Mêmes options que les diffs : espaces ignorés, symboles invisibles, retour à la ligne, coloration.',
             '**Outil externe** : avec un outil de fusion choisi dans Réglages › Git (WinMerge, Beyond Compare, Araxis Merge, KDiff3, Meld, P4Merge, Sublime Merge, VS Code… ou un autre avec ses arguments), « Ouvrir dans… » y résout le fichier ; à sa fermeture, Gitsune relit le résultat et propose de le marquer comme résolu.',
             '**Proposer avec l’IA** : une proposition par conflit, avec son explication, s’ajoute aux choix (bouton **IA**) ; « Garder les propositions de l’IA » les retient toutes, à relire dans le résultat ([Aides IA](#assist)).',
             'Un fichier résolu est stagé. Quand tout est résolu, **Continue** termine l’opération (le commit de merge, l’étape suivante du rebase…).',

@@ -1,4 +1,3 @@
-import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -8,7 +7,7 @@ import {
   GitCompareArrows,
   RefreshCw,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
@@ -21,7 +20,8 @@ import { Combobox } from '../Select';
 import { Splitter } from '../Splitter';
 import { Empty, Segmented, Spinner } from '../ui';
 import { DiffView } from './DiffView';
-import { StatusLetter } from './FileList';
+import type { DirNode } from '../../lib/fileTree';
+import { FileList, FileViewToggle } from './FileList';
 
 const shortId = (id: string) => id.slice(0, 7);
 
@@ -139,6 +139,48 @@ export function CompareView({
       else next.add(file);
       return next;
     });
+  // Dossier de l'arborescence : coche ou décoche tous ses fichiers.
+  const toggleDir = (dir: DirNode) =>
+    setChecked((prev) => {
+      const next = new Set(prev);
+      const all = dir.files.every((f) => prev.has(f.path));
+      for (const f of dir.files) {
+        if (all) next.delete(f.path);
+        else next.add(f.path);
+      }
+      return next;
+    });
+  // Astuce React : les lignes de la liste sont en `memo` ; ces fonctions changent avec la
+  // sélection (il faut bien redessiner les cases), pas à chaque rendu.
+  const leading = useCallback(
+    (file: FileChange) => (
+      <input
+        type="checkbox"
+        checked={checked.has(file.path)}
+        onChange={() => toggle(file.path)}
+        aria-label={file.path}
+      />
+    ),
+    [checked],
+  );
+  const dirLeading = useCallback(
+    (dir: DirNode) => {
+      const count = dir.files.filter((f) => checked.has(f.path)).length;
+      return (
+        <input
+          type="checkbox"
+          checked={count > 0 && count === dir.files.length}
+          ref={(el) => {
+            if (el) el.indeterminate = count > 0 && count < dir.files.length;
+          }}
+          onChange={() => toggleDir(dir)}
+          aria-label={dir.path}
+        />
+      );
+    },
+    [checked],
+  );
+  const open = useCallback((file: FileChange) => setCurrent(file.path), []);
 
   const currentFile = data?.files.find((f) => f.path === current) ?? null;
 
@@ -343,14 +385,17 @@ export function CompareView({
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder={t('compare.filter', { count: data.files.length })}
               />
+              <FileViewToggle />
             </div>
-            <CompareFileList
-              files={files}
-              current={current}
-              checked={checked}
-              onPick={setCurrent}
-              onToggle={toggle}
-            />
+            <div className="compare-file-list">
+              <FileList
+                files={files}
+                selected={current}
+                onOpen={open}
+                leading={leading}
+                dirLeading={dirLeading}
+              />
+            </div>
             <div className={`compare-actions${picked.length ? ' active' : ''}`}>
               <span className="faint">{t('compare.checked', { count: picked.length })}</span>
               <button
@@ -416,67 +461,3 @@ export function CompareView({
     </div>
   );
 }
-
-/**
- * Fichiers de la comparaison, virtualisés (des milliers entre deux versions éloignées).
- * Astuce React : `memo` + rappels stables (`setCurrent`, `toggle` à état fonctionnel) ;
- * cocher un fichier ne redessine que les lignes visibles.
- */
-const CompareFileList = memo(function CompareFileList({
-  files,
-  current,
-  checked,
-  onPick,
-  onToggle,
-}: {
-  files: FileChange[];
-  current: string | null;
-  checked: ReadonlySet<string>;
-  onPick: (file: string) => void;
-  onToggle: (file: string) => void;
-}) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const virtualizer = useVirtualizer({
-    count: files.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => 30,
-    overscan: 12,
-  });
-  return (
-    <div className="compare-file-list" ref={scrollRef}>
-      <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-        {virtualizer.getVirtualItems().map((item) => {
-          const file = files[item.index];
-          const name = file.path.split('/').pop() ?? file.path;
-          const dir = file.path.slice(0, file.path.length - name.length);
-          return (
-            <div
-              key={file.path}
-              className={`compare-file${file.path === current ? ' active' : ''}`}
-              style={{ transform: `translateY(${item.start}px)` }}
-              onClick={() => onPick(file.path)}
-              title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
-            >
-              <input
-                type="checkbox"
-                checked={checked.has(file.path)}
-                onClick={(e) => e.stopPropagation()}
-                onChange={() => onToggle(file.path)}
-                aria-label={file.path}
-              />
-              <StatusLetter status={file.status} />
-              <span className="compare-file-name ellipsis">
-                {name}
-                {dir && <span className="faint"> {dir}</span>}
-              </span>
-              <span className="file-stats">
-                {file.additions > 0 && <span className="add">+{file.additions}</span>}
-                {file.deletions > 0 && <span className="del">−{file.deletions}</span>}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-});

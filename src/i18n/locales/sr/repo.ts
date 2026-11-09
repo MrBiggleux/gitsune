@@ -462,8 +462,10 @@ export const repo: Messages['repo'] = {
     resolvedFile: '{file} razrešen',
     choices: {
       ours: 'Naša',
+      oursWith: 'Naša · {label}',
       oursTitle: 'Zadrži verziju iz trenutne grane',
       theirs: 'Njihova',
+      theirsWith: 'Njihova · {label}',
       theirsTitle: 'Zadrži verziju iz grane koja se merge-uje',
       both: 'Obe',
       bothTitle: 'Naša, pa njihova',
@@ -512,6 +514,10 @@ export const repo: Messages['repo'] = {
     edit: 'Uredi',
     backToChoices: 'Nazad na izbore',
     chooseEach: 'Izaberite rešenje za svaki konflikt ili uredite rezultat',
+    markersLeftTitle: 'Oznake konflikta su još tu',
+    markersLeftMessage:
+      'Rezultat još sadrži redove „<<<<<<<” ili „>>>>>>>”: označen kao rešen, {file} bi ih zadržao. Vratite se na izbore ili ispravite tekst, ili ipak označite.',
+    markersLeftConfirm: 'Ipak označi',
     markResolved: 'Označi kao razrešen',
     identicalLines: {
       one: '{count} identična linija',

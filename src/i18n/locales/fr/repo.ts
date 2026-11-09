@@ -423,8 +423,10 @@ export const repo = {
     resolvedFile: '{file} résolu',
     choices: {
       ours: 'La nôtre',
+      oursWith: 'La nôtre · {label}',
       oursTitle: 'Garder la version de la branche courante',
       theirs: 'La leur',
+      theirsWith: 'La leur · {label}',
       theirsTitle: 'Garder la version de la branche mergée',
       both: 'Les deux',
       bothTitle: 'La nôtre puis la leur',
@@ -468,6 +470,10 @@ export const repo = {
     edit: 'Éditer',
     backToChoices: 'Revenir aux choix',
     chooseEach: 'Faites un choix pour chaque conflit, ou éditez le résultat',
+    markersLeftTitle: 'Des marqueurs de conflit subsistent',
+    markersLeftMessage:
+      'Le résultat contient encore des lignes « <<<<<<< » ou « >>>>>>> » : marqué comme résolu, {file} les garderait. Revenez aux choix ou corrigez le texte, ou marquez quand même.',
+    markersLeftConfirm: 'Marquer quand même',
     markResolved: 'Marquer comme résolu',
     identicalLines: { one: '{count} ligne identique', other: '{count} lignes identiques' },
     conflictN: 'Conflit {n}',

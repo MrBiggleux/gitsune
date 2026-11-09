@@ -34,14 +34,34 @@ export interface ParsedConflicts {
   trailingEol: boolean;
 }
 
+/** Ligne de marqueur (`<<<<<<<`, `|||||||`, `=======`, `>>>>>>>`), suivie d'un libellé ou non. */
 const marker = (line: string, char: string) =>
-  line.startsWith(char.repeat(7)) && (line.length === 7 || line[7] === ' ');
+  line.startsWith(char.repeat(7)) && (line.length === 7 || line[7] === ' ' || line[7] === '\t');
+
+/**
+ * Le texte contient encore un début ou une fin de conflit (`<<<<<<<` ou `>>>>>>>` en tête de
+ * ligne) : un résultat ainsi marqué comme résolu laisserait les marqueurs dans le fichier.
+ */
+export const hasConflictMarkers = (text: string) =>
+  text.split('\n').some((raw) => {
+    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+    return marker(line, '<') || marker(line, '>');
+  });
 
 export function parseConflicts(text: string): ParsedConflicts {
-  const eol = text.includes('\r\n') ? '\r\n' : '\n';
-  const trailingEol = text.endsWith(eol);
-  const lines = text.split(eol);
-  if (trailingEol) lines.pop();
+  // Fins de ligne lues ligne par ligne : un fichier aux fins de ligne mêlées (CRLF sous
+  // Windows, LF des marqueurs écrits par un outil, ou l'inverse) garde tous ses marqueurs
+  // reconnus ; il est réécrit avec sa fin de ligne majoritaire.
+  const raw = text.split('\n');
+  const trailingEol = raw.length > 1 && raw[raw.length - 1] === '';
+  if (trailingEol) raw.pop();
+  let crlf = 0;
+  const lines = raw.map((line) => {
+    if (!line.endsWith('\r')) return line;
+    crlf++;
+    return line.slice(0, -1);
+  });
+  const eol: '\n' | '\r\n' = crlf > 0 && crlf >= lines.length - crlf ? '\r\n' : '\n';
 
   const chunks: Chunk[] = [];
   let common: string[] = [];
@@ -71,6 +91,10 @@ export function parseConflicts(text: string): ParsedConflicts {
       } else if (section === 'theirs' && marker(l, '>')) {
         end = j;
         theirsLabel = l.slice(8).trim();
+        break;
+      } else if (marker(l, '<')) {
+        // Un nouveau début avant la fin : le premier était incomplet (ou imbriqué, ce que
+        // Git ne produit pas) ; il reste tel quel et la lecture reprend ici.
         break;
       } else if (section === 'ours') ours.push(l);
       else if (section === 'base') base!.push(l);

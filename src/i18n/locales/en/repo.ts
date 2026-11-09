@@ -418,8 +418,10 @@ export const repo: Messages['repo'] = {
     resolvedFile: '{file} resolved',
     choices: {
       ours: 'Ours',
+      oursWith: 'Ours · {label}',
       oursTitle: 'Keep the version from the current branch',
       theirs: 'Theirs',
+      theirsWith: 'Theirs · {label}',
       theirsTitle: 'Keep the version from the merged branch',
       both: 'Both',
       bothTitle: 'Ours, then theirs',
@@ -466,6 +468,10 @@ export const repo: Messages['repo'] = {
     edit: 'Edit',
     backToChoices: 'Back to choices',
     chooseEach: 'Make a choice for each conflict, or edit the result',
+    markersLeftTitle: 'Conflict markers remain',
+    markersLeftMessage:
+      'The result still contains “<<<<<<<” or “>>>>>>>” lines: marked as resolved, {file} would keep them. Go back to the choices or fix the text, or mark it anyway.',
+    markersLeftConfirm: 'Mark anyway',
     markResolved: 'Mark as resolved',
     identicalLines: { one: '{count} identical line', other: '{count} identical lines' },
     conflictN: 'Conflict {n}',

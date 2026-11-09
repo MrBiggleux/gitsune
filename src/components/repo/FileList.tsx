@@ -156,9 +156,13 @@ interface FileListProps {
   onContextMenu?: (e: React.MouseEvent, file: FileChange) => void;
   /** Boutons affichés au survol d'un fichier. */
   actions?: (file: FileChange) => ReactNode;
+  /** Élément toujours visible devant un fichier (case à cocher d'une sélection). */
+  leading?: (file: FileChange) => ReactNode;
   /** Arborescence : menu et boutons d'un dossier (reçoivent ses fichiers). */
   onDirContextMenu?: (e: React.MouseEvent, dir: DirNode, tree: TreeControls) => void;
   dirActions?: (dir: DirNode) => ReactNode;
+  /** Arborescence : élément toujours visible devant un dossier (case pour ses fichiers). */
+  dirLeading?: (dir: DirNode) => ReactNode;
 }
 
 /** Actions sur l'arbre, pour les menus contextuels des dossiers. */
@@ -176,7 +180,7 @@ export const FileList = memo(function FileList(props: FileListProps) {
   return view === 'tree' ? <FileTree {...props} /> : <FlatList {...props} />;
 });
 
-function FlatList({ files, selected, onOpen, onContextMenu, actions }: FileListProps) {
+function FlatList({ files, selected, onOpen, onContextMenu, actions, leading }: FileListProps) {
   return (
     <Rows
       className="file-list"
@@ -197,6 +201,7 @@ function FlatList({ files, selected, onOpen, onContextMenu, actions }: FileListP
             onOpen={onOpen}
             onContextMenu={onContextMenu}
             actions={actions}
+            leading={leading}
           />
         );
       }}
@@ -288,8 +293,10 @@ function FileTree({
   onOpen,
   onContextMenu,
   actions,
+  leading,
   onDirContextMenu,
   dirActions,
+  dirLeading,
 }: FileListProps) {
   const icons = useSettings((s) => s.fileIcons);
   const tree = useMemo(() => buildFileTree(files), [files]);
@@ -325,6 +332,11 @@ function FileTree({
             onContextMenu={onDirContextMenu && ((e) => onDirContextMenu(e, node, controls))}
             title={node.path}
           >
+            {dirLeading && (
+              <span className="file-leading" onClick={(e) => e.stopPropagation()}>
+                {dirLeading(node)}
+              </span>
+            )}
             <ChevronRight
               size={13}
               className={`tree-chevron${collapsed.has(node.path) ? '' : ' open'}`}
@@ -356,6 +368,7 @@ function FileTree({
             onOpen={onOpen}
             onContextMenu={onContextMenu}
             actions={actions}
+            leading={leading}
           />
         );
       }}
@@ -389,6 +402,7 @@ const FileRow = memo(function FileRow({
   onOpen,
   onContextMenu,
   actions,
+  leading,
 }: {
   file: FileChange;
   name: string;
@@ -400,6 +414,7 @@ const FileRow = memo(function FileRow({
   onOpen: (file: FileChange) => void;
   onContextMenu?: (e: React.MouseEvent, file: FileChange) => void;
   actions?: (file: FileChange) => ReactNode;
+  leading?: (file: FileChange) => ReactNode;
 }) {
   const t = useT();
   const icons = useSettings((s) => s.fileIcons);
@@ -412,6 +427,11 @@ const FileRow = memo(function FileRow({
       onContextMenu={onContextMenu && ((e) => onContextMenu(e, file))}
       title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
     >
+      {leading && (
+        <span className="file-leading" onClick={(e) => e.stopPropagation()}>
+          {leading(file)}
+        </span>
+      )}
       <StatusLetter status={file.status} />
       {file.directory ? (
         <Folder size={14} className={`tree-folder${icons ? ' colored' : ''}`} />
