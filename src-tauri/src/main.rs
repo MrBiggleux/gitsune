@@ -7,5 +7,10 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("--mcp") {
         std::process::exit(gitsune_lib::run_mcp());
     }
+    // Programme de saisie de Git et de SSH (`GIT_ASKPASS`) pendant un transfert par le Git
+    // externe : répond à la question posée en argument, puis quitte.
+    if std::env::args().nth(1).as_deref() == Some(gitsune_core::external::ASKPASS_ARG) {
+        std::process::exit(gitsune_lib::run_askpass());
+    }
     gitsune_lib::run()
 }

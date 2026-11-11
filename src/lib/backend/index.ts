@@ -94,6 +94,7 @@ import type {
   ProjectItemMove,
   ProjectList,
   ProjectSummary,
+  ExternalGitInfo,
   LfsInfo,
   LfsStatus,
   LogOptions,
@@ -531,6 +532,8 @@ export interface Backend {
     options: FlowFinishOptions,
   ): Promise<MergeOutcome>;
   lfsInfo(path: string): Promise<LfsInfo>;
+  /** Git externe (système ou embarqué) utilisable pour les transferts. */
+  externalGitInfo(): Promise<ExternalGitInfo>;
   /** État détaillé : motifs et fichiers, pointeurs, contenus manquants, cache local. */
   lfsStatus(path: string): Promise<LfsStatus>;
   /** `git lfs install --local`. */

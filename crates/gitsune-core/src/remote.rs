@@ -11,6 +11,7 @@ use git2::{
 };
 
 use crate::error::{Error, ErrorCode, Result};
+use crate::external::ExternalGit;
 use crate::hosted::url_host;
 use crate::ops::{merge_in, rebase_in};
 use crate::repo::{self, open};
@@ -653,14 +654,43 @@ pub fn fetch(
     creds: &dyn CredentialProvider,
     progress: ProgressFn<'_>,
 ) -> Result<()> {
+    fetch_with(path, options, creds, progress, None)
+}
+
+/// Comme [`fetch`], par le Git externe s'il est donné (`external`).
+pub fn fetch_with(
+    path: &str,
+    options: &FetchOptions,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+    external: Option<&ExternalGit>,
+) -> Result<()> {
     let repo = open(path)?;
     let names: Vec<String> = match &options.remote {
         Some(name) => vec![name.clone()],
         None => repo::strings(&repo.remotes()?),
     };
-    let result = fetch_each(&repo, &names, options.prune, creds, progress);
+    let result = fetch_each(&repo, &names, options.prune, creds, progress, external);
     done(progress);
     result
+}
+
+/// Un remote, par le moteur embarqué ou le Git externe.
+fn fetch_one(
+    repo: &Repository,
+    name: &str,
+    prune: bool,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+    external: Option<&ExternalGit>,
+) -> Result<()> {
+    match external {
+        Some(git) => {
+            let path = repo::workdir(repo)?.to_string_lossy().into_owned();
+            git.fetch_remote(&path, name, prune, creds, progress)
+        }
+        None => fetch_remote(repo, name, prune, creds, progress),
+    }
 }
 
 /// Récupère chacun des remotes `names`, même quand l'un d'eux échoue (hôte SSH injoignable,
@@ -672,10 +702,11 @@ fn fetch_each(
     prune: bool,
     creds: &dyn CredentialProvider,
     progress: ProgressFn<'_>,
+    external: Option<&ExternalGit>,
 ) -> Result<()> {
     let mut first: Option<Error> = None;
     for name in names {
-        if let Err(mut error) = fetch_remote(repo, name, prune, creds, progress) {
+        if let Err(mut error) = fetch_one(repo, name, prune, creds, progress, external) {
             if names.len() > 1 {
                 error.detail = Some(match error.detail.take() {
                     Some(detail) => format!("« {name} » : {detail}"),
@@ -724,24 +755,37 @@ pub fn pull(
     creds: &dyn CredentialProvider,
     progress: ProgressFn<'_>,
 ) -> Result<MergeOutcome> {
+    pull_with(path, options, creds, progress, None)
+}
+
+/// Comme [`pull`] ; la récupération passe par le Git externe s'il est donné, la fusion ou le
+/// rebase restent à libgit2.
+pub fn pull_with(
+    path: &str,
+    options: &PullOptions,
+    creds: &dyn CredentialProvider,
+    progress: ProgressFn<'_>,
+    external: Option<&ExternalGit>,
+) -> Result<MergeOutcome> {
     let repo = open(path)?;
     let (branch, upstream, upstream_remote) = current_upstream(&repo)?;
     let remote = options.remote.clone().unwrap_or(upstream_remote);
     // Le remote de la branche suivie d'abord : sans lui, pas de pull. Avec « fetch de tous
     // les remotes », un autre remote en échec (SSH injoignable…) n'empêche pas le pull.
-    fetch_remote(
+    fetch_one(
         &repo,
         &remote,
         options.fetch_all && options.prune,
         creds,
         progress,
+        external,
     )?;
     if options.fetch_all {
         let others: Vec<String> = repo::strings(&repo.remotes()?)
             .into_iter()
             .filter(|name| *name != remote)
             .collect();
-        if let Err(error) = fetch_each(&repo, &others, options.prune, creds, progress) {
+        if let Err(error) = fetch_each(&repo, &others, options.prune, creds, progress, external) {
             log::warn!("pull : autre remote non récupéré ({error})");
         }
     }

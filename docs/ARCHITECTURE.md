@@ -125,6 +125,20 @@
   reportés sur leurs URL par `AppCredentials::with_remotes` ; sans choix, un sous-module suit
   le remote du dépôt qui partage son hôte et son propriétaire (`submoduleAccountOf`), pas le
   compte d'`origin`, qui pouvait être celui d'une autre organisation.
+- **Git externe pour les transferts** (`external.rs`, réglage « Moteur Git » : `GitEngine` dans
+  `CloneOptions`, `FetchOptions`, `PullOptions`) : clonage et fetch (donc la partie fetch du
+  pull) par le `git` du système ou la distribution embarquée, qui résout les deltas sur tous
+  les cœurs et extrait les fichiers en parallèle là où libgit2 n'a qu'un fil (mesure sur
+  git/git servi en local : 40 s contre 33 s, écart croissant avec le nombre de cœurs et sous
+  Windows). Tout le reste reste à libgit2 sur le même dépôt. Identifiants : Gitsune se lance
+  lui-même comme programme de saisie (`GIT_ASKPASS`, `SSH_ASKPASS`, `gitsune --askpass`) et
+  répond par une liaison locale éphémère (127.0.0.1, clé à usage unique dans
+  `GITSUNE_ASKPASS`) : identifiant et jeton du compte pour l'adresse demandée, phrase de passe
+  d'une clé ; clé SSH du compte par `GIT_SSH_COMMAND` ; assistants d'identification de Git
+  écartés quand Gitsune connaît un compte. Aucun secret dans l'environnement, les arguments ni
+  un fichier. Progression lue sur `--progress` (mêmes phases), erreurs traduites
+  (`authFailed`, `network`, `notFound`, `destinationExists`, sinon `commandFailed` avec les
+  dernières lignes). Sans Git disponible, le moteur embarqué sert (journal).
 - **Git LFS** n'est pas géré par libgit2 : les installateurs embarquent une distribution Git
   portable (`npm run git:bundle`, dugite-native, avec git-lfs) utilisée uniquement pour LFS ; à
   défaut, le Git installé sur le système. libgit2 n'exécutant pas les filtres externes, un

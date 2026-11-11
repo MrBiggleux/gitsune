@@ -81,6 +81,19 @@ pub fn run_mcp() -> i32 {
     }
 }
 
+/// Programme de saisie (`gitsune --askpass <question>`) : la réponse de l'opération en cours
+/// sur la sortie standard (vide hors d'une opération de Gitsune). Code de sortie.
+pub fn run_askpass() -> i32 {
+    let prompt: Vec<String> = std::env::args().skip(2).collect();
+    match gitsune_core::external::askpass_client(&prompt.join(" ")) {
+        Some(answer) => {
+            println!("{answer}");
+            0
+        }
+        None => 1,
+    }
+}
+
 pub fn run() {
     applog::install_panic_hook();
     tauri::Builder::default()
@@ -294,6 +307,7 @@ pub fn run() {
             commands::flow_start,
             commands::flow_finish,
             commands::lfs_info,
+            commands::external_git_info,
             commands::lfs_status,
             commands::lfs_install,
             commands::lfs_prune,

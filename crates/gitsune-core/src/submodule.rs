@@ -419,6 +419,7 @@ mod tests {
             account_id: None,
             submodules,
             branch: None,
+            engine: Default::default(),
         };
         let bare = remote::clone(&options("sans", false), &NoCredentials, &progress).unwrap();
         assert_eq!(
@@ -471,6 +472,7 @@ mod tests {
             account_id: None,
             submodules: false,
             branch: None,
+            engine: Default::default(),
         };
         let clone = remote::clone(&options, &NoCredentials, &progress).unwrap();
         update(&clone, None, true, true, &NoCredentials, &progress).unwrap();

@@ -428,6 +428,14 @@ export const dialogs = {
     fileIcons: 'Icônes des fichiers',
     fileIconsDesc:
       'Une icône colorée selon le type de fichier dans les listes et l’arborescence des changements.',
+    engineTitle: 'Moteur Git',
+    engine: 'Transferts (clonage, fetch, pull)',
+    engineEmbedded: 'Embarqué (libgit2)',
+    engineExternal: 'Git externe',
+    engineDesc:
+      'Le Git externe résout les deltas sur tous les cœurs et extrait les fichiers en parallèle : clonage et fetch plus rapides sur un gros dépôt. Gitsune lui fournit les identifiants de ses comptes. Le reste (historique, diff, commits, fusions) reste au moteur embarqué.',
+    engineFound: 'Git {version} · {path}',
+    engineMissing: 'Aucun Git trouvé : le moteur embarqué est utilisé.',
     sync: 'Synchronisation',
     pullRebase: 'Pull avec rebase',
     pullRebaseDesc:

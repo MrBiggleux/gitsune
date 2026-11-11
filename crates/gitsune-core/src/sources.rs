@@ -1024,6 +1024,7 @@ impl SourcesStore {
                 account_id: None,
                 submodules: false,
                 branch: None,
+                engine: Default::default(),
             },
             creds,
             &progress,

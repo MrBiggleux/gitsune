@@ -3887,6 +3887,9 @@ export const demoBackend: Backend = {
       patterns: [...repo.lfs],
     };
   },
+  async externalGitInfo() {
+    return { available: true, path: '/usr/bin/git', version: '2.47.1' };
+  },
   async lfsStatus(path) {
     await read();
     const repo = repoAt(path);

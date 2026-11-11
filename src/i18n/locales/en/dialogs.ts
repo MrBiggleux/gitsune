@@ -424,6 +424,14 @@ export const dialogs: Messages['dialogs'] = {
     sidebarCounted: 'Their count stays visible in the toolbar.',
     fileIcons: 'File icons',
     fileIconsDesc: 'A colored icon matching the file type in change lists and trees.',
+    engineTitle: 'Git engine',
+    engine: 'Transfers (clone, fetch, pull)',
+    engineEmbedded: 'Embedded (libgit2)',
+    engineExternal: 'External Git',
+    engineDesc:
+      'External Git resolves deltas on every core and checks out files in parallel: faster clone and fetch on a large repository. Gitsune provides it with its accounts’ credentials. Everything else (history, diff, commits, merges) stays with the embedded engine.',
+    engineFound: 'Git {version} · {path}',
+    engineMissing: 'No Git found: the embedded engine is used.',
     sync: 'Sync',
     pullRebase: 'Pull with rebase',
     pullRebaseDesc:

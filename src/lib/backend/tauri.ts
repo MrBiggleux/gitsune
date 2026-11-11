@@ -380,6 +380,7 @@ export const tauriBackend: Backend = {
   flowFinish: (path, kind, name, options) =>
     call<never>('flow_finish')({ path, kind, name, options }),
   lfsInfo: (path) => call<never>('lfs_info')({ path }),
+  externalGitInfo: () => call<never>('external_git_info')({}),
   lfsStatus: (path) => call<never>('lfs_status')({ path }),
   lfsInstall: (path) => call<void>('lfs_install')({ path }),
   lfsPrune: (path) => call<number>('lfs_prune')({ path }),

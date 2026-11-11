@@ -15,6 +15,7 @@ pub mod compare;
 mod config_text;
 pub mod conflicts;
 pub mod diff;
+pub mod external;
 pub mod flow;
 pub mod gitignore;
 pub mod history;

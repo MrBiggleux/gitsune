@@ -426,6 +426,14 @@ export const dialogs: Messages['dialogs'] = {
     sidebarCounted: 'Njihov broj ostaje prikazan na traci sa alatkama.',
     fileIcons: 'Ikone fajlova',
     fileIconsDesc: 'Obojena ikona prema tipu fajla u listama i stablu izmena.',
+    engineTitle: 'Git pogon',
+    engine: 'Prenosi (kloniranje, fetch, pull)',
+    engineEmbedded: 'Ugrađeni (libgit2)',
+    engineExternal: 'Spoljni Git',
+    engineDesc:
+      'Spoljni Git razrešava delte na svim jezgrima i paralelno izdvaja fajlove: brže kloniranje i fetch na velikom repozitorijumu. Gitsune mu daje akreditive svojih naloga. Sve ostalo (istorija, diff, commitovi, spajanja) ostaje ugrađenom pogonu.',
+    engineFound: 'Git {version} · {path}',
+    engineMissing: 'Git nije pronađen: koristi se ugrađeni pogon.',
     sync: 'Sinhronizacija',
     pullRebase: 'Pull sa rebase-om',
     pullRebaseDesc:

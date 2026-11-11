@@ -427,8 +427,22 @@ export interface MergeOptions {
 
 export type ResetMode = 'soft' | 'mixed' | 'hard';
 
+/**
+ * Moteur des transferts (clonage, fetch, partie fetch du pull) : libgit2 embarqué, ou le Git
+ * externe (système ou distribution embarquée), plus rapide sur un gros dépôt.
+ */
+export type GitEngine = 'embedded' | 'external';
+
+/** Git externe disponible pour les transferts (Réglages › Git). */
+export interface ExternalGitInfo {
+  available: boolean;
+  path: string | null;
+  version: string | null;
+}
+
 export interface PullOptions {
   remote?: string;
+  engine?: GitEngine;
   /** Rebaser plutôt que fusionner. */
   rebase: boolean;
   /** Avance rapide seulement (`pull.ff=only`) : erreur `notFastForward` sinon. */
@@ -461,6 +475,7 @@ export interface PushOptions {
 export interface FetchOptions {
   /** Défaut : tous les remotes. */
   remote?: string;
+  engine?: GitEngine;
   prune: boolean;
   accountId?: string;
   /** Compte de chaque remote (nom → compte) : prime sur `accountId`. */
@@ -476,6 +491,7 @@ export interface RemoteCheck {
 
 export interface CloneOptions {
   url: string;
+  engine?: GitEngine;
   /** Dossier parent ; le dépôt est cloné dans `parent/<nom>`. */
   parent: string;
   /** Nom du dossier (défaut : déduit de l'URL). */
