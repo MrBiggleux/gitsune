@@ -1,5 +1,5 @@
 import { ScanSearch, Sparkles, Square } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { splitCommitMessage } from '../../lib/assist';
 import { backend } from '../../lib/backend';
@@ -13,7 +13,7 @@ import { confirm, useUi } from '../../store/ui';
  * de l'eau dans le résumé et la description ; un second clic arrête la rédaction. Sans
  * fournisseur ni clé, il ouvre Réglages › IA.
  */
-export function CommitAiButton({
+export const CommitAiButton = memo(function CommitAiButton({
   path,
   staged,
   hasText,
@@ -124,13 +124,19 @@ export function CommitAiButton({
       {running ? <Square size={11} /> : <Sparkles size={14} />}
     </button>
   );
-}
+});
 
 /**
  * Bouton « Relire avec l'IA » de la zone de commit (affiché une fois un fournisseur choisi) :
  * ouvre la revue du diff indexé.
  */
-export function ReviewButton({ path, staged }: { path: string; staged: number }) {
+export const ReviewButton = memo(function ReviewButton({
+  path,
+  staged,
+}: {
+  path: string;
+  staged: number;
+}) {
   const t = useT();
   const enabled = useAiEnabled();
   const ready = useAiReady();
@@ -150,4 +156,4 @@ export function ReviewButton({ path, staged }: { path: string; staged: number })
       <ScanSearch size={14} />
     </button>
   );
-}
+});

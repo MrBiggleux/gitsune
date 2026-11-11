@@ -1,6 +1,6 @@
 import { CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { memo } from 'react';
+import { memo, useCallback, useLayoutEffect, useRef } from 'react';
 import { useT } from '../../i18n';
 import {
   parseHeader,
@@ -36,88 +36,26 @@ export const ConventionBar = memo(function ConventionBar({
   const types = header ? [] : typeSuggestions(summary, rules.types);
   const scopes = header && header.scope === null ? rules.scopes : [];
   const hint = issueText(t, issue);
+  // Les puces lisent le résumé au clic seulement : une ref le leur donne, sans en faire une
+  // prop qui changerait à chaque frappe.
+  const latest = useRef(summary);
+  useLayoutEffect(() => {
+    latest.current = summary;
+  });
+  const apply = useCallback(
+    (edit: (summary: string) => string) => onChange(edit(latest.current)),
+    [onChange],
+  );
   return (
     <div className="convention-bar">
-      <div className="convention-chips">
-        <AnimatePresence initial={false} mode="popLayout">
-          {types.map((type) => (
-            <motion.button
-              key={`type-${type}`}
-              layout
-              type="button"
-              className="convention-chip type"
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.85 }}
-              transition={{ duration: 0.12 }}
-              onClick={() => onChange(withType(summary, type))}
-            >
-              {type}
-            </motion.button>
-          ))}
-          {header && (
-            <motion.button
-              key="type-current"
-              layout
-              type="button"
-              className="convention-chip type active"
-              title={t('repoSettings.convention.changeType')}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => onChange(header.description)}
-            >
-              {header.type}
-            </motion.button>
-          )}
-          {header && (
-            <motion.button
-              key="breaking"
-              layout
-              type="button"
-              className={`convention-chip breaking${header.breaking ? ' active' : ''}`}
-              title={t('repoSettings.convention.breaking')}
-              aria-pressed={header.breaking}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => onChange(toggleBreaking(summary))}
-            >
-              !
-            </motion.button>
-          )}
-          {scopes.map((scope) => (
-            <motion.button
-              key={`scope-${scope}`}
-              layout
-              type="button"
-              className="convention-chip scope"
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.85 }}
-              transition={{ duration: 0.12 }}
-              onClick={() => onChange(withScope(summary, scope))}
-            >
-              ({scope})
-            </motion.button>
-          ))}
-          {header?.scope && (
-            <motion.button
-              key="scope-current"
-              layout
-              type="button"
-              className="convention-chip scope active"
-              title={t('repoSettings.convention.removeScope')}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => onChange(withScope(summary, null))}
-            >
-              ({header.scope})
-            </motion.button>
-          )}
-        </AnimatePresence>
-      </div>
+      <ConventionChips
+        types={types.join('\n')}
+        scopes={scopes.join('\n')}
+        type={header?.type ?? null}
+        scope={header?.scope ?? null}
+        breaking={header?.breaking ?? null}
+        apply={apply}
+      />
       {summary.trim() && (
         <span
           className={`convention-hint${issue ? (blocking ? ' blocking' : ' warn') : ' ok'}`}
@@ -138,6 +76,117 @@ export const ConventionBar = memo(function ConventionBar({
     </div>
   );
 });
+
+/**
+ * Puces animées (types, portées, `!`). Astuce React : `memo` avec des props simples
+ * (chaînes, booléens) qui ne changent que lorsque l'en-tête ou les suggestions changent ;
+ * sinon, chaque frappe ferait mesurer toutes les puces à motion (`layout` lit la mise en page
+ * avant et après le rendu, coûteux sans GPU).
+ */
+const ConventionChips = memo(function ConventionChips({
+  types,
+  scopes,
+  type,
+  scope,
+  breaking,
+  apply,
+}: {
+  /** Types proposés, un par ligne (une chaîne reste égale d'un rendu à l'autre). */
+  types: string;
+  scopes: string;
+  /** En-tête saisi (`type(portée)!: description`), sinon null. */
+  type: string | null;
+  scope: string | null;
+  breaking: boolean | null;
+  apply: (edit: (summary: string) => string) => void;
+}) {
+  const t = useT();
+  const header = type !== null;
+  return (
+    <div className="convention-chips">
+      <AnimatePresence initial={false} mode="popLayout">
+        {split(types).map((name) => (
+          <motion.button
+            key={`type-${name}`}
+            layout
+            type="button"
+            className="convention-chip type"
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.85 }}
+            transition={{ duration: 0.12 }}
+            onClick={() => apply((summary) => withType(summary, name))}
+          >
+            {name}
+          </motion.button>
+        ))}
+        {header && (
+          <motion.button
+            key="type-current"
+            layout
+            type="button"
+            className="convention-chip type active"
+            title={t('repoSettings.convention.changeType')}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => apply((summary) => parseHeader(summary)?.description ?? summary)}
+          >
+            {type}
+          </motion.button>
+        )}
+        {header && (
+          <motion.button
+            key="breaking"
+            layout
+            type="button"
+            className={`convention-chip breaking${breaking ? ' active' : ''}`}
+            title={t('repoSettings.convention.breaking')}
+            aria-pressed={!!breaking}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => apply(toggleBreaking)}
+          >
+            !
+          </motion.button>
+        )}
+        {split(scopes).map((name) => (
+          <motion.button
+            key={`scope-${name}`}
+            layout
+            type="button"
+            className="convention-chip scope"
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.85 }}
+            transition={{ duration: 0.12 }}
+            onClick={() => apply((summary) => withScope(summary, name))}
+          >
+            ({name})
+          </motion.button>
+        ))}
+        {scope && (
+          <motion.button
+            key="scope-current"
+            layout
+            type="button"
+            className="convention-chip scope active"
+            title={t('repoSettings.convention.removeScope')}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => apply((summary) => withScope(summary, null))}
+          >
+            ({scope})
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+});
+
+const split = (list: string) => (list ? list.split('\n') : []);
 
 function issueText(t: ReturnType<typeof useT>, issue: ConventionIssue | null) {
   if (!issue) return t('repoSettings.convention.ok');

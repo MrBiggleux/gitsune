@@ -40,7 +40,15 @@ import {
   SquareTerminal,
   BriefcaseBusiness,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  memo,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useThemeKind } from '../hooks/useTheme';
 import { LANGUAGES, languageInfo, useT, type MessageKey } from '../i18n';
 import { git } from '../lib/actions';
@@ -131,9 +139,13 @@ function Palette({ onClose }: { onClose: () => void }) {
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const commands = useCommands(onClose);
+  // Astuce React : requête « en retard » (`useDeferredValue`) pour le filtrage et la liste
+  // (`memo`) : le champ affiche chaque caractère tout de suite, la liste suit dès que React a
+  // le temps (un rendu interrompu par la frappe suivante est abandonné).
+  const deferredQuery = useDeferredValue(query);
 
   const results = useMemo(() => {
-    const q = query.trim();
+    const q = deferredQuery.trim();
     if (!q) {
       // Sans requête : actions, puis quelques branches et dépôts.
       const bySection = new Map<string, number>();
@@ -149,7 +161,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       .sort((a, b) => b.score - a.score)
       .slice(0, 60)
       .map((r) => r.c);
-  }, [commands, query]);
+  }, [commands, deferredQuery]);
 
   const active = Math.min(index, Math.max(0, results.length - 1));
 
@@ -209,47 +221,13 @@ function Palette({ onClose }: { onClose: () => void }) {
           />
           <Kbd>{t('dialogs.palette.escape')}</Kbd>
         </div>
-        <div className="palette-list" ref={listRef} role="listbox">
-          {results.length === 0 && (
-            <div className="palette-empty">{t('dialogs.palette.empty')}</div>
-          )}
-          {results.map((c, i) => {
-            // Titre de section au changement de section ; avec une requête, les résultats sont
-            // triés par pertinence : pas de titres.
-            const showHeader = !query.trim() && c.section !== results[i - 1]?.section;
-            return (
-              <div key={c.id}>
-                {showHeader && (
-                  <div className="palette-section">
-                    {t(`dialogs.palette.sections.${c.section}`)}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={i === active}
-                  data-index={i}
-                  className={`palette-item${i === active ? ' active' : ''}`}
-                  onMouseMove={() => i !== active && setIndex(i)}
-                  onClick={() => c.run()}
-                >
-                  {/* Astuce React : un seul surlignage partagé (`layoutId`) glisse d'une ligne à l'autre. */}
-                  {i === active && (
-                    <motion.span
-                      layoutId="palette-active"
-                      className="palette-active"
-                      transition={{ type: 'spring', stiffness: 700, damping: 45 }}
-                    />
-                  )}
-                  <span className="palette-icon">{c.icon}</span>
-                  <span className="palette-label ellipsis">{c.label}</span>
-                  {c.hint && <span className="palette-hint ellipsis">{c.hint}</span>}
-                  {c.shortcut && <span className="palette-shortcut">{c.shortcut}</span>}
-                </button>
-              </div>
-            );
-          })}
-        </div>
+        <PaletteList
+          listRef={listRef}
+          results={results}
+          active={active}
+          grouped={!deferredQuery.trim()}
+          onHover={setIndex}
+        />
         <div className="palette-footer faint">
           <span>
             <Kbd>↑</Kbd> <Kbd>↓</Kbd> {t('dialogs.palette.navigate')}
@@ -262,6 +240,62 @@ function Palette({ onClose }: { onClose: () => void }) {
     </motion.div>
   );
 }
+
+/** Liste des résultats : redessinée seulement quand les résultats ou la ligne active changent. */
+const PaletteList = memo(function PaletteList({
+  listRef,
+  results,
+  active,
+  grouped,
+  onHover,
+}: {
+  listRef: React.RefObject<HTMLDivElement | null>;
+  results: Command[];
+  active: number;
+  /** Sans requête : titres de section (avec une requête, tri par pertinence). */
+  grouped: boolean;
+  onHover: (index: number) => void;
+}) {
+  const t = useT();
+  return (
+    <div className="palette-list" ref={listRef} role="listbox">
+      {results.length === 0 && <div className="palette-empty">{t('dialogs.palette.empty')}</div>}
+      {results.map((c, i) => {
+        // Titre de section au changement de section.
+        const showHeader = grouped && c.section !== results[i - 1]?.section;
+        return (
+          <div key={c.id}>
+            {showHeader && (
+              <div className="palette-section">{t(`dialogs.palette.sections.${c.section}`)}</div>
+            )}
+            <button
+              type="button"
+              role="option"
+              aria-selected={i === active}
+              data-index={i}
+              className={`palette-item${i === active ? ' active' : ''}`}
+              onMouseMove={() => i !== active && onHover(i)}
+              onClick={() => c.run()}
+            >
+              {/* Astuce React : un seul surlignage partagé (`layoutId`) glisse d'une ligne à l'autre. */}
+              {i === active && (
+                <motion.span
+                  layoutId="palette-active"
+                  className="palette-active"
+                  transition={{ type: 'spring', stiffness: 700, damping: 45 }}
+                />
+              )}
+              <span className="palette-icon">{c.icon}</span>
+              <span className="palette-label ellipsis">{c.label}</span>
+              {c.hint && <span className="palette-hint ellipsis">{c.hint}</span>}
+              {c.shortcut && <span className="palette-shortcut">{c.shortcut}</span>}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+});
 
 /** Commandes disponibles selon le contexte (onglet actif, dépôts récents…). */
 function useCommands(close: () => void): Command[] {

@@ -17,7 +17,16 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { t as translate, useLocale, useT } from '../../i18n';
 import { git } from '../../lib/actions';
@@ -104,6 +113,80 @@ function labelsByCommit(refs: RefInfo[]) {
 }
 
 /**
+ * Recherche dans le graphe (message, auteur, SHA). Astuce React : le texte tapé vit ici ;
+ * une frappe ne redessine que ce champ, et le graphe reçoit la requête dans une transition
+ * (`startTransition`) : son rendu, moins prioritaire, cède la place à la frappe suivante.
+ */
+const GraphSearch = memo(function GraphSearch({
+  count,
+  onQuery,
+  onJump,
+}: {
+  /** Nombre de commits trouvés, null sans recherche. */
+  count: number | null;
+  onQuery: (query: string) => void;
+  onJump: (step: 1 | -1) => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const [value, setValue] = useState('');
+  const [focused, setFocused] = useState(false);
+  const change = (next: string) => {
+    setValue(next);
+    startTransition(() => onQuery(next));
+  };
+  return (
+    <div className={`graph-search${focused || value ? ' open' : ''}`}>
+      <Search size={13} />
+      <input
+        placeholder={t('repo.graph.search')}
+        value={value}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onChange={(e) => change(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') onJump(e.shiftKey ? -1 : 1);
+          if (e.key === 'Escape') change('');
+        }}
+      />
+      {count !== null && (
+        <>
+          <span className="graph-search-count">{count.toLocaleString(locale)}</span>
+          <button
+            type="button"
+            className="icon-btn small"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onJump(-1)}
+            title={t('repo.graph.previous', {
+              shortcut: formatShortcut({ shift: true, key: 'Enter' }, t),
+            })}
+          >
+            <ArrowUp size={13} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn small"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onJump(1)}
+            title={t('repo.graph.next', { shortcut: formatShortcut({ key: 'Enter' }, t) })}
+          >
+            <ArrowDown size={13} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn small"
+            onClick={() => change('')}
+            title={t('repo.graph.clear')}
+          >
+            <X size={13} />
+          </button>
+        </>
+      )}
+    </div>
+  );
+});
+
+/**
  * Graphe des commits, virtualisé (des dizaines de milliers de lignes restent fluides).
  * Astuce React : `memo` (la vue du dépôt qui le contient se redessine sans lui) et un
  * sélecteur limité aux champs lus ici : le détail du commit sélectionné, chargé après
@@ -111,7 +194,6 @@ function labelsByCommit(refs: RefInfo[]) {
  */
 export const CommitGraph = memo(function CommitGraph({ path }: { path: string }) {
   const t = useT();
-  const locale = useLocale();
   const repo = useRepos(
     useShallow((s) => {
       const r = s.repos[path];
@@ -130,8 +212,8 @@ export const CommitGraph = memo(function CommitGraph({ path }: { path: string })
   const relative = useSettings((s) => s.relativeDates);
   const rowHeight = ROW_HEIGHTS[density];
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Recherche reçue du champ (`GraphSearch`) dans une transition.
   const [query, setQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
 
   const info = repo?.info;
   const commits = repo?.commits;
@@ -190,8 +272,8 @@ export const CommitGraph = memo(function CommitGraph({ path }: { path: string })
   const width = Math.max(graphWidth(Math.min(lanes, MAX_LANES)), MIN_GRAPH_WIDTH);
 
   // Recherche : texte de chaque commit mis en minuscules une seule fois (pas à chaque
-  // frappe), et saisie « en retard » (`useDeferredValue`) pour rester fluide sur 50 000
-  // commits.
+  // frappe) ; la requête arrive en transition (voir `GraphSearch`), pour rester fluide sur
+  // 50 000 commits.
   const haystacks = useMemo(
     () =>
       (commits ?? []).map(
@@ -199,16 +281,15 @@ export const CommitGraph = memo(function CommitGraph({ path }: { path: string })
       ),
     [commits],
   );
-  const deferredQuery = useDeferredValue(query);
   const matches = useMemo(() => {
-    const q = deferredQuery.trim().toLowerCase();
+    const q = query.trim().toLowerCase();
     if (!q) return null;
     const set = new Set<string>();
     for (const [id, text] of haystacks) {
       if (id.startsWith(q) || text.includes(q)) set.add(id);
     }
     return set;
-  }, [haystacks, deferredQuery]);
+  }, [haystacks, query]);
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -257,22 +338,10 @@ export const CommitGraph = memo(function CommitGraph({ path }: { path: string })
     if (selectedIndex >= 0) virtualizer.scrollToIndex(selectedIndex, { align: 'auto' });
   }, [selectedIndex, virtualizer]);
 
-  if (!repo || !info) return null;
-
   const select = (row: Row) =>
     useRepos
       .getState()
       .select(path, row.commit ? { kind: 'commit', id: row.commit.id } : { kind: 'wip' });
-
-  const onKey = (e: React.KeyboardEvent) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
-    const next = Math.max(
-      0,
-      Math.min(rows.length - 1, selectedIndex + (e.key === 'ArrowDown' ? 1 : -1)),
-    );
-    if (rows[next]) select(rows[next]);
-  };
 
   const jumpToMatch = (step: 1 | -1) => {
     if (!matches?.size) return;
@@ -285,6 +354,24 @@ export const CommitGraph = memo(function CommitGraph({ path }: { path: string })
         return;
       }
     }
+  };
+  // Fonction stable pour le champ de recherche (`memo`) : elle appelle la dernière version.
+  const jumpRef = useRef(jumpToMatch);
+  useLayoutEffect(() => {
+    jumpRef.current = jumpToMatch;
+  });
+  const jump = useCallback((step: 1 | -1) => jumpRef.current(step), []);
+
+  if (!repo || !info) return null;
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const next = Math.max(
+      0,
+      Math.min(rows.length - 1, selectedIndex + (e.key === 'ArrowDown' ? 1 : -1)),
+    );
+    if (rows[next]) select(rows[next]);
   };
 
   if (!rows.length) {
@@ -317,53 +404,7 @@ export const CommitGraph = memo(function CommitGraph({ path }: { path: string })
         <div className="col-message">
           {t('repo.graph.colMessage')}
           <GraphScopeButton path={path} />
-          <div className={`graph-search${searchOpen || query ? ' open' : ''}`}>
-            <Search size={13} />
-            <input
-              placeholder={t('repo.graph.search')}
-              value={query}
-              onFocus={() => setSearchOpen(true)}
-              onBlur={() => setSearchOpen(false)}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') jumpToMatch(e.shiftKey ? -1 : 1);
-                if (e.key === 'Escape') setQuery('');
-              }}
-            />
-            {matches && (
-              <>
-                <span className="graph-search-count">{matches.size.toLocaleString(locale)}</span>
-                <button
-                  type="button"
-                  className="icon-btn small"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => jumpToMatch(-1)}
-                  title={t('repo.graph.previous', {
-                    shortcut: formatShortcut({ shift: true, key: 'Enter' }, t),
-                  })}
-                >
-                  <ArrowUp size={13} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn small"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => jumpToMatch(1)}
-                  title={t('repo.graph.next', { shortcut: formatShortcut({ key: 'Enter' }, t) })}
-                >
-                  <ArrowDown size={13} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn small"
-                  onClick={() => setQuery('')}
-                  title={t('repo.graph.clear')}
-                >
-                  <X size={13} />
-                </button>
-              </>
-            )}
-          </div>
+          <GraphSearch count={matches ? matches.size : null} onQuery={setQuery} onJump={jump} />
         </div>
         {showIssues && <div className="col-issues">{t('repo.graph.colIssues')}</div>}
         <div className="col-author">{t('repo.graph.colAuthor')}</div>

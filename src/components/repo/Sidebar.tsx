@@ -24,8 +24,8 @@ import {
 } from 'lucide-react';
 import {
   memo,
+  startTransition,
   useCallback,
-  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -100,6 +100,35 @@ function ChangesEntry({
 }
 
 /**
+ * Champ du filtre des branches et des tags. Astuce React : le texte tapé vit ici (état
+ * local) ; chaque frappe ne redessine que ce champ. La barre latérale reçoit le filtre dans
+ * une transition (`startTransition`) : rendu de faible priorité, interrompu par la frappe
+ * suivante, qui ne retarde donc jamais l'affichage du caractère.
+ */
+const FilterInput = memo(function FilterInput({
+  placeholder,
+  onFilter,
+}: {
+  placeholder: string;
+  onFilter: (value: string) => void;
+}) {
+  const [value, setValue] = useState('');
+  const change = (next: string) => {
+    setValue(next);
+    startTransition(() => onFilter(next));
+  };
+  return (
+    <input
+      className="sidebar-filter-input"
+      placeholder={placeholder}
+      value={value}
+      onChange={(e) => change(e.target.value)}
+      onKeyDown={(e) => e.key === 'Escape' && change('')}
+    />
+  );
+});
+
+/**
  * Panneau gauche : branches locales, remotes, pull requests, issues, sous-modules, tags et
  * remises ; chaque section peut être masquée (clic droit sur son titre).
  */
@@ -133,13 +162,12 @@ export const Sidebar = memo(function Sidebar({
   const visible = useVisibleRefs(path, repo?.refs);
   const hiddenCount = useHiddenCount(path, repo?.refs);
   const showHidden = useRepoSettings((s) => !!s.showHidden[path]);
-  // Astuce React : filtre « en retard » (`useDeferredValue`) : la saisie reste fluide, la
-  // liste suit quand React a le temps (des milliers de branches et de tags).
-  const deferredFilter = useDeferredValue(filter);
+  // Filtre reçu dans une transition (voir `FilterInput`) : la liste suit quand React a le
+  // temps (des milliers de branches et de tags), la saisie reste fluide.
   const refs = useMemo(() => {
-    const q = deferredFilter.trim().toLowerCase();
+    const q = filter.trim().toLowerCase();
     return visible.filter((r) => !q || r.shorthand.toLowerCase().includes(q));
-  }, [visible, deferredFilter]);
+  }, [visible, filter]);
   const tagSort = useSettings((s) => s.tagSort);
   // Arbres et tri des tags : recalculés seulement quand les références changent (pas à
   // chaque rendu de la barre latérale, sections repliées comprises).
@@ -216,13 +244,7 @@ export const Sidebar = memo(function Sidebar({
       {filterable && (
         <div className="sidebar-filter">
           <Search size={14} />
-          <input
-            className="sidebar-filter-input"
-            placeholder={t('repo.sidebar.filter')}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && setFilter('')}
-          />
+          <FilterInput placeholder={t('repo.sidebar.filter')} onFilter={setFilter} />
         </div>
       )}
       <div className="sidebar-scroll">
@@ -271,7 +293,7 @@ export const Sidebar = memo(function Sidebar({
               path={path}
               onSelect={select}
               forced={forced}
-              reset={deferredFilter}
+              reset={filter}
             />
           </Section>
         )}
@@ -296,7 +318,7 @@ export const Sidebar = memo(function Sidebar({
               path={path}
               onSelect={select}
               forced={forced}
-              reset={deferredFilter}
+              reset={filter}
             />
           </Section>
         )}
@@ -399,7 +421,7 @@ export const Sidebar = memo(function Sidebar({
               path={path}
               onSelect={select}
               forced={forced}
-              reset={deferredFilter}
+              reset={filter}
             />
           </Section>
         )}

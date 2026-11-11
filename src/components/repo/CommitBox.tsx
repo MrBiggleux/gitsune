@@ -1,5 +1,5 @@
 import { ArrowUpFromLine } from 'lucide-react';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
@@ -111,6 +111,25 @@ export const CommitBox = memo(function CommitBox({
 
   const messageHeight = useLayout((s) => s.sizes.wipMessage);
 
+  // Astuce React : rappels stables (`useCallback`) pour les boutons en `memo` : une frappe ne
+  // redessine ni le bouton IA ni celui des langues, seulement les champs.
+  const onAiMessage = useCallback((nextSummary: string, nextBody: string) => {
+    setSummary(nextSummary);
+    setBody(nextBody);
+  }, []);
+  const onOwnLanguages = useCallback(
+    (spellLanguages: SpellLanguage[]) => {
+      // Enregistré au niveau du dépôt (pas dans les règles héritées).
+      const own = useRepoSettings.getState().infos[path]?.settings;
+      if (own)
+        void useRepoSettings
+          .getState()
+          .save(path, { ...own, spellLanguages })
+          .catch((error: unknown) => notify.error(t('repoSettings.saveFailed'), error, { path }));
+    },
+    [path, t],
+  );
+
   const toggleAmend = async (on: boolean) => {
     setAmend(on);
     if (on && !summary.trim()) {
@@ -191,10 +210,7 @@ export const CommitBox = memo(function CommitBox({
           hasText={!!(summary.trim() || body.trim()) && !untouched}
           rules={rules}
           maxSummary={maxSummary}
-          onMessage={(nextSummary, nextBody) => {
-            setSummary(nextSummary);
-            setBody(nextBody);
-          }}
+          onMessage={onAiMessage}
         />
       </div>
       {rules && (
@@ -228,20 +244,7 @@ export const CommitBox = memo(function CommitBox({
           />
           {t('repo.wip.amend')}
         </label>
-        <SpellLanguagesButton
-          own={ownLanguages}
-          onOwnChange={(spellLanguages) => {
-            // Enregistré au niveau du dépôt (pas dans les règles héritées).
-            const own = useRepoSettings.getState().infos[path]?.settings;
-            if (own)
-              void useRepoSettings
-                .getState()
-                .save(path, { ...own, spellLanguages })
-                .catch((error: unknown) =>
-                  notify.error(t('repoSettings.saveFailed'), error, { path }),
-                );
-          }}
-        />
+        <SpellLanguagesButton own={ownLanguages} onOwnChange={onOwnLanguages} />
         <ReviewButton path={path} staged={staged} />
         {commitHooks && (
           <label className="check" title={t('hooks.skipHint')}>
