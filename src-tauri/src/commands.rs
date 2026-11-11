@@ -173,6 +173,21 @@ pub fn default_clone_dir() -> String {
     stats::default_clone_dir()
 }
 
+/// Session Windows ouverte à distance (Bureau à distance) : l'image passe par le réseau, le
+/// plus souvent sans rendu matériel. L'interface passe alors en affichage léger (réglage
+/// « automatique »). Toujours `false` ailleurs que sous Windows.
+#[tauri::command]
+pub fn remote_session() -> bool {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_REMOTESESSION};
+        // SAFETY : GetSystemMetrics lit une valeur du système, sans précondition.
+        unsafe { GetSystemMetrics(SM_REMOTESESSION) != 0 }
+    }
+    #[cfg(not(windows))]
+    false
+}
+
 /* ── Dépôt ────────────────────────────────────────────────────────────────── */
 
 #[tauri::command]

@@ -43,6 +43,7 @@ import { SIDEBAR_SECTION_LABELS, SIDEBAR_SECTIONS } from '../../lib/sidebarSecti
 import { themeName } from '../../lib/themeName';
 import { isHighContrast, THEMES, type ThemeInfo } from '../../lib/themes';
 import {
+  useNoHardwareRendering,
   useSystemContrast,
   useSystemForcedColors,
   useThemeKind,
@@ -54,6 +55,7 @@ import {
   useSettings,
   type CodeFont,
   type Density,
+  type LiteMode,
   type TabsPosition,
   type ThemeMode,
 } from '../../store/settings';
@@ -261,6 +263,7 @@ function Appearance() {
   const kind = useThemeKind();
   const palette = useThemePalette(kind);
   const systemContrast = useSystemContrast();
+  const noHardware = useNoHardwareRendering();
   const systemForced = useSystemForcedColors();
   const dark = THEMES.filter((theme) => theme.kind === 'dark');
   const light = THEMES.filter((theme) => theme.kind === 'light');
@@ -470,6 +473,26 @@ function Appearance() {
       </Setting>
       <Setting title={t('dialogs.settings.animations')} desc={t('dialogs.settings.animationsDesc')}>
         <Switch on={s.animations} onChange={(animations) => s.set({ animations })} />
+      </Setting>
+      <Setting
+        title={t('dialogs.settings.lite')}
+        desc={
+          s.liteMode === 'auto'
+            ? `${t('dialogs.settings.liteDesc')} ${t(
+                noHardware ? 'dialogs.settings.liteDetected' : 'dialogs.settings.liteNotDetected',
+              )}`
+            : t('dialogs.settings.liteDesc')
+        }
+      >
+        <Segmented<LiteMode>
+          value={s.liteMode}
+          onChange={(liteMode) => s.set({ liteMode })}
+          options={[
+            { value: 'auto', label: t('dialogs.settings.liteAuto') },
+            { value: 'on', label: t('dialogs.settings.liteOn') },
+            { value: 'off', label: t('dialogs.settings.liteOff') },
+          ]}
+        />
       </Setting>
       <Setting
         title={t('dialogs.settings.relativeDates')}

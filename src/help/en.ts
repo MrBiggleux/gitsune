@@ -549,7 +549,7 @@ export const en: HelpContent = {
       title: 'Application settings',
       summary: 'Themes, language, density, spelling, notifications, moving to another machine.',
       keywords:
-        'settings theme dark light high contrast accessibility accent density font language spelling ai claude api key notifications log gravatar avatars animations common rules workspace transfer export import backup new machine migrate',
+        'settings theme dark light high contrast accessibility accent density font language spelling ai claude api key notifications log gravatar avatars animations light display slow stutter virtual machine remote desktop gpu common rules workspace transfer export import backup new machine migrate',
       blocks: [
         {
           type: 'p',
@@ -569,6 +569,10 @@ export const en: HelpContent = {
             '**Transfer**: to move to another machine, **Export…** saves a file with the checked parts (preferences, accounts, workspace, repository settings, hooks and sources), without any secret: tokens, passphrases and API keys stay in the keychain. On the other machine, **Choose a file…** shows its content and the **folders** to match (home folder, workspaces…), which you can edit; the import adds accounts, repositories, labels and workspaces to the existing ones, replaces preferences and settings, then offers to **clone again** the missing repositories, which get back their settings and tabs. The merge tool and terminal command stay behind from one system to another; then enter the tokens of the added accounts. Whatever runs code (global hooks, shared sources, terminal, merge tool, signing program, the address of a remote local AI) is listed under **Check before importing** and waits for your confirmation; imported sources offer their updates without applying them automatically. Credentials included in a remote address (`https://me:token@…`) are never exported.',
             '**About**: version and **updates**, application log, shortcuts, and the “Show what’s new after an update” option.',
           ],
+        },
+        {
+          type: 'tip',
+          text: '**Light display** (Settings › Appearance): no blur, large shadows or animations, to stay smooth when the processor draws everything (virtual machine, Windows Server, Remote Desktop). On **Automatic**, it turns on by itself when no hardware rendering is available or in a remote session; **On** and **Off** force it.',
         },
         {
           type: 'tip',

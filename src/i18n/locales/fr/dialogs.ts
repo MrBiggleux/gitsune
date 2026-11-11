@@ -406,6 +406,14 @@ export const dialogs = {
     animations: 'Animations',
     animationsDesc:
       'Transitions de l’interface (désactivées aussi si le système réduit les animations).',
+    lite: 'Affichage léger',
+    liteDesc:
+      'Sans flou, grandes ombres ni animations : plus fluide quand le processeur dessine tout (machine virtuelle, Bureau à distance).',
+    liteAuto: 'Automatique',
+    liteOn: 'Activé',
+    liteOff: 'Désactivé',
+    liteDetected: 'Rendu sans GPU détecté : l’affichage léger est actif.',
+    liteNotDetected: 'Rendu matériel disponible : l’affichage complet est conservé.',
     relativeDates: 'Dates relatives',
     relativeDatesDesc: '« il y a 3 heures » plutôt que la date complète.',
     remoteMergeMarks: 'Branches distantes fusionnées',

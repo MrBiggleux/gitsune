@@ -179,6 +179,11 @@ export interface Backend {
   openUrl(url: string): Promise<void>;
   /** Dossier où cloner par défaut (~/source ou ~/Projects s'il existe, sinon ~). */
   defaultCloneDir(): Promise<string>;
+  /**
+   * Session Windows ouverte à distance (Bureau à distance) : souvent sans rendu matériel,
+   * l'affichage léger s'active alors en mode automatique (voir hooks/useTheme.ts).
+   */
+  remoteSession(): Promise<boolean>;
   /* Liens de clonage (x-github-client:, git-client:, git:…) et presse-papier */
   /** Liens reçus depuis le dernier appel (au lancement ou pendant l'exécution). */
   takeLinks(): Promise<string[]>;

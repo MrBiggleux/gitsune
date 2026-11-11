@@ -155,6 +155,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::default_clone_dir,
+            commands::remote_session,
             links::take_links,
             links::set_link_handlers,
             links::read_clipboard,

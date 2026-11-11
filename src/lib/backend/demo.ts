@@ -1779,6 +1779,10 @@ export const demoBackend: Backend = {
   async defaultCloneDir() {
     return DEMO_ROOT;
   },
+  // Mode démo : pas de bureau à distance ; le rendu logiciel est détecté par WebGL.
+  async remoteSession() {
+    return false;
+  },
   // Mode démo : pas de fichiers de journal, la console du navigateur en tient lieu.
   async logFrontend(level, message) {
     console[level === 'info' ? 'info' : level](`[journal] ${message}`);

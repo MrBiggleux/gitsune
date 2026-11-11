@@ -76,6 +76,19 @@
   forcées (thèmes de contraste de Windows, `forced-colors: active`) : `data-forced` sur `<html>`,
   `forced-color-adjust: none` et surfaces, texte, sélection en couleurs système (`Canvas`,
   `CanvasText`, `Highlight`, `Mark`…), le reste venant du thème à contraste élevé de la famille.
+- **Affichage léger** (réglage `liteMode` : automatique, activé, désactivé) : sans GPU
+  (machine virtuelle, Windows Server, Bureau à distance), la webview dessine tout au processeur ;
+  flous d'arrière-plan, grandes ombres et animations y coûtent cher à chaque image. Actif,
+  il pose `data-lite` sur `<html>` (flous, transitions et animations décoratives retirés dans
+  `styles/app.css`, `--shadow` sans flou dans `styles/themes.css`) et
+  `MotionConfig reducedMotion="always"` (App.tsx). En automatique, il s'active si le rendu est
+  logiciel (contexte WebGL refusé avec `failIfMajorPerformanceCaveat`, ou moteur SwiftShader,
+  « Microsoft Basic Render Driver », llvmpipe : `lib/display.ts`) ou si la session Windows est
+  à distance (`GetSystemMetrics(SM_REMOTESESSION)`, commande `remote_session`).
+- **Saisie** : un champ ne réécrit jamais un état large à chaque touche. Le texte vit dans le
+  champ (état local, composant `memo`) ; le filtrage coûteux qui en dépend reçoit la valeur
+  dans une transition (`startTransition`, filtre de la barre latérale, recherche du graphe) ou
+  en retard (`useDeferredValue` + liste `memo`, palette de commandes).
 - **Rechargements** (`store/repos.ts`) : après un changement de fichier, l'historique n'est relu
   que si les références, HEAD, les remises ou la portée du graphe ont changé ; les données
   identiques gardent le même objet, pour que les composants ne se re-rendent pas. Les longues

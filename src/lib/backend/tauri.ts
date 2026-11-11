@@ -106,6 +106,7 @@ export const tauriBackend: Backend = {
   setMergeTool: (tool) => call<boolean>('set_merge_tool')({ tool }),
   openUrl: (url) => openUrl(url),
   defaultCloneDir: () => call<string>('default_clone_dir')(),
+  remoteSession: () => call<boolean>('remote_session')(),
   takeLinks: () => call<string[]>('take_links')(),
   onLinks(listener) {
     const unlisten = listen('gitsune://links', () => listener());

@@ -554,7 +554,7 @@ export const fr: HelpContent = {
       summary:
         'Thèmes, langue, densité, orthographe, notifications, transfert vers une autre machine.',
       keywords:
-        'réglages thème sombre clair contraste élevé accessibilité accent densité police langue orthographe ia claude clé api notifications journal gravatar avatars animations règles communes espace de travail transfert export import exporter importer sauvegarde nouvelle machine changer d’ordinateur migrer',
+        'réglages thème sombre clair contraste élevé accessibilité accent densité police langue orthographe ia claude clé api notifications journal gravatar avatars animations affichage léger lent saccades machine virtuelle bureau à distance gpu règles communes espace de travail transfert export import exporter importer sauvegarde nouvelle machine changer d’ordinateur migrer',
       blocks: [
         {
           type: 'p',
@@ -574,6 +574,10 @@ export const fr: HelpContent = {
             '**Transfert** : pour changer de machine, **Exporter…** enregistre un fichier avec les parties cochées (préférences, comptes, espace de travail, paramètres des dépôts, hooks et sources), sans aucun secret : jetons, phrases de passe et clés d’API restent dans le trousseau. Sur l’autre machine, **Choisir un fichier…** montre son contenu et les **dossiers** à faire correspondre (dossier personnel, espaces de travail…), modifiables ; l’import ajoute comptes, dépôts, étiquettes et espaces à ceux qui existent, remplace préférences et paramètres, puis propose de **recloner** les dépôts absents, qui retrouvent leurs paramètres et leurs onglets. Outil de fusion et commande du terminal restent de côté d’un système à l’autre ; saisissez ensuite les jetons des comptes ajoutés. Ce qui lance du code (hooks globaux, sources partagées, terminal, outil de fusion, programme de signature, adresse d’une IA locale distante) est listé **À vérifier avant l’import** et attend votre confirmation ; les sources importées proposent leurs mises à jour sans les appliquer d’office. Les identifiants inclus dans l’adresse d’un remote (`https://moi:jeton@…`) ne sont jamais exportés.',
             '**À propos** : version et **mises à jour**, journal de l’application, raccourcis, et l’option « Afficher les nouveautés après une mise à jour ».',
           ],
+        },
+        {
+          type: 'tip',
+          text: '**Affichage léger** (Réglages › Apparence) : sans flou, grandes ombres ni animations, pour rester fluide quand le processeur dessine tout (machine virtuelle, Windows Server, Bureau à distance). En **Automatique**, il s’active seul quand aucun rendu matériel n’est disponible ou dans une session à distance ; **Activé** et **Désactivé** le forcent.',
         },
         {
           type: 'tip',

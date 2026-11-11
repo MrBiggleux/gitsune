@@ -73,6 +73,49 @@ textarea {
   animation-duration: 0s !important;
 }
 
+/*
+ * Affichage léger (`data-lite` sur <html>, hooks/useTheme.ts) : sans rendu matériel (machine
+ * virtuelle, bureau à distance), le processeur dessine tout. Flous d'arrière-plan, grandes
+ * ombres floues, transitions et animations décoratives y coûtent cher à chaque image : on
+ * les retire. Les indicateurs de progression (rotation, barre indéterminée) restent ; les
+ * ombres viennent de `--shadow`, redéfinie dans styles/themes.css.
+ */
+[data-lite] *,
+[data-lite] *::before,
+[data-lite] *::after {
+  backdrop-filter: none !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+[data-lite] .quick-action:hover,
+[data-lite] .repo-card:hover,
+[data-lite] .empty-action:hover,
+[data-lite] .home-empty-logo img,
+[data-lite] .drop-card {
+  box-shadow: var(--shadow);
+}
+[data-lite] .tab.active {
+  box-shadow: 0 0 0 1px var(--border);
+}
+[data-lite] .home-empty-halo {
+  display: none;
+}
+[data-lite] .skeleton,
+[data-lite] .notification,
+[data-lite] .notification-bell svg.ring,
+[data-lite] .clone-origin,
+[data-lite] .ssh-key.fresh,
+[data-lite] .attr-samples,
+[data-lite] .ai-settings.editor-focus .ai-pane,
+[data-lite] .ai-device,
+[data-lite] .help-page,
+[data-lite] .release,
+[data-lite] .issue-hovercard,
+[data-lite] .diff-search,
+[data-lite] .side-gone {
+  animation: none;
+}
+
 .mono {
   font-family: var(--font-code);
 }

@@ -1,5 +1,7 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { HIGH_CONTRAST_THEMES, isHighContrast, themeFor, type ThemeKind } from '../lib/themes';
+import { useDisplay } from '../store/display';
 import { CODE_FONTS, ROW_HEIGHTS, useSettings } from '../store/settings';
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -60,11 +62,32 @@ export const useSystemContrast = () => useMedia(contrastQuery);
 /** Un thème de contraste du système impose ses couleurs (Windows). */
 export const useSystemForcedColors = () => useMedia(forcedQuery);
 
-/** Animations actives : réglage de l'application et préférence du système. */
-export function useAnimations() {
+/** Animations voulues : réglage de l'application et préférence du système. */
+function useMotionWanted() {
   const enabled = useSettings((s) => s.animations);
   const reduced = useMedia(motionQuery);
   return enabled && !reduced;
+}
+
+/** Animations actives : voulues (réglage, système) et hors affichage léger. */
+export function useAnimations() {
+  const wanted = useMotionWanted();
+  const lite = useLite();
+  return wanted && !lite;
+}
+
+/** Rendu matériel absent (rendu logiciel ou bureau à distance) : détecté au démarrage. */
+export const useNoHardwareRendering = () => useDisplay((s) => s.software || s.remote);
+
+/**
+ * Affichage léger (Réglages › Apparence) : forcé, désactivé, ou automatique quand aucun
+ * rendu matériel n'est disponible. Retire flous, grandes ombres et animations (`data-lite`,
+ * styles/app.css ; `MotionConfig` dans App.tsx).
+ */
+export function useLite(): boolean {
+  const mode = useSettings((s) => s.liteMode);
+  const auto = useNoHardwareRendering();
+  return mode === 'on' || (mode === 'auto' && auto);
 }
 
 /**
@@ -72,8 +95,25 @@ export function useAnimations() {
  * styles/themes.css) et variables CSS.
  */
 export function useTheme(): ThemeKind {
-  const { accent: chosenAccent, density, codeFont, codeSize } = useSettings();
-  const animations = useAnimations();
+  // Astuce React : `useShallow` sur les seuls champs lus ; sans sélecteur, tout changement
+  // de réglage redessinerait l'application entière (ce hook est appelé par App).
+  const {
+    accent: chosenAccent,
+    density,
+    codeFont,
+    codeSize,
+  } = useSettings(
+    useShallow((s) => ({
+      accent: s.accent,
+      density: s.density,
+      codeFont: s.codeFont,
+      codeSize: s.codeSize,
+    })),
+  );
+  // `data-motion` suit le seul réglage : l'affichage léger garde les indicateurs de
+  // progression (rotation), que `data-motion='off'` arrête.
+  const animations = useMotionWanted();
+  const lite = useLite();
   const kind = useThemeKind();
   const palette = useThemePalette(kind);
   const forced = useForcedColors();
@@ -89,12 +129,14 @@ export function useTheme(): ThemeKind {
     if (forced) root.dataset.forced = 'on';
     else delete root.dataset.forced;
     root.dataset.motion = animations ? 'on' : 'off';
+    if (lite) root.dataset.lite = 'on';
+    else delete root.dataset.lite;
     if (accent) root.style.setProperty('--accent', accent);
     else root.style.removeProperty('--accent');
     root.style.setProperty('--font-code', CODE_FONTS[codeFont] ?? CODE_FONTS.system);
     root.style.setProperty('--code-size', `${codeSize}px`);
     root.style.setProperty('--row-height', `${ROW_HEIGHTS[density]}px`);
-  }, [kind, palette, forced, accent, density, codeFont, codeSize, animations]);
+  }, [kind, palette, forced, accent, density, codeFont, codeSize, animations, lite]);
 
   return kind;
 }

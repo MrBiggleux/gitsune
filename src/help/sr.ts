@@ -551,7 +551,7 @@ export const sr: HelpContent = {
       title: 'Podešavanja aplikacije',
       summary: 'Teme, jezik, gustina, pravopis, obaveštenja, prenos na drugi računar.',
       keywords:
-        'podešavanja tema tamna svetla visoki kontrast pristupačnost akcenat gustina font jezik pravopis ai claude api ključ obaveštenja dnevnik gravatar avatari animacije zajednička pravila radni prostor prenos izvoz uvoz rezervna kopija novi računar',
+        'podešavanja tema tamna svetla visoki kontrast pristupačnost akcenat gustina font jezik pravopis ai claude api ključ obaveštenja dnevnik gravatar avatari animacije lagani prikaz sporo seckanje virtuelna mašina udaljena radna površina gpu zajednička pravila radni prostor prenos izvoz uvoz rezervna kopija novi računar',
       blocks: [
         {
           type: 'p',
@@ -571,6 +571,10 @@ export const sr: HelpContent = {
             '**Prenos**: za prelazak na drugi računar, **Izvezi…** čuva fajl sa označenim delovima (postavke, nalozi, radni prostor, podešavanja repozitorijuma, hook-ovi i izvori), bez ijedne tajne: tokeni, lozinke ključeva i API ključevi ostaju u privesku ključeva. Na drugom računaru, **Izaberi fajl…** prikazuje sadržaj i **fascikle** koje treba upariti (lična fascikla, radni prostori…), koje se mogu menjati; uvoz dodaje naloge, repozitorijume, oznake i radne prostore postojećim, zamenjuje postavke i podešavanja, pa nudi da **ponovo klonira** repozitorijume koji nedostaju, koji dobijaju svoja podešavanja i kartice. Alat za spajanje i komanda terminala izostaju pri prelasku na drugi sistem; zatim unesite tokene dodatih naloga. Sve što pokreće kod (globalni hook-ovi, deljeni izvori, terminal, alat za spajanje, program za potpisivanje, adresa udaljenog lokalnog AI-ja) navedeno je pod **Proverite pre uvoza** i čeka vašu potvrdu; uvezeni izvori nude ažuriranja bez automatske primene. Akreditivi u adresi remote-a (`https://ja:token@…`) se nikada ne izvoze.',
             '**O programu**: verzija i **ažuriranja**, dnevnik aplikacije, prečice i opcija „Prikaži novosti posle ažuriranja”.',
           ],
+        },
+        {
+          type: 'tip',
+          text: '**Lagani prikaz** (Podešavanja › Izgled): bez zamućenja, velikih senki i animacija, da sve ostane tečno kada procesor sve iscrtava (virtuelna mašina, Windows Server, Udaljena radna površina). U režimu **Automatski** uključuje se sam kada hardversko iscrtavanje nije dostupno ili u udaljenoj sesiji; **Uključeno** i **Isključeno** ga nameću.',
         },
         {
           type: 'tip',

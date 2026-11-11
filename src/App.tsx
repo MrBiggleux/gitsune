@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Suspense, useEffect, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
 import { HelpDialog } from './components/LazyViews';
@@ -13,7 +13,7 @@ import { TabStrip } from './components/TabStrip';
 import { Toasts } from './components/Toasts';
 import { useCloneLinks } from './hooks/useCloneLinks';
 import { useShortcuts } from './hooks/useShortcuts';
-import { useAnimations, useTheme } from './hooks/useTheme';
+import { useAnimations, useLite, useTheme } from './hooks/useTheme';
 import { backend } from './lib/backend';
 import { languageInfo } from './i18n';
 import { useAccounts } from './store/accounts';
@@ -29,6 +29,7 @@ import { initRegistry } from './store/registry';
 import { startReviewWatch } from './store/reviewWatch';
 import { startUpdateChecks } from './store/updates';
 import { useWorkspaces } from './store/workspaces';
+import { initDisplay } from './store/display';
 
 export function App() {
   useTheme();
@@ -40,6 +41,7 @@ export function App() {
   // … et les dépôts qui en utilisent des éléments, réévalués à chaque mise à jour.
   useRepoSourcesSync();
   const animations = useAnimations();
+  const lite = useLite();
   const { tabs, activeId } = useTabs();
   const active = tabs.find((t) => t.id === activeId);
   const language = useSettings((s) => s.language);
@@ -60,6 +62,8 @@ export function App() {
 
   useEffect(() => {
     void useAccounts.getState().load();
+    // Bureau à distance : affichage léger en mode automatique (voir store/display.ts).
+    initDisplay();
     // Registre des dépôts (fichier du moteur) : rétabli s'il est plus récent, puis tenu à jour.
     void initRegistry();
     // Serveur MCP : son fichier de réglage suit l'interrupteur (et celui des fonctions IA).
@@ -81,36 +85,40 @@ export function App() {
     startReviewWatch();
   }, []);
 
+  // Affichage léger : motion saute les animations de déplacement et d'échelle (seule
+  // l'opacité reste, sur une durée courte), comme lorsque le système réduit les animations.
   return (
-    <div className={`app${sideTabs ? ' tabs-side' : ''}`}>
-      <TabStrip />
-      {sideTabs && !compactTabs && <Splitter panel="tabs" edge="end" />}
-      <main className="app-main">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div
-            key={active?.path ?? 'home'}
-            className="page"
-            initial={animations ? { opacity: 0, y: 6 } : false}
-            animate={{ opacity: 1, y: 0 }}
-            exit={animations ? { opacity: 0 } : undefined}
-            transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
-          >
-            {active ? <RepoView path={active.path} /> : <Home />}
-          </motion.div>
-        </AnimatePresence>
-      </main>
-      <Dialogs />
-      {/* Après les dialogues : l'aide s'ouvre par-dessus (depuis les Réglages, par F1…). */}
-      {helpUsed && (
-        <Suspense fallback={null}>
-          <HelpDialog />
-        </Suspense>
-      )}
-      <CommandPalette />
-      <QuickOpen />
-      <ContextMenu />
-      <DropOverlay />
-      <Toasts />
-    </div>
+    <MotionConfig reducedMotion={lite ? 'always' : 'never'}>
+      <div className={`app${sideTabs ? ' tabs-side' : ''}`}>
+        <TabStrip />
+        {sideTabs && !compactTabs && <Splitter panel="tabs" edge="end" />}
+        <main className="app-main">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.div
+              key={active?.path ?? 'home'}
+              className="page"
+              initial={animations ? { opacity: 0, y: 6 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              exit={animations ? { opacity: 0 } : undefined}
+              transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+            >
+              {active ? <RepoView path={active.path} /> : <Home />}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+        <Dialogs />
+        {/* Après les dialogues : l'aide s'ouvre par-dessus (depuis les Réglages, par F1…). */}
+        {helpUsed && (
+          <Suspense fallback={null}>
+            <HelpDialog />
+          </Suspense>
+        )}
+        <CommandPalette />
+        <QuickOpen />
+        <ContextMenu />
+        <DropOverlay />
+        <Toasts />
+      </div>
+    </MotionConfig>
   );
 }

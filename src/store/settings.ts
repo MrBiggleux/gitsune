@@ -15,6 +15,12 @@ export type TabsPosition = 'top' | 'side';
 
 export type Density = 'compact' | 'normal' | 'comfortable';
 
+/**
+ * Affichage léger (sans flou, grandes ombres ni animations) : automatique quand aucun rendu
+ * matériel n'est disponible (machine virtuelle, bureau à distance), forcé, ou désactivé.
+ */
+export type LiteMode = 'auto' | 'on' | 'off';
+
 /** Polices de l'interface et du code (diffs, conflits). */
 export const CODE_FONTS = {
   system: 'ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
@@ -48,6 +54,8 @@ export interface SettingsState {
   tabsPosition: TabsPosition;
   /** Animations de l'interface (désactivées aussi si le système le demande). */
   animations: boolean;
+  /** Affichage léger : voir `LiteMode` et hooks/useTheme.ts (`useLite`). */
+  liteMode: LiteMode;
   /** Tirer en rebasant plutôt qu'en fusionnant. */
   pullRebase: boolean;
   /** Pull et push récupèrent aussi tous les remotes : branches et badges toujours à jour. */
@@ -153,6 +161,7 @@ export const useSettings = create<SettingsState>()(
       tabBranches: true,
       tabsPosition: 'top',
       animations: true,
+      liteMode: 'auto',
       pullRebase: false,
       fetchOnSync: false,
       reviewWatch: true,
