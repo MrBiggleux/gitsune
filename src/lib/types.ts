@@ -796,6 +796,12 @@ export interface Programs {
   mergeTool: MergeToolConfig | null;
 }
 
+/** Environnement d'affichage vu du moteur (`src-tauri/src/display.rs`). */
+export interface DisplayInfo {
+  /** Session Windows ouverte à distance (Bureau à distance, RDP). */
+  remoteSession: boolean;
+}
+
 /** Fichier après le passage de l'outil de fusion. */
 export interface MergeToolResult {
   changed: boolean;

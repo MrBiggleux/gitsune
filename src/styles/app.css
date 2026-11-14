@@ -73,6 +73,43 @@ textarea {
   animation-duration: 0s !important;
 }
 
+/*
+ * Affichage allégé (`data-lite`, Réglages › Apparence) : sans carte graphique (machine
+ * virtuelle) ou à distance, chaque image est dessinée par le processeur et traverse le
+ * réseau. Pas de flou d'arrière-plan (le plus coûteux : tout ce qui est dessous est
+ * recalculé à chaque image), pas de grandes ombres floues (`--shadow`, styles/themes.css),
+ * et pas d'animation (`data-motion` est alors à « off ») sauf celles qui montrent qu'une
+ * opération est en cours.
+ */
+[data-lite='on'] *,
+[data-lite='on'] *::before,
+[data-lite='on'] *::after {
+  backdrop-filter: none !important;
+}
+[data-lite='on'] .tab.active,
+[data-lite='on'] .drop-card,
+[data-lite='on'] .quick-action:hover,
+[data-lite='on'] .repo-card:hover,
+[data-lite='on'] .empty-action:hover,
+[data-lite='on'] .home-empty-logo img,
+[data-lite='on'] .repo-icon-preview-tab {
+  box-shadow: var(--shadow-lite) !important;
+}
+/* Surbrillance décorative derrière le logo de l'accueil : un grand dégradé en moins. */
+[data-lite='on'] .home-empty-halo {
+  display: none;
+}
+/* Indicateurs d'activité : ils continuent de tourner (petits, et utiles). */
+[data-lite='on'] .spinner {
+  animation-duration: 0.7s !important;
+}
+[data-lite='on'] .spinning {
+  animation-duration: 0.8s !important;
+}
+[data-lite='on'] .toast-bar .indeterminate {
+  animation-duration: 1.1s !important;
+}
+
 .mono {
   font-family: var(--font-code);
 }

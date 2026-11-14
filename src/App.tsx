@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Suspense, useEffect, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
 import { HelpDialog } from './components/LazyViews';
@@ -13,7 +13,7 @@ import { TabStrip } from './components/TabStrip';
 import { Toasts } from './components/Toasts';
 import { useCloneLinks } from './hooks/useCloneLinks';
 import { useShortcuts } from './hooks/useShortcuts';
-import { useAnimations, useTheme } from './hooks/useTheme';
+import { useAnimations, useLiteMode, useTheme } from './hooks/useTheme';
 import { backend } from './lib/backend';
 import { languageInfo } from './i18n';
 import { useAccounts } from './store/accounts';
@@ -40,6 +40,7 @@ export function App() {
   // … et les dépôts qui en utilisent des éléments, réévalués à chaque mise à jour.
   useRepoSourcesSync();
   const animations = useAnimations();
+  const lite = useLiteMode();
   const { tabs, activeId } = useTabs();
   const active = tabs.find((t) => t.id === activeId);
   const language = useSettings((s) => s.language);
@@ -81,36 +82,40 @@ export function App() {
     startReviewWatch();
   }, []);
 
+  // Affichage allégé : motion ne joue plus les déplacements, agrandissements ni les
+  // animations de mise en page (`layout`) ; seuls les fondus, brefs, restent.
   return (
-    <div className={`app${sideTabs ? ' tabs-side' : ''}`}>
-      <TabStrip />
-      {sideTabs && !compactTabs && <Splitter panel="tabs" edge="end" />}
-      <main className="app-main">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div
-            key={active?.path ?? 'home'}
-            className="page"
-            initial={animations ? { opacity: 0, y: 6 } : false}
-            animate={{ opacity: 1, y: 0 }}
-            exit={animations ? { opacity: 0 } : undefined}
-            transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
-          >
-            {active ? <RepoView path={active.path} /> : <Home />}
-          </motion.div>
-        </AnimatePresence>
-      </main>
-      <Dialogs />
-      {/* Après les dialogues : l'aide s'ouvre par-dessus (depuis les Réglages, par F1…). */}
-      {helpUsed && (
-        <Suspense fallback={null}>
-          <HelpDialog />
-        </Suspense>
-      )}
-      <CommandPalette />
-      <QuickOpen />
-      <ContextMenu />
-      <DropOverlay />
-      <Toasts />
-    </div>
+    <MotionConfig reducedMotion={lite ? 'always' : 'never'}>
+      <div className={`app${sideTabs ? ' tabs-side' : ''}`}>
+        <TabStrip />
+        {sideTabs && !compactTabs && <Splitter panel="tabs" edge="end" />}
+        <main className="app-main">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.div
+              key={active?.path ?? 'home'}
+              className="page"
+              initial={animations ? { opacity: 0, y: 6 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              exit={animations ? { opacity: 0 } : undefined}
+              transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+            >
+              {active ? <RepoView path={active.path} /> : <Home />}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+        <Dialogs />
+        {/* Après les dialogues : l'aide s'ouvre par-dessus (depuis les Réglages, par F1…). */}
+        {helpUsed && (
+          <Suspense fallback={null}>
+            <HelpDialog />
+          </Suspense>
+        )}
+        <CommandPalette />
+        <QuickOpen />
+        <ContextMenu />
+        <DropOverlay />
+        <Toasts />
+      </div>
+    </MotionConfig>
   );
 }

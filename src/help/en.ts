@@ -549,7 +549,7 @@ export const en: HelpContent = {
       title: 'Application settings',
       summary: 'Themes, language, density, spelling, notifications, moving to another machine.',
       keywords:
-        'settings theme dark light high contrast accessibility accent density font language spelling ai claude api key notifications log gravatar avatars animations common rules workspace transfer export import backup new machine migrate',
+        'settings theme dark light high contrast accessibility accent density font language spelling ai claude api key notifications log gravatar avatars animations common rules workspace transfer export import backup new machine migrate light display slow stutter lag remote desktop rdp virtual machine graphics card gpu',
       blocks: [
         {
           type: 'p',
@@ -558,7 +558,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), two **high contrast** themes for accessibility (very readable text, strong borders and keyboard focus), used automatically when the system asks for high contrast (**System high contrast** setting); with a Windows contrast theme, Gitsune uses its colors (background, text, selection) while keeping those of diffs, syntax and branches, accent color (the icon’s in the Gitsune themes, the theme’s elsewhere, fixed in high contrast), density, code font, file icons, animations.',
+            '**Appearance**: language, dark and light themes (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), two **high contrast** themes for accessibility (very readable text, strong borders and keyboard focus), used automatically when the system asks for high contrast (**System high contrast** setting); with a Windows contrast theme, Gitsune uses its colors (background, text, selection) while keeping those of diffs, syntax and branches, accent color (the icon’s in the Gitsune themes, the theme’s elsewhere, fixed in high contrast), density, code font, file icons, animations. **Light display**: no blur, large shadows or animations, to stay smooth when everything is drawn by the processor; **Automatic** turns it on without a graphics card (virtual machine, Windows server) or in a Remote Desktop session, **On** and **Off** force it; the setting’s description says what was detected.',
             '**Labels**: create, rename and color the labels that sort your repositories (home, quick open, tabs). Labels, tab names and recent repositories are saved in a configuration file and in each repository (`.git/gitsune`): they follow a moved folder and survive a reinstall.',
             '**Spelling**: languages checked in commit messages, personal dictionary.',
             '**AI**: **AI features** switch (hide everything), provider (Claude, ChatGPT, Gemini, GitHub Copilot, local model or OpenAI compatible endpoint), model and API key (or address of the local server or of the endpoint), stored in the system keychain ([AI helpers](#assist)).',

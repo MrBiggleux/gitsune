@@ -8,6 +8,7 @@ mod applog;
 mod claude_cli;
 mod commands;
 mod credentials;
+mod display;
 mod entra;
 mod github_login;
 mod global_hooks;
@@ -361,6 +362,7 @@ pub fn run() {
             commands::save_settings_file,
             commands::open_settings_file,
             commands::programs,
+            commands::display_info,
             commands::set_terminal_command,
             commands::set_merge_tool,
             commands::open_path,

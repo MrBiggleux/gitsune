@@ -41,8 +41,11 @@ import { useUpdates } from '../../store/updates';
 import { useWorkspaces } from '../../store/workspaces';
 import { SIDEBAR_SECTION_LABELS, SIDEBAR_SECTIONS } from '../../lib/sidebarSections';
 import { themeName } from '../../lib/themeName';
+import type { LiteMode } from '../../lib/renderMode';
+import { useRenderEnv } from '../../lib/renderMode';
 import { isHighContrast, THEMES, type ThemeInfo } from '../../lib/themes';
 import {
+  useLiteMode,
   useSystemContrast,
   useSystemForcedColors,
   useThemeKind,
@@ -471,6 +474,7 @@ function Appearance() {
       <Setting title={t('dialogs.settings.animations')} desc={t('dialogs.settings.animationsDesc')}>
         <Switch on={s.animations} onChange={(animations) => s.set({ animations })} />
       </Setting>
+      <LiteModeSetting />
       <Setting
         title={t('dialogs.settings.relativeDates')}
         desc={t('dialogs.settings.relativeDatesDesc')}
@@ -1034,5 +1038,43 @@ function About() {
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * Affichage allégé (sans flou, grandes ombres ni animations) : automatique, activé ou
+ * désactivé ; la description dit ce qui a été détecté (rendu logiciel, session à
+ * distance, ou carte graphique) et si l'affichage est allégé en ce moment.
+ */
+function LiteModeSetting() {
+  const t = useT();
+  const mode = useSettings((s) => s.liteMode);
+  const set = useSettings((s) => s.set);
+  const software = useRenderEnv((s) => s.software);
+  const remote = useRenderEnv((s) => s.remote);
+  const active = useLiteMode();
+  const detected: MessageKey = remote
+    ? 'dialogs.settings.liteRemote'
+    : software
+      ? 'dialogs.settings.liteSoftware'
+      : 'dialogs.settings.liteGpu';
+  const state: MessageKey = active
+    ? 'dialogs.settings.liteActive'
+    : 'dialogs.settings.liteInactive';
+  return (
+    <Setting
+      title={t('dialogs.settings.liteMode')}
+      desc={`${t('dialogs.settings.liteModeDesc')} ${t(detected)} ${t(state)}`}
+    >
+      <Segmented<LiteMode>
+        value={mode}
+        onChange={(liteMode) => set({ liteMode })}
+        options={[
+          { value: 'auto', label: t('dialogs.settings.liteAuto') },
+          { value: 'on', label: t('dialogs.settings.liteOn') },
+          { value: 'off', label: t('dialogs.settings.liteOff') },
+        ]}
+      />
+    </Setting>
   );
 }

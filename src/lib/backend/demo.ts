@@ -1707,6 +1707,10 @@ export const demoBackend: Backend = {
   async programs() {
     return copy(demoPrograms);
   },
+  async displayInfo() {
+    // Démo : jamais à distance (l'affichage allégé suit alors le moteur WebGL du navigateur).
+    return { remoteSession: false };
+  },
   async setTerminalCommand(command) {
     // Démo : la confirmation native est acceptée d'office.
     demoPrograms.terminal = command.trim() || null;
