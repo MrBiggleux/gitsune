@@ -41,7 +41,8 @@ const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?
  * (dossier, terminal, verrou, suppression). Liste lue à l'ouverture du dépôt et quand ses
  * références changent ; rien n'est affiché tant qu'il n'y a qu'une copie de travail.
  */
-export function WorktreesSection({ path }: { path: string }) {
+// `memo` : la barre latérale se redessine (filtre, références) sans toucher à cette section.
+export const WorktreesSection = memo(function WorktreesSection({ path }: { path: string }) {
   const t = useT();
   const list = useWorktrees((s) => s.lists[path]);
   const [open, setOpen] = useState(sectionOpen);
@@ -113,7 +114,7 @@ export function WorktreesSection({ path }: { path: string }) {
       </AnimatePresence>
     </div>
   );
-}
+});
 
 const WorktreeItem = memo(function WorktreeItem({ path, wt }: { path: string; wt: WorktreeInfo }) {
   const t = useT();

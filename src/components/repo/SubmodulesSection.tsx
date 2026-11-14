@@ -10,7 +10,7 @@ import {
   Trash2,
   Unplug,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import { repoAccount } from '../../lib/actions';
 import { backend } from '../../lib/backend';
@@ -54,7 +54,8 @@ async function update(path: string, names: string[] | null, label: string, done:
  * Section « Sous-modules » de la barre latérale : état de chaque sous-module (pastille),
  * double-clic pour l'ouvrir dans un onglet, menu contextuel (Update, Sync, supprimer…).
  */
-export function SubmodulesSection({ path }: { path: string }) {
+// `memo` : la barre latérale se redessine (filtre, références) sans toucher à cette section.
+export const SubmodulesSection = memo(function SubmodulesSection({ path }: { path: string }) {
   const t = useT();
   const list = useSubmodules((s) => s.lists[path]);
   const [open, setOpen] = useState(sectionOpen);
@@ -125,7 +126,7 @@ export function SubmodulesSection({ path }: { path: string }) {
       </AnimatePresence>
     </div>
   );
-}
+});
 
 function SubmoduleItem({ path, sub }: { path: string; sub: SubmoduleInfo }) {
   const t = useT();

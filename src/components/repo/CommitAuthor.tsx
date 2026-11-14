@@ -1,5 +1,5 @@
 import { ArrowRight, GitBranch, Lock, TriangleAlert } from 'lucide-react';
-import { useEffect } from 'react';
+import { memo, useEffect } from 'react';
 import { useT } from '../../i18n';
 import { shortId } from '../../lib/format';
 import type { HeadInfo } from '../../lib/types';
@@ -12,7 +12,9 @@ import { Avatar } from '../ui';
  * Auteur des prochains commits, au-dessus du message : clic pour changer l'identité de ce
  * dépôt. Sans identité, un avertissement discret (le commit échouerait).
  */
-export function CommitAuthor({ path }: { path: string }) {
+// Astuce React : `memo` (même `path`, même rendu) évite de redessiner l'auteur à chaque
+// lettre tapée dans le message, juste en dessous.
+export const CommitAuthor = memo(function CommitAuthor({ path }: { path: string }) {
   const t = useT();
   const data = useIdentity((s) => s.repos[path]);
 
@@ -50,7 +52,7 @@ export function CommitAuthor({ path }: { path: string }) {
       )}
     </button>
   );
-}
+});
 
 /**
  * Sans branches protégées dans les paramètres du dépôt : celles dont un commit direct mérite
@@ -63,7 +65,13 @@ const USUAL_PROTECTED = new Set(['main', 'master', 'trunk', 'production', 'prod'
  * commiter. HEAD détachée (le commit ne serait sur aucune branche) et branche protégée
  * (paramètres du dépôt, sinon les noms usuels) sont signalées.
  */
-export function CommitTarget({ head, path }: { head: HeadInfo; path: string }) {
+export const CommitTarget = memo(function CommitTarget({
+  head,
+  path,
+}: {
+  head: HeadInfo;
+  path: string;
+}) {
   const t = useT();
   const configured = useProtectedPatterns(path);
   const isProtected = useProtected(path, head.branch ? `refs/heads/${head.branch}` : null);
@@ -108,4 +116,4 @@ export function CommitTarget({ head, path }: { head: HeadInfo; path: string }) {
       )}
     </div>
   );
-}
+});

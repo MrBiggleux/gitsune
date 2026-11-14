@@ -1,5 +1,5 @@
 import { BookPlus, Check, EyeOff, Languages, SpellCheck } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { t, useT } from '../i18n';
 import {
   addToDictionary,
@@ -245,7 +245,7 @@ function languageItems(
  * Bouton discret des langues vérifiées (« FR · EN »), à côté de la zone de commit. `own` :
  * langues propres au dépôt, modifiées par `onOwnChange`.
  */
-export function SpellLanguagesButton({
+export const SpellLanguagesButton = memo(function SpellLanguagesButton({
   own,
   onOwnChange,
 }: {
@@ -269,4 +269,4 @@ export function SpellLanguagesButton({
       {label && <span>{label}</span>}
     </button>
   );
-}
+});
