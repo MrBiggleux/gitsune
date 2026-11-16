@@ -6,6 +6,17 @@
   još nije prevedena prikazuje se na francuskom. CHANGELOG.md se nikada ne menja ručno.
 -->
 
+## 0.6.0
+
+### ✨ Novosti
+
+- Spoljni Git za prenose (Podešavanja › Git › „Git pogon”): kloniranje, fetch i fetch deo pull-a mogu ići preko sistemskog ili ugrađenog Gita, koji razrešava delte na svim jezgrima i paralelno izdvaja fajlove, brže na velikom repozitorijumu; Gitsune mu daje akreditive svojih naloga. Nalog po podmodulu (podešavanja repozitorijuma › Remote-ovi), inače nalog remote-a koji deli njegov host i vlasnika. Višestruki izbor izmenjenih fajlova (Ctrl, Shift, folder u stablu) za zajednički stage, unstage ili odbacivanje. Rešavanje konflikata: preostale oznake se prijavljuju pre označavanja fajla kao rešenog, imena grana na izborima „naša” i „njihova”, iste opcije diffa svuda (zanemareni razmaci, nevidljivi simboli, prelom, bojenje), poređenje revizija sa stablom fajlova. Deljeni izvori: skillovi se pronalaze u `.claude/skills`, `.github/skills` i, na zahtev, u potfolderima; Copilot uputstva u `.github/instructions`. Prebrojavanje na serveru prikazano dok kloniranje počinje. CI samo na zahtev, minuti Actions-a čuvaju se za izdanja.
+- **ui:** olakšani prikaz bez grafičke kartice ili u udaljenoj radnoj površini (Podešavanja › Izgled: automatski, uključeno, isključeno): bez zamućenja, lakše senke, ukrasne animacije isključene; tečno kucanje u poruci commita, pretrazi istorije i filtru grana.
+
+### 🐛 Ispravke
+
+- **jira:** Jira Cloud tiketi ponovo dostupni iza poslovnog proksija (Zscaler…): opcija „lokalna mreža ili poslovni proksi” nudi se za svaki sajt, a sajt označen kao „Server / Data Center” koji je zapravo Jira Cloud i dalje se čita preko pravog API-ja (staru pretragu je Atlassian uklonio, greška 410); uspešan test veze odmah ponovo preuzima tikete.
+
 ## 0.5.0
 
 ### ✨ Novosti
