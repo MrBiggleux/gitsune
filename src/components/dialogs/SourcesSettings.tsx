@@ -212,6 +212,7 @@ function AddSourceForm({ use, onDone }: { use: SourceUse; onDone: (id: string | 
   const [branch, setBranch] = useState('');
   const [accountId, setAccountId] = useState('');
   const [policy, setPolicy] = useState<UpdatePolicy | ''>('');
+  const [recursive, setRecursive] = useState(false);
   const [busy, setBusy] = useState(false);
   // Dépôt Git : choisi parmi ceux des comptes (s'il y en a), ou saisi par son URL.
   const hasAccounts = useAccounts((s) => s.accounts.length > 0);
@@ -238,6 +239,7 @@ function AddSourceForm({ use, onDone }: { use: SourceUse; onDone: (id: string | 
           policy: policy || null,
           accountId: kind === 'git' ? accountId || null : null,
           scope,
+          recursive: scope !== 'hooks' && recursive,
         }),
       t('sources.failed.add'),
     );
@@ -372,6 +374,12 @@ function AddSourceForm({ use, onDone }: { use: SourceUse; onDone: (id: string | 
           ]}
         />
       </label>
+      {scope !== 'hooks' && (
+        <div className="sources-field">
+          <span className="field-label">{t('sources.form.recursive')}</span>
+          <Switch on={recursive} onChange={setRecursive} label={t('sources.recursiveLabel')} />
+        </div>
+      )}
       <label className="sources-field">
         <span className="field-label">{t('sources.form.policy')}</span>
         <Select<UpdatePolicy | ''>
@@ -656,6 +664,15 @@ function SourceCard({
                     }))}
                   />
                 </Setting>
+                {source.scope !== 'hooks' && (
+                  <Setting title={t('sources.form.recursive')} desc={t('sources.recursiveDesc')}>
+                    <Switch
+                      on={source.recursive}
+                      onChange={(recursive) => set({ recursive })}
+                      label={t('sources.recursiveLabel')}
+                    />
+                  </Setting>
+                )}
                 {source.kind === 'git' && (
                   <Setting title={t('sources.form.channel')}>
                     <Segmented<SourceChannel>

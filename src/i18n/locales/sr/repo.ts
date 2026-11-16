@@ -286,6 +286,13 @@ export const repo: Messages['repo'] = {
     staged: 'Staged',
     stageAll: 'Stage all',
     unstageAll: 'Unstage all',
+    stageSelected: { one: 'Stage izabrani fajl', other: 'Stage {count} izabrana fajla' },
+    unstageSelected: { one: 'Unstage izabrani fajl', other: 'Unstage {count} izabrana fajla' },
+    discardSelected: {
+      one: 'Odbaci izabrani fajl',
+      other: 'Odbaci {count} izabrana fajla',
+    },
+    selectHint: 'Ctrl + klik: dodaj ili ukloni fajl; Shift + klik: opseg',
     noUnstaged: 'Nema unstaged izmena',
     noStaged: 'Uradite stage fajlova da biste ih komitovali',
     summary: 'Rezime komita',
@@ -462,8 +469,10 @@ export const repo: Messages['repo'] = {
     resolvedFile: '{file} razrešen',
     choices: {
       ours: 'Naša',
+      oursWith: 'Naša · {label}',
       oursTitle: 'Zadrži verziju iz trenutne grane',
       theirs: 'Njihova',
+      theirsWith: 'Njihova · {label}',
       theirsTitle: 'Zadrži verziju iz grane koja se merge-uje',
       both: 'Obe',
       bothTitle: 'Naša, pa njihova',
@@ -512,6 +521,10 @@ export const repo: Messages['repo'] = {
     edit: 'Uredi',
     backToChoices: 'Nazad na izbore',
     chooseEach: 'Izaberite rešenje za svaki konflikt ili uredite rezultat',
+    markersLeftTitle: 'Oznake konflikta su još tu',
+    markersLeftMessage:
+      'Rezultat još sadrži redove „<<<<<<<” ili „>>>>>>>”: označen kao rešen, {file} bi ih zadržao. Vratite se na izbore ili ispravite tekst, ili ipak označite.',
+    markersLeftConfirm: 'Ipak označi',
     markResolved: 'Označi kao razrešen',
     identicalLines: {
       one: '{count} identična linija',

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { systemLanguage, type Language } from '../i18n/languages';
-import type { MergeToolConfig } from '../lib/types';
+import type { MergeToolConfig, GitEngine } from '../lib/types';
 import { DEFAULT_LOCAL_URL, DEFAULT_MODELS, type AiProvider, type AiService } from '../lib/assist';
 import type { IssueTracker } from '../lib/links';
 import type { TagSort } from '../lib/refSort';
@@ -55,6 +55,11 @@ export interface SettingsState {
    */
   liteMode: LiteMode;
   /** Tirer en rebasant plutôt qu'en fusionnant. */
+  /**
+   * Moteur des transferts : libgit2 embarqué, ou le Git externe (système ou distribution
+   * embarquée) pour cloner et récupérer plus vite sur un gros dépôt.
+   */
+  gitEngine: GitEngine;
   pullRebase: boolean;
   /** Pull et push récupèrent aussi tous les remotes : branches et badges toujours à jour. */
   fetchOnSync: boolean;
@@ -160,6 +165,7 @@ export const useSettings = create<SettingsState>()(
       tabsPosition: 'top',
       animations: true,
       liteMode: 'auto',
+      gitEngine: 'embedded',
       pullRebase: false,
       fetchOnSync: false,
       reviewWatch: true,

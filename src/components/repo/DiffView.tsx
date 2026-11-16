@@ -9,15 +9,11 @@ import {
   FileText,
   FileWarning,
   FoldVertical,
-  Highlighter,
   History,
   Minus,
-  Pilcrow,
   Plus,
   Rows3,
-  WrapText,
   Search,
-  Space,
   UnfoldVertical,
   Undo2,
   X,
@@ -52,6 +48,7 @@ import { formatShortcut, shortcutText } from '../../lib/shortcuts';
 import { FileIcon, StatusLetter } from './FileList';
 import { isMedia, MediaDiff } from './MediaDiff';
 import { DiffSearchBar } from './DiffSearch';
+import { DiffToggles } from './DiffToggles';
 import { openBlame, openFileHistory } from './historyMenu';
 import { useDiffSearch } from '../../hooks/useDiffSearch';
 import { pairDiffLines } from '../../lib/diffPairs';
@@ -695,36 +692,7 @@ export function DiffView({
             label={t('repo.diff.wholeFile')}
           />
           <span className="diff-options-sep" />
-          <Toggle
-            on={ignoreWhitespace}
-            onChange={(v) => set({ ignoreWhitespace: v })}
-            icon={<Space size={14} />}
-            label={t('repo.diff.ignoreWhitespace')}
-            tip={t('repo.diff.ignoreWhitespaceHint')}
-            iconOnly
-          />
-          <Toggle
-            on={showWhitespace}
-            onChange={(v) => set({ showWhitespace: v })}
-            icon={<Pilcrow size={14} />}
-            label={t('repo.diff.showWhitespace')}
-            tip={t('repo.diff.showWhitespaceHint')}
-            iconOnly
-          />
-          <Toggle
-            on={wrap}
-            onChange={(v) => set({ diffWrap: v })}
-            icon={<WrapText size={14} />}
-            label={t('repo.diff.wrap')}
-            tip={t('repo.diff.wrapHint')}
-            iconOnly
-          />
-          <Toggle
-            on={syntaxHighlight}
-            onChange={(v) => set({ syntaxHighlight: v })}
-            icon={<Highlighter size={14} />}
-            label={t('repo.diff.syntax')}
-          />
+          <DiffToggles />
           <span className="grow" />
           <Toggle
             on={search.open}

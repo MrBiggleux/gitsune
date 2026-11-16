@@ -1,12 +1,13 @@
 import { Boxes } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n';
-import { repoAccount } from '../../lib/actions';
 import { backend } from '../../lib/backend';
+import { remoteTarget, useAccounts } from '../../store/accounts';
 import { useRepos } from '../../store/repos';
 import { useSubmodules } from '../../store/submodules';
 import { withProgress } from '../../store/toasts';
 import { Field, Modal } from '../ui';
+import { AccountPicker } from './AccountPicker';
 import type { DialogProps } from './Dialogs';
 
 /** Chemin proposé d'après l'URL (`…/theme-kit.git` → `theme-kit`). */
@@ -25,16 +26,28 @@ export function SubmoduleDialog({ dialog, open, onClose }: DialogProps<'submodul
   // `null` : chemin déduit de l'URL tant que l'utilisateur ne l'a pas modifié.
   const [subPath, setSubPath] = useState<string | null>(null);
   const [branch, setBranch] = useState('');
+  // Compte pour cloner le sous-module ('' : automatique, d'après son hôte) ; retenu pour
+  // ses updates à venir.
+  const [accountId, setAccountId] = useState('');
   const path = subPath ?? pathFromUrl(url);
   const valid = !!url.trim() && !!path.trim();
+  const target = remoteTarget(url, null);
 
   const submit = async () => {
     if (!valid) return;
     onClose();
     const repo = dialog.path;
     const name = path.trim();
+    if (accountId) useAccounts.getState().setSubmoduleAccount(repo, name, accountId);
     await withProgress(t('submodules.adding', { name }), t('submodules.added', { name }), (opId) =>
-      backend.submoduleAdd(repo, url.trim(), name, branch.trim() || null, repoAccount(repo), opId),
+      backend.submoduleAdd(
+        repo,
+        url.trim(),
+        name,
+        branch.trim() || null,
+        accountId || undefined,
+        opId,
+      ),
     );
     await useSubmodules.getState().load(repo);
     void useRepos.getState().refresh(repo);
@@ -88,6 +101,11 @@ export function SubmoduleDialog({ dialog, open, onClose }: DialogProps<'submodul
             placeholder="vendor/lib"
           />
         </Field>
+        {target.host && (
+          <Field label={t('submodules.dialog.account')} help={t('submodules.dialog.accountHelp')}>
+            <AccountPicker target={target} value={accountId} onChange={setAccountId} />
+          </Field>
+        )}
         <Field label={t('submodules.dialog.branch')} help={t('submodules.dialog.branchHelp')}>
           <input
             className="input mono"

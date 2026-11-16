@@ -427,8 +427,22 @@ export interface MergeOptions {
 
 export type ResetMode = 'soft' | 'mixed' | 'hard';
 
+/**
+ * Moteur des transferts (clonage, fetch, partie fetch du pull) : libgit2 embarqué, ou le Git
+ * externe (système ou distribution embarquée), plus rapide sur un gros dépôt.
+ */
+export type GitEngine = 'embedded' | 'external';
+
+/** Git externe disponible pour les transferts (Réglages › Git). */
+export interface ExternalGitInfo {
+  available: boolean;
+  path: string | null;
+  version: string | null;
+}
+
 export interface PullOptions {
   remote?: string;
+  engine?: GitEngine;
   /** Rebaser plutôt que fusionner. */
   rebase: boolean;
   /** Avance rapide seulement (`pull.ff=only`) : erreur `notFastForward` sinon. */
@@ -461,6 +475,7 @@ export interface PushOptions {
 export interface FetchOptions {
   /** Défaut : tous les remotes. */
   remote?: string;
+  engine?: GitEngine;
   prune: boolean;
   accountId?: string;
   /** Compte de chaque remote (nom → compte) : prime sur `accountId`. */
@@ -476,6 +491,7 @@ export interface RemoteCheck {
 
 export interface CloneOptions {
   url: string;
+  engine?: GitEngine;
   /** Dossier parent ; le dépôt est cloné dans `parent/<nom>`. */
   parent: string;
   /** Nom du dossier (défaut : déduit de l'URL). */
@@ -1673,6 +1689,11 @@ export interface Source {
   /** Ressources utilisées (le reste du contenu est ignoré). */
   scope: SourceScope;
   /**
+   * Skills cherchées aussi dans les sous-dossiers des dossiers de skills (`<thème>/<nom>/
+   * SKILL.md`), pas seulement à leur premier niveau.
+   */
+  recursive: boolean;
+  /**
    * Mise à jour automatique retenue : ce que la version disponible ajoute (hooks, skills,
    * outils autorisés, exécutables), à valider avant de l'appliquer.
    */
@@ -1680,7 +1701,10 @@ export interface Source {
 }
 
 export interface SourceSkill {
+  /** Nom du dossier de la skill, qui donne le dossier déployé (unique par source). */
   dir: string;
+  /** Chemin du dossier depuis la racine de la source (`skills/<dir>`, `.github/skills/<dir>`…). */
+  path: string;
   name: string;
   description: string | null;
   files: number;
@@ -1697,6 +1721,8 @@ export interface SourceContent {
 
 export interface SourceInstruction {
   name: string;
+  /** Chemin du fichier depuis la racine de la source. */
+  path: string;
   title: string;
   description: string | null;
   applyTo: string | null;
@@ -1753,6 +1779,8 @@ export interface NewSource {
   accountId?: string | null;
   /** Absente : hooks et skills. */
   scope?: SourceScope;
+  /** Skills des sous-dossiers comprises (absente : premier niveau seulement). */
+  recursive?: boolean;
 }
 
 /** Réglages d'une source : seuls les champs présents changent. */
@@ -1766,6 +1794,7 @@ export interface SourceOptions {
   targets?: SkillTarget[];
   excluded?: string[];
   scope?: SourceScope;
+  recursive?: boolean;
 }
 
 /** Skill déployée dans les dossiers de l'utilisateur (valable dans tous les dépôts). */

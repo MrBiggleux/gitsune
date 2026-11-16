@@ -95,6 +95,7 @@ import type {
   ProjectItemMove,
   ProjectList,
   ProjectSummary,
+  ExternalGitInfo,
   LfsInfo,
   LfsStatus,
   LogOptions,
@@ -498,11 +499,16 @@ export interface Backend {
 
   /* Sous-modules */
   submodules(path: string): Promise<SubmoduleInfo[]>;
-  /** Init + récupération + extraction du commit enregistré, récursivement (tous si `names` absent). */
+  /**
+   * Init + récupération + extraction du commit enregistré, récursivement (tous si `names`
+   * absent). `submoduleAccounts` : compte de chaque sous-module (nom → compte) ; les autres
+   * suivent `accountId`, sinon le compte retenu d'après leur hôte.
+   */
   submoduleUpdate(
     path: string,
     names: string[] | null,
     accountId: string | undefined,
+    submoduleAccounts: Record<string, string>,
     opId: string,
   ): Promise<void>;
   /** Clone `url` dans `subPath` et le déclare comme sous-module (indexé, prêt à commiter). */
@@ -532,6 +538,8 @@ export interface Backend {
     options: FlowFinishOptions,
   ): Promise<MergeOutcome>;
   lfsInfo(path: string): Promise<LfsInfo>;
+  /** Git externe (système ou embarqué) utilisable pour les transferts. */
+  externalGitInfo(): Promise<ExternalGitInfo>;
   /** État détaillé : motifs et fichiers, pointeurs, contenus manquants, cache local. */
   lfsStatus(path: string): Promise<LfsStatus>;
   /** `git lfs install --local`. */

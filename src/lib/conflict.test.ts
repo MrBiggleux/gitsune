@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildResolution,
   changedLines,
+  hasConflictMarkers,
   parseConflicts,
   unresolvedCount,
   whitespaceOnly,
@@ -72,6 +73,39 @@ describe('parseConflicts', () => {
     expect(parsed.count).toBe(0);
     expect(parsed.eol).toBe('\r\n');
     expect(buildResolution(parsed, [])).toBe('a\r\n<<<<<<< HEAD\r\nb\r\n');
+  });
+
+  it('fins de ligne mêlées : tous les marqueurs reconnus, fin de ligne majoritaire', () => {
+    // Fichier CRLF dont les marqueurs ont été écrits en LF (outil externe, autre système).
+    const mixed = 'a\r\n<<<<<<< HEAD\nnous\r\n=======\neux\r\n>>>>>>> feature/x\nz\r\n';
+    const parsed = parseConflicts(mixed);
+    expect(parsed.count).toBe(1);
+    expect(parsed.eol).toBe('\r\n');
+    expect(buildResolution(parsed, ['theirs'])).toBe('a\r\neux\r\nz\r\n');
+    // L'inverse : fichier LF, marqueurs CRLF.
+    const other = parseConflicts('a\n<<<<<<< HEAD\r\nnous\n=======\r\neux\n>>>>>>> x\r\nz\n');
+    expect(other.count).toBe(1);
+    expect(buildResolution(other, ['ours'])).toBe('a\nnous\nz\n');
+    // Marqueur suivi d'une tabulation, ou sans libellé.
+    expect(parseConflicts('<<<<<<<\tHEAD\na\n=======\nb\n>>>>>>>\n').count).toBe(1);
+  });
+
+  it('un début de conflit sans fin ne masque pas le suivant', () => {
+    const parsed = parseConflicts(
+      '<<<<<<< HEAD\norphelin\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n',
+    );
+    expect(parsed.count).toBe(1);
+    expect(buildResolution(parsed, ['ours'])).toBe('<<<<<<< HEAD\norphelin\na\n');
+  });
+
+  it('signale les marqueurs restants', () => {
+    expect(hasConflictMarkers('a\n<<<<<<< HEAD\r\nb\n')).toBe(true);
+    expect(hasConflictMarkers('a\n>>>>>>> feature\n')).toBe(true);
+    expect(hasConflictMarkers('a\n=======\nb\n')).toBe(false);
+    expect(hasConflictMarkers(' <<<<<<< pas en tête\n<<<<<<<<< trop long\n')).toBe(false);
+    const parsed = parseConflicts(text);
+    expect(hasConflictMarkers(buildResolution(parsed, ['ours']))).toBe(true);
+    expect(hasConflictMarkers(buildResolution(parsed, ['ours', 'theirs']))).toBe(false);
   });
 });
 

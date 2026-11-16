@@ -35,8 +35,8 @@ use crate::ai::{parse_frontmatter, safe_path};
 use crate::error::Result;
 use crate::repo::{open, workdir};
 use crate::sources::{
-    deploy, hook_files, hooks_root, list, remove_dir_all_safe, safe_skill_dir, scan, skills_root,
-    write_json, DeployMode, Source, SourcesStore,
+    deploy, hook_files, hooks_root, instruction_source_file, list, remove_dir_all_safe,
+    safe_skill_dir, scan, skill_source_dir, write_json, DeployMode, Source, SourcesStore,
 };
 use crate::types::IgnoreTarget;
 
@@ -539,11 +539,7 @@ enum Wanted {
 /// chaque fichier d'une skill ou des hooks, comme `wanted`).
 fn still_offered(cache: &Path, source: &Source, d: &RepoDeployment) -> Result<bool> {
     match d.key.kind {
-        RepoItemKind::Skill => Ok(source.scope.skills()
-            && skills_root(cache)
-                .join(&d.key.item)
-                .join("SKILL.md")
-                .is_file()),
+        RepoItemKind::Skill => Ok(skill_source_dir(cache, source, &d.key.item).is_some()),
         RepoItemKind::Hooks => Ok(hooks_root(cache)
             .filter(|_| source.scope.hooks())
             .is_some_and(|dir| !hook_files(cache, &dir).is_empty())),
@@ -555,10 +551,9 @@ fn wanted(cache: &Path, source: &Source, d: &RepoDeployment) -> Result<Option<Wa
     let key = &d.key;
     Ok(match key.kind {
         RepoItemKind::Skill => {
-            let dir = skills_root(cache).join(&key.item);
-            if !source.scope.skills() || !dir.join("SKILL.md").is_file() {
+            let Some(dir) = skill_source_dir(cache, source, &key.item) else {
                 return Ok(None);
-            }
+            };
             let mut files = BTreeMap::new();
             for rel in files_of(&dir)? {
                 files.insert(format!("{}/{rel}", d.path), fs::read(dir.join(&rel))?);
@@ -580,8 +575,9 @@ fn wanted(cache: &Path, source: &Source, d: &RepoDeployment) -> Result<Option<Wa
             Some(Wanted::Files(files))
         }
         RepoItemKind::Instruction => {
-            let file = cache.join("instructions").join(format!("{}.md", key.item));
-            let Ok(text) = fs::read_to_string(&file) else {
+            let Some(text) = instruction_source_file(cache, source, &key.item)
+                .and_then(|file| fs::read_to_string(file).ok())
+            else {
                 return Ok(None);
             };
             let body = strip_frontmatter(&text);
@@ -811,7 +807,7 @@ impl SourcesStore {
             .iter()
             .filter_map(|s| {
                 let (source, cache) = self.installed(&s.id)?;
-                let content = scan(&cache, source.scope);
+                let content = scan(&cache, source.scope, source.recursive);
                 let mut items: Vec<RepoSourceItem> = content
                     .skills
                     .iter()
@@ -946,7 +942,8 @@ impl SourcesStore {
                 if dest.symlink_metadata().is_ok() {
                     bail!(ForeignPath, &d.path);
                 }
-                let from = skills_root(&cache).join(&key.item);
+                let from = skill_source_dir(&cache, &source, &key.item)
+                    .ok_or_else(|| err!(NotFound, &key.item))?;
                 let mode = deploy(&from, &dest, self.prefer_copy())?;
                 d.link = Some(mode);
                 if mode == DeployMode::Copy {

@@ -10,7 +10,7 @@ import {
   Swords,
   Undo2,
 } from 'lucide-react';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { useHeight } from '../../hooks/useHeight';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
@@ -27,12 +27,20 @@ import { FileList, FileViewToggle, type TreeControls } from './FileList';
 import { historyMenuItems } from './historyMenu';
 import { ignoreMenuEntry } from './ignoreMenu';
 
+/** Sélection multiple de chaque liste (chemins), lue au moment d'un clic de menu. */
+type Selections = { unstaged: ReadonlySet<string>; staged: ReadonlySet<string> };
+
 /**
  * Gestionnaires des listes de fichiers, créés une fois par dépôt (et par langue) : les
  * `FileList` (memo) gardent les mêmes props d'un rendu à l'autre. Astuce React : une
- * fonction recréée à chaque rendu suffit à rendre `memo` inutile.
+ * fonction recréée à chaque rendu suffit à rendre `memo` inutile ; la sélection, qui change
+ * souvent, est lue dans une ref plutôt que capturée.
  */
-function fileHandlers(path: string, t: ReturnType<typeof useT>) {
+function fileHandlers(
+  path: string,
+  t: ReturnType<typeof useT>,
+  selections: React.RefObject<Selections>,
+) {
   const open = (file: FileChange, staged: boolean) => {
     // Dossier non suivi d'un bloc : pas de diff (il en listerait tout le contenu).
     if (file.directory) {
@@ -49,7 +57,13 @@ function fileHandlers(path: string, t: ReturnType<typeof useT>) {
     notify.flash(t('repo.menus.copied'));
   };
 
-  const fileMenu = (staged: boolean) => (e: React.MouseEvent, file: FileChange) =>
+  const fileMenu = (staged: boolean) => (e: React.MouseEvent, file: FileChange) => {
+    // Clic droit sur un fichier de la sélection multiple : les actions portent sur toute la
+    // sélection ; ailleurs, sur ce seul fichier.
+    const picked = selections.current[staged ? 'staged' : 'unstaged'];
+    const many = picked.size > 1 && picked.has(file.path);
+    const files = many ? [...picked] : [file.path];
+    const count = files.length;
     openMenu(e, [
       !file.directory && {
         label: t('repo.menus.showDiff'),
@@ -58,20 +72,20 @@ function fileHandlers(path: string, t: ReturnType<typeof useT>) {
       },
       staged
         ? {
-            label: t('repo.wip.unstage'),
+            label: many ? t('repo.wip.unstageSelected', { count }) : t('repo.wip.unstage'),
             icon: <Minus size={15} />,
-            onClick: () => void git.unstage(path, [file.path]),
+            onClick: () => void git.unstage(path, files),
           }
         : {
-            label: t('repo.wip.stage'),
+            label: many ? t('repo.wip.stageSelected', { count }) : t('repo.wip.stage'),
             icon: <Plus size={15} />,
-            onClick: () => void git.stage(path, [file.path]),
+            onClick: () => void git.stage(path, files),
           },
       !staged && {
-        label: t('repo.wip.discardChanges'),
+        label: many ? t('repo.wip.discardSelected', { count }) : t('repo.wip.discardChanges'),
         icon: <Undo2 size={15} />,
         danger: true,
-        onClick: () => git.discard(path, [file.path]),
+        onClick: () => git.discard(path, files),
       },
       '-',
       ...(file.directory ? [] : historyMenuItems(path, file.path, null, file.status === 'deleted')),
@@ -99,6 +113,7 @@ function fileHandlers(path: string, t: ReturnType<typeof useT>) {
         onClick: () => void openInSystem(`${path}/${file.path.split('/').slice(0, -1).join('/')}`),
       },
     ]);
+  };
 
   /** Menu d'un dossier (arborescence) : indexer, désindexer ou abandonner tout le dossier. */
   const dirMenu = (staged: boolean) => (e: React.MouseEvent, dir: DirNode, tree: TreeControls) => {
@@ -221,6 +236,14 @@ function fileHandlers(path: string, t: ReturnType<typeof useT>) {
   };
 }
 
+/** Sélection limitée aux fichiers encore listés (même objet si rien ne change). */
+function keep(picked: ReadonlySet<string>, files: FileChange[] | undefined): ReadonlySet<string> {
+  if (!picked.size || !files) return picked.size ? new Set() : picked;
+  const present = new Set(files.map((f) => f.path));
+  const kept = [...picked].filter((p) => present.has(p));
+  return kept.length === picked.size ? picked : new Set(kept);
+}
+
 /**
  * Modifications en cours : fichiers non indexés et indexés (boutons au survol, tout
  * indexer…), conflits, et zone de commit (résumé, description, modifier le dernier commit).
@@ -237,11 +260,27 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
   const [unstagedRef, unstagedShown] = useHeight<HTMLDivElement>();
   const [stagedRef, stagedShown] = useHeight<HTMLDivElement>();
   const [messageRef, messageShown] = useHeight<HTMLDivElement>();
-  const handlers = useMemo(() => fileHandlers(path, t), [path, t]);
+  // Sélection multiple de chaque liste (Ctrl / Maj + clic), limitée aux fichiers encore
+  // présents : un fichier stagé quitte la sélection « unstaged ».
+  const [unstagedPicked, setUnstagedPicked] = useState<ReadonlySet<string>>(new Set());
+  const [stagedPicked, setStagedPicked] = useState<ReadonlySet<string>>(new Set());
+  const unstagedSelection = useMemo(
+    () => keep(unstagedPicked, status?.unstaged),
+    [unstagedPicked, status?.unstaged],
+  );
+  const stagedSelection = useMemo(
+    () => keep(stagedPicked, status?.staged),
+    [stagedPicked, status?.staged],
+  );
+  const selections = useRef<Selections>({ unstaged: unstagedSelection, staged: stagedSelection });
+  selections.current = { unstaged: unstagedSelection, staged: stagedSelection };
+  const handlers = useMemo(() => fileHandlers(path, t, selections), [path, t]);
 
   if (!status || !info) return null;
 
   const selected = view?.kind === 'diff' && view.target.kind === 'workdir' ? view.target : null;
+  const unstagedChosen = [...unstagedSelection];
+  const stagedChosen = [...stagedSelection];
   return (
     <div className="wip-panel">
       {status.conflicted.length > 0 && (
@@ -269,40 +308,65 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
             {t('repo.wip.unstaged')} <span className="faint">{status.unstaged.length}</span>
           </span>
           <FileViewToggle />
-          {status.unstaged.length > 0 && (
+          {unstagedChosen.length > 1 ? (
+            // Plusieurs fichiers choisis : les actions de l'en-tête portent sur eux seuls.
             <>
               <button
                 type="button"
                 className="btn small ghost"
-                title={t('repo.wip.discardAll')}
-                onClick={() =>
-                  git.discard(
-                    path,
-                    status.unstaged.map((f) => f.path),
-                  )
-                }
+                title={t('repo.wip.discardSelected', { count: unstagedChosen.length })}
+                onClick={() => git.discard(path, unstagedChosen)}
               >
                 <Undo2 size={13} />
               </button>
               <button
                 type="button"
-                className="btn small"
-                onClick={() =>
-                  void git.stage(
-                    path,
-                    status.unstaged.map((f) => f.path),
-                  )
-                }
+                className="btn small primary"
+                title={t('repo.wip.selectHint')}
+                onClick={() => void git.stage(path, unstagedChosen)}
               >
-                <ChevronsDown size={14} /> {t('repo.wip.stageAll')}
+                <Plus size={14} /> {t('repo.wip.stageSelected', { count: unstagedChosen.length })}
               </button>
             </>
+          ) : (
+            status.unstaged.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  className="btn small ghost"
+                  title={t('repo.wip.discardAll')}
+                  onClick={() =>
+                    git.discard(
+                      path,
+                      status.unstaged.map((f) => f.path),
+                    )
+                  }
+                >
+                  <Undo2 size={13} />
+                </button>
+                <button
+                  type="button"
+                  className="btn small"
+                  title={t('repo.wip.selectHint')}
+                  onClick={() =>
+                    void git.stage(
+                      path,
+                      status.unstaged.map((f) => f.path),
+                    )
+                  }
+                >
+                  <ChevronsDown size={14} /> {t('repo.wip.stageAll')}
+                </button>
+              </>
+            )
           )}
         </div>
         <div className="wip-files">
           <FileList
             files={status.unstaged}
             selected={selected && !selected.staged ? selected.path : null}
+            selection={unstagedSelection}
+            onSelectionChange={setUnstagedPicked}
             {...handlers.unstaged}
           />
           {!status.unstaged.length && <div className="wip-empty">{t('repo.wip.noUnstaged')}</div>}
@@ -321,25 +385,39 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
           <span className="grow">
             {t('repo.wip.staged')} <span className="faint">{status.staged.length}</span>
           </span>
-          {status.staged.length > 0 && (
+          {stagedChosen.length > 1 ? (
             <button
               type="button"
-              className="btn small"
-              onClick={() =>
-                void git.unstage(
-                  path,
-                  status.staged.map((f) => f.path),
-                )
-              }
+              className="btn small primary"
+              title={t('repo.wip.selectHint')}
+              onClick={() => void git.unstage(path, stagedChosen)}
             >
-              <ChevronsUp size={14} /> {t('repo.wip.unstageAll')}
+              <Minus size={14} /> {t('repo.wip.unstageSelected', { count: stagedChosen.length })}
             </button>
+          ) : (
+            status.staged.length > 0 && (
+              <button
+                type="button"
+                className="btn small"
+                title={t('repo.wip.selectHint')}
+                onClick={() =>
+                  void git.unstage(
+                    path,
+                    status.staged.map((f) => f.path),
+                  )
+                }
+              >
+                <ChevronsUp size={14} /> {t('repo.wip.unstageAll')}
+              </button>
+            )
           )}
         </div>
         <div className="wip-files">
           <FileList
             files={status.staged}
             selected={selected?.staged ? selected.path : null}
+            selection={stagedSelection}
+            onSelectionChange={setStagedPicked}
             {...handlers.staged}
           />
           {!status.staged.length && <div className="wip-empty">{t('repo.wip.noStaged')}</div>}

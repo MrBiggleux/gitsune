@@ -89,6 +89,7 @@ export async function collectSettings(sections: TransferSection[]): Promise<Sett
       })),
       repoAccounts: useAccounts.getState().repoAccounts,
       remoteAccounts: useAccounts.getState().remoteAccounts,
+      submoduleAccounts: useAccounts.getState().submoduleAccounts,
     };
   }
 
@@ -264,19 +265,24 @@ async function importAccounts(file: SettingsFile, report: ImportReport) {
       list.flatMap((id) => (ids.has(id) ? [ids.get(id)!] : [])),
     ]),
   );
-  const remoteAccounts = Object.fromEntries(
-    Object.entries(exported.remoteAccounts ?? {}).map(([path, byRemote]) => [
-      path,
-      Object.fromEntries(
-        Object.entries(byRemote).flatMap(([remote, id]) =>
-          ids.has(id) ? [[remote, ids.get(id)!]] : [],
+  // Choix par remote ou par sous-module (chemin → nom → compte), avec les comptes recréés.
+  const remap = (byPath: Record<string, Record<string, string>> | undefined) =>
+    Object.fromEntries(
+      Object.entries(byPath ?? {}).map(([path, byName]) => [
+        path,
+        Object.fromEntries(
+          Object.entries(byName).flatMap(([name, id]) =>
+            ids.has(id) ? [[name, ids.get(id)!]] : [],
+          ),
         ),
-      ),
-    ]),
-  );
+      ]),
+    );
+  const remoteAccounts = remap(exported.remoteAccounts);
+  const submoduleAccounts = remap(exported.submoduleAccounts);
   useAccounts.setState((s) => ({
     repoAccounts: { ...s.repoAccounts, ...repoAccounts },
     remoteAccounts: { ...s.remoteAccounts, ...remoteAccounts },
+    submoduleAccounts: { ...s.submoduleAccounts, ...submoduleAccounts },
   }));
   await useAccounts.getState().load();
   return ids;

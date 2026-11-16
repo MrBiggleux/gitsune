@@ -299,8 +299,8 @@ export const tauriBackend: Backend = {
     call<void>('delete_remote_branch')({ path, remote, branch, accountId }),
   clone: (options, opId) => call<string>('clone')({ options, opId }),
   submodules: (path) => call<never>('submodules')({ path }),
-  submoduleUpdate: (path, names, accountId, opId) =>
-    call<void>('submodule_update')({ path, names, accountId, opId }),
+  submoduleUpdate: (path, names, accountId, submoduleAccounts, opId) =>
+    call<void>('submodule_update')({ path, names, accountId, submoduleAccounts, opId }),
   submoduleAdd: (path, url, subPath, branch, accountId, opId) =>
     call<void>('submodule_add')({ path, url, subPath, branch, accountId, opId }),
   submoduleRemove: (path, name) => call<void>('submodule_remove')({ path, name }),
@@ -382,6 +382,7 @@ export const tauriBackend: Backend = {
   flowFinish: (path, kind, name, options) =>
     call<never>('flow_finish')({ path, kind, name, options }),
   lfsInfo: (path) => call<never>('lfs_info')({ path }),
+  externalGitInfo: () => call<never>('external_git_info')({}),
   lfsStatus: (path) => call<never>('lfs_status')({ path }),
   lfsInstall: (path) => call<void>('lfs_install')({ path }),
   lfsPrune: (path) => call<number>('lfs_prune')({ path }),

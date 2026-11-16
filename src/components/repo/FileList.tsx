@@ -26,7 +26,15 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { memo, useCallback, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { useT } from '../../i18n';
 import { fileIcon, type FileIconKind } from '../../lib/fileIcons';
 import { buildFileTree, visibleRows, type DirNode, type TreeNode } from '../../lib/fileTree';
@@ -151,14 +159,27 @@ export function FileViewToggle() {
 
 interface FileListProps {
   files: FileChange[];
+  /** Fichier ouvert (diff affiché). */
   selected?: string | null;
   onOpen: (file: FileChange) => void;
+  /**
+   * Sélection multiple : un clic simple ouvre le fichier et le choisit seul ; Ctrl (⌘) + clic
+   * l'ajoute ou le retire ; Maj + clic choisit la plage depuis le dernier fichier cliqué, dans
+   * l'ordre affiché (arborescence comprise). Sur un dossier de l'arborescence, Ctrl ou Maj +
+   * clic choisit tous ses fichiers.
+   */
+  selection?: ReadonlySet<string>;
+  onSelectionChange?: (next: ReadonlySet<string>) => void;
   onContextMenu?: (e: React.MouseEvent, file: FileChange) => void;
   /** Boutons affichés au survol d'un fichier. */
   actions?: (file: FileChange) => ReactNode;
+  /** Élément toujours visible devant un fichier (case à cocher d'une sélection). */
+  leading?: (file: FileChange) => ReactNode;
   /** Arborescence : menu et boutons d'un dossier (reçoivent ses fichiers). */
   onDirContextMenu?: (e: React.MouseEvent, dir: DirNode, tree: TreeControls) => void;
   dirActions?: (dir: DirNode) => ReactNode;
+  /** Arborescence : élément toujours visible devant un dossier (case pour ses fichiers). */
+  dirLeading?: (dir: DirNode) => ReactNode;
 }
 
 /** Actions sur l'arbre, pour les menus contextuels des dossiers. */
@@ -166,6 +187,12 @@ export interface TreeControls {
   expandAll: () => void;
   collapseAll: () => void;
 }
+
+/** Clic sur un fichier ou un dossier, avec les touches de modification de la sélection. */
+type Pick = (
+  file: FileChange | FileChange[],
+  e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean },
+) => void;
 
 /**
  * Liste de fichiers modifiés, à plat (nom, dossier discret) ou en arborescence (dossiers
@@ -176,7 +203,59 @@ export const FileList = memo(function FileList(props: FileListProps) {
   return view === 'tree' ? <FileTree {...props} /> : <FlatList {...props} />;
 });
 
-function FlatList({ files, selected, onOpen, onContextMenu, actions }: FileListProps) {
+/**
+ * Gestion de la sélection multiple d'une liste, dans l'ordre affiché `order` : rend le
+ * gestionnaire de clic d'un fichier (ou des fichiers d'un dossier). Sans `selection`, un clic
+ * ouvre simplement le fichier. Astuce React : l'ancre de la plage (dernier clic simple) vit
+ * dans une ref, elle ne fait pas redessiner la liste.
+ */
+function usePick(
+  order: FileChange[],
+  { selected, onOpen, selection, onSelectionChange }: FileListProps,
+): Pick {
+  const anchor = useRef<string | null>(null);
+  return useCallback<Pick>(
+    (target, e) => {
+      const files = Array.isArray(target) ? target : [target];
+      if (!selection || !onSelectionChange) {
+        if (!Array.isArray(target)) onOpen(target);
+        return;
+      }
+      const toggle = e.ctrlKey || e.metaKey;
+      if (e.shiftKey && !Array.isArray(target)) {
+        // Plage depuis l'ancre (sinon le fichier ouvert), bornée à l'ordre affiché.
+        const from = anchor.current ?? selected ?? target.path;
+        const a = order.findIndex((f) => f.path === from);
+        const b = order.findIndex((f) => f.path === target.path);
+        if (a < 0 || b < 0) return;
+        const next = new Set(toggle ? selection : []);
+        for (let i = Math.min(a, b); i <= Math.max(a, b); i++) next.add(order[i].path);
+        onSelectionChange(next);
+        return;
+      }
+      if (toggle || (e.shiftKey && Array.isArray(target))) {
+        const next = new Set(selection);
+        const all = files.every((f) => selection.has(f.path));
+        for (const f of files) {
+          if (all && toggle) next.delete(f.path);
+          else next.add(f.path);
+        }
+        if (!Array.isArray(target)) anchor.current = target.path;
+        onSelectionChange(next);
+        return;
+      }
+      if (Array.isArray(target)) return;
+      anchor.current = target.path;
+      onSelectionChange(new Set([target.path]));
+      onOpen(target);
+    },
+    [order, selected, onOpen, selection, onSelectionChange],
+  );
+}
+
+function FlatList(props: FileListProps) {
+  const { files, selected, selection, onContextMenu, actions, leading } = props;
+  const pick = usePick(files, props);
   return (
     <Rows
       className="file-list"
@@ -194,9 +273,11 @@ function FlatList({ files, selected, onOpen, onContextMenu, actions }: FileListP
             depth={-1}
             style={style}
             selected={selected === file.path}
-            onOpen={onOpen}
+            picked={!!selection?.has(file.path)}
+            onPick={pick}
             onContextMenu={onContextMenu}
             actions={actions}
+            leading={leading}
           />
         );
       }}
@@ -282,19 +363,26 @@ function VirtualRows({ className, role, count, render }: RowsProps) {
   );
 }
 
-function FileTree({
-  files,
-  selected,
-  onOpen,
-  onContextMenu,
-  actions,
-  onDirContextMenu,
-  dirActions,
-}: FileListProps) {
+function FileTree(props: FileListProps) {
+  const {
+    files,
+    selected,
+    selection,
+    onContextMenu,
+    actions,
+    leading,
+    onDirContextMenu,
+    dirActions,
+    dirLeading,
+  } = props;
   const icons = useSettings((s) => s.fileIcons);
   const tree = useMemo(() => buildFileTree(files), [files]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const rows = useMemo(() => visibleRows(tree, collapsed), [tree, collapsed]);
+  // Ordre affiché des fichiers (dossiers repliés compris : leur contenu suit son dossier),
+  // pour les plages de la sélection.
+  const order = useMemo(() => fileOrder(tree), [tree]);
+  const pick = usePick(order, props);
   const toggle = (path: string) =>
     setCollapsed((c) => {
       const next = new Set(c);
@@ -321,10 +409,17 @@ function FileTree({
             aria-expanded={!collapsed.has(node.path)}
             className="file-row dir"
             style={{ ...style, paddingLeft: 8 + depth * 14 }}
-            onClick={() => toggle(node.path)}
+            onClick={(e) =>
+              e.ctrlKey || e.metaKey || e.shiftKey ? pick(node.files, e) : toggle(node.path)
+            }
             onContextMenu={onDirContextMenu && ((e) => onDirContextMenu(e, node, controls))}
             title={node.path}
           >
+            {dirLeading && (
+              <span className="file-leading" onClick={(e) => e.stopPropagation()}>
+                {dirLeading(node)}
+              </span>
+            )}
             <ChevronRight
               size={13}
               className={`tree-chevron${collapsed.has(node.path) ? '' : ' open'}`}
@@ -353,15 +448,21 @@ function FileTree({
             depth={depth}
             style={style}
             selected={selected === node.file.path}
-            onOpen={onOpen}
+            picked={!!selection?.has(node.file.path)}
+            onPick={pick}
             onContextMenu={onContextMenu}
             actions={actions}
+            leading={leading}
           />
         );
       }}
     />
   );
 }
+
+/** Fichiers d'un arbre dans l'ordre d'affichage (tout déplié). */
+const fileOrder = (nodes: TreeNode[]): FileChange[] =>
+  nodes.flatMap((n) => (n.kind === 'dir' ? fileOrder(n.children) : [n.file]));
 
 const allDirs = (nodes: TreeNode[]): string[] =>
   nodes.flatMap((n) => (n.kind === 'dir' ? [n.path, ...allDirs(n.children)] : []));
@@ -386,9 +487,11 @@ const FileRow = memo(function FileRow({
   depth,
   style,
   selected,
-  onOpen,
+  picked,
+  onPick,
   onContextMenu,
   actions,
+  leading,
 }: {
   file: FileChange;
   name: string;
@@ -397,21 +500,30 @@ const FileRow = memo(function FileRow({
   depth: number;
   style?: CSSProperties;
   selected: boolean;
-  onOpen: (file: FileChange) => void;
+  /** Dans la sélection multiple. */
+  picked: boolean;
+  onPick: Pick;
   onContextMenu?: (e: React.MouseEvent, file: FileChange) => void;
   actions?: (file: FileChange) => ReactNode;
+  leading?: (file: FileChange) => ReactNode;
 }) {
   const t = useT();
   const icons = useSettings((s) => s.fileIcons);
   return (
     <div
       role={depth < 0 ? 'listitem' : 'treeitem'}
-      className={`file-row${selected ? ' selected' : ''}`}
+      aria-selected={picked || undefined}
+      className={`file-row${selected ? ' selected' : ''}${picked ? ' picked' : ''}`}
       style={depth >= 0 ? { ...style, paddingLeft: 8 + depth * 14 + 15 } : style}
-      onClick={() => onOpen(file)}
+      onClick={(e) => onPick(file, e)}
       onContextMenu={onContextMenu && ((e) => onContextMenu(e, file))}
       title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
     >
+      {leading && (
+        <span className="file-leading" onClick={(e) => e.stopPropagation()}>
+          {leading(file)}
+        </span>
+      )}
       <StatusLetter status={file.status} />
       {file.directory ? (
         <Folder size={14} className={`tree-folder${icons ? ' colored' : ''}`} />

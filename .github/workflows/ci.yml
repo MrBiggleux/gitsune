@@ -1,17 +1,15 @@
-# Économie des minutes Actions (dépôt privé : macOS compte ×10, Windows ×2) :
-# - pas de CI sur `main` après fusion : la PR a déjà tout vérifié (release-please, lui, tourne) ;
-# - PR en brouillon ignorées (la CI part au passage « Prête pour revue ») ;
-# - chaque job ne tourne que si les fichiers qui le concernent ont changé (job `changes`) ;
+# CI à la demande seulement (Actions › CI › Run workflow, sur une branche) : les minutes
+# Actions du compte (dépôt privé : macOS compte ×10, Windows ×2) sont réservées aux releases
+# (`release.yml`), les projets de la suite les épuisant en parallèle. Les vérifications se font
+# en local avant de pousser (CLAUDE.md). Pour la relancer sur les PR : remettre le déclencheur
+# `pull_request` (types opened, synchronize, reopened, ready_for_review ; le job `changes`
+# ignore déjà les brouillons et ne lance que les jobs concernés par les fichiers modifiés).
 # - moteur sous Windows seulement si `crates/gitsune-core` (ou les dépendances) change ;
-#   sous macOS : workflow à part (`ci-macos.yml`, étiquette `ci:macos` ou à la demande) ;
+#   sous macOS : workflow à part (`ci-macos.yml`, à la demande) ;
 # - délai maximal par job, pour qu'un job bloqué ne consomme pas des heures.
-# Sans CI sur main, le cache Rust part de zéro au premier push d'une PR (les suivants le
-# réutilisent) ; lancer la CI à la demande sur main le réchauffe pour toutes les PR.
 name: CI
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 concurrency:

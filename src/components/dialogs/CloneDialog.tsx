@@ -219,6 +219,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
                   : undefined,
             submodules: withSubmodules,
             branch: effectiveSource === 'url' ? branch.trim() || undefined : undefined,
+            engine: useSettings.getState().gitEngine,
           },
           opId,
         ),
