@@ -14,6 +14,7 @@ export const submodules: Messages['submodules'] = {
     missing: 'Folder podmodula ne postoji',
   },
   menu: {
+    account: 'Nalog…',
     open: 'Otvori u kartici',
     update: 'Update',
     sync: 'Sync',
@@ -35,6 +36,9 @@ export const submodules: Messages['submodules'] = {
   synced: 'URL-ovi podmodula su sinhronizovani',
   copied: 'URL je kopiran',
   dialog: {
+    account: 'Nalog',
+    accountHelp:
+      'Token ili SSH ključ za kloniranje podmodula; može se kasnije promeniti u podešavanjima repozitorijuma, odeljak Remotes.',
     title: 'Dodaj podmodul',
     url: 'URL repozitorijuma',
     urlPlaceholder: 'https://… ili git@…',

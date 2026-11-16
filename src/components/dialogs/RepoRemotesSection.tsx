@@ -1,17 +1,26 @@
-import { Globe, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Boxes, Globe, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useEffect } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
-import type { RemoteInfo } from '../../lib/types';
-import { providerName, remoteTarget, useAccounts } from '../../store/accounts';
+import type { RemoteInfo, SubmoduleInfo } from '../../lib/types';
+import { accountsForHost, providerName, remoteTarget, useAccounts } from '../../store/accounts';
 import { useRepos } from '../../store/repos';
+import { useSubmodules } from '../../store/submodules';
 import { attempt } from '../../store/toasts';
 import { confirm, useUi } from '../../store/ui';
 import { AccountPicker, useChosenAccount } from './AccountPicker';
 
-/** Paramètres du dépôt : remotes, leurs URL et le compte utilisé pour chacun. */
+/**
+ * Paramètres du dépôt : remotes, leurs URL et le compte utilisé pour chacun ; puis les
+ * sous-modules, avec le compte qui sert à les récupérer.
+ */
 export function RepoRemotesSection({ path }: { path: string }) {
   const t = useT();
   const remotes = useRepos((s) => s.repos[path]?.info?.remotes ?? null);
+  const submodules = useSubmodules((s) => s.lists[path]);
+  useEffect(() => {
+    void useSubmodules.getState().load(path);
+  }, [path]);
   return (
     <div className="repo-remotes-section">
       <p className="faint">{t('dialogs.remote.listDesc')}</p>
@@ -21,6 +30,17 @@ export function RepoRemotesSection({ path }: { path: string }) {
           <RemoteCard key={remote.name} path={path} remote={remote} />
         ))}
       </div>
+      {submodules && submodules.length > 0 && (
+        <>
+          <h4 className="repo-remotes-subtitle">{t('dialogs.remote.submodulesTitle')}</h4>
+          <p className="faint">{t('dialogs.remote.submodulesDesc')}</p>
+          <div className="repo-remotes">
+            {submodules.map((sub) => (
+              <SubmoduleCard key={sub.name} path={path} sub={sub} />
+            ))}
+          </div>
+        </>
+      )}
       <div className="repo-remotes-actions">
         <button
           type="button"
@@ -110,6 +130,41 @@ function RemoteCard({ path, remote }: { path: string; remote: RemoteInfo }) {
         </label>
       ) : (
         <div className="faint">{t('dialogs.remote.accountLocal')}</div>
+      )}
+    </div>
+  );
+}
+
+/** Un sous-module : chemin, URL et compte utilisé pour le récupérer. */
+function SubmoduleCard({ path, sub }: { path: string; sub: SubmoduleInfo }) {
+  const t = useT();
+  const target = remoteTarget(sub.url ?? '', null);
+  const chosen = useAccounts((s) => {
+    const own = s.submoduleAccounts[path]?.[sub.name];
+    return own && accountsForHost(s.accounts, target.host).some((a) => a.id === own) ? own : '';
+  });
+  return (
+    <div className="repo-remote">
+      <div className="repo-remote-head">
+        <Boxes size={14} />
+        <strong>{sub.path}</strong>
+      </div>
+      <div className="repo-remote-url mono" title={sub.url ?? undefined}>
+        {sub.url ?? t('submodules.noUrl')}
+      </div>
+      {sub.url && target.host ? (
+        <label className="repo-remote-account">
+          <span>{t('dialogs.remote.account')}</span>
+          <AccountPicker
+            target={target}
+            value={chosen}
+            onChange={(id) =>
+              useAccounts.getState().setSubmoduleAccount(path, sub.name, id || null)
+            }
+          />
+        </label>
+      ) : (
+        <div className="faint">{t('dialogs.remote.submoduleLocal')}</div>
       )}
     </div>
   );

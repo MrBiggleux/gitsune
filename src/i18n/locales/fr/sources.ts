@@ -26,7 +26,7 @@ export const sources = {
     hooks:
       'Ajoutez le dépôt ou le dossier où votre équipe range ses hooks. Organisation attendue (hooks à la racine, ou dans hooks/) :',
     skills:
-      'Ajoutez le dépôt ou le dossier où votre équipe range ses skills. Organisation attendue (skills à la racine, ou dans skills/) :',
+      'Ajoutez le dépôt ou le dossier où votre équipe range ses skills. Organisation attendue (skills à la racine, dans skills/, ou comme dans un projet : .claude/skills/, .github/skills/, instructions dans .github/instructions/) :',
   },
   emptyTree: {
     hooks: `equipe-hooks/
@@ -50,8 +50,12 @@ export const sources = {
   scopeAllHint:
     'Dépôt commun : ses hooks sont dans l’onglet Hooks, ses skills dans l’onglet Skills.',
   scopeDesc: 'Le reste du contenu de la source est ignoré : ni proposé aux dépôts, ni déployé.',
+  recursiveLabel: 'Inclure les sous-dossiers',
+  recursiveDesc:
+    'Skills rangées par thème (dotnet/revue/SKILL.md) : cherchées à toute profondeur dans les dossiers de skills, et non à leur premier niveau seulement. Chaque skill garde le nom de son dossier.',
   form: {
     scope: 'Contenu utilisé',
+    recursive: 'Sous-dossiers',
     from: 'Dépôt',
     fromAccounts: 'Depuis mes comptes',
     fromUrl: 'Par son URL',

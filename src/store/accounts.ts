@@ -17,6 +17,11 @@ interface AccountsState {
    * choix de l'hôte, pour que deux remotes d'un même hôte aient chacun le leur.
    */
   remoteAccounts: Record<string, Record<string, string>>;
+  /**
+   * Compte choisi pour un sous-module (chemin du dépôt → nom du sous-module → compte) : un
+   * sous-module hébergé ailleurs, ou chez une autre organisation que le dépôt, a le sien.
+   */
+  submoduleAccounts: Record<string, Record<string, string>>;
   load: () => Promise<void>;
   /** Comptes chargés (une seule lecture, même demandée plusieurs fois à la fois). */
   ready: () => Promise<void>;
@@ -31,6 +36,8 @@ interface AccountsState {
   setRemoteAccount: (path: string, remote: string, host: string, accountId: string | null) => void;
   /** Remote renommé (`to`) ou supprimé (`to` nul) : son choix suit, ou disparaît. */
   moveRemoteAccount: (path: string, from: string, to: string | null) => void;
+  /** Choisit le compte d'un sous-module (`null` : choix automatique). */
+  setSubmoduleAccount: (path: string, name: string, accountId: string | null) => void;
   /** Filtre des noms de dépôts d'un compte (clone, pull requests de l'organisation). */
   setRepoFilter: (id: string, filter: string) => Promise<void>;
   /** Compte par défaut de son hôte (ou retrait de ce rôle). */
@@ -54,6 +61,7 @@ export const useAccounts = create<AccountsState>()(
       loaded: false,
       repoAccounts: {},
       remoteAccounts: {},
+      submoduleAccounts: {},
       async load() {
         const accounts = await backend.accounts();
         set({ accounts, loaded: true });
@@ -119,6 +127,15 @@ export const useAccounts = create<AccountsState>()(
           if (to) own[to] = id;
           return { remoteAccounts: { ...s.remoteAccounts, [path]: own } };
         }),
+      setSubmoduleAccount: (path, name, accountId) =>
+        set((s) => {
+          const own = { ...s.submoduleAccounts[path] };
+          if (accountId) own[name] = accountId;
+          else delete own[name];
+          const submoduleAccounts = { ...s.submoduleAccounts, [path]: own };
+          if (!Object.keys(own).length) delete submoduleAccounts[path];
+          return { submoduleAccounts };
+        }),
       async setRepoFilter(id, filter) {
         const updated = await backend.setAccountRepoFilter(id, filter);
         set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? updated : a)) }));
@@ -157,7 +174,11 @@ export const useAccounts = create<AccountsState>()(
     {
       name: 'gitsune.accounts',
       version: 2,
-      partialize: ({ repoAccounts, remoteAccounts }) => ({ repoAccounts, remoteAccounts }),
+      partialize: ({ repoAccounts, remoteAccounts, submoduleAccounts }) => ({
+        repoAccounts,
+        remoteAccounts,
+        submoduleAccounts,
+      }),
       // Version 1 : un seul compte par dépôt.
       migrate: (saved, version) => {
         const state = (saved ?? {}) as { repoAccounts?: Record<string, string | string[]> };
@@ -281,6 +302,52 @@ export function accountFor(
   const own = remote.name ? remoteAccounts[path]?.[remote.name] : undefined;
   if (own && accountsForHost(accounts, target.host).some((a) => a.id === own)) return own;
   return resolveAccount(accounts, target, repoAccounts[path])?.account.id;
+}
+
+/**
+ * Compte d'un sous-module du dépôt `path` : celui choisi pour lui, sinon celui du remote du
+ * dépôt qui partage son hôte et son propriétaire (un sous-module de l'organisation suit le
+ * remote de l'organisation, pas `origin` d'un compte personnel), sinon le choix de l'hôte
+ * pour le dépôt ou le compte retenu automatiquement.
+ */
+export function submoduleAccountOf(
+  path: string,
+  sub: { name: string; url: string | null },
+  remotes: { name: string; url: string; hosted: HostedRepo | null }[],
+): string | undefined {
+  if (!sub.url) return undefined;
+  const { accounts, repoAccounts, submoduleAccounts } = useAccounts.getState();
+  const target = remoteTarget(sub.url, null);
+  if (!target.host) return undefined;
+  const own = submoduleAccounts[path]?.[sub.name];
+  if (own && accountsForHost(accounts, target.host).some((a) => a.id === own)) return own;
+  const lower = (s: string | null) => s?.toLowerCase() ?? null;
+  const twin = remotes.find((r) => {
+    const t = remoteTarget(r.url, r.hosted);
+    return (
+      !!t.host &&
+      !!target.host &&
+      sameHost(t.host, target.host) &&
+      !!t.owner &&
+      lower(t.owner) === lower(target.owner)
+    );
+  });
+  if (twin) return accountFor(path, twin);
+  return resolveAccount(accounts, target, repoAccounts[path])?.account.id;
+}
+
+/** Compte de chaque sous-module (nom → compte), transmis au moteur avec un update. */
+export function submoduleAccountsOf(
+  path: string,
+  subs: { name: string; url: string | null }[],
+  remotes: { name: string; url: string; hosted: HostedRepo | null }[],
+): Record<string, string> {
+  return Object.fromEntries(
+    subs.flatMap((sub) => {
+      const id = submoduleAccountOf(path, sub, remotes);
+      return id ? [[sub.name, id]] : [];
+    }),
+  );
 }
 
 /**

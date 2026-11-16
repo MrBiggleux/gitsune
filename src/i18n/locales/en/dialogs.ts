@@ -109,6 +109,10 @@ export const dialogs: Messages['dialogs'] = {
       'Each remote uses the account chosen here, otherwise the one picked automatically: two remotes on the same host can each have their own.',
     none: 'No remote: this repository is local only.',
     addButton: 'Add a remote…',
+    submodulesTitle: 'Submodules',
+    submodulesDesc:
+      'Account used to fetch each submodule (update, clone). Automatic: the one of the repository remote sharing its host and owner, otherwise the host’s.',
+    submoduleLocal: 'Local submodule or no URL: no account needed.',
     edit: 'Edit…',
     pushLabel: 'push',
     manageAccounts: 'Manage accounts…',
@@ -420,6 +424,14 @@ export const dialogs: Messages['dialogs'] = {
     sidebarCounted: 'Their count stays visible in the toolbar.',
     fileIcons: 'File icons',
     fileIconsDesc: 'A colored icon matching the file type in change lists and trees.',
+    engineTitle: 'Git engine',
+    engine: 'Transfers (clone, fetch, pull)',
+    engineEmbedded: 'Embedded (libgit2)',
+    engineExternal: 'External Git',
+    engineDesc:
+      'External Git resolves deltas on every core and checks out files in parallel: faster clone and fetch on a large repository. Gitsune provides it with its accounts’ credentials. Everything else (history, diff, commits, merges) stays with the embedded engine.',
+    engineFound: 'Git {version} · {path}',
+    engineMissing: 'No Git found: the embedded engine is used.',
     sync: 'Sync',
     pullRebase: 'Pull with rebase',
     pullRebaseDesc:

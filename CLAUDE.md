@@ -4,14 +4,20 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
 `git2`). Windows, macOS et Linux. Voir docs/ARCHITECTURE.md.
 
 - Moteur : `crates/gitsune-core` (sans Tauri, testable seul). Commandes Tauri, comptes, trousseau,
-  hébergeurs (GitHub, Azure DevOps, GitLab) : `src-tauri/src/`.
+  hébergeurs (GitHub, Azure DevOps, GitLab) : `src-tauri/src/`. Transferts (clonage, fetch,
+  pull) aussi par le Git externe sur demande (`external.rs`, réglage « Moteur Git »,
+  identifiants par `gitsune --askpass`) ; tout le reste par libgit2.
 - Kit du Bestiaire : sous-module `vendor/bestiaire` (`git submodule update --init` après un
   clone ; `vendor/bestiaire/docs/KIT.md`). GitHub (PR, revue, issues, projets, « mes PR »,
   connexion par code) et Jira passent par `bestiaire-connectors` (`github`, `jira`) et
   `bestiaire-net` (client HTTP) : `src-tauri/src/providers/github*.rs`, `jira.rs`,
   `github_login.rs` ne sont que des enveloppes, `kit.rs` convertit erreurs et types. Un défaut
   du code partagé se corrige dans le dépôt `bestiaire`, puis on monte le sous-module
-  (`build(kit): …`) ; jamais de modification dans `vendor/`. Cargo : dépendances `path`,
+  (`build(kit): …`) ; jamais de modification dans `vendor/`. Le sous-module ne pointe que sur
+  un commit de `main` du kit : les PR de `bestiaire` sont fusionnées en « squash » et leur
+  branche supprimée, un commit de branche devient injoignable (« object not found » à la mise
+  à jour du sous-module). Ordre : fusionner la PR du kit, remonter le sous-module sur le
+  commit de `main` obtenu, puis la PR de Gitsune. Cargo : dépendances `path`,
   `exclude = ["vendor"]` ; TypeScript : alias `@bestiaire/*` (types seulement dans les
   moteurs `tauri.ts` / `demo.ts`). CI : `submodules: true` et le secret `BESTIAIRE_TOKEN`
   (jeton à grain fin, Contents en lecture seule sur `bestiaire`). Docs : section « Kit du
@@ -54,12 +60,14 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
 - Textes de l'interface, commentaires et docs en français. Quelques « astuce React : … » en
   commentaire sont bienvenus (l'auteur apprend React).
 - Titres de PR / commits en Conventional Commits.
-- CI (dépôt privé, minutes Actions limitées ; macOS compte ×10, Windows ×2) : tout vérifier en
-  local avant de pousser, regrouper les commits en un seul push, garder les PR en brouillon
-  tant qu'elles ne sont pas prêtes (la CI les ignore). La CI ne lance que les jobs concernés par
-  les fichiers modifiés (`.github/workflows/ci.yml`) ; macOS à part (`ci-macos.yml`),
-  seulement avec l'étiquette `ci:macos` ou à la demande. Ne jamais pousser un commit vide ni
-  relancer un job pour rien.
+- CI (dépôt privé, minutes Actions limitées ; macOS compte ×10, Windows ×2, épuisées par les
+  projets de la suite) : **aucune CI sur les PR ni les commits**, les minutes sont réservées
+  aux releases (`release.yml` : release-please sur `main`, installateurs sur un tag). Tout
+  vérifier en local avant de pousser, regrouper les commits en un seul push, relire le titre
+  de la PR (Conventional Commits, il devient le commit de squash). `ci.yml`, `ci-macos.yml`
+  et `pr-title.yml` restent lançables à la main (Actions › Run workflow) ; pour les remettre
+  sur les PR, rétablir leurs déclencheurs (indiqués en tête de chaque fichier). Ne jamais
+  pousser un commit vide ni relancer un job pour rien.
 - Installateurs : Windows, Linux et macOS Apple Silicon seulement ; jamais d'installateur macOS
   Intel (x86_64) ni universel (Apple abandonne les Mac Intel après macOS 26).
 
@@ -67,8 +75,10 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
 
 Cible : rester fluide sur un dépôt de 50 000 commits, des centaines de branches et des milliers
 de fichiers modifiés. Mesurer avant et après tout changement sur un chemin chaud :
-`cargo run --release -p gitsune-core --example perf -- <dépôt>` (moteur) et un profil Chromium
-du mode démo (tâches longues, images du défilement) pour l'interface.
+`cargo run --release -p gitsune-core --example perf -- <dépôt>` (moteur), `--example clone_perf
+-- <url>` pour un clonage phase par phase (dépôt servi en local par `git daemon`, à comparer
+avec `git clone`), et un profil Chromium du mode démo (tâches longues, images du défilement)
+pour l'interface.
 
 - Moteur : jamais de parcours complet de l'historique ni d'appel coûteux par branche ou par
   fichier dans une boucle ; réutiliser les caches (`history.rs` : ordre de l'historique,

@@ -31,7 +31,7 @@ import {
   Sparkles,
   Wand2,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import { openLogsFolder } from '../../lib/appLog';
 import { backend } from '../../lib/backend';
@@ -62,6 +62,7 @@ import { notify } from '../../store/toasts';
 import { confirm, useUi } from '../../store/ui';
 import { Modal, Segmented, Setting, Spinner, Switch } from '../ui';
 import { Select } from '../Select';
+import type { ExternalGitInfo, GitEngine } from '../../lib/types';
 import type { DialogProps } from './Dialogs';
 import { LanguageSelect } from './LanguageSelect';
 import { FolderInput } from './SimpleDialogs';
@@ -616,6 +617,8 @@ function GitSettings({ onRules }: { onRules: (root: string) => void }) {
     <div className="settings-section">
       <h3>{t('identity.sections.identity')}</h3>
       <GlobalIdentitySettings />
+      <h3>{t('dialogs.settings.engineTitle')}</h3>
+      <EngineSetting />
       <h3>{t('dialogs.settings.sync')}</h3>
       <Setting title={t('dialogs.settings.pullRebase')} desc={t('dialogs.settings.pullRebaseDesc')}>
         <Switch on={s.pullRebase} onChange={(pullRebase) => s.set({ pullRebase })} />
@@ -1034,5 +1037,50 @@ function About() {
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * Moteur des transferts (clonage, fetch, partie fetch du pull) : libgit2 embarqué, ou le Git
+ * externe (système ou distribution embarquée), plus rapide sur un gros dépôt. Le Git trouvé
+ * est indiqué ; sans Git, le choix reste possible mais le moteur embarqué sert.
+ */
+function EngineSetting() {
+  const t = useT();
+  const engine = useSettings((s) => s.gitEngine);
+  const set = useSettings((s) => s.set);
+  const [info, setInfo] = useState<ExternalGitInfo | null>(null);
+  useEffect(() => {
+    let alive = true;
+    backend.externalGitInfo().then(
+      (i) => alive && setInfo(i),
+      () => alive && setInfo({ available: false, path: null, version: null }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const status = !info
+    ? ''
+    : info.available
+      ? t('dialogs.settings.engineFound', {
+          version: info.version ?? '',
+          path: info.path ?? '',
+        })
+      : t('dialogs.settings.engineMissing');
+  return (
+    <Setting
+      title={t('dialogs.settings.engine')}
+      desc={`${t('dialogs.settings.engineDesc')}${status ? ` ${status}` : ''}`}
+    >
+      <Segmented<GitEngine>
+        value={engine}
+        onChange={(gitEngine) => set({ gitEngine })}
+        options={[
+          { value: 'embedded', label: t('dialogs.settings.engineEmbedded') },
+          { value: 'external', label: t('dialogs.settings.engineExternal') },
+        ]}
+      />
+    </Setting>
   );
 }

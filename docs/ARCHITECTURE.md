@@ -120,7 +120,25 @@
   nécessaire pour lire et modifier les dépôts, ni pour cloner, récupérer et pousser (HTTPS et SSH).
 - **Identifiants** : pour une opération réseau, le compte choisi pour le dépôt (sinon le premier
   compte de l'hôte) fournit le jeton HTTPS ; en SSH : agent, clé du compte (phrase de passe dans le
-  trousseau), puis clés usuelles de `~/.ssh`. Les secrets ne quittent jamais le moteur.
+  trousseau), puis clés usuelles de `~/.ssh`. Les secrets ne quittent jamais le moteur. Un compte
+  par remote (`remoteAccounts`) et par sous-module (`submoduleAccounts`, `store/accounts.ts`),
+  reportés sur leurs URL par `AppCredentials::with_remotes` ; sans choix, un sous-module suit
+  le remote du dépôt qui partage son hôte et son propriétaire (`submoduleAccountOf`), pas le
+  compte d'`origin`, qui pouvait être celui d'une autre organisation.
+- **Git externe pour les transferts** (`external.rs`, réglage « Moteur Git » : `GitEngine` dans
+  `CloneOptions`, `FetchOptions`, `PullOptions`) : clonage et fetch (donc la partie fetch du
+  pull) par le `git` du système ou la distribution embarquée, qui résout les deltas sur tous
+  les cœurs et extrait les fichiers en parallèle là où libgit2 n'a qu'un fil (mesure sur
+  git/git servi en local : 40 s contre 33 s, écart croissant avec le nombre de cœurs et sous
+  Windows). Tout le reste reste à libgit2 sur le même dépôt. Identifiants : Gitsune se lance
+  lui-même comme programme de saisie (`GIT_ASKPASS`, `SSH_ASKPASS`, `gitsune --askpass`) et
+  répond par une liaison locale éphémère (127.0.0.1, clé à usage unique dans
+  `GITSUNE_ASKPASS`) : identifiant et jeton du compte pour l'adresse demandée, phrase de passe
+  d'une clé ; clé SSH du compte par `GIT_SSH_COMMAND` ; assistants d'identification de Git
+  écartés quand Gitsune connaît un compte. Aucun secret dans l'environnement, les arguments ni
+  un fichier. Progression lue sur `--progress` (mêmes phases), erreurs traduites
+  (`authFailed`, `network`, `notFound`, `destinationExists`, sinon `commandFailed` avec les
+  dernières lignes). Sans Git disponible, le moteur embarqué sert (journal).
 - **Git LFS** n'est pas géré par libgit2 : les installateurs embarquent une distribution Git
   portable (`npm run git:bundle`, dugite-native, avec git-lfs) utilisée uniquement pour LFS ; à
   défaut, le Git installé sur le système. libgit2 n'exécutant pas les filtres externes, un
@@ -444,7 +462,14 @@ se définissent aussi aux niveaux supérieurs (voir « Hiérarchie des règles �
 `gitsune-core/src/sources.rs` (sans Tauri : l'application lui passe ses dossiers) gère des
 sources : un dépôt Git ou un dossier (chemins Windows et UNC compris) qui fournit `hooks/`,
 `skills/<nom>/SKILL.md`, `instructions/<nom>.md` (en-tête facultatif : `title`, `description`,
-`applyTo`) et un `gitsune-pack.json` facultatif.
+`applyTo`) et un `gitsune-pack.json` facultatif. Dossiers de skills reconnus (`skill_roots`) :
+`skills/`, et les dispositions des assistants pour une source organisée comme un projet,
+`.claude/skills/` et `.github/skills/` (sinon la racine, dépôt dédié) ; instructions dans
+`instructions/` ou `.github/instructions/` (`<nom>.instructions.md`, Copilot). Option
+`recursive` d'une source (« Sous-dossiers ») : skills cherchées à toute profondeur (bornée)
+dans ces dossiers, pour un rangement par thème (`skills/dotnet/revue/SKILL.md`) ; une skill
+garde le nom de son dossier (`dir`, dossier déployé, unique par source) et son chemin dans la
+source (`path`), par lequel le moteur la lit (`skill_source_dir`).
 
 - **Copie locale** dans `<données de l'application>/sources/<id>` : un clone extrait sur la
   version visée (HEAD détachée) pour Git — canal « stable » : plus grand tag `vX.Y.Z` (sans
@@ -527,7 +552,9 @@ page « Assistants IA » de ses paramètres :
 Le code commun aux applications de la suite vient du dépôt `bestiaire`, en sous-module
 `vendor/bestiaire` (`git submodule update --init` après un clone ; documentation :
 `vendor/bestiaire/docs/KIT.md`). Un défaut s'y corrige **dans le dépôt `bestiaire`**, jamais
-dans `vendor/`, puis on monte le sous-module (`build(kit): …`).
+dans `vendor/`, puis on monte le sous-module (`build(kit): …`), toujours sur un commit de
+`main` du kit : ses PR sont fusionnées en « squash » et leur branche supprimée, un commit de
+branche devient injoignable et la mise à jour du sous-module échoue (« object not found »).
 
 - **Rust** : dépendances `path` (`Cargo.toml`, `[workspace.dependencies]`), le sous-module exclu
   de l'espace de travail (`exclude = ["vendor"]`, il a le sien) ; `cargo clippy --workspace`

@@ -149,6 +149,10 @@ pub struct Source {
     /// Ressources utilisées (toutes par défaut, comme avant ce réglage).
     #[serde(default)]
     pub scope: SourceScope,
+    /// Skills cherchées aussi dans les sous-dossiers du dossier des skills (`<thème>/<nom>/
+    /// SKILL.md`), et pas seulement à son premier niveau.
+    #[serde(default)]
+    pub recursive: bool,
     /// Version disponible non appliquée d'office parce qu'elle élargit ce que la source peut
     /// faire (nouveaux hooks, skills, outils autorisés, exécutables) : détail à valider.
     #[serde(default)]
@@ -168,6 +172,7 @@ pub struct NewSource {
     pub policy: Option<UpdatePolicy>,
     pub account_id: Option<String>,
     pub scope: SourceScope,
+    pub recursive: bool,
 }
 
 /// Réglages modifiables d'une source (seuls les champs présents changent).
@@ -183,6 +188,7 @@ pub struct SourceOptions {
     pub targets: Option<Vec<SkillTarget>>,
     pub excluded: Option<Vec<String>>,
     pub scope: Option<SourceScope>,
+    pub recursive: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -211,8 +217,12 @@ pub struct PackInfo {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceSkill {
-    /// Nom du dossier (`skills/<dir>`), qui donne aussi le dossier déployé.
+    /// Nom du dossier de la skill, qui donne aussi le dossier déployé (unique par source).
     pub dir: String,
+    /// Chemin du dossier depuis le dossier des skills (`<dir>`, ou `<thème>/<dir>` pour une
+    /// skill d'un sous-dossier), avec des `/`.
+    #[serde(default)]
+    pub path: String,
     /// `name` de l'en-tête de `SKILL.md`, sinon le dossier.
     pub name: String,
     pub description: Option<String>,
@@ -226,19 +236,25 @@ pub struct SourceContent {
     pub pack: Option<PackInfo>,
     pub hooks: Vec<String>,
     pub skills: Vec<SourceSkill>,
-    /// Fichiers de `instructions/`.
+    /// Fichiers des dossiers d'instructions ([`instruction_roots`]).
     pub instructions: usize,
-    /// Fragments d'instructions (`instructions/<nom>.md`), à déployer en blocs gérés.
+    /// Fragments d'instructions (`instructions/<nom>.md`, `.github/instructions/
+    /// <nom>.instructions.md`), à déployer en blocs gérés.
     #[serde(default)]
     pub instruction_items: Vec<SourceInstruction>,
 }
 
-/// Fragment d'instructions d'une source (`instructions/<nom>.md`).
+/// Fragment d'instructions d'une source (`instructions/<nom>.md`, ou
+/// `.github/instructions/<nom>.instructions.md`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceInstruction {
-    /// Nom du fichier sans `.md` (mêmes caractères permis qu'une skill).
+    /// Nom du fichier sans `.md` ni `.instructions.md` (mêmes caractères permis qu'une
+    /// skill), unique par source.
     pub name: String,
+    /// Chemin du fichier depuis la racine de la copie, avec des `/`.
+    #[serde(default)]
+    pub path: String,
     /// `name` (ou `title`) de l'en-tête, sinon le nom du fichier.
     pub title: String,
     pub description: Option<String>,
@@ -521,7 +537,7 @@ impl SourcesStore {
         let dir = self.cache_dir(&source.id);
         let installed = dir.is_dir() && source.current.is_some();
         let content = if installed {
-            scan(&dir, source.scope)
+            scan(&dir, source.scope, source.recursive)
         } else {
             SourceContent::default()
         };
@@ -693,6 +709,7 @@ impl SourcesStore {
             targets: Vec::new(),
             excluded: Vec::new(),
             scope: input.scope,
+            recursive: input.recursive,
             review: Vec::new(),
         };
         fs::create_dir_all(&self.dirs.cache)?;
@@ -755,6 +772,9 @@ impl SourcesStore {
             }
             if let Some(scope) = options.scope {
                 s.scope = scope;
+            }
+            if let Some(recursive) = options.recursive {
+                s.recursive = recursive;
             }
         })?;
         // Canal ou branche changés : la version disponible est à recalculer.
@@ -967,16 +987,18 @@ impl SourcesStore {
     /// Ce que la version `target` ajoute aux droits de la version installée : nouveaux
     /// hooks, nouvelles skills, outils autorisés changés, nouveaux fichiers exécutables.
     fn escalations(&self, source: &Source, target: &str) -> Result<Vec<String>> {
-        let current = capabilities(&self.cache_dir(&source.id), source.scope);
+        let current = capabilities(&self.cache_dir(&source.id), source.scope, source.recursive);
         let next = match source.kind {
-            SourceKind::Folder => capabilities(Path::new(&source.location), source.scope),
+            SourceKind::Folder => {
+                capabilities(Path::new(&source.location), source.scope, source.recursive)
+            }
             SourceKind::Git => {
                 // Version disponible extraite à part, sans toucher la copie installée.
                 let tmp = self.dirs.cache.join(format!("{}.review", source.id));
                 remove_dir_all_safe(&tmp)?;
                 let repo = Repository::open(self.cache_dir(&source.id))?;
                 let exported = export_tree(&repo, target, &tmp);
-                let caps = exported.map(|()| capabilities(&tmp, source.scope));
+                let caps = exported.map(|()| capabilities(&tmp, source.scope, source.recursive));
                 let _ = remove_dir_all_safe(&tmp);
                 caps?
             }
@@ -1002,6 +1024,7 @@ impl SourcesStore {
                 account_id: None,
                 submodules: false,
                 branch: None,
+                engine: Default::default(),
             },
             creds,
             &progress,
@@ -1110,14 +1133,15 @@ impl SourcesStore {
         let content = source
             .as_ref()
             .filter(|s| s.current.is_some())
-            .map(|s| scan(&self.cache_dir(id), s.scope))
+            .map(|s| scan(&self.cache_dir(id), s.scope, s.recursive))
             .unwrap_or_default();
-        let mut wanted: Vec<(String, SkillTarget)> = Vec::new();
+        // Skills voulues : dossier déployé, chemin dans la source, assistant.
+        let mut wanted: Vec<(String, String, SkillTarget)> = Vec::new();
         if let Some(source) = &source {
             for target in &source.targets {
                 for skill in &content.skills {
                     if !source.excluded.contains(&skill.dir) {
-                        wanted.push((skill.dir.clone(), *target));
+                        wanted.push((skill.dir.clone(), skill.path.clone(), *target));
                     }
                 }
             }
@@ -1126,8 +1150,10 @@ impl SourcesStore {
         // Retraits.
         let mut kept = Vec::new();
         for d in std::mem::take(&mut manifest.deployments) {
-            let still =
-                d.source_id != id || wanted.iter().any(|(s, t)| *s == d.skill && *t == d.target);
+            let still = d.source_id != id
+                || wanted
+                    .iter()
+                    .any(|(s, _, t)| *s == d.skill && *t == d.target);
             if still {
                 kept.push(d);
                 continue;
@@ -1147,8 +1173,8 @@ impl SourcesStore {
         }
         manifest.deployments = kept;
         // Créations et mises à jour.
-        for (skill, target) in &wanted {
-            let from = skills_root(&self.cache_dir(id)).join(skill);
+        for (skill, path, target) in &wanted {
+            let from = self.cache_dir(id).join(path);
             let dest = self.target_dir(*target).join(skill);
             let index = manifest
                 .deployments
@@ -1249,7 +1275,9 @@ impl SourcesStore {
             let dest = PathBuf::from(&d.path);
             remove_dir_all_safe(&dest)?;
             if wanted {
-                let from = skills_root(&self.cache_dir(id)).join(skill);
+                let source = self.source(id)?;
+                let from = skill_source_dir(&self.cache_dir(id), &source, skill)
+                    .ok_or_else(|| err!(NotFound, skill))?;
                 copy_tree(&from, &dest)?;
                 d.hash = folder_hash(&dest).ok();
                 d.source_hash = folder_hash(&from).ok();
@@ -1409,15 +1437,31 @@ fn remove_symlinks(dir: &Path) -> Result<()> {
 
 /* ── Contenu d'une source ─────────────────────────────────────────────────── */
 
-/// Dossier des skills d'une copie : `skills/`, sinon la racine (dépôt dédié aux skills,
+/// Dossiers de skills d'une copie, relatifs à sa racine : `skills/`, et les dispositions
+/// des assistants eux-mêmes, `.claude/skills/` et `.github/skills/` (une source organisée
+/// comme un dépôt de projet), ceux qui existent ; sinon la racine (dépôt dédié aux skills,
 /// `<nom>/SKILL.md` directement à la racine).
-pub fn skills_root(dir: &Path) -> PathBuf {
-    let sub = dir.join("skills");
-    if sub.is_dir() {
-        sub
+pub fn skill_roots(dir: &Path) -> Vec<PathBuf> {
+    let known: Vec<PathBuf> = ["skills", ".claude/skills", ".github/skills"]
+        .into_iter()
+        .map(PathBuf::from)
+        .filter(|rel| dir.join(rel).is_dir())
+        .collect();
+    if known.is_empty() {
+        vec![PathBuf::new()]
     } else {
-        dir.to_path_buf()
+        known
     }
+}
+
+/// Dossiers de fragments d'instructions d'une copie, relatifs à sa racine : `instructions/`
+/// et `.github/instructions/` (fichiers d'instructions Copilot, `<nom>.instructions.md`).
+pub fn instruction_roots(dir: &Path) -> Vec<PathBuf> {
+    ["instructions", ".github/instructions"]
+        .into_iter()
+        .map(PathBuf::from)
+        .filter(|rel| dir.join(rel).is_dir())
+        .collect()
 }
 
 /// Dossier des hooks d'une copie : `hooks/`, sinon la racine si elle contient des hooks
@@ -1501,15 +1545,14 @@ fn files_under(root: &Path, base: &Path, out: &mut Vec<PathBuf>, max: usize) {
     }
 }
 
-fn capabilities(dir: &Path, scope: SourceScope) -> Capabilities {
-    let content = scan(dir, scope);
+fn capabilities(dir: &Path, scope: SourceScope, recursive: bool) -> Capabilities {
+    let content = scan(dir, scope, recursive);
     let mut caps = Capabilities {
         hooks: content.hooks.into_iter().collect(),
         ..Capabilities::default()
     };
-    let root = skills_root(dir);
     for skill in content.skills {
-        let path = root.join(&skill.dir);
+        let path = dir.join(&skill.path);
         let tools = fs::read_to_string(path.join("SKILL.md"))
             .ok()
             .and_then(|t| parse_frontmatter(&t).allowed_tools);
@@ -1602,9 +1645,126 @@ fn safe_entry(name: &str) -> bool {
         && !name.contains(['/', '\\', ':'])
 }
 
+/// Profondeur explorée sous le dossier des skills quand les sous-dossiers sont inclus
+/// (`a/b/c/<skill>` au plus) : une source est un dépôt de l'équipe, pas une arborescence.
+const SKILLS_DEPTH: usize = 4;
+
+/// Skills d'une copie de source, dans ses dossiers de skills ([`skill_roots`]) : au premier
+/// niveau (`<nom>/SKILL.md`), ou à toute profondeur
+/// bornée si `recursive` (`<thème>/<nom>/SKILL.md`), un dossier qui contient `SKILL.md`
+/// n'étant pas exploré plus loin. Noms de dossier sûrs à chaque niveau ; `.git`,
+/// `node_modules` et les dossiers cachés ignorés. Deux skills du même nom de dossier
+/// (`a/revue`, `b/revue`) iraient dans le même dossier déployé : la première (ordre des
+/// chemins) est gardée, l'autre signalée dans le journal.
+fn find_skills(cache: &Path, recursive: bool) -> Vec<SourceSkill> {
+    fn walk(dir: &Path, rel: &str, depth: usize, recursive: bool, out: &mut Vec<SourceSkill>) {
+        let mut entries = list(dir);
+        entries.sort_by(|a, b| a.0.cmp(&b.0));
+        for (name, path) in entries {
+            if !path.is_dir() || !safe_skill_dir(&name) {
+                continue;
+            }
+            let rel = if rel.is_empty() {
+                name.clone()
+            } else {
+                format!("{rel}/{name}")
+            };
+            if let Ok(text) = fs::read_to_string(path.join("SKILL.md")) {
+                let front = parse_frontmatter(&text);
+                out.push(SourceSkill {
+                    name: front.name.unwrap_or_else(|| name.clone()),
+                    description: front.description,
+                    files: count_files(&path, 1000),
+                    dir: name,
+                    path: rel,
+                });
+            } else if recursive && depth < SKILLS_DEPTH && name != "node_modules" {
+                walk(&path, &rel, depth + 1, recursive, out);
+            }
+        }
+    }
+    let mut found = Vec::new();
+    for root in skill_roots(cache) {
+        let rel = root.to_string_lossy().replace('\\', "/");
+        walk(&cache.join(&root), &rel, 1, recursive, &mut found);
+    }
+    let mut skills: Vec<SourceSkill> = Vec::with_capacity(found.len());
+    for skill in found {
+        if let Some(first) = skills.iter().find(|s| s.dir == skill.dir) {
+            log::warn!(
+                "skill « {} » ignorée : même dossier que « {} »",
+                skill.path,
+                first.path
+            );
+        } else {
+            skills.push(skill);
+        }
+    }
+    skills
+}
+
+/// Dossier d'une skill dans la copie d'une source, d'après son nom de dossier déployé.
+pub fn skill_source_dir(cache: &Path, source: &Source, dir: &str) -> Option<PathBuf> {
+    if !source.scope.skills() {
+        return None;
+    }
+    find_skills(cache, source.recursive)
+        .into_iter()
+        .find(|s| s.dir == dir)
+        .map(|s| cache.join(s.path))
+}
+
+/// Fragments d'instructions d'une copie, dans ses dossiers d'instructions
+/// ([`instruction_roots`]) : `<nom>.md`, ou `<nom>.instructions.md` (Copilot).
+fn find_instructions(cache: &Path) -> Vec<SourceInstruction> {
+    let mut items: Vec<SourceInstruction> = Vec::new();
+    for root in instruction_roots(cache) {
+        for (file, path) in list(&cache.join(&root)) {
+            if !path.is_file() {
+                continue;
+            }
+            let Some(name) = file
+                .strip_suffix(".instructions.md")
+                .or_else(|| file.strip_suffix(".md"))
+                .map(str::to_string)
+            else {
+                continue;
+            };
+            if !safe_skill_dir(&name) || items.iter().any(|i| i.name == name) {
+                continue;
+            }
+            let Ok(text) = fs::read_to_string(&path) else {
+                continue;
+            };
+            let front = parse_frontmatter(&text);
+            items.push(SourceInstruction {
+                title: front.name.unwrap_or_else(|| name.clone()),
+                description: front.description,
+                apply_to: front.apply_to,
+                path: root.join(file).to_string_lossy().replace('\\', "/"),
+                name,
+            });
+        }
+    }
+    items.sort_by(|a, b| a.name.cmp(&b.name));
+    items
+}
+
+/// Fichier d'un fragment d'instructions dans la copie d'une source, d'après son nom.
+pub fn instruction_source_file(cache: &Path, source: &Source, name: &str) -> Option<PathBuf> {
+    if !source.scope.skills() {
+        return None;
+    }
+    find_instructions(cache)
+        .into_iter()
+        .find(|i| i.name == name)
+        .map(|i| cache.join(i.path))
+}
+
 /// Hooks, skills, instructions et présentation trouvés dans un dossier de source, limités
-/// aux ressources que la source fournit (`scope`).
-pub fn scan(dir: &Path, scope: SourceScope) -> SourceContent {
+/// aux ressources que la source fournit (`scope`) ; `recursive` : skills des sous-dossiers
+/// comprises ([`find_skills`]).
+pub fn scan(dir: &Path, scope: SourceScope, recursive: bool) -> SourceContent {
     let pack = fs::read_to_string(dir.join("gitsune-pack.json"))
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok());
@@ -1619,46 +1779,17 @@ pub fn scan(dir: &Path, scope: SourceScope) -> SourceContent {
             ..SourceContent::default()
         };
     }
-    let mut skills: Vec<SourceSkill> = list(&skills_root(dir))
-        .into_iter()
-        .filter(|(name, path)| path.is_dir() && safe_skill_dir(name))
-        .filter_map(|(dir_name, path)| {
-            let text = fs::read_to_string(path.join("SKILL.md")).ok()?;
-            let front = parse_frontmatter(&text);
-            Some(SourceSkill {
-                name: front.name.unwrap_or_else(|| dir_name.clone()),
-                description: front.description,
-                files: count_files(&path, 1000),
-                dir: dir_name,
-            })
-        })
-        .collect();
+    let mut skills = find_skills(dir, recursive);
     skills.sort_by(|a, b| a.dir.cmp(&b.dir));
-    let mut instruction_items: Vec<SourceInstruction> = list(&dir.join("instructions"))
-        .into_iter()
-        .filter(|(_, path)| path.is_file())
-        .filter_map(|(file, path)| {
-            let name = file.strip_suffix(".md")?.to_string();
-            if !safe_skill_dir(&name) {
-                return None;
-            }
-            let text = fs::read_to_string(&path).ok()?;
-            let front = parse_frontmatter(&text);
-            Some(SourceInstruction {
-                title: front.name.unwrap_or_else(|| name.clone()),
-                description: front.description,
-                apply_to: front.apply_to,
-                name,
-            })
-        })
-        .collect();
-    instruction_items.sort_by(|a, b| a.name.cmp(&b.name));
     SourceContent {
         pack,
         hooks,
         skills,
-        instructions: count_files(&dir.join("instructions"), 1000),
-        instruction_items,
+        instructions: instruction_roots(dir)
+            .iter()
+            .map(|root| count_files(&dir.join(root), 1000))
+            .sum(),
+        instruction_items: find_instructions(dir),
     }
 }
 
@@ -2528,12 +2659,206 @@ mod tests {
             fs::create_dir_all(&skill).unwrap();
             fs::write(skill.join("SKILL.md"), "# S\n").unwrap();
         }
-        let found: Vec<String> = scan(dir.path(), SourceScope::All)
+        let found: Vec<String> = scan(dir.path(), SourceScope::All, false)
             .skills
             .into_iter()
             .map(|s| s.dir)
             .collect();
         assert_eq!(found, vec!["revue".to_string()]);
+    }
+
+    #[test]
+    fn dispositions_des_assistants_et_sous_dossiers() {
+        let write = |dir: &Path, rel: &str, text: &str| {
+            let file = dir.join(rel);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        };
+        // Source organisée comme un dépôt de projet : `.github/skills`, `.github/instructions`.
+        let project = tempfile::tempdir().unwrap();
+        write(
+            project.path(),
+            ".github/skills/mtx-validation-review/SKILL.md",
+            "---\nname: Revue de validation\n---\n",
+        );
+        write(
+            project.path(),
+            ".github/instructions/validation.instructions.md",
+            "---\napplyTo: \"src/**\"\n---\nRègles\n",
+        );
+        write(project.path(), "docs/validation/guide.md", "pas une skill");
+        write(project.path(), "README.md", "# Skills");
+        assert_eq!(
+            skill_roots(project.path()),
+            [PathBuf::from(".github/skills")]
+        );
+        let content = scan(project.path(), SourceScope::Skills, false);
+        assert_eq!(content.skills.len(), 1);
+        assert_eq!(content.skills[0].dir, "mtx-validation-review");
+        assert_eq!(content.skills[0].name, "Revue de validation");
+        assert_eq!(
+            content.skills[0].path,
+            ".github/skills/mtx-validation-review"
+        );
+        assert_eq!(content.instruction_items.len(), 1);
+        assert_eq!(content.instruction_items[0].name, "validation");
+        assert_eq!(
+            content.instruction_items[0].path,
+            ".github/instructions/validation.instructions.md"
+        );
+        assert_eq!(
+            content.instruction_items[0].apply_to.as_deref(),
+            Some("src/**")
+        );
+        assert_eq!(content.instructions, 1);
+        let source = Source {
+            scope: SourceScope::Skills,
+            ..source_stub()
+        };
+        assert_eq!(
+            skill_source_dir(project.path(), &source, "mtx-validation-review"),
+            Some(project.path().join(".github/skills/mtx-validation-review"))
+        );
+        assert_eq!(skill_source_dir(project.path(), &source, "autre"), None);
+        assert_eq!(
+            instruction_source_file(project.path(), &source, "validation"),
+            Some(
+                project
+                    .path()
+                    .join(".github/instructions/validation.instructions.md")
+            )
+        );
+
+        // Skills rangées par thème sous `skills/` : seulement avec les sous-dossiers.
+        let themed = tempfile::tempdir().unwrap();
+        write(themed.path(), "skills/dotnet/revue/SKILL.md", "# Revue\n");
+        write(
+            themed.path(),
+            "skills/dotnet/revue/notes/plan.md",
+            "pas une skill",
+        );
+        write(themed.path(), "skills/web/release/SKILL.md", "# Release\n");
+        // Même nom de dossier qu'une autre : ignorée (elle irait dans le même dossier déployé).
+        write(themed.path(), "skills/web/revue/SKILL.md", "# Doublon\n");
+        write(themed.path(), "skills/racine/SKILL.md", "# Racine\n");
+        write(themed.path(), "skills/.cache/x/SKILL.md", "caché");
+        write(
+            themed.path(),
+            "skills/node_modules/m/SKILL.md",
+            "dépendance",
+        );
+        let flat = scan(themed.path(), SourceScope::All, false);
+        let names = |c: &SourceContent| {
+            c.skills
+                .iter()
+                .map(|s| format!("{}={}", s.dir, s.path))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&flat), ["racine=skills/racine"]);
+        let deep = scan(themed.path(), SourceScope::All, true);
+        assert_eq!(
+            names(&deep),
+            [
+                "racine=skills/racine",
+                "release=skills/web/release",
+                "revue=skills/dotnet/revue"
+            ]
+        );
+        let source = Source {
+            recursive: true,
+            ..source_stub()
+        };
+        assert_eq!(
+            skill_source_dir(themed.path(), &source, "revue"),
+            Some(themed.path().join("skills/dotnet/revue"))
+        );
+        assert_eq!(
+            skill_source_dir(
+                themed.path(),
+                &Source {
+                    recursive: false,
+                    ..source_stub()
+                },
+                "revue"
+            ),
+            None
+        );
+    }
+
+    /// Source de test (seuls `scope` et `recursive` comptent pour la lecture du contenu).
+    fn source_stub() -> Source {
+        Source {
+            id: "s".into(),
+            name: "s".into(),
+            kind: SourceKind::Folder,
+            location: String::new(),
+            channel: SourceChannel::default(),
+            branch: None,
+            policy: UpdatePolicy::default(),
+            account_id: None,
+            current: None,
+            current_label: None,
+            previous: None,
+            previous_label: None,
+            available: None,
+            available_label: None,
+            changelog: Vec::new(),
+            last_check: None,
+            last_error: None,
+            targets: Vec::new(),
+            excluded: Vec::new(),
+            scope: SourceScope::All,
+            recursive: false,
+            review: Vec::new(),
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn skill_d_un_sous_dossier_deployee_sous_son_nom() {
+        let origin = Origin::new();
+        origin.write("skills/dotnet/revue/SKILL.md", "# Revue\n");
+        origin.commit("revue");
+        origin.tag("v1.0.0");
+        let h = home(false);
+        let input = NewSource {
+            recursive: true,
+            ..git_source(&origin)
+        };
+        let info = h.store.add(&input, &NoCredentials).unwrap();
+        let id = info.sources[0].source.id.clone();
+        assert!(info.sources[0].source.recursive);
+        assert_eq!(info.sources[0].content.skills[0].dir, "revue");
+        let info = h
+            .store
+            .set_options(
+                &id,
+                &SourceOptions {
+                    targets: Some(vec![SkillTarget::Claude]),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(info.sources[0].deployments[0].status, DeploymentStatus::Ok);
+        let link = h.claude.join("revue");
+        assert!(link.symlink_metadata().unwrap().file_type().is_symlink());
+        assert_eq!(
+            fs::read_to_string(link.join("SKILL.md")).unwrap(),
+            "# Revue\n"
+        );
+        // Sous-dossiers exclus : la skill n'est plus proposée, son lien est retiré.
+        let info = h
+            .store
+            .set_options(
+                &id,
+                &SourceOptions {
+                    recursive: Some(false),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(info.sources[0].content.skills.is_empty());
+        assert!(link.symlink_metadata().is_err());
     }
 
     #[test]
@@ -2548,11 +2873,11 @@ mod tests {
         write(skills.path(), "revue/SKILL.md", "---\nname: revue\n---\n");
         write(skills.path(), "docs/README.md", "pas une skill");
         write(skills.path(), "README.md", "# Skills");
-        let content = scan(skills.path(), SourceScope::Skills);
+        let content = scan(skills.path(), SourceScope::Skills, false);
         let names: Vec<&str> = content.skills.iter().map(|s| s.dir.as_str()).collect();
         assert_eq!(names, ["revue"]);
         assert!(content.hooks.is_empty());
-        assert_eq!(skills_root(skills.path()), skills.path());
+        assert_eq!(skill_roots(skills.path()), [PathBuf::new()]);
 
         // Dépôt dédié aux hooks : hooks Git à la racine, avec leurs voisins ignorés.
         let hooks = tempfile::tempdir().unwrap();
@@ -2560,7 +2885,7 @@ mod tests {
         write(hooks.path(), "commit-msg", "#!/bin/sh\n");
         write(hooks.path(), "README.md", "# Hooks");
         assert_eq!(hooks_root(hooks.path()).as_deref(), Some(hooks.path()));
-        let content = scan(hooks.path(), SourceScope::Hooks);
+        let content = scan(hooks.path(), SourceScope::Hooks, false);
         assert_eq!(content.hooks, ["commit-msg", "pre-commit"]);
         assert!(content.skills.is_empty());
 
@@ -2570,7 +2895,7 @@ mod tests {
         write(common.path(), "hooks/lib.sh", "# appoint");
         write(common.path(), "skills/a/SKILL.md", "# A\n");
         write(common.path(), "instructions/style.md", "# Style\n");
-        let all = scan(common.path(), SourceScope::All);
+        let all = scan(common.path(), SourceScope::All, false);
         assert_eq!(
             all.hooks,
             ["lib.sh", "pre-push"],
@@ -2578,10 +2903,10 @@ mod tests {
         );
         assert_eq!(all.skills.len(), 1);
         assert_eq!(all.instruction_items.len(), 1);
-        let only_skills = scan(common.path(), SourceScope::Skills);
+        let only_skills = scan(common.path(), SourceScope::Skills, false);
         assert!(only_skills.hooks.is_empty());
         assert_eq!(only_skills.skills.len(), 1);
-        let only_hooks = scan(common.path(), SourceScope::Hooks);
+        let only_hooks = scan(common.path(), SourceScope::Hooks, false);
         assert!(only_hooks.skills.is_empty() && only_hooks.instruction_items.is_empty());
         assert_eq!(only_hooks.hooks.len(), 2);
         assert_eq!(hooks_root(skills.path()), None);

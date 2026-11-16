@@ -77,7 +77,7 @@ impl GitRuntime {
     }
 
     /// Commande `git` prête à lancer, avec l'environnement de la distribution embarquée.
-    fn command(&self, git: &Path) -> Command {
+    pub fn command(&self, git: &Path) -> Command {
         let mut cmd = Command::new(git);
         if let Some(dir) = &self.bundled {
             if git.starts_with(dir) {

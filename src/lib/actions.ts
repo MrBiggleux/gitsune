@@ -235,6 +235,7 @@ export const git = {
       prune: pruneOf(path),
       accountId: repoAccount(path),
       remoteAccounts: remoteAccounts(path),
+      engine: useSettings.getState().gitEngine,
     };
     const result = quiet
       ? await backend.fetch(path, options, `auto-${Date.now()}`).then(
@@ -319,7 +320,12 @@ export const git = {
       (opId) =>
         backend.fetch(
           path,
-          { remote, prune: pruneOf(path), accountId: repoAccount(path, remote) },
+          {
+            remote,
+            prune: pruneOf(path),
+            accountId: repoAccount(path, remote),
+            engine: useSettings.getState().gitEngine,
+          },
           opId,
         ),
       {
@@ -371,6 +377,7 @@ export const git = {
                 noVerify,
                 fetchAll,
                 prune: pruneOf(path),
+                engine: useSettings.getState().gitEngine,
               },
               opId,
             ),

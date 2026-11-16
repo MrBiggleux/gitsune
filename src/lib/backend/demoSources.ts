@@ -39,8 +39,9 @@ const fail = (code: string, subject?: string): never => {
   throw { code, subject } satisfies AppError;
 };
 
-const skill = (dir: string, description: string, files = 1) => ({
+const skill = (dir: string, description: string, files = 1, path = `skills/${dir}`) => ({
   dir,
+  path,
   name: dir,
   description,
   files,
@@ -99,6 +100,7 @@ function initial(): DemoSource[] {
     targets: ['claude', 'copilot'],
     excluded: [],
     scope: 'all',
+    recursive: false,
   };
   const content: SourceContent = {
     pack: { name: 'Skills de l’équipe', description: 'Hooks et skills partagés', version: '1.3.0' },
@@ -112,12 +114,14 @@ function initial(): DemoSource[] {
     instructionItems: [
       {
         name: 'conventions',
+        path: 'instructions/conventions.md',
         title: 'Conventions de l’équipe',
         description: 'Nommage, commits, revue',
         applyTo: null,
       },
       {
         name: 'securite',
+        path: 'instructions/securite.md',
         title: 'Sécurité',
         description: 'Secrets, dépendances, données personnelles',
         applyTo: 'src/**',
@@ -237,6 +241,7 @@ export function demoAddSource(input: NewSource): SourcesInfo {
       targets: [],
       excluded: [],
       scope: input.scope ?? 'all',
+      recursive: input.recursive ?? false,
     },
     content: {
       pack: null,
@@ -270,6 +275,7 @@ export function demoSetSourceOptions(id: string, options: SourceOptions): Source
   if (options.targets) src.targets = TARGETS.filter((t) => options.targets!.includes(t));
   if (options.excluded) src.excluded = [...options.excluded];
   if (options.scope) src.scope = options.scope;
+  if (options.recursive !== undefined) src.recursive = options.recursive;
   return demoSourcesInfo();
 }
 

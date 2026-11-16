@@ -28,7 +28,7 @@ export const sources: Messages['sources'] = {
     hooks:
       'Dodajte repozitorijum ili folder u kome tim čuva hookove. Očekivana struktura (hookovi u korenu, ili u hooks/):',
     skills:
-      'Dodajte repozitorijum ili folder u kome tim čuva skillove. Očekivana struktura (skillovi u korenu, ili u skills/):',
+      'Dodajte repozitorijum ili folder u kome tim čuva skillove. Očekivana struktura (skillovi u korenu, u skills/, ili kao u projektu: .claude/skills/, .github/skills/, uputstva u .github/instructions/):',
   },
   emptyTree: {
     hooks: `tim-hooks/
@@ -53,8 +53,12 @@ export const sources: Messages['sources'] = {
     'Zajednički repozitorijum: njegovi hookovi su na kartici Hooks, skillovi na kartici Skills.',
   scopeDesc:
     'Ostatak sadržaja izvora se zanemaruje: niti se nudi repozitorijumima niti se raspoređuje.',
+  recursiveLabel: 'Uključi potfoldere',
+  recursiveDesc:
+    'Skillovi razvrstani po temama (dotnet/revue/SKILL.md): traže se na bilo kojoj dubini u folderima skillova, a ne samo na prvom nivou. Svaki skill zadržava ime svog foldera.',
   form: {
     scope: 'Korišćeni sadržaj',
+    recursive: 'Potfolderi',
     from: 'Repozitorijum',
     fromAccounts: 'Iz mojih naloga',
     fromUrl: 'Preko URL-a',
