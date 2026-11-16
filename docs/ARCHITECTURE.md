@@ -76,6 +76,20 @@
   forcées (thèmes de contraste de Windows, `forced-colors: active`) : `data-forced` sur `<html>`,
   `forced-color-adjust: none` et surfaces, texte, sélection en couleurs système (`Canvas`,
   `CanvasText`, `Highlight`, `Mark`…), le reste venant du thème à contraste élevé de la famille.
+- **Affichage allégé** (`lib/renderMode.ts`, réglage `liteMode` : automatique, activé,
+  désactivé) : sans carte graphique, WebView2 dessine tout sur le processeur (et, en Bureau à
+  distance, chaque image traverse le réseau). En automatique, il s'active quand le moteur WebGL
+  est logiciel (SwiftShader, « Microsoft Basic Render Driver », llvmpipe, ou pas de WebGL) ou
+  quand la session Windows est distante (commande `display_info`,
+  `GetSystemMetrics(SM_REMOTESESSION)`, relue au retour du focus). Il pose `data-lite` sur
+  `<html>` (aucun `backdrop-filter`, ombres réduites à un filet par `--shadow` dans
+  `themes.css`), coupe les animations CSS (`data-motion="off"`, sauf les indicateurs
+  d'activité) et celles de motion (`MotionConfig reducedMotion="always"`). Le flou derrière une
+  fenêtre de dialogue est le plus coûteux : sans lui, une frappe rapide dans la palette passe
+  de 236 à 37 ms (p95, processeur ralenti 4×, sans GPU).
+- **Champs de saisie** : l'état d'un champ qui filtre une grande vue (recherche du graphe,
+  filtre des branches) vit dans un petit composant ; la vue reçoit la valeur par
+  `startTransition` (rendu interruptible), jamais à chaque frappe en rendu urgent.
 - **Rechargements** (`store/repos.ts`) : après un changement de fichier, l'historique n'est relu
   que si les références, HEAD, les remises ou la portée du graphe ont changé ; les données
   identiques gardent le même objet, pour que les composants ne se re-rendent pas. Les longues

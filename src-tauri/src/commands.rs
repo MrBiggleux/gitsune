@@ -2986,6 +2986,12 @@ pub fn programs(state: State<'_, AppState>) -> crate::programs::Programs {
     state.programs.get()
 }
 
+/// Environnement d'affichage (session Bureau à distance…), pour l'affichage allégé.
+#[tauri::command]
+pub fn display_info() -> crate::display::DisplayInfo {
+    crate::display::display_info()
+}
+
 /// Nouvelle commande du terminal : confirmée dans un dialogue natif (`false` : refusée).
 #[tauri::command]
 pub async fn set_terminal_command(

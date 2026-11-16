@@ -1,5 +1,5 @@
 import { ScanSearch, Sparkles, Square } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { splitCommitMessage } from '../../lib/assist';
 import { backend } from '../../lib/backend';
@@ -130,7 +130,13 @@ export function CommitAiButton({
  * Bouton « Relire avec l'IA » de la zone de commit (affiché une fois un fournisseur choisi) :
  * ouvre la revue du diff indexé.
  */
-export function ReviewButton({ path, staged }: { path: string; staged: number }) {
+export const ReviewButton = memo(function ReviewButton({
+  path,
+  staged,
+}: {
+  path: string;
+  staged: number;
+}) {
   const t = useT();
   const enabled = useAiEnabled();
   const ready = useAiReady();
@@ -150,4 +156,4 @@ export function ReviewButton({ path, staged }: { path: string; staged: number })
       <ScanSearch size={14} />
     </button>
   );
-}
+});

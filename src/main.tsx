@@ -4,6 +4,7 @@ import { App } from './App';
 import { installErrorLogging } from './lib/appLog';
 import { seedDemoSettings } from './lib/demoSettings';
 import { preloadLazyViews } from './lib/lazyViews';
+import { initRenderEnv } from './lib/renderMode';
 import './styles/themes.css';
 import './styles/app.css';
 import './styles/repo.css';
@@ -19,6 +20,10 @@ installErrorLogging();
 
 // Mode démo (navigateur) : règle de liens d'exemple, avant le premier rendu.
 seedDemoSettings();
+
+// Rendu sans carte graphique ou session à distance : affichage allégé en automatique
+// (lib/renderMode.ts), détecté avant le premier rendu.
+initRenderEnv();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

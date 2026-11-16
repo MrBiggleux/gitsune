@@ -45,6 +45,7 @@ import type {
   IgnoreTarget,
   AccountCheck,
   Programs,
+  DisplayInfo,
   InstallOutcome,
   UpdateInfo,
   HostedRepo,
@@ -170,6 +171,11 @@ export interface Backend {
   openTerminal(path: string, admin: boolean): Promise<void>;
   /** Programmes approuvés côté moteur : commande du terminal, outil de fusion. */
   programs(): Promise<Programs>;
+  /**
+   * Environnement d'affichage vu du moteur : session Bureau à distance (Windows), pour
+   * l'affichage allégé automatique (voir lib/renderMode.ts).
+   */
+  displayInfo(): Promise<DisplayInfo>;
   /**
    * Fait approuver une commande du terminal (vide : celui du système) dans une confirmation
    * native ; `false` : refusée.

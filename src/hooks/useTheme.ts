@@ -1,4 +1,5 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { liteActive, useRenderEnv } from '../lib/renderMode';
 import { HIGH_CONTRAST_THEMES, isHighContrast, themeFor, type ThemeKind } from '../lib/themes';
 import { CODE_FONTS, ROW_HEIGHTS, useSettings } from '../store/settings';
 
@@ -60,20 +61,39 @@ export const useSystemContrast = () => useMedia(contrastQuery);
 /** Un thème de contraste du système impose ses couleurs (Windows). */
 export const useSystemForcedColors = () => useMedia(forcedQuery);
 
-/** Animations actives : réglage de l'application et préférence du système. */
+/**
+ * Affichage allégé actif (Réglages › Apparence) : choisi, ou automatique sans carte
+ * graphique ou dans une session à distance (voir lib/renderMode.ts).
+ */
+export function useLiteMode(): boolean {
+  const mode = useSettings((s) => s.liteMode);
+  // Astuce React : deux sélecteurs étroits (un booléen chacun) plutôt que tout l'objet ;
+  // le composant ne se re-rend que si l'un d'eux change.
+  const software = useRenderEnv((s) => s.software);
+  const remote = useRenderEnv((s) => s.remote);
+  return liteActive(mode, { software, remote });
+}
+
+/**
+ * Animations actives : réglage de l'application et préférence du système ; aucune en
+ * affichage allégé (chaque image y est dessinée par le processeur).
+ */
 export function useAnimations() {
   const enabled = useSettings((s) => s.animations);
   const reduced = useMedia(motionQuery);
-  return enabled && !reduced;
+  const lite = useLiteMode();
+  return enabled && !reduced && !lite;
 }
 
 /**
  * Applique les réglages d'apparence sur `<html>` : thème (`data-palette`, `data-kind`, voir
- * styles/themes.css) et variables CSS.
+ * styles/themes.css), animations (`data-motion`), affichage allégé (`data-lite`) et variables
+ * CSS.
  */
 export function useTheme(): ThemeKind {
   const { accent: chosenAccent, density, codeFont, codeSize } = useSettings();
   const animations = useAnimations();
+  const lite = useLiteMode();
   const kind = useThemeKind();
   const palette = useThemePalette(kind);
   const forced = useForcedColors();
@@ -89,12 +109,15 @@ export function useTheme(): ThemeKind {
     if (forced) root.dataset.forced = 'on';
     else delete root.dataset.forced;
     root.dataset.motion = animations ? 'on' : 'off';
+    // Affichage allégé : sans flou ni grandes ombres (styles/app.css, styles/themes.css).
+    if (lite) root.dataset.lite = 'on';
+    else delete root.dataset.lite;
     if (accent) root.style.setProperty('--accent', accent);
     else root.style.removeProperty('--accent');
     root.style.setProperty('--font-code', CODE_FONTS[codeFont] ?? CODE_FONTS.system);
     root.style.setProperty('--code-size', `${codeSize}px`);
     root.style.setProperty('--row-height', `${ROW_HEIGHTS[density]}px`);
-  }, [kind, palette, forced, accent, density, codeFont, codeSize, animations]);
+  }, [kind, palette, forced, accent, density, codeFont, codeSize, animations, lite]);
 
   return kind;
 }

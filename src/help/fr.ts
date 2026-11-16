@@ -554,7 +554,7 @@ export const fr: HelpContent = {
       summary:
         'Thèmes, langue, densité, orthographe, notifications, transfert vers une autre machine.',
       keywords:
-        'réglages thème sombre clair contraste élevé accessibilité accent densité police langue orthographe ia claude clé api notifications journal gravatar avatars animations règles communes espace de travail transfert export import exporter importer sauvegarde nouvelle machine changer d’ordinateur migrer',
+        'réglages thème sombre clair contraste élevé accessibilité accent densité police langue orthographe ia claude clé api notifications journal gravatar avatars animations règles communes espace de travail transfert export import exporter importer sauvegarde nouvelle machine changer d’ordinateur migrer affichage allégé lent saccades bureau à distance rdp machine virtuelle carte graphique',
       blocks: [
         {
           type: 'p',
@@ -563,7 +563,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), deux thèmes à **contraste élevé** pour l’accessibilité (texte très lisible, bordures et focus clavier marqués), pris automatiquement quand le système demande un contraste élevé (réglage **Contraste élevé du système**) ; avec un thème de contraste de Windows, Gitsune reprend ses couleurs (fond, texte, sélection) tout en gardant celles des différences, de la syntaxe et des branches, couleur d’accent (celle de l’icône dans les thèmes Gitsune, celle du thème ailleurs, imposée en contraste élevé), densité, police du code, icônes de fichiers, animations.',
+            '**Apparence** : langue, thèmes sombres et clairs (Gitsune, Darcula, One Dark, Nord, Solarized, GitHub…), deux thèmes à **contraste élevé** pour l’accessibilité (texte très lisible, bordures et focus clavier marqués), pris automatiquement quand le système demande un contraste élevé (réglage **Contraste élevé du système**) ; avec un thème de contraste de Windows, Gitsune reprend ses couleurs (fond, texte, sélection) tout en gardant celles des différences, de la syntaxe et des branches, couleur d’accent (celle de l’icône dans les thèmes Gitsune, celle du thème ailleurs, imposée en contraste élevé), densité, police du code, icônes de fichiers, animations. **Affichage allégé** : sans flou, grandes ombres ni animations, pour rester fluide quand tout est dessiné par le processeur ; **Automatique** l’active sans carte graphique (machine virtuelle, serveur Windows) ou dans une session Bureau à distance, **Activé** et **Désactivé** le forcent ; la description du réglage dit ce qui a été détecté.',
             '**Étiquettes** : créez, renommez et colorez les étiquettes qui classent vos dépôts (accueil, ouverture rapide, onglets). Étiquettes, noms donnés aux onglets et dépôts récents sont enregistrés dans un fichier de configuration et dans chaque dépôt (`.git/gitsune`) : ils suivent un dossier déplacé et survivent à une réinstallation.',
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
             '**IA** : interrupteur **Fonctions IA** (tout masquer), fournisseur (Claude, ChatGPT, Gemini, GitHub Copilot, modèle local ou point d’accès compatible OpenAI), modèle et clé d’API (ou adresse du serveur local, ou du point d’accès), rangée dans le trousseau du système ([Aides IA](#assist)).',

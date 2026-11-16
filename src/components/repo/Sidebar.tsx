@@ -24,8 +24,8 @@ import {
 } from 'lucide-react';
 import {
   memo,
+  startTransition,
   useCallback,
-  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -68,7 +68,7 @@ import {
  * Accès rapide aux modifications en cours : sélectionne la ligne « Modifications en cours »
  * du graphe et affiche le panneau Staging / Commit (comme Ctrl+Maj+M).
  */
-function ChangesEntry({
+const ChangesEntry = memo(function ChangesEntry({
   path,
   changes,
   onNavigate,
@@ -97,7 +97,7 @@ function ChangesEntry({
       <span className={`side-count${changes ? ' has-changes' : ''}`}>{changes}</span>
     </button>
   );
-}
+});
 
 /**
  * Panneau gauche : branches locales, remotes, pull requests, issues, sous-modules, tags et
@@ -119,6 +119,7 @@ export const Sidebar = memo(function Sidebar({
       return r ? { info: r.info, refs: r.refs, prs: r.prs, stashes: r.stashes } : undefined;
     }),
   );
+  // Filtre transmis par `SidebarFilter` (en transition, voir ce composant).
   const [filter, setFilter] = useState('');
   // Sections masquées (Réglages › Apparence, ou clic droit sur un titre) : pas dessinées.
   const hidden = useSettings((s) => s.sidebarHidden);
@@ -133,13 +134,12 @@ export const Sidebar = memo(function Sidebar({
   const visible = useVisibleRefs(path, repo?.refs);
   const hiddenCount = useHiddenCount(path, repo?.refs);
   const showHidden = useRepoSettings((s) => !!s.showHidden[path]);
-  // Astuce React : filtre « en retard » (`useDeferredValue`) : la saisie reste fluide, la
-  // liste suit quand React a le temps (des milliers de branches et de tags).
-  const deferredFilter = useDeferredValue(filter);
+  // La liste suit le filtre quand React a le temps (des milliers de branches et de tags) :
+  // `filter` n'arrive qu'en transition.
   const refs = useMemo(() => {
-    const q = deferredFilter.trim().toLowerCase();
+    const q = filter.trim().toLowerCase();
     return visible.filter((r) => !q || r.shorthand.toLowerCase().includes(q));
-  }, [visible, deferredFilter]);
+  }, [visible, filter]);
   const tagSort = useSettings((s) => s.tagSort);
   // Arbres et tri des tags : recalculés seulement quand les références changent (pas à
   // chaque rendu de la barre latérale, sections repliées comprises).
@@ -213,18 +213,7 @@ export const Sidebar = memo(function Sidebar({
 
   return (
     <div className="sidebar">
-      {filterable && (
-        <div className="sidebar-filter">
-          <Search size={14} />
-          <input
-            className="sidebar-filter-input"
-            placeholder={t('repo.sidebar.filter')}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && setFilter('')}
-          />
-        </div>
-      )}
+      {filterable && <SidebarFilter onFilter={setFilter} />}
       <div className="sidebar-scroll">
         <ChangesEntry path={path} changes={repo.info.changes} onNavigate={onNavigate} />
         {hiddenCount > 0 && (
@@ -271,7 +260,7 @@ export const Sidebar = memo(function Sidebar({
               path={path}
               onSelect={select}
               forced={forced}
-              reset={deferredFilter}
+              reset={filter}
             />
           </Section>
         )}
@@ -296,7 +285,7 @@ export const Sidebar = memo(function Sidebar({
               path={path}
               onSelect={select}
               forced={forced}
-              reset={deferredFilter}
+              reset={filter}
             />
           </Section>
         )}
@@ -399,7 +388,7 @@ export const Sidebar = memo(function Sidebar({
               path={path}
               onSelect={select}
               forced={forced}
-              reset={deferredFilter}
+              reset={filter}
             />
           </Section>
         )}
@@ -688,7 +677,7 @@ const RefItem = memo(function RefItem({
   );
 });
 
-function StashItem({
+const StashItem = memo(function StashItem({
   stash,
   path,
   onSelect,
@@ -733,5 +722,34 @@ function StashItem({
       </span>
       <span className="side-label">{stash.message}</span>
     </button>
+  );
+});
+
+/**
+ * Filtre des branches et des tags, en haut de la barre latérale.
+ *
+ * Astuce React : le texte tapé reste dans ce petit composant (une frappe ne redessine que
+ * lui) ; la barre latérale reçoit le filtre par `startTransition`, un rendu « non urgent »
+ * que React abandonne si une autre touche arrive. Le caractère s'affiche donc tout de
+ * suite, même avec des milliers de branches ou sans carte graphique.
+ */
+function SidebarFilter({ onFilter }: { onFilter: (filter: string) => void }) {
+  const t = useT();
+  const [text, setText] = useState('');
+  const change = (value: string) => {
+    setText(value);
+    startTransition(() => onFilter(value));
+  };
+  return (
+    <div className="sidebar-filter">
+      <Search size={14} />
+      <input
+        className="sidebar-filter-input"
+        placeholder={t('repo.sidebar.filter')}
+        value={text}
+        onChange={(e) => change(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && change('')}
+      />
+    </div>
   );
 }

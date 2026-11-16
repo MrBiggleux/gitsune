@@ -1,5 +1,5 @@
 import { ArrowUpFromLine } from 'lucide-react';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
@@ -110,6 +110,21 @@ export const CommitBox = memo(function CommitBox({
   }, [path, prefill]);
 
   const messageHeight = useLayout((s) => s.sizes.wipMessage);
+
+  // Langues propres au dépôt, enregistrées à son niveau (pas dans les règles héritées).
+  // Astuce React : `useCallback` garde la même fonction d'un rendu à l'autre ; le bouton
+  // des langues (`memo`) ne se redessine donc pas à chaque lettre tapée.
+  const saveLanguages = useCallback(
+    (spellLanguages: SpellLanguage[]) => {
+      const own = useRepoSettings.getState().infos[path]?.settings;
+      if (own)
+        void useRepoSettings
+          .getState()
+          .save(path, { ...own, spellLanguages })
+          .catch((error: unknown) => notify.error(t('repoSettings.saveFailed'), error, { path }));
+    },
+    [path, t],
+  );
 
   const toggleAmend = async (on: boolean) => {
     setAmend(on);
@@ -228,20 +243,7 @@ export const CommitBox = memo(function CommitBox({
           />
           {t('repo.wip.amend')}
         </label>
-        <SpellLanguagesButton
-          own={ownLanguages}
-          onOwnChange={(spellLanguages) => {
-            // Enregistré au niveau du dépôt (pas dans les règles héritées).
-            const own = useRepoSettings.getState().infos[path]?.settings;
-            if (own)
-              void useRepoSettings
-                .getState()
-                .save(path, { ...own, spellLanguages })
-                .catch((error: unknown) =>
-                  notify.error(t('repoSettings.saveFailed'), error, { path }),
-                );
-          }}
-        />
+        <SpellLanguagesButton own={ownLanguages} onOwnChange={saveLanguages} />
         <ReviewButton path={path} staged={staged} />
         {commitHooks && (
           <label className="check" title={t('hooks.skipHint')}>

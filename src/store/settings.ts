@@ -7,6 +7,7 @@ import type { IssueTracker } from '../lib/links';
 import type { TagSort } from '../lib/refSort';
 import type { SidebarSection } from '../lib/sidebarSections';
 import { defaultSpellLanguages, type SpellLanguage } from '../lib/spell/languages';
+import type { LiteMode } from '../lib/renderMode';
 import { DEFAULT_THEMES } from '../lib/themes';
 
 export type ThemeMode = 'system' | 'dark' | 'light';
@@ -48,6 +49,11 @@ export interface SettingsState {
   tabsPosition: TabsPosition;
   /** Animations de l'interface (désactivées aussi si le système le demande). */
   animations: boolean;
+  /**
+   * Affichage allégé (sans flou, grandes ombres ni animations) : automatique sans carte
+   * graphique ou à distance (lib/renderMode.ts), toujours, ou jamais.
+   */
+  liteMode: LiteMode;
   /** Tirer en rebasant plutôt qu'en fusionnant. */
   /**
    * Moteur des transferts : libgit2 embarqué, ou le Git externe (système ou distribution
@@ -158,6 +164,7 @@ export const useSettings = create<SettingsState>()(
       tabBranches: true,
       tabsPosition: 'top',
       animations: true,
+      liteMode: 'auto',
       gitEngine: 'embedded',
       pullRebase: false,
       fetchOnSync: false,
