@@ -60,12 +60,14 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
 - Textes de l'interface, commentaires et docs en français. Quelques « astuce React : … » en
   commentaire sont bienvenus (l'auteur apprend React).
 - Titres de PR / commits en Conventional Commits.
-- CI (dépôt privé, minutes Actions limitées ; macOS compte ×10, Windows ×2) : tout vérifier en
-  local avant de pousser, regrouper les commits en un seul push, garder les PR en brouillon
-  tant qu'elles ne sont pas prêtes (la CI les ignore). La CI ne lance que les jobs concernés par
-  les fichiers modifiés (`.github/workflows/ci.yml`) ; macOS à part (`ci-macos.yml`),
-  seulement avec l'étiquette `ci:macos` ou à la demande. Ne jamais pousser un commit vide ni
-  relancer un job pour rien.
+- CI (dépôt privé, minutes Actions limitées ; macOS compte ×10, Windows ×2, épuisées par les
+  projets de la suite) : **aucune CI sur les PR ni les commits**, les minutes sont réservées
+  aux releases (`release.yml` : release-please sur `main`, installateurs sur un tag). Tout
+  vérifier en local avant de pousser, regrouper les commits en un seul push, relire le titre
+  de la PR (Conventional Commits, il devient le commit de squash). `ci.yml`, `ci-macos.yml`
+  et `pr-title.yml` restent lançables à la main (Actions › Run workflow) ; pour les remettre
+  sur les PR, rétablir leurs déclencheurs (indiqués en tête de chaque fichier). Ne jamais
+  pousser un commit vide ni relancer un job pour rien.
 - Installateurs : Windows, Linux et macOS Apple Silicon seulement ; jamais d'installateur macOS
   Intel (x86_64) ni universel (Apple abandonne les Mac Intel après macOS 26).
 
