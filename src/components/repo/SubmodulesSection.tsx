@@ -9,13 +9,14 @@ import {
   RefreshCw,
   Trash2,
   Unplug,
+  UserRound,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useT, type MessageKey } from '../../i18n';
-import { repoAccount } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import { openInSystem, openRepo } from '../../lib/open';
 import type { SubmoduleInfo, SubmoduleStatus } from '../../lib/types';
+import { submoduleAccountsOf, useAccounts } from '../../store/accounts';
 import { useRepos } from '../../store/repos';
 import { useSubmodules } from '../../store/submodules';
 import { attempt, notify, withProgress } from '../../store/toasts';
@@ -41,10 +42,19 @@ function submodulePath(repoPath: string, sub: SubmoduleInfo) {
 // Section ouverte ou repliée, mémorisée pour la session (tous dépôts confondus).
 let sectionOpen = true;
 
-/** Update (init + récursif) de sous-modules, avec progression ; tous si `names` est nul. */
+/**
+ * Update (init + récursif) de sous-modules, avec progression ; tous si `names` est nul.
+ * Chaque sous-module part avec son compte (choisi, ou celui du remote du dépôt qui partage son
+ * hôte et son propriétaire) : plus le compte d'`origin` pour tous, qui ne convenait pas à un
+ * sous-module d'une autre organisation.
+ */
 async function update(path: string, names: string[] | null, label: string, done: string) {
+  await useAccounts.getState().ready();
+  const subs = useSubmodules.getState().lists[path] ?? [];
+  const remotes = useRepos.getState().repos[path]?.info?.remotes ?? [];
+  const accounts = submoduleAccountsOf(path, subs, remotes);
   await withProgress(label, done, (opId) =>
-    backend.submoduleUpdate(path, names, repoAccount(path), opId),
+    backend.submoduleUpdate(path, names, undefined, accounts, opId),
   );
   await useSubmodules.getState().load(path);
   void useRepos.getState().refresh(path);
@@ -152,6 +162,11 @@ function SubmoduleItem({ path, sub }: { path: string; sub: SubmoduleInfo }) {
             t('submodules.updatingOne', { name: sub.path }),
             t('submodules.updated'),
           ),
+      },
+      sub.url && {
+        label: t('submodules.menu.account'),
+        icon: <UserRound size={15} />,
+        onClick: () => useUi.getState().open({ kind: 'repo-settings', path, section: 'remotes' }),
       },
       {
         label: t('submodules.menu.sync'),

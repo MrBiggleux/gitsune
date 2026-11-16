@@ -8,6 +8,7 @@ use std::sync::Arc;
 use gitsune_core::ai;
 use gitsune_core::attributes;
 use gitsune_core::blame::{FileBlame, FileHistoryPage, LineChange};
+use gitsune_core::external::{ExternalGit, ExternalGitInfo};
 use gitsune_core::gitignore;
 use gitsune_core::hooks;
 use gitsune_core::ownership;
@@ -131,6 +132,28 @@ fn reporter(app: AppHandle, op_id: String) -> impl Fn(Progress) + Sync + Send + 
 
 fn credentials(state: &AppState, account_id: Option<String>) -> AppCredentials {
     AppCredentials::new(state.accounts.clone(), account_id)
+}
+
+/// Git externe pour un transfert, si l'opération le demande et qu'un Git est disponible
+/// (sinon le moteur embarqué, avec une trace au journal). Gitsune lui-même sert de programme
+/// de saisie des identifiants.
+fn external_git(state: &AppState, engine: GitEngine) -> Option<ExternalGit> {
+    if engine != GitEngine::External {
+        return None;
+    }
+    let askpass = std::env::current_exe().ok()?;
+    let git = ExternalGit::new(&state.runtime, askpass);
+    if git.is_none() {
+        log::warn!("Git externe demandé mais introuvable : moteur embarqué utilisé");
+    }
+    git
+}
+
+/// Git externe disponible (réglages).
+#[tauri::command]
+pub async fn external_git_info(state: State<'_, AppState>) -> CmdResult<ExternalGitInfo> {
+    let runtime = state.runtime.clone();
+    blocking(move || Ok(ExternalGit::info(&runtime))).await
 }
 
 /// Identifiants d'une opération sur les remotes d'un dépôt : chaque remote avec le compte
@@ -1021,8 +1044,9 @@ pub async fn fetch(
         &options.remote_accounts,
     );
     let report = reporter(app, op_id);
+    let external = external_git(&state, options.engine);
     with_ref_hooks(&state, true, path.clone(), move || {
-        remote::fetch(&path, &options, &creds, &report)
+        remote::fetch_with(&path, &options, &creds, &report, external.as_ref())
     })
     .await
 }
@@ -1043,8 +1067,9 @@ pub async fn pull(
     );
     let report = reporter(app, op_id);
     let verify = !options.no_verify;
+    let external = external_git(&state, options.engine);
     with_ref_hooks(&state, verify, path.clone(), move || {
-        remote::pull(&path, &options, &creds, &report)
+        remote::pull_with(&path, &options, &creds, &report, external.as_ref())
     })
     .await
 }
@@ -1114,8 +1139,12 @@ pub async fn clone(
 ) -> CmdResult<String> {
     let creds = credentials(&state, options.account_id.clone());
     let report = reporter(app, op_id);
+    let external = external_git(&state, options.engine);
     with_hooks(&state, true, move || {
-        let path = remote::clone(&options, &creds, &report)?;
+        let path = match &external {
+            Some(git) => git.clone(&options, &creds, &report)?,
+            None => remote::clone(&options, &creds, &report)?,
+        };
         // Gitsune lancé en administrateur (ou avec sudo) : le dépôt est rendu à l'utilisateur.
         ownership::after_create(&path);
         // Comme `git clone` : post-checkout (HEAD vide → HEAD extrait), s'il est installé.
@@ -1135,7 +1164,9 @@ pub async fn submodules(path: String) -> CmdResult<Vec<SubmoduleInfo>> {
 }
 
 /// Init + récupération + extraction du commit enregistré, récursivement (`names` : tous si
-/// absent).
+/// absent). `submodule_accounts` : compte choisi par sous-module (nom → compte), reporté sur
+/// son URL ; les autres (sous-modules imbriqués compris) suivent `account_id`, sinon le
+/// compte retenu d'après leur hôte.
 #[tauri::command]
 pub async fn submodule_update(
     app: AppHandle,
@@ -1143,11 +1174,22 @@ pub async fn submodule_update(
     path: String,
     names: Option<Vec<String>>,
     account_id: Option<String>,
+    submodule_accounts: Option<std::collections::BTreeMap<String, String>>,
     op_id: String,
 ) -> CmdResult<()> {
     let creds = credentials(&state, account_id);
     let report = reporter(app, op_id);
     blocking(move || {
+        let chosen = submodule_accounts.unwrap_or_default();
+        let creds = if chosen.is_empty() {
+            creds
+        } else {
+            let urls: Vec<(String, Vec<String>)> = gitsune_core::submodule::list(&path)?
+                .into_iter()
+                .map(|s| (s.name, s.url.into_iter().collect()))
+                .collect();
+            creds.with_remotes(&urls, &chosen)
+        };
         gitsune_core::submodule::update(&path, names.as_deref(), true, true, &creds, &report)
     })
     .await

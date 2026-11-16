@@ -9,9 +9,7 @@ import {
   Copy,
   FileText,
   FileWarning,
-  Highlighter,
   PencilLine,
-  Pilcrow,
   Space,
   Sparkles,
   Swords,
@@ -24,6 +22,7 @@ import { ensureMergeTool } from '../../lib/programs';
 import {
   buildResolution,
   changedLines,
+  hasConflictMarkers,
   parseConflicts,
   unresolvedCount,
   whitespaceOnly,
@@ -43,7 +42,8 @@ import { confirm, useUi } from '../../store/ui';
 import { openMenu, type MenuItem } from '../Menu';
 import { Splitter } from '../Splitter';
 import { Empty, Spinner } from '../ui';
-import { Code, Toggle } from './CodeParts';
+import { Code } from './CodeParts';
+import { DiffToggles } from './DiffToggles';
 import { useAiResolutions } from './conflictAi';
 import type { AiResolution } from '../../lib/assist';
 import { openAiSettings, useAiEnabled, useAiReady } from '../../store/assist';
@@ -430,7 +430,7 @@ function Resolver({
   const ignoreWhitespace = useSettings((s) => s.ignoreWhitespace);
   const showWhitespace = useSettings((s) => s.showWhitespace);
   const syntaxHighlight = useSettings((s) => s.syntaxHighlight);
-  const setSettings = useSettings((s) => s.set);
+  const wrap = useSettings((s) => s.diffWrap);
   const text = file.current;
   const parsed = useMemo(() => parseConflicts(text), [text]);
   const [choices, setChoices] = useState<ConflictChoice[]>([]);
@@ -451,6 +451,18 @@ function Resolver({
   }, [aiPicked, ai.proposals]);
   const result = edited ?? buildResolution(parsed, choices, custom);
   const left = edited === null ? unresolvedCount(parsed, choices, custom) : 0;
+  // Un résultat qui garde des marqueurs (conflit non reconnu, texte édité à la main) n'est
+  // pas marqué résolu sans prévenir : le fichier commité les contiendrait.
+  const markResolved = () => {
+    if (!hasConflictMarkers(result)) return void onResolved(result);
+    confirm({
+      title: t('repo.conflicts.markersLeftTitle'),
+      message: t('repo.conflicts.markersLeftMessage', { file: splitPath(file.path).file }),
+      confirm: t('repo.conflicts.markersLeftConfirm'),
+      danger: true,
+      onConfirm: () => void onResolved(result),
+    });
+  };
   const choose = (index: number, choice: ConflictChoice) => {
     setChoices((c) => {
       const next = c.slice();
@@ -528,7 +540,7 @@ function Resolver({
   }
 
   return (
-    <div className="resolver">
+    <div className={`resolver${wrap ? ' wrap' : ''}`}>
       <div className="resolver-toolbar">
         <span className="resolver-side ours">
           {t('repo.conflicts.oursSide', { label: file.oursLabel })}
@@ -604,28 +616,7 @@ function Resolver({
       </div>
 
       <div className="diff-options resolver-options">
-        <Toggle
-          on={ignoreWhitespace}
-          onChange={(v) => setSettings({ ignoreWhitespace: v })}
-          icon={<Space size={14} />}
-          label={t('repo.diff.ignoreWhitespace')}
-          tip={t('repo.diff.ignoreWhitespaceHint')}
-          iconOnly
-        />
-        <Toggle
-          on={showWhitespace}
-          onChange={(v) => setSettings({ showWhitespace: v })}
-          icon={<Pilcrow size={14} />}
-          label={t('repo.diff.showWhitespace')}
-          tip={t('repo.diff.showWhitespaceHint')}
-          iconOnly
-        />
-        <Toggle
-          on={syntaxHighlight}
-          onChange={(v) => setSettings({ syntaxHighlight: v })}
-          icon={<Highlighter size={14} />}
-          label={t('repo.diff.syntax')}
-        />
+        <DiffToggles />
         {ignoreWhitespace && pendingWhitespace.length > 0 && edited === null && (
           <>
             <span className="diff-options-sep" />
@@ -671,6 +662,7 @@ function Resolver({
               choice={choices[chunk.index] ?? 'none'}
               disabled={edited !== null}
               onChoose={(choice) => choose(chunk.index, choice)}
+              labels={[file.oursLabel, file.theirsLabel]}
               language={language}
               proposal={aiEnabled ? ai.proposals.get(chunk.index) : undefined}
               aiPicked={aiPicked.has(chunk.index)}
@@ -706,7 +698,7 @@ function Resolver({
             className="btn small primary"
             disabled={left > 0}
             title={left ? t('repo.conflicts.chooseEach') : undefined}
-            onClick={() => void onResolved(result)}
+            onClick={markResolved}
           >
             <Check size={14} /> {t('repo.conflicts.markResolved')}
           </button>
@@ -777,6 +769,7 @@ function ConflictCard({
   showBase,
   disabled,
   onChoose,
+  labels,
   language,
   proposal,
   aiPicked,
@@ -790,6 +783,8 @@ function ConflictCard({
   showBase: boolean;
   disabled: boolean;
   onChoose: (choice: ConflictChoice) => void;
+  /** Noms des deux côtés (branche courante, branche fusionnée ou rejouée). */
+  labels: [string, string];
   language: string | null;
   /** Proposition de l'IA pour ce conflit, et si l'utilisateur la garde. */
   proposal?: AiResolution;
@@ -837,18 +832,28 @@ function ConflictCard({
           </button>
         )}
         <span className="grow" />
-        {CHOICES.map((c) => (
-          <button
-            key={c.value}
-            type="button"
-            className={`btn small${choice === c.value ? ' primary' : ' ghost'}`}
-            title={t(`repo.conflicts.choices.${c.key}Title`)}
-            disabled={disabled}
-            onClick={() => onChoose(c.value)}
-          >
-            {t(`repo.conflicts.choices.${c.key}`)}
-          </button>
-        ))}
+        {CHOICES.map((c) => {
+          // « La nôtre » et « La leur » portent le nom de leur branche : plus parlant qu'un
+          // côté abstrait quand on fusionne release/x dans feature/y.
+          const label =
+            c.key === 'ours'
+              ? t('repo.conflicts.choices.oursWith', { label: labels[0] })
+              : c.key === 'theirs'
+                ? t('repo.conflicts.choices.theirsWith', { label: labels[1] })
+                : t(`repo.conflicts.choices.${c.key}`);
+          return (
+            <button
+              key={c.value}
+              type="button"
+              className={`btn small conflict-choice${choice === c.value ? ' primary' : ' ghost'}`}
+              title={`${label} — ${t(`repo.conflicts.choices.${c.key}Title`)}`}
+              disabled={disabled}
+              onClick={() => onChoose(c.value)}
+            >
+              {label}
+            </button>
+          );
+        })}
         {chunk.base && (
           <button
             type="button"

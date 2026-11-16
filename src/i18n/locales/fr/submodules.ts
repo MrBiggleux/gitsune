@@ -13,6 +13,7 @@ export const submodules = {
     missing: 'Dossier du sous-module absent',
   },
   menu: {
+    account: 'Compte…',
     open: 'Ouvrir dans un onglet',
     update: 'Update',
     sync: 'Sync',
@@ -34,6 +35,9 @@ export const submodules = {
   synced: 'URL des sous-modules synchronisées',
   copied: 'URL copiée',
   dialog: {
+    account: 'Compte',
+    accountHelp:
+      'Jeton ou clé SSH pour cloner le sous-module ; modifiable ensuite dans les paramètres du dépôt, section Remotes.',
     title: 'Ajouter un sous-module',
     url: 'URL du dépôt',
     urlPlaceholder: 'https://… ou git@…',

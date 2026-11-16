@@ -1,12 +1,11 @@
-# Moteur sous macOS (coûte 10× les minutes Linux sur un dépôt privé) : seulement sur
-# demande, avec l'étiquette `ci:macos` sur la PR (puis à chaque push tant qu'elle y est), ou
-# depuis Actions › CI macOS › Run workflow. À part de `ci.yml` : ajouter une étiquette ne
-# relance ni ne masque les autres vérifications.
+# Moteur sous macOS (coûte 10× les minutes Linux sur un dépôt privé) : à la demande seulement,
+# depuis Actions › CI macOS › Run workflow (minutes réservées aux releases, voir `ci.yml`).
+# Pour le relancer sur les PR étiquetées `ci:macos` : remettre le déclencheur `pull_request`
+# (types synchronize, reopened, ready_for_review, labeled ; la condition du job vérifie déjà
+# l'étiquette et ignore les brouillons).
 name: CI macOS
 
 on:
-  pull_request:
-    types: [synchronize, reopened, ready_for_review, labeled]
   workflow_dispatch:
 
 concurrency:

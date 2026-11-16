@@ -9,13 +9,10 @@ import {
   Folder,
   FolderOpen,
   MessageSquare,
-  Pilcrow,
   Plus,
   Rows3,
   Search,
-  Space,
   Sparkles,
-  WrapText,
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useWidthRef } from '../../../hooks/useWidth';
@@ -57,6 +54,7 @@ import { useDiffSearch } from '../../../hooks/useDiffSearch';
 import { pairDiffLines } from '../../../lib/diffPairs';
 import { Segmented, Spinner } from '../../ui';
 import { Code, Toggle } from '../CodeParts';
+import { DiffToggles } from '../DiffToggles';
 import { FileIcon, FileViewToggle } from '../FileList';
 import { CommentEditor, FindingCard, PendingCard, ThreadCard } from './ReviewParts';
 
@@ -524,30 +522,7 @@ export function PrFilesPane({
             <Check size={12} /> {seen}/{total}
           </span>
           <span className="grow" />
-          <Toggle
-            on={ignoreWs}
-            onChange={(v) => useSettings.getState().set({ ignoreWhitespace: v })}
-            icon={<Space size={14} />}
-            label={t('repo.diff.ignoreWhitespace')}
-            tip={t('repo.diff.ignoreWhitespaceHint')}
-            iconOnly
-          />
-          <Toggle
-            on={showWs}
-            onChange={(v) => useSettings.getState().set({ showWhitespace: v })}
-            icon={<Pilcrow size={14} />}
-            label={t('repo.diff.showWhitespace')}
-            tip={t('repo.diff.showWhitespaceHint')}
-            iconOnly
-          />
-          <Toggle
-            on={wrap}
-            onChange={(v) => useSettings.getState().set({ diffWrap: v })}
-            icon={<WrapText size={14} />}
-            label={t('repo.diff.wrap')}
-            tip={t('repo.diff.wrapHint')}
-            iconOnly
-          />
+          <DiffToggles syntax="icon" />
           <Toggle
             on={search.open}
             onChange={(v) => (v ? search.show() : search.close())}

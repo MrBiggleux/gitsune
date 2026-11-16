@@ -3356,7 +3356,7 @@ export const demoBackend: Backend = {
     await read();
     return copy(submodulesOf(repoAt(path)));
   },
-  async submoduleUpdate(path, names, _accountId, opId) {
+  async submoduleUpdate(path, names, _accountId, _submoduleAccounts, opId) {
     const repo = repoAt(path);
     const list = submodulesOf(repo);
     await transfer(opId, 'fetch', networkDelay());
@@ -3890,6 +3890,9 @@ export const demoBackend: Backend = {
       enabled: repo.lfs.length > 0,
       patterns: [...repo.lfs],
     };
+  },
+  async externalGitInfo() {
+    return { available: true, path: '/usr/bin/git', version: '2.47.1' };
   },
   async lfsStatus(path) {
     await read();

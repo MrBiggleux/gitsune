@@ -397,6 +397,8 @@ pub struct PullOptions {
     pub fetch_all: bool,
     #[serde(default)]
     pub prune: bool,
+    #[serde(default)]
+    pub engine: GitEngine,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -429,6 +431,8 @@ pub struct FetchOptions {
     /// remotes identifie chacun avec le sien (`account_id` : à défaut).
     #[serde(default)]
     pub remote_accounts: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub engine: GitEngine,
 }
 
 /// Accès à un remote vérifié : ce qu'il annonce, sans rien récupérer.
@@ -438,6 +442,17 @@ pub struct RemoteCheck {
     pub branches: usize,
     pub tags: usize,
     pub default_branch: Option<String>,
+}
+
+/// Moteur des transferts (clonage, fetch, partie fetch du pull) : libgit2 embarqué, ou le Git
+/// externe (système ou distribution embarquée), plus rapide sur un gros dépôt (deltas
+/// résolus sur tous les cœurs, extraction en parallèle). Voir `external.rs`.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum GitEngine {
+    #[default]
+    Embedded,
+    External,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -453,6 +468,8 @@ pub struct CloneOptions {
     /// Branche à extraire après le clonage (défaut : celle du remote).
     #[serde(default)]
     pub branch: Option<String>,
+    #[serde(default)]
+    pub engine: GitEngine,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
