@@ -6,6 +6,17 @@
   A version not translated yet is shown in French. Never edit CHANGELOG.md by hand.
 -->
 
+## 0.6.0
+
+### ✨ New features
+
+- External Git for transfers (Settings › Git › “Git engine”): clone, fetch and the fetch part of pull can go through the system Git or the bundled one, which resolves deltas on every core and checks out files in parallel, faster on a large repository; Gitsune provides its accounts’ credentials. Account per submodule (repository settings › Remotes), otherwise the one of the remote sharing its host and owner. Multi-selection of changed files (Ctrl, Shift, a folder of the tree) to stage, unstage or discard them together. Conflict resolver: remaining markers flagged before marking a file resolved, branch names on the “ours” and “theirs” choices, same diff options everywhere (ignored whitespace, invisible symbols, wrapping, highlighting), revision comparison with a file tree. Shared sources: skills found in `.claude/skills`, `.github/skills` and, on request, in subfolders; Copilot instructions in `.github/instructions`. Server-side enumeration shown while a clone starts. CI on demand only, Actions minutes kept for releases.
+- **ui:** lightweight display without a graphics card or in Remote Desktop (Settings › Appearance: automatic, on, off): no blur, lighter shadows, decorative animations off; smooth typing in the commit message, the history search and the branch filter.
+
+### 🐛 Fixes
+
+- **jira:** Jira Cloud tickets found again behind a corporate proxy (Zscaler…): the “local network or corporate proxy” option is offered for every site, and a site declared “Server / Data Center” that is actually Jira Cloud is still queried through the right API (the old search was removed by Atlassian, error 410); a successful connection test fetches tickets again right away.
+
 ## 0.5.0
 
 ### ✨ New features
