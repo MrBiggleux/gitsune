@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use git2::{
     build::{CheckoutBuilder, RepoBuilder},
-    Cred, CredentialType, Direction, FetchPrune, ProxyOptions, RemoteCallbacks, Repository,
+    Cred, CredentialType, FetchPrune, ProxyOptions, RemoteCallbacks, Repository,
 };
 
 use crate::error::{Error, ErrorCode, Result};
@@ -893,6 +893,13 @@ fn push_refspecs(
 }
 
 /// Identifiant de `refname` sur le serveur (`None` : absente).
+/// Commit visé par `refname` sur le serveur (`None` : absente), lu dans la liste des
+/// références que le remote annonce. Comme [`verify_remote`], par une récupération à vide :
+/// une simple connexion (`connect_auth`) ne sait pas envoyer l'en-tête d'identification
+/// d'emblée, et le transport WinHTTP de libgit2 échoue alors parfois à lire le défi du
+/// serveur (« failed to parse supported auth schemes ») : suppression d'un tag distant et
+/// vérification du « lease » d'un push refusées sous Windows alors que fetch et push
+/// passaient. Adresse de push du remote si elle est distincte.
 fn remote_ref_id(
     repo: &Repository,
     remote_name: &str,
@@ -901,15 +908,27 @@ fn remote_ref_id(
     progress: ProgressFn<'_>,
 ) -> Result<Option<git2::Oid>> {
     let throttle = Throttle::new(progress);
-    let mut remote = repo.find_remote(remote_name)?;
-    let connection = remote
-        .connect_auth(Direction::Push, Some(callbacks(creds, &throttle)), None)
+    let named = repo.find_remote(remote_name)?;
+    let push_url = named.pushurl().ok().flatten().map(str::to_string);
+    let mut remote = match &push_url {
+        Some(url) => repo.remote_anonymous(url)?,
+        None => named,
+    };
+    let url = push_url.or_else(|| remote.url().ok().map(str::to_string));
+    let mut fo = fetch_options(creds, &throttle, url.as_deref());
+    fo.update_fetchhead(false);
+    fo.download_tags(git2::AutotagOption::None);
+    // Une référence qui ne peut pas exister : rien à négocier, donc rien à télécharger.
+    remote
+        .download(&["refs/gitsune/verification-sans-objet"], Some(&mut fo))
         .map_err(|e| throttle.error(e))?;
-    let id = connection
-        .list()?
+    let id = remote
+        .list()
+        .map_err(|e| throttle.error(e))?
         .iter()
         .find(|h| h.name() == refname)
         .map(|h| h.oid());
+    let _ = remote.disconnect();
     Ok(id)
 }
 
