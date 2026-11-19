@@ -116,6 +116,10 @@ pub struct RepoDeployment {
     /// Version que l'utilisateur a choisi d'ignorer (« Ignorer cette version »).
     #[serde(default)]
     pub ignored: Option<String>,
+    /// Posé par une règle de déploiement (vue « Déploiements ») : une règle ne retire que
+    /// ce qu'une règle a posé, jamais un élément déployé à la main.
+    #[serde(default)]
+    pub by_rule: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -481,7 +485,7 @@ fn target_path(source: &Source, key: &RepoDeploymentKey) -> String {
     }
 }
 
-fn is_block(target: RepoTarget) -> bool {
+pub(crate) fn is_block(target: RepoTarget) -> bool {
     matches!(
         target,
         RepoTarget::AgentsMd
@@ -615,7 +619,7 @@ pub fn read_manifest(repo: &Repository) -> RepoManifest {
         .unwrap_or_default()
 }
 
-fn save_manifest(repo: &Repository, manifest: &RepoManifest) -> Result<()> {
+pub(crate) fn save_manifest(repo: &Repository, manifest: &RepoManifest) -> Result<()> {
     let path = manifest_path(repo);
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
@@ -673,7 +677,7 @@ fn set_executable(root: &Path, rel: &str) {
 fn set_executable(_root: &Path, _rel: &str) {}
 
 /// Fichiers modifiés depuis le déploiement (ou disparus).
-fn modified_files(root: &Path, d: &RepoDeployment) -> Result<Vec<String>> {
+pub(crate) fn modified_files(root: &Path, d: &RepoDeployment) -> Result<Vec<String>> {
     let mut out = Vec::new();
     if is_block(d.key.target) {
         let text = read_bytes(root, &d.path)
@@ -901,7 +905,19 @@ impl SourcesStore {
 
     /// Déploie un élément d'une source dans le dépôt.
     pub fn deploy_to_repo(&self, path: &str, input: &RepoDeployInput) -> Result<RepoSourcesInfo> {
-        let _op = self.lock_op()?;
+        let op = self.lock_op()?;
+        self.deploy_locked(path, input, false)?;
+        drop(op);
+        self.repo_sources(path)
+    }
+
+    /// Déploiement, verrou du magasin déjà pris (`by_rule` : posé par une règle).
+    pub(crate) fn deploy_locked(
+        &self,
+        path: &str,
+        input: &RepoDeployInput,
+        by_rule: bool,
+    ) -> Result<()> {
         let key = &input.key;
         check_combination(key, input.mode)?;
         let repo = open(path)?;
@@ -923,6 +939,7 @@ impl SourcesStore {
             version_label: source.current_label.clone(),
             files: BTreeMap::new(),
             ignored: None,
+            by_rule,
         };
         let label = source.current_label.clone().unwrap_or_default();
         let bkey = block_key(&source, &key.item);
@@ -997,8 +1014,7 @@ impl SourcesStore {
             d.path
         );
         manifest.deployments.push(d);
-        save_manifest(&repo, &manifest)?;
-        self.repo_sources(path)
+        save_manifest(&repo, &manifest)
     }
 
     /// Applique les mises à jour (toutes, ou les éléments donnés). Un élément modifié dans
@@ -1145,7 +1161,14 @@ impl SourcesStore {
     /// (un bloc modifié : erreur, le conflit est à régler d'abord ; un fichier modifié reste
     /// en place, oublié de Gitsune).
     pub fn remove_from_repo(&self, path: &str, key: &RepoDeploymentKey) -> Result<RepoSourcesInfo> {
-        let _op = self.lock_op()?;
+        let op = self.lock_op()?;
+        self.remove_locked(path, key)?;
+        drop(op);
+        self.repo_sources(path)
+    }
+
+    /// Retrait, verrou du magasin déjà pris.
+    pub(crate) fn remove_locked(&self, path: &str, key: &RepoDeploymentKey) -> Result<()> {
         let repo = open(path)?;
         let root = workdir(&repo)?;
         let mut manifest = read_manifest(&repo);
@@ -1197,8 +1220,7 @@ impl SourcesStore {
         manifest.deployments.remove(index);
         save_manifest(&repo, &manifest)?;
         log::info!("« {} » retiré de {path}", d.key.item);
-        drop(_op);
-        self.repo_sources(path)
+        Ok(())
     }
 
     /// Différences entre le dépôt et la version actuelle de la source (conflit, ou aperçu
@@ -1494,6 +1516,70 @@ mod tests {
         fn read(&self, rel: &str) -> String {
             fs::read_to_string(self.repo.join(rel)).unwrap()
         }
+    }
+
+    #[test]
+    fn plan_des_regles_ajoute_retire_et_epargne_le_manuel() {
+        use crate::deploy_rules::PlanRequest;
+        let e = env();
+        let skill = e.key(RepoItemKind::Skill, "revue", RepoTarget::Claude);
+        let block = e.key(
+            RepoItemKind::Instruction,
+            "conventions",
+            RepoTarget::AgentsMd,
+        );
+        let hooks = e.key(RepoItemKind::Hooks, "hooks", RepoTarget::Hooks);
+        // Hooks déployés à la main : une règle ne les retire jamais.
+        e.deploy(&hooks, RepoMode::Shared).unwrap();
+        let want = |keys: &[&RepoDeploymentKey]| {
+            vec![PlanRequest {
+                path: e.p().into(),
+                wanted: keys
+                    .iter()
+                    .map(|k| RepoDeployInput {
+                        key: (*k).clone(),
+                        mode: RepoMode::Shared,
+                    })
+                    .collect(),
+            }]
+        };
+
+        let plan = e.store.deploy_plan(&e.id, &want(&[&skill, &block, &hooks]));
+        assert_eq!(plan[0].add.len(), 2);
+        assert_eq!(plan[0].unchanged, 1);
+        let done = e.store.apply_deploy_plan(&plan).unwrap();
+        assert_eq!((done[0].added, done[0].failures.len()), (2, 0));
+        assert!(e.read("AGENTS.md").contains("Règle v1"));
+        // Plan refait : plus rien à faire.
+        let again = e.store.deploy_plan(&e.id, &want(&[&skill, &block, &hooks]));
+        assert!(again[0].add.is_empty() && again[0].remove.is_empty());
+
+        // Bloc modifié dans le dépôt puis retiré de la règle : laissé en place.
+        let text = e.read("AGENTS.md").replace("Règle v1", "Règle à moi");
+        fs::write(e.repo.join("AGENTS.md"), text).unwrap();
+        let plan = e.store.deploy_plan(&e.id, &want(&[]));
+        assert_eq!(plan[0].remove, vec![skill.clone()]);
+        assert_eq!(plan[0].kept.len(), 1);
+        assert_eq!(plan[0].kept[0].key, block);
+        e.store.apply_deploy_plan(&plan).unwrap();
+        assert!(!e.repo.join(".claude/skills/revue").exists());
+        assert!(e.read("AGENTS.md").contains("Règle à moi"));
+        let left: Vec<_> = read_manifest(&Repository::open(&e.repo).unwrap())
+            .deployments
+            .into_iter()
+            .map(|d| d.key)
+            .collect();
+        assert_eq!(left, vec![hooks, block]);
+
+        // Dépôt introuvable : signalé, sans arrêter le plan.
+        let missing = e.store.deploy_plan(
+            &e.id,
+            &[PlanRequest {
+                path: e.repo.join("absent").to_string_lossy().into(),
+                wanted: Vec::new(),
+            }],
+        );
+        assert!(missing[0].error.is_some());
     }
 
     #[test]

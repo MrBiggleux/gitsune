@@ -39,6 +39,7 @@ import {
   ShieldAlert,
   SquareTerminal,
   BriefcaseBusiness,
+  PackageOpen,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeKind } from '../hooks/useTheme';
@@ -58,6 +59,7 @@ import { requestTogglePanel } from '../store/layout';
 import { useIssues } from '../store/issues';
 import { useAccounts } from '../store/accounts';
 import { openOrgPulls } from '../store/orgPulls';
+import { openDeployments } from '../store/deployments';
 import { openMyWork } from '../store/myWork';
 import { useRepos } from '../store/repos';
 import { notify } from '../store/toasts';
@@ -279,6 +281,7 @@ function useCommands(close: () => void): Command[] {
   const kind = useThemeKind();
   const t = useT();
   const language = useSettings((s) => s.language);
+  const aiEnabled = useSettings((s) => s.aiEnabled);
 
   return useMemo(() => {
     const ui = useUi.getState();
@@ -567,6 +570,16 @@ function useCommands(close: () => void): Command[] {
           openOrgPulls();
         }),
       });
+    if (aiEnabled)
+      add({
+        id: 'deployments',
+        label: label('deployments.palette'),
+        icon: <PackageOpen size={15} />,
+        run: act(() => {
+          useTabs.getState().activate(null);
+          openDeployments();
+        }),
+      });
     add({
       id: 'home',
       label: label('dialogs.palette.home'),
@@ -662,5 +675,18 @@ function useCommands(close: () => void): Command[] {
       });
     }
     return list;
-  }, [activePath, repo, recent, tabs, aliases, accounts, kind, close, t, language, wsRepos]);
+  }, [
+    activePath,
+    repo,
+    recent,
+    tabs,
+    aliases,
+    accounts,
+    kind,
+    close,
+    t,
+    language,
+    wsRepos,
+    aiEnabled,
+  ]);
 }

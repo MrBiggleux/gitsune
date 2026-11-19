@@ -16,6 +16,7 @@ export const loaders = {
   compare: () => import('../components/repo/CompareView'),
   orgPrs: () => import('../components/home/OrgPullRequests'),
   myWork: () => import('../components/home/MyWork'),
+  deployments: () => import('../components/home/Deployments'),
   accounts: () => import('../components/dialogs/AccountsDialog'),
   settings: () => import('../components/dialogs/SettingsDialog'),
   clone: () => import('../components/dialogs/CloneDialog'),

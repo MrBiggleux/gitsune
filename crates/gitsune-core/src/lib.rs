@@ -14,6 +14,7 @@ pub mod blame;
 pub mod compare;
 mod config_text;
 pub mod conflicts;
+pub mod deploy_rules;
 pub mod diff;
 pub mod external;
 pub mod flow;

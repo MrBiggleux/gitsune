@@ -32,6 +32,7 @@ import { review } from './review';
 import { transfer } from './transfer';
 import { compare } from './compare';
 import { jira } from './jira';
+import { deployments } from './deployments';
 
 export const sr: Messages = {
   common,
@@ -67,4 +68,5 @@ export const sr: Messages = {
   transfer,
   compare,
   jira,
+  deployments,
 };

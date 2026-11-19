@@ -17,6 +17,7 @@ import {
   Trash2,
   TriangleAlert,
   Webhook,
+  PackageOpen,
 } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { t as translate, useT } from '../../i18n';
@@ -41,9 +42,10 @@ import { useHooks } from '../../store/hooks';
 import { repoName } from '../../store/recent';
 import { useTabs } from '../../store/tabs';
 import { refreshReposSources, repoSourcesActions, useRepoSources } from '../../store/repoSources';
+import { openDeployments } from '../../store/deployments';
 import { useSources } from '../../store/sources';
 import { attempt, notify, errorText } from '../../store/toasts';
-import { confirm } from '../../store/ui';
+import { confirm, useUi } from '../../store/ui';
 import { Segmented, Setting, Spinner, Switch } from '../ui';
 import { AccountPicker } from './AccountPicker';
 import { Select } from '../Select';
@@ -127,6 +129,20 @@ export function SourcesSettings({
           >
             {checking ? <Spinner size={12} /> : <RefreshCw size={14} />}{' '}
             {checking ? t('sources.checking') : t('sources.checkAll')}
+          </button>
+        )}
+        {use === 'skills' && info.sources.some((s) => s.current) && (
+          <button
+            type="button"
+            className="btn small ghost"
+            title={t('deployments.openHint')}
+            onClick={() => {
+              useUi.getState().close();
+              useTabs.getState().activate(null);
+              openDeployments();
+            }}
+          >
+            <PackageOpen size={14} /> {t('deployments.settingsLink')}
           </button>
         )}
       </div>

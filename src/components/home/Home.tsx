@@ -14,7 +14,8 @@ import { RecentRepos } from './RecentRepos';
 import { ACTIVITY_DAYS, rise, stagger } from './shared';
 import { StatsCards } from './StatsCards';
 import { Workspaces } from './Workspaces';
-import { MyWork, OrgPullRequests } from '../LazyViews';
+import { Deployments, MyWork, OrgPullRequests } from '../LazyViews';
+import { useDeployments } from '../../store/deployments';
 import { useMyWork } from '../../store/myWork';
 import { Spinner } from '../ui';
 
@@ -102,6 +103,26 @@ export function Home() {
   const orgPrs = useOrgPulls((s) => s.open);
   // « Mon travail » : de même, à la place de la vue d'ensemble.
   const myWork = useMyWork((s) => s.open);
+  // Déploiements des sources partagées : de même, à la place de la vue d'ensemble.
+  const deployments = useDeployments((s) => s.open);
+
+  if (deployments) {
+    return (
+      <div className="home">
+        <div className="home-inner home-org-prs home-deployments">
+          <Suspense
+            fallback={
+              <div className="details-loading">
+                <Spinner />
+              </div>
+            }
+          >
+            <Deployments />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
 
   if (myWork) {
     return (

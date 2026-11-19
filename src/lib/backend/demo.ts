@@ -120,6 +120,10 @@ import {
   demoRemoveFromRepo,
   demoRepoConflict,
   demoRepoSources,
+  demoDeployRules,
+  demoSetDeployRule,
+  demoDeployPlan,
+  demoApplyDeployPlan,
   demoResolveRepo,
   demoUpdateRepo,
   type RepoEffects,
@@ -2633,6 +2637,28 @@ export const demoBackend: Backend = {
   async repoDeploymentConflict(path, key) {
     await read();
     return demoRepoConflict(normalize(path), key);
+  },
+  async deployRules() {
+    await read();
+    return copy(demoDeployRules());
+  },
+  async setDeployRule(rule) {
+    await write();
+    return copy(demoSetDeployRule(copy(rule)));
+  },
+  async deployPlan(sourceId, requests) {
+    await read();
+    return copy(
+      demoDeployPlan(
+        sourceId,
+        requests.map((r) => ({ ...r, path: normalize(r.path) })),
+        (path) => repos.has(path),
+      ),
+    );
+  },
+  async applyDeployPlan(plans) {
+    await write();
+    return copy(demoApplyDeployPlan(plans, (path) => repoEffects(path)));
   },
   async refreshReposSources(paths) {
     await read();

@@ -29,6 +29,9 @@ export const OrgPullRequests = lazy(() =>
   loaders.orgPrs().then((m) => ({ default: m.OrgPullRequests })),
 );
 export const MyWork = lazy(() => loaders.myWork().then((m) => ({ default: m.MyWork })));
+export const Deployments = lazy(() =>
+  loaders.deployments().then((m) => ({ default: m.Deployments })),
+);
 export const SettingsDialog = lazy(() =>
   loaders.settings().then((m) => ({ default: m.SettingsDialog })),
 );

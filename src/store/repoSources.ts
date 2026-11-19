@@ -112,7 +112,7 @@ export const updateBranchName = (label: string) =>
   }`;
 
 /** Après une écriture : état des sources, fichiers de la page IA, modifications du dépôt. */
-async function afterWrite(path: string) {
+export async function afterWrite(path: string) {
   useRepoSources.setState((s) => ({ writes: { ...s.writes, [path]: (s.writes[path] ?? 0) + 1 } }));
   await Promise.all([useRepoSources.getState().load(path), useRepos.getState().refresh(path)]);
 }
