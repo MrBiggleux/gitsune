@@ -957,6 +957,12 @@
   align-items: center;
   gap: 6px;
 }
+/* Pastille des déploiements en attente, dans le bouton « Déploiements ». */
+.ws-pending {
+  height: 16px;
+  padding: 0 5px;
+  margin-left: 2px;
+}
 .ws-empty {
   display: flex;
   align-items: center;

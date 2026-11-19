@@ -124,6 +124,7 @@ import {
   demoSetDeployRule,
   demoDeployPlan,
   demoApplyDeployPlan,
+  demoMarkCloned,
   demoResolveRepo,
   demoUpdateRepo,
   type RepoEffects,
@@ -1805,7 +1806,11 @@ export const demoBackend: Backend = {
   async initRepo(path) {
     await write();
     const key = normalize(path);
-    if (!repos.has(key)) repos.set(key, emptyRepo(key));
+    if (!repos.has(key)) {
+      repos.set(key, emptyRepo(key));
+      // Nouveau dépôt : aucun déploiement de départ (les règles de son espace l'attendent).
+      demoMarkCloned(key);
+    }
     return copy(info(repos.get(key)!));
   },
   async refs(path) {
@@ -3375,6 +3380,7 @@ export const demoBackend: Backend = {
     await transfer(opId, 'clone', networkDelay() + 800);
     const repo = buildSmall(path, options.url, 12 + (hashString(options.url) % 30));
     repos.set(path, repo);
+    demoMarkCloned(path);
     return path;
   },
 

@@ -129,6 +129,21 @@ export const useWorkspaces = create<WorkspacesState>()(
   ),
 );
 
+/**
+ * Dépôt cloné ou créé : les espaces qui le contiennent sont parcourus de nouveau, pour
+ * qu'il apparaisse sur l'accueil (et dans les déploiements de son espace).
+ */
+export function rescanWorkspacesOf(path: string) {
+  const norm = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const repo = norm(path);
+  const { workspaces, scans, scan } = useWorkspaces.getState();
+  for (const w of workspaces) {
+    const root = norm(w.path);
+    const known = scans[w.path]?.scan?.repos.some((r) => norm(r.path) === repo);
+    if (!known && repo.startsWith(`${root}/`)) void scan(w.path);
+  }
+}
+
 /** Tous les dépôts trouvés dans les espaces de travail (palette de commandes). */
 export const workspaceRepos = (state: Pick<WorkspacesState, 'scans'>) =>
   Object.values(state.scans).flatMap((s) => s.scan?.repos ?? []);

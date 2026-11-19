@@ -484,6 +484,7 @@ impl Watchers {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "linux")]
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[test]
@@ -562,6 +563,8 @@ mod tests {
         count
     }
 
+    /// Attend que le compteur atteigne `at_least` (tests Linux seulement).
+    #[cfg(target_os = "linux")]
     fn wait_for(counter: &AtomicUsize, at_least: usize) -> bool {
         for _ in 0..60 {
             if counter.load(Ordering::SeqCst) >= at_least {

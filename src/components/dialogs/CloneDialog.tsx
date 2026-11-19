@@ -28,6 +28,7 @@ import { useSettings } from '../../store/settings';
 import { errorText, notify, withProgress } from '../../store/toasts';
 import { openMenu } from '../Menu';
 import { useUi } from '../../store/ui';
+import { rescanWorkspacesOf } from '../../store/workspaces';
 import { Empty, Field, Modal, Segmented, Spinner } from '../ui';
 import type { DialogProps } from './Dialogs';
 import { AccountPicker } from './common';
@@ -224,6 +225,7 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
           opId,
         ),
     );
+    if (path) rescanWorkspacesOf(path);
     if (path && withHooks) await linkProvidedHooks(path);
     // Clone demandé pour relire une PR (panneau de l'organisation) : la relecture s'ouvre.
     if (path && dialog.then) await openRepoView(path, dialog.then);

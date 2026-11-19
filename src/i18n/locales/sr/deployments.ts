@@ -29,6 +29,11 @@ export const deployments: Messages['deployments'] = {
   },
   excluded: 'isključen',
   pendingHint: 'Izmene za primenu',
+  pendingBadge: {
+    one: '{count} repozitorijum ima raspoređivanja na čekanju (ništa se ne primenjuje bez vas)',
+    few: '{count} repozitorijuma imaju raspoređivanja na čekanju (ništa se ne primenjuje bez vas)',
+    other: '{count} repozitorijuma ima raspoređivanja na čekanju (ništa se ne primenjuje bez vas)',
+  },
   selectHint: 'Izaberite radni prostor ili repozitorijum sa liste.',
   workspaceScope: {
     one: 'Važi za {count} repozitorijum prostora i za one koji budu dodati.',
@@ -95,4 +100,25 @@ export const deployments: Messages['deployments'] = {
   },
   applyFailed: 'Primena raspoređivanja nije uspela',
   saveFailed: 'Čuvanje pravila nije uspelo',
+  repoPage: {
+    origin: 'Poreklo',
+    byRule: 'Postavljeno pravilom raspoređivanja',
+    manual: 'Raspoređeno ručno',
+    state: {
+      inherited: 'Nasleđeno od prostora {name}',
+      added: 'Dodato za ovaj repozitorijum (prostor {name})',
+      removed: 'Uklonjeno za ovaj repozitorijum (prostor {name})',
+      excluded: 'Repozitorijum isključen iz prostora {name}',
+      absent: 'Prostor {name} ga više ne traži',
+    },
+    solo: 'Pravilo samo za ovaj repozitorijum',
+    noRule: 'Nijedno pravilo više ne pokriva ovaj repozitorijum',
+    replayHint:
+      'Nije dovoljno ukloniti ga ovde: sledeće „Primeni” u prikazu Raspoređivanja će ga vratiti, osim ako napravite izuzetak za ovaj repozitorijum (poništite stavku ili isključite repozitorijum).',
+    notWantedHint:
+      'Pravilo ga ovde više ne traži: sledeće „Primeni” u prikazu Raspoređivanja će ga ukloniti, osim ako je izmenjen u repozitorijumu.',
+    noRuleHint:
+      'Ostaje na mestu dok ga ne uklonite; uzrok može biti i uklonjen ili još nepregledan prostor.',
+    openView: 'Otvori u Raspoređivanjima',
+  },
 };
