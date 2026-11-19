@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pendingUpdate, updateBranchName } from '../../store/repoSources';
+import { planRequests } from '../deployRules';
 import { findBlocks } from '../managedBlocks';
 import { demoBackend as b, demoTuning } from './demo';
 import { DEMO_ROOT } from './demoData';
@@ -58,7 +59,7 @@ describe('sources partagées déployées dans un dépôt (démo)', () => {
       mode: 'shared' as const,
     };
     const info = await b.deployToRepo(NOTYLUS, input);
-    expect(info.deployments).toHaveLength(1);
+    expect(info.deployments.filter((d) => d.item === 'securite')).toHaveLength(1);
     const text = await b.readRepoFile(NOTYLUS, 'AGENTS.md');
     expect(text).toContain('<!-- gitsune:begin equipe-skills/securite@');
     await expect(b.deployToRepo(NOTYLUS, input)).rejects.toMatchObject({ code: 'alreadyExists' });
@@ -66,5 +67,38 @@ describe('sources partagées déployées dans un dépôt (démo)', () => {
     const left = await b.readRepoFile(NOTYLUS, 'AGENTS.md');
     expect(left).not.toContain('gitsune:begin');
     if (before) expect(left).toBe(before);
+  });
+});
+
+describe('règle de déploiement de l’espace de démonstration', () => {
+  const PLAYGROUND = `${DEMO_ROOT}/experiences/rust-playground`;
+
+  it('la skill de la règle est posée partout, sauf dans le dépôt ajouté plus tard', async () => {
+    const [rule] = await b.deployRules();
+    expect(rule).toMatchObject({ root: DEMO_ROOT, items: [{ item: 'revue-de-code' }] });
+    const scan = await b.scanWorkspace(DEMO_ROOT);
+    const repos = scan.repos.map((r) => r.path);
+    expect(repos).toContain(PLAYGROUND);
+    const gitsune = await b.repoSources(GITSUNE);
+    expect(gitsune.deployments.find((d) => d.item === 'revue-de-code')?.byRule).toBe(true);
+    const plan = await b.deployPlan(
+      rule.sourceId,
+      planRequests([rule], rule.sourceId, { [DEMO_ROOT]: repos }),
+    );
+    const busy = plan.filter((p) => p.add.length || p.remove.length).map((p) => p.path);
+    expect(busy).toEqual([PLAYGROUND]);
+  });
+
+  it('un dépôt cloné dans l’espace attend la règle', async () => {
+    const path = await b.clone(
+      { url: 'https://example.com/contoso/nouveau.git', parent: DEMO_ROOT, name: 'nouveau' },
+      'op-test',
+    );
+    const rule = (await b.deployRules())[0];
+    const [plan] = await b.deployPlan(
+      rule.sourceId,
+      planRequests([rule], rule.sourceId, {}).map((r) => ({ ...r, path })),
+    );
+    expect(plan.add.map((a) => a.item)).toEqual(['revue-de-code']);
   });
 });

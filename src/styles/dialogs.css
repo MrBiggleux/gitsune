@@ -2863,6 +2863,15 @@
 .repo-dep-callout.warn p {
   margin: 0;
 }
+/* Élément posé par une règle de la vue « Déploiements ». */
+.repo-dep-callout.rule {
+  border-color: color-mix(in srgb, var(--info) 35%, var(--border));
+  background: color-mix(in srgb, var(--info) 7%, var(--bg-elev));
+}
+.repo-dep-callout.rule > svg,
+.repo-dep-rule {
+  color: var(--info);
+}
 .repo-dep-actions {
   display: flex;
   flex-wrap: wrap;

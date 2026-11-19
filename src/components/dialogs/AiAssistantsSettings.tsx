@@ -66,7 +66,9 @@ import type {
 import { deploymentId, useRepoSources } from '../../store/repoSources';
 import { useRepos } from '../../store/repos';
 import { attempt, notify } from '../../store/toasts';
-import { confirm } from '../../store/ui';
+import { confirm, useUi } from '../../store/ui';
+import { openDeployments } from '../../store/deployments';
+import { useTabs } from '../../store/tabs';
 import { useWidthRef } from '../../hooks/useWidth';
 import { PANELS, useLayout } from '../../store/layout';
 import { useLinkRules } from '../LinkedText';
@@ -373,6 +375,23 @@ export function AiAssistantsSettings({
     if (useRepoSources.getState().reveal[path])
       useRepoSources.setState(({ reveal: { [path]: _shown, ...rest } }) => ({ reveal: rest }));
   }, [path]);
+  // Lien « Ouvrir dans Déploiements » d'un élément posé par une règle : la fenêtre se ferme
+  // (en demandant d'abord si des fichiers ne sont pas enregistrés), la vue s'ouvre sur le dépôt.
+  const goDeployments = (sourceId: string) => {
+    const go = () => {
+      useUi.getState().close();
+      useTabs.getState().activate(null);
+      openDeployments(path, { sourceId });
+    };
+    if (!dirty) return go();
+    confirm({
+      title: t('ai.confirmLeave.title'),
+      message: t('ai.confirmLeave.message'),
+      confirm: t('ai.confirmLeave.confirm'),
+      danger: true,
+      onConfirm: go,
+    });
+  };
   const startDeploy = () => {
     setSelected(null);
     setCreating(null);
@@ -621,6 +640,7 @@ export function AiAssistantsSettings({
                 d={deployment}
                 openable={openable}
                 onOpenFile={select}
+                onOpenDeployments={goDeployments}
               />
             ) : creating ? (
               <CreateForm

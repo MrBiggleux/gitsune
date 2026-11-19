@@ -149,6 +149,52 @@ export function planRequests(
   return [...wanted].map(([path, map]) => ({ path, wanted: [...map.values()] }));
 }
 
+/** Règle qui couvre un dépôt, et ce qu'elle y veut pour un élément donné. */
+export interface RuleOrigin {
+  /** Racine de la règle : espace de travail, ou le dépôt lui-même (`solo`). */
+  root: string;
+  solo: boolean;
+  /**
+   * `inherited` : voulu par l'espace ; `added` : ajouté pour ce dépôt ; `removed` : retiré
+   * pour ce dépôt ; `excluded` : dépôt exclu ; `absent` : la règle ne le demande pas.
+   */
+  state: 'inherited' | 'added' | 'removed' | 'excluded' | 'absent';
+}
+
+/**
+ * Règles d'une source qui couvrent un dépôt (page « Assistants IA » : d'où vient un élément
+ * posé par une règle). `repos` : chemins de dépôts par racine de règle (`reposByRoot`).
+ * Les règles qui veulent l'élément passent en premier.
+ */
+export function ruleOrigins(
+  rules: DeployRule[],
+  sourceId: string,
+  item: RuleItem,
+  repo: string,
+  repos: Record<string, string[]>,
+): RuleOrigin[] {
+  const out: RuleOrigin[] = [];
+  for (const rule of rules) {
+    if (rule.sourceId !== sourceId) continue;
+    const covered = repos[rule.root];
+    const solo = !covered;
+    if (solo ? rule.root !== repo : !covered.includes(repo)) continue;
+    const e = exceptionOf(rule, repo);
+    const state: RuleOrigin['state'] = e.excluded
+      ? 'excluded'
+      : has(e.remove, item)
+        ? 'removed'
+        : has(e.add, item) && !has(rule.items, item)
+          ? 'added'
+          : has(rule.items, item)
+            ? 'inherited'
+            : 'absent';
+    out.push({ root: rule.root, solo, state });
+  }
+  const wanted = (o: RuleOrigin) => (o.state === 'inherited' || o.state === 'added' ? 0 : 1);
+  return out.sort((a, b) => wanted(a) - wanted(b));
+}
+
 /** Plan sans rien à faire dans ce dépôt (le moteur renvoie aussi les dépôts à jour). */
 export const isIdle = (p: RepoPlan) =>
   !p.error && p.add.length === 0 && p.remove.length === 0 && p.kept.length === 0;

@@ -8,10 +8,11 @@ import { useMyWork } from './myWork';
 import { useOrgPulls } from './orgPulls';
 import { repoName, useRecent } from './recent';
 import { afterWrite, updateBranchName } from './repoSources';
+import { useSettings } from './settings';
 import { useSources } from './sources';
 import { attempt, errorText, notify } from './toasts';
 import { isEngineError } from '../i18n/errors';
-import { useWorkspaces } from './workspaces';
+import { useWorkspaces, type WorkspaceState } from './workspaces';
 
 /**
  * Vue « Déploiements » (accueil) : règles des sources partagées par espace de travail,
@@ -34,20 +35,36 @@ interface DeploymentsState {
   applying: boolean;
   /** Écrire les fichiers partagés sur une nouvelle branche. */
   onBranch: boolean;
+  /**
+   * Changements en attente pour toutes les sources (pastille du bouton « Déploiements ») :
+   * dépôts concernés et sources qui en ont. Calculé en différé, jamais appliqué d'office.
+   */
+  pending: PendingDeployments | null;
   load: () => Promise<void>;
+  /** Règles lues une fois (page « Assistants IA » d'un dépôt), sans calculer de plan. */
+  ensureRules: () => Promise<void>;
   /** Remplace la règle (affichée aussitôt, enregistrée puis plan recalculé). */
   saveRule: (rule: DeployRule) => void;
   refreshPlan: () => Promise<void>;
   apply: () => Promise<RepoApplyResult[] | undefined>;
 }
 
+export interface PendingDeployments {
+  /** Dépôts où les règles ajouteraient ou retireraient quelque chose. */
+  repos: number;
+  /** Sources qui ont des changements en attente, dans l'ordre des règles. */
+  sources: string[];
+}
+
 /**
  * Dépôts couverts par chaque racine de règle : dépôts trouvés dans l'espace ; pour une
  * règle hors espace, le dépôt lui-même (valeur absente).
  */
-export function reposByRoot(): Record<string, string[]> {
+export function reposByRoot(
+  scans: Record<string, WorkspaceState> = useWorkspaces.getState().scans,
+): Record<string, string[]> {
   const out: Record<string, string[]> = {};
-  for (const [root, state] of Object.entries(useWorkspaces.getState().scans)) {
+  for (const [root, state] of Object.entries(scans)) {
     if (state.scan) out[root] = state.scan.repos.map((r) => r.path);
   }
   return out;
@@ -82,11 +99,19 @@ export const useDeployments = create<DeploymentsState>()(
       planning: false,
       applying: false,
       onBranch: true,
+      pending: null,
 
       async load() {
         const rules = await backend.deployRules().catch(() => null);
         if (rules) set({ rules, loaded: true });
         await get().refreshPlan();
+      },
+
+      async ensureRules() {
+        if (get().loaded) return;
+        const rules = await backend.deployRules().catch(() => null);
+        // Une lecture lancée par la vue entre-temps a priorité.
+        if (rules && !get().loaded) set({ rules, loaded: true });
       },
 
       saveRule(rule) {
@@ -108,6 +133,7 @@ export const useDeployments = create<DeploymentsState>()(
         // Plan recalculé une fois les clics finis (cocher plusieurs éléments à la suite).
         clearTimeout(planTimer);
         planTimer = setTimeout(() => void get().refreshPlan(), 350);
+        schedulePendingCheck();
       },
 
       async refreshPlan() {
@@ -203,6 +229,7 @@ export const useDeployments = create<DeploymentsState>()(
           // Onglets ouverts : état des sources et modifications relus.
           await Promise.all(ready.map((p) => afterWrite(p.path)));
           await get().refreshPlan();
+          schedulePendingCheck(0);
           return all;
         } finally {
           set({ applying: false });
@@ -217,12 +244,121 @@ export const useDeployments = create<DeploymentsState>()(
   ),
 );
 
-/** Ouvre la vue « Déploiements » à l'accueil, sur un espace ou un dépôt (`selected`). */
-export function openDeployments(selected?: string) {
+/**
+ * Ouvre la vue « Déploiements » à l'accueil, sur un espace ou un dépôt (`selected`).
+ * `sourceId` : source à montrer ; `pendingFirst` : si la source choisie n'a rien en
+ * attente, passe à une source qui en a (clic sur la pastille des changements en attente).
+ */
+export function openDeployments(
+  selected?: string,
+  options: { sourceId?: string; pendingFirst?: boolean } = {},
+) {
   useOrgPulls.setState({ open: false });
   useMyWork.setState({ open: false });
-  useDeployments.setState((s) => ({ open: true, selected: selected ?? s.selected }));
+  useDeployments.setState((s) => {
+    const waiting = s.pending?.sources ?? [];
+    const sourceId =
+      options.sourceId ??
+      (options.pendingFirst && waiting.length && !waiting.includes(s.sourceId ?? '')
+        ? waiting[0]
+        : s.sourceId);
+    return {
+      open: true,
+      selected: selected ?? s.selected,
+      sourceId,
+      plan: sourceId === s.sourceId ? s.plan : null,
+    };
+  });
 }
+
+/* ── Changements en attente (pastille) ─────────────────────────────────────────────────
+ * Un dépôt ajouté plus tard à un espace (clone, nouveau dossier) n'apparaît que dans le
+ * plan de la vue. Pour le signaler sans rien appliquer d'office, un plan de toutes les
+ * sources est calculé en différé : après le parcours des espaces (quand la liste de leurs
+ * dépôts a changé), après l'enregistrement d'une règle et après « Appliquer ». Jamais au
+ * démarrage dans le fil de l'interface : le moteur lit les manifestes hors de ce fil, et
+ * l'interface ne fait qu'assembler les demandes (pur, sans lecture de dépôt).
+ */
+
+/** Délai après le dernier parcours : laisse passer le démarrage et les résumés des dépôts. */
+const PENDING_DELAY = 4000;
+let pendingTimer: ReturnType<typeof setTimeout> | undefined;
+let pendingSeq = 0;
+
+/** Programme le calcul des changements en attente (un seul, après le dernier appel). */
+export function schedulePendingCheck(delay = 1500) {
+  clearTimeout(pendingTimer);
+  pendingTimer = setTimeout(() => void checkPending(), delay);
+}
+
+async function checkPending() {
+  const seq = ++pendingSeq;
+  if (!useSettings.getState().aiEnabled) {
+    useDeployments.setState({ pending: null });
+    return;
+  }
+  // Règles de la vue si elles sont lues (y compris un clic pas encore enregistré),
+  // sinon celles du moteur.
+  const state = useDeployments.getState();
+  const rules = state.loaded ? state.rules : await backend.deployRules().catch(() => null);
+  if (!rules || seq !== pendingSeq) return;
+  const repos = reposByRoot();
+  const waiting = new Set<string>();
+  const sources: string[] = [];
+  // Source retirée (ou pas encore installée) : rien à appliquer, donc rien à signaler.
+  const info = useSources.getState().info;
+  const installed = info && new Set(info.sources.filter((s) => s.current).map((s) => s.id));
+  for (const sourceId of new Set(rules.map((r) => r.sourceId))) {
+    if (installed && !installed.has(sourceId)) continue;
+    const requests = planRequests(rules, sourceId, repos);
+    if (!requests.length) continue;
+    const plan = await backend.deployPlan(sourceId, requests).catch(() => null);
+    if (seq !== pendingSeq) return;
+    const busy = (plan ?? []).filter((p) => !p.error && (p.add.length || p.remove.length));
+    for (const p of busy) waiting.add(p.path);
+    if (busy.length) sources.push(sourceId);
+  }
+  const next = waiting.size ? { repos: waiting.size, sources } : null;
+  const current = useDeployments.getState().pending;
+  // Store réécrit seulement si le résultat change (pas de rendu pour rien).
+  if (current?.repos !== next?.repos || current?.sources.join('\n') !== next?.sources.join('\n'))
+    useDeployments.setState({ pending: next });
+}
+
+/** Liste des dépôts trouvés dans les espaces (parcours terminés seulement). */
+function scannedReposKey(scans: Record<string, WorkspaceState>): string | null {
+  const parts: string[] = [];
+  for (const [root, state] of Object.entries(scans)) {
+    if (state.loading) return null;
+    if (state.scan) parts.push(root, ...state.scan.repos.map((r) => r.path));
+  }
+  return parts.join('\n');
+}
+
+// Un parcours qui change la liste des dépôts (premier parcours, clone, nouveau dossier)
+// relance le calcul, en différé ; un parcours qui retrouve les mêmes dépôts, non.
+let lastReposKey = '';
+useWorkspaces.subscribe((state, previous) => {
+  if (state.scans === previous.scans) return;
+  const key = scannedReposKey(state.scans);
+  if (key === null || key === lastReposKey) return;
+  lastReposKey = key;
+  schedulePendingCheck(PENDING_DELAY);
+});
+// Source installée ou retirée (après le premier parcours des espaces seulement).
+const installedKey = (info: ReturnType<typeof useSources.getState>['info']) =>
+  (info?.sources ?? [])
+    .filter((s) => s.current)
+    .map((s) => s.id)
+    .join('\n');
+useSources.subscribe((state, previous) => {
+  if (lastReposKey && installedKey(state.info) !== installedKey(previous.info))
+    schedulePendingCheck(PENDING_DELAY);
+});
+// Fonctions IA allumées ou éteintes : pastille recalculée (ou effacée).
+useSettings.subscribe((state, previous) => {
+  if (state.aiEnabled !== previous.aiEnabled) schedulePendingCheck(state.aiEnabled ? 1500 : 0);
+});
 
 // Un seul panneau à la fois à l'accueil.
 useOrgPulls.subscribe((state, previous) => {

@@ -24,6 +24,10 @@ export const deployments = {
   itemsCount: { one: '{count} élément choisi', other: '{count} éléments choisis' },
   excluded: 'exclu',
   pendingHint: 'Changements à appliquer',
+  pendingBadge: {
+    one: '{count} dépôt a des déploiements en attente (rien n’est appliqué sans vous)',
+    other: '{count} dépôts ont des déploiements en attente (rien n’est appliqué sans vous)',
+  },
   selectHint: 'Choisissez un espace de travail ou un dépôt dans la liste.',
   workspaceScope: {
     one: 'S’applique au dépôt de l’espace, et à ceux qui y seront ajoutés.',
@@ -75,4 +79,26 @@ export const deployments = {
   },
   applyFailed: 'Application des déploiements impossible',
   saveFailed: 'Enregistrement de la règle impossible',
+  /** Page « Assistants IA » d'un dépôt : élément posé par une règle. */
+  repoPage: {
+    origin: 'Origine',
+    byRule: 'Posé par une règle de déploiement',
+    manual: 'Déployé à la main',
+    state: {
+      inherited: 'Hérité de l’espace {name}',
+      added: 'Ajouté pour ce dépôt (espace {name})',
+      removed: 'Retiré pour ce dépôt (espace {name})',
+      excluded: 'Dépôt exclu de l’espace {name}',
+      absent: 'L’espace {name} ne le demande plus',
+    },
+    solo: 'Règle propre à ce dépôt',
+    noRule: 'Aucune règle ne couvre plus ce dépôt',
+    replayHint:
+      'Le retirer ici ne suffit pas : le prochain « Appliquer » de la vue Déploiements le remettra, sauf si vous faites une exception pour ce dépôt (décocher l’élément, ou exclure le dépôt).',
+    notWantedHint:
+      'La règle ne le demande plus ici : le prochain « Appliquer » de la vue Déploiements le retirera, sauf s’il a été modifié dans le dépôt.',
+    noRuleHint:
+      'Il reste en place tant que vous ne le retirez pas ; un espace retiré ou pas encore parcouru peut aussi en être la cause.',
+    openView: 'Ouvrir dans Déploiements',
+  },
 };

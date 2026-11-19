@@ -6,6 +6,7 @@ import { useSettings } from '../store/settings';
 import { attempt, notify } from '../store/toasts';
 import { confirm } from '../store/ui';
 import { useTabs } from '../store/tabs';
+import { rescanWorkspacesOf } from '../store/workspaces';
 import { backend } from './backend';
 import { ensureTerminal } from './programs';
 
@@ -95,6 +96,7 @@ export async function initRepo(path: string) {
   useRecent.getState().touch(info.path, info.name);
   useTabs.getState().open(info.path);
   void useRepos.getState().load(info.path);
+  rescanWorkspacesOf(info.path);
 }
 
 /**

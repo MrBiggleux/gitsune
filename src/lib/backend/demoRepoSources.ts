@@ -4,6 +4,11 @@
  * de la démo a une skill partagée avec une mise à jour (bandeau), une copie locale à jour
  * et un bloc géré dans AGENTS.md, modifié localement (conflit).
  *
+ * Une règle de déploiement couvre l'espace de démonstration (`DEMO_ROOT`, une fois ajouté à
+ * l'accueil) : la skill `revue-de-code` pour Claude, posée par la règle dans chaque dépôt,
+ * sauf `experiences/rust-playground`, « ajouté plus tard » (pastille des déploiements en
+ * attente), et ceux qu'on y clone.
+ *
  * Les fichiers sont ceux de la page « Assistants IA » (demoAi.ts) ; les écritures passent
  * par `effects` pour apparaître dans les modifications du dépôt simulé.
  */
@@ -28,6 +33,7 @@ import type {
   SourceContent,
 } from '../types';
 import { demoReadRepoFile, demoRepoFileExists, demoSeedRepoFile } from './demoAi';
+import { DEMO_ROOT } from './demoData';
 import { demoSourceSnapshot, demoSourceSnapshots } from './demoSources';
 
 /** Effets sur le dépôt simulé : écrire (et lister dans les modifications), supprimer. */
@@ -127,11 +133,59 @@ function incoming(
 function manifestOf(path: string): RepoDeployment[] {
   let list = manifests.get(path);
   if (!list) {
-    list = path.endsWith('/gitsune') ? seed(path) : [];
+    list = path.endsWith('/gitsune') ? seed(path) : seedByRule(path);
     manifests.set(path, list);
   }
   return list;
 }
+
+/** Source et skill de la règle de démonstration (espace `DEMO_ROOT`). */
+const RULE_SOURCE = 'equipe-skills-1a2b3c';
+const RULE_SKILL = 'revue-de-code';
+/** Dépôts de l'espace de démonstration déjà présents quand la règle a été appliquée. */
+const ADDED_LATER = [`${DEMO_ROOT}/experiences/rust-playground`];
+/** Dépôts de départ de l'espace (un clone ou un dépôt créé ensuite n'a pas la règle). */
+const seededAtStart = (path: string) =>
+  path.startsWith(`${DEMO_ROOT}/`) && !ADDED_LATER.includes(path);
+
+/**
+ * Skill posée par la règle de démonstration dans un dépôt de l'espace, à la version
+ * courante. Un dépôt cloné pendant la démo n'en a pas : il apparaît dans le plan.
+ */
+function seedByRule(path: string): RepoDeployment[] {
+  if (!seededAtStart(path) || clonedDuringDemo.has(path)) return [];
+  const snap = demoSourceSnapshot(RULE_SOURCE);
+  if (!snap) return [];
+  const { source, content } = snap;
+  const key: RepoDeploymentKey = {
+    sourceId: source.id,
+    kind: 'skill',
+    item: RULE_SKILL,
+    target: 'claude',
+  };
+  const d: RepoDeployment = {
+    ...key,
+    sourceName: source.name,
+    mode: 'shared',
+    path: targetPath(source, key),
+    link: null,
+    version: source.current,
+    versionLabel: source.currentLabel,
+    files: {},
+    ignored: null,
+    byRule: true,
+  };
+  const files = incoming(source, content, d, source.currentLabel ?? '') as Record<string, string>;
+  for (const [rel, text] of Object.entries(files)) {
+    demoSeedRepoFile(path, rel, text, 'tracked');
+    d.files[rel] = hashText(text);
+  }
+  return [d];
+}
+
+/** Dépôts clonés pendant la démo : aucun déploiement de départ. */
+const clonedDuringDemo = new Set<string>();
+export const demoMarkCloned = (path: string) => clonedDuringDemo.add(path);
 
 /** Déploiements de départ du dépôt `gitsune` (fichiers posés à l'ancienne version). */
 function seed(path: string): RepoDeployment[] {
@@ -158,7 +212,11 @@ function seed(path: string): RepoDeployment[] {
   };
   const out: RepoDeployment[] = [];
   // Skill partagée, déployée à l'ancienne version : mise à jour proposée.
-  const shared = make({ kind: 'skill', item: 'revue-de-code', target: 'claude' }, 'shared', old);
+  // Posée par la règle de l'espace de démonstration (page « Assistants IA » : son origine).
+  const shared = {
+    ...make({ kind: 'skill', item: RULE_SKILL, target: 'claude' }, 'shared', old),
+    byRule: path.startsWith(`${DEMO_ROOT}/`),
+  };
   const sharedFiles = incoming(source, content, shared, old.versionLabel) as Record<string, string>;
   for (const [rel, text] of Object.entries(sharedFiles)) {
     demoSeedRepoFile(path, rel, text, 'tracked');
@@ -489,7 +547,17 @@ export function demoRefreshRepos(
 
 /* Règles de déploiement par espace de travail (comme crates/gitsune-core/src/deploy_rules.rs) */
 
-let rules: DeployRule[] = [];
+let rules: DeployRule[] = [
+  {
+    sourceId: RULE_SOURCE,
+    root: DEMO_ROOT,
+    items: [{ kind: 'skill', item: RULE_SKILL }],
+    skillTargets: ['claude'],
+    instructionTarget: 'agents-md',
+    mode: 'shared',
+    repos: {},
+  },
+];
 
 export function demoDeployRules(): DeployRule[] {
   return rules;

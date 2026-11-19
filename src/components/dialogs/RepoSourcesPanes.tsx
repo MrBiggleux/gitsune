@@ -4,6 +4,8 @@ import {
   FileText,
   GitCompareArrows,
   HardDrive,
+  Hand,
+  Layers,
   PackageOpen,
   Trash2,
   Users,
@@ -32,6 +34,10 @@ import {
   updateFor,
 } from '../../store/repoSources';
 import { blockKeyOf, isBlockTarget } from '../../lib/repoSources';
+import { ruleOrigins } from '../../lib/deployRules';
+import { reposByRoot, useDeployments } from '../../store/deployments';
+import { repoName } from '../../store/recent';
+import { useWorkspaces } from '../../store/workspaces';
 import { attempt } from '../../store/toasts';
 import { Select } from '../Select';
 import { TextDiff } from '../TextDiff';
@@ -100,7 +106,13 @@ export const DeploymentRow = memo(function DeploymentRow({
       type="button"
       className={`ai-row repo-dep-row${active ? ' active' : ''}`}
       onClick={() => onSelect(id)}
-      title={`${d.path}\n${t(`sources.repo.targets.${d.target}`)}`}
+      title={[
+        d.path,
+        t(`sources.repo.targets.${d.target}`),
+        d.byRule ? t('deployments.repoPage.byRule') : null,
+      ]
+        .filter(Boolean)
+        .join('\n')}
     >
       <span className="ai-row-main">
         <span className="repo-dep-icon">{KIND_ICONS[d.kind]}</span>
@@ -108,6 +120,7 @@ export const DeploymentRow = memo(function DeploymentRow({
         {d.status !== 'up-to-date' && <StatusBadge d={d} />}
       </span>
       <span className="ai-row-tools" aria-hidden>
+        {d.byRule && <Layers size={13} className="repo-dep-rule" />}
         {d.mode === 'local' ? <HardDrive size={13} /> : <Users size={13} />}
       </span>
       <span className="ai-row-path mono ellipsis">{d.path}</span>
@@ -126,12 +139,15 @@ export function DeploymentPane({
   d,
   openable,
   onOpenFile,
+  onOpenDeployments,
 }: {
   path: string;
   d: RepoDeploymentView;
   /** Fichiers que l'éditeur de la page sait ouvrir. */
   openable: ReadonlySet<string>;
   onOpenFile: (rel: string) => void;
+  /** Ouvre la vue « Déploiements » sur ce dépôt (ferme la fenêtre des paramètres). */
+  onOpenDeployments: (sourceId: string) => void;
 }) {
   const t = useT();
   const [diff, setDiff] = useState<SourceConflictFile[] | null>(null);
@@ -180,7 +196,11 @@ export function DeploymentPane({
         <button
           type="button"
           className="icon-btn small danger"
-          title={t('sources.repo.remove')}
+          title={
+            d.byRule
+              ? `${t('sources.repo.remove')}\n${t('deployments.repoPage.replayHint')}`
+              : t('sources.repo.remove')
+          }
           disabled={busy}
           onClick={() => repoSourcesActions.remove(path, d)}
         >
@@ -211,6 +231,20 @@ export function DeploymentPane({
             {t(`sources.repo.modeLong.${d.mode}`)}
             {linkMode && <span className="faint"> · {linkMode}</span>}
           </dd>
+          <dt>{t('deployments.repoPage.origin')}</dt>
+          <dd>
+            {d.byRule ? (
+              <>
+                <Layers size={13} />
+                {t('deployments.repoPage.byRule')}
+              </>
+            ) : (
+              <>
+                <Hand size={13} />
+                {t('deployments.repoPage.manual')}
+              </>
+            )}
+          </dd>
           <dt>{t('sources.repo.facts.files')}</dt>
           <dd className="repo-dep-files">
             {files.length ? (
@@ -233,6 +267,8 @@ export function DeploymentPane({
             )}
           </dd>
         </dl>
+
+        {d.byRule && <RuleOriginCallout path={path} d={d} onOpen={onOpenDeployments} />}
 
         {pending && !modified && (
           <div className="repo-dep-callout update">
@@ -340,6 +376,69 @@ export function DeploymentPane({
             ))}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Élément posé par une règle : de quel espace il hérite (ou s'il n'est plus voulu), lien vers
+ * la vue « Déploiements », et rappel qu'un retrait à la main sera rejoué.
+ */
+function RuleOriginCallout({
+  path,
+  d,
+  onOpen,
+}: {
+  path: string;
+  d: RepoDeploymentView;
+  onOpen: (sourceId: string) => void;
+}) {
+  const t = useT();
+  const rules = useDeployments((s) => s.rules);
+  const loaded = useDeployments((s) => s.loaded);
+  const scans = useWorkspaces((s) => s.scans);
+  // Règles lues une fois (si la vue ne l'a pas déjà fait), sans calculer de plan.
+  useEffect(() => {
+    void useDeployments.getState().ensureRules();
+  }, []);
+  // Un seul élément montré à la fois : dépôts des espaces rassemblés ici, pas par ligne.
+  const origin = useMemo(
+    () =>
+      ruleOrigins(rules, d.sourceId, { kind: d.kind, item: d.item }, path, reposByRoot(scans))[0] ??
+      null,
+    [rules, scans, d.sourceId, d.kind, d.item, path],
+  );
+  const where = !origin
+    ? loaded
+      ? t('deployments.repoPage.noRule')
+      : null
+    : origin.solo
+      ? t('deployments.repoPage.solo')
+      : t(`deployments.repoPage.state.${origin.state}`, { name: repoName(origin.root) });
+  const wanted = origin?.state === 'inherited' || origin?.state === 'added';
+  return (
+    <div className="repo-dep-callout rule">
+      <Layers size={15} />
+      <div>
+        <strong>{where ?? t('deployments.repoPage.byRule')}</strong>
+        {(origin || loaded) && (
+          <p className="faint">
+            {t(
+              wanted
+                ? 'deployments.repoPage.replayHint'
+                : origin
+                  ? 'deployments.repoPage.notWantedHint'
+                  : 'deployments.repoPage.noRuleHint',
+            )}
+          </p>
+        )}
+        <div className="repo-dep-actions">
+          <button type="button" className="btn small" onClick={() => onOpen(d.sourceId)}>
+            <PackageOpen size={13} />
+            {t('deployments.repoPage.openView')}
+          </button>
+        </div>
       </div>
     </div>
   );

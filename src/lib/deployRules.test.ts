@@ -6,6 +6,7 @@ import {
   planRequests,
   planTotals,
   resetRepo,
+  ruleOrigins,
   setRepoExcluded,
   setRepoItem,
   setWorkspaceItem,
@@ -101,5 +102,37 @@ describe('déploiements voulus', () => {
       { path: '/c', add: [], remove: [], kept: [], unchanged: 0, error: { code: 'pathNotFound' } },
     ]);
     expect(totals).toEqual({ repos: 1, add: 1, remove: 0, kept: 0, errors: 1 });
+  });
+});
+
+describe('origine d’un élément posé par une règle', () => {
+  const ws = setWorkspaceItem(emptyRule('s', '/ws'), revue, true);
+  const repos = { '/ws': ['/ws/a', '/ws/b'] };
+
+  it('hérité de l’espace qui couvre le dépôt', () => {
+    expect(ruleOrigins([ws], 's', revue, '/ws/a', repos)).toEqual([
+      { root: '/ws', solo: false, state: 'inherited' },
+    ]);
+    expect(ruleOrigins([ws], 'autre', revue, '/ws/a', repos)).toEqual([]);
+    expect(ruleOrigins([ws], 's', revue, '/ailleurs', repos)).toEqual([]);
+  });
+
+  it('exceptions du dépôt : ajouté, retiré, exclu, plus demandé', () => {
+    const rules = [setRepoItem(setRepoItem(ws, '/ws/a', e2e, true), '/ws/b', revue, false)];
+    expect(ruleOrigins(rules, 's', e2e, '/ws/a', repos)[0].state).toBe('added');
+    expect(ruleOrigins(rules, 's', revue, '/ws/b', repos)[0].state).toBe('removed');
+    expect(ruleOrigins(rules, 's', conv, '/ws/a', repos)[0].state).toBe('absent');
+    const excluded = [setRepoExcluded(ws, '/ws/a', true)];
+    expect(ruleOrigins(excluded, 's', revue, '/ws/a', repos)[0].state).toBe('excluded');
+  });
+
+  it('règle propre à un dépôt hors espace, et règle qui le veut en premier', () => {
+    const solo = setWorkspaceItem(emptyRule('s', '/seul'), revue, true);
+    expect(ruleOrigins([solo], 's', revue, '/seul', repos)).toEqual([
+      { root: '/seul', solo: true, state: 'inherited' },
+    ]);
+    const parent = emptyRule('s', '/');
+    const both = ruleOrigins([parent, ws], 's', revue, '/ws/a', { ...repos, '/': ['/ws/a'] });
+    expect(both.map((o) => o.root)).toEqual(['/ws', '/']);
   });
 });

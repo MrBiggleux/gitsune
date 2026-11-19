@@ -38,7 +38,7 @@ import { notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { useWorkspaces, type Workspace } from '../../store/workspaces';
 import { useAiEnabled } from '../../store/assist';
-import { openDeployments } from '../../store/deployments';
+import { openDeployments, useDeployments } from '../../store/deployments';
 import { openMenu, openMenuBelow, type MenuItem } from '../Menu';
 import { LabelChips } from '../RepoLabels';
 import { homeRepoMenu } from './repoMenu';
@@ -86,16 +86,7 @@ export function Workspaces() {
           </label>
         )}
         <span className="ws-header-actions">
-          {aiEnabled && workspaces.length > 0 && (
-            <button
-              type="button"
-              className="btn small ghost"
-              title={t('deployments.openHint')}
-              onClick={() => openDeployments()}
-            >
-              <PackageOpen size={14} /> {t('deployments.title')}
-            </button>
-          )}
+          {aiEnabled && workspaces.length > 0 && <DeploymentsButton />}
           {workspaces.length > 0 && (
             <button
               type="button"
@@ -132,6 +123,38 @@ export function Workspaces() {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Bouton « Déploiements », avec une pastille quand des dépôts ont des changements en
+ * attente (dépôt cloné ou créé dans un espace couvert par une règle, par exemple). Rien
+ * n'est appliqué d'office : la pastille ouvre la vue, sur une source qui a du travail.
+ */
+function DeploymentsButton() {
+  const t = useT();
+  // Astuce React : sélecteur étroit, le bouton ne se redessine que si le nombre change.
+  const pending = useDeployments((s) => s.pending?.repos ?? 0);
+  const hint = pending
+    ? `${t('deployments.openHint')}\n${t('deployments.pendingBadge', { count: pending })}`
+    : t('deployments.openHint');
+  return (
+    <button
+      type="button"
+      className="btn small ghost"
+      title={hint}
+      onClick={() => openDeployments(undefined, { pendingFirst: pending > 0 })}
+    >
+      <PackageOpen size={14} /> {t('deployments.title')}
+      {pending > 0 && (
+        <span
+          className="badge warn ws-pending"
+          aria-label={t('deployments.pendingBadge', { count: pending })}
+        >
+          {pending}
+        </span>
+      )}
+    </button>
   );
 }
 

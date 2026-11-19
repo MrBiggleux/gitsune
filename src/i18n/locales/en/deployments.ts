@@ -24,6 +24,10 @@ export const deployments: Messages['deployments'] = {
   itemsCount: { one: '{count} item chosen', other: '{count} items chosen' },
   excluded: 'excluded',
   pendingHint: 'Changes to apply',
+  pendingBadge: {
+    one: '{count} repository has pending deployments (nothing is applied without you)',
+    other: '{count} repositories have pending deployments (nothing is applied without you)',
+  },
   selectHint: 'Choose a workspace or a repository in the list.',
   workspaceScope: {
     one: 'Applies to the workspace’s repository, and to those added later.',
@@ -75,4 +79,25 @@ export const deployments: Messages['deployments'] = {
   },
   applyFailed: 'Could not apply the deployments',
   saveFailed: 'Could not save the rule',
+  repoPage: {
+    origin: 'Origin',
+    byRule: 'Placed by a deployment rule',
+    manual: 'Deployed by hand',
+    state: {
+      inherited: 'Inherited from workspace {name}',
+      added: 'Added for this repository (workspace {name})',
+      removed: 'Removed for this repository (workspace {name})',
+      excluded: 'Repository excluded from workspace {name}',
+      absent: 'Workspace {name} no longer asks for it',
+    },
+    solo: 'Rule specific to this repository',
+    noRule: 'No rule covers this repository any more',
+    replayHint:
+      'Removing it here is not enough: the next “Apply” in the Deployments view will put it back, unless you make an exception for this repository (untick the item, or exclude the repository).',
+    notWantedHint:
+      'The rule no longer asks for it here: the next “Apply” in the Deployments view will remove it, unless it was modified in the repository.',
+    noRuleHint:
+      'It stays in place until you remove it; a removed or not yet scanned workspace may also be the cause.',
+    openView: 'Open in Deployments',
+  },
 };
