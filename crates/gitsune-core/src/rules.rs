@@ -447,6 +447,8 @@ pub fn workspace_rules(files: &RuleFiles, root: &str) -> Result<RepoSettings> {
 
 /// Espace de travail (le plus précis parmi `roots`) qui contient `location`, avec ses
 /// règles. Une simple comparaison de chemins, puis la lecture d'un seul fichier.
+/// `location` est un chemin réel, tel que libgit2 le donne (`workdir`, `path`) : seules
+/// les racines sont résolues ici.
 pub fn workspace_level(
     files: &RuleFiles,
     roots: &[String],
@@ -708,18 +710,20 @@ mod tests {
     }
 
     /// Espace de travail choisi derrière un lien symbolique : le dépôt ouvert a son chemin
-    /// réel, l'espace (et ses règles) s'applique quand même.
+    /// réel, l'espace (et ses règles) s'applique quand même. L'emplacement vient de libgit2,
+    /// comme dans l'application : sous macOS, le dossier temporaire (`/var/folders/…`) est
+    /// lui-même derrière un lien (`/private/var/…`), que libgit2 résout aussi.
     #[cfg(unix)]
     #[test]
     fn espace_derriere_un_lien() {
         let dir = tempfile::tempdir().unwrap();
         let files = files(dir.path());
         let real = dir.path().join("vrai");
-        std::fs::create_dir_all(real.join("app")).unwrap();
+        let repo = git2::Repository::init(real.join("app")).unwrap();
         let link = dir.path().join("lien");
         std::os::unix::fs::symlink(&real, &link).unwrap();
         let roots = vec![link.to_string_lossy().into_owned()];
-        let level = workspace_level(&files, &roots, &real.join("app")).unwrap();
+        let level = workspace_level(&files, &roots, repo.workdir().unwrap()).unwrap();
         assert_eq!(level.map(|l| l.root), Some(roots[0].clone()));
         // Hors de l'espace : rien.
         let other = dir.path().join("ailleurs");
