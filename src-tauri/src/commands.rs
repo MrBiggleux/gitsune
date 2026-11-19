@@ -3226,6 +3226,46 @@ pub async fn refresh_repos_sources(
     blocking(move || Ok(store.refresh_repos(&paths))).await
 }
 
+/* ── Règles de déploiement par espace de travail (vue « Déploiements ») ────── */
+
+#[tauri::command]
+pub async fn deploy_rules(
+    state: State<'_, AppState>,
+) -> CmdResult<Vec<gitsune_core::deploy_rules::DeployRule>> {
+    let store = state.sources.clone();
+    blocking(move || Ok(store.deploy_rules())).await
+}
+
+/// Enregistre la règle d'une source pour un espace (une règle vide est retirée).
+#[tauri::command]
+pub async fn set_deploy_rule(
+    state: State<'_, AppState>,
+    rule: gitsune_core::deploy_rules::DeployRule,
+) -> CmdResult<Vec<gitsune_core::deploy_rules::DeployRule>> {
+    let store = state.sources.clone();
+    blocking(move || store.set_deploy_rule(rule)).await
+}
+
+/// Ce que les règles changeraient dans chaque dépôt (lecture seule).
+#[tauri::command]
+pub async fn deploy_plan(
+    state: State<'_, AppState>,
+    source_id: String,
+    requests: Vec<gitsune_core::deploy_rules::PlanRequest>,
+) -> CmdResult<Vec<gitsune_core::deploy_rules::RepoPlan>> {
+    let store = state.sources.clone();
+    blocking(move || Ok(store.deploy_plan(&source_id, &requests))).await
+}
+
+#[tauri::command]
+pub async fn apply_deploy_plan(
+    state: State<'_, AppState>,
+    plans: Vec<gitsune_core::deploy_rules::RepoPlan>,
+) -> CmdResult<Vec<gitsune_core::deploy_rules::RepoApplyResult>> {
+    let store = state.sources.clone();
+    blocking(move || store.apply_deploy_plan(&plans)).await
+}
+
 /* ── Terminal ─────────────────────────────────────────────────────────────── */
 
 /// Ouvre un terminal dans le dossier du dépôt (`admin` : élevé, Windows seulement) ;

@@ -10,8 +10,12 @@
 import { blockContent, findBlocks, hashText, removeBlock, upsertBlock } from '../managedBlocks';
 import type {
   AppError,
+  DeployRule,
+  PlanRequest,
+  RepoApplyResult,
   RepoDeployInput,
   RepoDeployment,
+  RepoPlan,
   RepoDeploymentKey,
   RepoDeploymentView,
   RepoSourceOffer,
@@ -307,6 +311,7 @@ export function demoDeployToRepo(
   path: string,
   input: RepoDeployInput,
   effects: RepoEffects,
+  byRule = false,
 ): RepoSourcesInfo {
   const list = manifestOf(path);
   if (list.some((d) => sameKey(d, input))) fail('alreadyExists', input.item);
@@ -323,6 +328,7 @@ export function demoDeployToRepo(
     versionLabel: source.currentLabel,
     files: {},
     ignored: null,
+    byRule,
   };
   const want =
     incoming(source, content, d, source.currentLabel ?? '') ?? fail('notFound', key.item);
@@ -479,4 +485,88 @@ export function demoRefreshRepos(
     });
   }
   return out;
+}
+
+/* Règles de déploiement par espace de travail (comme crates/gitsune-core/src/deploy_rules.rs) */
+
+let rules: DeployRule[] = [];
+
+export function demoDeployRules(): DeployRule[] {
+  return rules;
+}
+
+export function demoSetDeployRule(rule: DeployRule): DeployRule[] {
+  const repos = Object.fromEntries(
+    Object.entries(rule.repos).filter(
+      ([, e]) => e.excluded || e.add.length > 0 || e.remove.length > 0,
+    ),
+  );
+  const clean = { ...rule, repos };
+  rules = rules.filter((r) => !(r.sourceId === rule.sourceId && r.root === rule.root));
+  if (clean.items.length || Object.keys(repos).length) rules.push(clean);
+  return rules;
+}
+
+export function demoDeployPlan(
+  sourceId: string,
+  requests: PlanRequest[],
+  exists: (path: string) => boolean,
+): RepoPlan[] {
+  return requests.map((r): RepoPlan => {
+    const plan: RepoPlan = {
+      path: r.path,
+      add: [],
+      remove: [],
+      kept: [],
+      unchanged: 0,
+      error: null,
+    };
+    if (!exists(r.path)) return { ...plan, error: { code: 'pathNotFound', subject: r.path } };
+    const list = manifestOf(r.path);
+    const wanted = r.wanted.filter((w) => w.sourceId === sourceId);
+    for (const w of wanted) {
+      if (list.some((d) => sameKey(d, w))) plan.unchanged += 1;
+      else plan.add.push(w);
+    }
+    for (const d of list) {
+      if (!d.byRule || d.sourceId !== sourceId || wanted.some((w) => sameKey(w, d))) continue;
+      const files = d.link && d.link !== 'copy' ? [] : modified(r.path, d);
+      if (files.length) plan.kept.push({ ...pick(d), files });
+      else plan.remove.push(pick(d));
+    }
+    return plan;
+  });
+}
+
+export function demoApplyDeployPlan(
+  plans: RepoPlan[],
+  effectsOf: (path: string) => RepoEffects,
+): RepoApplyResult[] {
+  return plans
+    .filter((p) => !p.error)
+    .map((p) => {
+      const result: RepoApplyResult = { path: p.path, added: 0, removed: 0, failures: [] };
+      const effects = effectsOf(p.path);
+      const attempt = (item: string, run: () => void, done: () => void) => {
+        try {
+          run();
+          done();
+        } catch (error) {
+          result.failures.push({ item, error: error as AppError });
+        }
+      };
+      for (const key of p.remove)
+        attempt(
+          key.item,
+          () => demoRemoveFromRepo(p.path, key, effects),
+          () => (result.removed += 1),
+        );
+      for (const input of p.add)
+        attempt(
+          input.item,
+          () => demoDeployToRepo(p.path, input, effects, true),
+          () => (result.added += 1),
+        );
+      return result;
+    });
 }

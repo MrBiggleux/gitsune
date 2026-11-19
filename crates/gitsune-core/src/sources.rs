@@ -199,6 +199,9 @@ pub struct SourcesConfig {
     /// Intervalle de vérification (heures ; 0 : au démarrage et à la demande seulement).
     #[serde(default = "default_hours")]
     pub check_hours: u32,
+    /// Règles de déploiement par espace de travail (vue « Déploiements »).
+    #[serde(default)]
+    pub rules: Vec<crate::deploy_rules::DeployRule>,
 }
 
 fn default_hours() -> u32 {
@@ -431,6 +434,7 @@ impl SourcesStore {
             .unwrap_or(SourcesConfig {
                 sources: Vec::new(),
                 check_hours: default_hours(),
+                rules: Vec::new(),
             });
         let manifest = read("sources-manifest.json")
             .and_then(|t| serde_json::from_str(&t).ok())
@@ -455,7 +459,10 @@ impl SourcesStore {
         self.manifest.lock().map(|m| m.clone()).unwrap_or_default()
     }
 
-    fn save_config(&self, change: impl FnOnce(&mut SourcesConfig)) -> Result<SourcesConfig> {
+    pub(crate) fn save_config(
+        &self,
+        change: impl FnOnce(&mut SourcesConfig),
+    ) -> Result<SourcesConfig> {
         let mut config = self.config.lock().map_err(|e| err!(Task).detail(e))?;
         change(&mut config);
         write_json(&self.dirs.config.join("sources.json"), &*config)?;
@@ -796,6 +803,7 @@ impl SourcesStore {
         self.update_source(id, |s| s.targets.clear())?;
         self.sync_deployments(id)?;
         self.save_config(|c| c.sources.retain(|s| s.id != id))?;
+        self.forget_rules(id)?;
         remove_dir_all_safe(&self.cache_dir(id))?;
         let prev = self.dirs.cache.join(format!("{id}.prev"));
         remove_dir_all_safe(&prev)?;

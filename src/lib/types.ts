@@ -1841,6 +1841,8 @@ export interface RepoDeployment extends RepoDeploymentKey {
   /** Empreinte de chaque fichier écrit (bloc géré : une seule entrée, sa clé). */
   files: Record<string, string>;
   ignored: string | null;
+  /** Posé par une règle de déploiement (vue « Déploiements ») ; absent : à la main. */
+  byRule?: boolean;
 }
 
 export type RepoDeploymentStatus =
@@ -1891,6 +1893,65 @@ export interface SourceConflictFile {
   path: string;
   local: string;
   incoming: string;
+}
+
+/* Règles de déploiement par espace de travail (crates/gitsune-core/src/deploy_rules.rs) */
+
+/** Élément d'une source choisi par une règle. */
+export interface RuleItem {
+  kind: RepoItemKind;
+  item: string;
+}
+
+/** Exception d'un dépôt à la règle de son espace. */
+export interface RepoException {
+  excluded: boolean;
+  add: RuleItem[];
+  remove: RuleItem[];
+}
+
+/**
+ * Règle d'une source pour un espace de travail (`root`), ou pour un dépôt hors espace
+ * (`root` : chemin du dépôt).
+ */
+export interface DeployRule {
+  sourceId: string;
+  root: string;
+  items: RuleItem[];
+  /** `claude` et / ou `copilot`. */
+  skillTargets: RepoTarget[];
+  instructionTarget: RepoTarget;
+  mode: RepoMode;
+  /** Exceptions, par chemin de dépôt. */
+  repos: Record<string, RepoException>;
+}
+
+/** Dépôt soumis au plan, avec ce que les règles y veulent. */
+export interface PlanRequest {
+  path: string;
+  wanted: RepoDeployInput[];
+}
+
+/** Élément qu'une règle ne veut plus, laissé en place car modifié dans le dépôt. */
+export interface PlanKept extends RepoDeploymentKey {
+  files: string[];
+}
+
+export interface RepoPlan {
+  path: string;
+  add: RepoDeployInput[];
+  remove: RepoDeploymentKey[];
+  kept: PlanKept[];
+  /** Éléments voulus déjà présents. */
+  unchanged: number;
+  error: AppError | null;
+}
+
+export interface RepoApplyResult {
+  path: string;
+  added: number;
+  removed: number;
+  failures: { item: string; error: AppError }[];
 }
 
 export interface RepoSourcesSummary {

@@ -13,6 +13,7 @@ import {
   FolderSearch,
   Layers,
   MoreHorizontal,
+  PackageOpen,
   RefreshCw,
   Search,
   Trash2,
@@ -36,6 +37,8 @@ import { useTabs } from '../../store/tabs';
 import { notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { useWorkspaces, type Workspace } from '../../store/workspaces';
+import { useAiEnabled } from '../../store/assist';
+import { openDeployments } from '../../store/deployments';
 import { openMenu, openMenuBelow, type MenuItem } from '../Menu';
 import { LabelChips } from '../RepoLabels';
 import { homeRepoMenu } from './repoMenu';
@@ -54,6 +57,7 @@ export async function addWorkspace(title: string) {
 export function Workspaces() {
   const t = useT();
   const workspaces = useWorkspaces((s) => s.workspaces);
+  const aiEnabled = useAiEnabled();
   const [filter, setFilter] = useState('');
   // Filtrer des centaines de dépôts suit la frappe sans la ralentir.
   const deferredFilter = useDeferredValue(filter);
@@ -82,6 +86,16 @@ export function Workspaces() {
           </label>
         )}
         <span className="ws-header-actions">
+          {aiEnabled && workspaces.length > 0 && (
+            <button
+              type="button"
+              className="btn small ghost"
+              title={t('deployments.openHint')}
+              onClick={() => openDeployments()}
+            >
+              <PackageOpen size={14} /> {t('deployments.title')}
+            </button>
+          )}
           {workspaces.length > 0 && (
             <button
               type="button"
@@ -123,6 +137,7 @@ export function Workspaces() {
 
 function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: string }) {
   const t = useT();
+  const aiEnabled = useAiEnabled();
   const state = useWorkspaces((s) => s.scans[workspace.path]);
   const toggle = useWorkspaces((s) => s.toggle);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -174,6 +189,15 @@ function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: s
       icon: <RefreshCw size={15} />,
       onClick: () => void useWorkspaces.getState().scan(workspace.path),
     },
+    ...(aiEnabled
+      ? [
+          {
+            label: t('deployments.open'),
+            icon: <PackageOpen size={15} />,
+            onClick: () => openDeployments(workspace.path),
+          },
+        ]
+      : []),
     {
       label: t('workspaces.openFolder'),
       icon: <FolderOpen size={15} />,

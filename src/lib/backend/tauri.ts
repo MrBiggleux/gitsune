@@ -218,6 +218,10 @@ export const tauriBackend: Backend = {
   removeRepoDeployment: (path, key) => call<never>('remove_repo_deployment')({ path, key }),
   repoDeploymentConflict: (path, key) => call<never>('repo_deployment_conflict')({ path, key }),
   refreshReposSources: (paths) => call<never>('refresh_repos_sources')({ paths }),
+  deployRules: () => call<never>('deploy_rules')(),
+  setDeployRule: (rule) => call<never>('set_deploy_rule')({ rule }),
+  deployPlan: (sourceId, requests) => call<never>('deploy_plan')({ sourceId, requests }),
+  applyDeployPlan: (plans) => call<never>('apply_deploy_plan')({ plans }),
   setHookEnabled: (path, name, enabled) => call<void>('set_hook_enabled')({ path, name, enabled }),
   headMessage: (path) => call<string>('head_message')({ path }),
 

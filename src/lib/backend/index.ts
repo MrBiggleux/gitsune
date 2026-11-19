@@ -134,6 +134,10 @@ import type {
   RepoDeploymentKey,
   RepoSourcesInfo,
   RepoSourcesSummary,
+  DeployRule,
+  PlanRequest,
+  RepoPlan,
+  RepoApplyResult,
   RepoUpdateReport,
   SourceConflictFile,
   AiPrReviewRequest,
@@ -356,6 +360,13 @@ export interface Backend {
   repoDeploymentConflict(path: string, key: RepoDeploymentKey): Promise<SourceConflictFile[]>;
   /** Après une mise à jour de source : copies locales rafraîchies, mises à jour à proposer. */
   refreshReposSources(paths: string[]): Promise<RepoSourcesSummary[]>;
+  /* Règles de déploiement par espace de travail (vue « Déploiements ») */
+  deployRules(): Promise<DeployRule[]>;
+  /** Enregistre la règle d'une source pour un espace (une règle vide est retirée). */
+  setDeployRule(rule: DeployRule): Promise<DeployRule[]>;
+  /** Ce que les règles changeraient dans chaque dépôt (lecture seule). */
+  deployPlan(sourceId: string, requests: PlanRequest[]): Promise<RepoPlan[]>;
+  applyDeployPlan(plans: RepoPlan[]): Promise<RepoApplyResult[]>;
   /** Le dépôt utilise (ou non) les hooks globaux. */
   setUseGlobalHooks(path: string, enabled: boolean): Promise<void>;
   /** Message du dernier commit (pour « Modifier le dernier commit »). */
