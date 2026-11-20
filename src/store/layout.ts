@@ -23,6 +23,9 @@ export const PANELS = {
   compareFiles: { initial: 340, min: 220, max: 10_000 },
   // Onglets sur le côté : largeur du panneau.
   tabs: { initial: 240, min: 170, max: 480 },
+  // Vue « Déploiements » : arbre des espaces et dépôts, et colonne du plan.
+  depTree: { initial: 280, min: 200, max: 10_000 },
+  depPlan: { initial: 300, min: 220, max: 10_000 },
 } as const;
 
 export type Panel = keyof typeof PANELS;

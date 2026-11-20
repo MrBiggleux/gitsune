@@ -17,13 +17,13 @@ import {
   Trash2,
   TriangleAlert,
   Webhook,
-  PackageOpen,
 } from 'lucide-react';
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { t as translate, useT } from '../../i18n';
 import { describeError } from '../../i18n/errors';
 import { backend } from '../../lib/backend';
 import { relativeTime } from '../../lib/format';
+import { SKILL_TARGETS, skillDir, targetDir } from '../../lib/skillTargets';
 import type {
   DeploymentView,
   GlobalHooksInfo,
@@ -42,19 +42,19 @@ import { useHooks } from '../../store/hooks';
 import { repoName } from '../../store/recent';
 import { useTabs } from '../../store/tabs';
 import { refreshReposSources, repoSourcesActions, useRepoSources } from '../../store/repoSources';
-import { openDeployments } from '../../store/deployments';
 import { useSources } from '../../store/sources';
 import { attempt, notify, errorText } from '../../store/toasts';
-import { confirm, useUi } from '../../store/ui';
+import { confirm } from '../../store/ui';
 import { Segmented, Setting, Spinner, Switch } from '../ui';
 import { AccountPicker } from './AccountPicker';
-import { Select } from '../Select';
+import { Combobox, Select } from '../Select';
 
-const TARGETS: SkillTarget[] = ['claude', 'copilot'];
 const HOURS = ['0', '1', '3', '6', '12', '24'] as const;
 
 /** Onglet des Réglages qui affiche les sources : celles qui fournissent ce type de ressource. */
 export type SourceUse = 'hooks' | 'skills';
+/** Skills : dossiers de l'utilisateur (tous les dépôts) ou dépôts choisis. */
+export type SkillPlace = 'global' | 'repo';
 
 /** La source sert-elle à cet onglet (dépôt commun, ou dépôt dédié à ce type) ? */
 const serves = (scope: SourceScope, use: SourceUse) => scope === 'all' || scope === use;
@@ -63,15 +63,22 @@ const serves = (scope: SourceScope, use: SourceUse) => scope === 'all' || scope 
  * Sources partagées d'un onglet des Réglages (Hooks ou Skills) : dépôts Git ou dossiers
  * qui fournissent hooks et skills à l'équipe, un dépôt commun ou un dépôt par type de
  * ressource. Gitsune en garde une copie locale, la vérifie et la met à jour ; les hooks
- * peuvent servir de hooks globaux, les skills sont déployées chez l'utilisateur.
+ * peuvent servir de hooks globaux, les skills sont déployées chez l'utilisateur (`place`
+ * « global ») ou dans des dépôts (`place` « repo »).
  * `global` / `onGlobal` : hooks globaux partagés avec l'onglet Hooks (sinon lus ici).
  */
 export function SourcesSettings({
   use,
+  place,
   global: sharedGlobal,
   onGlobal: sharedOnGlobal,
 }: {
   use: SourceUse;
+  /**
+   * Skills : déploiement montré, dans les dossiers de l'utilisateur (`global`) ou dans les
+   * dépôts (`repo`). Absent (hooks) : tout est montré.
+   */
+  place?: SkillPlace;
   global?: GlobalHooksInfo | null;
   onGlobal?: (info: GlobalHooksInfo) => void;
 }) {
@@ -131,20 +138,6 @@ export function SourcesSettings({
             {checking ? t('sources.checking') : t('sources.checkAll')}
           </button>
         )}
-        {use === 'skills' && info.sources.some((s) => s.current) && (
-          <button
-            type="button"
-            className="btn small ghost"
-            title={t('deployments.openHint')}
-            onClick={() => {
-              useUi.getState().close();
-              useTabs.getState().activate(null);
-              openDeployments();
-            }}
-          >
-            <PackageOpen size={14} /> {t('deployments.settingsLink')}
-          </button>
-        )}
       </div>
 
       <AnimatePresence initial={false}>
@@ -179,6 +172,7 @@ export function SourcesSettings({
             <SourceCard
               key={source.id}
               use={use}
+              place={place}
               source={source}
               info={info}
               open={shown === source.id}
@@ -263,6 +257,12 @@ function AddSourceForm({ use, onDone }: { use: SourceUse; onDone: (id: string | 
     if (!info) return;
     const added = info.sources.find((s) => !before.has(s.id));
     if (added) notify.success(t('sources.notify.added', { name: added.name }));
+    // Aucun tag de version : le moteur suit la branche par défaut à la place.
+    if (added && kind === 'git' && channel === 'stable' && added.channel === 'continuous')
+      notify.info(
+        t('sources.notify.followsBranch', { name: added.name }),
+        added.currentLabel ?? undefined,
+      );
     onDone(added?.id ?? null);
   };
 
@@ -354,6 +354,7 @@ function AddSourceForm({ use, onDone }: { use: SourceUse; onDone: (id: string | 
                 { value: 'continuous', label: t('sources.channel.continuous') },
               ]}
             />
+            <span className="faint sources-field-hint">{t(`sources.channelDesc.${channel}`)}</span>
           </div>
           {channel === 'continuous' && (
             <label className="sources-field">
@@ -539,6 +540,7 @@ const STATUS_TONE = {
 
 function SourceCard({
   use,
+  place,
   source,
   info,
   open,
@@ -547,6 +549,7 @@ function SourceCard({
   onGlobal,
 }: {
   use: SourceUse;
+  place?: SkillPlace;
   source: SourceView;
   info: SourcesInfo;
   open: boolean;
@@ -558,9 +561,13 @@ function SourceCard({
   const checking = useSources((s) => s.checking);
   const version = source.currentLabel ?? source.current?.slice(0, 7);
   const set = (options: SourceOptions) =>
-    void apply(() => backend.setSourceOptions(source.id, options)).then(() => {
+    void apply(() => backend.setSourceOptions(source.id, options)).then((info) => {
       // Une source qui ne sert plus aux hooks cesse d'être les hooks globaux.
       if (options.scope) void backend.globalHooksInfo().then(onGlobal, () => undefined);
+      // Autre canal ou autre branche : la version visée est cherchée aussitôt (proposée
+      // ou appliquée selon la politique), sans attendre « Vérifier ».
+      if (info && (options.channel || options.branch !== undefined))
+        void useSources.getState().check(source.id);
     });
 
   const remove = () =>
@@ -659,6 +666,7 @@ function SourceCard({
 
               <ContentPanel
                 use={use}
+                place={place}
                 source={source}
                 info={info}
                 global={global}
@@ -666,7 +674,7 @@ function SourceCard({
                 onOptions={set}
               />
 
-              <UsedInPanel sourceId={source.id} />
+              {place !== 'global' && <UsedInPanel sourceId={source.id} />}
 
               <div className="source-settings">
                 <h4>{t('sources.settings')}</h4>
@@ -690,7 +698,10 @@ function SourceCard({
                   </Setting>
                 )}
                 {source.kind === 'git' && (
-                  <Setting title={t('sources.form.channel')}>
+                  <Setting
+                    title={t('sources.form.channel')}
+                    desc={t(`sources.channelDesc.${source.channel}`)}
+                  >
                     <Segmented<SourceChannel>
                       value={source.channel}
                       onChange={(channel) => set({ channel })}
@@ -702,17 +713,11 @@ function SourceCard({
                   </Setting>
                 )}
                 {source.kind === 'git' && source.channel === 'continuous' && (
-                  <Setting title={t('sources.form.branch')}>
-                    <input
+                  <Setting title={t('sources.branchTitle')} desc={t('sources.branchDesc')}>
+                    <BranchField
                       key={source.branch ?? ''}
-                      className="input mono source-branch"
-                      defaultValue={source.branch ?? ''}
-                      placeholder="main"
-                      spellCheck={false}
-                      onBlur={(e) => {
-                        if (e.target.value.trim() !== (source.branch ?? ''))
-                          set({ branch: e.target.value.trim() });
-                      }}
+                      source={source}
+                      onChange={(branch) => set({ branch })}
                     />
                   </Setting>
                 )}
@@ -744,6 +749,59 @@ function SourceCard({
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/**
+ * Branche suivie (canal continu) : texte libre, avec les branches de la copie locale en
+ * suggestions (lues à la première ouverture). Vide : branche par défaut du dépôt.
+ */
+function BranchField({
+  source,
+  onChange,
+}: {
+  source: SourceView;
+  onChange: (branch: string) => void;
+}) {
+  const t = useT();
+  const [value, setValue] = useState(source.branch ?? '');
+  const [branches, setBranches] = useState<string[]>([]);
+  // Dernière valeur envoyée : un choix dans la liste puis la sortie du champ ne
+  // l'enregistrent qu'une fois (astuce React : une ref, sans redessiner). Branche
+  // enregistrée changée ailleurs : le champ est remonté (`key` côté parent).
+  const sent = useRef(source.branch ?? '');
+  useEffect(() => {
+    let alive = true;
+    backend.sourceBranches(source.id).then(
+      (list) => alive && setBranches(list),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+    // Relues quand une vérification a récupéré de nouvelles branches.
+  }, [source.id, source.lastCheck]);
+  const commit = (next: string) => {
+    const clean = next.trim();
+    if (clean === sent.current) return;
+    sent.current = clean;
+    onChange(clean);
+  };
+  return (
+    <Combobox
+      className="input mono source-branch"
+      value={value}
+      suggestions={branches}
+      placeholder={branches[0] ?? 'main'}
+      spellCheck={false}
+      aria-label={t('sources.form.branch')}
+      onChange={setValue}
+      onPick={commit}
+      onBlur={() => commit(value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit(value);
+      }}
+    />
   );
 }
 
@@ -861,6 +919,7 @@ function UpdatePanel({ source }: { source: SourceView }) {
 /** Hooks (hooks globaux) et skills (déploiement chez l'utilisateur) d'une source. */
 function ContentPanel({
   use,
+  place,
   source,
   info,
   global,
@@ -868,6 +927,7 @@ function ContentPanel({
   onOptions,
 }: {
   use: SourceUse;
+  place?: SkillPlace;
   source: SourceView;
   info: SourcesInfo;
   global: GlobalHooksInfo | null;
@@ -896,7 +956,7 @@ function ContentPanel({
     onOptions({
       targets: on ? [...source.targets, target] : source.targets.filter((x) => x !== target),
     });
-  const dirOf = (target: SkillTarget) => (target === 'claude' ? info.claudeDir : info.copilotDir);
+  const dirOf = (target: SkillTarget) => targetDir(info, target);
 
   return (
     <div className="source-content">
@@ -943,7 +1003,29 @@ function ContentPanel({
         </div>
       )}
 
-      {use === 'skills' && (
+      {use === 'skills' && place === 'repo' && (
+        <div className="source-block">
+          <h4>
+            <Sparkles size={14} /> {t('sources.skillsTitle')}
+          </h4>
+          {content.skills.length ? (
+            <div className="source-chips">
+              {content.skills.map((skill) => (
+                <span key={skill.dir} className="badge mono" title={skill.description ?? undefined}>
+                  {skill.dir}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="faint">{t('sources.skillsNone')}</p>
+          )}
+          {content.instructions > 0 && (
+            <p className="faint">{t('sources.instructions', { count: content.instructions })}</p>
+          )}
+        </div>
+      )}
+
+      {use === 'skills' && place !== 'repo' && (
         <div className="source-block">
           <h4>
             <Sparkles size={14} /> {t('sources.skillsTitle')}
@@ -952,14 +1034,15 @@ function ContentPanel({
             <>
               <div className="source-targets">
                 <span className="faint">{t('sources.targetsTitle')}</span>
-                {TARGETS.map((target) => (
+                {SKILL_TARGETS.map((target) => (
                   <label key={target} className="source-target" title={dirOf(target)}>
                     <Switch
                       on={source.targets.includes(target)}
                       onChange={(on) => toggleTarget(target, on)}
-                      label={t(`sources.target.${target}`)}
+                      label={`${t(`sources.target.${target}`)} (${skillDir(target)})`}
                     />
                     <span>{t(`sources.target.${target}`)}</span>
+                    <span className="mono faint source-target-dir">{skillDir(target)}</span>
                   </label>
                 ))}
               </div>

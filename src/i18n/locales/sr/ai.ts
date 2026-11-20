@@ -83,7 +83,32 @@ export const ai: Messages['ai'] = {
   },
   skills: {
     intro:
-      'Lični skillovi, važe u svim vašim repozitorijumima: Claude Code čita ~/.claude/skills, GitHub Copilot ~/.copilot/skills. Skillovi samog repozitorijuma se uređuju u njegovim podešavanjima (AI asistenti).',
+      'Čuvaju se u vašim korisničkim folderima i važe u svim vašim repozitorijumima. Oni koje je tamo postavio deljeni izvor su samo za čitanje.',
+    places: {
+      global: 'Globalni',
+      globalHint: 'svi repozitorijumi',
+      repo: 'Posebni',
+      repoHint: 'po repozitorijumu',
+    },
+    placeIntro: {
+      global:
+        'Instalirani u vašim korisničkim folderima: asistenti ih čitaju u svim vašim repozitorijumima. Ništa se ne upisuje u repozitorijume, nema šta da se komituje.',
+      repo: 'Upisani u repozitorijum (.claude/skills, .github/skills, upravljani blokovi u AGENTS.md…) i deljeni sa timom kroz komit: za skillove koji važe samo za neke projekte.',
+    },
+    dirsTitle: 'Folderi koje čitaju asistenti',
+    dirs: {
+      claude: 'Čita ga Claude Code.',
+      copilot: 'Čita ga GitHub Copilot u agent režimu (VS Code, Visual Studio, Copilot CLI).',
+      agents: 'Folder zajednički za više asistenata, čita ga između ostalih GitHub Copilot.',
+    },
+    dirsDuplicate:
+      'Asistent koji čita dva od ovih foldera vidi dvaput skill koji postoji u oba: za Copilot je dovoljan jedan od poslednja dva.',
+    dirCount: { one: '{count} skill', few: '{count} skilla', other: '{count} skillova' },
+    repoDeploy: 'Izaberi repozitorijume…',
+    repoDeployHint:
+      'Prikaz Postavljanja: jedno pravilo po radnom prostoru (svi njegovi repozitorijumi), sa izuzecima po repozitorijumu.',
+    repoSingle:
+      'Za jedan repozitorijum: podešavanja repozitorijuma › AI asistenti › „Iz deljenog izvora…“.',
     list: 'Lični skillovi',
     add: 'Novi skill',
     empty: 'Još nema ličnih skillova.',
@@ -103,7 +128,7 @@ export const ai: Messages['ai'] = {
     nameHint: 'Ime foldera: mala slova, cifre i crtice.',
     exists: 'Skill sa ovim imenom već postoji za ovog asistenta.',
     target: 'Asistent',
-    targets: { claude: 'Claude Code', copilot: 'GitHub Copilot' },
+    targets: { claude: 'Claude Code', copilot: 'GitHub Copilot', agents: 'Agenti (zajednički)' },
     description: 'Opis',
     descriptionPlaceholder: 'Šta skill radi i kada asistent treba da ga koristi',
     body: 'Uputstva',

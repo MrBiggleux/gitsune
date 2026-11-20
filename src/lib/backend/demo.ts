@@ -136,6 +136,7 @@ import {
   demoRemoveSource,
   demoResolveSourceSkill,
   demoRollbackSource,
+  demoSourceBranches,
   demoSetSourceOptions,
   demoSetSourcesCheckHours,
   demoSourceHooks,
@@ -1186,6 +1187,7 @@ const skillKey = (target: SkillTarget, name: string) => `${target}/${name}`;
 const HOME_DIRS: Record<SkillTarget, string> = {
   claude: '/home/demo/.claude/skills',
   copilot: '/home/demo/.copilot/skills',
+  agents: '/home/demo/.agents/skills',
 };
 
 /** Démo : fichier d'assistant « rédigé » d'après la demande (skill ou instructions). */
@@ -2601,6 +2603,10 @@ export const demoBackend: Backend = {
   async rollbackSource(id) {
     await write();
     return demoRollbackSource(id);
+  },
+  async sourceBranches(id) {
+    await read();
+    return demoSourceBranches(id);
   },
   async resolveSourceSkill(id, skill, target, keep) {
     await write();

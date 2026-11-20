@@ -22,8 +22,14 @@ import type {
 
 const CLAUDE_DIR = '/home/demo/.claude/skills';
 const COPILOT_DIR = '/home/demo/.copilot/skills';
+const AGENTS_DIR = '/home/demo/.agents/skills';
 const CACHE = '/home/demo/.local/share/gitsune/sources';
-const TARGETS: SkillTarget[] = ['claude', 'copilot'];
+const TARGETS: SkillTarget[] = ['claude', 'copilot', 'agents'];
+const DIRS: Record<SkillTarget, string> = {
+  claude: CLAUDE_DIR,
+  copilot: COPILOT_DIR,
+  agents: AGENTS_DIR,
+};
 
 interface DemoSource {
   source: Source;
@@ -157,7 +163,7 @@ function deployments(s: DemoSource): DeploymentView[] {
       out.push({
         skill: k.dir,
         target,
-        path: `${target === 'claude' ? CLAUDE_DIR : COPILOT_DIR}/${k.dir}`,
+        path: `${DIRS[target]}/${k.dir}`,
         mode: status === 'foreign' ? null : status === 'ok' ? 'link' : 'copy',
         status,
         detail: null,
@@ -193,6 +199,7 @@ export function demoSourcesInfo(): SourcesInfo {
     checkHours,
     claudeDir: CLAUDE_DIR,
     copilotDir: COPILOT_DIR,
+    agentsDir: AGENTS_DIR,
   };
 }
 
@@ -329,6 +336,16 @@ export function demoCheckSources(id: string | null): SourcesCheck {
 export function demoUpdateSource(id: string): SourcesInfo {
   apply(find(id));
   return demoSourcesInfo();
+}
+
+/** Branches d'une source Git de démonstration (la branche par défaut d'abord). */
+export function demoSourceBranches(id: string): string[] {
+  const s = find(id);
+  if (s.source.kind !== 'git') return [];
+  const main = s.source.branch && s.source.branch !== 'main' ? [s.source.branch] : [];
+  return ['main', 'develop', ...main, 'release/2026.11'].filter(
+    (b, i, all) => all.indexOf(b) === i,
+  );
 }
 
 export function demoRollbackSource(id: string): SourcesInfo {

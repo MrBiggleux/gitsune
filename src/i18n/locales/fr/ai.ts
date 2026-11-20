@@ -83,7 +83,32 @@ export const ai = {
   },
   skills: {
     intro:
-      'Skills personnelles, valables dans tous vos dépôts : Claude Code lit ~/.claude/skills, GitHub Copilot ~/.copilot/skills. Les skills propres à un dépôt se gèrent dans ses paramètres (Assistants IA).',
+      'Rangées dans vos dossiers d’utilisateur, valables dans tous vos dépôts. Celles qu’une source partagée y a déployées sont en lecture seule.',
+    places: {
+      global: 'Globales',
+      globalHint: 'tous les dépôts',
+      repo: 'Spécifiques',
+      repoHint: 'par dépôt',
+    },
+    placeIntro: {
+      global:
+        'Installées dans vos dossiers d’utilisateur : les assistants les lisent dans tous vos dépôts. Rien n’est écrit dans les dépôts, rien n’est à commiter.',
+      repo: 'Écrites dans un dépôt (.claude/skills, .github/skills, blocs gérés d’AGENTS.md…) et partagées avec l’équipe par un commit : pour les skills qui ne valent que pour certains projets.',
+    },
+    dirsTitle: 'Dossiers lus par les assistants',
+    dirs: {
+      claude: 'Lu par Claude Code.',
+      copilot: 'Lu par GitHub Copilot en mode agent (VS Code, Visual Studio, Copilot CLI).',
+      agents: 'Dossier commun à plusieurs assistants, lu notamment par GitHub Copilot.',
+    },
+    dirsDuplicate:
+      'Un assistant qui lit deux de ces dossiers voit en double une skill présente dans les deux : pour Copilot, un seul des deux derniers suffit.',
+    dirCount: { one: '{count} skill', other: '{count} skills' },
+    repoDeploy: 'Choisir les dépôts…',
+    repoDeployHint:
+      'Vue Déploiements : une règle par espace de travail (tous ses dépôts), avec des exceptions par dépôt.',
+    repoSingle:
+      'Pour un seul dépôt : paramètres du dépôt › Assistants IA › « Depuis une source partagée… ».',
     list: 'Skills personnelles',
     add: 'Nouvelle skill',
     empty: 'Aucune skill personnelle pour l’instant.',
@@ -103,7 +128,7 @@ export const ai = {
     nameHint: 'Nom du dossier : minuscules, chiffres et tirets.',
     exists: 'Une skill de ce nom existe déjà pour cet assistant.',
     target: 'Assistant',
-    targets: { claude: 'Claude Code', copilot: 'GitHub Copilot' },
+    targets: { claude: 'Claude Code', copilot: 'GitHub Copilot', agents: 'Agents (commun)' },
     description: 'Description',
     descriptionPlaceholder: 'Ce que fait la skill, et quand l’assistant doit s’en servir',
     body: 'Instructions',

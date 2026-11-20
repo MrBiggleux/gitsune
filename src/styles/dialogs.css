@@ -3447,8 +3447,18 @@
   padding: 6px 0;
 }
 .source-branch {
-  width: 180px;
+  width: 100%;
+}
+.source-settings .setting > .combobox {
+  flex: none;
+  width: 220px;
   max-width: 100%;
+}
+.source-settings .setting > .segmented {
+  flex: none;
+}
+.source-settings .setting > .segmented button {
+  white-space: nowrap;
 }
 
 /* Hooks globaux fournis par une source. */
@@ -4488,4 +4498,68 @@
 }
 .jira-test-error {
   color: var(--error);
+}
+
+/* Réglages › Skills : onglets « Globales » / « Spécifiques », dossiers de l'utilisateur. */
+.skills-places {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.skills-places > .segmented {
+  align-self: stretch;
+}
+.skills-places > .segmented button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.skills-places > p {
+  margin: 0;
+}
+.skills-dirs {
+  margin-bottom: 18px;
+}
+.skills-dirs h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.skills-dirs > p {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+.skills-dir-name {
+  flex: none;
+  width: 130px;
+  font-weight: 500;
+}
+.skills-dir-path {
+  flex: none;
+  width: 130px;
+  font-size: 11.5px;
+}
+.skills-repo-place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  font-size: 12.5px;
+}
+.skills-repo-place > .btn {
+  flex: none;
+}
+.source-target-dir {
+  font-size: 11px;
+}
+.sources-field-hint {
+  font-size: 12px;
 }

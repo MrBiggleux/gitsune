@@ -23,7 +23,7 @@ vi.mock('./toasts', () => ({
 const { useSources } = await import('./sources');
 
 const check = (available: string | null, applied: string | null = null): SourcesCheck => ({
-  info: { sources: [], checkHours: 6, claudeDir: '', copilotDir: '' },
+  info: { sources: [], checkHours: 6, claudeDir: '', copilotDir: '', agentsDir: '' },
   results: [{ id: 's1', name: 'equipe', available, applied, changes: 2, error: null }],
 });
 

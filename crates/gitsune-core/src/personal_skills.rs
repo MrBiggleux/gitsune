@@ -1,5 +1,5 @@
 //! Skills personnelles : celles des dossiers de l'utilisateur (`~/.claude/skills`,
-//! `~/.copilot/skills`), valables dans tous les dépôts. Gitsune les liste, les lit, les
+//! `~/.copilot/skills`, `~/.agents/skills`), valables dans tous les dépôts. Gitsune les liste, les lit, les
 //! écrit et les supprime ; celles qu'une source partagée y a déployées restent en lecture
 //! seule (elles se modifient dans la source).
 
@@ -55,7 +55,7 @@ fn skill_file(store: &SourcesStore, target: SkillTarget, name: &str) -> Result<P
     Ok(store.target_dir(target).join(name).join(SKILL_FILE))
 }
 
-/// Skills personnelles des deux assistants, par nom.
+/// Skills personnelles de tous les dossiers de l'utilisateur, par nom.
 pub fn list_skills(store: &SourcesStore) -> Vec<PersonalSkill> {
     let mut out = Vec::new();
     for target in SKILL_TARGETS {
@@ -129,6 +129,7 @@ mod tests {
             cache: root.path().join("cache"),
             claude_skills: root.path().join("claude/skills"),
             copilot_skills: root.path().join("copilot/skills"),
+            agents_skills: root.path().join("agents/skills"),
             prefer_copy: true,
         });
         assert!(list_skills(&store).is_empty());

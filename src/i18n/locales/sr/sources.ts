@@ -75,7 +75,7 @@ export const sources: Messages['sources'] = {
     folderPlaceholder: 'C:\\Deljeno\\skills, \\\\server\\deo\\skills ili /srv/skills',
     pickFolder: 'Izaberi folder',
     name: 'Naziv (opciono)',
-    channel: 'Praćena verzija',
+    channel: 'Prati',
     branch: 'Grana (prazno: podrazumevana grana)',
     account: 'Nalog',
     policy: 'Ažuriranja',
@@ -85,11 +85,18 @@ export const sources: Messages['sources'] = {
     cancel: 'Otkaži',
   },
   channel: {
-    stable: 'Stabilna (poslednji tag vX.Y.Z)',
-    continuous: 'Kontinuirana (vrh grane)',
-    stableShort: 'stabilna',
-    continuousShort: 'kontinuirana',
+    stable: 'Tagovi',
+    continuous: 'Grana',
+    stableShort: 'prati tagove',
+    continuousShort: 'prati granu',
   },
+  channelDesc: {
+    stable: 'Ažurira se pri svakom novom tagu vX.Y.Z (najnovijem).',
+    continuous:
+      'Ažurira se pri svakom komitu poslatom na granu, bez tagova. Repozitorijum bez tagova vX.Y.Z automatski prati svoju podrazumevanu granu.',
+  },
+  branchTitle: 'Praćena grana',
+  branchDesc: 'Prazno: podrazumevana grana repozitorijuma. Promena grane odmah pokreće proveru.',
   review: {
     title: 'Ova verzija proširuje ono što izvor može da radi',
     hint: 'Nije primenjena automatski: pregledajte ove izmene pre „Ažuriraj”.',
@@ -141,10 +148,11 @@ export const sources: Messages['sources'] = {
     '{count} fajl(ova) sa uputstvima: postavite ih sa stranice „AI asistenti” repozitorijuma',
   targetsTitle: 'Postavi u',
   targetsDesc:
-    'Folderi korisnika: ovi skillovi važe u svim repozitorijumima. Veza (ili spoj na Windowsu), inače kopija.',
+    'Folderi korisnika: ovi skillovi važe u svim repozitorijumima, bez upisivanja u njih. Veza (ili spoj na Windowsu), inače kopija.',
   target: {
     claude: 'Claude',
     copilot: 'GitHub Copilot',
+    agents: 'Agenti (zajednički)',
   },
   deploy: {
     ok: 'Postavljen',
@@ -169,6 +177,7 @@ export const sources: Messages['sources'] = {
     applied: '„{name}” ažuriran na {version}',
     upToDate: 'Deljeni izvori su ažurni',
     added: 'Izvor „{name}” je dodat',
+    followsBranch: '„{name}” nema tag vX.Y.Z: prati svoju podrazumevanu granu',
   },
   /** Elementi postavljeni u repozitorijum (stranica „AI asistenti”, traka repozitorijuma). */
   repo: {

@@ -82,13 +82,6 @@ fn default_mode() -> RepoMode {
     RepoMode::Shared
 }
 
-impl DeployRule {
-    /// Règle sans effet (rien de choisi, aucune exception) : inutile de la garder.
-    fn is_empty(&self) -> bool {
-        self.items.is_empty() && self.repos.values().all(RepoException::is_empty)
-    }
-}
-
 /// Dépôt soumis au plan, avec ce que les règles y veulent.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -149,8 +142,10 @@ impl SourcesStore {
         self.config().rules
     }
 
-    /// Enregistre la règle d'une source pour un espace (remplace la précédente) ; une
-    /// règle vide est retirée. Les exceptions vides sont oubliées.
+    /// Enregistre la règle d'une source pour un espace (remplace la précédente). Les
+    /// exceptions vides sont oubliées, mais une règle sans élément est gardée : elle veut
+    /// « rien » dans les dépôts de l'espace, et le plan y retire ce qu'elle avait posé (ne
+    /// garder que le déploiement global). Sans elle, plus aucun dépôt ne serait comparé.
     pub fn set_deploy_rule(&self, rule: DeployRule) -> Result<Vec<DeployRule>> {
         let mut rule = rule;
         rule.repos.retain(|_, e| !e.is_empty());
@@ -159,9 +154,7 @@ impl SourcesStore {
         let config = self.save_config(|c| {
             c.rules
                 .retain(|r| !(r.source_id == rule.source_id && r.root == rule.root));
-            if !rule.is_empty() {
-                c.rules.push(rule);
-            }
+            c.rules.push(rule);
         })?;
         Ok(config.rules)
     }
@@ -295,31 +288,6 @@ mod tests {
             kind,
             item: name.into(),
         }
-    }
-
-    #[test]
-    fn regle_vide_et_exceptions_vides() {
-        let mut rule = DeployRule {
-            source_id: "s".into(),
-            root: "/ws".into(),
-            items: Vec::new(),
-            skill_targets: default_skill_targets(),
-            instruction_target: default_instruction_target(),
-            mode: default_mode(),
-            repos: BTreeMap::from([("/ws/a".into(), RepoException::default())]),
-        };
-        assert!(rule.is_empty());
-        rule.repos.insert(
-            "/ws/b".into(),
-            RepoException {
-                excluded: true,
-                ..RepoException::default()
-            },
-        );
-        assert!(!rule.is_empty());
-        rule.repos.clear();
-        rule.items.push(item(RepoItemKind::Skill, "revue"));
-        assert!(!rule.is_empty());
     }
 
     #[test]

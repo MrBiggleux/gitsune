@@ -2,11 +2,15 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
+  ChevronRight,
   CircleAlert,
   CircleMinus,
   CirclePlus,
   FileText,
+  Folder,
   FolderGit2,
+  FolderOpen,
   Folders,
   HardDrive,
   ListTree,
@@ -29,6 +33,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
 import { useT } from '../../i18n';
@@ -47,6 +52,7 @@ import {
   setWorkspaceItem,
 } from '../../lib/deployRules';
 import { isBlockTarget } from '../../lib/repoSources';
+import { buildWorkspaceTree, type WsDir, type WsNode } from '../../lib/workspaceTree';
 import type {
   DeployRule,
   RepoItemKind,
@@ -55,14 +61,18 @@ import type {
   RepoTarget,
   RuleItem,
   SourceView,
+  WorkspaceRepo,
 } from '../../lib/types';
+import { useWidthRef } from '../../hooks/useWidth';
 import { useDeployments } from '../../store/deployments';
+import { PANELS, useLayout } from '../../store/layout';
 import { updateBranchName } from '../../store/repoSources';
 import { repoName, useRecent } from '../../store/recent';
 import { useSources } from '../../store/sources';
 import { useUi } from '../../store/ui';
 import { useWorkspaces } from '../../store/workspaces';
 import { Select } from '../Select';
+import { Splitter } from '../Splitter';
 import { Empty, Segmented, Spinner, Switch } from '../ui';
 
 /*
@@ -121,23 +131,30 @@ interface Group {
   /** Racine de l'espace ; `null` : dépôts hors espace (chacun sa propre règle). */
   root: string | null;
   name: string;
+  /** Dépôts dans l'ordre de l'arbre (dossiers d'abord, puis par nom). */
   repos: string[];
+  /** Dépôts de l'espace (chemins relatifs) ; vide hors espace. */
+  entries: WorkspaceRepo[];
+  /** Arborescence de l'espace (comme à l'accueil) ; `null` hors espace. */
+  tree: WsNode[] | null;
   loading: boolean;
 }
 
-type Row = { type: 'group'; group: Group } | { type: 'repo'; path: string; root: string | null };
+type Row =
+  | { type: 'group'; group: Group }
+  | { type: 'dir'; root: string; dir: WsDir; depth: number; collapsed: boolean }
+  | { type: 'repo'; path: string; root: string | null; depth: number };
 
 const ROW_HEIGHT = 30;
+/** Retrait d'un niveau de l'arborescence, en px. */
+const INDENT = 14;
 
-/** Sous-dossier du dépôt dans son espace (`travail/contoso`), vide à la racine. */
-function subFolder(root: string | null, path: string): string {
-  if (root === null || !path.startsWith(`${root}/`)) return '';
-  return path
-    .slice(root.length + 1)
-    .split('/')
-    .slice(0, -1)
-    .join('/');
-}
+/** Dépôts d'une arborescence, dans l'ordre affiché. */
+const treeRepos = (nodes: WsNode[]): string[] =>
+  nodes.flatMap((n) => (n.kind === 'repo' ? [n.repo.path] : treeRepos(n.children)));
+
+/** Clé d'un dossier replié : racine de l'espace et chemin relatif. */
+const dirKey = (root: string, dir: WsDir) => `${root}|${dir.path}`;
 
 /** Règle d'une racine (une règle vide si aucune n'est enregistrée). */
 function ruleFor(rules: DeployRule[], sourceId: string, root: string): DeployRule {
@@ -178,17 +195,35 @@ export function Deployments() {
     if (loaded) void useDeployments.getState().refreshPlan();
   }, [sourceId, scanKey, loaded]);
 
+  // Astuce React : l'arborescence n'est recalculée que si les espaces ou leurs dépôts
+  // changent, pas à chaque rendu de la vue.
   const groups = useMemo((): Group[] => {
-    const out: Group[] = workspaces.map((w) => ({
-      root: w.path,
-      name: repoName(w.path),
-      repos: scans[w.path]?.scan?.repos.map((r) => r.path) ?? [],
-      loading: !!scans[w.path]?.loading,
-    }));
+    const out: Group[] = workspaces.map((w) => {
+      const entries = scans[w.path]?.scan?.repos ?? [];
+      const tree = buildWorkspaceTree(entries);
+      return {
+        root: w.path,
+        name: repoName(w.path),
+        repos: treeRepos(tree),
+        entries,
+        tree,
+        loading: !!scans[w.path]?.loading,
+      };
+    });
     const inside = new Set(out.flatMap((g) => g.repos));
-    const outside = recents.map((r) => r.path).filter((p) => !inside.has(p));
+    const outside = recents
+      .map((r) => r.path)
+      .filter((p) => !inside.has(p))
+      .sort((a, b) => repoName(a).localeCompare(repoName(b), undefined, { sensitivity: 'base' }));
     if (outside.length)
-      out.push({ root: null, name: t('deployments.outside'), repos: outside, loading: false });
+      out.push({
+        root: null,
+        name: t('deployments.outside'),
+        repos: outside,
+        entries: [],
+        tree: null,
+        loading: false,
+      });
     return out;
   }, [workspaces, scans, recents, t]);
 
@@ -259,18 +294,61 @@ export function Deployments() {
           {t('deployments.noReposBody')}
         </Empty>
       ) : (
-        <div className={`deployments-body ${layout}`}>
-          {layout === 'tree' ? (
-            <>
-              <Tree groups={groups} sourceId={source.id} />
-              <Detail groups={groups} sourceId={source.id} offers={offers} />
-            </>
-          ) : (
-            <Matrix groups={groups} sourceId={source.id} offers={offers} />
-          )}
-          <PlanPane groups={groups} label={source.currentLabel ?? ''} />
-        </div>
+        <Body layout={layout} groups={groups} source={source} offers={offers} />
       )}
+    </div>
+  );
+}
+
+/** Largeur minimale de la colonne centrale (détail ou matrice). */
+const CENTER_MIN = 380;
+/** En dessous : plan sous l'arbre et le détail, sans poignées. */
+const NARROW = PANELS.depTree.min + CENTER_MIN + PANELS.depPlan.min;
+
+/**
+ * Corps de la vue, sur toute la largeur : arbre, détail (ou matrice) et plan, séparés par
+ * des poignées (largeurs mémorisées, double-clic pour revenir à la taille par défaut). La
+ * colonne centrale garde au moins `CENTER_MIN` ; le plan cède la place en premier à
+ * l'arbre. Trop étroit : le plan passe dessous.
+ */
+function Body({
+  layout,
+  groups,
+  source,
+  offers,
+}: {
+  layout: 'tree' | 'matrix';
+  groups: Group[];
+  source: SourceView;
+  offers: Offer[];
+}) {
+  const [ref, width] = useWidthRef<HTMLDivElement>();
+  const treePreferred = useLayout((s) => s.sizes.depTree);
+  const planPreferred = useLayout((s) => s.sizes.depPlan);
+  const tree = layout === 'tree';
+  const narrow = width > 0 && width < NARROW;
+  const measured = width > 0 && !narrow;
+  // Le plan d'abord (l'arbre garde au moins sa largeur minimale), puis l'arbre.
+  const planMax = width - CENTER_MIN - (tree ? PANELS.depTree.min : 0);
+  const planWidth = measured ? Math.min(planPreferred, planMax) : planPreferred;
+  const treeMax = width - CENTER_MIN - planWidth;
+  const treeWidth = measured ? Math.min(treePreferred, treeMax) : treePreferred;
+  // Astuce React : les largeurs passent par des variables CSS, le style reste dans le CSS.
+  const style = { '--dep-tree': `${treeWidth}px`, '--dep-plan': `${planWidth}px` } as CSSProperties;
+
+  return (
+    <div ref={ref} className={`deployments-body ${layout}${narrow ? ' narrow' : ''}`} style={style}>
+      {tree ? (
+        <>
+          <Tree groups={groups} sourceId={source.id} />
+          {!narrow && <Splitter panel="depTree" edge="end" max={treeMax} current={treeWidth} />}
+          <Detail groups={groups} sourceId={source.id} offers={offers} />
+        </>
+      ) : (
+        <Matrix groups={groups} sourceId={source.id} offers={offers} />
+      )}
+      {!narrow && <Splitter panel="depPlan" edge="start" max={planMax} current={planWidth} />}
+      <PlanPane groups={groups} label={source.currentLabel ?? ''} />
     </div>
   );
 }
@@ -296,35 +374,76 @@ function Header({ children }: { children?: ReactNode }) {
 
 /* ── Arbre des espaces et dépôts ──────────────────────────────────────────── */
 
-/** Lignes visibles de l'arbre (filtre sur le nom ou le chemin des dépôts). */
-function useRows(groups: Group[], query: string): Row[] {
+/**
+ * Lignes visibles : chaque espace, puis ses dossiers et dépôts (arborescence de l'espace,
+ * dossiers repliés selon `collapsed`) ; les dépôts hors espace à plat. Avec un filtre (nom
+ * ou chemin des dépôts), tout est déplié pour montrer les résultats.
+ */
+function useRows(groups: Group[], query: string, collapsed?: ReadonlySet<string>): Row[] {
   return useMemo(() => {
     const q = query.trim().toLowerCase();
     const rows: Row[] = [];
+    const walk = (root: string, nodes: WsNode[], depth: number) => {
+      for (const node of nodes) {
+        if (node.kind === 'repo') {
+          rows.push({ type: 'repo', path: node.repo.path, root, depth });
+          continue;
+        }
+        const closed = !q && !!collapsed?.has(dirKey(root, node));
+        rows.push({ type: 'dir', root, dir: node, depth, collapsed: closed });
+        if (!closed) walk(root, node.children, depth + 1);
+      }
+    };
     for (const group of groups) {
-      const repos = q ? group.repos.filter((p) => p.toLowerCase().includes(q)) : group.repos;
-      if (q && !repos.length) continue;
+      if (group.root === null || !group.tree) {
+        const repos = q ? group.repos.filter((p) => p.toLowerCase().includes(q)) : group.repos;
+        if (q && !repos.length) continue;
+        rows.push({ type: 'group', group });
+        for (const path of repos) rows.push({ type: 'repo', path, root: null, depth: 0 });
+        continue;
+      }
+      const tree = q
+        ? buildWorkspaceTree(group.entries.filter((r) => r.path.toLowerCase().includes(q)))
+        : group.tree;
+      if (q && !tree.length) continue;
       rows.push({ type: 'group', group });
-      for (const path of repos) rows.push({ type: 'repo', path, root: group.root });
+      walk(group.root, tree, 0);
     }
     return rows;
-  }, [groups, query]);
+  }, [groups, query, collapsed]);
 }
+
+/** Clé stable d'une ligne (virtualisation). */
+const rowKey = (r: Row) =>
+  r.type === 'group'
+    ? `g:${r.group.root ?? ''}`
+    : r.type === 'dir'
+      ? `d:${dirKey(r.root, r.dir)}`
+      : `r:${r.path}`;
 
 function Tree({ groups, sourceId }: { groups: Group[]; sourceId: string }) {
   const t = useT();
   const [query, setQuery] = useState('');
   const deferred = useDeferredValue(query);
-  const rows = useRows(groups, deferred);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const rows = useRows(groups, deferred, collapsed);
+  // Fonction stable : les lignes de dossier (`memo`) ne se redessinent pas pour rien.
+  const toggleDir = useCallback(
+    (key: string) =>
+      setCollapsed((c) => {
+        const next = new Set(c);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+      }),
+    [],
+  );
   const scrollRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
-    getItemKey: (i) => {
-      const r = rows[i];
-      return r.type === 'group' ? `g:${r.group.root ?? ''}` : `r:${r.path}`;
-    },
+    getItemKey: (i) => rowKey(rows[i]),
     overscan: 12,
   });
 
@@ -352,8 +471,17 @@ function Tree({ groups, sourceId }: { groups: Group[]; sourceId: string }) {
               >
                 {row.type === 'group' ? (
                   <GroupRow group={row.group} sourceId={sourceId} />
+                ) : row.type === 'dir' ? (
+                  <DirRow
+                    root={row.root}
+                    dir={row.dir}
+                    depth={row.depth}
+                    collapsed={row.collapsed}
+                    sourceId={sourceId}
+                    onToggle={toggleDir}
+                  />
                 ) : (
-                  <RepoRow path={row.path} root={row.root} sourceId={sourceId} />
+                  <RepoRow path={row.path} root={row.root} depth={row.depth} sourceId={sourceId} />
                 )}
               </div>
             );
@@ -446,14 +574,83 @@ const GroupRow = memo(function GroupRow({ group, sourceId }: { group: Group; sou
   );
 });
 
+/**
+ * Dossier de l'espace : déplier / replier, et inclure ou exclure d'un coup les dépôts
+ * qu'il contient (exceptions à la règle de l'espace).
+ */
+const DirRow = memo(function DirRow({
+  root,
+  dir,
+  depth,
+  collapsed,
+  sourceId,
+  onToggle,
+}: {
+  root: string;
+  dir: WsDir;
+  depth: number;
+  collapsed: boolean;
+  sourceId: string;
+  onToggle: (key: string) => void;
+}) {
+  const t = useT();
+  const stored = useDeployments((s) =>
+    s.rules.find((r) => r.sourceId === sourceId && r.root === root),
+  );
+  const rule = useMemo(() => stored ?? emptyRule(sourceId, root), [stored, sourceId, root]);
+  const paths = dir.repos.map((r) => r.path);
+  const included = paths.filter((p) => !exceptionOf(rule, p).excluded).length;
+  const state: 'on' | 'off' | 'some' =
+    !rule.items.length || included === 0 ? 'off' : included === paths.length ? 'on' : 'some';
+  const include = () => {
+    if (!rule.items.length) return;
+    let next = rule;
+    for (const p of paths) next = setRepoExcluded(next, p, state === 'on');
+    useDeployments.getState().saveRule(next);
+  };
+  const key = dirKey(root, dir);
+  return (
+    <div className="dep-row dep-dir" style={{ paddingLeft: 28 + depth * INDENT }}>
+      <TriCheck
+        state={state}
+        onChange={include}
+        label={t('deployments.includeAll', { name: dir.name })}
+      />
+      <button
+        type="button"
+        className="dep-row-main"
+        aria-expanded={!collapsed}
+        title={`${root}/${dir.path}`}
+        onClick={() => onToggle(key)}
+      >
+        {collapsed ? (
+          <ChevronRight size={13} className="faint" />
+        ) : (
+          <ChevronDown size={13} className="faint" />
+        )}
+        {collapsed ? (
+          <Folder size={14} className="dep-folder" />
+        ) : (
+          <FolderOpen size={14} className="dep-folder" />
+        )}
+        <span className="dep-name ellipsis">{dir.name}</span>
+        <span className="faint dep-dir-count">{paths.length}</span>
+      </button>
+    </div>
+  );
+});
+
 const RepoRow = memo(function RepoRow({
   path,
   root,
+  depth,
   sourceId,
 }: {
   path: string;
   /** Espace du dépôt ; `null` : hors espace, la règle porte le chemin du dépôt. */
   root: string | null;
+  /** Niveau dans l'arborescence de l'espace. */
+  depth: number;
   sourceId: string;
 }) {
   const t = useT();
@@ -470,7 +667,6 @@ const RepoRow = memo(function RepoRow({
   const e = exceptionOf(rule, path);
   const count = effectiveItems(rule, path).length;
   const select = () => useDeployments.setState({ selected: path });
-  const sub = subFolder(root, path);
 
   const toggle = () => {
     select();
@@ -480,7 +676,10 @@ const RepoRow = memo(function RepoRow({
   };
 
   return (
-    <div className={`dep-row dep-repo${root === null ? ' solo' : ''}${active ? ' active' : ''}`}>
+    <div
+      className={`dep-row dep-repo${root === null ? ' solo' : ''}${active ? ' active' : ''}`}
+      style={root === null ? undefined : { paddingLeft: 28 + depth * INDENT }}
+    >
       {root !== null && (
         <TriCheck
           state={!e.excluded && count > 0 ? 'on' : 'off'}
@@ -492,7 +691,6 @@ const RepoRow = memo(function RepoRow({
         <span className={`dep-name mono ellipsis${e.excluded ? ' faint' : ''}`}>
           {repoName(path)}
         </span>
-        {sub && <span className="faint dep-sub ellipsis">{sub}</span>}
         {pending && <span className="dep-pending" title={t('deployments.pendingHint')} />}
         {e.excluded ? (
           <span className="badge">{t('deployments.excluded')}</span>
@@ -780,6 +978,7 @@ function Matrix({
     (row: Row, o: Offer) => {
       const item = { kind: o.kind, item: o.item };
       const id = itemId(item);
+      if (row.type === 'dir') return null;
       if (row.type === 'group') {
         if (row.group.root === null) return null;
         const rule = ruleFor(rules, sourceId, row.group.root);
@@ -883,7 +1082,7 @@ function Matrix({
             return (
               <div
                 key={v.key}
-                className={`dep-matrix-row${row.type === 'group' ? ' group' : ''}`}
+                className={`dep-matrix-row${row.type === 'repo' ? '' : ` ${row.type}`}`}
                 style={{
                   transform: `translateY(${v.start}px)`,
                   height: ROW_HEIGHT,
@@ -892,11 +1091,26 @@ function Matrix({
               >
                 <span
                   className={`ellipsis${row.type === 'repo' ? ' mono dep-matrix-repo' : ''}`}
-                  title={row.type === 'repo' ? row.path : (row.group.root ?? '')}
+                  title={
+                    row.type === 'repo'
+                      ? row.path
+                      : row.type === 'dir'
+                        ? `${row.root}/${row.dir.path}`
+                        : (row.group.root ?? '')
+                  }
+                  style={
+                    row.type === 'group'
+                      ? undefined
+                      : { paddingLeft: 12 + (row.depth + 1) * INDENT }
+                  }
                 >
                   {row.type === 'group' ? (
                     <>
                       <Folders size={13} /> {row.group.name}
+                    </>
+                  ) : row.type === 'dir' ? (
+                    <>
+                      <FolderOpen size={13} className="dep-folder" /> {row.dir.name}
                     </>
                   ) : (
                     repoName(row.path)
@@ -999,11 +1213,13 @@ function PlanPane({ groups, label }: { groups: Group[]; label: string }) {
   const totals = useMemo(() => planTotals(plan ?? []), [plan]);
   const names = useMemo(() => {
     const map = new Map<string, string>();
-    for (const g of groups)
-      for (const p of g.repos) {
-        const sub = subFolder(g.root, p);
-        map.set(p, g.root === null ? '' : sub ? `${g.name}/${sub}` : g.name);
+    for (const g of groups) {
+      if (g.root === null) for (const p of g.repos) map.set(p, '');
+      for (const r of g.entries) {
+        const sub = r.relative.split('/').slice(0, -1).join('/');
+        map.set(r.path, sub ? `${g.name}/${sub}` : g.name);
       }
+    }
     return map;
   }, [groups]);
 

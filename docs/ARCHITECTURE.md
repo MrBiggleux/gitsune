@@ -227,9 +227,10 @@
   `gitsune-core::assist` ; les consignes sont dans `ai.rs`.
   L'interrupteur « Fonctions IA » (`aiEnabled`) masque toute l'interface liée à l'IA
   (`useAiEnabled`).
-- **Skills personnelles** (`gitsune-core::personal_skills`) : `~/.claude/skills` et
-  `~/.copilot/skills`, éditées dans Réglages › Skills ; celles qu'une source partagée a
-  déployées (manifeste des sources) restent en lecture seule.
+- **Skills personnelles** (`gitsune-core::personal_skills`) : `~/.claude/skills`,
+  `~/.copilot/skills` et `~/.agents/skills` (dossier commun à plusieurs assistants), éditées
+  dans Réglages › Skills › Globales ; celles qu'une source partagée a déployées (manifeste des
+  sources) restent en lecture seule. L'onglet Spécifiques mène aux déploiements dans les dépôts.
 - **Fenêtre** : taille, position et état (agrandie, plein écran) enregistrés à la fermeture et
   rétablis au lancement par `tauri-plugin-window-state` (`.window-state.json` dans le dossier
   de configuration ; position ignorée si son écran n'est plus branché). La fenêtre est créée
@@ -487,7 +488,8 @@ source (`path`), par lequel le moteur la lit (`skill_source_dir`).
 
 - **Copie locale** dans `<données de l'application>/sources/<id>` : un clone extrait sur la
   version visée (HEAD détachée) pour Git — canal « stable » : plus grand tag `vX.Y.Z` (sans
-  pré-version), canal « continu » : `origin/<branche>` — ou une copie pour un dossier, refaite
+  pré-version ; un dépôt sans tag passe au canal continu à l'ajout), canal « continu » :
+  `origin/<branche>` (branches proposées par `SourcesStore::branches`) — ou une copie pour un dossier, refaite
   à côté puis échangée par renommage (`<id>.prev` garde la précédente). Un partage hors ligne
   (`sourceUnavailable`) laisse la dernière copie en service. Le chemin ne change jamais : les
   hooks globaux et les liens de skills suivent les mises à jour sans copie.
@@ -507,7 +509,8 @@ source (`path`), par lequel le moteur la lit (`skill_source_dir`).
   modification ; le moteur relit l'index après `pre-commit`. Ajouté à un hook existant, un
   modèle va dans une section `( … ) || exit 1` avant le `exit 0` final. Testés pour de vrai
   par `crates/gitsune-core/tests/hook_templates.rs` (Unix).
-- **Skills** : déployées dans `~/.claude/skills/<dossier>` et `~/.copilot/skills/<dossier>`
+- **Skills** : déployées dans `~/.claude/skills/<dossier>`, `~/.copilot/skills/<dossier>` et
+  `~/.agents/skills/<dossier>` (`SkillTarget`)
   (assistants choisis par source, skills exclues une à une) par lien symbolique (Unix), jonction
   `mklink /J` (Windows : ni droits d'administrateur ni mode développeur) ou, à défaut, copie.
   Chaque déploiement est noté dans `sources-manifest.json` (chemin, mode, empreintes FNV-1a du

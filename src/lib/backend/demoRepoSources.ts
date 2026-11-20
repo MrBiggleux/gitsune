@@ -570,8 +570,9 @@ export function demoSetDeployRule(rule: DeployRule): DeployRule[] {
     ),
   );
   const clean = { ...rule, repos };
+  // Règle sans élément gardée (comme le moteur) : le plan retire ce qu'elle avait posé.
   rules = rules.filter((r) => !(r.sourceId === rule.sourceId && r.root === rule.root));
-  if (clean.items.length || Object.keys(repos).length) rules.push(clean);
+  rules.push(clean);
   return rules;
 }
 
