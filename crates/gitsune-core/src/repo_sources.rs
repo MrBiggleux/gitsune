@@ -1448,6 +1448,7 @@ mod tests {
             cache: tmp.path().join("cache"),
             claude_skills: tmp.path().join("home/.claude/skills"),
             copilot_skills: tmp.path().join("home/.copilot/skills"),
+            agents_skills: tmp.path().join("home/.agents/skills"),
             prefer_copy: true,
         });
         let info = store
@@ -1553,6 +1554,23 @@ mod tests {
         // Plan refait : plus rien à faire.
         let again = e.store.deploy_plan(&e.id, &want(&[&skill, &block, &hooks]));
         assert!(again[0].add.is_empty() && again[0].remove.is_empty());
+
+        // Tout décocher : la règle vide est gardée, pour que le plan retire ce qu'elle a posé.
+        let rules = e
+            .store
+            .set_deploy_rule(crate::deploy_rules::DeployRule {
+                source_id: e.id.clone(),
+                root: e.p().into(),
+                items: Vec::new(),
+                skill_targets: vec![RepoTarget::Claude],
+                instruction_target: RepoTarget::AgentsMd,
+                mode: RepoMode::Shared,
+                repos: Default::default(),
+            })
+            .unwrap();
+        assert!(rules
+            .iter()
+            .any(|r| r.source_id == e.id && r.root == e.p() && r.items.is_empty()));
 
         // Bloc modifié dans le dépôt puis retiré de la règle : laissé en place.
         let text = e.read("AGENTS.md").replace("Règle v1", "Règle à moi");

@@ -329,6 +329,8 @@ export interface Backend {
   checkSources(id: string | null): Promise<SourcesCheck>;
   updateSource(id: string): Promise<SourcesInfo>;
   rollbackSource(id: string): Promise<SourcesInfo>;
+  /** Branches d'une source Git (copie locale) : la branche par défaut d'abord. */
+  sourceBranches(id: string): Promise<string[]>;
   /** Copie modifiée sur place : la garder (`keep`) ou la remplacer par celle de la source. */
   resolveSourceSkill(
     id: string,

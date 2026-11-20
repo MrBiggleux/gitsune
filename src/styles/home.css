@@ -1119,6 +1119,12 @@
   height: 100%;
   padding-bottom: 16px;
 }
+/* Déploiements : toute la largeur de la vue (colonnes redimensionnables). */
+.home-inner.home-deployments {
+  max-width: none;
+  padding-left: 24px;
+  padding-right: 24px;
+}
 .org-prs {
   display: flex;
   flex: 1;
@@ -1474,17 +1480,26 @@
   color: var(--warn);
 }
 .deployments-body {
-  display: grid;
+  display: flex;
   flex: 1;
-  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(220px, 280px);
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg-elev);
 }
-.deployments-body.matrix {
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+/* Largeurs choisies avec les poignées (variables posées par le composant). */
+.deployments-body > .dep-tree {
+  flex: none;
+  width: var(--dep-tree, 280px);
+}
+.deployments-body > .dep-detail,
+.deployments-body > .dep-matrix {
+  flex: 1;
+}
+.deployments-body > .dep-plan {
+  flex: none;
+  width: var(--dep-plan, 300px);
 }
 
 /* Arbre des espaces et dépôts */
@@ -1684,7 +1699,7 @@
   min-width: 0;
 }
 .dep-matrix-repo {
-  padding-left: 26px !important;
+  padding-left: 26px;
 }
 .dep-matrix-cell {
   display: flex;
@@ -1852,24 +1867,41 @@
   justify-content: center;
 }
 
-/* Écran étroit : le plan passe sous l'arbre et le détail. */
-@media (max-width: 1000px) {
-  .deployments-body,
-  .deployments-body.matrix {
-    grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-    overflow-y: auto;
-  }
-  .deployments-body.matrix {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .dep-plan {
-    grid-column: 1 / -1;
-    border-top: 1px solid var(--border);
-  }
+/* Vue étroite (largeur de la vue, pas de l'écran) : le plan passe sous l'arbre et le
+   détail, sans poignées. */
+.deployments-body.narrow {
+  display: grid;
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow-y: auto;
 }
-.dep-sub {
-  flex: 0 1 auto;
-  max-width: 45%;
+.deployments-body.narrow.matrix {
+  grid-template-columns: minmax(0, 1fr);
+}
+.deployments-body.narrow > .dep-tree,
+.deployments-body.narrow > .dep-plan {
+  width: auto;
+}
+.deployments-body.narrow > .dep-plan {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border);
+}
+/* Dossiers de l'espace dans l'arbre (retrait selon la profondeur, posé par le composant). */
+.dep-dir .dep-name {
+  font-weight: 500;
+}
+.dep-folder {
+  flex: none;
+  color: var(--text-muted);
+}
+.dep-dir-count {
+  flex: none;
+  margin-left: auto;
   font-size: 11px;
+}
+.dep-matrix-row.dir > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
 }

@@ -89,6 +89,21 @@ describe('règle de déploiement de l’espace de démonstration', () => {
     expect(busy).toEqual([PLAYGROUND]);
   });
 
+  it('tout décocher garde la règle et retire des dépôts ce qu’elle avait posé', async () => {
+    const [rule] = await b.deployRules();
+    const rules = await b.setDeployRule({ ...rule, items: [] });
+    const kept = rules.find((r) => r.sourceId === rule.sourceId && r.root === rule.root);
+    expect(kept?.items).toEqual([]);
+    const scan = await b.scanWorkspace(DEMO_ROOT);
+    const plan = await b.deployPlan(
+      rule.sourceId,
+      planRequests(rules, rule.sourceId, { [DEMO_ROOT]: scan.repos.map((r) => r.path) }),
+    );
+    const removed = plan.find((p) => p.path === GITSUNE)?.remove.map((r) => r.item);
+    expect(removed).toContain('revue-de-code');
+    await b.setDeployRule(rule);
+  });
+
   it('un dépôt cloné dans l’espace attend la règle', async () => {
     const path = await b.clone(
       { url: 'https://example.com/contoso/nouveau.git', parent: DEMO_ROOT, name: 'nouveau' },

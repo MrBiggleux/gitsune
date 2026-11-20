@@ -84,7 +84,32 @@ export const ai: Messages['ai'] = {
   },
   skills: {
     intro:
-      'Personal skills, valid in all your repositories: Claude Code reads ~/.claude/skills, GitHub Copilot ~/.copilot/skills. A repository’s own skills are managed in its settings (AI assistants).',
+      'Stored in your user folders, valid in all your repositories. Those deployed there by a shared source are read-only.',
+    places: {
+      global: 'Global',
+      globalHint: 'all repositories',
+      repo: 'Specific',
+      repoHint: 'per repository',
+    },
+    placeIntro: {
+      global:
+        'Installed in your user folders: assistants read them in all your repositories. Nothing is written to the repositories, nothing to commit.',
+      repo: 'Written to a repository (.claude/skills, .github/skills, managed blocks of AGENTS.md…) and shared with the team through a commit: for skills that only apply to some projects.',
+    },
+    dirsTitle: 'Folders read by the assistants',
+    dirs: {
+      claude: 'Read by Claude Code.',
+      copilot: 'Read by GitHub Copilot in agent mode (VS Code, Visual Studio, Copilot CLI).',
+      agents: 'Folder shared by several assistants, read by GitHub Copilot among others.',
+    },
+    dirsDuplicate:
+      'An assistant that reads two of these folders sees a skill present in both twice: for Copilot, one of the last two is enough.',
+    dirCount: { one: '{count} skill', other: '{count} skills' },
+    repoDeploy: 'Choose repositories…',
+    repoDeployHint:
+      'Deployments view: one rule per workspace (all its repositories), with per-repository exceptions.',
+    repoSingle:
+      'For a single repository: repository settings › AI assistants › “From a shared source…”.',
     list: 'Personal skills',
     add: 'New skill',
     empty: 'No personal skill yet.',
@@ -104,7 +129,7 @@ export const ai: Messages['ai'] = {
     nameHint: 'Folder name: lowercase letters, digits and hyphens.',
     exists: 'A skill with this name already exists for this assistant.',
     target: 'Assistant',
-    targets: { claude: 'Claude Code', copilot: 'GitHub Copilot' },
+    targets: { claude: 'Claude Code', copilot: 'GitHub Copilot', agents: 'Agents (shared)' },
     description: 'Description',
     descriptionPlaceholder: 'What the skill does, and when the assistant should use it',
     body: 'Instructions',

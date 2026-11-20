@@ -72,7 +72,7 @@ export const sources = {
     folderPlaceholder: 'C:\\Partage\\skills, \\\\serveur\\partage\\skills ou /srv/skills',
     pickFolder: 'Choisir un dossier',
     name: 'Nom (facultatif)',
-    channel: 'Version suivie',
+    channel: 'Suivre',
     branch: 'Branche (vide : branche par défaut)',
     account: 'Compte',
     policy: 'Mises à jour',
@@ -82,11 +82,18 @@ export const sources = {
     cancel: 'Annuler',
   },
   channel: {
-    stable: 'Stable (dernier tag vX.Y.Z)',
-    continuous: 'Continu (tête d’une branche)',
-    stableShort: 'stable',
-    continuousShort: 'continu',
+    stable: 'Tags',
+    continuous: 'Branche',
+    stableShort: 'suit les tags',
+    continuousShort: 'suit la branche',
   },
+  channelDesc: {
+    stable: 'Mise à jour à chaque nouveau tag vX.Y.Z (le plus récent).',
+    continuous:
+      'Mise à jour à chaque commit poussé sur la branche, sans tag. Un dépôt sans tag vX.Y.Z suit d’office sa branche par défaut.',
+  },
+  branchTitle: 'Branche suivie',
+  branchDesc: 'Vide : branche par défaut du dépôt. Changer de branche vérifie aussitôt.',
   review: {
     title: 'Cette version élargit ce que la source peut faire',
     hint: 'Elle n’a pas été appliquée d’office : relisez ces changements avant « Mettre à jour ».',
@@ -138,10 +145,11 @@ export const sources = {
     '{count} fichier(s) d’instructions : à déployer depuis la page « Assistants IA » d’un dépôt',
   targetsTitle: 'Déployer dans',
   targetsDesc:
-    'Dossiers de l’utilisateur : ces skills s’appliquent dans tous les dépôts. Lien (ou jonction sous Windows), sinon copie.',
+    'Dossiers de l’utilisateur : ces skills s’appliquent dans tous les dépôts, sans rien y écrire. Lien (ou jonction sous Windows), sinon copie.',
   target: {
     claude: 'Claude',
     copilot: 'GitHub Copilot',
+    agents: 'Agents (commun)',
   },
   deploy: {
     ok: 'Déployée',
@@ -167,6 +175,7 @@ export const sources = {
     applied: '« {name} » mise à jour vers {version}',
     upToDate: 'Sources partagées à jour',
     added: 'Source « {name} » ajoutée',
+    followsBranch: '« {name} » n’a aucun tag vX.Y.Z : elle suit sa branche par défaut',
   },
   /** Éléments déployés dans un dépôt (page « Assistants IA », bandeau du dépôt). */
   repo: {

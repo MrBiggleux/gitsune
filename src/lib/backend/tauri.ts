@@ -203,6 +203,7 @@ export const tauriBackend: Backend = {
   checkSources: (id) => call<never>('check_sources')({ id }),
   updateSource: (id) => call<never>('update_source')({ id }),
   rollbackSource: (id) => call<never>('rollback_source')({ id }),
+  sourceBranches: (id) => call<never>('source_branches')({ id }),
   resolveSourceSkill: (id, skill, target, keep) =>
     call<never>('resolve_source_skill')({ id, skill, target, keep }),
   setSourcesCheckHours: (hours) => call<never>('set_sources_check_hours')({ hours }),

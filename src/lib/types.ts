@@ -1649,8 +1649,12 @@ export type SourceKind = 'git' | 'folder';
 /** Dernier tag `vX.Y.Z` (« stable »), ou tête d'une branche (« continu »). */
 export type SourceChannel = 'stable' | 'continuous';
 export type UpdatePolicy = 'auto' | 'prompt';
-/** Assistant dont le dossier de l'utilisateur reçoit les skills. */
-export type SkillTarget = 'claude' | 'copilot';
+/**
+ * Dossier de skills de l'utilisateur (valable dans tous les dépôts) : celui de Claude Code
+ * (`~/.claude/skills`), de GitHub Copilot (`~/.copilot/skills`), ou le dossier commun à
+ * plusieurs assistants (`~/.agents/skills`).
+ */
+export type SkillTarget = 'claude' | 'copilot' | 'agents';
 /** Ressources utilisées d'une source : dépôt commun, ou dépôt dédié aux hooks / aux skills. */
 export type SourceScope = 'all' | 'hooks' | 'skills';
 export type DeployMode = 'link' | 'junction' | 'copy';
@@ -1750,6 +1754,7 @@ export interface SourcesInfo {
   checkHours: number;
   claudeDir: string;
   copilotDir: string;
+  agentsDir: string;
 }
 
 export interface SourceCheck {

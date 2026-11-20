@@ -2871,6 +2871,13 @@ pub async fn rollback_source(state: State<'_, AppState>, id: String) -> CmdResul
     blocking(move || store.rollback(&id)).await
 }
 
+/// Branches d'une source Git (copie locale), pour choisir celle à suivre.
+#[tauri::command]
+pub async fn source_branches(state: State<'_, AppState>, id: String) -> CmdResult<Vec<String>> {
+    let store = state.sources.clone();
+    blocking(move || store.branches(&id)).await
+}
+
 /// Copie modifiée sur place d'une skill : la garder (`keep`) ou la remplacer.
 #[tauri::command]
 pub async fn resolve_source_skill(
@@ -3097,7 +3104,7 @@ pub async fn set_mcp_enabled(state: State<'_, AppState>, enabled: bool) -> CmdRe
     .await
 }
 
-/* ── Skills personnelles (~/.claude/skills, ~/.copilot/skills) ───────────── */
+/* ── Skills personnelles (~/.claude/skills, ~/.copilot/skills, ~/.agents/skills) ── */
 
 #[tauri::command]
 pub async fn personal_skills(

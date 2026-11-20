@@ -149,6 +149,7 @@ pub fn run() {
                 cache: app.path().app_data_dir()?.join("sources"),
                 claude_skills: home.join(".claude").join("skills"),
                 copilot_skills: home.join(".copilot").join("skills"),
+                agents_skills: home.join(".agents").join("skills"),
                 prefer_copy: false,
             });
             app.manage(AppState {
@@ -229,6 +230,7 @@ pub fn run() {
             commands::check_sources,
             commands::update_source,
             commands::rollback_source,
+            commands::source_branches,
             commands::resolve_source_skill,
             commands::set_sources_check_hours,
             commands::use_source_hooks,

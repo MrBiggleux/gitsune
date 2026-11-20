@@ -10,9 +10,10 @@
 //!
 //! Les hooks globaux pointent directement vers `<cache>/hooks` : mettre la source à jour met
 //! les hooks à jour. Les skills sont déployées dans les dossiers de l'utilisateur
-//! (`~/.claude/skills`, `~/.copilot/skills`) par lien symbolique (macOS, Linux), jonction
-//! (Windows, sans droits d'administrateur) ou, à défaut, copie ; chaque déploiement est noté
-//! dans un manifeste pour ne jamais toucher un dossier que Gitsune n'a pas créé.
+//! (`~/.claude/skills`, `~/.copilot/skills`, `~/.agents/skills`) par lien symbolique (macOS,
+//! Linux), jonction (Windows, sans droits d'administrateur) ou, à défaut, copie ; chaque
+//! déploiement est noté dans un manifeste pour ne jamais toucher un dossier que Gitsune n'a
+//! pas créé.
 //!
 //! Ce module ne dépend pas de Tauri : l'application lui donne ses dossiers.
 
@@ -25,7 +26,7 @@ use git2::{build::CheckoutBuilder, FetchPrune, Oid, Repository, Sort};
 use serde::{Deserialize, Serialize};
 
 use crate::ai::parse_frontmatter;
-use crate::error::{Error, Result};
+use crate::error::{Error, ErrorCode, Result};
 use crate::remote::{fetch_options, CredentialProvider, Throttle};
 use crate::types::CloneOptions;
 
@@ -80,15 +81,22 @@ impl SourceScope {
     }
 }
 
-/// Assistant dont le dossier de l'utilisateur reçoit les skills d'une source.
+/// Dossier de skills de l'utilisateur qui reçoit les skills d'une source : celui d'un
+/// assistant (`~/.claude/skills`, `~/.copilot/skills`) ou le dossier commun à plusieurs
+/// assistants (`~/.agents/skills`, lu notamment par GitHub Copilot).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(rename_all = "kebab-case")]
 pub enum SkillTarget {
     Claude,
     Copilot,
+    Agents,
 }
 
-pub const SKILL_TARGETS: [SkillTarget; 2] = [SkillTarget::Claude, SkillTarget::Copilot];
+pub const SKILL_TARGETS: [SkillTarget; 3] = [
+    SkillTarget::Claude,
+    SkillTarget::Copilot,
+    SkillTarget::Agents,
+];
 
 /// Commit apporté par une mise à jour (journal des changements).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -369,6 +377,7 @@ pub struct SourcesInfo {
     /// Dossiers de l'utilisateur qui reçoivent les skills.
     pub claude_dir: String,
     pub copilot_dir: String,
+    pub agents_dir: String,
 }
 
 /// Résultat d'une vérification, pour les notifications.
@@ -407,6 +416,8 @@ pub struct SourcesDirs {
     /// Dossiers de skills de l'utilisateur.
     pub claude_skills: PathBuf,
     pub copilot_skills: PathBuf,
+    /// Dossier commun à plusieurs assistants (`~/.agents/skills`).
+    pub agents_skills: PathBuf,
     /// Copier les skills au lieu de les lier (tests, systèmes sans liens).
     pub prefer_copy: bool,
 }
@@ -519,6 +530,7 @@ impl SourcesStore {
         match target {
             SkillTarget::Claude => &self.dirs.claude_skills,
             SkillTarget::Copilot => &self.dirs.copilot_skills,
+            SkillTarget::Agents => &self.dirs.agents_skills,
         }
     }
 
@@ -537,6 +549,7 @@ impl SourcesStore {
             check_hours: config.check_hours,
             claude_dir: self.dirs.claude_skills.to_string_lossy().into_owned(),
             copilot_dir: self.dirs.copilot_skills.to_string_lossy().into_owned(),
+            agents_dir: self.dirs.agents_skills.to_string_lossy().into_owned(),
         }
     }
 
@@ -721,7 +734,19 @@ impl SourcesStore {
         };
         fs::create_dir_all(&self.dirs.cache)?;
         let installed = match kind {
-            SourceKind::Git => self.install_git(&source, creds),
+            SourceKind::Git => match self.install_git(&source, creds) {
+                // Aucun tag de version (dépôt qui ne publie pas de versions) : la source suit
+                // sa branche par défaut plutôt que d'échouer, sur le clone déjà fait.
+                Err(e)
+                    if e.code == ErrorCode::NoRelease
+                        && source.channel == SourceChannel::Stable =>
+                {
+                    source.channel = SourceChannel::Continuous;
+                    source.branch = None;
+                    self.retarget_git(&source)
+                }
+                other => other,
+            },
             SourceKind::Folder => self.install_folder(&source),
         };
         let (current, label) = match installed {
@@ -1043,6 +1068,38 @@ impl SourcesStore {
         drop(repo);
         checkout(&dir, &target)?;
         Ok((target, label))
+    }
+
+    /// Version visée sur la copie locale déjà récupérée, extraite.
+    fn retarget_git(&self, source: &Source) -> Result<(String, String)> {
+        let dir = self.cache_dir(&source.id);
+        let repo = Repository::open(&dir)?;
+        let (target, label) = git_target(&repo, source)?;
+        drop(repo);
+        checkout(&dir, &target)?;
+        Ok((target, label))
+    }
+
+    /// Branches d'une source Git (copie locale, `origin/*`), pour choisir celle à suivre :
+    /// la branche par défaut d'abord, puis les autres par nom.
+    pub fn branches(&self, id: &str) -> Result<Vec<String>> {
+        let source = self.source(id)?;
+        if source.kind != SourceKind::Git {
+            return Ok(Vec::new());
+        }
+        let repo = Repository::open(self.cache_dir(id))?;
+        let default = default_branch(&repo);
+        let mut out = Vec::new();
+        for branch in repo.branches(Some(git2::BranchType::Remote))? {
+            let (branch, _) = branch?;
+            if let Some(name) = branch.name()?.and_then(|n| n.strip_prefix("origin/")) {
+                if name != "HEAD" {
+                    out.push(name.to_string());
+                }
+            }
+        }
+        out.sort_by_key(|b| (Some(b) != default.as_ref(), b.clone()));
+        Ok(out)
     }
 
     fn check_git(
@@ -2226,17 +2283,20 @@ mod tests {
         store: SourcesStore,
         claude: PathBuf,
         copilot: PathBuf,
+        agents: PathBuf,
     }
 
     fn home(prefer_copy: bool) -> Home {
         let root = tempfile::tempdir().unwrap();
         let claude = root.path().join("claude/skills");
         let copilot = root.path().join("copilot/skills");
+        let agents = root.path().join("agents/skills");
         let store = SourcesStore::load(SourcesDirs {
             config: root.path().join("config"),
             cache: root.path().join("cache"),
             claude_skills: claude.clone(),
             copilot_skills: copilot.clone(),
+            agents_skills: agents.clone(),
             prefer_copy,
         });
         Home {
@@ -2244,6 +2304,7 @@ mod tests {
             store,
             claude,
             copilot,
+            agents,
         }
     }
 
@@ -2461,18 +2522,28 @@ mod tests {
     }
 
     #[test]
-    fn source_sans_version_signalee() {
+    fn source_sans_version_suit_sa_branche() {
         let origin = Origin::new();
         origin.write("skills/a/SKILL.md", "# A\n");
         origin.commit("a");
         let h = home(false);
-        let error = h
-            .store
-            .add(&git_source(&origin), &NoCredentials)
-            .unwrap_err();
-        assert_eq!(error.code, crate::ErrorCode::NoRelease);
-        // Rien de laissé dans le cache.
-        assert!(h.store.info().sources.is_empty());
+        // Aucun tag vX.Y.Z : la source suit sa branche par défaut au lieu d'échouer.
+        let info = h.store.add(&git_source(&origin), &NoCredentials).unwrap();
+        let source = &info.sources[0].source;
+        assert_eq!(source.channel, SourceChannel::Continuous);
+        assert_eq!(source.branch, None);
+        assert!(source.current_label.as_deref().unwrap().contains('@'));
+        assert_eq!(info.sources[0].content.skills.len(), 1);
+
+        // Branches proposées : la branche par défaut d'abord.
+        let id = source.id.clone();
+        let head = origin.repo.head().unwrap().peel_to_commit().unwrap();
+        origin.repo.branch("a-dev", &head, false).unwrap();
+        h.store.check(Some(&id), &no_creds).unwrap();
+        let branches = h.store.branches(&id).unwrap();
+        assert_eq!(branches.len(), 2);
+        assert_ne!(branches[0], "a-dev");
+        assert!(branches.contains(&"a-dev".to_string()));
     }
 
     #[test]
@@ -2539,7 +2610,11 @@ mod tests {
             .set_options(
                 &id,
                 &SourceOptions {
-                    targets: Some(vec![SkillTarget::Claude, SkillTarget::Copilot]),
+                    targets: Some(vec![
+                        SkillTarget::Claude,
+                        SkillTarget::Copilot,
+                        SkillTarget::Agents,
+                    ]),
                     ..Default::default()
                 },
             )
@@ -2547,6 +2622,13 @@ mod tests {
         let link = h.claude.join("a");
         assert!(link.symlink_metadata().unwrap().file_type().is_symlink());
         assert_eq!(fs::read_to_string(link.join("SKILL.md")).unwrap(), "# A\n");
+        // Dossier commun `~/.agents/skills` : déployé comme les autres.
+        let shared = h.agents.join("a");
+        assert!(shared.symlink_metadata().unwrap().file_type().is_symlink());
+        assert_eq!(
+            fs::read_to_string(shared.join("SKILL.md")).unwrap(),
+            "# A\n"
+        );
         let views = &info.sources[0].deployments;
         let foreign = views
             .iter()
@@ -2579,6 +2661,7 @@ mod tests {
         // Retrait de la source : seulement ce que Gitsune a créé.
         h.store.remove(&id).unwrap();
         assert!(h.claude.join("b").symlink_metadata().is_err());
+        assert!(h.agents.join("b").symlink_metadata().is_err());
         assert_eq!(
             fs::read_to_string(h.copilot.join("b/SKILL.md")).unwrap(),
             "à moi"

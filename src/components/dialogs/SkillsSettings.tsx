@@ -4,7 +4,10 @@ import {
   ArrowLeft,
   Eye,
   FilePlus,
+  FolderGit2,
   FolderOpen,
+  Globe,
+  HardDrive,
   Lock,
   PackageOpen,
   Pencil,
@@ -24,19 +27,23 @@ import {
   withBody,
 } from '../../lib/aiAssistants';
 import { backend } from '../../lib/backend';
+import { SKILL_TARGETS, skillDir, targetDir } from '../../lib/skillTargets';
 import type { PersonalSkill, SkillTarget } from '../../lib/types';
 import { aiOptions, openAiSettings, useAiEnabled } from '../../store/assist';
 import { attempt, notify } from '../../store/toasts';
+import { openDeployments } from '../../store/deployments';
 import { useSources } from '../../store/sources';
-import { confirm } from '../../store/ui';
+import { useTabs } from '../../store/tabs';
+import { confirm, useUi } from '../../store/ui';
 import { AiWritePanel } from '../AiWritePanel';
 import { Markdown } from '../Markdown';
 import { Select } from '../Select';
 import { SpellField } from '../SpellField';
 import { Segmented, Spinner } from '../ui';
-import { SourcesSettings } from './SourcesSettings';
+import { SourcesSettings, type SkillPlace } from './SourcesSettings';
 
-const TARGETS: SkillTarget[] = ['claude', 'copilot'];
+/** Onglet affiché (gardé pendant la session quand on revient aux réglages). */
+let lastPlace: SkillPlace = 'global';
 
 /** Skills personnelles (liste vide si les dossiers sont illisibles). */
 const list = () => backend.personalSkills().catch((): PersonalSkill[] => []);
@@ -45,14 +52,22 @@ const list = () => backend.personalSkills().catch((): PersonalSkill[] => []);
 type Editing = { skill: PersonalSkill | null };
 
 /**
- * Réglages › Skills : skills personnelles de l'utilisateur (`~/.claude/skills`,
- * `~/.copilot/skills`), valables dans tous les dépôts. Celles qu'une source partagée a
- * déployées sont en lecture seule.
+ * Réglages › Skills, en deux onglets :
+ * - « Globales » : dossiers de l'utilisateur (`~/.claude/skills`, `~/.copilot/skills`,
+ *   `~/.agents/skills`), valables dans tous les dépôts sans rien y écrire : sources
+ *   partagées déployées là, et skills personnelles (celles d'une source en lecture seule) ;
+ * - « Spécifiques » : sources partagées déployées dans des dépôts choisis (vue
+ *   Déploiements, ou page « Assistants IA » d'un dépôt).
  */
 export function SkillsSettings() {
   const t = useT();
   const [skills, setSkills] = useState<PersonalSkill[] | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [place, setPlaceState] = useState<SkillPlace>(lastPlace);
+  const setPlace = (next: SkillPlace) => {
+    lastPlace = next;
+    setPlaceState(next);
+  };
 
   const load = async () => setSkills(await list());
   // Relues aussi quand les sources changent (skills déployées, retirées, mises à jour).
@@ -100,12 +115,126 @@ export function SkillsSettings() {
 
   return (
     <div className="hooks-section skills-section">
-      <SourcesSettings use="skills" />
+      <div className="skills-places">
+        <Segmented<SkillPlace>
+          value={place}
+          onChange={setPlace}
+          options={(['global', 'repo'] as const).map((value) => ({
+            value,
+            title: t(`ai.skills.placeIntro.${value}`),
+            label: (
+              <>
+                {value === 'global' ? <Globe size={13} /> : <FolderGit2 size={13} />}
+                {t(`ai.skills.places.${value}`)}
+                <span className="faint">· {t(`ai.skills.places.${value}Hint`)}</span>
+              </>
+            ),
+          }))}
+        />
+        <p className="faint">{t(`ai.skills.placeIntro.${place}`)}</p>
+      </div>
+      {place === 'repo' ? (
+        <>
+          <RepoPlace />
+          <SourcesSettings use="skills" place="repo" />
+        </>
+      ) : (
+        <>
+          <SkillDirs skills={skills} />
+          <SourcesSettings use="skills" place="global" />
+          <PersonalSkills
+            skills={skills}
+            onEdit={(skill) => setEditing({ skill })}
+            onRemove={remove}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Dossiers de l'utilisateur, qui les lit, et combien de skills ils contiennent. */
+function SkillDirs({ skills }: { skills: PersonalSkill[] }) {
+  const t = useT();
+  const info = useSources((s) => s.info);
+  return (
+    <div className="skills-dirs">
+      <h3>
+        <HardDrive size={15} /> {t('ai.skills.dirsTitle')}
+      </h3>
+      <ul className="hooks-list">
+        {SKILL_TARGETS.map((target) => {
+          const count = skills.filter((s) => s.target === target).length;
+          const dir = targetDir(info, target);
+          return (
+            <li key={target} title={dir}>
+              <span className="skills-dir-name">{t(`ai.skills.targets.${target}`)}</span>
+              <span className="mono skills-dir-path">{skillDir(target)}</span>
+              <span className="faint ellipsis grow">{t(`ai.skills.dirs.${target}`)}</span>
+              <span className="badge">{t('ai.skills.dirCount', { count })}</span>
+              <button
+                type="button"
+                className="icon-btn small"
+                title={t('ai.skills.openFolder')}
+                aria-label={t('ai.skills.openFolder')}
+                disabled={count === 0}
+                onClick={() => void openInSystem(dir)}
+              >
+                <FolderOpen size={13} />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="faint">{t('ai.skills.dirsDuplicate')}</p>
+    </div>
+  );
+}
+
+/** Onglet « Spécifiques » : où choisir les dépôts qui reçoivent les skills des sources. */
+function RepoPlace() {
+  const t = useT();
+  const installed = useSources((s) => !!s.info?.sources.some((x) => x.current));
+  return (
+    <div className="skills-repo-place">
+      <button
+        type="button"
+        className="btn primary"
+        disabled={!installed}
+        onClick={() => {
+          useUi.getState().close();
+          useTabs.getState().activate(null);
+          openDeployments();
+        }}
+      >
+        <PackageOpen size={14} /> {t('ai.skills.repoDeploy')}
+      </button>
+      <div className="faint">
+        <div>{t('ai.skills.repoDeployHint')}</div>
+        <div>{t('ai.skills.repoSingle')}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Skills personnelles (onglet « Globales »). */
+function PersonalSkills({
+  skills,
+  onEdit,
+  onRemove,
+}: {
+  skills: PersonalSkill[];
+  onEdit: (skill: PersonalSkill | null) => void;
+  onRemove: (skill: PersonalSkill) => void;
+}) {
+  const t = useT();
+  return (
+    <>
       <div className="hooks-list-head hooks-global-head">
         <h3>
           <Wand2 size={15} /> {t('ai.skills.list')}
         </h3>
-        <button type="button" className="btn small" onClick={() => setEditing({ skill: null })}>
+        <button type="button" className="btn small" onClick={() => onEdit(null)}>
           <FilePlus size={14} /> {t('ai.skills.add')}
         </button>
       </div>
@@ -122,7 +251,7 @@ export function SkillsSettings() {
                   <button
                     type="button"
                     className="link-btn mono hook-name"
-                    onClick={() => setEditing({ skill })}
+                    onClick={() => onEdit(skill)}
                   >
                     {skill.name}
                   </button>
@@ -154,7 +283,7 @@ export function SkillsSettings() {
                 type="button"
                 className="icon-btn small"
                 title={t(skill.source ? 'ai.skills.view' : 'ai.skills.edit', { name: skill.name })}
-                onClick={() => setEditing({ skill })}
+                onClick={() => onEdit(skill)}
               >
                 {skill.source ? <Eye size={13} /> : <Pencil size={13} />}
               </button>
@@ -163,7 +292,7 @@ export function SkillsSettings() {
                   type="button"
                   className="icon-btn small"
                   title={t('ai.skills.delete', { name: skill.name })}
-                  onClick={() => remove(skill)}
+                  onClick={() => onRemove(skill)}
                 >
                   <Trash2 size={13} />
                 </button>
@@ -172,7 +301,7 @@ export function SkillsSettings() {
           ))}
         </ul>
       )}
-    </div>
+    </>
   );
 }
 
@@ -236,7 +365,7 @@ function SkillEditor({
   const taken = isNew && existing.some((s) => s.name === slug && s.target === target);
   const dirty = saved !== null && (isNew || draft !== saved);
   const canSave = !readOnly && !saving && !aiRunning && !!slug && !taken && dirty;
-  const path = `~/.${target}/skills/${slug || '…'}/SKILL.md`;
+  const path = `${skillDir(target)}/${slug || '…'}/SKILL.md`;
 
   // Nouvelle skill : le nom saisi devient aussi celui de l'en-tête.
   const rename = (value: string) => {
@@ -314,7 +443,10 @@ function SkillEditor({
               value={target}
               onChange={setTarget}
               aria-label={t('ai.skills.target')}
-              options={TARGETS.map((x) => ({ value: x, label: t(`ai.skills.targets.${x}`) }))}
+              options={SKILL_TARGETS.map((x) => ({
+                value: x,
+                label: `${t(`ai.skills.targets.${x}`)} (${skillDir(x)})`,
+              }))}
             />
           </>
         ) : (

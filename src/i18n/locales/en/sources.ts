@@ -74,7 +74,7 @@ export const sources: Messages['sources'] = {
     folderPlaceholder: 'C:\\Share\\skills, \\\\server\\share\\skills or /srv/skills',
     pickFolder: 'Choose a folder',
     name: 'Name (optional)',
-    channel: 'Tracked version',
+    channel: 'Follow',
     branch: 'Branch (empty: default branch)',
     account: 'Account',
     policy: 'Updates',
@@ -84,11 +84,18 @@ export const sources: Messages['sources'] = {
     cancel: 'Cancel',
   },
   channel: {
-    stable: 'Stable (latest vX.Y.Z tag)',
-    continuous: 'Continuous (branch head)',
-    stableShort: 'stable',
-    continuousShort: 'continuous',
+    stable: 'Tags',
+    continuous: 'Branch',
+    stableShort: 'follows tags',
+    continuousShort: 'follows the branch',
   },
+  channelDesc: {
+    stable: 'Updated on each new vX.Y.Z tag (the latest one).',
+    continuous:
+      'Updated on each commit pushed to the branch, no tags needed. A repository without vX.Y.Z tags follows its default branch automatically.',
+  },
+  branchTitle: 'Followed branch',
+  branchDesc: 'Empty: the repository’s default branch. Changing the branch checks right away.',
   review: {
     title: 'This version widens what the source can do',
     hint: 'It was not applied automatically: review these changes before “Update”.',
@@ -139,10 +146,11 @@ export const sources: Messages['sources'] = {
   instructions: '{count} instruction file(s): deploy them from a repository’s “AI assistants” page',
   targetsTitle: 'Deploy to',
   targetsDesc:
-    'User folders: these skills apply in every repository. Link (or junction on Windows), otherwise copy.',
+    'User folders: these skills apply in every repository, without writing anything to them. Link (or junction on Windows), otherwise copy.',
   target: {
     claude: 'Claude',
     copilot: 'GitHub Copilot',
+    agents: 'Agents (shared)',
   },
   deploy: {
     ok: 'Deployed',
@@ -168,6 +176,7 @@ export const sources: Messages['sources'] = {
     applied: '“{name}” updated to {version}',
     upToDate: 'Shared sources are up to date',
     added: 'Source “{name}” added',
+    followsBranch: '“{name}” has no vX.Y.Z tag: it follows its default branch',
   },
   /** Items deployed in a repository (“AI assistants” page, repository banner). */
   repo: {
