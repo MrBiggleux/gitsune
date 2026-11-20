@@ -180,6 +180,8 @@ export interface Backend {
    * l'affichage allégé automatique (voir lib/renderMode.ts).
    */
   displayInfo(): Promise<DisplayInfo>;
+  /** Taille de l'interface : zoom de la vue web de cette fenêtre (1 : 100 %). */
+  setUiZoom(scale: number): Promise<void>;
   /**
    * Fait approuver une commande du terminal (vide : celui du système) dans une confirmation
    * native ; `false` : refusée.

@@ -383,6 +383,7 @@ pub fn run() {
             commands::open_settings_file,
             commands::programs,
             commands::display_info,
+            commands::set_ui_zoom,
             commands::set_terminal_command,
             commands::set_merge_tool,
             commands::open_path,

@@ -1,4 +1,5 @@
-import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
+import { backend } from '../lib/backend';
 import { liteActive, useRenderEnv } from '../lib/renderMode';
 import { HIGH_CONTRAST_THEMES, isHighContrast, themeFor, type ThemeKind } from '../lib/themes';
 import { CODE_FONTS, ROW_HEIGHTS, useSettings } from '../store/settings';
@@ -83,6 +84,25 @@ export function useAnimations() {
   const reduced = useMedia(motionQuery);
   const lite = useLiteMode();
   return enabled && !reduced && !lite;
+}
+
+/** Taille effective de l'interface (1 : 100 %) : choisie, ou celle du système. */
+export function useUiScale(): number {
+  const uiScale = useSettings((s) => s.uiScale);
+  const system = useRenderEnv((s) => s.textScale);
+  return uiScale === 'system' ? system : uiScale / 100;
+}
+
+/**
+ * Applique la taille de l'interface : zoom de la vue web (Tauri), comme Ctrl+ dans un
+ * navigateur. Tout grandit d'un bloc : textes, icônes, espacements, et les listes
+ * virtualisées mesurent toujours en px CSS.
+ */
+export function useApplyUiScale() {
+  const scale = useUiScale();
+  useEffect(() => {
+    void backend.setUiZoom(scale).catch(() => undefined);
+  }, [scale]);
 }
 
 /**

@@ -387,6 +387,16 @@ export const dialogs: Messages['dialogs'] = {
     accentCustom: 'Custom colour',
     reset: 'Reset',
     display: 'Display',
+    uiScale: 'Interface size',
+    uiScaleDesc:
+      'Enlarges or shrinks the whole interface: text, icons and spacing. Shortcuts: {keys}.',
+    uiScaleSystemDesc:
+      'Follows the text size set in the system ({pct}%), read again when you come back to Gitsune.',
+    uiScaleSystemMac:
+      'macOS offers no text size to applications: 100%. Choose a size to enlarge the interface.',
+    uiScaleSystem: 'System',
+    uiScaleCustom: 'Custom',
+    uiScaleValue: '{pct}%',
     density: 'Density',
     densityDesc: 'Row height in the graph and lists.',
     densityCompact: 'Compact',
@@ -537,6 +547,8 @@ export const dialogs: Messages['dialogs'] = {
       diffBack: 'Diff: back to the graph',
       editorComplete: 'Editor: autocomplete suggestions',
       editorSave: 'Editor: save',
+      zoomIn: 'Enlarge / shrink the interface',
+      zoomReset: 'Interface size to 100%',
     },
     gravatar: 'Gravatar avatars',
     gravatarDesc:

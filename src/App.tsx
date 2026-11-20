@@ -13,7 +13,7 @@ import { TabStrip } from './components/TabStrip';
 import { Toasts } from './components/Toasts';
 import { useCloneLinks } from './hooks/useCloneLinks';
 import { useShortcuts } from './hooks/useShortcuts';
-import { useAnimations, useLiteMode, useTheme } from './hooks/useTheme';
+import { useAnimations, useApplyUiScale, useLiteMode, useTheme } from './hooks/useTheme';
 import { backend } from './lib/backend';
 import { languageInfo } from './i18n';
 import { useAccounts } from './store/accounts';
@@ -32,6 +32,7 @@ import { useWorkspaces } from './store/workspaces';
 
 export function App() {
   useTheme();
+  useApplyUiScale();
   useShortcuts();
   // Liens « Ouvrir avec… » des hébergeurs : dialogue de clone prérempli.
   useCloneLinks();

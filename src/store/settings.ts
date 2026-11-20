@@ -24,6 +24,23 @@ export const CODE_FONTS = {
 };
 export type CodeFont = keyof typeof CODE_FONTS;
 
+/**
+ * Taille de l'interface : pourcentage choisi, ou `system` (taille du texte demandée au
+ * système : Windows, GNOME ; 100 % sur macOS). Appliquée par le zoom de la vue web.
+ */
+export type UiScale = 'system' | number;
+/** Bornes de la taille choisie, en %. */
+export const UI_SCALE_MIN = 50;
+export const UI_SCALE_MAX = 250;
+/** Paliers des raccourcis Ctrl+ / Ctrl− (comme les navigateurs). */
+export const UI_SCALE_STEPS = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250];
+
+/** Palier suivant (`dir` 1) ou précédent (−1) d'une taille, bornée aux extrêmes. */
+export function nextUiScale(current: number, dir: 1 | -1): number {
+  const steps = dir > 0 ? UI_SCALE_STEPS : [...UI_SCALE_STEPS].reverse();
+  return steps.find((s) => (dir > 0 ? s > current : s < current)) ?? steps[steps.length - 1];
+}
+
 /** Hauteur d'une ligne du graphe, en px, selon la densité. */
 export const ROW_HEIGHTS: Record<Density, number> = { compact: 24, normal: 30, comfortable: 36 };
 
@@ -40,6 +57,8 @@ export interface SettingsState {
    * contraste », contraste élevé de Windows…), à la place du thème choisi.
    */
   systemContrast: boolean;
+  /** Taille de toute l'interface (zoom), en % ou celle du système. */
+  uiScale: UiScale;
   density: Density;
   codeFont: CodeFont;
   codeSize: number;
@@ -158,6 +177,7 @@ export const useSettings = create<SettingsState>()(
       darkTheme: DEFAULT_THEMES.dark,
       lightTheme: DEFAULT_THEMES.light,
       accent: '',
+      uiScale: 100,
       density: 'normal',
       codeFont: 'system',
       codeSize: 12.5,

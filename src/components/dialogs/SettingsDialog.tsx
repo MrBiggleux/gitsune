@@ -54,6 +54,8 @@ import {
 import { showSection } from '../repo/sidebarMenu';
 import {
   CODE_FONTS,
+  UI_SCALE_MAX,
+  UI_SCALE_MIN,
   useSettings,
   type CodeFont,
   type Density,
@@ -69,7 +71,7 @@ import type { ExternalGitInfo, GitEngine } from '../../lib/types';
 import type { DialogProps } from './Dialogs';
 import { LanguageSelect } from './LanguageSelect';
 import { FolderInput } from './SimpleDialogs';
-import { isMac, SHORTCUTS, type ShortcutName } from '../../lib/shortcuts';
+import { isMac, SHORTCUTS, shortcutText, type ShortcutName } from '../../lib/shortcuts';
 import { useHelp } from '../../store/help';
 import { useOnboarding } from '../../store/onboarding';
 import { ShortcutKeys } from '../ShortcutKeys';
@@ -415,6 +417,7 @@ function Appearance() {
       </Setting>
 
       <h3>{t('dialogs.settings.display')}</h3>
+      <UiScaleSetting />
       <Setting title={t('dialogs.settings.density')} desc={t('dialogs.settings.densityDesc')}>
         <Segmented<Density>
           value={s.density}
@@ -1049,6 +1052,80 @@ function About() {
  * désactivé ; la description dit ce qui a été détecté (rendu logiciel, session à
  * distance, ou carte graphique) et si l'affichage est allégé en ce moment.
  */
+/**
+ * Taille de toute l'interface, en % : celle du système (taille du texte de Windows ou de
+ * GNOME) ou une valeur choisie. La glissière n'applique la valeur qu'au relâchement : sinon
+ * l'interface grandit sous le pointeur et la glissière se dérobe pendant le geste.
+ */
+function UiScaleSetting() {
+  const t = useT();
+  const uiScale = useSettings((s) => s.uiScale);
+  const set = useSettings((s) => s.set);
+  const systemScale = useRenderEnv((s) => s.textScale);
+  const systemPct = Math.round(systemScale * 100);
+  const system = uiScale === 'system';
+  // Valeur en cours de glissement (astuce React : un état local, le store n'est écrit
+  // qu'une fois, au relâchement).
+  const [draft, setDraft] = useState<number | null>(null);
+  const value = draft ?? (system ? systemPct : uiScale);
+  const commit = () => {
+    if (draft === null) return;
+    set({ uiScale: draft });
+    setDraft(null);
+  };
+  const keys = `${shortcutText('zoomIn', t)} · ${shortcutText('zoomReset', t)}`;
+  const desc = system
+    ? t(isMac ? 'dialogs.settings.uiScaleSystemMac' : 'dialogs.settings.uiScaleSystemDesc', {
+        pct: systemPct,
+      })
+    : t('dialogs.settings.uiScaleDesc', { keys });
+  return (
+    <Setting title={t('dialogs.settings.uiScale')} desc={desc}>
+      <div className="ui-scale">
+        <Segmented<'system' | 'custom'>
+          value={system ? 'system' : 'custom'}
+          onChange={(mode) => set({ uiScale: mode === 'system' ? 'system' : systemPct })}
+          options={[
+            { value: 'system', label: t('dialogs.settings.uiScaleSystem') },
+            { value: 'custom', label: t('dialogs.settings.uiScaleCustom') },
+          ]}
+        />
+        {!system && (
+          <>
+            <input
+              className="range"
+              type="range"
+              min={UI_SCALE_MIN}
+              max={UI_SCALE_MAX}
+              step={5}
+              value={value}
+              aria-label={t('dialogs.settings.uiScale')}
+              aria-valuetext={t('dialogs.settings.uiScaleValue', { pct: value })}
+              onChange={(e) => setDraft(Number(e.target.value))}
+              onPointerUp={commit}
+              onKeyUp={commit}
+              onBlur={commit}
+            />
+            <span className="ui-scale-value">
+              {t('dialogs.settings.uiScaleValue', { pct: value })}
+            </span>
+            <button
+              type="button"
+              className="icon-btn small"
+              title={t('dialogs.settings.reset')}
+              aria-label={t('dialogs.settings.reset')}
+              disabled={value === 100}
+              onClick={() => set({ uiScale: 100 })}
+            >
+              <RotateCcw size={13} />
+            </button>
+          </>
+        )}
+      </div>
+    </Setting>
+  );
+}
+
 function LiteModeSetting() {
   const t = useT();
   const mode = useSettings((s) => s.liteMode);
