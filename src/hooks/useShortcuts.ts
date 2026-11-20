@@ -1,10 +1,20 @@
 import { useEffect } from 'react';
 import { toggleQuickOpen } from '../components/TabStrip';
 import { openRepoFolder, openTerminal } from '../lib/open';
+import { useRenderEnv } from '../lib/renderMode';
 import { isHelpKey } from '../lib/shortcuts';
+import { nextUiScale, useSettings } from '../store/settings';
 import { useHelp } from '../store/help';
 import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
+
+/** Taille de l'interface au palier suivant ou précédent (depuis celle du système, le cas échéant). */
+function zoom(dir: 1 | -1) {
+  const { uiScale, set } = useSettings.getState();
+  const current =
+    uiScale === 'system' ? Math.round(useRenderEnv.getState().textScale * 100) : uiScale;
+  set({ uiScale: nextUiScale(current, dir) });
+}
 
 /** Raccourcis globaux (Ctrl ou ⌘, et F1 pour l'aide ; liste dans lib/shortcuts.ts). */
 export function useShortcuts() {
@@ -38,6 +48,12 @@ export function useShortcuts() {
       else if (key === 'o' && e.shiftKey) ui.open({ kind: 'clone' });
       else if (key === 'o') void openRepoFolder();
       else if (key === ',') ui.open({ kind: 'settings' });
+      // Taille de l'interface : Ctrl+ / Ctrl− par paliers, Ctrl+0 pour 100 %. Lu aussi à la
+      // touche physique (pavé numérique, claviers où « 0 » demande Maj, comme l'AZERTY).
+      else if (key === '+' || key === '=' || e.code === 'NumpadAdd') zoom(1);
+      else if (key === '-' || key === '_' || e.code === 'NumpadSubtract') zoom(-1);
+      else if (key === '0' || e.code === 'Digit0' || e.code === 'Numpad0')
+        useSettings.getState().set({ uiScale: 100 });
       else if (key === 'h' && e.shiftKey) tabs.activate(null);
       else if (/^[1-9]$/.test(key)) {
         // Ctrl+1…8 : n-ième onglet ; Ctrl+9 : le dernier (comme les navigateurs).

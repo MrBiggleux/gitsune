@@ -104,6 +104,7 @@ export const tauriBackend: Backend = {
   openTerminal: (path, admin) => call<void>('open_terminal')({ path, admin }),
   programs: () => call<never>('programs')(),
   displayInfo: () => call<DisplayInfo>('display_info')(),
+  setUiZoom: (scale) => call<void>('set_ui_zoom')({ scale }),
   setTerminalCommand: (command) => call<boolean>('set_terminal_command')({ command }),
   setMergeTool: (tool) => call<boolean>('set_merge_tool')({ tool }),
   openUrl: (url) => openUrl(url),

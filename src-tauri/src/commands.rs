@@ -2993,10 +2993,19 @@ pub fn programs(state: State<'_, AppState>) -> crate::programs::Programs {
     state.programs.get()
 }
 
-/// Environnement d'affichage (session Bureau à distance…), pour l'affichage allégé.
+/// Environnement d'affichage (session Bureau à distance, taille du texte du système…).
+/// Hors du fil de l'interface : sous Linux, la taille du texte est lue par `gsettings`.
 #[tauri::command]
-pub fn display_info() -> crate::display::DisplayInfo {
-    crate::display::display_info()
+pub async fn display_info() -> CmdResult<crate::display::DisplayInfo> {
+    blocking(|| Ok(crate::display::display_info())).await
+}
+
+/// Taille de l'interface (Réglages › Apparence) : zoom de la vue web qui appelle, comme
+/// Ctrl+ dans un navigateur (tout grandit, mises en page et listes comprises).
+#[tauri::command]
+pub fn set_ui_zoom(webview: tauri::Webview, scale: f64) -> CmdResult<()> {
+    let scale = crate::display::normalize_scale(Some(scale));
+    webview.set_zoom(scale).map_err(|e| err!(Task).detail(e))
 }
 
 /// Nouvelle commande du terminal : confirmée dans un dialogue natif (`false` : refusée).

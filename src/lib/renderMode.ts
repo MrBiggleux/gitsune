@@ -28,6 +28,8 @@ export interface RenderEnv {
   software: boolean;
   /** Session Windows ouverte à distance (lue par le moteur, `GetSystemMetrics`). */
   remote: boolean;
+  /** Taille du texte demandée au système (Réglages › Apparence › Taille de l'interface). */
+  textScale: number;
 }
 
 /** Affichage allégé actif : forcé, ou automatique et justifié par l'environnement. */
@@ -40,6 +42,7 @@ export const useRenderEnv = create<RenderEnv>(() => ({
   renderer: '',
   software: false,
   remote: false,
+  textScale: 1,
 }));
 
 /** Nom du moteur WebGL (`null` sans WebGL) ; le contexte de test est libéré aussitôt. */
@@ -60,8 +63,9 @@ let started = false;
 
 /**
  * Détecte le rendu (avant le premier affichage : pas un instant de flou en trop) puis
- * demande au moteur si la session est à distance. Une session peut être reprise à
- * distance, ou sur place : revérifié quand la fenêtre reprend le focus.
+ * demande au moteur si la session est à distance, et la taille du texte du système. Une
+ * session peut être reprise à distance, ou sur place, et la taille du texte changer :
+ * revérifié quand la fenêtre reprend le focus.
  */
 export function initRenderEnv() {
   if (started) return;
@@ -71,9 +75,11 @@ export function initRenderEnv() {
   const check = () =>
     void backend
       .displayInfo()
-      .then(({ remoteSession }) => {
-        if (useRenderEnv.getState().remote !== remoteSession)
-          useRenderEnv.setState({ remote: remoteSession });
+      .then(({ remoteSession, textScale }) => {
+        const env = useRenderEnv.getState();
+        // Store réécrit seulement si quelque chose a changé (pas de rendu pour rien).
+        if (env.remote !== remoteSession || env.textScale !== textScale)
+          useRenderEnv.setState({ remote: remoteSession, textScale });
       })
       .catch(() => undefined);
   check();

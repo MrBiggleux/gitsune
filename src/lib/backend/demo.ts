@@ -1715,8 +1715,14 @@ export const demoBackend: Backend = {
     return copy(demoPrograms);
   },
   async displayInfo() {
-    // Démo : jamais à distance (l'affichage allégé suit alors le moteur WebGL du navigateur).
-    return { remoteSession: false };
+    // Démo : jamais à distance (l'affichage allégé suit alors le moteur WebGL du navigateur) ;
+    // taille du texte « système » simulée par `?textScale=1.25` dans l'adresse.
+    const scale = Number(new URLSearchParams(location.search).get('textScale'));
+    return { remoteSession: false, textScale: scale > 0 ? scale : 1 };
+  },
+  async setUiZoom(scale) {
+    // Démo (navigateur) : `zoom` CSS sur <html>, au plus près du zoom de la vue web.
+    document.documentElement.style.zoom = scale === 1 ? '' : String(scale);
   },
   async setTerminalCommand(command) {
     // Démo : la confirmation native est acceptée d'office.

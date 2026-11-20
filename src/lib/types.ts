@@ -816,6 +816,8 @@ export interface Programs {
 export interface DisplayInfo {
   /** Session Windows ouverte à distance (Bureau à distance, RDP). */
   remoteSession: boolean;
+  /** Taille du texte demandée au système (1 : normale, 1,25 : 125 %…). */
+  textScale: number;
 }
 
 /** Fichier après le passage de l'outil de fusion. */

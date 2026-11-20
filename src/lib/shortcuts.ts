@@ -85,6 +85,9 @@ const DEFS = {
   },
   home: { combo: { mod: true, shift: true, key: 'H' } },
   settings: { combo: { mod: true, key: ',' } },
+  // Taille de l'interface (Réglages › Apparence) : comme le zoom des navigateurs.
+  zoomIn: { combo: { mod: true, key: '+' }, also: { mod: true, key: '−' } },
+  zoomReset: { combo: { mod: true, key: '0' } },
   help: { combo: { key: 'F1' }, mac: { mod: true, shift: true, key: '?' } },
   terminal: { combo: { mod: true, shift: true, key: 'T' } },
   changes: { combo: { mod: true, shift: true, key: 'M' } },

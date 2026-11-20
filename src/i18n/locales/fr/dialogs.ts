@@ -389,6 +389,16 @@ export const dialogs = {
     accentCustom: 'Couleur personnalisée',
     reset: 'Réinitialiser',
     display: 'Affichage',
+    uiScale: 'Taille de l’interface',
+    uiScaleDesc:
+      'Agrandit ou réduit toute l’interface : textes, icônes et espacements. Raccourcis : {keys}.',
+    uiScaleSystemDesc:
+      'Suit la taille du texte réglée dans le système ({pct} %), relue au retour dans Gitsune.',
+    uiScaleSystemMac:
+      'macOS ne propose pas de taille du texte aux applications : 100 %. Choisissez une taille pour agrandir l’interface.',
+    uiScaleSystem: 'Système',
+    uiScaleCustom: 'Choisie',
+    uiScaleValue: '{pct} %',
     density: 'Densité',
     densityDesc: 'Hauteur des lignes du graphe et des listes.',
     densityCompact: 'Compacte',
@@ -541,6 +551,8 @@ export const dialogs = {
       diffBack: 'Diff : retour au graphe',
       editorComplete: 'Éditeur : propositions d’auto-complétion',
       editorSave: 'Éditeur : enregistrer',
+      zoomIn: 'Agrandir / réduire l’interface',
+      zoomReset: 'Taille de l’interface à 100 %',
     },
     gravatar: 'Avatars Gravatar',
     gravatarDesc:

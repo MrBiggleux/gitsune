@@ -389,6 +389,15 @@ export const dialogs: Messages['dialogs'] = {
     accentCustom: 'Prilagođena boja',
     reset: 'Vrati podrazumevano',
     display: 'Prikaz',
+    uiScale: 'Veličina interfejsa',
+    uiScaleDesc: 'Uvećava ili smanjuje ceo interfejs: tekst, ikone i razmake. Prečice: {keys}.',
+    uiScaleSystemDesc:
+      'Prati veličinu teksta podešenu u sistemu ({pct} %), ponovo očitanu kada se vratite u Gitsune.',
+    uiScaleSystemMac:
+      'macOS ne nudi aplikacijama veličinu teksta: 100 %. Izaberite veličinu da uvećate interfejs.',
+    uiScaleSystem: 'Sistem',
+    uiScaleCustom: 'Izabrana',
+    uiScaleValue: '{pct} %',
     density: 'Gustina',
     densityDesc: 'Visina redova u grafu i listama.',
     densityCompact: 'Zbijeno',
@@ -539,6 +548,8 @@ export const dialogs: Messages['dialogs'] = {
       diffBack: 'Diff: povratak na graf',
       editorComplete: 'Editor: predlozi za dovršavanje',
       editorSave: 'Editor: sačuvaj',
+      zoomIn: 'Uvećaj / smanji interfejs',
+      zoomReset: 'Veličina interfejsa na 100 %',
     },
     gravatar: 'Gravatar avatari',
     gravatarDesc:
