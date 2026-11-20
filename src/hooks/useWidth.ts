@@ -30,3 +30,16 @@ export function useWidthRef<T extends HTMLElement>() {
   }, [el]);
   return [setRef, width] as const;
 }
+
+/** Comme `useWidthRef`, pour la hauteur (panneaux qui se partagent une colonne). */
+export function useHeightRef<T extends HTMLElement>() {
+  const [el, setRef] = useState<T | null>(null);
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setHeight(entry.contentRect.height));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el]);
+  return [setRef, height] as const;
+}

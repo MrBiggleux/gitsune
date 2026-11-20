@@ -26,6 +26,9 @@ export const PANELS = {
   // Vue « Déploiements » : arbre des espaces et dépôts, et colonne du plan.
   depTree: { initial: 280, min: 200, max: 10_000 },
   depPlan: { initial: 300, min: 220, max: 10_000 },
+  // Paramètres du dépôt › .gitignore et .gitattributes : hauteur de l'éditeur (le reste
+  // pour la liste des éléments ignorés ou des règles).
+  rulesEditor: { initial: 260, min: 90, max: 10_000 },
 } as const;
 
 export type Panel = keyof typeof PANELS;

@@ -505,7 +505,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**.gitignore**: editor with templates and a preview of the matching files. Right-click a changed file: ignore it, its extension or its folder.',
+            '**.gitignore**: editor with templates and a preview of the matching files, filling the window; the handle between them sets how they share it (also for .gitattributes, double-click: default size). Right-click a changed file: ignore it, its extension or its folder.',
             '**.gitattributes**: line endings, binary files, diff, filters; guided editor in the repository settings.',
             '**Git LFS**: large binary files are stored apart, the repository only keeps a pointer. The **LFS** section manages tracked patterns, filter installation, content download and conversion of files already committed.',
           ],

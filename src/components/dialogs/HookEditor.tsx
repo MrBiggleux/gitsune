@@ -182,7 +182,7 @@ export function HookEditor({
   };
 
   return (
-    <div className="hook-editor">
+    <div className="hook-editor settings-fill">
       <div className="hook-editor-head">
         <button
           type="button"

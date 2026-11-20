@@ -507,7 +507,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**.gitignore**: editor sa šablonima i pregledom obuhvaćenih fajlova. Desni klik na izmenjen fajl: ignorišite njega, njegovu ekstenziju ili folder.',
+            '**.gitignore**: editor sa šablonima i pregledom obuhvaćenih fajlova, koji ispunjavaju prozor; ručica između njih određuje kako ga dele (i za .gitattributes, dvoklik: podrazumevana veličina). Desni klik na izmenjen fajl: ignorišite njega, njegovu ekstenziju ili folder.',
             '**.gitattributes**: krajevi linija, binarni fajlovi, diff, filteri; vođeni editor u podešavanjima repozitorijuma.',
             '**Git LFS**: veliki binarni fajlovi čuvaju se odvojeno, repozitorijum zadržava samo pokazivač. Odeljak **LFS** upravlja praćenim obrascima, instalacijom filtera, preuzimanjem sadržaja i konverzijom već commitovanih fajlova.',
           ],
