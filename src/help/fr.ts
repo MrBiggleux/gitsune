@@ -509,7 +509,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**.gitignore** : éditeur avec modèles et aperçu des fichiers concernés. Clic droit sur un fichier modifié : l’ignorer, lui, son extension ou son dossier.',
+            '**.gitignore** : éditeur avec modèles et aperçu des fichiers concernés, qui remplissent la fenêtre ; la poignée entre les deux règle leur partage (aussi pour .gitattributes, double-clic : taille par défaut). Clic droit sur un fichier modifié : l’ignorer, lui, son extension ou son dossier.',
             '**.gitattributes** : fins de ligne, fichiers binaires, diff, filtres ; éditeur guidé dans les paramètres du dépôt.',
             '**Git LFS** : les gros fichiers binaires sont stockés à part, le dépôt ne garde qu’un pointeur. La section **LFS** gère les motifs suivis, l’installation des filtres, le téléchargement des contenus et la conversion des fichiers déjà commités.',
           ],

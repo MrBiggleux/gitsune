@@ -1,12 +1,15 @@
 import { ChevronDown, RotateCcw, Save } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useHeightRef } from '../../hooks/useWidth';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { IGNORE_TEMPLATES } from '../../lib/gitignore';
 import type { IgnoreTarget } from '../../lib/types';
 import { useRepos } from '../../store/repos';
 import { attempt, notify } from '../../store/toasts';
+import { PANELS, useLayout } from '../../store/layout';
 import { openMenuBelow } from '../Menu';
+import { Splitter } from '../Splitter';
 import { Segmented, Spinner } from '../ui';
 import { IgnorePreviewList, useIgnorePreview } from './IgnorePreview';
 
@@ -79,7 +82,7 @@ export function GitignoreSettings({ path }: { path: string }) {
     );
 
   return (
-    <div className="gitignore-settings">
+    <div className="gitignore-settings settings-fill">
       <p className="faint gitignore-desc">{t('gitignore.settings.desc')}</p>
       <div className="gitignore-toolbar">
         <Segmented<IgnoreTarget>
@@ -125,19 +128,51 @@ export function GitignoreSettings({ path }: { path: string }) {
           )}
         </button>
       </div>
-      {current ? (
-        <RulesEditor
-          value={draft}
-          onChange={setDraft}
-          onSave={() => dirty && void save()}
-          lines={t('gitignore.settings.lines', { count: draft ? draft.split('\n').length : 0 })}
-        />
-      ) : (
-        <div className="gitignore-loading">
-          <Spinner size={16} />
-        </div>
-      )}
-      <IgnorePreviewList {...preview} />
+      <RulesSplit
+        editor={
+          current ? (
+            <RulesEditor
+              value={draft}
+              onChange={setDraft}
+              onSave={() => dirty && void save()}
+              lines={t('gitignore.settings.lines', {
+                count: draft ? draft.split('\n').length : 0,
+              })}
+            />
+          ) : (
+            <div className="gitignore-loading">
+              <Spinner size={16} />
+            </div>
+          )
+        }
+      >
+        <IgnorePreviewList {...preview} />
+      </RulesSplit>
+    </div>
+  );
+}
+
+/** Place gardée sous le séparateur pour la liste (en-tête et quelques lignes), en px. */
+const BELOW_MIN = 130;
+
+/**
+ * Éditeur de règles en haut, liste (éléments ignorés, règles et fichiers) en dessous,
+ * séparés par une poignée : hauteur de l'éditeur mémorisée (`rulesEditor`), double-clic
+ * pour revenir à la taille par défaut ; la liste prend le reste de la fenêtre et défile.
+ */
+export function RulesSplit({ editor, children }: { editor: ReactNode; children: ReactNode }) {
+  const [ref, height] = useHeightRef<HTMLDivElement>();
+  const preferred = useLayout((s) => s.sizes.rulesEditor);
+  // Hauteur connue : l'éditeur laisse toujours de la place à la liste.
+  const max = height > 0 ? Math.max(PANELS.rulesEditor.min, height - BELOW_MIN) : undefined;
+  const size = max === undefined ? preferred : Math.min(preferred, max);
+  return (
+    <div className="rules-split" ref={ref}>
+      <div className="rules-split-editor" style={{ height: size }}>
+        {editor}
+      </div>
+      <Splitter panel="rulesEditor" edge="end" orientation="horizontal" max={max} current={size} />
+      <div className="rules-split-list">{children}</div>
     </div>
   );
 }

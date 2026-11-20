@@ -1975,6 +1975,7 @@
   position: relative;
   display: flex;
   height: 240px;
+  min-height: 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg);
@@ -2265,8 +2266,10 @@
 }
 .hook-editor-body {
   display: flex;
-  /* Hauteur fixe : CodeMirror fait défiler son contenu lui-même. */
-  height: clamp(260px, calc(100vh - 360px), 520px);
+  /* Le reste de la fenêtre (`.settings-fill`) : CodeMirror fait défiler son contenu
+     lui-même. */
+  flex: 1;
+  min-height: 180px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -2345,7 +2348,8 @@
   min-width: 0;
 }
 .hook-templates-list {
-  max-height: 300px;
+  /* Modèles ouverts : l'éditeur garde sa place, même dans une petite fenêtre. */
+  max-height: min(300px, calc(var(--modal-h, 700px) * 0.28));
   overflow-y: auto;
   padding: 4px 10px 10px;
 }
@@ -3897,9 +3901,23 @@
 .skill-editor .skill-name {
   width: 220px;
 }
+/* Instructions : le reste de la fenêtre (`.settings-fill`), la zone défile elle-même. */
+.skill-editor .skill-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 180px;
+  margin: 0;
+}
+.skill-editor .skill-body > .spell-field {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
 .skill-editor .skill-body .textarea {
-  min-height: 240px;
-  resize: vertical;
+  flex: 1;
+  min-height: 0;
+  resize: none;
   font-size: 12.5px;
   line-height: 1.5;
 }
@@ -3909,7 +3927,8 @@
   color: var(--error);
 }
 .skill-preview {
-  max-height: 420px;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
 }
 
@@ -4579,4 +4598,71 @@
   min-width: 44px;
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+/* ── Vues d'édition qui remplissent la fenêtre des réglages ──────────────────
+   Comme « Comptes » et « Assistants IA » : hauteur de la fenêtre (`--modal-h`, posée par
+   la fenêtre redimensionnable ou agrandie), moins son en-tête et les marges de la
+   section ; la zone éditable prend le reste et défile elle-même. */
+.settings-fill {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: calc(var(--modal-h, 700px) - 104px);
+  max-height: calc(100vh - 150px);
+  min-height: 420px;
+}
+.settings-fill > * {
+  flex-shrink: 0;
+}
+.settings-fill > .hook-editor-body,
+.settings-fill > .skill-body,
+.settings-fill > .skill-preview,
+.settings-fill > .rules-split {
+  flex-shrink: 1;
+}
+
+/* .gitignore et .gitattributes : éditeur (hauteur choisie) / poignée / liste. */
+.rules-split {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.rules-split-editor {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-height: 0;
+}
+.rules-split-editor > .ignore-editor {
+  flex: 1;
+  height: auto;
+}
+/* La poignée fait aussi l'espace entre l'éditeur et la liste. */
+.rules-split > .splitter.horizontal {
+  height: 12px;
+  margin: 0;
+}
+.rules-split > .splitter.horizontal::after {
+  top: 4.5px;
+}
+.rules-split-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.rules-split-list > * {
+  flex-shrink: 0;
+}
+.rules-split-list > .ignore-preview {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.rules-split-list .ignore-preview-list {
+  flex: 1;
+  max-height: none;
+  min-height: 0;
 }

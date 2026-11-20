@@ -409,7 +409,7 @@ function SkillEditor({
 
   return (
     <div
-      className="hook-editor skill-editor"
+      className="hook-editor skill-editor settings-fill"
       onKeyDown={(e) => {
         if (e.key === 's' && (e.ctrlKey || e.metaKey)) {
           e.preventDefault();

@@ -27,7 +27,7 @@ import { confirm } from '../../store/ui';
 import { openMenuBelow } from '../Menu';
 import { PathLabel } from '../repo/FileList';
 import { Segmented, Spinner } from '../ui';
-import { RulesEditor } from './GitignoreSettings';
+import { RulesEditor, RulesSplit } from './GitignoreSettings';
 
 const FILE: Record<AttributesTarget, string> = {
   gitattributes: '.gitattributes',
@@ -143,7 +143,7 @@ export function GitattributesSettings({
   };
 
   return (
-    <div className="gitignore-settings">
+    <div className="gitignore-settings settings-fill">
       <p className="faint gitignore-desc">{t('gitattributes.desc')}</p>
       <div className="gitignore-toolbar">
         <Segmented<AttributesTarget>
@@ -211,46 +211,51 @@ export function GitattributesSettings({
           </button>
         </div>
       )}
-      {current ? (
-        <RulesEditor
-          value={draft}
-          onChange={setDraft}
-          onSave={() => dirty && void save()}
-          lines={t('gitignore.settings.lines', { count: draft ? draft.split('\n').length : 0 })}
-          label={FILE[target]}
+      <RulesSplit
+        editor={
+          current ? (
+            <RulesEditor
+              value={draft}
+              onChange={setDraft}
+              onSave={() => dirty && void save()}
+              lines={t('gitignore.settings.lines', { count: draft ? draft.split('\n').length : 0 })}
+              label={FILE[target]}
+            />
+          ) : (
+            <div className="gitignore-loading">
+              <Spinner size={16} />
+            </div>
+          )
+        }
+      >
+        {parsed.problems.length > 0 && (
+          <ul className="attr-problems">
+            {parsed.problems.map((p) => (
+              <li key={p.line}>
+                <TriangleAlert size={13} />
+                <span className="mono faint">{t('gitattributes.line', { line: p.line })}</span>
+                <span>{t(`gitattributes.problems.${p.kind}`)}</span>
+                {p.fix && (
+                  <button
+                    type="button"
+                    className="btn small ghost"
+                    onClick={() => fixLine(p.line, p.fix!)}
+                  >
+                    {t('gitattributes.problems.fix', { pattern: p.fix })}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <ProbePanel
+          probe={probe}
+          onProbe={setProbe}
+          resolved={preview && probe.trim() ? resolveAttributes(parsed, preview.probe) : null}
+          loading={loading}
         />
-      ) : (
-        <div className="gitignore-loading">
-          <Spinner size={16} />
-        </div>
-      )}
-      {parsed.problems.length > 0 && (
-        <ul className="attr-problems">
-          {parsed.problems.map((p) => (
-            <li key={p.line}>
-              <TriangleAlert size={13} />
-              <span className="mono faint">{t('gitattributes.line', { line: p.line })}</span>
-              <span>{t(`gitattributes.problems.${p.kind}`)}</span>
-              {p.fix && (
-                <button
-                  type="button"
-                  className="btn small ghost"
-                  onClick={() => fixLine(p.line, p.fix!)}
-                >
-                  {t('gitattributes.problems.fix', { pattern: p.fix })}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <ProbePanel
-        probe={probe}
-        onProbe={setProbe}
-        resolved={preview && probe.trim() ? resolveAttributes(parsed, preview.probe) : null}
-        loading={loading}
-      />
-      <RulesPreview rules={parsed.rules} preview={preview} loading={loading} />
+        <RulesPreview rules={parsed.rules} preview={preview} loading={loading} />
+      </RulesSplit>
     </div>
   );
 }
