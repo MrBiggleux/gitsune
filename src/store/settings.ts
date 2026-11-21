@@ -99,6 +99,13 @@ export interface SettingsState {
   linkHandlers: boolean;
   /** Commande du terminal (`{path}` : dossier du dépôt) ; vide : terminal du système. */
   terminalCommand: string;
+  /**
+   * Terminal ouvert par le bouton et le raccourci du terminal : un profil détecté (PowerShell 7,
+   * Visual Studio…) ; vide : le terminal par défaut (`terminalCommand`, sinon le système).
+   */
+  terminalProfile: string;
+  /** Profil où s'exécutent les scripts de package.json, par dépôt (absent : comme le terminal). */
+  scriptProfiles: Record<string, string>;
   /** Adresses comptées comme « moi » dans les statistiques de l'accueil. */
   myEmails: string[];
   /** Diff : côte à côte ou unifié, lignes de contexte, fichier entier, espaces. */
@@ -197,6 +204,8 @@ export const useSettings = create<SettingsState>()(
       cloneFromClipboard: true,
       linkHandlers: true,
       terminalCommand: '',
+      terminalProfile: '',
+      scriptProfiles: {},
       myEmails: [],
       diffMode: 'unified',
       diffWrap: true,

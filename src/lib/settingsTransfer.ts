@@ -420,7 +420,12 @@ export function remapFile(file: SettingsFile, mappings: PathMapping[]): Settings
 }
 
 /** Réglages propres à un système (programmes) : laissés de côté d'un système à l'autre. */
-export const MACHINE_SETTINGS = ['mergeTool', 'terminalCommand'] as const;
+export const MACHINE_SETTINGS = [
+  'mergeTool',
+  'terminalCommand',
+  'terminalProfile',
+  'scriptProfiles',
+] as const;
 export type MachineSetting = (typeof MACHINE_SETTINGS)[number];
 
 /** Réglages de l'application à appliquer (sans ceux d'un autre système). */
@@ -432,8 +437,13 @@ export function preferencesToApply(
   const skipped: string[] = [];
   if (file.platform !== platform) {
     for (const key of MACHINE_SETTINGS) {
-      if (settings[key] !== undefined && settings[key] !== null && settings[key] !== '')
-        skipped.push(key);
+      const value = settings[key];
+      const empty =
+        value === undefined ||
+        value === null ||
+        value === '' ||
+        (typeof value === 'object' && Object.keys(value).length === 0);
+      if (!empty) skipped.push(key);
       delete settings[key];
     }
   }

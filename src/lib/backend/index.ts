@@ -45,6 +45,9 @@ import type {
   IgnoreTarget,
   AccountCheck,
   Programs,
+  CustomCommand,
+  PackageScripts,
+  TerminalProfile,
   DisplayInfo,
   InstallOutcome,
   UpdateInfo,
@@ -169,11 +172,27 @@ export interface Backend {
   /** Montre un fichier dans le gestionnaire de fichiers, sans l'ouvrir. */
   revealPath(path: string): Promise<void>;
   /**
-   * Ouvre un terminal dans le dossier `path` ; `admin` : élevé (Windows). La commande est
-   * celle approuvée côté moteur (`setTerminalCommand`), jamais passée ici.
+   * Ouvre un terminal dans le dossier `path` ; `admin` : élevé (Windows) ; `profile` : un
+   * des `terminalProfiles` (sinon le terminal par défaut : la commande approuvée côté moteur
+   * par `setTerminalCommand`, jamais passée ici).
    */
-  openTerminal(path: string, admin: boolean): Promise<void>;
-  /** Programmes approuvés côté moteur : commande du terminal, outil de fusion. */
+  openTerminal(path: string, admin: boolean, profile?: string | null): Promise<void>;
+  /** Terminaux et shells installés (PowerShell, Visual Studio, Git Bash…). */
+  terminalProfiles(): Promise<TerminalProfile[]>;
+  /** Scripts du package.json à la racine du dépôt (`null` : pas de package.json). */
+  packageScripts(path: string): Promise<PackageScripts | null>;
+  /**
+   * Exécute le script `name` du package.json dans un terminal (`profile` : sinon le shell
+   * par défaut). Le moteur relit le fichier ; un script nouveau ou changé est autorisé dans
+   * une confirmation native (`false` : refusé).
+   */
+  runPackageScript(path: string, name: string, profile: string | null): Promise<boolean>;
+  /** Ajoute ou modifie une commande personnalisée (script confirmé nativement ; `false` : refusé). */
+  setCustomCommand(command: CustomCommand): Promise<boolean>;
+  deleteCustomCommand(id: string): Promise<void>;
+  /** Exécute une commande personnalisée dans un terminal, dans le dépôt `path`. */
+  runCustomCommand(path: string, id: string): Promise<void>;
+  /** Programmes approuvés côté moteur : terminal, outil de fusion, commandes personnalisées. */
   programs(): Promise<Programs>;
   /**
    * Environnement d'affichage vu du moteur : session Bureau à distance (Windows), pour

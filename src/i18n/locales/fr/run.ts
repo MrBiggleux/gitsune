@@ -1,0 +1,81 @@
+/** Terminaux installés, scripts de package.json et commandes personnalisées. */
+export const run = {
+  tools: {
+    'windows-terminal': 'Windows Terminal',
+    pwsh: 'PowerShell 7',
+    'windows-powershell': 'Windows PowerShell',
+    cmd: 'Invite de commandes',
+    'git-bash': 'Git Bash',
+    wsl: 'WSL',
+    'vs-powershell': 'Developer PowerShell · {detail}',
+    'vs-cmd': 'Invite de commandes développeur · {detail}',
+    'mac-terminal': 'Terminal',
+    iterm: 'iTerm',
+    linux: '{detail}',
+  },
+  defaultTerminal: 'Terminal par défaut',
+  defaultShell: 'Shell par défaut',
+  installed: 'Terminaux installés',
+  otherTerminals: 'Autres terminaux',
+  terminalHint: 'Clic droit ou flèche : autres terminaux',
+  terminalSettings: 'Réglages du terminal…',
+  commands: 'Commandes et scripts',
+  packageScripts: 'Scripts de package.json · {manager}',
+  allScripts: { one: '{count} script', other: '{count} scripts' },
+  customCommands: 'Commandes personnalisées',
+  empty: 'Ni package.json ni commande pour ce dépôt',
+  manage: 'Gérer les commandes…',
+  failed: 'Exécution de « {name} » impossible',
+  loadFailed: 'Lecture des commandes impossible',
+  saveFailed: 'Enregistrement de la commande impossible',
+  editor: {
+    add: 'Nouvelle commande',
+    name: 'Nom',
+    namePlaceholder: 'Nom de la commande (ex. : Build Visual Studio)',
+    profile: 'Exécuter dans',
+    scope: 'Proposée dans',
+    scopeRepo: 'Ce dépôt',
+    scopeAll: 'Tous les dépôts',
+    script: 'Script',
+    scriptHint:
+      'Exécuté dans le dossier du dépôt, dans un nouveau terminal qui reste ouvert. Gitsune fait confirmer chaque script nouveau ou modifié par une fenêtre du système. Ctrl+Entrée : enregistrer.',
+    save: 'Enregistrer',
+    run: 'Exécuter',
+    edit: 'Modifier',
+    delete: 'Supprimer',
+    deleteTitle: 'Supprimer la commande',
+    deleteMessage: 'Supprimer la commande « {name} » ?',
+    moreLines: { one: '(+{count} ligne)', other: '(+{count} lignes)' },
+    emptyRepo: 'Aucune commande propre à ce dépôt.',
+    emptyGlobal: 'Aucune commande pour tous les dépôts.',
+  },
+  repo: {
+    scriptsTitle: 'Scripts de package.json',
+    scriptsDesc:
+      'Lus dans le package.json à la racine du dépôt et lancés avec {manager} dans un terminal. Gitsune demande une confirmation la première fois qu’un script s’exécute, et à nouveau s’il change.',
+    noPackage: 'Pas de package.json avec des scripts à la racine de ce dépôt.',
+    scriptProfile: 'Exécuter les scripts dans',
+    scriptProfileDesc:
+      'Developer PowerShell de Visual Studio, par exemple, pour un projet qui compile du code natif.',
+    likeTerminal: 'Comme le terminal (Réglages)',
+    commandsTitle: 'Commandes personnalisées',
+    commandsDesc:
+      'Vos propres scripts (variables d’environnement, compilation, plusieurs commandes à la suite), proposés dans le menu Commandes de la barre d’outils.',
+    shared: {
+      one: '{count} commande de tous les dépôts est aussi proposée ici.',
+      other: '{count} commandes de tous les dépôts sont aussi proposées ici.',
+    },
+    sharedLink: 'Réglages › Terminal',
+  },
+  settings: {
+    profile: 'Terminal',
+    profileDesc:
+      'Ouvert par le bouton Terminal et le raccourci ; les autres restent dans le menu du bouton.',
+    missing: 'Terminal introuvable',
+    missingDesc:
+      'Ce terminal n’est plus installé : le bouton Terminal échouera tant qu’un autre n’est pas choisi.',
+    commandsTitle: 'Commandes de tous les dépôts',
+    commandsDesc:
+      'Proposées dans le menu Commandes de chaque dépôt et exécutées dans son dossier. Les commandes propres à un dépôt se règlent dans ses paramètres.',
+  },
+};

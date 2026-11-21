@@ -19,7 +19,7 @@ export const sr: HelpContent = {
       ['Dovrši Conventional Commits tip u rezimeu', 'Tab'],
       ['Checkout grane, apply stash-a (bočna traka)', 'dvoklik'],
       ['Meni grane, commita, fajla ili kartice', 'desni klik'],
-      ['Otvori terminal kao administrator (Windows)', 'desni klik na dugme Terminal'],
+      ['Drugi terminali, kao administrator (Windows)', 'strelica ili desni klik na dugme Terminal'],
       ['Zatvori prozor, pomoć, meni ili paletu', 'Esc'],
     ],
   },
@@ -524,10 +524,11 @@ export const sr: HelpContent = {
       ],
     },
     tools: {
-      title: 'Linkovi, terminal i privremena memorija',
-      summary: '„Otvori sa…” dugmad hostova, kopirani URL, terminal u repozitorijumu.',
+      title: 'Linkovi, terminali i komande',
+      summary:
+        '„Otvori sa…” dugmad hostova, kopirani URL, terminali, skripte iz package.json i prilagođene komande.',
       keywords:
-        'link kloniranje otvori sa x-github-client git-client clipboard privremena memorija url terminal administrator komanda folder duboki linkovi gitsune baku blame istorija poruka',
+        'link kloniranje otvori sa x-github-client git-client clipboard privremena memorija url terminal administrator komanda folder duboki linkovi gitsune baku blame istorija poruka terminali powershell pwsh visual studio developer vswhere komandna linija cmd git bash wsl iterm skripte package.json npm pnpm yarn bun prilagođene komande pokreni',
       blocks: [
         {
           type: 'list',
@@ -535,14 +536,35 @@ export const sr: HelpContent = {
             '**Linkovi za kloniranje**: dugmad „Otvori sa…” hostova (GitHub Desktop, Azure DevOps…) otvaraju popunjen dijalog za clone. Uključuju se u Podešavanja › Git.',
             '**Privremena memorija**: kopirani URL repozitorijuma (link, stranica repozitorijuma, komanda `git clone`) preuzima se pri otvaranju dijaloga za clone.',
             '**Linkovi `gitsune://`**: druge aplikacije iz paketa (Baku) otvaraju Gitsune na tačno određenom mestu: repozitorijum, istoriju fajla, commit, blame linije, granu ili unapred popunjenu poruku commita. Repozitorijum mora postojati na ovom računaru (apsolutna putanja), a parametri se proveravaju; checkout ili pravljenje grane traži potvrdu, a popunjena poruka se nikad ne commituje automatski. Ovaj protokol ostaje povezan i kada su linkovi za clone isključeni.',
-            '**Terminal** u repozitorijumu: {key:terminal}, ili dugme na traci alata (desni klik: kao administrator na Windows-u).',
+          ],
+        },
+        { type: 'h', text: 'Terminali' },
+        {
+          type: 'list',
+          items: [
+            '**Terminal** u repozitorijumu: {key:terminal}, ili dugme na traci alata. Njegova strelica (ili desni klik) nudi druge instalirane terminale: PowerShell 7, Windows PowerShell, komandnu liniju, Git Bash, WSL i, za svaki pronađeni Visual Studio (vswhere), **Developer PowerShell** i razvojnu komandnu liniju; iTerm na macOS-u, instalirane terminale na Linuksu; i otvaranje kao administrator na Windowsu.',
+            '**Podešavanja › Terminal**: terminal koji otvaraju dugme i prečica, na primer Developer PowerShell za projekat koji prevodi C++ ili Rust pomoću MSVC-a i CMake-a.',
           ],
         },
         {
           type: 'p',
-          text: 'Za drugi terminal, upišite njegovu komandu u Podešavanja › Git; `{path}` se zamenjuje folderom repozitorijuma:',
+          text: 'Za terminal koji nije otkriven, ostavite „Podrazumevani terminal” i unesite njegovu komandu (Podešavanja › Terminal); `{path}` se zamenjuje folderom repozitorijuma:',
         },
         { type: 'code', title: 'Komanda terminala', code: 'wezterm start --cwd {path}' },
+        { type: 'h', text: 'Skripte i komande' },
+        {
+          type: 'list',
+          items: [
+            'Dugme **Komande** (▶) na traci alata prikazuje skripte iz `package.json` repozitorijuma i vaše prilagođene komande; nudi ih i paleta ({key:palette}). Svaka se izvršava u novom terminalu, u folderu repozitorijuma, koji ostaje otvoren.',
+            '**Skripte iz package.json**: pokreću se menadžerom paketa projekta (npm, pnpm, Yarn ili Bun, prema `packageManager` ili fajlu zaključavanja). Dolaze iz repozitorijuma: prvo pokretanje skripte traži sistemsku potvrdu koja prikazuje njenu komandu, i ponovo ako se promeni. Parametri repozitorijuma › Komande: terminal u kome se izvršavaju (Developer PowerShell…).',
+            '**Prilagođene komande**: skripta od više redova (promenljive okruženja, čišćenje, prevođenje…), za sve repozitorijume (Podešavanja › Terminal) ili jedan (parametri repozitorijuma › Komande), koju izvršava ljuska izabranog terminala: PowerShell, komandna linija ili `sh`. Svaka nova ili izmenjena skripta potvrđuje se u sistemskom prozoru: Gitsune pokreće samo ono što ste odobrili.',
+          ],
+        },
+        {
+          type: 'code',
+          title: 'Prilagođena komanda (PowerShell)',
+          code: '$env:CMAKE = "C:\\Program Files\\Microsoft Visual Studio\\18\\Professional\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe"\n$env:LIBCLANG_PATH = "C:\\Program Files\\LLVM\\bin"\ncargo clean -p whisper-rs-sys --release\nnpm run app:build',
+        },
         {
           type: 'code',
           title: 'Linkovi gitsune:// (kodirani parametri)',
@@ -568,7 +590,7 @@ export const sr: HelpContent = {
             '**Pravopis**: jezici koji se proveravaju u porukama commitova, lični rečnik.',
             '**AI**: prekidač **AI funkcije** (sakrij sve), dobavljač (Claude, ChatGPT, Gemini, GitHub Copilot, lokalni model ili pristupna tačka kompatibilna sa OpenAI), model i API ključ (ili adresa lokalnog servera ili pristupne tačke), čuva se u sistemskom privesku ključeva ([AI pomoć](#assist)).',
             '**Skillovi**: vaši lični skillovi, koje Claude Code i GitHub Copilot čitaju u svim repozitorijumima; oni iz deljenog izvora su samo za čitanje.',
-            '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, terminal, radni prostori. Nova komanda terminala ili novi alat za spajanje potvrđuje se u sistemskom prozoru (Gitsune pokreće samo tako dozvoljene programe). „Otvori datoteku” nikada ne pokreće program ili skriptu iz repozitorijuma: Gitsune nudi da je prikaže u fascikli. **Git pogon**: prenosi (kloniranje, fetch, pull) mogu ići preko spoljnog Gita, sistemskog ili ugrađenog, bržeg na velikom repozitorijumu (delte na svim jezgrima, paralelno izdvajanje); sve ostalo ostaje ugrađenom pogonu.',
+            '**Git**: identitet, pull, automatski fetch, kloniranje, linkovi, radni prostori; terminal i komande za sve repozitorijume u odeljku **Terminal**. Nova komanda terminala, prilagođena komanda ili novi alat za spajanje potvrđuje se u sistemskom prozoru (Gitsune pokreće samo tako dozvoljene programe). „Otvori datoteku” nikada ne pokreće program ili skriptu iz repozitorijuma: Gitsune nudi da je prikaže u fascikli. **Git pogon**: prenosi (kloniranje, fetch, pull) mogu ići preko spoljnog Gita, sistemskog ili ugrađenog, bržeg na velikom repozitorijumu (delte na svim jezgrima, paralelno izdvajanje); sve ostalo ostaje ugrađenom pogonu.',
             '**Zajednička pravila**: zaštićene i skrivene grane, konvencija poruka… za sve repozitorijume ili za one iz jednog radnog prostora ([Podešavanja repozitorijuma](#repoSettings)).',
             '**Linkovi i tiketi**: klikabilne reference ka Jira, Linear…, i opcioni Jira konektor (naslov, status, dodeljena osoba tiketa) ([Pull requestovi i issues](#pullRequests)).',
             '**Prenos**: za prelazak na drugi računar, **Izvezi…** čuva fajl sa označenim delovima (postavke, nalozi, radni prostor, podešavanja repozitorijuma, hook-ovi i izvori), bez ijedne tajne: tokeni, lozinke ključeva i API ključevi ostaju u privesku ključeva. Na drugom računaru, **Izaberi fajl…** prikazuje sadržaj i **fascikle** koje treba upariti (lična fascikla, radni prostori…), koje se mogu menjati; uvoz dodaje naloge, repozitorijume, oznake i radne prostore postojećim, zamenjuje postavke i podešavanja, pa nudi da **ponovo klonira** repozitorijume koji nedostaju, koji dobijaju svoja podešavanja i kartice. Alat za spajanje i komanda terminala izostaju pri prelasku na drugi sistem; zatim unesite tokene dodatih naloga. Sve što pokreće kod (globalni hook-ovi, deljeni izvori, terminal, alat za spajanje, program za potpisivanje, adresa udaljenog lokalnog AI-ja) navedeno je pod **Proverite pre uvoza** i čeka vašu potvrdu; uvezeni izvori nude ažuriranja bez automatske primene. Akreditivi u adresi remote-a (`https://ja:token@…`) se nikada ne izvoze.',

@@ -24,6 +24,7 @@ export const identity: Messages['identity'] = {
   },
   sections: {
     appearance: 'Izgled',
+    commands: 'Komande',
     identity: 'Identitet',
     remotes: 'Remote-ovi i nalozi',
     signing: 'Potpisivanje',

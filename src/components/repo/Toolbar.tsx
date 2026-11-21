@@ -8,7 +8,7 @@ import {
   ChevronDown,
   CircleDot,
   FolderOpen,
-  ShieldAlert,
+  Play,
   SlidersHorizontal,
   SquareTerminal,
   GitBranchPlus,
@@ -18,20 +18,20 @@ import {
   Tag,
   Workflow,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { useAiEnabled } from '../../store/assist';
 import { useRepoIssues } from '../../store/issues';
 import { useRepos } from '../../store/repos';
+import { useRun } from '../../store/run';
 import { useRepoSettings } from '../../store/repoSettings';
 import { useSettings } from '../../store/settings';
 import { useTabs } from '../../store/tabs';
 import { useUi } from '../../store/ui';
 import { openMenu, openMenuBelow } from '../Menu';
 import { openInSystem, openTerminal } from '../../lib/open';
-import { isWindows } from '../../lib/platform';
 import { supportsIssues } from '../../lib/issues';
 import { formatShortcut } from '../../lib/shortcuts';
 import type { PullStrategy } from '../../lib/types';
@@ -39,6 +39,7 @@ import { ProviderMark } from '../dialogs/common';
 import { hostedRemotes, openOnHost, openOnHostItems, openOnHostLabel } from './openOnHost';
 import { createPrItem, fetchRemoteItems, pushToItem } from './remoteMenus';
 import { RepoIcon } from '../RepoIcon';
+import { commandsMenu, terminalMenu } from './runMenus';
 
 /** Infobulle du bouton Pull selon la stratégie qui s'applique. */
 const PULL_LABELS = {
@@ -76,6 +77,13 @@ export function Toolbar({
     }),
   );
   const open = useUi((s) => s.open);
+  // Terminaux installés lus une fois en arrière-plan (menus d'onglet, palette).
+  useEffect(() => {
+    void useRun
+      .getState()
+      .loadProfiles()
+      .catch(() => undefined);
+  }, []);
   const pullRebase = useSettings((s) => s.pullRebase);
   // Stratégie du dépôt (`pull.rebase`, `pull.ff=only`), sinon le réglage global.
   const repoPull = useRepoSettings((s) => s.infos[path]?.effective.pull);
@@ -386,30 +394,43 @@ export function Toolbar({
         >
           <FolderOpen size={17} />
         </button>
+        <div className="icon-split">
+          <button
+            type="button"
+            className="icon-btn"
+            title={`${t('repo.toolbar.terminal')} (${formatShortcut({ mod: true, shift: true, key: 'T' }, t)})\n${t('run.terminalHint')}`}
+            onClick={() => void openTerminal(path)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              const point = { clientX: e.clientX, clientY: e.clientY, preventDefault() {} };
+              void terminalMenu(path).then((items) => openMenu(point, items));
+            }}
+          >
+            <SquareTerminal size={17} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn icon-split-more"
+            aria-label={t('run.otherTerminals')}
+            title={t('run.otherTerminals')}
+            onClick={(e) => {
+              const el = e.currentTarget.parentElement!;
+              void terminalMenu(path).then((items) => openMenuBelow(el, items));
+            }}
+          >
+            <ChevronDown size={12} />
+          </button>
+        </div>
         <button
           type="button"
           className="icon-btn"
-          title={`${t('repo.toolbar.terminal')} (${formatShortcut({ mod: true, shift: true, key: 'T' }, t)})${isWindows ? `\n${t('repo.toolbar.terminalAdminHint')}` : ''}`}
-          onClick={() => void openTerminal(path)}
-          onContextMenu={
-            isWindows
-              ? (e) =>
-                  openMenu(e, [
-                    {
-                      label: t('repo.toolbar.terminal'),
-                      icon: <SquareTerminal size={15} />,
-                      onClick: () => void openTerminal(path),
-                    },
-                    {
-                      label: t('repo.toolbar.terminalAdmin'),
-                      icon: <ShieldAlert size={15} />,
-                      onClick: () => void openTerminal(path, true),
-                    },
-                  ])
-              : undefined
-          }
+          title={t('run.commands')}
+          onClick={(e) => {
+            const el = e.currentTarget;
+            void commandsMenu(path).then((items) => openMenuBelow(el, items));
+          }}
         >
-          <SquareTerminal size={17} />
+          <Play size={17} />
         </button>
         <button
           type="button"

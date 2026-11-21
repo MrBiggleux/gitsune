@@ -1,10 +1,13 @@
 //! Ce que Gitsune lance ou écrit à la demande de l'interface, gardé côté moteur pour qu'une
 //! faille de la webview ne vaille pas exécution de code :
 //!
-//! - **programmes approuvés** (`<config>/programs.json`) : commande du terminal et outil de
-//!   fusion. Un changement passe par une confirmation **native** (hors de la webview) qui
-//!   montre la commande exacte ; l'interface ne fait ensuite que demander « ouvrir le
-//!   terminal » ou « lancer l'outil de fusion » ;
+//! - **programmes approuvés** (`<config>/programs.json`) : commande du terminal, outil de
+//!   fusion et commandes personnalisées. Un changement passe par une confirmation **native**
+//!   (hors de la webview) qui montre la commande exacte ; l'interface ne fait ensuite que
+//!   demander « ouvrir le terminal », « lancer l'outil de fusion » ou « exécuter la commande
+//!   n° … » ;
+//! - **scripts de package.json** : relus par le moteur, approuvés une fois par dépôt et par
+//!   script (confirmation native, à nouveau si le script change) ;
 //! - **ouverture de fichiers** : un fichier exécutable (programme, script, raccourci) n'est
 //!   jamais ouvert, seulement montré dans son dossier ;
 //! - **fichiers de réglages** : écrits ou lus seulement à l'emplacement choisi dans un
@@ -28,6 +31,37 @@ pub struct Programs {
     /// Outil de fusion externe (`None` : aucun).
     #[serde(default)]
     pub merge_tool: Option<MergeTool>,
+    /// Commandes personnalisées (scripts lancés dans un terminal).
+    #[serde(default)]
+    pub commands: Vec<CustomCommand>,
+    /// Scripts de package.json autorisés (dépôt, nom, commande approuvée).
+    #[serde(default)]
+    pub package_scripts: Vec<ApprovedScript>,
+}
+
+/// Commande personnalisée : un script exécuté dans un terminal, dans le dossier du dépôt.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomCommand {
+    pub id: String,
+    pub name: String,
+    /// Script (plusieurs lignes), pour le shell du profil.
+    pub script: String,
+    /// Profil du terminal (`None` : shell par défaut des scripts).
+    #[serde(default)]
+    pub profile: Option<String>,
+    /// Dépôt où la commande est proposée (`None` : tous).
+    #[serde(default)]
+    pub repo: Option<String>,
+}
+
+/// Script de package.json autorisé, tel qu'il était à l'autorisation.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovedScript {
+    pub repo: String,
+    pub name: String,
+    pub command: String,
 }
 
 pub struct ProgramsStore {
@@ -105,15 +139,134 @@ impl ProgramsStore {
         })?;
         Ok(true)
     }
+
+    /// Ajoute ou modifie une commande personnalisée ; un script nouveau ou changé doit être
+    /// accepté dans un dialogue natif. Renvoie `false` si l'utilisateur refuse.
+    pub fn set_command(
+        &self,
+        app: &tauri::AppHandle,
+        command: CustomCommand,
+    ) -> Result<bool, Error> {
+        let command = clean_command(command)?;
+        let current = self.get();
+        let known = current
+            .commands
+            .iter()
+            .any(|c| c.id == command.id && c.script == command.script);
+        if !known {
+            let shown = format!("« {} »\n\n{}", command.name, command.script);
+            if !approve(app, "Commande personnalisée", &shown) {
+                return Ok(false);
+            }
+        }
+        self.save(with_command(current, command))?;
+        Ok(true)
+    }
+
+    /// Retire une commande personnalisée.
+    pub fn delete_command(&self, id: &str) -> Result<(), Error> {
+        let mut next = self.get();
+        next.commands.retain(|c| c.id != id);
+        self.save(next)
+    }
+
+    /// Commande personnalisée `id`.
+    pub fn command(&self, id: &str) -> Option<CustomCommand> {
+        self.get().commands.into_iter().find(|c| c.id == id)
+    }
+
+    /// Le script `name` de package.json (de `repo`) peut-il s'exécuter ? Déjà autorisé tel
+    /// quel, ou accepté maintenant dans un dialogue natif (`false` : refusé).
+    pub fn allow_package_script(
+        &self,
+        app: &tauri::AppHandle,
+        repo: &str,
+        name: &str,
+        command: &str,
+    ) -> Result<bool, Error> {
+        let current = self.get();
+        if is_approved(&current, repo, name, command) {
+            return Ok(true);
+        }
+        let accepted = ask(
+            app,
+            "Autoriser : script de package.json",
+            &format!(
+                "Gitsune va exécuter le script « {name} » du package.json de :\n{repo}\n\n{command}\n\nIl vient du dépôt : ne l'autorisez que si vous faites confiance à son contenu. Gitsune redemandera s'il change."
+            ),
+        );
+        if !accepted {
+            return Ok(false);
+        }
+        self.save(with_approved(current, repo, name, command))?;
+        Ok(true)
+    }
+}
+
+/// Commande nettoyée (espaces autour du nom, champs vides), refusée si incomplète.
+fn clean_command(command: CustomCommand) -> Result<CustomCommand, Error> {
+    let filled = |v: Option<String>| v.map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+    let command = CustomCommand {
+        id: command.id.trim().to_string(),
+        name: command.name.trim().to_string(),
+        script: command.script.trim_end().to_string(),
+        profile: filled(command.profile),
+        repo: filled(command.repo),
+    };
+    if command.id.is_empty() || command.name.is_empty() {
+        bail!(NameRequired);
+    }
+    if command.script.trim().is_empty() {
+        bail!(CommandFailed, command.name);
+    }
+    Ok(command)
+}
+
+/// `programs` avec `command` ajoutée, ou remplaçant celle de même identifiant (à sa place).
+fn with_command(mut programs: Programs, command: CustomCommand) -> Programs {
+    match programs.commands.iter_mut().find(|c| c.id == command.id) {
+        Some(existing) => *existing = command,
+        None => programs.commands.push(command),
+    }
+    programs
+}
+
+fn is_approved(programs: &Programs, repo: &str, name: &str, command: &str) -> bool {
+    programs
+        .package_scripts
+        .iter()
+        .any(|s| s.repo == repo && s.name == name && s.command == command)
+}
+
+/// `programs` avec le script autorisé (remplace une autorisation plus ancienne).
+fn with_approved(mut programs: Programs, repo: &str, name: &str, command: &str) -> Programs {
+    programs
+        .package_scripts
+        .retain(|s| !(s.repo == repo && s.name == name));
+    programs.package_scripts.push(ApprovedScript {
+        repo: repo.into(),
+        name: name.into(),
+        command: command.into(),
+    });
+    programs
 }
 
 /// Confirmation native : la webview ne peut ni l'afficher à sa façon ni y répondre.
 fn approve(app: &tauri::AppHandle, what: &str, command: &str) -> bool {
-    app.dialog()
-        .message(format!(
+    ask(
+        app,
+        &format!("Autoriser : {what}"),
+        &format!(
             "Gitsune lancera ce programme à votre demande :\n\n{command}\n\nNe l'autorisez que si vous venez de le saisir ou de le choisir dans les Réglages."
-        ))
-        .title(format!("Autoriser : {what}"))
+        ),
+    )
+}
+
+/// Dialogue natif Autoriser / Refuser.
+fn ask(app: &tauri::AppHandle, title: &str, message: &str) -> bool {
+    app.dialog()
+        .message(message)
+        .title(title)
         .kind(MessageDialogKind::Warning)
         .buttons(MessageDialogButtons::OkCancelCustom(
             "Autoriser".into(),
@@ -390,12 +543,56 @@ mod tests {
         store
             .save(Programs {
                 terminal: Some("wt -d {dir}".into()),
-                merge_tool: None,
+                ..Programs::default()
             })
             .unwrap();
         let reloaded = ProgramsStore::load(file);
         assert_eq!(reloaded.get().terminal.as_deref(), Some("wt -d {dir}"));
         assert_eq!(safe_file_name("../../x.json"), "x.json");
+        // Ancien fichier (sans commandes) : relu tel quel.
+        std::fs::write(dir.path().join("ancien.json"), r#"{"terminal":null}"#).unwrap();
+        let old = ProgramsStore::load(dir.path().join("ancien.json"));
+        assert!(old.get().commands.is_empty());
+    }
+
+    #[test]
+    fn commandes_et_scripts_autorises() {
+        let command = |id: &str, script: &str| CustomCommand {
+            id: id.into(),
+            name: " Build ".into(),
+            script: script.into(),
+            profile: Some(String::new()),
+            repo: None,
+        };
+        let clean = clean_command(command("a", "cargo build\n\n")).unwrap();
+        assert_eq!(
+            (clean.name.as_str(), clean.script.as_str()),
+            ("Build", "cargo build")
+        );
+        assert_eq!(clean.profile, None);
+        assert!(clean_command(command("", "x")).is_err());
+        assert!(clean_command(command("a", "  \n")).is_err());
+        let programs = with_command(Programs::default(), clean.clone());
+        let programs = with_command(programs, clean_command(command("b", "y")).unwrap());
+        let programs = with_command(programs, clean_command(command("a", "z")).unwrap());
+        let scripts: Vec<&str> = programs
+            .commands
+            .iter()
+            .map(|c| c.script.as_str())
+            .collect();
+        assert_eq!(scripts, ["z", "y"]);
+        // Script de package.json : autorisé pour ce dépôt, ce nom et cette commande.
+        let programs = with_approved(programs, "/r", "build", "vite build");
+        assert!(is_approved(&programs, "/r", "build", "vite build"));
+        assert!(!is_approved(
+            &programs,
+            "/r",
+            "build",
+            "vite build && rm -rf ~"
+        ));
+        assert!(!is_approved(&programs, "/autre", "build", "vite build"));
+        let programs = with_approved(programs, "/r", "build", "tsc");
+        assert_eq!(programs.package_scripts.len(), 1);
         assert_eq!(safe_file_name(".."), "gitsune-reglages.json");
     }
 }

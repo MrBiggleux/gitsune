@@ -18,6 +18,7 @@ mod links;
 mod programs;
 mod providers;
 mod repo_filter;
+mod scripts;
 mod secrets;
 mod ssh_keys;
 mod terminal;
@@ -178,6 +179,12 @@ pub fn run() {
             commands::forget_ssh_key,
             commands::delete_ssh_key,
             commands::open_terminal,
+            commands::terminal_profiles,
+            commands::package_scripts,
+            commands::run_package_script,
+            commands::set_custom_command,
+            commands::delete_custom_command,
+            commands::run_custom_command,
             commands::log_frontend,
             commands::log_dir,
             commands::open_repo,

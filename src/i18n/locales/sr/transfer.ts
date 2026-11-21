@@ -118,7 +118,12 @@ export const transfer: Messages['transfer'] = {
       other: 'Upisano {count} globalnih hook-ova',
     },
     skipped: 'Izostavljeno (specifično za drugi sistem): {items}.',
-    skippedItems: { mergeTool: 'alat za spajanje', terminalCommand: 'komanda terminala' },
+    skippedItems: {
+      mergeTool: 'alat za spajanje',
+      terminalCommand: 'komanda terminala',
+      terminalProfile: 'izabrani terminal',
+      scriptProfiles: 'terminali skripti',
+    },
     openAccounts: 'Otvori naloge',
     errors: 'Nije uvezeno',
     missingTitle: 'Repozitorijumi kojih nema na ovom računaru',

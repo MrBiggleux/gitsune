@@ -32,6 +32,7 @@ import { transfer } from './transfer';
 import { compare } from './compare';
 import { jira } from './jira';
 import { deployments } from './deployments';
+import { run } from './run';
 
 /** Référence des traductions : son type définit les clés (voir i18n/index.ts). */
 export const fr = {
@@ -69,4 +70,5 @@ export const fr = {
   compare,
   jira,
   deployments,
+  run,
 };
