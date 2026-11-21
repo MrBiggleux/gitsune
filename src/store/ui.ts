@@ -5,6 +5,7 @@ import type { FlowKind } from '../lib/types';
 /** Sections des paramètres d'un dépôt. */
 export type RepoSettingsSection =
   | 'appearance'
+  | 'commands'
   | 'identity'
   | 'remotes'
   | 'signing'

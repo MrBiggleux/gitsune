@@ -19,7 +19,10 @@ export const en: HelpContent = {
       ['Complete the Conventional Commits type of the summary', 'Tab'],
       ['Check out a branch, apply a stash (sidebar)', 'double-click'],
       ['Menu of a branch, commit, file or tab', 'right-click'],
-      ['Open a terminal as administrator (Windows)', 'right-click the Terminal button'],
+      [
+        'Other terminals, as administrator (Windows)',
+        'arrow or right-click on the Terminal button',
+      ],
       ['Close a dialog, help, a menu or the palette', 'Esc'],
     ],
   },
@@ -522,10 +525,11 @@ export const en: HelpContent = {
       ],
     },
     tools: {
-      title: 'Links, terminal and clipboard',
-      summary: 'Hosts’ “Open with…” buttons, copied URL, terminal in the repository.',
+      title: 'Links, terminals and commands',
+      summary:
+        'Hosts’ “Open with…” buttons, copied URL, terminals, package.json scripts and custom commands.',
       keywords:
-        'clone link open with x-github-client git-client clipboard url terminal administrator command folder deep links gitsune baku blame history message',
+        'clone link open with x-github-client git-client clipboard url terminal administrator command folder deep links gitsune baku blame history message terminals powershell pwsh visual studio developer vswhere command prompt cmd git bash wsl iterm scripts package.json npm pnpm yarn bun custom commands run',
       blocks: [
         {
           type: 'list',
@@ -533,14 +537,35 @@ export const en: HelpContent = {
             '**Clone links**: the hosts’ “Open with…” buttons (GitHub Desktop, Azure DevOps…) open the clone dialog prefilled. Turn them on in Settings › Git.',
             '**Clipboard**: a copied repository URL (link, repository page, `git clone` command) is picked up when the clone dialog opens.',
             '**`gitsune://` links**: the other applications of the suite (Baku) open Gitsune at a precise place: a repository, a file’s history, a commit, the blame of a line, a branch, or a prefilled commit message. The repository must exist on this machine (absolute path) and the parameters are checked; checking out or creating a branch asks for confirmation, and a prefilled message is never committed automatically. This protocol stays associated even when clone links are disabled.',
-            '**Terminal** in the repository: {key:terminal}, or the toolbar button (right-click: as administrator on Windows).',
+          ],
+        },
+        { type: 'h', text: 'Terminals' },
+        {
+          type: 'list',
+          items: [
+            '**Terminal** in the repository: {key:terminal}, or the toolbar button. Its arrow (or a right-click) offers the other installed terminals: PowerShell 7, Windows PowerShell, Command Prompt, Git Bash, WSL and, for each Visual Studio found (vswhere), **Developer PowerShell** and the Developer Command Prompt; iTerm on macOS, the installed terminals on Linux; and opening as administrator on Windows.',
+            '**Settings › Terminal**: the terminal opened by the button and the shortcut, for instance Developer PowerShell for a project that builds C++ or Rust with MSVC and CMake.',
           ],
         },
         {
           type: 'p',
-          text: 'For another terminal, set its command in Settings › Git; `{path}` is replaced by the repository folder:',
+          text: 'For a terminal that is not detected, keep “Default terminal” and enter its command (Settings › Terminal); `{path}` is replaced by the repository folder:',
         },
         { type: 'code', title: 'Terminal command', code: 'wezterm start --cwd {path}' },
+        { type: 'h', text: 'Scripts and commands' },
+        {
+          type: 'list',
+          items: [
+            'The toolbar’s **Commands** button (▶) lists the repository’s `package.json` scripts and your custom commands; the palette ({key:palette}) offers them too. Each one runs in a new terminal, in the repository folder, which stays open.',
+            '**package.json scripts**: started with the project’s package manager (npm, pnpm, Yarn or Bun, from `packageManager` or the lock file). They come from the repository: the first run of a script asks for a system confirmation showing its command, and again if it changes. Repository settings › Commands: the terminal they run in (Developer PowerShell…).',
+            '**Custom commands**: a multi-line script (environment variables, cleanup, build…), for all repositories (Settings › Terminal) or a single one (repository settings › Commands), run by the chosen terminal’s shell: PowerShell, Command Prompt or `sh`. Every new or changed script is confirmed in a system window: Gitsune only runs what you approved.',
+          ],
+        },
+        {
+          type: 'code',
+          title: 'Custom command (PowerShell)',
+          code: '$env:CMAKE = "C:\\Program Files\\Microsoft Visual Studio\\18\\Professional\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe"\n$env:LIBCLANG_PATH = "C:\\Program Files\\LLVM\\bin"\ncargo clean -p whisper-rs-sys --release\nnpm run app:build',
+        },
         {
           type: 'code',
           title: 'gitsune:// links (encoded parameters)',
@@ -566,7 +591,7 @@ export const en: HelpContent = {
             '**Spelling**: languages checked in commit messages, personal dictionary.',
             '**AI**: **AI features** switch (hide everything), provider (Claude, ChatGPT, Gemini, GitHub Copilot, local model or OpenAI compatible endpoint), model and API key (or address of the local server or of the endpoint), stored in the system keychain ([AI helpers](#assist)).',
             '**Skills**: your personal skills, read by Claude Code and GitHub Copilot in every repository; those from a shared source are read-only.',
-            '**Git**: identity, pull, automatic fetch, cloning, links, terminal, workspaces. A new terminal command or merge tool is confirmed in a system window (Gitsune only starts programs allowed this way). “Open file” never runs a program or script from the repository: Gitsune offers to show it in its folder. **Git engine**: transfers (clone, fetch, pull) can go through the external Git, system or bundled, faster on a large repository (deltas resolved on every core, parallel checkout); everything else stays with the embedded engine.',
+            '**Git**: identity, pull, automatic fetch, cloning, links, workspaces; terminal and commands for all repositories under **Terminal**. A new terminal command, custom command or merge tool is confirmed in a system window (Gitsune only starts programs allowed this way). “Open file” never runs a program or script from the repository: Gitsune offers to show it in its folder. **Git engine**: transfers (clone, fetch, pull) can go through the external Git, system or bundled, faster on a large repository (deltas resolved on every core, parallel checkout); everything else stays with the embedded engine.',
             '**Common rules**: protected and hidden branches, message convention… for all repositories or those of a workspace ([Repository settings](#repoSettings)).',
             '**Links and issues**: clickable references to Jira, Linear…, and an optional Jira connector (title, status, assignee of tickets) ([Pull requests and issues](#pullRequests)).',
             '**Transfer**: to move to another machine, **Export…** saves a file with the checked parts (preferences, accounts, workspace, repository settings, hooks and sources), without any secret: tokens, passphrases and API keys stay in the keychain. On the other machine, **Choose a file…** shows its content and the **folders** to match (home folder, workspaces…), which you can edit; the import adds accounts, repositories, labels and workspaces to the existing ones, replaces preferences and settings, then offers to **clone again** the missing repositories, which get back their settings and tabs. The merge tool and terminal command stay behind from one system to another; then enter the tokens of the added accounts. Whatever runs code (global hooks, shared sources, terminal, merge tool, signing program, the address of a remote local AI) is listed under **Check before importing** and waits for your confirmation; imported sources offer their updates without applying them automatically. Credentials included in a remote address (`https://me:token@…`) are never exported.',

@@ -24,6 +24,7 @@ export const identity: Messages['identity'] = {
   },
   sections: {
     appearance: 'Appearance',
+    commands: 'Commands',
     identity: 'Identity',
     remotes: 'Remotes and accounts',
     signing: 'Signing',

@@ -1,0 +1,82 @@
+import type { Messages } from '../../index';
+
+export const run: Messages['run'] = {
+  tools: {
+    'windows-terminal': 'Windows Terminal',
+    pwsh: 'PowerShell 7',
+    'windows-powershell': 'Windows PowerShell',
+    cmd: 'Komandna linija',
+    'git-bash': 'Git Bash',
+    wsl: 'WSL',
+    'vs-powershell': 'Developer PowerShell · {detail}',
+    'vs-cmd': 'Razvojna komandna linija · {detail}',
+    'mac-terminal': 'Terminal',
+    iterm: 'iTerm',
+    linux: '{detail}',
+  },
+  defaultTerminal: 'Podrazumevani terminal',
+  defaultShell: 'Podrazumevana ljuska',
+  installed: 'Instalirani terminali',
+  otherTerminals: 'Drugi terminali',
+  terminalHint: 'Desni klik ili strelica: drugi terminali',
+  terminalSettings: 'Podešavanja terminala…',
+  commands: 'Komande i skripte',
+  packageScripts: 'Skripte iz package.json · {manager}',
+  allScripts: { one: '{count} skripta', few: '{count} skripte', other: '{count} skripti' },
+  customCommands: 'Prilagođene komande',
+  empty: 'Nema package.json ni komandi za ovaj repozitorijum',
+  manage: 'Upravljaj komandama…',
+  failed: 'Pokretanje „{name}” nije uspelo',
+  loadFailed: 'Čitanje komandi nije uspelo',
+  saveFailed: 'Čuvanje komande nije uspelo',
+  editor: {
+    add: 'Nova komanda',
+    name: 'Naziv',
+    namePlaceholder: 'Naziv komande (npr. Visual Studio build)',
+    profile: 'Pokreni u',
+    scope: 'Ponuđena u',
+    scopeRepo: 'Ovom repozitorijumu',
+    scopeAll: 'Svim repozitorijumima',
+    script: 'Skripta',
+    scriptHint:
+      'Izvršava se u folderu repozitorijuma, u novom terminalu koji ostaje otvoren. Gitsune traži potvrdu u sistemskom prozoru za svaku novu ili izmenjenu skriptu. Ctrl+Enter: sačuvaj.',
+    save: 'Sačuvaj',
+    run: 'Pokreni',
+    edit: 'Izmeni',
+    delete: 'Obriši',
+    deleteTitle: 'Brisanje komande',
+    deleteMessage: 'Obrisati komandu „{name}”?',
+    moreLines: { one: '(+{count} red)', few: '(+{count} reda)', other: '(+{count} redova)' },
+    emptyRepo: 'Nema komandi samo za ovaj repozitorijum.',
+    emptyGlobal: 'Nema komandi za sve repozitorijume.',
+  },
+  repo: {
+    scriptsTitle: 'Skripte iz package.json',
+    scriptsDesc:
+      'Čitaju se iz package.json u korenu repozitorijuma i pokreću sa {manager} u terminalu. Gitsune traži potvrdu kada se skripta prvi put pokreće, i ponovo ako se promeni.',
+    noPackage: 'U korenu ovog repozitorijuma nema package.json sa skriptama.',
+    scriptProfile: 'Pokreni skripte u',
+    scriptProfileDesc:
+      'Na primer Developer PowerShell iz Visual Studija, za projekat koji prevodi nativni kod.',
+    likeTerminal: 'Kao terminal (Podešavanja)',
+    commandsTitle: 'Prilagođene komande',
+    commandsDesc:
+      'Vaše skripte (promenljive okruženja, prevođenje, više komandi zaredom), ponuđene u meniju Komande na traci alata.',
+    shared: {
+      one: '{count} komanda za sve repozitorijume ponuđena je i ovde.',
+      few: '{count} komande za sve repozitorijume ponuđene su i ovde.',
+      other: '{count} komandi za sve repozitorijume ponuđeno je i ovde.',
+    },
+    sharedLink: 'Podešavanja › Terminal',
+  },
+  settings: {
+    profile: 'Terminal',
+    profileDesc: 'Otvara ga dugme Terminal i prečica; ostali ostaju u meniju dugmeta.',
+    missing: 'Terminal nije pronađen',
+    missingDesc:
+      'Ovaj terminal više nije instaliran: dugme Terminal neće raditi dok se ne izabere drugi.',
+    commandsTitle: 'Komande za sve repozitorijume',
+    commandsDesc:
+      'Ponuđene u meniju Komande svakog repozitorijuma i izvršavaju se u njegovom folderu. Komande samo za jedan repozitorijum podešavaju se u njegovim parametrima.',
+  },
+};

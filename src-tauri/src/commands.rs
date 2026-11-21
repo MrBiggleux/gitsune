@@ -3284,15 +3284,110 @@ pub async fn apply_deploy_plan(
 
 /* ── Terminal ─────────────────────────────────────────────────────────────── */
 
-/// Ouvre un terminal dans le dossier du dépôt (`admin` : élevé, Windows seulement) ;
-/// `command` : commande des réglages (vide : terminal du système).
+/// Ouvre un terminal dans le dossier du dépôt (`admin` : élevé, Windows seulement) :
+/// celui du profil `profile` (détecté par le moteur), sinon le terminal par défaut.
 #[tauri::command]
-pub async fn open_terminal(state: State<'_, AppState>, path: String, admin: bool) -> CmdResult<()> {
+pub async fn open_terminal(
+    state: State<'_, AppState>,
+    path: String,
+    admin: bool,
+    profile: Option<String>,
+) -> CmdResult<()> {
     // Commande approuvée côté moteur (confirmation native), jamais fournie par l'interface.
     let command = state.programs.get().terminal.unwrap_or_default();
-    tauri::async_runtime::spawn_blocking(move || crate::terminal::open(&path, admin, &command))
-        .await
-        .map_err(|e| err!(CommandFailed, "terminal").detail(e.to_string()))?
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::terminal::open(&path, admin, &command, profile.as_deref())
+    })
+    .await
+    .map_err(|e| err!(CommandFailed, "terminal").detail(e.to_string()))?
+}
+
+/// Terminaux et shells installés (détectés une fois : vswhere, PATH…).
+#[tauri::command]
+pub async fn terminal_profiles() -> CmdResult<Vec<crate::terminal::TerminalProfile>> {
+    blocking(|| Ok(crate::terminal::profiles())).await
+}
+
+/// Scripts du package.json à la racine du dépôt (`None` : pas de package.json).
+#[tauri::command]
+pub async fn package_scripts(path: String) -> CmdResult<Option<crate::scripts::PackageScripts>> {
+    blocking(move || crate::scripts::read(std::path::Path::new(&path))).await
+}
+
+/// Exécute le script `name` du package.json dans un terminal (`profile` : profil, sinon le
+/// shell par défaut). Le moteur relit le fichier ; un script nouveau ou changé est d'abord
+/// autorisé dans un dialogue natif (`false` : refusé).
+#[tauri::command]
+pub async fn run_package_script(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+    profile: Option<String>,
+) -> CmdResult<bool> {
+    let store = state.programs.clone();
+    blocking(move || {
+        let package = crate::scripts::read(std::path::Path::new(&path))?
+            .ok_or_else(|| err!(PathNotFound, "package.json"))?;
+        let script = package
+            .scripts
+            .iter()
+            .find(|s| s.name == name)
+            .ok_or_else(|| err!(CommandFailed, name.clone()))?;
+        if !store.allow_package_script(&app, &path, &script.name, &script.command)? {
+            return Ok(false);
+        }
+        crate::terminal::run_in(&path, profile.as_deref(), |shell| {
+            crate::scripts::run_line(package.manager, &script.name, shell)
+        })?;
+        log::info!("script « {} » lancé", script.name);
+        Ok(true)
+    })
+    .await
+}
+
+/// Ajoute ou modifie une commande personnalisée : un script nouveau ou changé est confirmé
+/// dans un dialogue natif (`false` : refusé).
+#[tauri::command]
+pub async fn set_custom_command(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    command: crate::programs::CustomCommand,
+) -> CmdResult<bool> {
+    let store = state.programs.clone();
+    blocking(move || store.set_command(&app, command)).await
+}
+
+/// Retire une commande personnalisée.
+#[tauri::command]
+pub async fn delete_custom_command(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    let store = state.programs.clone();
+    blocking(move || store.delete_command(&id)).await
+}
+
+/// Exécute la commande personnalisée `id` (approuvée) dans un terminal, dans le dépôt.
+#[tauri::command]
+pub async fn run_custom_command(
+    state: State<'_, AppState>,
+    path: String,
+    id: String,
+) -> CmdResult<()> {
+    let command = state
+        .programs
+        .command(&id)
+        .ok_or_else(|| err!(ProgramNotApproved, id.clone()))?;
+    // Commande d'un autre dépôt : jamais lancée ici.
+    if command.repo.as_deref().is_some_and(|r| r != path) {
+        return Err(err!(ProgramNotApproved, command.name));
+    }
+    blocking(move || {
+        crate::terminal::run_in(&path, command.profile.as_deref(), |_| {
+            Ok(command.script.clone())
+        })?;
+        log::info!("commande « {} » lancée", command.name);
+        Ok(())
+    })
+    .await
 }
 
 /* ── Aides IA ─────────────────────────────────────────────────────────────── */

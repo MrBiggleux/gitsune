@@ -29,13 +29,14 @@ import {
   Layers,
   ListChecks,
   Sparkles,
+  SquareTerminal,
   Wand2,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { TerminalSettings } from './TerminalSettings';
 import { useT, type MessageKey } from '../../i18n';
 import { openLogsFolder } from '../../lib/appLog';
 import { backend } from '../../lib/backend';
-import { ensureTerminal } from '../../lib/programs';
 import { describeError } from '../../i18n/errors';
 import { useUpdates } from '../../store/updates';
 import { useWorkspaces } from '../../store/workspaces';
@@ -75,7 +76,6 @@ import { isMac, SHORTCUTS, shortcutText, type ShortcutName } from '../../lib/sho
 import { useHelp } from '../../store/help';
 import { useOnboarding } from '../../store/onboarding';
 import { ShortcutKeys } from '../ShortcutKeys';
-import { isWindows } from '../../lib/platform';
 import { AccountsSettings } from './AccountsDialog';
 import { GlobalHooksSettings } from './GlobalHooksSettings';
 import { LinksSettings } from './LinksSettings';
@@ -99,6 +99,7 @@ type Section =
   | 'accounts'
   | 'ssh'
   | 'git'
+  | 'terminal'
   | 'rules'
   | 'hooks'
   | 'links'
@@ -129,6 +130,7 @@ const GROUPS: { id: string; sections: { id: Section; icon: ReactNode }[] }[] = [
     id: 'git',
     sections: [
       { id: 'git', icon: <GitBranch size={16} /> },
+      { id: 'terminal', icon: <SquareTerminal size={16} /> },
       { id: 'rules', icon: <Layers size={16} /> },
       { id: 'hooks', icon: <Webhook size={16} /> },
       { id: 'links', icon: <Link2 size={16} /> },
@@ -222,6 +224,7 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
               )}
               {section === 'ssh' && <AccountsSettings view="ssh" />}
               {section === 'git' && <GitSettings onRules={openRules} />}
+              {section === 'terminal' && <TerminalSettings />}
               {section === 'rules' && (
                 <RulesSettings workspace={rulesWorkspace} onWorkspace={setRulesWorkspace} />
               )}
@@ -725,39 +728,6 @@ function GitSettings({ onRules }: { onRules: (root: string) => void }) {
           onChange={(linkHandlers) => s.set({ linkHandlers })}
         />
       </Setting>
-      <h3>{t('dialogs.settings.terminal')}</h3>
-      <div className="setting column">
-        <div>
-          <div>{t('dialogs.settings.terminalCommand')}</div>
-          <div className="desc">{t('dialogs.settings.terminalCommandDesc')}</div>
-        </div>
-        <input
-          className="input mono"
-          value={s.terminalCommand}
-          spellCheck={false}
-          onChange={(e) => s.set({ terminalCommand: e.target.value })}
-          // Commande saisie : approuvée tout de suite (confirmation du système), le moteur ne
-          // lance que celle-là.
-          onBlur={() =>
-            void ensureTerminal(s.terminalCommand).then(
-              (ok) =>
-                ok ||
-                notify.error(t('repo.toolbar.terminalFailed'), {
-                  code: 'programNotApproved',
-                  subject: s.terminalCommand.trim(),
-                }),
-              (e) => notify.error(t('repo.toolbar.terminalFailed'), e),
-            )
-          }
-          placeholder={t(
-            isWindows
-              ? 'dialogs.settings.terminalAutoWindows'
-              : isMac
-                ? 'dialogs.settings.terminalAutoMac'
-                : 'dialogs.settings.terminalAutoLinux',
-          )}
-        />
-      </div>
       <h3>{t('dialogs.settings.mergeToolTitle')}</h3>
       <MergeToolSettings />
       <h3>{t('workspaces.title')}</h3>

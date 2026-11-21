@@ -11,6 +11,7 @@ import {
   Globe,
   MessageSquareText,
   Palette,
+  Play,
   Signature,
   TriangleAlert,
   UserPen,
@@ -28,6 +29,7 @@ import type { DialogProps } from './Dialogs';
 import { useIdentityDraft } from '../../hooks/useIdentityDraft';
 import { IdentityFields } from './IdentityForm';
 import { RepoAppearanceSection } from './RepoAppearanceSection';
+import { RepoCommandsSection } from './RepoCommandsSection';
 import { RepoRemotesSection } from './RepoRemotesSection';
 import { RepoHooksSection } from './RepoHooksSection';
 import { GitignoreSettings } from './GitignoreSettings';
@@ -48,7 +50,10 @@ import {
 const GROUPS: { id: string; sections: { id: RepoSettingsSection; icon: ReactNode }[] }[] = [
   {
     id: 'general',
-    sections: [{ id: 'appearance', icon: <Palette size={16} /> }],
+    sections: [
+      { id: 'appearance', icon: <Palette size={16} /> },
+      { id: 'commands', icon: <Play size={16} /> },
+    ],
   },
   {
     id: 'access',
@@ -155,6 +160,7 @@ export function RepoSettingsDialog({ dialog, open, onClose }: DialogProps<'repo-
               transition={{ duration: 0.14 }}
             >
               {section === 'appearance' && <RepoAppearanceSection path={dialog.path} />}
+              {section === 'commands' && <RepoCommandsSection path={dialog.path} />}
               {section === 'identity' && <RepoIdentitySection path={dialog.path} />}
               {section === 'remotes' && <RepoRemotesSection path={dialog.path} />}
               {section === 'signing' && <RepoSigningSection path={dialog.path} />}

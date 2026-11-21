@@ -810,6 +810,56 @@ export interface Programs {
   /** Commande du terminal (`null` : celui du système). */
   terminal: string | null;
   mergeTool: MergeToolConfig | null;
+  /** Commandes personnalisées (scripts lancés dans un terminal). */
+  commands: CustomCommand[];
+}
+
+/** Shell d'un profil de terminal : comment y exécuter un script (`none` : pas de script). */
+export type ShellKind = 'powershell' | 'cmd' | 'posix' | 'none';
+
+/** Sorte de terminal (libellé traduit : `run.tools.*`). */
+export type TerminalTool =
+  | 'windows-terminal'
+  | 'pwsh'
+  | 'windows-powershell'
+  | 'cmd'
+  | 'git-bash'
+  | 'wsl'
+  | 'vs-powershell'
+  | 'vs-cmd'
+  | 'mac-terminal'
+  | 'iterm'
+  | 'linux';
+
+/** Terminal ou shell installé, détecté par le moteur (`src-tauri/src/terminal.rs`). */
+export interface TerminalProfile {
+  /** Identifiant stable (`pwsh`, `vs-powershell:<instance>`, `linux:konsole`…). */
+  id: string;
+  tool: TerminalTool;
+  /** Précision : édition de Visual Studio, programme du terminal Linux. */
+  detail: string | null;
+  shell: ShellKind;
+}
+
+/** Gestionnaire de paquets d'un projet JavaScript. */
+export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
+
+/** Scripts du package.json d'un dépôt (lus par le moteur). */
+export interface PackageScripts {
+  manager: PackageManager;
+  scripts: { name: string; command: string }[];
+}
+
+/** Commande personnalisée : script exécuté dans un terminal, dans le dossier du dépôt. */
+export interface CustomCommand {
+  id: string;
+  name: string;
+  /** Script (plusieurs lignes), pour le shell du profil. */
+  script: string;
+  /** Profil du terminal (`null` : shell par défaut des scripts). */
+  profile: string | null;
+  /** Dépôt où la commande est proposée (`null` : tous). */
+  repo: string | null;
 }
 
 /** Environnement d'affichage vu du moteur (`src-tauri/src/display.rs`). */

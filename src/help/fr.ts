@@ -19,7 +19,10 @@ export const fr: HelpContent = {
       ['Compléter le type Conventional Commits du résumé', 'Tab'],
       ['Checkout d’une branche, apply d’un stash (barre latérale)', 'double-clic'],
       ['Menu d’une branche, d’un commit, d’un fichier ou d’un onglet', 'clic droit'],
-      ['Ouvrir un terminal en administrateur (Windows)', 'clic droit sur le bouton Terminal'],
+      [
+        'Autres terminaux, en administrateur (Windows)',
+        'flèche ou clic droit sur le bouton Terminal',
+      ],
       ['Fermer une fenêtre, l’aide, un menu ou la palette', 'Échap'],
     ],
   },
@@ -526,10 +529,11 @@ export const fr: HelpContent = {
       ],
     },
     tools: {
-      title: 'Liens, terminal et presse-papier',
-      summary: '« Ouvrir avec… » des hébergeurs, URL copiée, terminal dans le dépôt.',
+      title: 'Liens, terminaux et commandes',
+      summary:
+        '« Ouvrir avec… » des hébergeurs, URL copiée, terminaux, scripts de package.json et commandes personnalisées.',
       keywords:
-        'lien liens profonds gitsune baku blame historique message clonage ouvrir avec x-github-client git-client presse-papier url terminal administrateur commande dossier',
+        'lien liens profonds gitsune baku blame historique message clonage ouvrir avec x-github-client git-client presse-papier url terminal administrateur commande dossier terminaux powershell pwsh visual studio developer vswhere invite de commandes cmd git bash wsl iterm scripts package.json npm pnpm yarn bun commandes personnalisées exécuter',
       blocks: [
         {
           type: 'list',
@@ -537,14 +541,35 @@ export const fr: HelpContent = {
             '**Liens de clonage** : les boutons « Ouvrir avec… » des hébergeurs (GitHub Desktop, Azure DevOps…) ouvrent le dialogue de clone prérempli. À activer dans Réglages › Git.',
             '**Presse-papier** : une URL de dépôt copiée (lien, page du dépôt, commande `git clone`) est reprise à l’ouverture du dialogue de clone.',
             '**Liens `gitsune://`** : les autres applications de la suite (Baku) ouvrent Gitsune à un endroit précis : un dépôt, l’historique d’un fichier, un commit, le blame d’une ligne, une branche, ou le message de commit prérempli. Le dépôt doit exister sur ce poste (chemin absolu) et les paramètres sont vérifiés ; extraire ou créer une branche se confirme, et un message prérempli n’est jamais commité d’office. Ce protocole reste associé même si les liens de clonage sont désactivés.',
-            '**Terminal** dans le dépôt : {key:terminal}, ou le bouton de la barre d’outils (clic droit : en administrateur sous Windows).',
+          ],
+        },
+        { type: 'h', text: 'Terminaux' },
+        {
+          type: 'list',
+          items: [
+            '**Terminal** dans le dépôt : {key:terminal}, ou le bouton de la barre d’outils. Sa flèche (ou un clic droit) propose les autres terminaux installés : PowerShell 7, Windows PowerShell, invite de commandes, Git Bash, WSL et, pour chaque Visual Studio trouvé (vswhere), **Developer PowerShell** et l’invite de commandes développeur ; iTerm sous macOS, les terminaux installés sous Linux ; et l’ouverture en administrateur sous Windows.',
+            '**Réglages › Terminal** : le terminal ouvert par le bouton et le raccourci, par exemple Developer PowerShell pour un projet qui compile du C++ ou du Rust avec MSVC et CMake.',
           ],
         },
         {
           type: 'p',
-          text: 'Pour un autre terminal, renseignez sa commande dans Réglages › Git ; `{path}` y est remplacé par le dossier du dépôt :',
+          text: 'Pour un terminal non détecté, gardez « Terminal par défaut » et renseignez sa commande (Réglages › Terminal) ; `{path}` y est remplacé par le dossier du dépôt :',
         },
         { type: 'code', title: 'Commande du terminal', code: 'wezterm start --cwd {path}' },
+        { type: 'h', text: 'Scripts et commandes' },
+        {
+          type: 'list',
+          items: [
+            'Le bouton **Commandes** (▶) de la barre d’outils liste les scripts du `package.json` du dépôt et vos commandes personnalisées ; la palette ({key:palette}) les propose aussi. Chacun s’exécute dans un nouveau terminal, dans le dossier du dépôt, qui reste ouvert.',
+            '**Scripts de package.json** : lancés avec le gestionnaire de paquets du projet (npm, pnpm, Yarn ou Bun, d’après `packageManager` ou le fichier de verrouillage). Ils viennent du dépôt : la première exécution d’un script demande une confirmation du système qui montre sa commande, et à nouveau si elle change. Paramètres du dépôt › Commandes : le terminal où ils s’exécutent (Developer PowerShell…).',
+            '**Commandes personnalisées** : un script de plusieurs lignes (variables d’environnement, nettoyage, compilation…), pour tous les dépôts (Réglages › Terminal) ou un seul (paramètres du dépôt › Commandes), exécuté par le shell du terminal choisi : PowerShell, invite de commandes ou `sh`. Chaque script nouveau ou modifié est confirmé par une fenêtre du système : Gitsune ne lance que ce que vous avez approuvé.',
+          ],
+        },
+        {
+          type: 'code',
+          title: 'Commande personnalisée (PowerShell)',
+          code: '$env:CMAKE = "C:\\Program Files\\Microsoft Visual Studio\\18\\Professional\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe"\n$env:LIBCLANG_PATH = "C:\\Program Files\\LLVM\\bin"\ncargo clean -p whisper-rs-sys --release\nnpm run app:build',
+        },
         {
           type: 'code',
           title: 'Liens gitsune:// (paramètres encodés)',
@@ -571,7 +596,7 @@ export const fr: HelpContent = {
             '**Orthographe** : langues vérifiées dans les messages de commit, dictionnaire personnel.',
             '**IA** : interrupteur **Fonctions IA** (tout masquer), fournisseur (Claude, ChatGPT, Gemini, GitHub Copilot, modèle local ou point d’accès compatible OpenAI), modèle et clé d’API (ou adresse du serveur local, ou du point d’accès), rangée dans le trousseau du système ([Aides IA](#assist)).',
             '**Skills** : vos skills personnelles, lues par Claude Code et GitHub Copilot dans tous les dépôts ; celles d’une source partagée sont en lecture seule.',
-            '**Git** : identité, pull, fetch automatique, clonage, liens, terminal, espaces de travail. Une nouvelle commande du terminal ou un nouvel outil de fusion se confirme dans une fenêtre du système (Gitsune ne lance que les programmes ainsi autorisés). « Ouvrir le fichier » ne lance jamais un programme ou un script du dépôt : Gitsune propose de le montrer dans son dossier. **Moteur Git** : les transferts (clonage, fetch, pull) peuvent passer par le Git externe du système ou embarqué, plus rapide sur un gros dépôt (deltas résolus sur tous les cœurs, extraction en parallèle) ; le reste reste au moteur embarqué.',
+            '**Git** : identité, pull, fetch automatique, clonage, liens, espaces de travail ; terminal et commandes de tous les dépôts dans **Terminal**. Une nouvelle commande du terminal, une commande personnalisée ou un nouvel outil de fusion se confirme dans une fenêtre du système (Gitsune ne lance que les programmes ainsi autorisés). « Ouvrir le fichier » ne lance jamais un programme ou un script du dépôt : Gitsune propose de le montrer dans son dossier. **Moteur Git** : les transferts (clonage, fetch, pull) peuvent passer par le Git externe du système ou embarqué, plus rapide sur un gros dépôt (deltas résolus sur tous les cœurs, extraction en parallèle) ; le reste reste au moteur embarqué.',
             '**Règles communes** : branches protégées et masquées, convention des messages… pour tous les dépôts ou ceux d’un espace de travail ([Paramètres du dépôt](#repoSettings)).',
             '**Liens et tickets** : références cliquables vers Jira, Linear…, et connecteur Jira facultatif (titre, statut, assigné des tickets) ([Pull requests et issues](#pullRequests)).',
             '**Transfert** : pour changer de machine, **Exporter…** enregistre un fichier avec les parties cochées (préférences, comptes, espace de travail, paramètres des dépôts, hooks et sources), sans aucun secret : jetons, phrases de passe et clés d’API restent dans le trousseau. Sur l’autre machine, **Choisir un fichier…** montre son contenu et les **dossiers** à faire correspondre (dossier personnel, espaces de travail…), modifiables ; l’import ajoute comptes, dépôts, étiquettes et espaces à ceux qui existent, remplace préférences et paramètres, puis propose de **recloner** les dépôts absents, qui retrouvent leurs paramètres et leurs onglets. Outil de fusion et commande du terminal restent de côté d’un système à l’autre ; saisissez ensuite les jetons des comptes ajoutés. Ce qui lance du code (hooks globaux, sources partagées, terminal, outil de fusion, programme de signature, adresse d’une IA locale distante) est listé **À vérifier avant l’import** et attend votre confirmation ; les sources importées proposent leurs mises à jour sans les appliquer d’office. Les identifiants inclus dans l’adresse d’un remote (`https://moi:jeton@…`) ne sont jamais exportés.',

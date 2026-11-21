@@ -90,7 +90,12 @@ export const transfer = {
     },
     hooks: { one: '{count} hook global écrit', other: '{count} hooks globaux écrits' },
     skipped: 'Laissés de côté (propres à l’autre système) : {items}.',
-    skippedItems: { mergeTool: 'outil de fusion', terminalCommand: 'commande du terminal' },
+    skippedItems: {
+      mergeTool: 'outil de fusion',
+      terminalCommand: 'commande du terminal',
+      terminalProfile: 'terminal choisi',
+      scriptProfiles: 'terminal des scripts',
+    },
     openAccounts: 'Ouvrir les comptes',
     errors: 'Non importé',
     missingTitle: 'Dépôts absents de cette machine',

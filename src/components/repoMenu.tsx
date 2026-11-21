@@ -11,6 +11,9 @@ import { t } from '../i18n';
 import { git } from '../lib/actions';
 import { openLink } from '../lib/openLink';
 import { openInSystem, openTerminal } from '../lib/open';
+import { profileLabel } from '../lib/run';
+import { useRun } from '../store/run';
+import { profileIcon } from './repo/runMenus';
 import type { HostedRepo, RepoInfo } from '../lib/types';
 import { useRepoSettings } from '../store/repoSettings';
 import { useRepos } from '../store/repos';
@@ -82,6 +85,7 @@ export function gitMenuItems(path: string): MenuItem[] {
  */
 export function placeMenuItems(path: string, hosted?: HostedRepo | null): MenuItem[] {
   const info = openRepoInfo(path);
+  const profiles = useRun.getState().profiles;
   const hostItems: MenuItem[] = info
     ? openOnHostItems(info, t)
     : hosted
@@ -104,6 +108,19 @@ export function placeMenuItems(path: string, hosted?: HostedRepo | null): MenuIt
       label: t('repo.toolbar.terminal'),
       icon: <SquareTerminal size={15} />,
       onClick: () => void openTerminal(path),
+    },
+    // Terminaux installés, s'ils sont déjà connus (lus par la barre d'outils d'un dépôt).
+    !!profiles?.length && {
+      label: t('run.otherTerminals'),
+      icon: <SquareTerminal size={15} />,
+      children: [
+        { label: t('run.defaultTerminal'), onClick: () => void openTerminal(path, false, '') },
+        ...profiles.map((p) => ({
+          label: profileLabel(p),
+          icon: profileIcon(p),
+          onClick: () => void openTerminal(path, false, p.id),
+        })),
+      ],
     },
   ];
 }

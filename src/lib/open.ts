@@ -47,8 +47,18 @@ export async function openRepoView(path: string, view: CenterView) {
   setTimeout(stop, 15_000);
 }
 
-/** Ouvre un terminal dans le dossier du dépôt (élevé sous Windows si `admin`). */
-export async function openTerminal(path: string, admin = false) {
+/**
+ * Ouvre un terminal dans le dossier du dépôt (élevé sous Windows si `admin`) : le profil
+ * `profile` (`''` : terminal par défaut), sinon celui choisi dans les Réglages.
+ */
+export async function openTerminal(path: string, admin = false, profile?: string) {
+  const chosen = profile ?? useSettings.getState().terminalProfile;
+  if (chosen) {
+    await attempt(t('repo.toolbar.terminalFailed'), () =>
+      backend.openTerminal(path, admin, chosen),
+    );
+    return;
+  }
   // Commande des Réglages approuvée d'abord (confirmation du système si elle a changé).
   const command = useSettings.getState().terminalCommand;
   const approved = await attempt(t('repo.toolbar.terminalFailed'), () => ensureTerminal(command));
@@ -60,7 +70,7 @@ export async function openTerminal(path: string, admin = false) {
     return;
   }
   if (approved)
-    await attempt(t('repo.toolbar.terminalFailed'), () => backend.openTerminal(path, admin));
+    await attempt(t('repo.toolbar.terminalFailed'), () => backend.openTerminal(path, admin, null));
 }
 
 /**

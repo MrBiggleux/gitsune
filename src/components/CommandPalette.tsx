@@ -38,6 +38,8 @@ import {
   KeyRound,
   ShieldAlert,
   SquareTerminal,
+  Play,
+  Zap,
   BriefcaseBusiness,
   PackageOpen,
 } from 'lucide-react';
@@ -49,6 +51,9 @@ import { ProviderMark } from './dialogs/common';
 import { hostedRemotes, openOnHost, openOnHostLabel } from './repo/openOnHost';
 import { issueFeatures, supportsIssues } from '../lib/issues';
 import { openRepo, openRepoFolder, openTerminal } from '../lib/open';
+import { profileLabel, runCustomCommand, runPackageScript, shortCommand } from '../lib/run';
+import { commandsFor, useRun } from '../store/run';
+import { profileIcon } from './repo/runMenus';
 import { isWindows } from '../lib/platform';
 import { openCompare } from './repo/compareMenu';
 import type { RefInfo } from '../lib/types';
@@ -282,6 +287,16 @@ function useCommands(close: () => void): Command[] {
   const t = useT();
   const language = useSettings((s) => s.language);
   const aiEnabled = useSettings((s) => s.aiEnabled);
+  // Terminaux, scripts et commandes du dépôt actif : relus à l'ouverture de la palette.
+  const profiles = useRun((s) => s.profiles);
+  const runCommands = useRun((s) => s.commands);
+  const package_ = useRun((s) => (activePath ? s.packages[activePath] : undefined));
+  useEffect(() => {
+    const run = useRun.getState();
+    void run.loadProfiles().catch(() => undefined);
+    void run.loadCommands().catch(() => undefined);
+    if (activePath) void run.loadPackage(activePath);
+  }, [activePath]);
 
   return useMemo(() => {
     const ui = useUi.getState();
@@ -402,6 +417,28 @@ function useCommands(close: () => void): Command[] {
           label: label('dialogs.palette.terminalAdmin'),
           icon: <ShieldAlert size={15} />,
           run: act(() => void openTerminal(p, true)),
+        });
+      for (const profile of profiles ?? [])
+        add({
+          id: `terminal:${profile.id}`,
+          label: t('dialogs.palette.terminalIn', { terminal: profileLabel(profile, t) }),
+          icon: profileIcon(profile),
+          run: act(() => void openTerminal(p, false, profile.id)),
+        });
+      for (const script of package_?.scripts ?? [])
+        add({
+          id: `script:${script.name}`,
+          label: t('dialogs.palette.runScript', { name: script.name }),
+          hint: shortCommand(script.command, 48),
+          icon: <Play size={15} />,
+          run: act(() => void runPackageScript(p, script.name)),
+        });
+      for (const command of commandsFor(runCommands, p))
+        add({
+          id: `command:${command.id}`,
+          label: t('dialogs.palette.runCommand', { name: command.name }),
+          icon: <Zap size={15} />,
+          run: act(() => void runCustomCommand(p, command)),
         });
       add({
         id: 'prs',
@@ -688,5 +725,8 @@ function useCommands(close: () => void): Command[] {
     language,
     wsRepos,
     aiEnabled,
+    profiles,
+    runCommands,
+    package_,
   ]);
 }

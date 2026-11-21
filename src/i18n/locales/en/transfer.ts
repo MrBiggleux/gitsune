@@ -91,7 +91,12 @@ export const transfer: Messages['transfer'] = {
     sources: { one: '{count} shared source added', other: '{count} shared sources added' },
     hooks: { one: '{count} global hook written', other: '{count} global hooks written' },
     skipped: 'Left aside (specific to the other system): {items}.',
-    skippedItems: { mergeTool: 'merge tool', terminalCommand: 'terminal command' },
+    skippedItems: {
+      mergeTool: 'merge tool',
+      terminalCommand: 'terminal command',
+      terminalProfile: 'chosen terminal',
+      scriptProfiles: 'script terminals',
+    },
     openAccounts: 'Open accounts',
     errors: 'Not imported',
     missingTitle: 'Repositories missing from this machine',

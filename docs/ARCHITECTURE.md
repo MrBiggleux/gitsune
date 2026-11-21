@@ -69,6 +69,16 @@
   (`gitsune-core::agent_sessions`, ligne `Claude-Session:`, parcours borné à 3 000 commits) ;
   démarrage d'une session Claude par `claude --cloud` dans un terminal (`claude_cli.rs`), la
   tâche passée par un fichier temporaire, jamais interprétée par le shell.
+- **Terminaux et commandes** (`terminal.rs`, `scripts.rs`, `programs.rs` ; interface :
+  `lib/run.ts`, `store/run.ts`, `components/repo/runMenus.tsx`) : profils détectés une fois
+  (PATH, Git for Windows, `vswhere` pour les Developer PowerShell / invites de Visual Studio,
+  iTerm, terminaux Linux) et ouverts dans le dépôt ; scripts du `package.json` relus par le
+  moteur (l'interface ne donne que le nom), lancés avec le gestionnaire du projet et autorisés
+  une fois par dépôt, nom et commande (confirmation native, à nouveau s'ils changent) ;
+  commandes personnalisées gardées dans `<config>/programs.json`, chaque script nouveau ou
+  modifié confirmé nativement. Un script s'exécute dans un terminal visible qui reste ouvert :
+  `-NoExit -Command` (PowerShell, jamais de script encodé ni de stratégie contournée), fichier
+  `.cmd` ou `sh` temporaire (0700) qui s'efface lui-même.
 - **Thèmes** : variables CSS par palette (`data-palette`) et famille (`data-kind`) sur `<html>`.
   Thèmes à contraste élevé (`high-contrast-*`, texte à 7:1 au moins, vérifié par
   `lib/themes.test.ts`) : accent imposé, focus tracé partout, pris d'office quand le système

@@ -9,6 +9,8 @@
  */
 import type {
   RepoChange,
+  PackageScripts,
+  TerminalProfile,
   JiraIssue,
   BrokenRef,
   AgentTaskDetail,
@@ -395,7 +397,67 @@ const demoAiKeys = new Set<string>();
 /** Démo : GitHub Copilot CLI présente, connectée après « Se connecter ». */
 let demoCopilotLogged = false;
 /** Démo : programmes « approuvés » (le moteur les garde et les fait confirmer). */
-const demoPrograms: Programs = { terminal: null, mergeTool: null };
+const demoPrograms: Programs = {
+  terminal: null,
+  mergeTool: null,
+  commands: [
+    {
+      id: 'demo-build',
+      name: 'Build avec Visual Studio',
+      script: 'cargo clean -p whisper-rs-sys --release\nnpm run app:build',
+      profile: 'vs-powershell:a1b2c3d4',
+      repo: null,
+    },
+  ],
+};
+
+/** Terminaux « installés » de la démo (comme sous Windows avec Visual Studio). */
+const DEMO_PROFILES: TerminalProfile[] = [
+  { id: 'wt', tool: 'windows-terminal', detail: null, shell: 'none' },
+  { id: 'pwsh', tool: 'pwsh', detail: null, shell: 'powershell' },
+  { id: 'powershell', tool: 'windows-powershell', detail: null, shell: 'powershell' },
+  { id: 'cmd', tool: 'cmd', detail: null, shell: 'cmd' },
+  { id: 'git-bash', tool: 'git-bash', detail: null, shell: 'none' },
+  {
+    id: 'vs-powershell:a1b2c3d4',
+    tool: 'vs-powershell',
+    detail: 'Visual Studio Professional 2026',
+    shell: 'powershell',
+  },
+  {
+    id: 'vs-cmd:a1b2c3d4',
+    tool: 'vs-cmd',
+    detail: 'Visual Studio Professional 2026',
+    shell: 'cmd',
+  },
+];
+
+/** package.json d'un dépôt de la démo (d'après le nom de son dossier). */
+const demoPackage = (path: string): PackageScripts | undefined =>
+  DEMO_PACKAGES[path.replace(/\/+$/, '').split('/').pop() ?? ''];
+
+/** package.json des dépôts JavaScript de la démo. */
+const DEMO_PACKAGES: Record<string, PackageScripts> = {
+  gitsune: {
+    manager: 'npm',
+    scripts: [
+      { name: 'app:build', command: 'tauri build' },
+      { name: 'build', command: 'tsc -b && vite build' },
+      { name: 'dev', command: 'vite' },
+      { name: 'lint', command: 'eslint .' },
+      { name: 'test', command: 'vitest run' },
+      { name: 'typecheck', command: 'tsc -b --noEmit' },
+    ],
+  },
+  'notylus-web': {
+    manager: 'pnpm',
+    scripts: [
+      { name: 'dev', command: 'next dev' },
+      { name: 'build', command: 'next build' },
+      { name: 'start', command: 'next start' },
+    ],
+  },
+};
 
 /** Démo : notes de la version « publiée » sur le site des téléchargements. */
 const DEMO_UPDATE_NOTES = `### ✨ Nouveautés
@@ -1698,9 +1760,47 @@ export const demoBackend: Backend = {
   async pickFolder(title) {
     return window.prompt(title ?? 'Dossier (démo)', DEMO_ROOT);
   },
-  async openTerminal(path, admin) {
+  async openTerminal(path, admin, profile) {
     // Démo : pas de terminal, juste une trace.
-    console.info(`[démo] terminal${admin ? ' (administrateur)' : ''} dans ${path}`);
+    console.info(
+      `[démo] terminal${profile ? ` ${profile}` : ''}${admin ? ' (administrateur)' : ''} dans ${path}`,
+    );
+  },
+  async terminalProfiles() {
+    return copy(DEMO_PROFILES);
+  },
+  async packageScripts(path) {
+    const package_ = demoPackage(path);
+    return package_ ? copy(package_) : null;
+  },
+  async runPackageScript(path, name, profile) {
+    // Démo : la confirmation native est acceptée d'office.
+    const package_ = demoPackage(path);
+    if (!package_?.scripts.some((s) => s.name === name)) return fail('commandFailed', name);
+    console.info(`[démo] ${package_.manager} run ${name} (${profile ?? 'défaut'}) dans ${path}`);
+    return true;
+  },
+  async setCustomCommand(command) {
+    if (!command.name.trim()) fail('nameRequired');
+    const clean = {
+      ...command,
+      name: command.name.trim(),
+      script: command.script.trimEnd(),
+      profile: command.profile || null,
+      repo: command.repo || null,
+    };
+    const index = demoPrograms.commands.findIndex((c) => c.id === command.id);
+    if (index >= 0) demoPrograms.commands[index] = clean;
+    else demoPrograms.commands.push(clean);
+    return true;
+  },
+  async deleteCustomCommand(id) {
+    demoPrograms.commands = demoPrograms.commands.filter((c) => c.id !== id);
+  },
+  async runCustomCommand(path, id) {
+    const command = demoPrograms.commands.find((c) => c.id === id);
+    if (!command) return fail('programNotApproved', id);
+    console.info(`[démo] commande « ${command.name} » dans ${path} :\n${command.script}`);
   },
   async openPath(path) {
     // Comme le moteur : un exécutable n'est jamais ouvert.

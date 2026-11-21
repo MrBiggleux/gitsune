@@ -33,6 +33,7 @@ import { transfer } from './transfer';
 import { compare } from './compare';
 import { jira } from './jira';
 import { deployments } from './deployments';
+import { run } from './run';
 
 export const sr: Messages = {
   common,
@@ -69,4 +70,5 @@ export const sr: Messages = {
   compare,
   jira,
   deployments,
+  run,
 };

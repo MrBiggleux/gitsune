@@ -24,6 +24,7 @@ export const identity = {
   },
   sections: {
     appearance: 'Apparence',
+    commands: 'Commandes',
     identity: 'Identité',
     remotes: 'Remotes et comptes',
     signing: 'Signature',
