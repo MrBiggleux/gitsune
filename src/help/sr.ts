@@ -526,9 +526,9 @@ export const sr: HelpContent = {
     tools: {
       title: 'Linkovi, terminali i komande',
       summary:
-        '„Otvori sa…” dugmad hostova, kopirani URL, terminali, skripte iz package.json i prilagođene komande.',
+        '„Otvori sa…” dugmad hostova, kopirani URL, terminali, skripte iz package.json, fajlovi skripti i prilagođene komande.',
       keywords:
-        'link kloniranje otvori sa x-github-client git-client clipboard privremena memorija url terminal administrator komanda folder duboki linkovi gitsune baku blame istorija poruka terminali powershell pwsh visual studio developer vswhere komandna linija cmd git bash wsl iterm skripte package.json npm pnpm yarn bun prilagođene komande pokreni',
+        'link kloniranje otvori sa x-github-client git-client clipboard privremena memorija url terminal administrator komanda folder duboki linkovi gitsune baku blame istorija poruka terminali powershell pwsh visual studio developer vswhere komandna linija cmd git bash wsl iterm skripte package.json npm pnpm yarn bun fajlovi skripti ps1 cmd bat sh mjs node python podfolderi monorepo prilagođene komande pokreni',
       blocks: [
         {
           type: 'list',
@@ -555,8 +555,10 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            'Dugme **Komande** (▶) na traci alata prikazuje skripte iz `package.json` repozitorijuma i vaše prilagođene komande; nudi ih i paleta ({key:palette}). Svaka se izvršava u novom terminalu, u folderu repozitorijuma, koji ostaje otvoren.',
+            'Dugme **Komande** (▶) na traci alata prikazuje skripte iz `package.json` fajlova repozitorijuma, njegove fajlove skripti i vaše prilagođene komande; nudi ih i paleta ({key:palette}). Svaka se izvršava u novom terminalu koji ostaje otvoren: u folderu svog `package.json` ili fajla, inače u folderu repozitorijuma.',
             '**Skripte iz package.json**: pokreću se menadžerom paketa projekta (npm, pnpm, Yarn ili Bun, prema `packageManager` ili fajlu zaključavanja). Dolaze iz repozitorijuma: prvo pokretanje skripte traži sistemsku potvrdu koja prikazuje njenu komandu, i ponovo ako se promeni. Parametri repozitorijuma › Komande: terminal u kome se izvršavaju (Developer PowerShell…).',
+            '**Fajlovi skripti**: `.ps1` (PowerShell), `.cmd` i `.bat` (Windows), `.sh` (bash), `.mjs`, `.cjs` i `.js` (Node) i `.py` (Python), pokreću se svojim interpreterom; `.js` i `.py` samo u korenu ili u folderu `scripts`, `tools`, `bin` ili `ci`, bez konfiguracionih fajlova (`*.config.mjs`), testova i šablona. Prvo pokretanje prikazuje početak fajla u sistemskoj potvrdi, i ponovo ako se promeni. Važi politika izvršavanja PowerShell-a: Gitsune je ne zaobilazi.',
+            '**Podfolderi** (parametri repozitorijuma › Komande, podrazumevano isključeno): `package.json` i fajlovi skripti traže se i u podfolderima, do 6 nivoa, bez fajlova koje `.gitignore` zanemaruje, `node_modules`, skrivenih foldera i podmodula. Zgodno za monorepo: više `package.json` fajlova postaje po jedan podmeni za svaki folder.',
             '**Prilagođene komande**: skripta od više redova (promenljive okruženja, čišćenje, prevođenje…), za sve repozitorijume (Podešavanja › Terminal) ili jedan (parametri repozitorijuma › Komande), koju izvršava ljuska izabranog terminala: PowerShell, komandna linija ili `sh`. Svaka nova ili izmenjena skripta potvrđuje se u sistemskom prozoru: Gitsune pokreće samo ono što ste odobrili.',
           ],
         },

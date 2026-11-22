@@ -11,7 +11,7 @@ import {
   type CopilotDeviceCode,
   type DisplayInfo,
   type LogLevel,
-  type PackageScripts,
+  type RepoScripts,
   type ProgressEvent,
   type RepoChange,
   type TerminalProfile,
@@ -106,9 +106,10 @@ export const tauriBackend: Backend = {
   openTerminal: (path, admin, profile) =>
     call<void>('open_terminal')({ path, admin, profile: profile ?? null }),
   terminalProfiles: call<TerminalProfile[]>('terminal_profiles'),
-  packageScripts: (path) => call<PackageScripts | null>('package_scripts')({ path }),
-  runPackageScript: (path, name, profile) =>
-    call<boolean>('run_package_script')({ path, name, profile }),
+  repoScripts: (path, scan) => call<RepoScripts>('repo_scripts')({ path, scan }),
+  runPackageScript: (path, dir, name, profile) =>
+    call<boolean>('run_package_script')({ path, dir, name, profile }),
+  runScriptFile: (path, file, profile) => call<boolean>('run_script_file')({ path, file, profile }),
   setCustomCommand: (command) => call<boolean>('set_custom_command')({ command }),
   deleteCustomCommand: (id) => call<void>('delete_custom_command')({ id }),
   runCustomCommand: (path, id) => call<void>('run_custom_command')({ path, id }),

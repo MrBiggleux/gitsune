@@ -527,9 +527,9 @@ export const en: HelpContent = {
     tools: {
       title: 'Links, terminals and commands',
       summary:
-        'Hosts’ “Open with…” buttons, copied URL, terminals, package.json scripts and custom commands.',
+        'Hosts’ “Open with…” buttons, copied URL, terminals, package.json scripts, script files and custom commands.',
       keywords:
-        'clone link open with x-github-client git-client clipboard url terminal administrator command folder deep links gitsune baku blame history message terminals powershell pwsh visual studio developer vswhere command prompt cmd git bash wsl iterm scripts package.json npm pnpm yarn bun custom commands run',
+        'clone link open with x-github-client git-client clipboard url terminal administrator command folder deep links gitsune baku blame history message terminals powershell pwsh visual studio developer vswhere command prompt cmd git bash wsl iterm scripts package.json npm pnpm yarn bun script files ps1 cmd bat sh mjs node python subfolders monorepo custom commands run',
       blocks: [
         {
           type: 'list',
@@ -556,8 +556,10 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            'The toolbar’s **Commands** button (▶) lists the repository’s `package.json` scripts and your custom commands; the palette ({key:palette}) offers them too. Each one runs in a new terminal, in the repository folder, which stays open.',
+            'The toolbar’s **Commands** button (▶) lists the scripts of the repository’s `package.json` files, its script files and your custom commands; the palette ({key:palette}) offers them too. Each one runs in a new terminal that stays open: in the folder of its `package.json` or file, otherwise in the repository folder.',
             '**package.json scripts**: started with the project’s package manager (npm, pnpm, Yarn or Bun, from `packageManager` or the lock file). They come from the repository: the first run of a script asks for a system confirmation showing its command, and again if it changes. Repository settings › Commands: the terminal they run in (Developer PowerShell…).',
+            '**Script files**: `.ps1` (PowerShell), `.cmd` and `.bat` (Windows), `.sh` (bash), `.mjs`, `.cjs` and `.js` (Node) and `.py` (Python), started by their interpreter; `.js` and `.py` files only at the root or in a `scripts`, `tools`, `bin` or `ci` folder, leaving out configuration files (`*.config.mjs`), tests and templates. The first run shows the beginning of the file in a system confirmation, and again if it changes. PowerShell’s execution policy applies: Gitsune does not bypass it.',
+            '**Subfolders** (repository settings › Commands, off by default): `package.json` files and script files are also searched in subfolders, up to 6 levels deep, skipping files ignored by `.gitignore`, `node_modules`, hidden folders and submodules. Handy for a monorepo: several `package.json` files become one submenu per folder.',
             '**Custom commands**: a multi-line script (environment variables, cleanup, build…), for all repositories (Settings › Terminal) or a single one (repository settings › Commands), run by the chosen terminal’s shell: PowerShell, Command Prompt or `sh`. Every new or changed script is confirmed in a system window: Gitsune only runs what you approved.',
           ],
         },

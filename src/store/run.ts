@@ -1,23 +1,28 @@
 import { create } from 'zustand';
 import { backend } from '../lib/backend';
-import type { CustomCommand, PackageScripts, TerminalProfile } from '../lib/types';
+import type { CustomCommand, RepoScripts, TerminalProfile } from '../lib/types';
+import { scriptScanFor } from './settings';
 
 /**
- * Terminaux installés, commandes personnalisées et scripts de package.json : copies de ce
- * que le moteur a détecté, approuvé ou lu (src-tauri/src/terminal.rs, programs.rs,
- * scripts.rs). Lus à la demande, gardés pour les menus et la palette.
+ * Terminaux installés, commandes personnalisées et scripts des dépôts (package.json,
+ * fichiers de script) : copies de ce que le moteur a détecté, approuvé ou lu
+ * (src-tauri/src/terminal.rs, programs.rs, scripts.rs). Lus à la demande, gardés pour les
+ * menus et la palette.
  */
 interface RunState {
   /** Terminaux et shells installés (`null` : pas encore lus). */
   profiles: TerminalProfile[] | null;
   /** Commandes personnalisées approuvées (`null` : pas encore lues). */
   commands: CustomCommand[] | null;
-  /** Scripts de package.json par dépôt (`null` : pas de package.json). */
-  packages: Record<string, PackageScripts | null>;
+  /** Scripts par dépôt (absent : pas encore lus). */
+  scripts: Record<string, RepoScripts>;
   loadProfiles: () => Promise<TerminalProfile[]>;
   loadCommands: () => Promise<CustomCommand[]>;
-  /** Relit le package.json du dépôt (léger : un fichier). */
-  loadPackage: (path: string) => Promise<PackageScripts | null>;
+  /**
+   * Relit les scripts du dépôt, là où ses paramètres disent de chercher (racine : quelques
+   * fichiers ; sous-dossiers : parcours borné par le moteur).
+   */
+  loadScripts: (path: string) => Promise<RepoScripts>;
   /** Ajoute ou modifie une commande (confirmation native du moteur ; `false` : refusée). */
   saveCommand: (command: CustomCommand) => Promise<boolean>;
   deleteCommand: (id: string) => Promise<void>;
@@ -28,10 +33,13 @@ let profilesLoading: Promise<TerminalProfile[]> | null = null;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Aucun script (dépôt illisible). */
+const NO_SCRIPTS: RepoScripts = { packages: [], files: [], truncated: false };
+
 export const useRun = create<RunState>()((set, get) => ({
   profiles: null,
   commands: null,
-  packages: {},
+  scripts: {},
   loadProfiles: () => {
     const known = get().profiles;
     if (known) return Promise.resolve(known);
@@ -53,11 +61,14 @@ export const useRun = create<RunState>()((set, get) => ({
     if (!same(commands, get().commands)) set({ commands });
     return commands;
   },
-  loadPackage: async (path) => {
-    const package_ = await backend.packageScripts(path).catch(() => null);
-    if (!(path in get().packages) || !same(package_, get().packages[path]))
-      set({ packages: { ...get().packages, [path]: package_ } });
-    return package_;
+  loadScripts: async (path) => {
+    const found = await backend.repoScripts(path, scriptScanFor(path)).catch(() => NO_SCRIPTS);
+    const known = get().scripts[path];
+    // Astuce React : garder la même référence quand rien n'a changé évite de re-rendre les
+    // composants abonnés à `s.scripts[path]` (zustand compare avec Object.is).
+    if (known && same(found, known)) return known;
+    set({ scripts: { ...get().scripts, [path]: found } });
+    return found;
   },
   saveCommand: async (command) => {
     const ok = await backend.setCustomCommand(command);

@@ -1,25 +1,113 @@
-import { Hammer, Play, Settings2, ShieldAlert, SquareTerminal, Zap } from 'lucide-react';
+import {
+  FileCode,
+  FileTerminal,
+  Folder,
+  Hammer,
+  Package,
+  Play,
+  Settings2,
+  ShieldAlert,
+  SquareTerminal,
+  Zap,
+} from 'lucide-react';
 import { t, type Translate } from '../../i18n';
 import { openTerminal } from '../../lib/open';
 import { isWindows } from '../../lib/platform';
 import {
+  fileDir,
+  fileName,
   profileLabel,
   profileName,
   runCustomCommand,
   runPackageScript,
+  runScriptFile,
   runsScripts,
+  SCRIPT_RUNNERS,
   shortCommand,
 } from '../../lib/run';
 import { formatShortcut } from '../../lib/shortcuts';
-import type { TerminalProfile } from '../../lib/types';
+import type { PackageScripts, ScriptFile, ScriptKind, TerminalProfile } from '../../lib/types';
 import { commandsFor, useRun } from '../../store/run';
 import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
 import type { MenuEntry, MenuItem } from '../Menu';
 import type { SelectItem } from '../Select';
 
-/** Au-delà, les scripts de package.json passent dans un sous-menu. */
+/** Au-delà, les scripts d'un package.json (ou les fichiers de script) passent en sous-menus. */
 const MAX_SCRIPTS_INLINE = 12;
+
+/** Icône d'un fichier de script : terminal pour les shells, code pour Node et Python. */
+export const scriptFileIcon = (kind: ScriptKind, size = 15) =>
+  kind === 'node' || kind === 'python' ? <FileCode size={size} /> : <FileTerminal size={size} />;
+
+/** Libellé du dossier d'un package.json ou d'un fichier (vide : la racine du dépôt). */
+export const folderLabel = (dir: string) => dir || t('run.repoRoot');
+
+/** Entrées des scripts d'un package.json. */
+const packageEntries = (path: string, package_: PackageScripts): MenuEntry[] =>
+  package_.scripts.map((s) => ({
+    label: s.name,
+    icon: <Play size={15} />,
+    shortcut: shortCommand(s.command),
+    onClick: () => void runPackageScript(path, package_.dir, s.name),
+  }));
+
+/** Section des package.json : un seul, ses scripts ; plusieurs, un sous-menu par dossier. */
+function packageItems(path: string, packages: PackageScripts[]): MenuItem[] {
+  if (packages.length === 0) return [];
+  if (packages.length === 1) {
+    const [only] = packages;
+    const scripts = packageEntries(path, only);
+    const title = only.dir
+      ? t('run.packageScriptsIn', { manager: only.manager, dir: only.dir })
+      : t('run.packageScripts', { manager: only.manager });
+    return [
+      `#${title}`,
+      ...(scripts.length > MAX_SCRIPTS_INLINE
+        ? [
+            {
+              label: t('run.allScripts', { count: scripts.length }),
+              icon: <Play size={15} />,
+              children: scripts,
+            },
+          ]
+        : scripts),
+    ];
+  }
+  return [
+    `#${t('run.packagesTitle')}`,
+    ...packages.map((p): MenuEntry => ({
+      label: folderLabel(p.dir),
+      icon: <Package size={15} />,
+      shortcut: `${p.manager} · ${p.scripts.length}`,
+      children: packageEntries(path, p),
+    })),
+  ];
+}
+
+/** Section des fichiers de script : en liste, ou un sous-menu par dossier s'ils sont nombreux. */
+function fileItems(path: string, files: ScriptFile[]): MenuItem[] {
+  if (files.length === 0) return [];
+  const entry = (f: ScriptFile, label: string): MenuEntry => ({
+    label,
+    icon: scriptFileIcon(f.kind),
+    shortcut: SCRIPT_RUNNERS[f.kind],
+    onClick: () => void runScriptFile(path, f.path),
+  });
+  if (files.length <= MAX_SCRIPTS_INLINE)
+    return [`#${t('run.scriptFiles')}`, ...files.map((f) => entry(f, f.path))];
+  const folders = new Map<string, ScriptFile[]>();
+  for (const f of files) folders.set(fileDir(f.path), [...(folders.get(fileDir(f.path)) ?? []), f]);
+  return [
+    `#${t('run.scriptFiles')}`,
+    ...[...folders].map(([dir, inside]): MenuEntry => ({
+      label: folderLabel(dir),
+      icon: <Folder size={15} />,
+      shortcut: String(inside.length),
+      children: inside.map((f) => entry(f, fileName(f.path))),
+    })),
+  ];
+}
 
 /** Icône d'un profil : marteau pour les environnements de développement de Visual Studio. */
 export const profileIcon = (profile: TerminalProfile | null, size = 15) =>
@@ -82,22 +170,17 @@ export async function terminalMenu(path: string): Promise<MenuItem[]> {
 }
 
 /**
- * Menu du bouton Commandes : scripts du package.json (relu à chaque ouverture) et commandes
- * personnalisées du dépôt, puis leur gestion.
+ * Menu du bouton Commandes : scripts des package.json et fichiers de script (relus à chaque
+ * ouverture, là où les paramètres du dépôt disent de chercher), commandes personnalisées du
+ * dépôt, puis leur gestion.
  */
 export async function commandsMenu(path: string): Promise<MenuItem[]> {
   const run = useRun.getState();
-  const [package_, commands, profiles] = await Promise.all([
-    run.loadPackage(path),
+  const [scripts, commands, profiles] = await Promise.all([
+    run.loadScripts(path),
     run.loadCommands().catch(() => []),
     run.loadProfiles().catch(() => [] as TerminalProfile[]),
   ]);
-  const scripts: MenuEntry[] = (package_?.scripts ?? []).map((s) => ({
-    label: s.name,
-    icon: <Play size={15} />,
-    shortcut: shortCommand(s.command),
-    onClick: () => void runPackageScript(path, s.name),
-  }));
   const mine = commandsFor(commands, path).map((c): MenuEntry => ({
     label: c.name,
     icon: <Zap size={15} />,
@@ -110,20 +193,13 @@ export async function commandsMenu(path: string): Promise<MenuItem[]> {
     icon: <Settings2 size={15} />,
     onClick: () => useUi.getState().open({ kind: 'repo-settings', path, section: 'commands' }),
   };
+  const found = [...packageItems(path, scripts.packages), ...fileItems(path, scripts.files)];
   return [
-    scripts.length > 0 && `#${t('run.packageScripts', { manager: package_!.manager })}`,
-    ...(scripts.length > MAX_SCRIPTS_INLINE
-      ? [
-          {
-            label: t('run.allScripts', { count: scripts.length }),
-            icon: <Play size={15} />,
-            children: scripts,
-          },
-        ]
-      : scripts),
+    ...found,
+    scripts.truncated && { label: t('run.truncated'), disabled: true },
     mine.length > 0 && `#${t('run.customCommands')}`,
     ...mine,
-    scripts.length === 0 && mine.length === 0 && { label: t('run.empty'), disabled: true },
+    found.length === 0 && mine.length === 0 && { label: t('run.empty'), disabled: true },
     '-',
     manage,
   ];

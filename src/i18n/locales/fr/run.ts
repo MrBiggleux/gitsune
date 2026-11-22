@@ -1,4 +1,4 @@
-/** Terminaux installés, scripts de package.json et commandes personnalisées. */
+/** Terminaux installés, scripts du dépôt (package.json, fichiers) et commandes personnalisées. */
 export const run = {
   tools: {
     'windows-terminal': 'Windows Terminal',
@@ -21,9 +21,14 @@ export const run = {
   terminalSettings: 'Réglages du terminal…',
   commands: 'Commandes et scripts',
   packageScripts: 'Scripts de package.json · {manager}',
+  packageScriptsIn: 'Scripts de {dir}/package.json · {manager}',
+  packagesTitle: 'Scripts de package.json',
+  scriptFiles: 'Fichiers de script',
+  repoRoot: 'Racine du dépôt',
+  truncated: 'Dépôt très grand : liste partielle',
   allScripts: { one: '{count} script', other: '{count} scripts' },
   customCommands: 'Commandes personnalisées',
-  empty: 'Ni package.json ni commande pour ce dépôt',
+  empty: 'Ni script ni commande pour ce dépôt',
   manage: 'Gérer les commandes…',
   failed: 'Exécution de « {name} » impossible',
   loadFailed: 'Lecture des commandes impossible',
@@ -50,10 +55,17 @@ export const run = {
     emptyGlobal: 'Aucune commande pour tous les dépôts.',
   },
   repo: {
-    scriptsTitle: 'Scripts de package.json',
+    scriptsTitle: 'Scripts du dépôt',
     scriptsDesc:
-      'Lus dans le package.json à la racine du dépôt et lancés avec {manager} dans un terminal. Gitsune demande une confirmation la première fois qu’un script s’exécute, et à nouveau s’il change.',
-    noPackage: 'Pas de package.json avec des scripts à la racine de ce dépôt.',
+      'Scripts des package.json (lancés avec npm, pnpm, Yarn ou Bun) et fichiers de script, exécutés dans un terminal ouvert dans leur dossier. Gitsune demande une confirmation la première fois qu’un script s’exécute, et à nouveau s’il change.',
+    subfolders: 'Chercher aussi dans les sous-dossiers',
+    subfoldersDesc:
+      'Jusqu’à 6 niveaux, sans les fichiers ignorés par .gitignore, node_modules, les dossiers cachés ni les sous-modules.',
+    files: 'Fichiers de script',
+    filesDesc:
+      'PowerShell (.ps1), invite de commandes (.cmd, .bat), shell (.sh), Node (.mjs, .cjs, .js) et Python (.py). Les .js et .py seulement à la racine ou dans un dossier scripts, tools, bin ou ci.',
+    noScripts: 'Aucun script à la racine de ce dépôt.',
+    noScriptsDeep: 'Aucun script dans ce dépôt.',
     scriptProfile: 'Exécuter les scripts dans',
     scriptProfileDesc:
       'Developer PowerShell de Visual Studio, par exemple, pour un projet qui compile du code natif.',

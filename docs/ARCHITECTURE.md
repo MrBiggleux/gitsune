@@ -72,9 +72,15 @@
 - **Terminaux et commandes** (`terminal.rs`, `scripts.rs`, `programs.rs` ; interface :
   `lib/run.ts`, `store/run.ts`, `components/repo/runMenus.tsx`) : profils détectés une fois
   (PATH, Git for Windows, `vswhere` pour les Developer PowerShell / invites de Visual Studio,
-  iTerm, terminaux Linux) et ouverts dans le dépôt ; scripts du `package.json` relus par le
-  moteur (l'interface ne donne que le nom), lancés avec le gestionnaire du projet et autorisés
-  une fois par dépôt, nom et commande (confirmation native, à nouveau s'ils changent) ;
+  iTerm, terminaux Linux) et ouverts dans le dépôt ; scripts des `package.json` et fichiers de
+  script (`.ps1`, `.cmd`/`.bat`, `.sh`, `.mjs`/`.cjs`/`.js`, `.py`) relus par le moteur, à la
+  racine ou aussi dans les sous-dossiers (option du dépôt : parcours `ignore` borné en
+  profondeur et en entrées, sans `node_modules`, dossiers cachés ni dépôts imbriqués) ;
+  l'interface ne donne qu'un dossier et un nom, ou un chemin, vérifiés (dans le dépôt, sans
+  `..` ni lien sortant). Scripts lancés avec le gestionnaire du projet, fichiers par leur
+  interpréteur, dans leur dossier ; autorisés une fois par dépôt, dossier, nom et commande, ou
+  par chemin et empreinte SHA-256 du fichier (confirmation native qui en montre le début, à
+  nouveau s'ils changent) ;
   commandes personnalisées gardées dans `<config>/programs.json`, chaque script nouveau ou
   modifié confirmé nativement. Un script s'exécute dans un terminal visible qui reste ouvert :
   `-NoExit -Command` (PowerShell, jamais de script encodé ni de stratégie contournée), fichier

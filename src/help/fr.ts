@@ -531,9 +531,9 @@ export const fr: HelpContent = {
     tools: {
       title: 'Liens, terminaux et commandes',
       summary:
-        '« Ouvrir avec… » des hébergeurs, URL copiée, terminaux, scripts de package.json et commandes personnalisées.',
+        '« Ouvrir avec… » des hébergeurs, URL copiée, terminaux, scripts de package.json, fichiers de script et commandes personnalisées.',
       keywords:
-        'lien liens profonds gitsune baku blame historique message clonage ouvrir avec x-github-client git-client presse-papier url terminal administrateur commande dossier terminaux powershell pwsh visual studio developer vswhere invite de commandes cmd git bash wsl iterm scripts package.json npm pnpm yarn bun commandes personnalisées exécuter',
+        'lien liens profonds gitsune baku blame historique message clonage ouvrir avec x-github-client git-client presse-papier url terminal administrateur commande dossier terminaux powershell pwsh visual studio developer vswhere invite de commandes cmd git bash wsl iterm scripts package.json npm pnpm yarn bun fichiers de script ps1 cmd bat sh mjs node python sous-dossiers monorepo commandes personnalisées exécuter',
       blocks: [
         {
           type: 'list',
@@ -560,8 +560,10 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            'Le bouton **Commandes** (▶) de la barre d’outils liste les scripts du `package.json` du dépôt et vos commandes personnalisées ; la palette ({key:palette}) les propose aussi. Chacun s’exécute dans un nouveau terminal, dans le dossier du dépôt, qui reste ouvert.',
+            'Le bouton **Commandes** (▶) de la barre d’outils liste les scripts des `package.json` du dépôt, ses fichiers de script et vos commandes personnalisées ; la palette ({key:palette}) les propose aussi. Chacun s’exécute dans un nouveau terminal qui reste ouvert : dans le dossier de son `package.json` ou de son fichier, sinon dans celui du dépôt.',
             '**Scripts de package.json** : lancés avec le gestionnaire de paquets du projet (npm, pnpm, Yarn ou Bun, d’après `packageManager` ou le fichier de verrouillage). Ils viennent du dépôt : la première exécution d’un script demande une confirmation du système qui montre sa commande, et à nouveau si elle change. Paramètres du dépôt › Commandes : le terminal où ils s’exécutent (Developer PowerShell…).',
+            '**Fichiers de script** : `.ps1` (PowerShell), `.cmd` et `.bat` (Windows), `.sh` (bash), `.mjs`, `.cjs` et `.js` (Node) et `.py` (Python), lancés par leur interpréteur ; les `.js` et `.py` seulement à la racine ou dans un dossier `scripts`, `tools`, `bin` ou `ci`, sans les fichiers de configuration (`*.config.mjs`), de tests ni les modèles. Le premier lancement montre le début du fichier dans une confirmation du système, à nouveau s’il change. La stratégie d’exécution de PowerShell s’applique : Gitsune ne la contourne pas.',
+            '**Sous-dossiers** (paramètres du dépôt › Commandes, désactivé par défaut) : les `package.json` et fichiers de script sont aussi cherchés dans les sous-dossiers, jusqu’à 6 niveaux, sans les fichiers ignorés par `.gitignore`, `node_modules`, les dossiers cachés ni les sous-modules. Pratique pour un monorepo : plusieurs `package.json` deviennent un sous-menu par dossier.',
             '**Commandes personnalisées** : un script de plusieurs lignes (variables d’environnement, nettoyage, compilation…), pour tous les dépôts (Réglages › Terminal) ou un seul (paramètres du dépôt › Commandes), exécuté par le shell du terminal choisi : PowerShell, invite de commandes ou `sh`. Chaque script nouveau ou modifié est confirmé par une fenêtre du système : Gitsune ne lance que ce que vous avez approuvé.',
           ],
         },

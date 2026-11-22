@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { systemLanguage, type Language } from '../i18n/languages';
-import type { MergeToolConfig, GitEngine } from '../lib/types';
+import type { MergeToolConfig, GitEngine, ScriptScan } from '../lib/types';
 import { DEFAULT_LOCAL_URL, DEFAULT_MODELS, type AiProvider, type AiService } from '../lib/assist';
 import type { IssueTracker } from '../lib/links';
 import type { TagSort } from '../lib/refSort';
@@ -42,6 +42,13 @@ export function nextUiScale(current: number, dir: 1 | -1): number {
 }
 
 /** Hauteur d'une ligne du graphe, en px, selon la densité. */
+/** Scripts cherchés par défaut : package.json et fichiers de script de la racine du dépôt. */
+export const DEFAULT_SCRIPT_SCAN: ScriptScan = { subfolders: false, files: true };
+
+/** Où chercher les scripts du dépôt `path` (ses paramètres, sinon le choix par défaut). */
+export const scriptScanFor = (path: string): ScriptScan =>
+  useSettings.getState().scriptScans[path] ?? DEFAULT_SCRIPT_SCAN;
+
 export const ROW_HEIGHTS: Record<Density, number> = { compact: 24, normal: 30, comfortable: 36 };
 
 export interface SettingsState {
@@ -106,6 +113,8 @@ export interface SettingsState {
   terminalProfile: string;
   /** Profil où s'exécutent les scripts de package.json, par dépôt (absent : comme le terminal). */
   scriptProfiles: Record<string, string>;
+  /** Où chercher les scripts, par dépôt (absent : `DEFAULT_SCRIPT_SCAN`). */
+  scriptScans: Record<string, ScriptScan>;
   /** Adresses comptées comme « moi » dans les statistiques de l'accueil. */
   myEmails: string[];
   /** Diff : côte à côte ou unifié, lignes de contexte, fichier entier, espaces. */
@@ -206,6 +215,7 @@ export const useSettings = create<SettingsState>()(
       terminalCommand: '',
       terminalProfile: '',
       scriptProfiles: {},
+      scriptScans: {},
       myEmails: [],
       diffMode: 'unified',
       diffWrap: true,

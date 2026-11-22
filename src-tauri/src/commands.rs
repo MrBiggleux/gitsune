@@ -3308,39 +3308,99 @@ pub async fn terminal_profiles() -> CmdResult<Vec<crate::terminal::TerminalProfi
     blocking(|| Ok(crate::terminal::profiles())).await
 }
 
-/// Scripts du package.json à la racine du dépôt (`None` : pas de package.json).
+/// Scripts du dépôt : package.json et fichiers de script, à la racine ou aussi dans les
+/// sous-dossiers (`scan` : options du dépôt).
 #[tauri::command]
-pub async fn package_scripts(path: String) -> CmdResult<Option<crate::scripts::PackageScripts>> {
-    blocking(move || crate::scripts::read(std::path::Path::new(&path))).await
+pub async fn repo_scripts(
+    path: String,
+    scan: crate::scripts::Scan,
+) -> CmdResult<crate::scripts::RepoScripts> {
+    blocking(move || {
+        crate::scripts::scan(
+            std::path::Path::new(&path),
+            scan,
+            crate::terminal::current_os(),
+        )
+    })
+    .await
 }
 
-/// Exécute le script `name` du package.json dans un terminal (`profile` : profil, sinon le
-/// shell par défaut). Le moteur relit le fichier ; un script nouveau ou changé est d'abord
-/// autorisé dans un dialogue natif (`false` : refusé).
+/// Exécute le script `name` du package.json du dossier `dir` du dépôt (vide : la racine)
+/// dans un terminal ouvert dans ce dossier (`profile` : profil, sinon le shell par défaut).
+/// Le moteur relit le fichier ; un script nouveau ou changé est d'abord autorisé dans un
+/// dialogue natif (`false` : refusé).
 #[tauri::command]
 pub async fn run_package_script(
     app: AppHandle,
     state: State<'_, AppState>,
     path: String,
+    dir: String,
     name: String,
     profile: Option<String>,
 ) -> CmdResult<bool> {
     let store = state.programs.clone();
     blocking(move || {
-        let package = crate::scripts::read(std::path::Path::new(&path))?
-            .ok_or_else(|| err!(PathNotFound, "package.json"))?;
+        let repo = std::path::Path::new(&path);
+        let package =
+            crate::scripts::read(repo, &dir)?.ok_or_else(|| err!(PathNotFound, "package.json"))?;
         let script = package
             .scripts
             .iter()
             .find(|s| s.name == name)
             .ok_or_else(|| err!(CommandFailed, name.clone()))?;
-        if !store.allow_package_script(&app, &path, &script.name, &script.command)? {
+        if !store.allow_package_script(&app, &path, &package.dir, &script.name, &script.command)? {
             return Ok(false);
         }
-        crate::terminal::run_in(&path, profile.as_deref(), |shell| {
+        let folder = crate::scripts::resolve(repo, &dir)?;
+        crate::terminal::run_in(&folder.to_string_lossy(), profile.as_deref(), |shell| {
             crate::scripts::run_line(package.manager, &script.name, shell)
         })?;
         log::info!("script « {} » lancé", script.name);
+        Ok(true)
+    })
+    .await
+}
+
+/// Exécute le fichier de script `file` (chemin relatif au dépôt) par son interpréteur, dans
+/// un terminal ouvert dans son dossier (`profile` : profil, sinon le shell par défaut). Le
+/// moteur relit le fichier ; un fichier nouveau ou changé est d'abord autorisé dans un
+/// dialogue natif qui en montre le début (`false` : refusé).
+#[tauri::command]
+pub async fn run_script_file(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+    profile: Option<String>,
+) -> CmdResult<bool> {
+    let store = state.programs.clone();
+    blocking(move || {
+        let os = crate::terminal::current_os();
+        let full = crate::scripts::resolve(std::path::Path::new(&path), &file)?;
+        let name = full
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let kind =
+            crate::scripts::kind_of(&name, os).ok_or_else(|| err!(CommandFailed, file.clone()))?;
+        let meta = std::fs::metadata(&full)?;
+        if !meta.is_file() || meta.len() > crate::scripts::SCRIPT_MAX {
+            return Err(err!(CommandFailed, file.clone()));
+        }
+        let content = String::from_utf8_lossy(&std::fs::read(&full)?).into_owned();
+        let shown = file.trim_matches('/').to_string();
+        if !store.allow_script_file(&app, &path, &shown, &content)? {
+            return Ok(false);
+        }
+        let folder = full
+            .parent()
+            .ok_or_else(|| err!(PathNotFound, file.clone()))?
+            .to_string_lossy()
+            .into_owned();
+        crate::terminal::run_in(&folder, profile.as_deref(), |shell| {
+            crate::scripts::file_line(os, kind, &full.to_string_lossy(), &shown, shell)
+        })?;
+        log::info!("fichier de script « {shown} » lancé");
         Ok(true)
     })
     .await

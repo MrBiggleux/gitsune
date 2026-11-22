@@ -22,9 +22,14 @@ export const run: Messages['run'] = {
   terminalSettings: 'Podešavanja terminala…',
   commands: 'Komande i skripte',
   packageScripts: 'Skripte iz package.json · {manager}',
+  packageScriptsIn: 'Skripte iz {dir}/package.json · {manager}',
+  packagesTitle: 'Skripte iz package.json',
+  scriptFiles: 'Fajlovi skripti',
+  repoRoot: 'Koren repozitorijuma',
+  truncated: 'Veoma veliki repozitorijum: delimična lista',
   allScripts: { one: '{count} skripta', few: '{count} skripte', other: '{count} skripti' },
   customCommands: 'Prilagođene komande',
-  empty: 'Nema package.json ni komandi za ovaj repozitorijum',
+  empty: 'Nema skripti ni komandi za ovaj repozitorijum',
   manage: 'Upravljaj komandama…',
   failed: 'Pokretanje „{name}” nije uspelo',
   loadFailed: 'Čitanje komandi nije uspelo',
@@ -51,10 +56,17 @@ export const run: Messages['run'] = {
     emptyGlobal: 'Nema komandi za sve repozitorijume.',
   },
   repo: {
-    scriptsTitle: 'Skripte iz package.json',
+    scriptsTitle: 'Skripte repozitorijuma',
     scriptsDesc:
-      'Čitaju se iz package.json u korenu repozitorijuma i pokreću sa {manager} u terminalu. Gitsune traži potvrdu kada se skripta prvi put pokreće, i ponovo ako se promeni.',
-    noPackage: 'U korenu ovog repozitorijuma nema package.json sa skriptama.',
+      'Skripte iz package.json (pokreću se sa npm, pnpm, Yarn ili Bun) i fajlovi skripti, pokrenuti u terminalu otvorenom u njihovom folderu. Gitsune traži potvrdu kada se skripta prvi put pokreće, i ponovo ako se promeni.',
+    subfolders: 'Traži i u podfolderima',
+    subfoldersDesc:
+      'Do 6 nivoa, bez fajlova koje .gitignore zanemaruje, node_modules, skrivenih foldera i podmodula.',
+    files: 'Fajlovi skripti',
+    filesDesc:
+      'PowerShell (.ps1), komandna linija (.cmd, .bat), ljuska (.sh), Node (.mjs, .cjs, .js) i Python (.py). Fajlovi .js i .py samo u korenu ili u folderu scripts, tools, bin ili ci.',
+    noScripts: 'Nema skripti u korenu ovog repozitorijuma.',
+    noScriptsDeep: 'Nema skripti u ovom repozitorijumu.',
     scriptProfile: 'Pokreni skripte u',
     scriptProfileDesc:
       'Na primer Developer PowerShell iz Visual Studija, za projekat koji prevodi nativni kod.',

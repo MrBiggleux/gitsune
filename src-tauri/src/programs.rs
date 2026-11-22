@@ -6,8 +6,9 @@
 //!   (hors de la webview) qui montre la commande exacte ; l'interface ne fait ensuite que
 //!   demander « ouvrir le terminal », « lancer l'outil de fusion » ou « exécuter la commande
 //!   n° … » ;
-//! - **scripts de package.json** : relus par le moteur, approuvés une fois par dépôt et par
-//!   script (confirmation native, à nouveau si le script change) ;
+//! - **scripts de package.json et fichiers de script** du dépôt : relus par le moteur,
+//!   approuvés une fois par dépôt et par script (confirmation native, à nouveau si le script
+//!   change : sa commande, ou l'empreinte SHA-256 du fichier) ;
 //! - **ouverture de fichiers** : un fichier exécutable (programme, script, raccourci) n'est
 //!   jamais ouvert, seulement montré dans son dossier ;
 //! - **fichiers de réglages** : écrits ou lus seulement à l'emplacement choisi dans un
@@ -34,9 +35,12 @@ pub struct Programs {
     /// Commandes personnalisées (scripts lancés dans un terminal).
     #[serde(default)]
     pub commands: Vec<CustomCommand>,
-    /// Scripts de package.json autorisés (dépôt, nom, commande approuvée).
+    /// Scripts de package.json autorisés (dépôt, dossier, nom, commande approuvée).
     #[serde(default)]
     pub package_scripts: Vec<ApprovedScript>,
+    /// Fichiers de script autorisés (dépôt, chemin relatif, empreinte du contenu approuvé).
+    #[serde(default)]
+    pub script_files: Vec<ApprovedFile>,
 }
 
 /// Commande personnalisée : un script exécuté dans un terminal, dans le dossier du dépôt.
@@ -60,8 +64,22 @@ pub struct CustomCommand {
 #[serde(rename_all = "camelCase")]
 pub struct ApprovedScript {
     pub repo: String,
+    /// Dossier du package.json dans le dépôt (vide : la racine).
+    #[serde(default)]
+    pub dir: String,
     pub name: String,
     pub command: String,
+}
+
+/// Fichier de script autorisé, tel qu'il était à l'autorisation.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovedFile {
+    pub repo: String,
+    /// Chemin relatif au dépôt, avec des `/`.
+    pub path: String,
+    /// Empreinte SHA-256 (hexadécimale) du contenu approuvé.
+    pub sha256: String,
 }
 
 pub struct ProgramsStore {
@@ -175,30 +193,76 @@ impl ProgramsStore {
         self.get().commands.into_iter().find(|c| c.id == id)
     }
 
-    /// Le script `name` de package.json (de `repo`) peut-il s'exécuter ? Déjà autorisé tel
-    /// quel, ou accepté maintenant dans un dialogue natif (`false` : refusé).
+    /// Le script `name` du package.json du dossier `dir` de `repo` peut-il s'exécuter ? Déjà
+    /// autorisé tel quel, ou accepté maintenant dans un dialogue natif (`false` : refusé).
     pub fn allow_package_script(
         &self,
         app: &tauri::AppHandle,
         repo: &str,
+        dir: &str,
         name: &str,
         command: &str,
     ) -> Result<bool, Error> {
         let current = self.get();
-        if is_approved(&current, repo, name, command) {
+        let script = ApprovedScript {
+            repo: repo.into(),
+            dir: dir.into(),
+            name: name.into(),
+            command: command.into(),
+        };
+        if is_approved(&current, &script) {
             return Ok(true);
         }
+        let file = if dir.is_empty() {
+            "package.json".to_string()
+        } else {
+            format!("{dir}/package.json")
+        };
         let accepted = ask(
             app,
             "Autoriser : script de package.json",
             &format!(
-                "Gitsune va exécuter le script « {name} » du package.json de :\n{repo}\n\n{command}\n\nIl vient du dépôt : ne l'autorisez que si vous faites confiance à son contenu. Gitsune redemandera s'il change."
+                "Gitsune va exécuter le script « {name} » de {file}, dans le dépôt :\n{repo}\n\n{command}\n\nIl vient du dépôt : ne l'autorisez que si vous faites confiance à son contenu. Gitsune redemandera s'il change."
             ),
         );
         if !accepted {
             return Ok(false);
         }
-        self.save(with_approved(current, repo, name, command))?;
+        self.save(with_approved(current, script))?;
+        Ok(true)
+    }
+
+    /// Le fichier de script `path` (relatif à `repo`, de contenu `content`) peut-il
+    /// s'exécuter ? Déjà autorisé avec ce contenu, ou accepté maintenant dans un dialogue
+    /// natif qui en montre le début (`false` : refusé).
+    pub fn allow_script_file(
+        &self,
+        app: &tauri::AppHandle,
+        repo: &str,
+        path: &str,
+        content: &str,
+    ) -> Result<bool, Error> {
+        let current = self.get();
+        let file = ApprovedFile {
+            repo: repo.into(),
+            path: path.into(),
+            sha256: sha256(content),
+        };
+        if current.script_files.contains(&file) {
+            return Ok(true);
+        }
+        let accepted = ask(
+            app,
+            "Autoriser : fichier de script",
+            &format!(
+                "Gitsune va exécuter le fichier « {path} » du dépôt :\n{repo}\n\n{}\n\nIl vient du dépôt : ne l'autorisez que si vous faites confiance à son contenu. Gitsune redemandera s'il change.",
+                preview(content)
+            ),
+        );
+        if !accepted {
+            return Ok(false);
+        }
+        self.save(with_approved_file(current, file))?;
         Ok(true)
     }
 }
@@ -231,24 +295,64 @@ fn with_command(mut programs: Programs, command: CustomCommand) -> Programs {
     programs
 }
 
-fn is_approved(programs: &Programs, repo: &str, name: &str, command: &str) -> bool {
-    programs
-        .package_scripts
-        .iter()
-        .any(|s| s.repo == repo && s.name == name && s.command == command)
+fn is_approved(programs: &Programs, script: &ApprovedScript) -> bool {
+    programs.package_scripts.contains(script)
 }
 
 /// `programs` avec le script autorisé (remplace une autorisation plus ancienne).
-fn with_approved(mut programs: Programs, repo: &str, name: &str, command: &str) -> Programs {
+fn with_approved(mut programs: Programs, script: ApprovedScript) -> Programs {
     programs
         .package_scripts
-        .retain(|s| !(s.repo == repo && s.name == name));
-    programs.package_scripts.push(ApprovedScript {
-        repo: repo.into(),
-        name: name.into(),
-        command: command.into(),
-    });
+        .retain(|s| !(s.repo == script.repo && s.dir == script.dir && s.name == script.name));
+    programs.package_scripts.push(script);
     programs
+}
+
+/// `programs` avec le fichier autorisé (remplace une autorisation plus ancienne).
+fn with_approved_file(mut programs: Programs, file: ApprovedFile) -> Programs {
+    programs
+        .script_files
+        .retain(|f| !(f.repo == file.repo && f.path == file.path));
+    programs.script_files.push(file);
+    programs
+}
+
+/// Empreinte SHA-256 en hexadécimal.
+fn sha256(text: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// Lignes montrées dans la confirmation d'un fichier de script : son début, lignes longues
+/// coupées.
+const PREVIEW_LINES: usize = 20;
+const PREVIEW_WIDTH: usize = 120;
+
+/// Début d'un script pour la confirmation (et le nombre de lignes qui suivent).
+fn preview(content: &str) -> String {
+    let lines: Vec<&str> = content.lines().collect();
+    let mut shown: Vec<String> = lines
+        .iter()
+        .take(PREVIEW_LINES)
+        .map(|line| {
+            if line.chars().count() > PREVIEW_WIDTH {
+                let cut: String = line.chars().take(PREVIEW_WIDTH - 1).collect();
+                format!("{cut}…")
+            } else {
+                line.to_string()
+            }
+        })
+        .collect();
+    if lines.len() > PREVIEW_LINES {
+        shown.push(format!(
+            "… ({} lignes de plus)",
+            lines.len() - PREVIEW_LINES
+        ));
+    }
+    shown.join("\n")
 }
 
 /// Confirmation native : la webview ne peut ni l'afficher à sa façon ni y répondre.
@@ -581,18 +685,50 @@ mod tests {
             .map(|c| c.script.as_str())
             .collect();
         assert_eq!(scripts, ["z", "y"]);
-        // Script de package.json : autorisé pour ce dépôt, ce nom et cette commande.
-        let programs = with_approved(programs, "/r", "build", "vite build");
-        assert!(is_approved(&programs, "/r", "build", "vite build"));
+        // Script de package.json : autorisé pour ce dépôt, ce dossier, ce nom et cette commande.
+        let script = |repo: &str, dir: &str, command: &str| ApprovedScript {
+            repo: repo.into(),
+            dir: dir.into(),
+            name: "build".into(),
+            command: command.into(),
+        };
+        let programs = with_approved(programs, script("/r", "", "vite build"));
+        assert!(is_approved(&programs, &script("/r", "", "vite build")));
         assert!(!is_approved(
             &programs,
-            "/r",
-            "build",
-            "vite build && rm -rf ~"
+            &script("/r", "", "vite build && rm -rf ~")
         ));
-        assert!(!is_approved(&programs, "/autre", "build", "vite build"));
-        let programs = with_approved(programs, "/r", "build", "tsc");
-        assert_eq!(programs.package_scripts.len(), 1);
+        assert!(!is_approved(&programs, &script("/autre", "", "vite build")));
+        assert!(!is_approved(&programs, &script("/r", "web", "vite build")));
+        let programs = with_approved(programs, script("/r", "", "tsc"));
+        let programs = with_approved(programs, script("/r", "web", "tsc"));
+        assert_eq!(programs.package_scripts.len(), 2);
+        // Fichier de script : autorisé pour ce contenu.
+        let file = |text: &str| ApprovedFile {
+            repo: "/r".into(),
+            path: "build.ps1".into(),
+            sha256: sha256(text),
+        };
+        let programs = with_approved_file(programs, file("a"));
+        let programs = with_approved_file(programs, file("b"));
+        assert_eq!(programs.script_files, [file("b")]);
+        assert_eq!(
+            sha256("abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        // Début du script montré dans la confirmation.
+        let long = (1..=25).map(|n| format!("ligne {n}")).collect::<Vec<_>>();
+        let shown = preview(&long.join("\n"));
+        assert!(shown.starts_with("ligne 1\nligne 2"));
+        assert!(shown.ends_with("ligne 20\n… (5 lignes de plus)"));
+        assert_eq!(preview(&"x".repeat(200)).chars().count(), PREVIEW_WIDTH);
+        // Ancien programs.json : scripts autorisés sans dossier (la racine).
+        let old: Programs = serde_json::from_str(
+            r#"{"packageScripts":[{"repo":"/r","name":"dev","command":"vite"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(old.package_scripts[0].dir, "");
+        assert!(old.script_files.is_empty());
         assert_eq!(safe_file_name(".."), "gitsune-reglages.json");
     }
 }
