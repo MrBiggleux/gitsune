@@ -156,6 +156,8 @@ async function fetchQuietly(path: string) {
         prune: pruneOf(path),
         accountId: accountFor(path, origin),
         remoteAccounts: remoteAccountsOf(path, info.remotes),
+        // Moteur des transferts choisi dans les Réglages (Git externe ou embarqué).
+        engine: useSettings.getState().gitEngine,
       },
       `auto-bg-${Date.now()}`,
     );
@@ -197,6 +199,7 @@ export async function fetchTab(path: string, opId: string): Promise<boolean> {
           prune: pruneOf(path),
           accountId: accountFor(path, origin),
           remoteAccounts: remoteAccountsOf(path, info.remotes),
+          engine: useSettings.getState().gitEngine,
         },
         opId,
       );

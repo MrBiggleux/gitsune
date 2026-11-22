@@ -14,6 +14,7 @@ use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use rand_core::{OsRng, RngCore};
@@ -92,6 +93,8 @@ impl ExternalGit {
         creds: &dyn CredentialProvider,
         url: Option<&str>,
     ) -> Command {
+        // URL de cette commande : Git ne cite que l'hôte dans ses questions.
+        askpass.set_operation(url);
         let mut cmd = self.runtime.command(&self.git);
         cmd.env("GIT_ASKPASS", &self.askpass)
             .env("SSH_ASKPASS", &self.askpass)
@@ -376,11 +379,24 @@ fn failure(url: &str, tail: &[String], code: Option<i32>) -> Error {
 struct Askpass {
     addr: SocketAddr,
     key: String,
+    /// URL de la commande Git en cours (remote complet) : Git ne cite que l'hôte dans ses
+    /// questions (`Username for 'https://github.com'`), or le compte se choisit par dépôt.
+    operation: Mutex<Option<String>>,
 }
 
 impl Askpass {
     fn env_value(&self) -> String {
         format!("{} {}", self.addr, self.key)
+    }
+
+    fn set_operation(&self, url: Option<&str>) {
+        if let Ok(mut operation) = self.operation.lock() {
+            *operation = url.map(str::to_string);
+        }
+    }
+
+    fn operation(&self) -> Option<String> {
+        self.operation.lock().ok().and_then(|o| o.clone())
     }
 
     /// Sert les questions pendant `work`, puis s'arrête.
@@ -396,6 +412,7 @@ impl Askpass {
         let askpass = Askpass {
             addr: listener.local_addr()?,
             key: key.clone(),
+            operation: Mutex::new(None),
         };
         let stop = AtomicBool::new(false);
         std::thread::scope(|scope| {
@@ -403,7 +420,8 @@ impl Askpass {
                 while !stop.load(Ordering::Relaxed) {
                     match listener.accept() {
                         Ok((stream, _)) => {
-                            if let Err(e) = answer(stream, &key, creds) {
+                            let operation = askpass.operation();
+                            if let Err(e) = answer(stream, &key, creds, operation.as_deref()) {
                                 log::warn!("programme de saisie : {e}");
                             }
                         }
@@ -425,13 +443,18 @@ impl Askpass {
 }
 
 /// Répond à une connexion : `clé\n<question>` → réponse, ligne vide si inconnue.
-fn answer(mut stream: TcpStream, key: &str, creds: &dyn CredentialProvider) -> std::io::Result<()> {
+fn answer(
+    mut stream: TcpStream,
+    key: &str,
+    creds: &dyn CredentialProvider,
+    operation: Option<&str>,
+) -> std::io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     let mut request = String::new();
     stream.read_to_string(&mut request)?;
     let (given, prompt) = request.split_once('\n').unwrap_or((request.as_str(), ""));
     let reply = if given.trim() == key {
-        resolve(prompt, creds).unwrap_or_default()
+        resolve(prompt, creds, operation).unwrap_or_default()
     } else {
         log::warn!("programme de saisie : clé inconnue");
         String::new()
@@ -444,18 +467,41 @@ fn answer(mut stream: TcpStream, key: &str, creds: &dyn CredentialProvider) -> s
 
 /// Réponse à une question de Git ou de SSH : `Username for 'https://github.com': `,
 /// `Password for 'https://moi@github.com': `, `Enter passphrase for key '/home/moi/.ssh/id': `.
-pub fn resolve(prompt: &str, creds: &dyn CredentialProvider) -> Option<String> {
+/// `operation` : URL de la commande en cours, qui désigne le dépôt (et donc son compte)
+/// quand la question porte sur le même hôte.
+pub fn resolve(
+    prompt: &str,
+    creds: &dyn CredentialProvider,
+    operation: Option<&str>,
+) -> Option<String> {
     let quoted = prompt.split('\'').nth(1)?;
     let lower = prompt.trim_start().to_ascii_lowercase();
+    let target = || {
+        operation
+            .filter(|url| same_origin(url, quoted))
+            .unwrap_or(quoted)
+    };
     if lower.starts_with("username for") {
-        creds.https(quoted).map(|(user, _)| user)
+        creds.https(target()).map(|(user, _)| user)
     } else if lower.starts_with("password for") {
-        creds.https(quoted).map(|(_, token)| token)
+        creds.https(target()).map(|(_, token)| token)
     } else if lower.contains("passphrase for key") {
         creds.ssh_passphrase(Path::new(quoted))
     } else {
         None
     }
+}
+
+/// Même protocole, hôte et port (identifiant `moi@` et chemin ignorés) : la question de Git
+/// (`https://moi@github.com`) porte sur le remote de l'opération (`https://github.com/a/b.git`).
+fn same_origin(a: &str, b: &str) -> bool {
+    let origin = |url: &str| -> Option<(String, String)> {
+        let (scheme, rest) = url.trim().split_once("://")?;
+        let authority = rest.split('/').next()?;
+        let host = authority.rsplit('@').next()?;
+        Some((scheme.to_ascii_lowercase(), host.to_ascii_lowercase()))
+    };
+    matches!((origin(a), origin(b)), (Some(x), Some(y)) if x == y)
 }
 
 /// Côté programme de saisie (`gitsune --askpass <question>`) : pose la question à l'opération
@@ -554,23 +600,101 @@ mod tests {
     #[test]
     fn questions_et_reponses() {
         assert_eq!(
-            resolve("Username for 'https://github.com': ", &Fixed).as_deref(),
+            resolve("Username for 'https://github.com': ", &Fixed, None).as_deref(),
             Some("moi")
         );
         assert_eq!(
-            resolve("Password for 'https://moi@github.com': ", &Fixed).as_deref(),
+            resolve("Password for 'https://moi@github.com': ", &Fixed, None).as_deref(),
             Some("jeton")
         );
         assert_eq!(
-            resolve("Enter passphrase for key '/home/moi/.ssh/id': ", &Fixed).as_deref(),
+            resolve(
+                "Enter passphrase for key '/home/moi/.ssh/id': ",
+                &Fixed,
+                None
+            )
+            .as_deref(),
             Some("phrase")
         );
-        assert_eq!(resolve("Username for 'https://gitlab.com': ", &Fixed), None);
-        assert_eq!(resolve("Something else", &Fixed), None);
+        assert_eq!(
+            resolve("Username for 'https://gitlab.com': ", &Fixed, None),
+            None
+        );
+        assert_eq!(resolve("Something else", &Fixed, None), None);
+    }
+
+    /// Un compte par dépôt sur le même hôte : seule l'URL complète désigne le bon.
+    struct ParDepot;
+    impl CredentialProvider for ParDepot {
+        fn https(&self, url: &str) -> Option<(String, String)> {
+            let token = if url.contains("/perso/") {
+                "jeton-perso"
+            } else {
+                "jeton-defaut"
+            };
+            Some(("x-access-token".into(), token.into()))
+        }
+        fn ssh_key(&self, _: &str) -> Option<(PathBuf, Option<String>)> {
+            None
+        }
+        fn ssh_passphrase(&self, _: &Path) -> Option<String> {
+            None
+        }
+    }
+
+    #[test]
+    fn compte_du_depot_de_l_operation() {
+        let remote = Some("https://github.com/perso/notes.git");
+        // Git ne cite que l'hôte : l'URL de l'opération désigne le compte du dépôt.
+        assert_eq!(
+            resolve(
+                "Password for 'https://x-access-token@github.com': ",
+                &ParDepot,
+                remote
+            )
+            .as_deref(),
+            Some("jeton-perso")
+        );
+        assert_eq!(
+            resolve("Password for 'https://github.com': ", &ParDepot, None).as_deref(),
+            Some("jeton-defaut")
+        );
+        // Autre hôte, autre protocole ou autre port : la question elle-même.
+        for prompt in [
+            "Password for 'https://gitlab.com': ",
+            "Password for 'http://github.com': ",
+            "Password for 'https://github.com:8443': ",
+        ] {
+            assert_eq!(
+                resolve(prompt, &ParDepot, remote).as_deref(),
+                Some("jeton-defaut"),
+                "{prompt}"
+            );
+        }
+        assert!(same_origin(
+            "HTTPS://GitHub.com/a/b",
+            "https://moi@github.com"
+        ));
+        assert!(!same_origin("pas une url", "https://github.com"));
     }
 
     #[test]
     fn liaison_locale_avec_cle() {
+        Askpass::serve(&ParDepot, |askpass| {
+            // URL de la commande en cours, reprise par les réponses.
+            askpass.set_operation(Some("https://github.com/perso/notes.git"));
+            assert_eq!(
+                ask(
+                    askpass.addr,
+                    &askpass.key,
+                    "Password for 'https://github.com': "
+                )
+                .as_deref(),
+                Some("jeton-perso")
+            );
+            Ok(())
+        })
+        .unwrap();
         Askpass::serve(&Fixed, |askpass| {
             assert_eq!(
                 ask(

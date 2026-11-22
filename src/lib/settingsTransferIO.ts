@@ -492,7 +492,16 @@ export async function cloneMissing(file: SettingsFile, repos: MissingRepo[]): Pr
       t('dialogs.clone.progress', { name }),
       t('dialogs.clone.done', { name }),
       (opId) =>
-        backend.clone({ url: repo.url, parent, name, branch: repo.branch ?? undefined }, opId),
+        backend.clone(
+          {
+            url: repo.url,
+            parent,
+            name,
+            branch: repo.branch ?? undefined,
+            engine: useSettings.getState().gitEngine,
+          },
+          opId,
+        ),
     );
     if (!path) continue;
     cloned.push(path);
