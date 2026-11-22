@@ -4,7 +4,8 @@
 //! reste (historique, diff, index, commits, fusions) reste à libgit2 sur le même dépôt.
 //!
 //! Identifiants : Gitsune se lance lui-même comme programme de saisie (`GIT_ASKPASS`,
-//! `SSH_ASKPASS` : `gitsune --askpass <question>`) et répond par une liaison locale éphémère
+//! `SSH_ASKPASS` : `gitsune <question>`, reconnu à [`ASKPASS_ENV`], voir [`askpass_prompt`])
+//! et répond par une liaison locale éphémère
 //! ([`Askpass`]) avec une clé à usage unique ; aucun secret ne passe par l'environnement, les
 //! arguments ni un fichier. Progression lue sur la sortie d'erreur de Git (`--progress`),
 //! même phases que le moteur embarqué.
@@ -29,8 +30,23 @@ use crate::types::{CloneOptions, ProgressPhase};
 
 /// Variable qui dit au programme de saisie où joindre l'opération : `adresse clé`.
 pub const ASKPASS_ENV: &str = "GITSUNE_ASKPASS";
-/// Argument qui lance Gitsune en programme de saisie.
+/// Argument qui lance Gitsune en programme de saisie à la main (Git et SSH ne l'ajoutent pas).
 pub const ASKPASS_ARG: &str = "--askpass";
+
+/// Question à laquelle répondre si ce processus est le programme de saisie, d'après ses
+/// arguments (`args`, programme compris) et la présence de [`ASKPASS_ENV`].
+///
+/// Git et SSH lancent `GIT_ASKPASS` / `SSH_ASKPASS` tel quel, avec la question pour seul
+/// argument (`gitsune "Username for 'https://github.com': "`) : impossible d'y ajouter
+/// `--askpass`. On les reconnaît donc à la variable, posée seulement pour les commandes Git
+/// d'une opération, et à cet argument unique ; `gitsune --askpass <question>` reste possible.
+pub fn askpass_prompt(args: &[String], env_set: bool) -> Option<String> {
+    match args.get(1..)? {
+        [flag, rest @ ..] if flag == ASKPASS_ARG => Some(rest.join(" ")),
+        [prompt] if env_set => Some(prompt.clone()),
+        _ => None,
+    }
+}
 
 /// Git externe prêt à l'emploi : la distribution ([`GitRuntime`]) et l'exécutable à donner à
 /// Git comme programme de saisie (Gitsune lui-même).
@@ -420,6 +436,13 @@ impl Askpass {
                 while !stop.load(Ordering::Relaxed) {
                     match listener.accept() {
                         Ok((stream, _)) => {
+                            // Sous Windows, la connexion acceptée hérite du mode non bloquant de
+                            // l'écoute : la lecture échouerait si la question n'est pas encore
+                            // arrivée (réponse vide, identifiants vides pour Git).
+                            if let Err(e) = stream.set_nonblocking(false) {
+                                log::warn!("programme de saisie : {e}");
+                                continue;
+                            }
                             let operation = askpass.operation();
                             if let Err(e) = answer(stream, &key, creds, operation.as_deref()) {
                                 log::warn!("programme de saisie : {e}");
@@ -504,7 +527,7 @@ fn same_origin(a: &str, b: &str) -> bool {
     matches!((origin(a), origin(b)), (Some(x), Some(y)) if x == y)
 }
 
-/// Côté programme de saisie (`gitsune --askpass <question>`) : pose la question à l'opération
+/// Côté programme de saisie (`gitsune <question>`, voir [`askpass_prompt`]) : pose la question à l'opération
 /// en cours, d'après [`ASKPASS_ENV`] ; `None` hors d'une opération de Gitsune.
 pub fn askpass_client(prompt: &str) -> Option<String> {
     let env = std::env::var(ASKPASS_ENV).ok()?;
@@ -676,6 +699,26 @@ mod tests {
             "https://moi@github.com"
         ));
         assert!(!same_origin("pas une url", "https://github.com"));
+    }
+
+    #[test]
+    fn programme_de_saisie_reconnu() {
+        let args = |list: &[&str]| list.iter().map(|a| a.to_string()).collect::<Vec<_>>();
+        // Comme Git et SSH le lancent : la question pour seul argument, variable posée.
+        let prompt = "Username for 'https://github.com': ";
+        assert_eq!(
+            askpass_prompt(&args(&["gitsune", prompt]), true).as_deref(),
+            Some(prompt)
+        );
+        // Sans la variable : lancement ordinaire (lien, dossier à ouvrir…).
+        assert_eq!(askpass_prompt(&args(&["gitsune", prompt]), false), None);
+        assert_eq!(askpass_prompt(&args(&["gitsune"]), true), None);
+        assert_eq!(askpass_prompt(&args(&["gitsune", "a", "b"]), true), None);
+        // À la main.
+        assert_eq!(
+            askpass_prompt(&args(&["gitsune", "--askpass", "Password", "for"]), false).as_deref(),
+            Some("Password for")
+        );
     }
 
     #[test]

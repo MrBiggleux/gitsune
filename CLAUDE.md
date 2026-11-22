@@ -6,7 +6,7 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
 - Moteur : `crates/gitsune-core` (sans Tauri, testable seul). Commandes Tauri, comptes, trousseau,
   hébergeurs (GitHub, Azure DevOps, GitLab) : `src-tauri/src/`. Transferts (clonage, fetch,
   pull) aussi par le Git externe sur demande (`external.rs`, réglage « Moteur Git »,
-  identifiants par `gitsune --askpass`) ; tout le reste par libgit2.
+  identifiants par Gitsune en `GIT_ASKPASS`, reconnu à `GITSUNE_ASKPASS`) ; tout le reste par libgit2.
 - Kit du Bestiaire : sous-module `vendor/bestiaire` (`git submodule update --init` après un
   clone ; `vendor/bestiaire/docs/KIT.md`). GitHub (PR, revue, issues, projets, « mes PR »,
   connexion par code) et Jira passent par `bestiaire-connectors` (`github`, `jira`) et

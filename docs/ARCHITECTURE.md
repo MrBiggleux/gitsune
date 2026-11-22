@@ -155,7 +155,8 @@
   les cœurs et extrait les fichiers en parallèle là où libgit2 n'a qu'un fil (mesure sur
   git/git servi en local : 40 s contre 33 s, écart croissant avec le nombre de cœurs et sous
   Windows). Tout le reste reste à libgit2 sur le même dépôt. Identifiants : Gitsune se lance
-  lui-même comme programme de saisie (`GIT_ASKPASS`, `SSH_ASKPASS`, `gitsune --askpass`) et
+  lui-même comme programme de saisie (`GIT_ASKPASS`, `SSH_ASKPASS` : Git et SSH lancent
+  `gitsune <question>` sans autre argument, reconnu à `GITSUNE_ASKPASS` par `askpass_prompt`) et
   répond par une liaison locale éphémère (127.0.0.1, clé à usage unique dans
   `GITSUNE_ASKPASS`) : identifiant et jeton du compte pour l'adresse demandée, phrase de passe
   d'une clé ; clé SSH du compte par `GIT_SSH_COMMAND` ; assistants d'identification de Git
