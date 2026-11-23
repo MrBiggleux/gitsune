@@ -329,6 +329,25 @@
   display: flex;
   flex-direction: column;
 }
+/* Détails en bas (réglage) : le graphe au-dessus, le panneau sur toute la largeur. */
+.repo-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.repo-details-bottom {
+  flex: none;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg-elev);
+  display: flex;
+}
+.repo-details-bottom > * {
+  flex: 1;
+  min-width: 0;
+}
 .repo-overlay-backdrop {
   position: absolute;
   inset: 0;
@@ -1150,6 +1169,47 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
+}
+/* En bas : colonnes (listes | diff | zone de commit), largeurs réglées aux séparateurs. */
+.wip-panel.below,
+.details.below {
+  flex-direction: row;
+}
+.wip-lists,
+.details-column {
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+}
+.wip-commit {
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+}
+/* Toute la hauteur de la colonne : la description prend ce qui reste. */
+.wip-commit .commit-box {
+  flex: 1;
+}
+.wip-commit .commit-box > .commit-description {
+  flex: 1 1 auto;
+}
+.details-below-diff {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.details-below-diff > .diff {
+  flex: 1;
   min-height: 0;
 }
 .wip-section {

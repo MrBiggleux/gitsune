@@ -60,6 +60,7 @@ import {
   useSettings,
   type CodeFont,
   type Density,
+  type DetailsPosition,
   type TabsPosition,
   type ThemeMode,
 } from '../../store/settings';
@@ -469,6 +470,19 @@ function Appearance() {
           options={[
             { value: 'top', label: t('dialogs.settings.tabsTop') },
             { value: 'side', label: t('dialogs.settings.tabsSide') },
+          ]}
+        />
+      </Setting>
+      <Setting
+        title={t('dialogs.settings.detailsPosition')}
+        desc={t('dialogs.settings.detailsPositionDesc')}
+      >
+        <Segmented<DetailsPosition>
+          value={s.detailsPosition}
+          onChange={(detailsPosition) => s.set({ detailsPosition })}
+          options={[
+            { value: 'right', label: t('dialogs.settings.detailsRight') },
+            { value: 'bottom', label: t('dialogs.settings.detailsBottom') },
           ]}
         />
       </Setting>

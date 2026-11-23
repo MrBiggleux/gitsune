@@ -98,11 +98,14 @@ export function DiffView({
   path,
   target,
   embedded = false,
+  below = false,
 }: {
   path: string;
   target: DiffTarget;
   /** Dans une autre vue (historique d'un fichier) : ni retour, ni autres fichiers. */
   embedded?: boolean;
+  /** Dans le panneau des détails en bas : le bouton de retour ferme le diff (graphe au-dessus). */
+  below?: boolean;
 }) {
   const t = useT();
   // Un sélecteur par réglage : changer un autre réglage (thème, langue…) ne redessine pas
@@ -517,8 +520,13 @@ export function DiffView({
     <div className="diff" ref={viewRef}>
       <div className="diff-header">
         {!embedded && (
-          <button type="button" className="icon-btn" title={t('repo.diff.back')} onClick={close}>
-            <ArrowLeft size={17} />
+          <button
+            type="button"
+            className="icon-btn"
+            title={t(below ? 'repo.diff.closeBelow' : 'repo.diff.back')}
+            onClick={close}
+          >
+            {below ? <X size={17} /> : <ArrowLeft size={17} />}
           </button>
         )}
         {diff && <StatusLetter status={diff.status} />}

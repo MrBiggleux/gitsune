@@ -2,6 +2,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   FolderX,
   GitCommitVertical,
+  PanelBottom,
+  PanelBottomOpen,
   PanelLeft,
   PanelLeftOpen,
   PanelRight,
@@ -10,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { useHeight } from '../../hooks/useHeight';
 import { useWidth } from '../../hooks/useWidth';
 import { useT } from '../../i18n';
 import { accountOf, git } from '../../lib/actions';
@@ -53,6 +56,11 @@ import { Toolbar } from './Toolbar';
 
 /** Largeur minimale de la zone centrale : en dessous, les panneaux passent en superposition. */
 const CENTER_MIN = 260;
+/**
+ * Hauteur minimale du graphe quand les détails sont en bas : en dessous (fenêtre trop
+ * basse), ils repassent à droite.
+ */
+const CENTER_MIN_HEIGHT = 200;
 
 // Dernière tentative de fetch automatique par dépôt : après un échec (hôte SSH injoignable,
 // clé refusée…), le suivant attend l'intervalle entier au lieu de repartir chaque minute.
@@ -111,12 +119,23 @@ export function RepoView({ path }: { path: string }) {
   // largeur choisie), puis passe en superposition ; les détails y passent en dernier.
   const sidebarPreferred = useLayout((s) => s.sizes.sidebar);
   const detailsWidth = useLayout((s) => s.sizes.details);
+  // Détails en bas (réglage) : sous le graphe, sur toute la largeur, hauteur choisie au
+  // séparateur et bornée à la place, le graphe gardant sa hauteur minimale ; fenêtre trop
+  // basse : à droite, comme d'habitude.
+  const detailsPosition = useSettings((s) => s.detailsPosition);
+  const detailsHeight = useLayout((s) => s.sizes.detailsBottom);
+  const [bodyRef, bodyHeight] = useHeight<HTMLDivElement>();
+  const bottom =
+    detailsPosition === 'bottom' &&
+    (bodyHeight === 0 || bodyHeight >= PANELS.detailsBottom.min + CENTER_MIN_HEIGHT);
+  const bottomMax = bodyHeight > 0 ? bodyHeight - CENTER_MIN_HEIGHT : undefined;
+  const bottomHeight = bottomMax === undefined ? detailsHeight : Math.min(detailsHeight, bottomMax);
   // Panneaux masqués par l'utilisateur (bouton, raccourci, palette) : la zone centrale
   // prend toute la place ; sur écran étroit, le bouton ouvre la superposition à la place.
   const hidden = useLayout((s) => s.hidden);
-  const narrowDetails = width > 0 && width < detailsWidth + CENTER_MIN;
+  const narrowDetails = !bottom && width > 0 && width < detailsWidth + CENTER_MIN;
   const showDetails = !narrowDetails && !hidden.details;
-  const sidebarRoom = width - (showDetails ? detailsWidth : 0) - CENTER_MIN;
+  const sidebarRoom = width - (showDetails && !bottom ? detailsWidth : 0) - CENTER_MIN;
   const narrowSidebar = width > 0 && sidebarRoom < PANELS.sidebar.min;
   const showSidebar = !narrowSidebar && !hidden.sidebar;
   const onChanges = repo?.selectionKind === 'wip' && (narrowDetails ? detailsOpen : showDetails);
@@ -319,9 +338,12 @@ export function RepoView({ path }: { path: string }) {
         mode={view.mode}
       />
     ) : null;
+  // Détails en bas : le diff d'un fichier (commit, modifications en cours) s'y affiche, le
+  // graphe reste au centre ; celui d'une comparaison garde sa place au centre.
+  const diffBelow = bottom && showDetails && view.kind === 'diff' && view.target.kind !== 'range';
   const center = lazyView ? (
     <Suspense fallback={null}>{lazyView}</Suspense>
-  ) : view.kind === 'diff' ? (
+  ) : view.kind === 'diff' && !diffBelow ? (
     <DiffView path={path} target={view.target} />
   ) : (
     <CommitGraph path={path} />
@@ -329,6 +351,13 @@ export function RepoView({ path }: { path: string }) {
 
   const sidebar = <Sidebar path={path} onNavigate={narrowSidebar ? closeSidebar : undefined} />;
   const details = <DetailsPanel path={path} />;
+  const DetailsIcon = bottom
+    ? showDetails
+      ? PanelBottom
+      : PanelBottomOpen
+    : narrowDetails || showDetails
+      ? PanelRight
+      : PanelRightOpen;
 
   return (
     <div className="repo" ref={ref}>
@@ -368,11 +397,7 @@ export function RepoView({ path }: { path: string }) {
               aria-pressed={narrowDetails ? detailsOpen : showDetails}
               onClick={() => togglePanel('details')}
             >
-              {narrowDetails || showDetails ? (
-                <PanelRight size={17} />
-              ) : (
-                <PanelRightOpen size={17} />
-              )}
+              <DetailsIcon size={17} />
             </button>
           </>
         }
@@ -382,7 +407,7 @@ export function RepoView({ path }: { path: string }) {
       <UpstreamGoneBanner path={path} />
       <HooksBanner path={path} />
       <SourcesBanner path={path} />
-      <div className="repo-body">
+      <div className="repo-body" ref={bodyRef}>
         {showSidebar && (
           <>
             <aside className="repo-sidebar" style={{ width: sidebarWidth }}>
@@ -391,13 +416,35 @@ export function RepoView({ path }: { path: string }) {
             <Splitter panel="sidebar" edge="end" max={sidebarMax} current={sidebarWidth} />
           </>
         )}
-        <section className="repo-center">{center}</section>
-        {showDetails && (
+        {bottom ? (
+          <div className="repo-main">
+            <section className="repo-center">{center}</section>
+            {showDetails && (
+              <>
+                <Splitter
+                  panel="detailsBottom"
+                  edge="start"
+                  orientation="horizontal"
+                  max={bottomMax}
+                  current={bottomHeight}
+                />
+                <section className="repo-details-bottom" style={{ height: bottomHeight }}>
+                  <DetailsPanel path={path} below />
+                </section>
+              </>
+            )}
+          </div>
+        ) : (
           <>
-            <Splitter panel="details" edge="start" max={detailsMax} />
-            <aside className="repo-details" style={{ width: detailsWidth }}>
-              {details}
-            </aside>
+            <section className="repo-center">{center}</section>
+            {showDetails && (
+              <>
+                <Splitter panel="details" edge="start" max={detailsMax} />
+                <aside className="repo-details" style={{ width: detailsWidth }}>
+                  {details}
+                </aside>
+              </>
+            )}
           </>
         )}
 

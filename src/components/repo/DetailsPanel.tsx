@@ -20,8 +20,9 @@ import { absoluteTime, formatTime, shortId } from '../../lib/format';
 import { openLink } from '../../lib/openLink';
 import type { CommitDetail, FileChange } from '../../lib/types';
 import { useHeight } from '../../hooks/useHeight';
+import { useWidthRef } from '../../hooks/useWidth';
 import { useAvatars } from '../../store/avatars';
-import { PANELS, useLayout } from '../../store/layout';
+import { PANELS, belowColumnMax, useLayout } from '../../store/layout';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
@@ -37,10 +38,15 @@ import { useHosted } from './issueTools';
 import { supportsIssues } from '../../lib/issues';
 import { commitRefs } from '../../lib/commitRefs';
 import { WorkingTree } from './WorkingTree';
+import { BelowDiff } from './BelowDiff';
 import { CommitExplanation, ExplainButton } from './CommitExplanation';
 
-/** Panneau de droite : indexation et commit (modifications en cours) ou détails d'un commit. */
-export function DetailsPanel({ path }: { path: string }) {
+/**
+ * Panneau des détails : indexation et commit (modifications en cours) ou détails d'un
+ * commit. À droite, en colonne ; en bas (`below`), en colonnes avec le diff du fichier
+ * choisi.
+ */
+export function DetailsPanel({ path, below = false }: { path: string; below?: boolean }) {
   const t = useT();
   // Sélection, détail et branche vide seulement : un rechargement (état, références) ne
   // redessine pas le panneau tant que ces trois-là ne changent pas.
@@ -52,7 +58,8 @@ export function DetailsPanel({ path }: { path: string }) {
   );
   const selection = repo?.selection;
   if (!repo) return null;
-  if (selection?.kind === 'wip' || (!selection && repo.unborn)) return <WorkingTree path={path} />;
+  if (selection?.kind === 'wip' || (!selection && repo.unborn))
+    return <WorkingTree path={path} below={below} />;
   if (selection?.kind !== 'commit') {
     return <Empty icon={<GitCommitHorizontal size={36} />} title={t('repo.details.noSelection')} />;
   }
@@ -63,17 +70,28 @@ export function DetailsPanel({ path }: { path: string }) {
       </div>
     );
   }
-  return <CommitDetails path={path} detail={repo.detail} />;
+  return <CommitDetails path={path} detail={repo.detail} below={below} />;
 }
 
 /** Hauteur gardée pour la liste des fichiers (son en-tête et une ligne). */
 const FILES_MIN = 64;
 
-function CommitDetails({ path, detail }: { path: string; detail: CommitDetail }) {
+function CommitDetails({
+  path,
+  detail,
+  below,
+}: {
+  path: string;
+  detail: CommitDetail;
+  below: boolean;
+}) {
   const t = useT();
+  const filesWidth = useLayout((s) => s.sizes.bottomFiles);
+  const [outerRef, outerWidth] = useWidthRef<HTMLDivElement>();
   // Haut des détails : hauteur choisie au séparateur, la même pour tous les commits
   // (défilement au-delà) : le séparateur ne bouge plus selon la longueur du message.
-  const headHeight = useLayout((s) => s.sizes.detailsHead);
+  const headPanel = below ? 'detailsHeadBelow' : 'detailsHead';
+  const headHeight = useLayout((s) => s.sizes[headPanel]);
   const [panelRef, panelShown] = useHeight<HTMLDivElement>();
   const [headRef, headShown] = useHeight<HTMLDivElement>();
   const relative = useSettings((s) => s.relativeDates);
@@ -123,15 +141,8 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
   const stash = useRepo(path)?.stashes.find((s) => s.id === detail.id);
   const parents = stash ? detail.parents.slice(0, 1) : detail.parents;
 
-  return (
-    <motion.div
-      key={detail.id}
-      className="details"
-      ref={panelRef}
-      initial={{ opacity: 0, x: 8 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.16 }}
-    >
+  const column = (
+    <>
       <div className="details-head" ref={headRef} style={{ height: headHeight }}>
         <div className="details-sha">
           <span className="mono">{shortId(detail.id)}</span>
@@ -234,7 +245,7 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
         <CommitMentions path={path} mentions={refs.mentions} links={refs.links} hosted={hosted} />
       </div>
       <Splitter
-        panel="detailsHead"
+        panel={headPanel}
         edge="end"
         orientation="horizontal"
         current={headShown || undefined}
@@ -301,6 +312,42 @@ function CommitDetails({ path, detail }: { path: string; detail: CommitDetail })
           }
         />
       </div>
+    </>
+  );
+  // En bas : en-tête et fichiers à gauche, diff du fichier choisi à droite.
+  if (below) {
+    return (
+      <motion.div
+        key={detail.id}
+        className="details below"
+        ref={outerRef}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.16 }}
+      >
+        <div className="details-column" ref={panelRef} style={{ width: filesWidth }}>
+          {column}
+        </div>
+        <Splitter
+          panel="bottomFiles"
+          edge="end"
+          max={belowColumnMax(outerWidth)}
+          current={filesWidth}
+        />
+        <BelowDiff path={path} kind="commit" />
+      </motion.div>
+    );
+  }
+  return (
+    <motion.div
+      key={detail.id}
+      className="details"
+      ref={panelRef}
+      initial={{ opacity: 0, x: 8 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.16 }}
+    >
+      {column}
     </motion.div>
   );
 }

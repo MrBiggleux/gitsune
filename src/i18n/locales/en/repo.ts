@@ -232,6 +232,7 @@ export const repo: Messages['repo'] = {
     signed: 'Signed',
     signedTitle: 'Signed commit (OpenPGP, SSH or X.509). Gitsune does not verify the signature.',
     noSelection: 'No commit selected',
+    pickFile: 'Choose a file to show its diff',
     copied: '{what} copied',
     copySha: 'Copy full SHA',
     parents: { one: 'parent', other: 'parents' },
@@ -323,6 +324,7 @@ export const repo: Messages['repo'] = {
   },
   diff: {
     back: 'Back to graph (Esc)',
+    closeBelow: 'Close the diff (Esc)',
     staged: 'staged',
     unstaged: 'unstaged',
     stageFile: 'Stage file',

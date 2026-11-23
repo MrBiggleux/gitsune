@@ -8,6 +8,14 @@ export const PANELS = {
   details: { initial: 380, min: 240, max: 10_000 },
   // Modifications en cours : hauteur de la liste « Unstaged » (le reste pour « Staged »).
   wipUnstaged: { initial: 300, min: 80, max: 10_000 },
+  // Détails en bas : hauteur du panneau (le graphe garde le reste, au moins `CENTER_MIN_HEIGHT`
+  // de la vue du dépôt), largeur de sa colonne des fichiers et de la zone de commit.
+  detailsBottom: { initial: 340, min: 180, max: 10_000 },
+  bottomFiles: { initial: 380, min: 240, max: 10_000 },
+  bottomCommit: { initial: 360, min: 260, max: 10_000 },
+  // Détails d'un commit en bas : hauteur du haut (message, auteurs), plus basse qu'à droite
+  // pour laisser la place aux fichiers.
+  detailsHeadBelow: { initial: 170, min: 48, max: 10_000 },
   // Détails d'un commit : hauteur du haut (message, auteurs, issues), fixe d'un commit à
   // l'autre, au-delà de laquelle il défile ; le reste pour les fichiers.
   detailsHead: { initial: 300, min: 48, max: 10_000 },
@@ -47,6 +55,19 @@ interface LayoutState {
   resize: (panel: Panel, size: number) => void;
   reset: (panel: Panel) => void;
 }
+
+/** Largeur gardée au diff quand les colonnes du panneau des détails en bas s'élargissent. */
+export const BELOW_DIFF_MIN = 320;
+
+/**
+ * Plus grande largeur d'une colonne du panneau des détails en bas (fichiers, zone de
+ * commit) : le diff garde `BELOW_DIFF_MIN`, l'autre colonne éventuelle sa largeur `others`
+ * (`undefined` : largeur du panneau pas encore connue).
+ */
+export const belowColumnMax = (panelWidth: number, others = 0) =>
+  panelWidth > 0
+    ? Math.max(PANELS.bottomFiles.min, panelWidth - BELOW_DIFF_MIN - others)
+    : undefined;
 
 export const clampSize = (panel: Panel, size: number) =>
   Math.round(Math.min(PANELS[panel].max, Math.max(PANELS[panel].min, size)));

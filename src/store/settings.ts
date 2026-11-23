@@ -13,6 +13,8 @@ import { DEFAULT_THEMES } from '../lib/themes';
 export type ThemeMode = 'system' | 'dark' | 'light';
 /** Place des onglets : barre en haut, ou panneau vertical à gauche. */
 export type TabsPosition = 'top' | 'side';
+/** Panneau des détails d'un dépôt : à droite (colonne) ou en bas (sous le graphe, avec le diff). */
+export type DetailsPosition = 'right' | 'bottom';
 
 export type Density = 'compact' | 'normal' | 'comfortable';
 
@@ -73,6 +75,8 @@ export interface SettingsState {
   tabBranches: boolean;
   /** Onglets en haut, ou dans un panneau sur le côté gauche (comme les onglets verticaux). */
   tabsPosition: TabsPosition;
+  /** Panneau des détails (commit, modifications en cours) : à droite ou en bas. */
+  detailsPosition: DetailsPosition;
   /** Animations de l'interface (désactivées aussi si le système le demande). */
   animations: boolean;
   /**
@@ -199,6 +203,7 @@ export const useSettings = create<SettingsState>()(
       codeSize: 12.5,
       tabBranches: true,
       tabsPosition: 'top',
+      detailsPosition: 'right',
       animations: true,
       liteMode: 'auto',
       gitEngine: 'embedded',

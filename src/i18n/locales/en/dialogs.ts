@@ -411,6 +411,11 @@ export const dialogs: Messages['dialogs'] = {
     codeFontSystem: 'System (monospace)',
     codeSize: 'Code size',
     codeSizeValue: '{size} px',
+    detailsPosition: 'Details panel',
+    detailsPositionDesc:
+      'On the right, as a column; or at the bottom, under the graph and across the full width, with the diff of the chosen file next to the list (like Fork).',
+    detailsRight: 'Right',
+    detailsBottom: 'Bottom',
     tabsPosition: 'Tab position',
     tabsPositionDesc:
       'At the top, or in a panel on the left like a browser’s vertical tabs: resizable, and collapsible to the repositories’ initials.',
