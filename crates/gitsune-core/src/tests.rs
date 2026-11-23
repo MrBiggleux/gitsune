@@ -974,6 +974,88 @@ fn suppression_d_un_tag_sur_le_serveur() {
 }
 
 #[test]
+fn accueil_resumes_legers_puis_comptes() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "un");
+    r.write("a.txt", "b\n");
+    let paths = vec![r.p().to_string(), "/chemin/inexistant".to_string()];
+    // Résumé léger : tout sauf les fichiers modifiés (pas de statut complet).
+    let light = stats::summaries_with(&paths, false);
+    assert_eq!(light[0].branch.as_deref(), Some("main"));
+    assert_eq!(light[0].last_commit.as_ref().unwrap().summary, "un");
+    assert_eq!(light[0].changes, None);
+    assert!(!light[1].exists);
+    assert_eq!(stats::change_count(r.p()), Some(1));
+    assert_eq!(stats::change_count("/chemin/inexistant"), None);
+    // Fils qui se partagent le travail : résultats toujours dans l'ordre des dépôts.
+    let many: Vec<String> = (0..40).map(|i| format!("/absent/{i}")).collect();
+    let names: Vec<String> = stats::summaries_with(&many, false)
+        .into_iter()
+        .map(|s| s.path)
+        .collect();
+    assert_eq!(names, many);
+}
+
+#[test]
+fn index_rafraichi_sous_verrou() {
+    use std::time::{Duration, SystemTime};
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "un");
+    r.commit("b.txt", "b\n", "deux");
+    // Fichiers réécrits à l'identique par un autre outil : dates plus anciennes que celles
+    // de l'index, contenu inchangé.
+    let old = SystemTime::now() - Duration::from_secs(3600);
+    for name in ["a.txt", "b.txt"] {
+        let file = std::fs::File::options()
+            .write(true)
+            .open(Path::new(r.p()).join(name))
+            .unwrap();
+        file.set_modified(old).unwrap();
+    }
+    // Un fichier ajouté à l'index (par un autre outil) ne doit pas être perdu.
+    r.write("c.txt", "c\n");
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let mut index = repo.index().unwrap();
+    index.add_path(Path::new("c.txt")).unwrap();
+    index.write().unwrap();
+    let gitdir = repo.path().to_path_buf();
+
+    // Verrou déjà pris (Git, Visual Studio…) : rien n'est fait, le verrou reste le sien.
+    std::fs::write(gitdir.join("index.lock"), "").unwrap();
+    assert!(!index_refresh::refresh(Path::new(r.p())).unwrap());
+    assert!(gitdir.join("index.lock").exists());
+    std::fs::remove_file(gitdir.join("index.lock")).unwrap();
+
+    assert!(index_refresh::refresh(Path::new(r.p())).unwrap());
+    assert!(!gitdir.join("index.lock").exists());
+    assert!(!gitdir.join("gitsune-index-refresh").exists());
+    let mut index = git2::Repository::open(r.p()).unwrap().index().unwrap();
+    index.read(true).unwrap();
+    assert!(index.get_path(Path::new("c.txt"), 0).is_some());
+    let entry = index.get_path(Path::new("a.txt"), 0).unwrap();
+    let seconds = old
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    assert_eq!(i64::from(entry.mtime.seconds()), seconds as i64);
+    // Déjà à jour : rien à réécrire.
+    assert!(!index_refresh::refresh(Path::new(r.p())).unwrap());
+    assert_eq!(stats::change_count(r.p()), Some(1));
+
+    // Index géré par Git seul (fsmonitor) : jamais réécrit par libgit2.
+    repo.config()
+        .unwrap()
+        .set_str("core.fsmonitor", "true")
+        .unwrap();
+    let file = std::fs::File::options()
+        .write(true)
+        .open(Path::new(r.p()).join("a.txt"))
+        .unwrap();
+    file.set_modified(old - Duration::from_secs(60)).unwrap();
+    assert!(!index_refresh::refresh(Path::new(r.p())).unwrap());
+}
+
+#[test]
 fn accueil_resumes_et_activite() {
     let r = Repo::new();
     r.commit("a.txt", "a\n", "un");
@@ -983,7 +1065,7 @@ fn accueil_resumes_et_activite() {
     let summaries = stats::summaries(&paths);
     assert!(summaries[0].exists);
     assert_eq!(summaries[0].branch.as_deref(), Some("main"));
-    assert_eq!(summaries[0].changes, 1);
+    assert_eq!(summaries[0].changes, Some(1));
     assert_eq!(summaries[0].last_commit.as_ref().unwrap().summary, "deux");
     assert!(!summaries[1].exists);
 

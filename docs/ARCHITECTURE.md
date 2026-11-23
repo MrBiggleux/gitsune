@@ -274,6 +274,22 @@
   appel, arbres lus une fois) ; l'historique d'une ligne enchaîne des blames limités à cette
   ligne et le diff d'un seul fichier par étape (30 au plus). La PR d'origine d'un commit est
   cherchée chez l'hébergeur pour le seul commit consulté, et gardée en mémoire.
+- **Accueil et espaces de travail** (`stats.rs`, `lib/changeCounts.ts`) : résumés légers
+  d'abord (branche, écarts, dernier commit : quelques millisecondes par dépôt, affichés
+  aussitôt), puis les fichiers modifiés dépôt par dépôt (`change_count`, un statut complet
+  chacun). Au plus 4 statuts complets à la fois dans tout le moteur, un seul calcul par dépôt
+  même demandé deux fois (dépôt récent aussi dans un espace), fils qui se partagent les dépôts
+  (un dépôt lent n'en retient pas d'autres), comptes gardés tant que l'index et HEAD ne
+  bougent pas.
+- **Index rafraîchi** (`index_refresh.rs`) : libgit2 ne remet jamais à jour les dates des
+  fichiers dans l'index ; un fichier réécrit à l'identique (Visual Studio, antivirus,
+  `core.autocrlf`…) est alors relu et haché à chaque statut. Après un statut lent (300 ms),
+  l'index est rafraîchi en tâche de fond comme le fait `git status`, au plus une fois par
+  dépôt toutes les 10 minutes, avec le protocole de Git : `index.lock` pris avant la lecture
+  (jamais le rafraîchissement natif de libgit2, qui ne verrouille qu'à l'écriture et
+  écraserait un `git add` fait entre-temps), copie rafraîchie, remplacement atomique. Index
+  verrouillé ou géré par Git seul (index partagé, cache des non suivis, fsmonitor,
+  `feature.manyFiles`) : rien n'est fait.
 - **Worktrees** (`worktree.rs`) : liste lue sans statut de fichiers (HEAD de chaque copie),
   relue seulement quand les références du dépôt changent (`store/worktrees.ts`) ; le statut
   d'un worktree n'est calculé qu'au moment de le supprimer (modifications à perdre ?).

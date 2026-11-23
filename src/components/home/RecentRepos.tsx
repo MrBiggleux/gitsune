@@ -264,7 +264,7 @@ function RepoItem({
           <span className="ellipsis">{summary.branch}</span>
         </span>
       )}
-      {summary.changes > 0 && (
+      {!!summary.changes && (
         <span className="badge warn" title={t('common.changedFiles', { count: summary.changes })}>
           {summary.changes}
         </span>

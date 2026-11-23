@@ -1606,7 +1606,8 @@ export interface RepoSummary {
   /** Pourquoi le dépôt n'a pas pu être lu (`exists` faux). */
   problem: RepoProblem | null;
   branch: string | null;
-  changes: number;
+  /** Fichiers modifiés ; `null` : pas encore comptés (résumé léger, voir `changeCount`). */
+  changes: number | null;
   ahead: number;
   behind: number;
   lastCommit: { summary: string; time: UnixTime; author: string } | null;

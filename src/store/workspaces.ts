@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
+import { countChanges, mergeSummaries, withChanges } from '../lib/changeCounts';
 import type { RepoSummary, WorkspaceScan } from '../lib/types';
 import { repoName } from './recent';
 import { legacyScanPath, useRepoLabels } from './repoLabels';
@@ -37,6 +38,11 @@ const EMPTY: WorkspaceState = { scan: null, loading: false, error: null };
 
 /** Résumés chargés par lots : un gros espace ne bloque pas l'affichage. */
 const SUMMARY_BATCH = 40;
+/**
+ * Comptes des fichiers modifiés en cours à la fois pour les espaces : peu, pour laisser la
+ * place aux dépôts récents de l'accueil (le moteur limite aussi les statuts simultanés).
+ */
+const COUNT_LIMIT = 2;
 
 export const useWorkspaces = create<WorkspacesState>()(
   persist(
@@ -49,13 +55,27 @@ export const useWorkspaces = create<WorkspacesState>()(
           },
         }));
 
+      /**
+       * Résumés légers d'abord (tous les dépôts affichés vite), puis les fichiers modifiés,
+       * dépôt par dépôt.
+       */
       async function loadSummaries(paths: string[]) {
+        const found: string[] = [];
         for (let i = 0; i < paths.length; i += SUMMARY_BATCH) {
-          const batch = await backend.summaries(paths.slice(i, i + SUMMARY_BATCH)).catch(() => []);
-          set((s) => ({
-            summaries: { ...s.summaries, ...Object.fromEntries(batch.map((r) => [r.path, r])) },
-          }));
+          const batch = await backend
+            .summaries(paths.slice(i, i + SUMMARY_BATCH), false)
+            .catch(() => []);
+          set((s) => ({ summaries: mergeSummaries(s.summaries, batch) }));
+          found.push(...batch.filter((r) => r.exists).map((r) => r.path));
         }
+        await countChanges(
+          found,
+          (path, changes) => {
+            const summaries = withChanges(get().summaries, path, changes);
+            if (summaries !== get().summaries) set({ summaries });
+          },
+          { limit: COUNT_LIMIT },
+        );
       }
 
       async function scanOne(path: string, announce = false) {

@@ -658,7 +658,9 @@ pub struct RepoSummary {
     /// Pourquoi le dépôt n'a pas pu être lu (`exists` faux) ; `None` s'il l'a été.
     pub problem: Option<RepoProblem>,
     pub branch: Option<String>,
-    pub changes: usize,
+    /// Fichiers modifiés ; `None` : pas encore comptés (résumé léger, voir
+    /// `stats::summaries_with`).
+    pub changes: Option<usize>,
     pub ahead: usize,
     pub behind: usize,
     pub last_commit: Option<LastCommit>,

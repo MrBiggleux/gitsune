@@ -2639,9 +2639,18 @@ pub async fn avatars(
 
 /* ── Accueil ──────────────────────────────────────────────────────────────── */
 
+/// Résumés des dépôts ; sans `counts`, légers (fichiers modifiés non comptés, `null`) :
+/// l'accueil les affiche aussitôt, puis complète par `change_count` dépôt par dépôt.
 #[tauri::command]
-pub async fn summaries(paths: Vec<String>) -> CmdResult<Vec<RepoSummary>> {
-    blocking(move || Ok(stats::summaries(&paths))).await
+pub async fn summaries(paths: Vec<String>, counts: bool) -> CmdResult<Vec<RepoSummary>> {
+    blocking(move || Ok(stats::summaries_with(&paths, counts))).await
+}
+
+/// Fichiers modifiés d'un dépôt (`null` : illisible). Gardés en cache tant que l'index et
+/// HEAD n'ont pas bougé ; au plus quelques statuts complets à la fois.
+#[tauri::command]
+pub async fn change_count(path: String) -> CmdResult<Option<usize>> {
+    blocking(move || Ok(stats::change_count(&path))).await
 }
 
 #[tauri::command]

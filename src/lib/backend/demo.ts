@@ -4797,7 +4797,7 @@ export const demoBackend: Backend = {
       .sort((a, b) => a.relative.localeCompare(b.relative));
     return copy({ root: path, repos: found, truncated: false });
   },
-  async summaries(paths) {
+  async summaries(paths, counts = true) {
     await read();
     return copy(
       paths.map((path): RepoSummary => {
@@ -4810,7 +4810,7 @@ export const demoBackend: Backend = {
             // Démo : le répertoire d'un autre utilisateur (/home/<autre>/…) est illisible.
             problem: /^\/home\/(?!demo\/)[^/]+\//.test(path) ? 'denied' : 'missing',
             branch: null,
-            changes: 0,
+            changes: counts ? 0 : null,
             ahead: 0,
             behind: 0,
             lastCommit: null,
@@ -4825,7 +4825,7 @@ export const demoBackend: Backend = {
           exists: true,
           problem: null,
           branch: i.head.branch,
-          changes: i.changes,
+          changes: counts ? i.changes : null,
           ahead: i.head.ahead,
           behind: i.head.behind,
           lastCommit: head
@@ -4835,6 +4835,13 @@ export const demoBackend: Backend = {
         };
       }),
     );
+  },
+  async changeCount(path) {
+    await read();
+    const repo = repos.get(normalize(path));
+    // Démo : un statut complet prend un peu de temps, comme sur un vrai dépôt.
+    await sleep(150 + Math.floor(runtimeRng() * 450));
+    return repo ? info(repo).changes : null;
   },
   async activity(paths, emails, days) {
     await read();

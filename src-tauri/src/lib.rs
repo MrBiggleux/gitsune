@@ -423,6 +423,7 @@ pub fn run() {
             commands::copilot_login_cancel,
             commands::ai_cancel,
             commands::summaries,
+            commands::change_count,
             commands::activity,
             commands::repo_stats,
             commands::branch_stats,

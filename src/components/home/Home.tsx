@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useAnimations } from '../../hooks/useTheme';
 import { backend } from '../../lib/backend';
+import { countChanges, mergeSummaries, withChanges } from '../../lib/changeCounts';
 import type { ActivityStats, RepoSummary } from '../../lib/types';
 import { useOrgPulls } from '../../store/orgPulls';
 import { sortRecent, useRecent } from '../../store/recent';
@@ -66,13 +67,26 @@ export function Home() {
     };
   }, []);
 
-  // Résumés des dépôts récents (branche, changements, dernier commit…).
+  // Résumés des dépôts récents : d'abord légers (branche, avance/retard, dernier commit :
+  // quelques millisecondes), affichés aussitôt ; puis les fichiers modifiés, dépôt par
+  // dépôt (un statut complet chacun, parfois plusieurs secondes) : un gros dépôt ne retient
+  // plus toutes les cartes.
   useEffect(() => {
     const paths = pathsKey ? pathsKey.split('\n') : [];
     if (!paths.length) return;
     let alive = true;
-    backend.summaries(paths).then(
-      (list) => alive && setSummaries(Object.fromEntries(list.map((s) => [s.path, s]))),
+    backend.summaries(paths, false).then(
+      (list) => {
+        if (!alive) return;
+        // Astuce React : la forme fonction de `setState` part de l'état le plus récent,
+        // même quand plusieurs mises à jour arrivent avant le prochain rendu.
+        setSummaries((known) => mergeSummaries(known, list));
+        void countChanges(
+          list.filter((s) => s.exists).map((s) => s.path),
+          (path, changes) => setSummaries((known) => withChanges(known, path, changes)),
+          { stopped: () => !alive },
+        );
+      },
       () => undefined,
     );
     return () => {
