@@ -10,6 +10,9 @@
 import type {
   RepoChange,
   PackageScripts,
+  RepoScripts,
+  ScriptFile,
+  ScriptScan,
   TerminalProfile,
   JiraIssue,
   BrokenRef,
@@ -432,30 +435,63 @@ const DEMO_PROFILES: TerminalProfile[] = [
   },
 ];
 
-/** package.json d'un dépôt de la démo (d'après le nom de son dossier). */
-const demoPackage = (path: string): PackageScripts | undefined =>
-  DEMO_PACKAGES[path.replace(/\/+$/, '').split('/').pop() ?? ''];
+/** Scripts d'un dépôt de la démo (d'après le nom de son dossier), selon `scan`. */
+function demoScripts(path: string, scan: ScriptScan): RepoScripts {
+  const all = DEMO_SCRIPTS[path.replace(/\/+$/, '').split('/').pop() ?? ''];
+  const atRoot = (p: string) => scan.subfolders || !p.includes('/');
+  return {
+    packages: (all?.packages ?? []).filter((p) => scan.subfolders || !p.dir),
+    files: scan.files ? (all?.files ?? []).filter((f) => atRoot(f.path)) : [],
+    truncated: false,
+  };
+}
 
-/** package.json des dépôts JavaScript de la démo. */
-const DEMO_PACKAGES: Record<string, PackageScripts> = {
+/** package.json et fichiers de script des dépôts de la démo. */
+const DEMO_SCRIPTS: Record<string, { packages: PackageScripts[]; files: ScriptFile[] }> = {
   gitsune: {
-    manager: 'npm',
-    scripts: [
-      { name: 'app:build', command: 'tauri build' },
-      { name: 'build', command: 'tsc -b && vite build' },
-      { name: 'dev', command: 'vite' },
-      { name: 'lint', command: 'eslint .' },
-      { name: 'test', command: 'vitest run' },
-      { name: 'typecheck', command: 'tsc -b --noEmit' },
+    packages: [
+      {
+        dir: '',
+        manager: 'npm',
+        scripts: [
+          { name: 'app:build', command: 'tauri build' },
+          { name: 'build', command: 'tsc -b && vite build' },
+          { name: 'dev', command: 'vite' },
+          { name: 'lint', command: 'eslint .' },
+          { name: 'test', command: 'vitest run' },
+          { name: 'typecheck', command: 'tsc -b --noEmit' },
+        ],
+      },
+      {
+        dir: 'site',
+        manager: 'npm',
+        scripts: [
+          { name: 'build', command: 'astro build' },
+          { name: 'dev', command: 'astro dev' },
+        ],
+      },
+    ],
+    files: [
+      { path: 'build.ps1', kind: 'powershell' },
+      { path: 'scripts/check-bundle.mjs', kind: 'node' },
+      { path: 'scripts/macos-signing.sh', kind: 'shell' },
+      { path: 'scripts/publication.mjs', kind: 'node' },
+      { path: 'src-tauri/icons/generate.py', kind: 'python' },
     ],
   },
   'notylus-web': {
-    manager: 'pnpm',
-    scripts: [
-      { name: 'dev', command: 'next dev' },
-      { name: 'build', command: 'next build' },
-      { name: 'start', command: 'next start' },
+    packages: [
+      {
+        dir: '',
+        manager: 'pnpm',
+        scripts: [
+          { name: 'dev', command: 'next dev' },
+          { name: 'build', command: 'next build' },
+          { name: 'start', command: 'next start' },
+        ],
+      },
     ],
+    files: [{ path: 'deploy.sh', kind: 'shell' }],
   },
 };
 
@@ -1769,15 +1805,25 @@ export const demoBackend: Backend = {
   async terminalProfiles() {
     return copy(DEMO_PROFILES);
   },
-  async packageScripts(path) {
-    const package_ = demoPackage(path);
-    return package_ ? copy(package_) : null;
+  async repoScripts(path, scan) {
+    return copy(demoScripts(path, scan));
   },
-  async runPackageScript(path, name, profile) {
+  async runPackageScript(path, dir, name, profile) {
     // Démo : la confirmation native est acceptée d'office.
-    const package_ = demoPackage(path);
+    const package_ = demoScripts(path, { subfolders: true, files: false }).packages.find(
+      (p) => p.dir === dir,
+    );
     if (!package_?.scripts.some((s) => s.name === name)) return fail('commandFailed', name);
-    console.info(`[démo] ${package_.manager} run ${name} (${profile ?? 'défaut'}) dans ${path}`);
+    const where = dir ? `${path}/${dir}` : path;
+    console.info(`[démo] ${package_.manager} run ${name} (${profile ?? 'défaut'}) dans ${where}`);
+    return true;
+  },
+  async runScriptFile(path, file, profile) {
+    const found = demoScripts(path, { subfolders: true, files: true }).files.find(
+      (f) => f.path === file,
+    );
+    if (!found) return fail('commandFailed', file);
+    console.info(`[démo] ${found.kind} ${file} (${profile ?? 'défaut'}) dans ${path}`);
     return true;
   },
   async setCustomCommand(command) {

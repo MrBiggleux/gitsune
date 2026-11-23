@@ -4793,3 +4793,20 @@
   text-overflow: ellipsis;
   color: var(--text-muted);
 }
+/* Titre d'un groupe (dossier d'un package.json) dans la liste des scripts. */
+.package-scripts-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  background: var(--bg-elev);
+}
+.package-scripts-head + .package-script,
+.package-script + .package-scripts-head {
+  border-top: 1px solid var(--border);
+}
+.package-scripts-head .mono {
+  color: var(--text);
+}

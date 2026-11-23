@@ -844,10 +844,40 @@ export interface TerminalProfile {
 /** Gestionnaire de paquets d'un projet JavaScript. */
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 
-/** Scripts du package.json d'un dépôt (lus par le moteur). */
+/** Scripts d'un package.json du dépôt (lus par le moteur). */
 export interface PackageScripts {
+  /** Dossier du package.json, relatif au dépôt, avec des `/` (vide : la racine). */
+  dir: string;
   manager: PackageManager;
   scripts: { name: string; command: string }[];
+}
+
+/** Interpréteur d'un fichier de script (`.ps1`, `.cmd`/`.bat`, `.sh`, `.mjs`…, `.py`). */
+export type ScriptKind = 'powershell' | 'batch' | 'shell' | 'node' | 'python';
+
+/** Fichier de script du dépôt, exécuté dans son dossier. */
+export interface ScriptFile {
+  /** Chemin relatif au dépôt, avec des `/`. */
+  path: string;
+  kind: ScriptKind;
+}
+
+/** Ce qu'un dépôt propose d'exécuter (lu par le moteur selon `ScriptScan`). */
+export interface RepoScripts {
+  /** package.json qui ont des scripts, la racine d'abord. */
+  packages: PackageScripts[];
+  /** Fichiers de script, ceux de la racine d'abord. */
+  files: ScriptFile[];
+  /** Dépôt trop grand : parcours arrêté, liste partielle. */
+  truncated: boolean;
+}
+
+/** Où chercher les scripts d'un dépôt (ses paramètres › Commandes). */
+export interface ScriptScan {
+  /** Aussi dans les sous-dossiers (sinon : la racine seule). */
+  subfolders: boolean;
+  /** Fichiers de script (.ps1, .sh, .mjs…) en plus des package.json. */
+  files: boolean;
 }
 
 /** Commande personnalisée : script exécuté dans un terminal, dans le dossier du dépôt. */

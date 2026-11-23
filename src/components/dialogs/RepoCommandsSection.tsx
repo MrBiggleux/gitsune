@@ -1,38 +1,59 @@
-import { Play } from 'lucide-react';
+import { FileTerminal, Package, Play } from 'lucide-react';
 import { useEffect } from 'react';
 import { useT } from '../../i18n';
 import { isWindows } from '../../lib/platform';
-import { runPackageScript } from '../../lib/run';
+import { runPackageScript, runScriptFile, SCRIPT_RUNNERS } from '../../lib/run';
+import type { PackageScripts, ScriptScan } from '../../lib/types';
 import { commandsFor, useRun } from '../../store/run';
-import { useSettings } from '../../store/settings';
+import { DEFAULT_SCRIPT_SCAN, useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
 import { Select } from '../Select';
-import { Setting, Spinner } from '../ui';
-import { scriptProfileOptions } from '../repo/runMenus';
+import { Setting, Spinner, Switch } from '../ui';
+import { folderLabel, scriptFileIcon, scriptProfileOptions } from '../repo/runMenus';
 import { CommandsEditor } from './CommandsEditor';
 
 /** Choix « shell par défaut » des scripts : aucun profil ne porte cet identifiant. */
 const DEFAULT_SHELL = '@default';
 
 /**
- * Paramètres du dépôt › Commandes : scripts du package.json (et le terminal où ils
- * s'exécutent), commandes personnalisées propres au dépôt.
+ * Paramètres du dépôt › Commandes : où chercher les scripts (sous-dossiers, fichiers de
+ * script), le terminal où ils s'exécutent, les scripts trouvés, puis les commandes
+ * personnalisées propres au dépôt.
  */
 export function RepoCommandsSection({ path }: { path: string }) {
   const t = useT();
-  const package_ = useRun((s) => s.packages[path]);
+  const scripts = useRun((s) => s.scripts[path]);
   const profiles = useRun((s) => s.profiles);
   const commands = useRun((s) => s.commands);
   const scriptProfile = useSettings((s) => s.scriptProfiles[path] ?? '');
+  const scan = useSettings((s) => s.scriptScans[path] ?? DEFAULT_SCRIPT_SCAN);
   const shared = commandsFor(commands, path).filter((c) => !c.repo).length;
 
+  // Astuce React : dépendre des deux booléens (et non de l'objet `scan`, recréé quand il
+  // vaut la valeur par défaut) évite de relire le dépôt à chaque rendu.
   useEffect(() => {
-    void useRun.getState().loadPackage(path);
+    void useRun.getState().loadScripts(path);
+  }, [path, scan.subfolders, scan.files]);
+
+  useEffect(() => {
     void useRun
       .getState()
       .loadProfiles()
       .catch(() => undefined);
-  }, [path]);
+  }, []);
+
+  const setScan = (patch: Partial<ScriptScan>) => {
+    const scriptScans = { ...useSettings.getState().scriptScans };
+    const next = { ...scan, ...patch };
+    // Le choix par défaut n'est pas enregistré (réglages exportés plus courts).
+    if (
+      next.subfolders === DEFAULT_SCRIPT_SCAN.subfolders &&
+      next.files === DEFAULT_SCRIPT_SCAN.files
+    )
+      delete scriptScans[path];
+    else scriptScans[path] = next;
+    useSettings.getState().set({ scriptScans });
+  };
 
   const setScriptProfile = (value: string) => {
     const scriptProfiles = { ...useSettings.getState().scriptProfiles };
@@ -49,42 +70,74 @@ export function RepoCommandsSection({ path }: { path: string }) {
     hint: isWindows ? 'PowerShell' : 'sh',
   });
 
+  const empty = scripts && scripts.packages.length === 0 && scripts.files.length === 0;
+
   return (
     <div className="settings-section">
       <h3>{t('run.repo.scriptsTitle')}</h3>
-      {package_ === undefined ? (
+      <p className="section-desc">{t('run.repo.scriptsDesc')}</p>
+      <Setting title={t('run.repo.subfolders')} desc={t('run.repo.subfoldersDesc')}>
+        <Switch
+          on={scan.subfolders}
+          onChange={(subfolders) => setScan({ subfolders })}
+          label={t('run.repo.subfolders')}
+        />
+      </Setting>
+      <Setting title={t('run.repo.files')} desc={t('run.repo.filesDesc')}>
+        <Switch
+          on={scan.files}
+          onChange={(files) => setScan({ files })}
+          label={t('run.repo.files')}
+        />
+      </Setting>
+      <Setting title={t('run.repo.scriptProfile')} desc={t('run.repo.scriptProfileDesc')}>
+        <Select
+          value={scriptProfile}
+          options={options}
+          onChange={setScriptProfile}
+          aria-label={t('run.repo.scriptProfile')}
+        />
+      </Setting>
+      {!scripts ? (
         <Spinner />
-      ) : package_ === null || package_.scripts.length === 0 ? (
-        <p className="section-desc">{t('run.repo.noPackage')}</p>
+      ) : empty ? (
+        <p className="section-desc">
+          {t(scan.subfolders ? 'run.repo.noScriptsDeep' : 'run.repo.noScripts')}
+        </p>
       ) : (
         <>
-          <p className="section-desc">{t('run.repo.scriptsDesc', { manager: package_.manager })}</p>
-          <Setting title={t('run.repo.scriptProfile')} desc={t('run.repo.scriptProfileDesc')}>
-            <Select
-              value={scriptProfile}
-              options={options}
-              onChange={setScriptProfile}
-              aria-label={t('run.repo.scriptProfile')}
-            />
-          </Setting>
-          <div className="package-scripts">
-            {package_.scripts.map((s) => (
-              <div key={s.name} className="package-script">
-                <button
-                  type="button"
-                  className="icon-btn small"
-                  title={t('run.editor.run')}
-                  onClick={() => void runPackageScript(path, s.name)}
-                >
-                  <Play size={14} />
-                </button>
-                <span className="package-script-name mono">{s.name}</span>
-                <span className="package-script-command mono" title={s.command}>
-                  {s.command}
-                </span>
+          {scripts.packages.length > 0 && (
+            <div className="package-scripts">
+              {scripts.packages.map((p) => (
+                <PackageGroup key={p.dir} path={path} package_={p} />
+              ))}
+            </div>
+          )}
+          {scripts.files.length > 0 && (
+            <div className="package-scripts">
+              <div className="package-scripts-head">
+                <FileTerminal size={13} />
+                <span>{t('run.scriptFiles')}</span>
               </div>
-            ))}
-          </div>
+              {scripts.files.map((f) => (
+                <div key={f.path} className="package-script">
+                  <button
+                    type="button"
+                    className="icon-btn small"
+                    title={t('run.editor.run')}
+                    onClick={() => void runScriptFile(path, f.path)}
+                  >
+                    <Play size={14} />
+                  </button>
+                  <span className="package-script-name mono">
+                    {scriptFileIcon(f.kind, 13)} {f.path}
+                  </span>
+                  <span className="package-script-command mono">{SCRIPT_RUNNERS[f.kind]}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {scripts.truncated && <p className="desc">{t('run.truncated')}</p>}
         </>
       )}
       <h3>{t('run.repo.commandsTitle')}</h3>
@@ -101,5 +154,35 @@ export function RepoCommandsSection({ path }: { path: string }) {
         </button>
       </p>
     </div>
+  );
+}
+
+/** Scripts d'un package.json : son dossier et son gestionnaire, puis une ligne par script. */
+function PackageGroup({ path, package_ }: { path: string; package_: PackageScripts }) {
+  const t = useT();
+  return (
+    <>
+      <div className="package-scripts-head">
+        <Package size={13} />
+        <span className="mono">{folderLabel(package_.dir)}</span>
+        <span>· {package_.manager}</span>
+      </div>
+      {package_.scripts.map((s) => (
+        <div key={s.name} className="package-script">
+          <button
+            type="button"
+            className="icon-btn small"
+            title={t('run.editor.run')}
+            onClick={() => void runPackageScript(path, package_.dir, s.name)}
+          >
+            <Play size={14} />
+          </button>
+          <span className="package-script-name mono">{s.name}</span>
+          <span className="package-script-command mono" title={s.command}>
+            {s.command}
+          </span>
+        </div>
+      ))}
+    </>
   );
 }

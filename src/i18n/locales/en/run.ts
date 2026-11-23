@@ -22,9 +22,14 @@ export const run: Messages['run'] = {
   terminalSettings: 'Terminal settings…',
   commands: 'Commands and scripts',
   packageScripts: 'package.json scripts · {manager}',
+  packageScriptsIn: '{dir}/package.json scripts · {manager}',
+  packagesTitle: 'package.json scripts',
+  scriptFiles: 'Script files',
+  repoRoot: 'Repository root',
+  truncated: 'Very large repository: partial list',
   allScripts: { one: '{count} script', other: '{count} scripts' },
   customCommands: 'Custom commands',
-  empty: 'No package.json or command for this repository',
+  empty: 'No script or command for this repository',
   manage: 'Manage commands…',
   failed: 'Could not run “{name}”',
   loadFailed: 'Could not read the commands',
@@ -51,10 +56,17 @@ export const run: Messages['run'] = {
     emptyGlobal: 'No command for all repositories.',
   },
   repo: {
-    scriptsTitle: 'package.json scripts',
+    scriptsTitle: 'Repository scripts',
     scriptsDesc:
-      'Read from the package.json at the repository root and started with {manager} in a terminal. Gitsune asks for confirmation the first time a script runs, and again if it changes.',
-    noPackage: 'No package.json with scripts at the root of this repository.',
+      'package.json scripts (started with npm, pnpm, Yarn or Bun) and script files, run in a terminal opened in their folder. Gitsune asks for confirmation the first time a script runs, and again if it changes.',
+    subfolders: 'Also search subfolders',
+    subfoldersDesc:
+      'Up to 6 levels deep, skipping files ignored by .gitignore, node_modules, hidden folders and submodules.',
+    files: 'Script files',
+    filesDesc:
+      'PowerShell (.ps1), Command Prompt (.cmd, .bat), shell (.sh), Node (.mjs, .cjs, .js) and Python (.py). .js and .py files only at the root or in a scripts, tools, bin or ci folder.',
+    noScripts: 'No script at the root of this repository.',
+    noScriptsDeep: 'No script in this repository.',
     scriptProfile: 'Run scripts in',
     scriptProfileDesc:
       'Visual Studio’s Developer PowerShell, for instance, for a project that builds native code.',

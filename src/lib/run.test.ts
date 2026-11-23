@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useSettings } from '../store/settings';
+import { DEFAULT_SCRIPT_SCAN, scriptScanFor, useSettings } from '../store/settings';
 import { commandsFor } from '../store/run';
-import { profileName, scriptProfileFor, shortCommand } from './run';
+import { fileDir, fileName, profileName, scriptProfileFor, shortCommand } from './run';
 import type { CustomCommand, TerminalProfile } from './types';
 
 const PROFILES: TerminalProfile[] = [
@@ -50,5 +50,21 @@ describe('terminaux et commandes', () => {
     const all = [command('a', null), command('b', '/r'), command('c', '/autre')];
     expect(commandsFor(all, '/r').map((c) => c.id)).toEqual(['a', 'b']);
     expect(commandsFor(null, '/r')).toEqual([]);
+  });
+
+  it('où chercher les scripts : réglage du dépôt, sinon la racine avec les fichiers', () => {
+    useSettings.setState({ scriptScans: {} });
+    expect(scriptScanFor('/r')).toEqual(DEFAULT_SCRIPT_SCAN);
+    expect(DEFAULT_SCRIPT_SCAN).toEqual({ subfolders: false, files: true });
+    useSettings.setState({ scriptScans: { '/r': { subfolders: true, files: false } } });
+    expect(scriptScanFor('/r')).toEqual({ subfolders: true, files: false });
+    expect(scriptScanFor('/autre')).toEqual(DEFAULT_SCRIPT_SCAN);
+  });
+
+  it('nom et dossier d’un fichier de script', () => {
+    expect(fileName('scripts/ci/build.ps1')).toBe('build.ps1');
+    expect(fileDir('scripts/ci/build.ps1')).toBe('scripts/ci');
+    expect(fileName('build.ps1')).toBe('build.ps1');
+    expect(fileDir('build.ps1')).toBe('');
   });
 });

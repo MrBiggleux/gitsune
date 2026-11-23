@@ -46,7 +46,8 @@ import type {
   AccountCheck,
   Programs,
   CustomCommand,
-  PackageScripts,
+  RepoScripts,
+  ScriptScan,
   TerminalProfile,
   DisplayInfo,
   InstallOutcome,
@@ -179,14 +180,29 @@ export interface Backend {
   openTerminal(path: string, admin: boolean, profile?: string | null): Promise<void>;
   /** Terminaux et shells installés (PowerShell, Visual Studio, Git Bash…). */
   terminalProfiles(): Promise<TerminalProfile[]>;
-  /** Scripts du package.json à la racine du dépôt (`null` : pas de package.json). */
-  packageScripts(path: string): Promise<PackageScripts | null>;
   /**
-   * Exécute le script `name` du package.json dans un terminal (`profile` : sinon le shell
-   * par défaut). Le moteur relit le fichier ; un script nouveau ou changé est autorisé dans
-   * une confirmation native (`false` : refusé).
+   * Scripts du dépôt : package.json et fichiers de script, à la racine ou aussi dans les
+   * sous-dossiers (`scan`).
    */
-  runPackageScript(path: string, name: string, profile: string | null): Promise<boolean>;
+  repoScripts(path: string, scan: ScriptScan): Promise<RepoScripts>;
+  /**
+   * Exécute le script `name` du package.json du dossier `dir` (relatif au dépôt, vide : la
+   * racine) dans un terminal ouvert dans ce dossier (`profile` : sinon le shell par défaut).
+   * Le moteur relit le fichier ; un script nouveau ou changé est autorisé dans une
+   * confirmation native (`false` : refusé).
+   */
+  runPackageScript(
+    path: string,
+    dir: string,
+    name: string,
+    profile: string | null,
+  ): Promise<boolean>;
+  /**
+   * Exécute le fichier de script `file` (relatif au dépôt) par son interpréteur, dans un
+   * terminal ouvert dans son dossier. Un fichier nouveau ou changé est autorisé dans une
+   * confirmation native qui en montre le début (`false` : refusé).
+   */
+  runScriptFile(path: string, file: string, profile: string | null): Promise<boolean>;
   /** Ajoute ou modifie une commande personnalisée (script confirmé nativement ; `false` : refusé). */
   setCustomCommand(command: CustomCommand): Promise<boolean>;
   deleteCustomCommand(id: string): Promise<void>;

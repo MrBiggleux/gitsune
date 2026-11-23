@@ -51,9 +51,16 @@ import { ProviderMark } from './dialogs/common';
 import { hostedRemotes, openOnHost, openOnHostLabel } from './repo/openOnHost';
 import { issueFeatures, supportsIssues } from '../lib/issues';
 import { openRepo, openRepoFolder, openTerminal } from '../lib/open';
-import { profileLabel, runCustomCommand, runPackageScript, shortCommand } from '../lib/run';
+import {
+  profileLabel,
+  runCustomCommand,
+  runPackageScript,
+  runScriptFile,
+  SCRIPT_RUNNERS,
+  shortCommand,
+} from '../lib/run';
 import { commandsFor, useRun } from '../store/run';
-import { profileIcon } from './repo/runMenus';
+import { profileIcon, scriptFileIcon } from './repo/runMenus';
 import { isWindows } from '../lib/platform';
 import { openCompare } from './repo/compareMenu';
 import type { RefInfo } from '../lib/types';
@@ -290,12 +297,12 @@ function useCommands(close: () => void): Command[] {
   // Terminaux, scripts et commandes du dépôt actif : relus à l'ouverture de la palette.
   const profiles = useRun((s) => s.profiles);
   const runCommands = useRun((s) => s.commands);
-  const package_ = useRun((s) => (activePath ? s.packages[activePath] : undefined));
+  const scripts = useRun((s) => (activePath ? s.scripts[activePath] : undefined));
   useEffect(() => {
     const run = useRun.getState();
     void run.loadProfiles().catch(() => undefined);
     void run.loadCommands().catch(() => undefined);
-    if (activePath) void run.loadPackage(activePath);
+    if (activePath) void run.loadScripts(activePath);
   }, [activePath]);
 
   return useMemo(() => {
@@ -425,13 +432,24 @@ function useCommands(close: () => void): Command[] {
           icon: profileIcon(profile),
           run: act(() => void openTerminal(p, false, profile.id)),
         });
-      for (const script of package_?.scripts ?? [])
+      for (const package_ of scripts?.packages ?? [])
+        for (const script of package_.scripts)
+          add({
+            id: `script:${package_.dir}:${script.name}`,
+            label: t('dialogs.palette.runScript', {
+              name: package_.dir ? `${package_.dir} › ${script.name}` : script.name,
+            }),
+            hint: shortCommand(script.command, 48),
+            icon: <Play size={15} />,
+            run: act(() => void runPackageScript(p, package_.dir, script.name)),
+          });
+      for (const file of scripts?.files ?? [])
         add({
-          id: `script:${script.name}`,
-          label: t('dialogs.palette.runScript', { name: script.name }),
-          hint: shortCommand(script.command, 48),
-          icon: <Play size={15} />,
-          run: act(() => void runPackageScript(p, script.name)),
+          id: `script-file:${file.path}`,
+          label: t('dialogs.palette.runScript', { name: file.path }),
+          hint: SCRIPT_RUNNERS[file.kind],
+          icon: scriptFileIcon(file.kind),
+          run: act(() => void runScriptFile(p, file.path)),
         });
       for (const command of commandsFor(runCommands, p))
         add({
@@ -727,6 +745,6 @@ function useCommands(close: () => void): Command[] {
     aiEnabled,
     profiles,
     runCommands,
-    package_,
+    scripts,
   ]);
 }
