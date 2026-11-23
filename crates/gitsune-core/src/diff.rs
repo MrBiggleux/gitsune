@@ -824,7 +824,10 @@ pub fn status_with(
 ) -> Result<WorkingStatus> {
     let repo = open(path)?;
     let workdir = repo.workdir().map(Path::to_path_buf).unwrap_or_default();
+    let started = std::time::Instant::now();
     let entries = collect_entries(&repo, &workdir, parallel_from)?;
+    // Statut lent : index sans doute périmé (dates des fichiers), rafraîchi à côté.
+    crate::index_refresh::after_status(&workdir, started.elapsed());
     let (entries, collapsed) = expand_untracked(&repo, &workdir, entries, untracked)?;
 
     // Fichiers à compter, avec ce qui détermine leur compte.

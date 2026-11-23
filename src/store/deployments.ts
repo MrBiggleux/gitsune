@@ -167,10 +167,14 @@ export const useDeployments = create<DeploymentsState>()(
           // Branche déjà extraite (second passage pour la même version) : on y reste.
           const branches = onBranch
             ? new Map(
-                (await backend.summaries(todo.map((p) => p.path)).catch(() => [])).map((s) => [
-                  s.path,
-                  s.branch,
-                ]),
+                (
+                  await backend
+                    .summaries(
+                      todo.map((p) => p.path),
+                      false,
+                    )
+                    .catch(() => [])
+                ).map((s) => [s.path, s.branch]),
               )
             : new Map<string, string | null>();
           for (const p of todo) {

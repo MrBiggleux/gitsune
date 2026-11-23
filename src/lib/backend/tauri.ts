@@ -477,7 +477,8 @@ export const tauriBackend: Backend = {
 
   avatars: (path, requests, accountId) => call<never>('avatars')({ path, requests, accountId }),
   scanWorkspace: (path) => call<never>('scan_workspace')({ path }),
-  summaries: (paths) => call<never>('summaries')({ paths }),
+  summaries: (paths, counts = true) => call<never>('summaries')({ paths, counts }),
+  changeCount: (path) => call<number | null>('change_count')({ path }),
   activity: (paths, emails, days) => call<never>('activity')({ paths, emails, days }),
   repoStats: (path, options) => call<never>('repo_stats')({ path, options }),
   branchStats: (path, options) => call<never>('branch_stats')({ path, options }),

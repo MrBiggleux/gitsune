@@ -850,7 +850,14 @@ export interface Backend {
   scanWorkspace(path: string): Promise<WorkspaceScan>;
 
   /* Accueil */
-  summaries(paths: string[]): Promise<RepoSummary[]>;
+  /**
+   * Résumés des dépôts ; sans `counts`, légers et rapides (fichiers modifiés à `null`, un
+   * statut complet pouvant prendre plusieurs secondes par dépôt) : à compléter par
+   * `changeCount`.
+   */
+  summaries(paths: string[], counts?: boolean): Promise<RepoSummary[]>;
+  /** Fichiers modifiés d'un dépôt (`null` : illisible). */
+  changeCount(path: string): Promise<number | null>;
   activity(paths: string[], emails: string[], days: number): Promise<ActivityStats>;
   /** Statistiques d'un dépôt : auteurs, activité, fichiers les plus modifiés… */
   repoStats(path: string, options: RepoStatsOptions): Promise<RepoStats>;
