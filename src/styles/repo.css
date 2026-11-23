@@ -1272,6 +1272,7 @@
   flex: 0 1 auto;
   min-height: 0;
   background: var(--bg-elev);
+  container: commit / inline-size;
 }
 .commit-box > * {
   flex: none;
@@ -1339,7 +1340,14 @@
 .commit-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+}
+/* Zone de commit étroite : le bouton garde son libellé, le raccourci reste dans l'infobulle. */
+@container commit (max-width: 400px) {
+  .commit-actions .btn.primary .kbd {
+    display: none;
+  }
 }
 .commit-actions .btn.primary .kbd {
   background: transparent;
@@ -2397,6 +2405,25 @@ mark.diff-match.current {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+}
+.diff-nav-icon {
+  display: none;
+}
+/* Diff étroit (panneau des détails en bas, fenêtre étroite) : navigation en icônes, le
+   libellé et le raccourci restent dans l'infobulle. */
+@container (max-width: 760px) {
+  .diff-nav-icon {
+    display: inline-block;
+  }
+  .diff-nav-label {
+    display: none;
+  }
+  .diff-nav-btn {
+    padding-inline: 5px;
+  }
+  .diff-nav-count {
+    min-width: 34px;
+  }
 }
 .diff-nav-count {
   min-width: 42px;
@@ -3970,10 +3997,10 @@ body.dragging-card * {
 .convention-chips {
   display: flex;
   flex: 1 1 auto;
-  flex-wrap: nowrap;
+  /* Sur plusieurs lignes au besoin : un type coupé au bord serait inaccessible. */
+  flex-wrap: wrap;
   gap: 4px;
   min-width: 0;
-  overflow: hidden;
 }
 .convention-chip {
   flex: none;

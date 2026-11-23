@@ -18,7 +18,7 @@ import { git } from '../../lib/actions';
 import type { DirNode } from '../../lib/fileTree';
 import { openInSystem } from '../../lib/open';
 import type { FileChange } from '../../lib/types';
-import { PANELS, belowColumnMax, useLayout } from '../../store/layout';
+import { PANELS, belowColumnMax, belowColumns, useLayout } from '../../store/layout';
 import { useRepos } from '../../store/repos';
 import { notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
@@ -452,25 +452,30 @@ export const WorkingTree = memo(function WorkingTree({
     />
   );
   if (below) {
+    // Panneau étroit : les deux colonnes cèdent la place au diff (jusqu'à leur minimum).
+    const [filesShown, commitShown] = belowColumns(panelWidth, [
+      { width: filesWidth, min: PANELS.bottomFiles.min },
+      { width: commitWidth, min: PANELS.bottomCommit.min },
+    ]);
     return (
       <div className="wip-panel below" ref={panelRef}>
-        <div className="wip-lists" style={{ width: filesWidth }}>
+        <div className="wip-lists" style={{ width: filesShown }}>
           {lists}
         </div>
         <Splitter
           panel="bottomFiles"
           edge="end"
-          max={belowColumnMax(panelWidth, commitWidth)}
-          current={filesWidth}
+          max={belowColumnMax(panelWidth, commitShown)}
+          current={filesShown}
         />
         <BelowDiff path={path} kind="workdir" />
         <Splitter
           panel="bottomCommit"
           edge="start"
-          max={belowColumnMax(panelWidth, filesWidth)}
-          current={commitWidth}
+          max={belowColumnMax(panelWidth, filesShown)}
+          current={commitShown}
         />
-        <div className="wip-commit" style={{ width: commitWidth }}>
+        <div className="wip-commit" style={{ width: commitShown }}>
           {commitBox}
         </div>
       </div>

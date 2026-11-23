@@ -22,7 +22,7 @@ import type { CommitDetail, FileChange } from '../../lib/types';
 import { useHeight } from '../../hooks/useHeight';
 import { useWidthRef } from '../../hooks/useWidth';
 import { useAvatars } from '../../store/avatars';
-import { PANELS, belowColumnMax, useLayout } from '../../store/layout';
+import { PANELS, belowColumnMax, belowColumns, useLayout } from '../../store/layout';
 import { useRepo, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
@@ -316,6 +316,9 @@ function CommitDetails({
   );
   // En bas : en-tête et fichiers à gauche, diff du fichier choisi à droite.
   if (below) {
+    const [filesShown] = belowColumns(outerWidth, [
+      { width: filesWidth, min: PANELS.bottomFiles.min },
+    ]);
     return (
       <motion.div
         key={detail.id}
@@ -325,14 +328,14 @@ function CommitDetails({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.16 }}
       >
-        <div className="details-column" ref={panelRef} style={{ width: filesWidth }}>
+        <div className="details-column" ref={panelRef} style={{ width: filesShown }}>
           {column}
         </div>
         <Splitter
           panel="bottomFiles"
           edge="end"
           max={belowColumnMax(outerWidth)}
-          current={filesWidth}
+          current={filesShown}
         />
         <BelowDiff path={path} kind="commit" />
       </motion.div>

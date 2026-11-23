@@ -69,6 +69,28 @@ export const belowColumnMax = (panelWidth: number, others = 0) =>
     ? Math.max(PANELS.bottomFiles.min, panelWidth - BELOW_DIFF_MIN - others)
     : undefined;
 
+/**
+ * Largeurs affichées des colonnes du panneau des détails en bas (fichiers, zone de
+ * commit) : celles choisies, réduites quand le diff n'aurait plus `BELOW_DIFF_MIN`, chacune
+ * selon ce qu'elle a au-dessus de son minimum, jamais en dessous (la largeur choisie reste
+ * mémorisée pour une fenêtre plus large). Largeur du panneau pas encore connue : inchangées.
+ */
+export function belowColumns(
+  panelWidth: number,
+  columns: { width: number; min: number }[],
+): number[] {
+  const chosen = columns.map((c) => c.width);
+  if (panelWidth <= 0) return chosen;
+  const excess = chosen.reduce((a, b) => a + b, 0) - (panelWidth - BELOW_DIFF_MIN);
+  if (excess <= 0) return chosen;
+  const slack = columns.map((c) => Math.max(0, c.width - c.min));
+  const total = slack.reduce((a, b) => a + b, 0);
+  const cut = Math.min(excess, total);
+  return columns.map((c, i) =>
+    total > 0 ? Math.floor(c.width - (cut * slack[i]) / total) : Math.min(c.width, c.min),
+  );
+}
+
 export const clampSize = (panel: Panel, size: number) =>
   Math.round(Math.min(PANELS[panel].max, Math.max(PANELS[panel].min, size)));
 
