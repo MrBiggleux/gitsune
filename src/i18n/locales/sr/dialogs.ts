@@ -412,6 +412,11 @@ export const dialogs: Messages['dialogs'] = {
     codeFontSystem: 'Sistemski (monospace)',
     codeSize: 'Veličina koda',
     codeSizeValue: '{size} px',
+    detailsPosition: 'Panel detalja',
+    detailsPositionDesc:
+      'Desno, kao kolona; ili dole, ispod grafa i preko cele širine, sa diff-om izabranog fajla pored liste (kao u Fork-u).',
+    detailsRight: 'Desno',
+    detailsBottom: 'Dole',
     tabsPosition: 'Položaj kartica',
     tabsPositionDesc:
       'Na vrhu, ili u panelu levo kao vertikalne kartice pregledača: promenljive širine, i može se skupiti na inicijale repozitorijuma.',

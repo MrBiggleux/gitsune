@@ -3,6 +3,10 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { openInSystem } from '../../lib/open';
 import {
   ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  ChevronsDown,
+  ChevronsUp,
   Columns2,
   Copy,
   FileClock,
@@ -98,11 +102,14 @@ export function DiffView({
   path,
   target,
   embedded = false,
+  below = false,
 }: {
   path: string;
   target: DiffTarget;
   /** Dans une autre vue (historique d'un fichier) : ni retour, ni autres fichiers. */
   embedded?: boolean;
+  /** Dans le panneau des détails en bas : le bouton de retour ferme le diff (graphe au-dessus). */
+  below?: boolean;
 }) {
   const t = useT();
   // Un sélecteur par réglage : changer un autre réglage (thème, langue…) ne redessine pas
@@ -517,8 +524,13 @@ export function DiffView({
     <div className="diff" ref={viewRef}>
       <div className="diff-header">
         {!embedded && (
-          <button type="button" className="icon-btn" title={t('repo.diff.back')} onClick={close}>
-            <ArrowLeft size={17} />
+          <button
+            type="button"
+            className="icon-btn"
+            title={t(below ? 'repo.diff.closeBelow' : 'repo.diff.back')}
+            onClick={close}
+          >
+            {below ? <X size={17} /> : <ArrowLeft size={17} />}
           </button>
         )}
         {diff && <StatusLetter status={diff.status} />}
@@ -540,12 +552,14 @@ export function DiffView({
             <>
               <button
                 type="button"
-                className="btn small ghost"
+                className="btn small ghost diff-nav-btn"
                 disabled={!changes.length}
-                data-tip={formatShortcut({ alt: true, key: '↑' }, t)}
+                aria-label={t('repo.diff.nav.prevChange')}
+                data-tip={`${t('repo.diff.nav.prevChange')} (${formatShortcut({ alt: true, key: '↑' }, t)})`}
                 onClick={() => goToChange(-1)}
               >
-                {t('repo.diff.nav.prevChange')}
+                <ChevronUp size={15} className="diff-nav-icon" />
+                <span className="diff-nav-label">{t('repo.diff.nav.prevChange')}</span>
               </button>
               <span className="diff-nav-count">
                 {changes.length
@@ -557,12 +571,14 @@ export function DiffView({
               </span>
               <button
                 type="button"
-                className="btn small ghost"
+                className="btn small ghost diff-nav-btn"
                 disabled={!changes.length}
-                data-tip={formatShortcut({ alt: true, key: '↓' }, t)}
+                aria-label={t('repo.diff.nav.nextChange')}
+                data-tip={`${t('repo.diff.nav.nextChange')} (${formatShortcut({ alt: true, key: '↓' }, t)})`}
                 onClick={() => goToChange(1)}
               >
-                {t('repo.diff.nav.nextChange')}
+                <ChevronDown size={15} className="diff-nav-icon" />
+                <span className="diff-nav-label">{t('repo.diff.nav.nextChange')}</span>
               </button>
             </>
           )}
@@ -571,24 +587,28 @@ export function DiffView({
               {changes.length > 0 && <span className="diff-nav-sep" />}
               <button
                 type="button"
-                className="btn small ghost"
+                className="btn small ghost diff-nav-btn"
                 disabled={fileIndex <= 0}
-                data-tip={formatShortcut({ alt: true, shift: true, key: '↑' }, t)}
+                aria-label={t('repo.diff.nav.prevFile')}
+                data-tip={`${t('repo.diff.nav.prevFile')} (${formatShortcut({ alt: true, shift: true, key: '↑' }, t)})`}
                 onClick={() => goToFile(-1)}
               >
-                {t('repo.diff.nav.prevFile')}
+                <ChevronsUp size={15} className="diff-nav-icon" />
+                <span className="diff-nav-label">{t('repo.diff.nav.prevFile')}</span>
               </button>
               <span className="diff-nav-count">
                 {t('repo.diff.nav.position', { current: fileIndex + 1, total: siblings.length })}
               </span>
               <button
                 type="button"
-                className="btn small ghost"
+                className="btn small ghost diff-nav-btn"
                 disabled={fileIndex < 0 || fileIndex >= siblings.length - 1}
-                data-tip={formatShortcut({ alt: true, shift: true, key: '↓' }, t)}
+                aria-label={t('repo.diff.nav.nextFile')}
+                data-tip={`${t('repo.diff.nav.nextFile')} (${formatShortcut({ alt: true, shift: true, key: '↓' }, t)})`}
                 onClick={() => goToFile(1)}
               >
-                {t('repo.diff.nav.nextFile')}
+                <ChevronsDown size={15} className="diff-nav-icon" />
+                <span className="diff-nav-label">{t('repo.diff.nav.nextFile')}</span>
               </button>
             </>
           )}

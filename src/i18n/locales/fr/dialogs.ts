@@ -413,6 +413,11 @@ export const dialogs = {
     codeFontSystem: 'Système (monospace)',
     codeSize: 'Taille du code',
     codeSizeValue: '{size} px',
+    detailsPosition: 'Panneau des détails',
+    detailsPositionDesc:
+      'À droite, en colonne ; ou en bas, sous le graphe et sur toute la largeur, avec le diff du fichier choisi à côté de la liste (comme Fork).',
+    detailsRight: 'À droite',
+    detailsBottom: 'En bas',
     tabsPosition: 'Position des onglets',
     tabsPositionDesc:
       'En haut, ou dans un panneau à gauche comme les onglets verticaux d’un navigateur : redimensionnable, et réductible aux initiales des dépôts.',

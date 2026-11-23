@@ -12,16 +12,18 @@ import {
 } from 'lucide-react';
 import { memo, useMemo, useRef, useState } from 'react';
 import { useHeight } from '../../hooks/useHeight';
+import { useWidthRef } from '../../hooks/useWidth';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import type { DirNode } from '../../lib/fileTree';
 import { openInSystem } from '../../lib/open';
 import type { FileChange } from '../../lib/types';
-import { PANELS, useLayout } from '../../store/layout';
+import { PANELS, belowColumnMax, belowColumns, useLayout } from '../../store/layout';
 import { useRepos } from '../../store/repos';
 import { notify } from '../../store/toasts';
 import { openMenu } from '../Menu';
 import { Splitter } from '../Splitter';
+import { BelowDiff } from './BelowDiff';
 import { CommitBox } from './CommitBox';
 import { FileList, FileViewToggle, type TreeControls } from './FileList';
 import { historyMenuItems } from './historyMenu';
@@ -248,8 +250,21 @@ function keep(picked: ReadonlySet<string>, files: FileChange[] | undefined): Rea
  * Modifications en cours : fichiers non indexés et indexés (boutons au survol, tout
  * indexer…), conflits, et zone de commit (résumé, description, modifier le dernier commit).
  */
-export const WorkingTree = memo(function WorkingTree({ path }: { path: string }) {
+export const WorkingTree = memo(function WorkingTree({
+  path,
+  below = false,
+}: {
+  path: string;
+  /**
+   * Panneau des détails en bas : listes à gauche, diff au milieu, zone de commit à droite
+   * (au lieu d'une colonne).
+   */
+  below?: boolean;
+}) {
   const t = useT();
+  const filesWidth = useLayout((s) => s.sizes.bottomFiles);
+  const commitWidth = useLayout((s) => s.sizes.bottomCommit);
+  const [panelRef, panelWidth] = useWidthRef<HTMLDivElement>();
   // Astuce React : un sélecteur par champ utilisé ; avec `useRepo(path)` (tout le dépôt),
   // chaque page d'historique chargée re-rendait la liste des fichiers et le message.
   const status = useRepos((s) => s.repos[path]?.status);
@@ -281,8 +296,8 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
   const selected = view?.kind === 'diff' && view.target.kind === 'workdir' ? view.target : null;
   const unstagedChosen = [...unstagedSelection];
   const stagedChosen = [...stagedSelection];
-  return (
-    <div className="wip-panel">
+  const lists = (
+    <>
       {status.conflicted.length > 0 && (
         <div className="wip-section conflicts">
           <div className="wip-section-head">
@@ -423,7 +438,52 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
           {!status.staged.length && <div className="wip-empty">{t('repo.wip.noStaged')}</div>}
         </div>
       </div>
-
+    </>
+  );
+  const commitBox = (
+    <CommitBox
+      path={path}
+      head={info.head}
+      state={info.state}
+      hasRemotes={info.remotes.length > 0}
+      staged={status.staged.length}
+      conflicted={status.conflicted.length}
+      messageRef={messageRef}
+    />
+  );
+  if (below) {
+    // Panneau étroit : les deux colonnes cèdent la place au diff (jusqu'à leur minimum).
+    const [filesShown, commitShown] = belowColumns(panelWidth, [
+      { width: filesWidth, min: PANELS.bottomFiles.min },
+      { width: commitWidth, min: PANELS.bottomCommit.min },
+    ]);
+    return (
+      <div className="wip-panel below" ref={panelRef}>
+        <div className="wip-lists" style={{ width: filesShown }}>
+          {lists}
+        </div>
+        <Splitter
+          panel="bottomFiles"
+          edge="end"
+          max={belowColumnMax(panelWidth, commitShown)}
+          current={filesShown}
+        />
+        <BelowDiff path={path} kind="workdir" />
+        <Splitter
+          panel="bottomCommit"
+          edge="start"
+          max={belowColumnMax(panelWidth, filesShown)}
+          current={commitShown}
+        />
+        <div className="wip-commit" style={{ width: commitShown }}>
+          {commitBox}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="wip-panel">
+      {lists}
       <Splitter
         panel="wipMessage"
         edge="start"
@@ -437,15 +497,7 @@ export const WorkingTree = memo(function WorkingTree({ path }: { path: string })
             : undefined
         }
       />
-      <CommitBox
-        path={path}
-        head={info.head}
-        state={info.state}
-        hasRemotes={info.remotes.length > 0}
-        staged={status.staged.length}
-        conflicted={status.conflicted.length}
-        messageRef={messageRef}
-      />
+      {commitBox}
     </div>
   );
 });

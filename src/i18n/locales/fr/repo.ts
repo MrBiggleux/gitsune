@@ -233,6 +233,7 @@ export const repo = {
     signed: 'Signé',
     signedTitle: 'Commit signé (OpenPGP, SSH ou X.509). Gitsune n’en vérifie pas la signature.',
     noSelection: 'Aucun commit sélectionné',
+    pickFile: 'Choisissez un fichier pour afficher son diff',
     copied: '{what} copié',
     copySha: 'Copier le SHA complet',
     parents: { one: 'parent', other: 'parents' },
@@ -326,6 +327,7 @@ export const repo = {
   },
   diff: {
     back: 'Retour au graphe (Échap)',
+    closeBelow: 'Fermer le diff (Échap)',
     staged: 'staged',
     unstaged: 'unstaged',
     stageFile: 'Stage le fichier',

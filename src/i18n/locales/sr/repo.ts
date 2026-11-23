@@ -248,6 +248,7 @@ export const repo: Messages['repo'] = {
     signed: 'Potpisan',
     signedTitle: 'Potpisan commit (OpenPGP, SSH ili X.509). Gitsune ne proverava potpis.',
     noSelection: 'Nijedan komit nije izabran',
+    pickFile: 'Izaberite fajl da biste videli njegov diff',
     copied: '{what} kopirano',
     copySha: 'Kopiraj ceo SHA',
     parents: { one: 'roditelj', few: 'roditelja', other: 'roditelja' },
@@ -347,6 +348,7 @@ export const repo: Messages['repo'] = {
   },
   diff: {
     back: 'Nazad na graf (Esc)',
+    closeBelow: 'Zatvori diff (Esc)',
     staged: 'staged',
     unstaged: 'unstaged',
     stageFile: 'Stage fajla',
