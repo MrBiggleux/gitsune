@@ -40,7 +40,7 @@ export const sr: HelpContent = {
           items: [
             '**Otvorite** postojeći repozitorijum ({key:open}), **klonirajte** ga ({key:clone}) ili **kreirajte** novi pomoću dugmeta **+** na traci kartica. Ili **prevucite** jedan ili više foldera na prozor: jedna kartica po repozitorijumu; folder koji to nije može postati repozitorijum.',
             'Pri kloniranju, kartica **Moji repozitorijumi** prikazuje repozitorijume vaših naloga (vidi [Nalozi i hostovi](#accounts)); kopirani URL se preuzima iz privremene memorije.',
-            'Radite u repozitorijumu: [graf](#graph) u sredini, grane levo ({key:sidebar}), detalji i [trenutne izmene](#changes) desno ({key:details}, {key:changes}). Uz **Podešavanja › Izgled › Panel detalja › Dole**, kao u Fork-u, detalji prelaze ispod grafa, preko cele širine: fajlovi levo, **diff izabranog fajla pored njih** (graf ostaje vidljiv; Esc zatvara diff), a za trenutne izmene zona commit-a desno. Visina i kolone se podešavaju prevlačenjem razdelnika; preniski prozor ih vraća desno.',
+            'Radite u repozitorijumu: [graf](#graph) u sredini, grane levo ({key:sidebar}), detalji i [trenutne izmene](#changes) desno ({key:details}, {key:changes}). Kada ponestane mesta, traka alata prvo sakriva natpise, a zatim premešta ređe komande (statistika, agenti, issues, pull requests, Pop, Stash, pa folder, terminal i komande) u svoj meni **⋯**. Uz **Podešavanja › Izgled › Panel detalja › Dole**, kao u Fork-u, detalji prelaze ispod grafa, preko cele širine: fajlovi levo, **diff izabranog fajla pored njih** (graf ostaje vidljiv; Esc zatvara diff), a za trenutne izmene zona commit-a desno. Visina i kolone se podešavaju prevlačenjem razdelnika; preniski prozor ih vraća desno.',
           ],
         },
         { type: 'h', text: 'Početna' },
@@ -333,7 +333,7 @@ export const sr: HelpContent = {
           type: 'steps',
           items: [
             '**Inicijalizujte** Git Flow u podešavanjima repozitorijuma, odeljak **Git Flow**: produkciona i razvojna grana, prefiksi (`feature/`, `release/`…).',
-            '**Započnite** granu u istom odeljku ili iz Git Flow menija na traci alata: Feature…, Release…, Hotfix… ili Bugfix….',
+            '**Započnite** granu u istom odeljku ili preko strelice dugmeta **Grana** na traci alata: Feature…, Release…, Hotfix… ili Bugfix…, i Završi granu…. Kada je Git Flow aktivan, oznaka **Flow** pored imena grane to pokazuje (grane za razvoj i produkciju u opisu) i otvara isti meni; isto tako oznaka **LFS** označava repozitorijum koji koristi Git LFS i otvara njegova podešavanja.',
             '**Završite je** („Završi granu…”, ili desni klik na granu › „Završi feature…”, „Završi release…”: pojednostavljeni prozor): spajanje u prave grane, tag za release ili hotfix.',
           ],
         },

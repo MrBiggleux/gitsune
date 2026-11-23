@@ -8,6 +8,7 @@ import {
   ChevronDown,
   CircleDot,
   FolderOpen,
+  MoreHorizontal,
   Play,
   SlidersHorizontal,
   SquareTerminal,
@@ -19,6 +20,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
+import { useFitLevel } from '../../hooks/useFitLevel';
 import { useShallow } from 'zustand/react/shallow';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
@@ -30,11 +32,11 @@ import { useRepoSettings } from '../../store/repoSettings';
 import { useSettings } from '../../store/settings';
 import { useTabs } from '../../store/tabs';
 import { useUi } from '../../store/ui';
-import { openMenu, openMenuBelow } from '../Menu';
+import { openMenu, openMenuBelow, type MenuItem } from '../Menu';
 import { openInSystem, openTerminal } from '../../lib/open';
 import { supportsIssues } from '../../lib/issues';
 import { formatShortcut } from '../../lib/shortcuts';
-import type { PullStrategy } from '../../lib/types';
+import type { FlowConfig, LfsInfo, PullStrategy } from '../../lib/types';
 import { ProviderMark } from '../dialogs/common';
 import { hostedRemotes, openOnHost, openOnHostItems, openOnHostLabel } from './openOnHost';
 import { createPrItem, fetchRemoteItems, pushToItem } from './remoteMenus';
@@ -70,8 +72,8 @@ export function Toolbar({
         info: r?.info ?? null,
         stashCount: r?.stashes.length ?? 0,
         view: r?.view.kind ?? 'graph',
-        flow: !!r?.flow?.enabled,
-        lfs: !!r?.lfs?.enabled,
+        flow: r?.flow?.enabled ? r.flow : null,
+        lfs: r?.lfs?.enabled ? r.lfs : null,
         prCount: r?.prs?.items.length ?? 0,
       };
     }),
@@ -92,6 +94,11 @@ export function Toolbar({
   // Nom choisi pour l'onglet (renommage), sinon celui du dépôt.
   const alias = useTabs((s) => s.aliases[path]);
   const aiEnabled = useAiEnabled();
+  // Place qui manque (fenêtre étroite, onglets sur le côté, beaucoup de commandes) : les
+  // libellés disparaissent d'abord (niveau 1), puis les commandes les moins courantes
+  // passent une à une dans le menu « ⋯ » (niveaux suivants). Jamais de chevauchement avec
+  // les boutons de droite.
+  const [actionsRef, fit] = useFitLevel<HTMLDivElement>(2 + COLLAPSIBLE_MAX);
   const info = repo.info;
   if (!info) return null;
   const head = info.head;
@@ -103,9 +110,140 @@ export function Toolbar({
   const agentsSupported = aiEnabled && info.remotes.some((r) => r.hosted?.provider === 'github');
   // Page du dépôt chez son hébergeur : origin d'abord ; les autres au clic droit.
   const hosted = hostedRemotes(info);
+  const toggleView = (kind: 'prs' | 'issues' | 'agents' | 'stats') =>
+    useRepos.getState().setView(path, view === kind ? { kind: 'graph' } : { kind });
+
+  // Commandes qui passent dans le menu « ⋯ » quand la place manque, les dernières d'abord.
+  const candidates: (ToolSpec | false)[] = [
+    {
+      id: 'stash',
+      icon: <Archive size={17} />,
+      label: t('repo.toolbar.stash'),
+      title: t('repo.toolbar.stashTitle'),
+      disabled: info.changes === 0,
+      onClick: () => open({ kind: 'stash', path }),
+      sepBefore: true,
+    },
+    {
+      id: 'pop',
+      icon: <ArchiveRestore size={17} />,
+      label: t('repo.toolbar.pop'),
+      title: t('repo.toolbar.popTitle'),
+      count: stashCount,
+      neutralCount: true,
+      disabled: stashCount === 0,
+      onClick: () => void git.stashApply(path, 0, true),
+    },
+    prsSupported && {
+      id: 'prs',
+      icon: <GitPullRequest size={17} />,
+      label: t('repo.toolbar.pullRequests'),
+      active: view === 'prs' || view === 'pr-review',
+      count: repo.prCount,
+      neutralCount: true,
+      onClick: () => toggleView('prs'),
+      sepBefore: true,
+    },
+    issuesSupported && {
+      id: 'issues',
+      icon: <CircleDot size={17} />,
+      label: t('issues.title'),
+      title: t('issues.toolbarTitle'),
+      active: view === 'issues',
+      count: openIssues?.supported ? openIssues.total : 0,
+      neutralCount: true,
+      onClick: () => toggleView('issues'),
+    },
+    agentsSupported && {
+      id: 'agents',
+      icon: <Bot size={17} />,
+      label: t('agents.title'),
+      title: t('agents.toolbarTitle'),
+      active: view === 'agents',
+      onClick: () => toggleView('agents'),
+    },
+    {
+      id: 'stats',
+      icon: <ChartColumnBig size={17} />,
+      label: t('stats.title'),
+      title: t('stats.toolbarTitle'),
+      active: view === 'stats',
+      disabled: head.unborn,
+      onClick: () => toggleView('stats'),
+    },
+  ];
+  const collapsible = candidates.filter((spec): spec is ToolSpec => !!spec);
+  const folded = Math.min(Math.max(0, fit - 1), collapsible.length);
+  const inline = collapsible.slice(0, collapsible.length - folded);
+  const moved = collapsible.slice(collapsible.length - folded);
+  // Dernier niveau : les icônes secondaires de droite (hébergeur, dossier, terminal,
+  // commandes) rejoignent aussi le menu « ⋯ » ; restent les paramètres et les panneaux.
+  const endFolded = fit - 1 > collapsible.length;
+  const endItems = (el: HTMLElement): MenuItem[] =>
+    endFolded
+      ? [
+          '-',
+          hosted.length > 0 && {
+            label: openOnHostLabel(hosted[0], false, t),
+            icon: <ProviderMark provider={hosted[0].hosted.provider} size={15} title={null} />,
+            onClick: () => openOnHost(hosted[0]),
+          },
+          {
+            label: t('repo.toolbar.openFolder'),
+            icon: <FolderOpen size={15} />,
+            onClick: () => void openInSystem(path),
+          },
+          {
+            label: t('repo.toolbar.terminal'),
+            icon: <SquareTerminal size={15} />,
+            shortcut: formatShortcut({ mod: true, shift: true, key: 'T' }, t),
+            onClick: () => void openTerminal(path),
+          },
+          {
+            label: t('run.otherTerminals'),
+            icon: <SquareTerminal size={15} />,
+            onClick: () => void terminalMenu(path).then((items) => openMenuBelow(el, items)),
+          },
+          {
+            label: t('run.commands'),
+            icon: <Play size={15} />,
+            onClick: () => void commandsMenu(path).then((items) => openMenuBelow(el, items)),
+          },
+        ]
+      : [];
+
+  // Branche : nouvelle branche, et Git Flow (démarrer, terminer) quand il est initialisé.
+  const flowItems: MenuItem[] = repo.flow
+    ? [
+        `#Git Flow · ${t('repo.toolbar.flowStart')}` as const,
+        ...(['feature', 'release', 'hotfix', 'bugfix'] as const).map((flow) => ({
+          label: t(FLOW_LABELS[flow]),
+          onClick: () => open({ kind: 'repo-settings', path, section: 'flow', flow }),
+        })),
+        {
+          label: t('repo.toolbar.flowFinish'),
+          onClick: () => open({ kind: 'repo-settings', path, section: 'flow', flow: 'finish' }),
+        },
+        '-',
+        {
+          label: t('repo.toolbar.flowSettings'),
+          icon: <Workflow size={15} />,
+          onClick: () => open({ kind: 'repo-settings', path, section: 'flow' }),
+        },
+      ]
+    : [
+        '-',
+        {
+          label: t('repo.toolbar.flowSetup'),
+          icon: <Workflow size={15} />,
+          onClick: () => open({ kind: 'repo-settings', path, section: 'flow' }),
+        },
+      ];
+  const newBranch = () =>
+    open({ kind: 'branch', path, from: head.commit ?? 'HEAD', fromLabel: head.branch ?? 'HEAD' });
 
   return (
-    <div className="toolbar">
+    <div className={`toolbar${fit > 0 ? ' compact' : ''}`}>
       {leading}
       <div className="toolbar-repo">
         <div
@@ -115,54 +253,57 @@ export function Toolbar({
           <RepoIcon path={path} size={15} className="toolbar-repo-icon" />
           {alias ?? info.name}
         </div>
-        <button
-          type="button"
-          className="toolbar-branch"
-          title={`${head.branch ? `${head.branch} · ` : ''}${t('repo.toolbar.switchBranch')}`}
-          onClick={(e) => {
-            const refs = useRepos.getState().repos[path]?.refs ?? [];
-            const locals = refs.filter((r) => r.kind === 'local');
-            openMenuBelow(e.currentTarget, [
-              `#${t('repo.toolbar.localBranches')}` as const,
-              ...locals.slice(0, 18).map((r) => ({
-                label: r.shorthand,
-                icon: r.isHead ? (
-                  <span className="menu-dot" style={{ background: 'var(--accent)' }} />
-                ) : undefined,
-                onClick: () => void git.checkoutRef(path, r),
-              })),
-              locals.length > 18 && {
-                label: t('repo.toolbar.allBranches', {
-                  shortcut: formatShortcut({ mod: true, key: 'K' }, t),
-                }),
-                onClick: () => useUi.getState().setPalette(true),
-              },
-              '-',
-              {
-                label: t('repo.toolbar.newBranchEllipsis'),
-                icon: <GitBranchPlus size={15} />,
-                onClick: () =>
-                  open({
-                    kind: 'branch',
-                    path,
-                    from: head.commit ?? 'HEAD',
-                    fromLabel: head.branch ?? 'HEAD',
+        <div className="toolbar-repo-line">
+          <button
+            type="button"
+            className="toolbar-branch"
+            title={`${head.branch ? `${head.branch} · ` : ''}${t('repo.toolbar.switchBranch')}`}
+            onClick={(e) => {
+              const refs = useRepos.getState().repos[path]?.refs ?? [];
+              const locals = refs.filter((r) => r.kind === 'local');
+              openMenuBelow(e.currentTarget, [
+                `#${t('repo.toolbar.localBranches')}` as const,
+                ...locals.slice(0, 18).map((r) => ({
+                  label: r.shorthand,
+                  icon: r.isHead ? (
+                    <span className="menu-dot" style={{ background: 'var(--accent)' }} />
+                  ) : undefined,
+                  onClick: () => void git.checkoutRef(path, r),
+                })),
+                locals.length > 18 && {
+                  label: t('repo.toolbar.allBranches', {
+                    shortcut: formatShortcut({ mod: true, key: 'K' }, t),
                   }),
-              },
-            ]);
-          }}
-        >
-          <span className="toolbar-branch-name">
-            {head.branch ??
-              (head.commit
-                ? t('repo.toolbar.detached', { id: head.commit.slice(0, 7) })
-                : t('repo.toolbar.noCommit'))}
-          </span>
-          <ChevronDown size={13} />
-        </button>
+                  onClick: () => useUi.getState().setPalette(true),
+                },
+                '-',
+                {
+                  label: t('repo.toolbar.newBranchEllipsis'),
+                  icon: <GitBranchPlus size={15} />,
+                  onClick: () =>
+                    open({
+                      kind: 'branch',
+                      path,
+                      from: head.commit ?? 'HEAD',
+                      fromLabel: head.branch ?? 'HEAD',
+                    }),
+                },
+              ]);
+            }}
+          >
+            <span className="toolbar-branch-name">
+              {head.branch ??
+                (head.commit
+                  ? t('repo.toolbar.detached', { id: head.commit.slice(0, 7) })
+                  : t('repo.toolbar.noCommit'))}
+            </span>
+            <ChevronDown size={13} />
+          </button>
+          <RepoStatus path={path} flow={repo.flow} lfs={repo.lfs} flowItems={flowItems} />
+        </div>
       </div>
 
-      <div className="toolbar-actions">
+      <div className="toolbar-actions" ref={actionsRef}>
         <ToolButton
           icon={<RefreshCw size={17} />}
           label={t('repo.toolbar.fetch')}
@@ -243,195 +384,107 @@ export function Toolbar({
           icon={<GitBranchPlus size={17} />}
           label={t('repo.toolbar.branch')}
           disabled={head.unborn}
-          onClick={() =>
-            open({
-              kind: 'branch',
-              path,
-              from: head.commit ?? 'HEAD',
-              fromLabel: head.branch ?? 'HEAD',
-            })
+          onClick={newBranch}
+          menu={(el) =>
+            openMenuBelow(el, [
+              {
+                label: t('repo.toolbar.newBranchEllipsis'),
+                icon: <GitBranchPlus size={15} />,
+                onClick: newBranch,
+              },
+              ...flowItems,
+            ])
           }
         />
-        <ToolButton
-          icon={<Archive size={17} />}
-          label={t('repo.toolbar.stash')}
-          title={t('repo.toolbar.stashTitle')}
-          disabled={info.changes === 0}
-          onClick={() => open({ kind: 'stash', path })}
-        />
-        <ToolButton
-          icon={<ArchiveRestore size={17} />}
-          label={t('repo.toolbar.pop')}
-          title={t('repo.toolbar.popTitle')}
-          count={stashCount}
-          neutralCount
-          disabled={stashCount === 0}
-          onClick={() => void git.stashApply(path, 0, true)}
-        />
-        <span className="toolbar-sep" />
-        <ToolButton
-          icon={<Workflow size={17} />}
-          label="Git Flow"
-          active={repo.flow}
-          onClick={() => open({ kind: 'repo-settings', path, section: 'flow' })}
-          menu={
-            repo.flow
-              ? (el) =>
-                  openMenuBelow(el, [
-                    `#${t('repo.toolbar.flowStart')}` as const,
-                    {
-                      label: t('repo.toolbar.flowFeature'),
-                      onClick: () =>
-                        open({ kind: 'repo-settings', path, section: 'flow', flow: 'feature' }),
-                    },
-                    {
-                      label: t('repo.toolbar.flowRelease'),
-                      onClick: () =>
-                        open({ kind: 'repo-settings', path, section: 'flow', flow: 'release' }),
-                    },
-                    {
-                      label: t('repo.toolbar.flowHotfix'),
-                      onClick: () =>
-                        open({ kind: 'repo-settings', path, section: 'flow', flow: 'hotfix' }),
-                    },
-                    {
-                      label: t('repo.toolbar.flowBugfix'),
-                      onClick: () =>
-                        open({ kind: 'repo-settings', path, section: 'flow', flow: 'bugfix' }),
-                    },
-                    '-',
-                    {
-                      label: t('repo.toolbar.flowFinish'),
-                      onClick: () =>
-                        open({ kind: 'repo-settings', path, section: 'flow', flow: 'finish' }),
-                    },
-                  ])
-              : undefined
-          }
-        />
-        <ToolButton
-          icon={<HardDriveDownload size={17} />}
-          label="LFS"
-          title={t('repo.toolbar.lfsTitle')}
-          active={repo.lfs}
-          onClick={() => open({ kind: 'repo-settings', path, section: 'lfs' })}
-        />
-        {prsSupported && (
+        {inline.map((spec) => (
+          <ToolGroup key={spec.id} spec={spec} />
+        ))}
+        {(moved.length > 0 || endFolded) && (
           <ToolButton
-            icon={<GitPullRequest size={17} />}
-            label={t('repo.toolbar.pullRequests')}
-            active={view === 'prs' || view === 'pr-review'}
-            count={repo.prCount}
-            neutralCount
-            onClick={() =>
-              useRepos
-                .getState()
-                .setView(path, view === 'prs' ? { kind: 'graph' } : { kind: 'prs' })
+            icon={<MoreHorizontal size={17} />}
+            label={t('repo.toolbar.more')}
+            title={moved.map((m) => m.label).join(', ') || t('repo.toolbar.more')}
+            onClick={() => undefined}
+            menuOnly={(el) =>
+              openMenuBelow(el, [
+                ...moved.map((m) => ({
+                  label: m.label,
+                  icon: m.icon,
+                  disabled: m.disabled,
+                  shortcut: m.count ? String(m.count) : undefined,
+                  onClick: m.onClick,
+                })),
+                ...endItems(el),
+              ])
             }
           />
         )}
-        {issuesSupported && (
-          <ToolButton
-            icon={<CircleDot size={17} />}
-            label={t('issues.title')}
-            title={t('issues.toolbarTitle')}
-            active={view === 'issues'}
-            count={openIssues?.supported ? openIssues.total : 0}
-            neutralCount
-            onClick={() =>
-              useRepos
-                .getState()
-                .setView(path, view === 'issues' ? { kind: 'graph' } : { kind: 'issues' })
-            }
-          />
-        )}
-        {agentsSupported && (
-          <ToolButton
-            icon={<Bot size={17} />}
-            label={t('agents.title')}
-            title={t('agents.toolbarTitle')}
-            active={view === 'agents'}
-            onClick={() =>
-              useRepos
-                .getState()
-                .setView(path, view === 'agents' ? { kind: 'graph' } : { kind: 'agents' })
-            }
-          />
-        )}
-        <ToolButton
-          icon={<ChartColumnBig size={17} />}
-          label={t('stats.title')}
-          title={t('stats.toolbarTitle')}
-          active={view === 'stats'}
-          disabled={head.unborn}
-          onClick={() =>
-            useRepos
-              .getState()
-              .setView(path, view === 'stats' ? { kind: 'graph' } : { kind: 'stats' })
-          }
-        />
       </div>
 
       <div className="toolbar-end">
-        {hosted.length > 0 && (
-          <button
-            type="button"
-            className="icon-btn"
-            title={`${openOnHostLabel(hosted[0], false, t)}${hosted.length > 1 ? `\n${t('repo.toolbar.openOnHostOthers')}` : ''}`}
-            onClick={() => openOnHost(hosted[0])}
-            onContextMenu={
-              hosted.length > 1 ? (e) => openMenu(e, openOnHostItems(info, t)) : undefined
-            }
-          >
-            <ProviderMark provider={hosted[0].hosted.provider} size={17} title={null} />
-          </button>
+        {!endFolded && (
+          <>
+            {hosted.length > 0 && (
+              <button
+                type="button"
+                className="icon-btn"
+                title={`${openOnHostLabel(hosted[0], false, t)}${hosted.length > 1 ? `\n${t('repo.toolbar.openOnHostOthers')}` : ''}`}
+                onClick={() => openOnHost(hosted[0])}
+                onContextMenu={
+                  hosted.length > 1 ? (e) => openMenu(e, openOnHostItems(info, t)) : undefined
+                }
+              >
+                <ProviderMark provider={hosted[0].hosted.provider} size={17} title={null} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-btn"
+              title={t('repo.toolbar.openFolder')}
+              onClick={() => void openInSystem(path)}
+            >
+              <FolderOpen size={17} />
+            </button>
+            <div className="icon-split">
+              <button
+                type="button"
+                className="icon-btn"
+                title={`${t('repo.toolbar.terminal')} (${formatShortcut({ mod: true, shift: true, key: 'T' }, t)})\n${t('run.terminalHint')}`}
+                onClick={() => void openTerminal(path)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  const point = { clientX: e.clientX, clientY: e.clientY, preventDefault() {} };
+                  void terminalMenu(path).then((items) => openMenu(point, items));
+                }}
+              >
+                <SquareTerminal size={17} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn icon-split-more"
+                aria-label={t('run.otherTerminals')}
+                title={t('run.otherTerminals')}
+                onClick={(e) => {
+                  const el = e.currentTarget.parentElement!;
+                  void terminalMenu(path).then((items) => openMenuBelow(el, items));
+                }}
+              >
+                <ChevronDown size={12} />
+              </button>
+            </div>
+            <button
+              type="button"
+              className="icon-btn"
+              title={t('run.commands')}
+              onClick={(e) => {
+                const el = e.currentTarget;
+                void commandsMenu(path).then((items) => openMenuBelow(el, items));
+              }}
+            >
+              <Play size={17} />
+            </button>
+          </>
         )}
-        <button
-          type="button"
-          className="icon-btn"
-          title={t('repo.toolbar.openFolder')}
-          onClick={() => void openInSystem(path)}
-        >
-          <FolderOpen size={17} />
-        </button>
-        <div className="icon-split">
-          <button
-            type="button"
-            className="icon-btn"
-            title={`${t('repo.toolbar.terminal')} (${formatShortcut({ mod: true, shift: true, key: 'T' }, t)})\n${t('run.terminalHint')}`}
-            onClick={() => void openTerminal(path)}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              const point = { clientX: e.clientX, clientY: e.clientY, preventDefault() {} };
-              void terminalMenu(path).then((items) => openMenu(point, items));
-            }}
-          >
-            <SquareTerminal size={17} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn icon-split-more"
-            aria-label={t('run.otherTerminals')}
-            title={t('run.otherTerminals')}
-            onClick={(e) => {
-              const el = e.currentTarget.parentElement!;
-              void terminalMenu(path).then((items) => openMenuBelow(el, items));
-            }}
-          >
-            <ChevronDown size={12} />
-          </button>
-        </div>
-        <button
-          type="button"
-          className="icon-btn"
-          title={t('run.commands')}
-          onClick={(e) => {
-            const el = e.currentTarget;
-            void commandsMenu(path).then((items) => openMenuBelow(el, items));
-          }}
-        >
-          <Play size={17} />
-        </button>
         <button
           type="button"
           className="icon-btn"
@@ -446,6 +499,91 @@ export function Toolbar({
   );
 }
 
+/** Commande de la barre qui peut passer dans le menu « ⋯ ». */
+interface ToolSpec {
+  id: string;
+  icon: ReactNode;
+  label: string;
+  title?: string;
+  count?: number;
+  neutralCount?: boolean;
+  disabled?: boolean;
+  active?: boolean;
+  onClick: () => void;
+  /** Séparateur avant elle (début d'un groupe), quand elle est dans la barre. */
+  sepBefore?: boolean;
+}
+
+/** Au plus autant de commandes repliables (Stash, Pop, PR, issues, agents, statistiques). */
+const COLLAPSIBLE_MAX = 6;
+
+const FLOW_LABELS = {
+  feature: 'repo.toolbar.flowFeature',
+  release: 'repo.toolbar.flowRelease',
+  hotfix: 'repo.toolbar.flowHotfix',
+  bugfix: 'repo.toolbar.flowBugfix',
+} as const;
+
+function ToolGroup({ spec }: { spec: ToolSpec }) {
+  const { id: _id, sepBefore, ...props } = spec;
+  return (
+    <>
+      {sepBefore && <span className="toolbar-sep" />}
+      <ToolButton {...props} />
+    </>
+  );
+}
+
+/**
+ * États du dépôt à côté de la branche : Git Flow et LFS, quand ils sont actifs. Un clic
+ * ouvre le menu Git Flow (démarrer, terminer…) ou les paramètres LFS ; le détail est dans
+ * l'infobulle.
+ */
+function RepoStatus({
+  path,
+  flow,
+  lfs,
+  flowItems,
+}: {
+  path: string;
+  flow: FlowConfig | null;
+  lfs: LfsInfo | null;
+  flowItems: MenuItem[];
+}) {
+  const t = useT();
+  if (!flow && !lfs) return null;
+  const open = useUi.getState().open;
+  return (
+    <span className="toolbar-status">
+      {flow && (
+        <button
+          type="button"
+          className="toolbar-status-chip"
+          title={t('repo.toolbar.flowStatus', { develop: flow.develop, master: flow.master })}
+          onClick={(e) => openMenuBelow(e.currentTarget, flowItems)}
+        >
+          <Workflow size={11} />
+          <span>Flow</span>
+        </button>
+      )}
+      {lfs && (
+        <button
+          type="button"
+          className="toolbar-status-chip"
+          title={t('repo.toolbar.lfsStatus', {
+            count: lfs.patterns.length,
+            patterns: lfs.patterns.slice(0, 6).join(', '),
+          })}
+          onClick={() => open({ kind: 'repo-settings', path, section: 'lfs' })}
+        >
+          <HardDriveDownload size={11} />
+          <span>LFS</span>
+        </button>
+      )}
+    </span>
+  );
+}
+
 function ToolButton({
   icon,
   label,
@@ -456,6 +594,7 @@ function ToolButton({
   active,
   onClick,
   menu,
+  menuOnly,
 }: {
   icon: ReactNode;
   label: string;
@@ -467,6 +606,8 @@ function ToolButton({
   active?: boolean;
   onClick: () => void;
   menu?: (el: HTMLElement) => void;
+  /** Le bouton lui-même ouvre ce menu (pas de flèche à part). */
+  menuOnly?: (el: HTMLElement) => void;
 }) {
   const t = useT();
   return (
@@ -476,7 +617,8 @@ function ToolButton({
         className="tool-main"
         title={title ?? label}
         disabled={disabled}
-        onClick={onClick}
+        aria-haspopup={menuOnly ? 'menu' : undefined}
+        onClick={(e) => (menuOnly ? menuOnly(e.currentTarget) : onClick())}
       >
         <span className="tool-icon">
           {icon}

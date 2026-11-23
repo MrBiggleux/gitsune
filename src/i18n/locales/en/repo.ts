@@ -46,7 +46,15 @@ export const repo: Messages['repo'] = {
     flowHotfix: 'Hotfix…',
     flowBugfix: 'Bugfix…',
     flowFinish: 'Finish a branch…',
-    lfsTitle: 'Git LFS: large files',
+    flowSettings: 'Git Flow settings…',
+    flowSetup: 'Set up Git Flow…',
+    flowStatus:
+      'Git Flow on: development on “{develop}”, production on “{master}”. Click: start or finish a branch.',
+    lfsStatus: {
+      one: 'Git LFS on: {count} tracked pattern ({patterns}). Click: LFS settings.',
+      other: 'Git LFS on: {count} tracked patterns ({patterns}). Click: LFS settings.',
+    },
+    more: 'More',
     pullRequests: 'Pull requests',
     openOnHost: 'Open on {host}',
     openOnHostRemote: 'Open on {host} ({remote})',

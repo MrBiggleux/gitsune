@@ -46,7 +46,16 @@ export const repo: Messages['repo'] = {
     flowHotfix: 'Hotfix…',
     flowBugfix: 'Bugfix…',
     flowFinish: 'Završi granu…',
-    lfsTitle: 'Git LFS: veliki fajlovi',
+    flowSettings: 'Podešavanja Git Flow-a…',
+    flowSetup: 'Podesi Git Flow…',
+    flowStatus:
+      'Git Flow je aktivan: razvoj na „{develop}”, produkcija na „{master}”. Klik: započni ili završi granu.',
+    lfsStatus: {
+      one: 'Git LFS je aktivan: {count} praćeni obrazac ({patterns}). Klik: podešavanja LFS-a.',
+      few: 'Git LFS je aktivan: {count} praćena obrasca ({patterns}). Klik: podešavanja LFS-a.',
+      other: 'Git LFS je aktivan: {count} praćenih obrazaca ({patterns}). Klik: podešavanja LFS-a.',
+    },
+    more: 'Više',
     pullRequests: 'Pull requestovi',
     openOnHost: 'Otvori na {host}',
     openOnHostRemote: 'Otvori na {host} ({remote})',
