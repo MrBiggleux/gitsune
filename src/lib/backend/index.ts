@@ -130,6 +130,7 @@ import type {
   ResetMode,
   SshKey,
   StashInfo,
+  StashOutcome,
   SubmoduleInfo,
   WorkingStatus,
   WorkspaceScan,
@@ -450,7 +451,17 @@ export interface Backend {
 
   /* Remises */
   stashes(path: string): Promise<StashInfo[]>;
-  stashSave(path: string, message: string, includeUntracked: boolean): Promise<void>;
+  /**
+   * Met les modifications en cours dans un stash (`keep` : elles restent aussi dans la copie
+   * de travail). Le moteur vérifie ce qu'il contient : vide, il est retiré (`stashEmpty`) ;
+   * sinon seuls les fichiers qu'il contient sont remis comme au dernier commit.
+   */
+  stashSave(
+    path: string,
+    message: string,
+    includeUntracked: boolean,
+    keep?: boolean,
+  ): Promise<StashOutcome>;
   stashApply(path: string, index: number, pop: boolean): Promise<MergeOutcome>;
   stashDrop(path: string, index: number): Promise<void>;
   /** Références qui désignent un objet absent de la copie (rapide, sans réseau). */

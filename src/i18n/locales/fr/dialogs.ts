@@ -71,9 +71,12 @@ export const dialogs = {
     title: 'Stash des modifications',
     submit: 'Stash',
     lead: 'Les modifications en cours sont mises de côté et la copie de travail redevient propre. Un apply ou un pop les restaure plus tard depuis la liste des stashes.',
+    leadKeep:
+      'Une copie des modifications en cours est mise dans un stash, et elles restent dans la copie de travail. Un apply la restaure plus tard depuis la liste des stashes.',
     message: 'Message (facultatif)',
     placeholder: 'WIP : refonte du formulaire',
     untracked: 'Inclure les fichiers non suivis',
+    keep: 'Conserver les modifications dans les changements en cours',
     failed: 'Stash impossible',
   },
   remote: {

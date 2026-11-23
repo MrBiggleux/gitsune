@@ -662,6 +662,18 @@ export const repo = {
       stashKept:
         'Vos modifications sont gardées dans un stash : appliquez-le (pop) une fois l’opération terminée.',
     },
+    stashing: 'Stash en cours…',
+    stashed: { one: 'Stash créé : {count} fichier', other: 'Stash créé : {count} fichiers' },
+    stashedKept: {
+      one: 'Stash créé : {count} fichier, modifications conservées',
+      other: 'Stash créé : {count} fichiers, modifications conservées',
+    },
+    stashRemaining: {
+      one: '{count} fichier n’a pas été pris dans le stash : il reste dans les changements en cours',
+      other:
+        '{count} fichiers n’ont pas été pris dans le stash : ils restent dans les changements en cours',
+    },
+    stashRemainingMore: { one: '… et {count} autre', other: '… et {count} autres' },
     stashApplyFailed: 'Apply du stash impossible',
     stashApplied: 'Stash appliqué',
     stashPopped: 'Pop du stash terminé',

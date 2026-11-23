@@ -41,6 +41,7 @@ import type {
   RebaseOutcome,
   RefInfo,
   ResetMode,
+  StashOutcome,
 } from './types';
 
 /** Destination d'un push : un autre remote que celui de la branche suivie, une autre branche. */
@@ -160,9 +161,19 @@ function offerStash(path: string, error: EngineError, retry: () => Promise<unkno
     confirm: t('repo.actions.localChanges.stashAndRetry'),
     onConfirm: async () => {
       const stashed = await run(path, t('repo.actions.localChanges.stashFailed'), () =>
-        backend.stashSave(path, t('repo.actions.localChanges.stashMessage'), true).then(() => true),
+        backend.stashSave(path, t('repo.actions.localChanges.stashMessage'), true),
       );
       if (!stashed) return;
+      // Des fichiers n'ont pas été pris : l'opération serait refusée de nouveau. Le stash
+      // est gardé, les fichiers restants signalés.
+      if (stashed.remainingCount > 0) {
+        notify.info(
+          t('repo.actions.stashRemaining', { count: stashed.remainingCount }),
+          stashed.remaining.join('\n'),
+          { path },
+        );
+        return;
+      }
       await retry();
       if (infoOf(path)?.state === 'clean') await git.stashApply(path, 0, true);
       else notify.info(t('repo.actions.localChanges.stashKept'), undefined, { path });
@@ -923,6 +934,37 @@ export const git = {
   },
 
   stash: (path: string) => useUi.getState().open({ kind: 'stash', path }),
+
+  /**
+   * Met les modifications en cours dans un stash (`keep` : elles restent aussi dans la copie
+   * de travail). Notification pendant l'opération (des milliers de fichiers non suivis
+   * peuvent prendre du temps), puis ce que le stash contient ; les fichiers qu'il n'a pas
+   * pris (restés dans les changements en cours) sont signalés, jamais perdus en silence.
+   */
+  async stashSave(path: string, message: string, includeUntracked: boolean, keep: boolean) {
+    const result = await withProgress(
+      t('repo.actions.stashing'),
+      (done: StashOutcome) =>
+        t(done.kept ? 'repo.actions.stashedKept' : 'repo.actions.stashed', {
+          count: done.files + done.untracked,
+        }),
+      () => backend.stashSave(path, message, includeUntracked, keep),
+      { path, failedTitle: t('dialogs.stash.failed') },
+    );
+    if (result && result.remainingCount > 0) {
+      const more = result.remainingCount - result.remaining.length;
+      notify.info(
+        t('repo.actions.stashRemaining', { count: result.remainingCount }),
+        [
+          ...result.remaining,
+          ...(more > 0 ? [t('repo.actions.stashRemainingMore', { count: more })] : []),
+        ].join('\n'),
+        { path },
+      );
+    }
+    await refresh(path);
+    return result;
+  },
 
   async stashApply(path: string, index: number, pop: boolean) {
     const result = await run(path, t('repo.actions.stashApplyFailed'), () =>

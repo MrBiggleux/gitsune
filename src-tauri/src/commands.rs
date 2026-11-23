@@ -781,15 +781,18 @@ pub async fn stashes(path: String) -> CmdResult<Vec<StashInfo>> {
     blocking(move || stash::stashes(&path)).await
 }
 
+/// Met les modifications en cours dans un stash (`keep` : elles restent aussi dans la copie
+/// de travail) ; rend ce qu'il contient et ce qui est resté.
 #[tauri::command]
 pub async fn stash_save(
     state: State<'_, AppState>,
     path: String,
     message: String,
     include_untracked: bool,
-) -> CmdResult<()> {
+    keep: bool,
+) -> CmdResult<StashOutcome> {
     with_ref_hooks(&state, true, path.clone(), move || {
-        stash::stash_save(&path, &message, include_untracked)
+        stash::stash_save(&path, &message, include_untracked, keep)
     })
     .await
 }

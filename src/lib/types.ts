@@ -413,6 +413,20 @@ export interface StashInfo {
   time: UnixTime;
 }
 
+/** Stash créé : ce qu'il contient et ce qui est resté dans la copie de travail. */
+export interface StashOutcome {
+  id: string;
+  /** Fichiers suivis pris (modifiés, indexés, ajoutés, supprimés). */
+  files: number;
+  /** Fichiers non suivis pris. */
+  untracked: number;
+  /** Modifications laissées aussi dans la copie de travail (option « conserver »). */
+  kept: boolean;
+  /** Sans « conserver » : fichiers encore modifiés après le stash (les premiers). */
+  remaining: string[];
+  remainingCount: number;
+}
+
 export type MergeOutcome = 'up-to-date' | 'fast-forward' | 'merged' | 'conflicts';
 export type RebaseOutcome = 'up-to-date' | 'done' | 'conflicts';
 

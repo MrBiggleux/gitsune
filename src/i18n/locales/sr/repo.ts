@@ -715,6 +715,27 @@ export const repo: Messages['repo'] = {
       stashFailed: 'Stash nije uspeo',
       stashKept: 'Vaše izmene su sačuvane u stashu: primenite ga (pop) kada se operacija završi.',
     },
+    stashing: 'Stash u toku…',
+    stashed: {
+      one: 'Stash napravljen: {count} fajl',
+      few: 'Stash napravljen: {count} fajla',
+      other: 'Stash napravljen: {count} fajlova',
+    },
+    stashedKept: {
+      one: 'Stash napravljen: {count} fajl, izmene zadržane',
+      few: 'Stash napravljen: {count} fajla, izmene zadržane',
+      other: 'Stash napravljen: {count} fajlova, izmene zadržane',
+    },
+    stashRemaining: {
+      one: '{count} fajl nije uzet u stash: ostaje u trenutnim izmenama',
+      few: '{count} fajla nisu uzeta u stash: ostaju u trenutnim izmenama',
+      other: '{count} fajlova nije uzeto u stash: ostaju u trenutnim izmenama',
+    },
+    stashRemainingMore: {
+      one: '… i još {count}',
+      few: '… i još {count}',
+      other: '… i još {count}',
+    },
     stashApplyFailed: 'Apply stash-a nije uspeo',
     stashApplied: 'Apply stash-a je završen',
     stashPopped: 'Pop stash-a je završen',

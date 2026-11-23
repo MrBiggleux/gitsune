@@ -92,6 +92,20 @@ describe('moteur de démonstration', () => {
     expect((await b.status(GITSUNE)).unstaged.length).toBeGreaterThan(0);
   });
 
+  it('stash : contenu annoncé, modifications conservées sur demande', async () => {
+    const before = await b.status(GITSUNE);
+    const kept = await b.stashSave(GITSUNE, 'copie', true, true);
+    expect(kept.kept).toBe(true);
+    expect(kept.files + kept.untracked).toBeGreaterThan(0);
+    expect(await b.status(GITSUNE)).toEqual(before);
+    await b.stashDrop(GITSUNE, 0);
+    const done = await b.stashSave(GITSUNE, 'tout', true);
+    expect(done.kept).toBe(false);
+    expect(done.remainingCount).toBe(0);
+    expect((await b.status(GITSUNE)).unstaged).toHaveLength(0);
+    expect(await b.stashApply(GITSUNE, 0, true)).toBe('merged');
+  });
+
   it('activité cohérente avec le log', async () => {
     const days = 400;
     const stats = await b.activity(

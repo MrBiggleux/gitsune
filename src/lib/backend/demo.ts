@@ -3209,7 +3209,7 @@ export const demoBackend: Backend = {
       })),
     );
   },
-  async stashSave(path, message, includeUntracked) {
+  async stashSave(path, message, includeUntracked, keep = false) {
     await write();
     const repo = repoAt(path);
     requireClean(repo);
@@ -3237,8 +3237,17 @@ export const demoBackend: Backend = {
         hunks: f.hunks.map((h) => ({ ...h, staged: false })),
       })),
     });
-    repo.work = repo.work.filter((f) => !files.includes(f));
+    if (!keep) repo.work = repo.work.filter((f) => !files.includes(f));
     changed(repo);
+    const untracked = files.filter((f) => f.status === 'untracked').length;
+    return {
+      id: commit.id,
+      files: files.length - untracked,
+      untracked,
+      kept: keep,
+      remaining: [],
+      remainingCount: 0,
+    };
   },
   async stashApply(path, index, pop) {
     await write();

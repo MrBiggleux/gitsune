@@ -28,6 +28,8 @@ export const errors: Messages['errors'] = {
   fileNotInCommit: '“{subject}” is not changed by this commit.',
   missingCommits: 'The pull request’s commits are missing from your copy: fetch first.',
   nothingToStash: 'No changes to stash.',
+  stashEmpty:
+    'The stash did not contain any of the current changes: it was removed, and nothing was touched in the working copy.',
   conflicts: 'Conflicts remain to be resolved.',
   localChangesWouldBeOverwritten:
     'Your local changes would be overwritten: {subject}. Commit or stash them.',

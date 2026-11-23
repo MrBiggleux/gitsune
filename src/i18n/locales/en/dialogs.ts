@@ -71,9 +71,12 @@ export const dialogs: Messages['dialogs'] = {
     title: 'Stash changes',
     submit: 'Stash',
     lead: 'Your current changes are set aside and the working copy becomes clean again. Re-apply them later from the stash list.',
+    leadKeep:
+      'A copy of the current changes is saved in a stash, and they stay in the working copy. An apply restores it later from the stash list.',
     message: 'Message (optional)',
     placeholder: 'WIP: form redesign',
     untracked: 'Include untracked files',
+    keep: 'Keep the changes in the current changes',
     failed: 'Couldn’t stash',
   },
   remote: {

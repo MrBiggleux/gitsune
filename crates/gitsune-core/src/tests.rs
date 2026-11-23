@@ -512,12 +512,14 @@ fn remises() {
     let r = Repo::new();
     r.commit("a.txt", "a\n", "base");
     assert_eq!(
-        stash::stash_save(r.p(), "rien", false).unwrap_err().code,
+        stash::stash_save(r.p(), "rien", false, false)
+            .unwrap_err()
+            .code,
         ErrorCode::NothingToStash
     );
     r.write("a.txt", "modifié\n");
     r.write("neuf.txt", "neuf\n");
-    stash::stash_save(r.p(), "travail en cours", true).unwrap();
+    stash::stash_save(r.p(), "travail en cours", true, false).unwrap();
     assert_eq!(r.info().changes, 0);
     let list = stash::stashes(r.p()).unwrap();
     assert_eq!(list.len(), 1);
@@ -566,9 +568,80 @@ fn remises() {
     assert_eq!(r.read("neuf.txt"), "neuf\n");
     assert!(stash::stashes(r.p()).unwrap().is_empty());
 
-    stash::stash_save(r.p(), "", true).unwrap();
+    stash::stash_save(r.p(), "", true, false).unwrap();
     stash::stash_drop(r.p(), 0).unwrap();
     assert!(stash::stashes(r.p()).unwrap().is_empty());
+}
+
+#[test]
+fn remises_tous_les_changements_et_option_conserver() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "base");
+    r.commit("b.txt", "b\n", "base b");
+    r.commit("c.txt", "c\n", "base c");
+    r.commit("d[1]*.txt", "d\n", "nom à motifs");
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let stage = |file: &str| {
+        let mut index = repo.index().unwrap();
+        index.add_path(Path::new(file)).unwrap();
+        index.write().unwrap();
+    };
+    // Modifié (non indexé), modifié et indexé, ajouté dans un sous-dossier, supprimé,
+    // indexé puis rétabli dans la copie de travail, nom avec des caractères de motif, non
+    // suivi dans un nouveau dossier.
+    r.write("a.txt", "a modifié\n");
+    r.write("b.txt", "b indexé\n");
+    stage("b.txt");
+    std::fs::create_dir_all(Path::new(r.p()).join("src/neuf")).unwrap();
+    r.write("src/neuf/ajout.txt", "ajouté\n");
+    stage("src/neuf/ajout.txt");
+    std::fs::remove_file(Path::new(r.p()).join("c.txt")).unwrap();
+    r.write("d[1]*.txt", "d indexé\n");
+    stage("d[1]*.txt");
+    r.write("d[1]*.txt", "d\n");
+    std::fs::create_dir_all(Path::new(r.p()).join("outils")).unwrap();
+    r.write("outils/script.sh", "echo\n");
+
+    let done = stash::stash_save(r.p(), "tout", true, false).unwrap();
+    assert_eq!((done.files, done.untracked), (5, 1), "{done:?}");
+    assert!(!done.kept);
+    assert_eq!(done.remaining_count, 0, "{:?}", done.remaining);
+    assert_eq!(r.info().changes, 0);
+    assert!(
+        !Path::new(r.p()).join("src").exists(),
+        "dossier de l'ajout effacé"
+    );
+    assert!(
+        !Path::new(r.p()).join("outils").exists(),
+        "dossier du non suivi effacé"
+    );
+    assert_eq!(r.read("c.txt"), "c\n");
+
+    assert_eq!(
+        stash::stash_apply(r.p(), 0, true).unwrap(),
+        MergeOutcome::Merged
+    );
+    assert_eq!(r.read("a.txt"), "a modifié\n");
+    assert_eq!(r.read("b.txt"), "b indexé\n");
+    assert_eq!(r.read("src/neuf/ajout.txt"), "ajouté\n");
+    assert!(!Path::new(r.p()).join("c.txt").exists());
+    assert_eq!(r.read("outils/script.sh"), "echo\n");
+
+    // Conserver : stash complet, copie de travail intacte.
+    let before = diff::status(r.p(), false).unwrap();
+    let kept = stash::stash_save(r.p(), "copie", true, true).unwrap();
+    assert!(kept.kept);
+    assert!(kept.files > 0 && kept.untracked == 1, "{kept:?}");
+    assert_eq!(diff::status(r.p(), false).unwrap(), before);
+    assert_eq!(r.read("a.txt"), "a modifié\n");
+    assert_eq!(stash::stashes(r.p()).unwrap().len(), 1);
+
+    // Sans les non suivis : ils restent, sans être comptés comme oubliés.
+    stash::stash_drop(r.p(), 0).unwrap();
+    let tracked_only = stash::stash_save(r.p(), "suivis", false, false).unwrap();
+    assert_eq!(tracked_only.untracked, 0);
+    assert_eq!(tracked_only.remaining_count, 0);
+    assert_eq!(r.read("outils/script.sh"), "echo\n");
 }
 
 #[test]
@@ -1118,7 +1191,7 @@ fn conflits_de_remise_et_de_cherry_pick() {
     let r = Repo::new();
     r.commit("f.txt", "a\nb\nc\n", "base");
     r.write("f.txt", "a\nREMISE\nc\n");
-    stash::stash_save(r.p(), "remise", false).unwrap();
+    stash::stash_save(r.p(), "remise", false, false).unwrap();
     r.commit("f.txt", "a\nCOMMIT\nc\n", "commit");
     assert_eq!(
         stash::stash_apply(r.p(), 0, true).unwrap(),
@@ -1654,7 +1727,7 @@ fn historique_d_une_seule_branche() {
     let principal = r.commit("c.txt", "c\n", "sur main");
     // Une remise faite sur main ne doit pas apparaître dans l'historique de « sujet ».
     r.write("c.txt", "modifié\n");
-    stash::stash_save(r.p(), "en cours", false).unwrap();
+    stash::stash_save(r.p(), "en cours", false, false).unwrap();
 
     let log = |branch: Option<&str>| {
         repo::log(
@@ -4481,7 +4554,7 @@ fn remise_avec_modification_locale() {
     let r = Repo::new();
     r.commit("a.txt", "base\n", "base");
     r.write("a.txt", "remise\n");
-    stash::stash_save(r.p(), "remise", false).unwrap();
+    stash::stash_save(r.p(), "remise", false, false).unwrap();
     r.write("a.txt", "local\n");
     let before = snapshot(&r);
     refused(&r, &before, stash::stash_apply(r.p(), 0, true));

@@ -38,6 +38,8 @@ pub enum ErrorCode {
     /// Commits d'une pull request absents de la copie (un fetch les apporte).
     MissingCommits,
     NothingToStash,
+    /// Stash créé sans aucun des changements montrés par l'état : retiré, rien touché.
+    StashEmpty,
     /// Signature du commit impossible (gpg, ssh-keygen) ; `subject` : le programme,
     /// `detail` : sa sortie d'erreur.
     SigningFailed,
@@ -376,6 +378,10 @@ impl fmt::Display for Error {
                 "commits de la pull request absents de la copie (fetch nécessaire)".into()
             }
             ErrorCode::NothingToStash => "aucune modification à remiser".into(),
+            ErrorCode::StashEmpty => {
+                "le stash ne contenait aucune des modifications : retiré, rien n'a été touché"
+                    .into()
+            }
             ErrorCode::SigningFailed => format!("signature du commit impossible avec « {s} »"),
             ErrorCode::Conflicts => "des conflits restent à résoudre".into(),
             ErrorCode::DirtyWorktree => "des modifications locales seraient écrasées".into(),

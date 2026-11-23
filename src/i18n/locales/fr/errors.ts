@@ -31,6 +31,8 @@ export const errors = {
   fileNotInCommit: '« {subject} » n’est pas modifié par ce commit.',
   missingCommits: 'Commits de la pull request absents de votre copie : faites un fetch.',
   nothingToStash: 'Aucune modification à stasher.',
+  stashEmpty:
+    'Le stash ne contenait aucune des modifications en cours : il a été retiré, et rien n’a été touché dans la copie de travail.',
   // Opérations et conflits
   conflicts: 'Des conflits restent à résoudre.',
   localChangesWouldBeOverwritten:

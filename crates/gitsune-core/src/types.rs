@@ -337,6 +337,23 @@ pub struct StashInfo {
     pub time: UnixTime,
 }
 
+/// Stash créé : ce qu'il contient et ce qui est resté dans la copie de travail.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct StashOutcome {
+    pub id: String,
+    /// Fichiers suivis pris (modifiés, indexés, ajoutés, supprimés).
+    pub files: usize,
+    /// Fichiers non suivis pris.
+    pub untracked: usize,
+    /// Modifications laissées aussi dans la copie de travail (option « conserver »).
+    pub kept: bool,
+    /// Sans « conserver » : fichiers encore modifiés après le stash (les premiers), que le
+    /// stash n'a pas pris ; `remaining_count` : leur nombre.
+    pub remaining: Vec<String>,
+    pub remaining_count: usize,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum MergeOutcome {
