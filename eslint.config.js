@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   // `vendor` : kit du Bestiaire (sous-module, vérifié dans son propre dépôt).
-  { ignores: ['dist', 'src-tauri', 'target', 'node_modules', 'vendor'] },
+  { ignores: ['dist', 'src-tauri', 'target', 'node_modules', 'vendor', '.claude'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
