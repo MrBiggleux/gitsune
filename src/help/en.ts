@@ -42,7 +42,7 @@ export const en: HelpContent = {
           items: [
             '**Open** an existing repository ({key:open}), **clone** one ({key:clone}) or **create** a new one from the **+** button of the tab bar. Or **drag** one or more folders onto the window: one tab per repository; a folder that is not one can become one.',
             'When cloning, the **My repositories** tab lists the repositories of your accounts (see [Accounts and hosts](#accounts)); a copied URL is picked up from the clipboard.',
-            'Work in the repository: [graph](#graph) in the middle, branches on the left ({key:sidebar}), details and [current changes](#changes) on the right ({key:details}, {key:changes}). With **Settings › Appearance › Details panel › Bottom**, like in Fork, the details move under the graph, across the full width: files on the left, **the chosen file’s diff next to them** (the graph stays visible; Esc closes the diff), and for current changes the commit area on the right. Height and columns are resized by dragging their separators; a window that is too short puts them back on the right.',
+            'Work in the repository: [graph](#graph) in the middle, branches on the left ({key:sidebar}), details and [current changes](#changes) on the right ({key:details}, {key:changes}). When space runs short, the toolbar first hides its labels, then moves the less common commands (statistics, agents, issues, pull requests, Pop, Stash, then folder, terminal and commands) into its **⋯** menu. With **Settings › Appearance › Details panel › Bottom**, like in Fork, the details move under the graph, across the full width: files on the left, **the chosen file’s diff next to them** (the graph stays visible; Esc closes the diff), and for current changes the commit area on the right. Height and columns are resized by dragging their separators; a window that is too short puts them back on the right.',
           ],
         },
         { type: 'h', text: 'Home' },
@@ -335,7 +335,7 @@ export const en: HelpContent = {
           type: 'steps',
           items: [
             '**Initialize** Git Flow in the repository settings, **Git Flow** section: production and development branches, prefixes (`feature/`, `release/`…).',
-            '**Start** a branch in this same section, or from the Git Flow menu of the toolbar: Feature…, Release…, Hotfix… or Bugfix….',
+            '**Start** a branch in this same section, or from the arrow of the toolbar’s **Branch** button: Feature…, Release…, Hotfix… or Bugfix…, and Finish a branch…. When Git Flow is on, the **Flow** badge next to the branch name says so (development and production branches in its tooltip) and opens the same menu; likewise, the **LFS** badge marks a repository that uses Git LFS and opens its settings.',
             '**Finish** it (“Finish a branch…”, or right-click the branch › “Finish feature…”, “Finish release…”: a simplified window): merged into the right branches, tagged for a release or a hotfix.',
           ],
         },

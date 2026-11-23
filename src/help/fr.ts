@@ -42,7 +42,7 @@ export const fr: HelpContent = {
           items: [
             '**Ouvrir** un dépôt existant ({key:open}), en **cloner** un ({key:clone}) ou en **créer** un nouveau depuis le bouton **+** de la barre d’onglets. Ou **glissez** un ou plusieurs dossiers sur la fenêtre : un onglet par dépôt ; un dossier qui n’en est pas un peut en devenir un.',
             'Au clonage, l’onglet **Mes dépôts** liste les dépôts de vos comptes (voir [Comptes et hébergeurs](#accounts)) ; une URL copiée est reprise du presse-papier.',
-            'Travaillez dans le dépôt : [graphe](#graph) au centre, branches à gauche ({key:sidebar}), détails et [modifications en cours](#changes) à droite ({key:details}, {key:changes}). Avec **Réglages › Apparence › Panneau des détails › En bas**, comme dans Fork, les détails passent sous le graphe, sur toute la largeur : fichiers à gauche, **diff du fichier choisi à côté** (le graphe reste visible ; Échap ferme le diff), et pour les modifications en cours la zone de commit à droite. Hauteur et colonnes se règlent en glissant leurs séparateurs ; une fenêtre trop basse les remet à droite.',
+            'Travaillez dans le dépôt : [graphe](#graph) au centre, branches à gauche ({key:sidebar}), détails et [modifications en cours](#changes) à droite ({key:details}, {key:changes}). Quand la place manque, la barre d’outils masque d’abord ses libellés, puis range les commandes les moins courantes (statistiques, agents, issues, pull requests, Pop, Stash, puis dossier, terminal et commandes) dans son menu **⋯**. Avec **Réglages › Apparence › Panneau des détails › En bas**, comme dans Fork, les détails passent sous le graphe, sur toute la largeur : fichiers à gauche, **diff du fichier choisi à côté** (le graphe reste visible ; Échap ferme le diff), et pour les modifications en cours la zone de commit à droite. Hauteur et colonnes se règlent en glissant leurs séparateurs ; une fenêtre trop basse les remet à droite.',
           ],
         },
         { type: 'h', text: 'Accueil' },
@@ -335,7 +335,7 @@ export const fr: HelpContent = {
           type: 'steps',
           items: [
             '**Initialisez** Git Flow dans les paramètres du dépôt, section **Git Flow** : branches de production et de développement, préfixes (`feature/`, `release/`…).',
-            '**Démarrez** une branche dans cette même section, ou depuis le menu Git Flow de la barre d’outils : Feature…, Release…, Hotfix… ou Bugfix….',
+            '**Démarrez** une branche dans cette même section, ou depuis la flèche du bouton **Branche** de la barre d’outils : Feature…, Release…, Hotfix… ou Bugfix…, et Terminer une branche…. Quand Git Flow est actif, le badge **Flow** à côté du nom de la branche le rappelle (branches de développement et de production dans son infobulle) et ouvre le même menu ; le badge **LFS** indique de même un dépôt qui utilise Git LFS et ouvre ses paramètres.',
             '**Terminez-la** (« Terminer une branche… », ou clic droit sur la branche › « Terminer la feature… », « Terminer la release… » : une fenêtre simplifiée) : fusion dans les bonnes branches, tag pour une release ou un hotfix.',
           ],
         },

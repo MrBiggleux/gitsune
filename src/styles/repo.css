@@ -96,10 +96,18 @@
   margin-right: 6px;
   vertical-align: -2px;
 }
+.toolbar-repo-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
 .toolbar-branch {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 100%;
   padding: 0;
   border: none;
@@ -121,6 +129,38 @@
 }
 .toolbar-branch svg {
   flex: none;
+}
+/* États du dépôt (Git Flow, LFS) à côté de la branche : discrets, cliquables. */
+.toolbar-status {
+  display: inline-flex;
+  gap: 3px;
+  flex: none;
+}
+.toolbar-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.toolbar-status-chip:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+/* Barre compacte : l'icône seule, la branche garde la place. */
+.toolbar.compact .toolbar-status-chip span {
+  display: none;
+}
+.toolbar.compact .toolbar-status-chip {
+  padding: 0 3px;
 }
 .toolbar-actions {
   display: flex;
@@ -248,22 +288,21 @@
   box-shadow: 0 0 0 1px var(--border-strong);
 }
 
-/* Libellés masqués dès que les boutons ne tiennent plus (dépôt avec Git Flow et LFS) :
-   fenêtre étroite, ou onglets sur le côté. */
-@container (max-width: 1240px) {
-  .toolbar-repo {
-    width: 140px;
-  }
-  .tool-label {
-    display: none;
-  }
-  .tool-main {
-    min-width: 36px;
-    height: 36px;
-  }
-  .toolbar {
-    height: 48px;
-  }
+/* Libellés masqués dès que les commandes ne tiennent plus (mesuré par la barre elle-même,
+   `useFitLevel`, quel que soit leur nombre) ; ensuite, les moins courantes passent dans le
+   menu « ⋯ ». */
+.toolbar.compact .toolbar-repo {
+  width: 140px;
+}
+.toolbar.compact .tool-label {
+  display: none;
+}
+.toolbar.compact .tool-main {
+  min-width: 36px;
+  height: 36px;
+}
+.toolbar.compact {
+  height: 48px;
 }
 @container (max-width: 560px) {
   .toolbar-sep {

@@ -45,7 +45,15 @@ export const repo = {
     flowHotfix: 'Hotfix…',
     flowBugfix: 'Bugfix…',
     flowFinish: 'Terminer une branche…',
-    lfsTitle: 'Git LFS : fichiers volumineux',
+    flowSettings: 'Paramètres Git Flow…',
+    flowSetup: 'Configurer Git Flow…',
+    flowStatus:
+      'Git Flow actif : développement sur « {develop} », production sur « {master} ». Clic : démarrer ou terminer une branche.',
+    lfsStatus: {
+      one: 'Git LFS actif : {count} motif suivi ({patterns}). Clic : paramètres LFS.',
+      other: 'Git LFS actif : {count} motifs suivis ({patterns}). Clic : paramètres LFS.',
+    },
+    more: 'Plus',
     pullRequests: 'Pull requests',
     openOnHost: 'Ouvrir sur {host}',
     openOnHostRemote: 'Ouvrir sur {host} ({remote})',
