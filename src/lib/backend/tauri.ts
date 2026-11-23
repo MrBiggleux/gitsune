@@ -6,6 +6,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type { EngineError } from '../../i18n/errors';
 import {
+  type StashOutcome,
   DEFAULT_DIFF_OPTIONS,
   type AiChunk,
   type CopilotDeviceCode,
@@ -267,8 +268,8 @@ export const tauriBackend: Backend = {
   runMergeTool: (path, file) => call<never>('run_merge_tool')({ path, file }),
 
   stashes: (path) => call<never>('stashes')({ path }),
-  stashSave: (path, message, includeUntracked) =>
-    call<void>('stash_save')({ path, message, includeUntracked }),
+  stashSave: (path, message, includeUntracked, keep = false) =>
+    call<StashOutcome>('stash_save')({ path, message, includeUntracked, keep }),
   stashApply: (path, index, pop) => call<never>('stash_apply')({ path, index, pop }),
   stashDrop: (path, index) => call<void>('stash_drop')({ path, index }),
   brokenRefs: (path) => call<never>('broken_refs')({ path }),

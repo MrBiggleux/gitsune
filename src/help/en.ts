@@ -146,7 +146,7 @@ export const en: HelpContent = {
             '**Spell checker**: underlined words, right-click for suggestions or to add to the dictionary. Languages in Settings › Spelling (or per repository).',
             '**Signing** commits (OpenPGP, SSH, X.509): turn it on in the repository settings, Signing section.',
             '**Broken references**: a branch (often a remote one) or a tag pointing to a commit missing from the copy (interrupted fetch, partial clone, missing `alternates` folder, damaged repository) no longer prevents opening the repository; a banner reports it, and **Repair** removes it then fetches (remote branches come back). The palette also offers “Check the repository”. A broken current branch cannot be removed: switch branches, then fetch, or clone again.',
-            '**Stash**: put changes aside (Stash button of the toolbar) and get them back later (Pop, or double-click in the sidebar). A **click** on a stash (sidebar or graph) shows its changes, untracked files included, and each file’s diff; Apply, Pop and Drop are above the list.',
+            '**Stash**: put changes aside (Stash button of the toolbar) and get them back later (Pop, or double-click in the sidebar). A **click** on a stash (sidebar or graph) shows its changes, untracked files included, and each file’s diff; Apply, Pop and Drop are above the list. The stash window also offers **Keep the changes in the current changes** (unchecked by default): the stash keeps a copy, and the working copy does not change. Gitsune checks what the stash contains: it reports how many files were taken, removes an empty stash without touching anything, and flags any file that was not taken (it stays in the current changes, never erased).',
           ],
         },
         {

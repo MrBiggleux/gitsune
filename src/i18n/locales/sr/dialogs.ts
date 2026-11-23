@@ -72,9 +72,12 @@ export const dialogs: Messages['dialogs'] = {
     title: 'Stash izmena',
     submit: 'Stash',
     lead: 'Tekuće izmene se sklanjaju na stranu i radna kopija ponovo postaje čista. Kasnije ih vraćaš pomoću apply ili pop iz liste stash-ova.',
+    leadKeep:
+      'Kopija trenutnih izmena se čuva u stash-u, a izmene ostaju u radnoj kopiji. Apply ih kasnije vraća iz liste stash-eva.',
     message: 'Poruka (opciono)',
     placeholder: 'WIP: redizajn forme',
     untracked: 'Uključi nepraćene fajlove',
+    keep: 'Zadrži izmene u trenutnim izmenama',
     failed: 'Stash nije uspeo',
   },
   remote: {

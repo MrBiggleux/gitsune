@@ -660,6 +660,17 @@ export const repo: Messages['repo'] = {
       stashFailed: 'Stash failed',
       stashKept: 'Your changes are kept in a stash: apply it (pop) once the operation is finished.',
     },
+    stashing: 'Stashing…',
+    stashed: { one: 'Stash created: {count} file', other: 'Stash created: {count} files' },
+    stashedKept: {
+      one: 'Stash created: {count} file, changes kept',
+      other: 'Stash created: {count} files, changes kept',
+    },
+    stashRemaining: {
+      one: '{count} file was not taken into the stash: it stays in the current changes',
+      other: '{count} files were not taken into the stash: they stay in the current changes',
+    },
+    stashRemainingMore: { one: '… and {count} more', other: '… and {count} more' },
     stashApplyFailed: 'Couldn’t apply the stash',
     stashApplied: 'Stash applied',
     stashPopped: 'Stash applied and dropped',

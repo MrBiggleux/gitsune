@@ -28,6 +28,8 @@ export const errors: Messages['errors'] = {
   fileNotInCommit: '„{subject}” nije izmenjen ovim komitom.',
   missingCommits: 'Komitovi pull request-a nedostaju u vašoj kopiji: uradite fetch.',
   nothingToStash: 'Nema izmena za stash.',
+  stashEmpty:
+    'Stash nije sadržao nijednu od trenutnih izmena: uklonjen je, a u radnoj kopiji ništa nije dirano.',
   conflicts: 'Još ima konflikata za razrešavanje.',
   localChangesWouldBeOverwritten:
     'Vaše lokalne izmene bi bile prepisane: {subject}. Uradite commit ili stash.',

@@ -442,6 +442,8 @@ export function StashDialog({ dialog, open, onClose }: DialogProps<'stash'>) {
   const t = useT();
   const [message, setMessage] = useState('');
   const [untracked, setUntracked] = useState(true);
+  // Décochée à chaque ouverture : la copie de travail redevient propre, comme `git stash`.
+  const [keep, setKeep] = useState(false);
   return (
     <FormModal
       open={open}
@@ -452,13 +454,13 @@ export function StashDialog({ dialog, open, onClose }: DialogProps<'stash'>) {
       valid
       onSubmit={async () => {
         onClose();
-        await attempt(t('dialogs.stash.failed'), () =>
-          backend.stashSave(dialog.path, message.trim(), untracked),
-        );
-        await useRepos.getState().refresh(dialog.path);
+        // Notification pendant l'opération, résultat, rechargement : `actions.ts`.
+        await git.stashSave(dialog.path, message.trim(), untracked, keep);
       }}
     >
-      <p className="dialog-lead muted">{t('dialogs.stash.lead')}</p>
+      <p className="dialog-lead muted">
+        {t(keep ? 'dialogs.stash.leadKeep' : 'dialogs.stash.lead')}
+      </p>
       <Field label={t('dialogs.stash.message')}>
         <input
           autoFocus
@@ -475,6 +477,10 @@ export function StashDialog({ dialog, open, onClose }: DialogProps<'stash'>) {
           onChange={(e) => setUntracked(e.target.checked)}
         />
         {t('dialogs.stash.untracked')}
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+        {t('dialogs.stash.keep')}
       </label>
     </FormModal>
   );
