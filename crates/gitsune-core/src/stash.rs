@@ -50,9 +50,20 @@ pub fn stash_save(
     include_untracked: bool,
     keep: bool,
 ) -> Result<StashOutcome> {
+    // Trace de chaque demande (journal de l'application) : un stash « qui ne fait rien » se
+    // diagnostique en voyant si la demande est arrivée jusqu'ici, et ce qu'elle a trouvé.
+    log::info!(
+        "{path} : stash demandé (non suivis : {include_untracked}, conserver : {keep}{})",
+        if message.trim().is_empty() {
+            String::new()
+        } else {
+            format!(", message « {} »", message.trim())
+        }
+    );
     let mut repo = open(path)?;
     let (changes, _) = repo::change_counts(&repo)?;
     if changes == 0 {
+        log::warn!("{path} : stash refusé, aucune modification d'après l'état du dépôt");
         bail!(NothingToStash);
     }
     let sig = repo::signature(&repo)?;
