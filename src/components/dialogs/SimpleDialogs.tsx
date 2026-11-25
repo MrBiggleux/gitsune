@@ -441,7 +441,21 @@ export function TagDialog({ dialog, open, onClose }: DialogProps<'tag'>) {
 export function StashDialog({ dialog, open, onClose }: DialogProps<'stash'>) {
   const t = useT();
   const [message, setMessage] = useState('');
-  const [untracked, setUntracked] = useState(true);
+  // Fichiers non suivis : leur nombre, et les dossiers pris d'un bloc (`.angular/`, `dist/`
+  // non ignorés…), à hacher puis effacer un à un : un stash de plusieurs dizaines de
+  // secondes sur un gros dossier. Astuce React : sélecteur étroit, puis `useMemo`.
+  const unstaged = useRepos((s) => s.repos[dialog.path]?.status?.unstaged);
+  const staged = useRepos((s) => s.repos[dialog.path]?.status?.staged);
+  const { untrackedFiles, untrackedDirs, tracked } = useMemo(() => {
+    const untrackedList = (unstaged ?? []).filter((f) => f.status === 'untracked');
+    return {
+      untrackedFiles: untrackedList.length,
+      untrackedDirs: untrackedList.filter((f) => f.directory).map((f) => f.path),
+      tracked: (unstaged?.length ?? 0) - untrackedList.length + (staged?.length ?? 0),
+    };
+  }, [unstaged, staged]);
+  // Décochée par défaut, comme `git stash` ; cochée seulement s'il n'y a rien d'autre.
+  const [untracked, setUntracked] = useState(() => tracked === 0 && untrackedFiles > 0);
   // Décochée à chaque ouverture : la copie de travail redevient propre, comme `git stash`.
   const [keep, setKeep] = useState(false);
   return (
@@ -474,10 +488,20 @@ export function StashDialog({ dialog, open, onClose }: DialogProps<'stash'>) {
         <input
           type="checkbox"
           checked={untracked}
+          disabled={untrackedFiles === 0}
           onChange={(e) => setUntracked(e.target.checked)}
         />
-        {t('dialogs.stash.untracked')}
+        {untrackedFiles > 0
+          ? t('dialogs.stash.untrackedCount', { count: untrackedFiles })
+          : t('dialogs.stash.untracked')}
       </label>
+      {untracked && untrackedDirs.length > 0 && (
+        <p className="dialog-warning">
+          {t('dialogs.stash.untrackedDirs', {
+            dirs: untrackedDirs.slice(0, 3).join(', ') + (untrackedDirs.length > 3 ? '…' : ''),
+          })}
+        </p>
+      )}
       <label className="check">
         <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
         {t('dialogs.stash.keep')}

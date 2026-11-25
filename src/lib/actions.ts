@@ -8,6 +8,7 @@ import { isEngineError, type EngineError } from '../i18n/errors';
 import { accountFor, remoteAccountsOf, useAccounts } from '../store/accounts';
 import { useRepos } from '../store/repos';
 import { exclusive, type OperationKind } from '../store/operations';
+import { touchesUntracked } from './stashScope';
 import { protectionOf, pruneOf, pullStrategyOf } from '../store/repoSettings';
 import { repoName } from '../store/recent';
 import { useSettings } from '../store/settings';
@@ -161,8 +162,14 @@ function offerStash(path: string, error: EngineError, retry: () => Promise<unkno
     message: [t('repo.actions.localChanges.message'), '', ...files.map((f) => `• ${f}`)].join('\n'),
     confirm: t('repo.actions.localChanges.stashAndRetry'),
     onConfirm: async () => {
+      // Non suivis seulement si l'un des fichiers en cause l'est : un dossier non suivi
+      // (cache d'outil non ignoré) pris pour rien rend le stash très lent.
       const stashed = await run(path, t('repo.actions.localChanges.stashFailed'), () =>
-        backend.stashSave(path, t('repo.actions.localChanges.stashMessage'), true),
+        backend.stashSave(
+          path,
+          t('repo.actions.localChanges.stashMessage'),
+          touchesUntracked(repo(path)?.status?.unstaged, files),
+        ),
       );
       if (!stashed) return;
       // Des fichiers n'ont pas été pris : l'opération serait refusée de nouveau. Le stash

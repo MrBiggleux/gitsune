@@ -117,6 +117,13 @@ export const dialogs: Messages['dialogs'] = {
     message: 'Poruka (opciono)',
     placeholder: 'WIP: redizajn forme',
     untracked: 'Uključi nepraćene fajlove',
+    untrackedCount: {
+      one: 'Uključi nepraćeni fajl ({count})',
+      few: 'Uključi nepraćene fajlove ({count})',
+      other: 'Uključi nepraćene fajlove ({count})',
+    },
+    untrackedDirs:
+      'Nepraćeni folderi uzeti u celini: {dirs}. Njihov sadržaj će biti stavljen u stash pa obrisan, što može potrajati. Ako su generisani (keš, build), radije ih dodajte u .gitignore.',
     keep: 'Zadrži izmene u trenutnim izmenama',
     failed: 'Stash nije uspeo',
   },

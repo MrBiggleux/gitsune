@@ -103,6 +103,12 @@ export const dialogs = {
     message: 'Message (facultatif)',
     placeholder: 'WIP : refonte du formulaire',
     untracked: 'Inclure les fichiers non suivis',
+    untrackedCount: {
+      one: 'Inclure le fichier non suivi ({count})',
+      other: 'Inclure les fichiers non suivis ({count})',
+    },
+    untrackedDirs:
+      'Dossiers non suivis pris en entier : {dirs}. Leur contenu sera mis dans le stash puis effacé, ce qui peut être long. S’ils sont générés (cache, build), ajoutez-les plutôt au .gitignore.',
     keep: 'Conserver les modifications dans les changements en cours',
     failed: 'Stash impossible',
   },
