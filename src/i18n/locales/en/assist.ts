@@ -103,6 +103,37 @@ export const assist: Messages['assist'] = {
     copy: 'Copy',
     copied: 'Configuration copied',
     tools: 'Tools (read-only):',
+    writeTools: 'Write tools (confirmed in Gitsune)',
+    writeToolsDesc:
+      'Assistants can also ask to create a branch, check out, commit, stash, fetch, pull or push. Gitsune opens the repository and asks you to confirm each request, then runs it like its own operations. Gitsune must be open.',
+    writeToolsList: 'Write tools:',
+    request: {
+      title: '{client} asks for an operation',
+      someone: 'A coding assistant',
+      intro: 'Request received by Gitsune’s MCP server, on the repository:',
+      allow: 'Allow',
+      refuse: 'Refuse',
+      more: {
+        one: '{count} more request waiting',
+        other: '{count} more requests waiting',
+      },
+      message: 'Message',
+      tools: {
+        createBranch: 'Create the branch {name} from {from}',
+        createBranchHere: 'Create the branch {name} from the current position',
+        andCheckout: 'and check it out',
+        checkout: 'Check out the branch {branch}',
+        commit: 'Commit the staged changes',
+        commitAll: 'Stage all changes, then commit them',
+        stash: 'Stash the current changes',
+        stashUntracked: 'Stash the current changes, untracked files included',
+        fetch: 'Fetch from the remotes',
+        pull: 'Pull the current branch',
+        push: 'Push the branch {branch}',
+        pushCurrent: 'Push the current branch',
+        open_repository: 'Open the repository in Gitsune',
+      },
+    },
     targets: {
       claude: {
         name: 'Claude Code',

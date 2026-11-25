@@ -13,6 +13,7 @@ import type {
   AgentTaskList,
   AiChunk,
   McpInfo,
+  McpRequest,
   NewAgentTask,
   Registry,
   RegistryRelink,
@@ -873,7 +874,11 @@ export interface Backend {
   /** Serveur MCP : état, commande qui le lance et outils. */
   mcpInfo(): Promise<McpInfo>;
   /** Active ou désactive le serveur MCP (`<config>/mcp.json`, lu à son lancement). */
-  setMcpEnabled(enabled: boolean): Promise<void>;
+  setMcpSettings(enabled: boolean, writeTools: boolean): Promise<void>;
+  /** Demandes des outils MCP d'écriture, à faire confirmer puis exécuter. */
+  onMcpRequest(listener: (request: McpRequest) => void): () => void;
+  /** Réponse à une demande : faite ou non, et ce que l'utilisateur a vu. */
+  mcpReply(id: string, ok: boolean, message: string): Promise<void>;
   personalSkills(): Promise<PersonalSkill[]>;
   readPersonalSkill(target: SkillTarget, name: string): Promise<string>;
   /** Écrit `SKILL.md` (crée le dossier d'une nouvelle skill). */

@@ -16,6 +16,7 @@ mod global_hooks;
 mod jira;
 mod kit;
 mod links;
+mod mcp_bridge;
 mod programs;
 mod providers;
 mod repo_filter;
@@ -75,7 +76,11 @@ pub fn run_mcp() -> i32 {
         );
         return 1;
     }
-    let server = gitsune_core::mcp::Server::new(config.join("repositories.json"));
+    let settings = gitsune_core::mcp::settings(&config.join("mcp.json"));
+    let mut server = gitsune_core::mcp::Server::new(config.join("repositories.json"));
+    if settings.write_tools {
+        server = server.with_bridge(config.join(gitsune_core::mcp_bridge::FILE));
+    }
     match server.serve(std::io::stdin().lock(), std::io::stdout().lock()) {
         Ok(()) => 0,
         Err(e) => {
@@ -155,6 +160,18 @@ pub fn run() {
                 agents_skills: home.join(".agents").join("skills"),
                 prefer_copy: false,
             });
+            // Pont des outils MCP d'écriture : écoute sur la boucle locale, publié seulement
+            // quand le serveur et ses outils d'écriture sont activés (Réglages › IA).
+            let mcp = gitsune_core::mcp::settings(&config.join("mcp.json"));
+            let mcp_bridge = mcp_bridge::Bridge::start(
+                app.handle().clone(),
+                config.join(gitsune_core::mcp_bridge::FILE),
+            )
+            .inspect_err(|e| log::warn!("pont MCP non démarré : {e}"))
+            .ok();
+            if let Some(bridge) = &mcp_bridge {
+                bridge.publish(mcp.enabled && mcp.write_tools);
+            }
             app.manage(AppState {
                 accounts: Arc::new(accounts),
                 global_hooks,
@@ -168,6 +185,7 @@ pub fn run() {
                 common_rules: config.join("common.gitconfig"),
                 ai: Arc::new(kit::ai(secrets)?),
                 programs: Arc::new(programs::ProgramsStore::load(config.join("programs.json"))),
+                mcp_bridge,
                 assistant: assistant::Assistant::new(
                     app.path().app_data_dir()?.join("assistant"),
                     app.handle().clone(),
@@ -434,7 +452,8 @@ pub fn run() {
             commands::claude_status,
             commands::claude_sessions,
             commands::start_claude_session,
-            commands::set_mcp_enabled,
+            commands::set_mcp_settings,
+            commands::mcp_reply,
             commands::ai_commit_message,
             commands::ai_hook_script,
             commands::ai_explain_commit,
@@ -473,8 +492,18 @@ pub fn run() {
             commands::avatars,
             commands::file_blob,
         ])
-        .run(tauri::generate_context!())
-        .expect("erreur au lancement de Gitsune");
+        .build(tauri::generate_context!())
+        .expect("erreur au lancement de Gitsune")
+        .run(|app, event| {
+            // Fermeture : le pont MCP n'est plus joignable, son fichier est retiré.
+            if let tauri::RunEvent::Exit = event {
+                if let Some(state) = app.try_state::<AppState>() {
+                    if let Some(bridge) = &state.mcp_bridge {
+                        bridge.publish(false);
+                    }
+                }
+            }
+        });
 }
 
 #[cfg(test)]

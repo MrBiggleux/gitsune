@@ -4881,3 +4881,60 @@
   color: var(--warn);
   background: color-mix(in srgb, var(--warn) 10%, transparent);
 }
+
+/* Demande d'un outil MCP d'écriture (McpRequestDialog) */
+.mcp-request {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mcp-request > p {
+  margin: 0;
+}
+.mcp-request-repo,
+.mcp-request-op {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  min-width: 0;
+}
+.mcp-request-repo .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+.mcp-request-op {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.mcp-request-op svg,
+.mcp-request-repo svg {
+  flex: none;
+}
+.mcp-request-label {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.mcp-request-message {
+  max-height: 200px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev-2);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mcp-request-more {
+  margin-right: auto;
+  font-size: 12px;
+}

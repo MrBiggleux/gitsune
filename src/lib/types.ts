@@ -819,9 +819,37 @@ export interface AgentSessionTrace {
 /** Serveur MCP de Gitsune : activé ou non, commande qui le lance, outils proposés. */
 export interface McpInfo {
   enabled: boolean;
+  /** Outils d'écriture activés (confirmés dans Gitsune). */
+  writeTools: boolean;
   command: string;
   args: string[];
   tools: string[];
+  writeToolNames: string[];
+}
+
+/** Outil MCP d'écriture (`gitsune_core::mcp`), demandé par un assistant de code. */
+export type McpWriteTool =
+  'create_branch' | 'checkout' | 'commit' | 'stash' | 'fetch' | 'pull' | 'push' | 'open_repository';
+
+/**
+ * Demande d'un outil MCP d'écriture, reçue par le pont (`src-tauri/src/mcp_bridge.rs`) :
+ * dépôt déjà résolu parmi ceux connus de Gitsune, arguments vérifiés par le serveur.
+ */
+export interface McpRequest {
+  id: string;
+  tool: McpWriteTool;
+  repository: string;
+  arguments: {
+    name?: string;
+    from?: string | null;
+    checkout?: boolean;
+    branch?: string | null;
+    message?: string;
+    stageAll?: boolean;
+    includeUntracked?: boolean;
+  };
+  /** Assistant qui la fait (`clientInfo` de MCP : « Claude Code », « Visual Studio Code »…). */
+  client: string | null;
 }
 
 /** Dépôt reconnu à son identifiant : déplacé (`from`) ou à rétablir (registre perdu). */

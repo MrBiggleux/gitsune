@@ -66,6 +66,19 @@
   sur les seuls dépôts connus (registre et espaces de travail, parcourus au plus toutes les
   30 s). Désactivé par défaut : `<config>/mcp.json`, écrit par l'interface (`store/mcp.ts` :
   réglage `mcpServer` et fonctions IA activées), lu au lancement ; refus sinon.
+  **Outils d'écriture** (`create_branch`, `checkout`, `commit`, `stash`, `fetch`, `pull`,
+  `push`, `open_repository`), sur un second réglage (`mcpWriteTools`, `writeTools` dans
+  `mcp.json`, coupé par défaut) : le serveur vérifie les arguments et résout le dépôt, puis
+  passe la demande à l'application ouverte par le pont `gitsune-core::mcp_bridge` — écoute
+  sur 127.0.0.1 (`src-tauri/src/mcp_bridge.rs`), point de rendez-vous
+  `<config>/mcp-bridge.json` (port, clé de 256 bits, processus ; 0600 sous Unix) publié
+  seulement quand les outils d'écriture sont activés et retiré à la fermeture ; une demande
+  et une réponse JSON par connexion, clé comparée en temps constant. L'interface reçoit
+  `gitsune://mcp-request`, la fait confirmer (`McpRequestDialog`, file
+  `store/mcpRequests.ts`, exécutions sérialisées ; `open_repository` sans confirmation),
+  l'exécute par `actions.ts` (`lib/mcpRequests.ts` : dépôt ouvert dans un onglet, résultat
+  vérifié sur l'état relu) et répond par `mcp_reply` avec les notifications du dépôt pendant
+  l'opération. Sans réponse dans les 14 minutes, la demande est refusée.
 - **Agents cloud** (vue « Agents », `AgentsView.tsx`, chargée à la demande) : tâches de l'agent
   cloud de Copilot par l'API REST « agent tasks » de GitHub (`providers/github_agents.rs`,
   préversion `2026-03-10` ; refus 401/403/404 traduits en `AgentTasksDenied`), relues toutes

@@ -27,6 +27,7 @@ pub mod index;
 pub mod index_refresh;
 pub mod lfs;
 pub mod mcp;
+pub mod mcp_bridge;
 pub mod media;
 pub mod mentions;
 pub mod merge_tool;

@@ -54,6 +54,8 @@ pub struct AppState {
     pub ai: Arc<bestiaire_ai::Ai>,
     /// Programmes approuvés (terminal, outil de fusion), `<config>/programs.json`.
     pub programs: Arc<crate::programs::ProgramsStore>,
+    /// Pont des outils MCP d'écriture (`None` : écoute impossible).
+    pub mcp_bridge: Option<Arc<crate::mcp_bridge::Bridge>>,
     /// Assistant : agents de code locaux, fils par dépôt (`<données>/assistant`).
     pub assistant: crate::assistant::Assistant,
 }
@@ -3092,9 +3094,12 @@ pub async fn registry_relink(
 #[serde(rename_all = "camelCase")]
 pub struct McpInfo {
     pub enabled: bool,
+    /// Outils d'écriture activés (confirmés dans Gitsune).
+    pub write_tools: bool,
     pub command: String,
     pub args: Vec<String>,
     pub tools: Vec<String>,
+    pub write_tool_names: Vec<String>,
 }
 
 #[tauri::command]
@@ -3110,21 +3115,55 @@ pub async fn mcp_info(state: State<'_, AppState>) -> CmdResult<McpInfo> {
                 .map(|p| p.to_string_lossy().into_owned())
         })
         .unwrap_or_else(|| "gitsune".into());
+    let settings = gitsune_core::mcp::settings(&state.mcp_settings);
     Ok(McpInfo {
-        enabled: gitsune_core::mcp::settings(&state.mcp_settings).enabled,
+        enabled: settings.enabled,
+        write_tools: settings.write_tools,
         command,
         args: vec!["--mcp".into()],
         tools: gitsune_core::mcp::tool_names().into_iter().collect(),
+        write_tool_names: gitsune_core::mcp::write_tool_names().into_iter().collect(),
     })
 }
 
+/// Réglages du serveur MCP (`mcp.json`, lu par `gitsune --mcp`) ; le pont des outils
+/// d'écriture est publié ou retiré en conséquence.
 #[tauri::command]
-pub async fn set_mcp_enabled(state: State<'_, AppState>, enabled: bool) -> CmdResult<()> {
+pub async fn set_mcp_settings(
+    state: State<'_, AppState>,
+    enabled: bool,
+    write_tools: bool,
+) -> CmdResult<()> {
     let file = state.mcp_settings.clone();
     blocking(move || {
-        gitsune_core::mcp::save_settings(&file, gitsune_core::mcp::McpSettings { enabled })
+        gitsune_core::mcp::save_settings(
+            &file,
+            gitsune_core::mcp::McpSettings {
+                enabled,
+                write_tools,
+            },
+        )
     })
-    .await
+    .await?;
+    if let Some(bridge) = &state.mcp_bridge {
+        bridge.publish(enabled && write_tools);
+    }
+    Ok(())
+}
+
+/// Réponse de l'interface à une demande d'un outil MCP d'écriture : faite ou non, et ce que
+/// l'utilisateur a vu.
+#[tauri::command]
+pub async fn mcp_reply(
+    state: State<'_, AppState>,
+    id: String,
+    ok: bool,
+    message: String,
+) -> CmdResult<()> {
+    if let Some(bridge) = &state.mcp_bridge {
+        bridge.answer(&id, gitsune_core::mcp_bridge::BridgeReply { ok, message });
+    }
+    Ok(())
 }
 
 /* ── Skills personnelles (~/.claude/skills, ~/.copilot/skills, ~/.agents/skills) ── */

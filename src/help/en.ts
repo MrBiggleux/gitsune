@@ -517,7 +517,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'MCP server (coding assistants)' },
         {
           type: 'p',
-          text: 'Settings › AI › **Gitsune MCP server** (off by default): Claude Code, GitHub Copilot, VS Code or Cursor can then look up the repositories known to Gitsune — recent ones and workspaces, under the names and labels you gave them — with their status, branches and latest commits. Read-only, and only those repositories. The command or file to copy for each assistant is shown under the switch; turning AI features off also stops the server.',
+          text: 'Settings › AI › **Gitsune MCP server** (off by default): Claude Code, GitHub Copilot, VS Code or Cursor can then look up the repositories known to Gitsune — recent ones and workspaces, under the names and labels you gave them — with their status, branches and latest commits. Read-only, and only those repositories. The command or file to copy for each assistant is shown under the switch; turning AI features off also stops the server. **Write tools** (second switch, off by default): the assistant can also ask to create a branch, check out, commit, stash, fetch, pull, push or open a repository. Gitsune, which must be open, shows each request (assistant, repository, operation, message): nothing happens without **Allow**; the operation then runs in Gitsune as if you had started it (lock, notifications), and the assistant gets what you saw.',
         },
         { type: 'h', text: 'Cloud agents (Agents button of the toolbar)' },
         {

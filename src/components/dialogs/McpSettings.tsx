@@ -20,6 +20,7 @@ const loadInfo = () => (infoPromise ??= backend.mcpInfo().catch(() => null));
 export function McpSettings() {
   const t = useT();
   const on = useSettings((s) => s.mcpServer);
+  const writeTools = useSettings((s) => s.mcpWriteTools);
   const set = useSettings((s) => s.set);
   const [info, setInfo] = useState<McpInfo | null>(null);
   const [target, setTarget] = useState<McpTarget>('claude');
@@ -40,6 +41,15 @@ export function McpSettings() {
           onChange={(mcpServer) => set({ mcpServer })}
         />
       </Setting>
+      {on && (
+        <Setting title={t('assist.mcp.writeTools')} desc={t('assist.mcp.writeToolsDesc')}>
+          <Switch
+            label={t('assist.mcp.writeTools')}
+            on={writeTools}
+            onChange={(mcpWriteTools) => set({ mcpWriteTools })}
+          />
+        </Setting>
+      )}
       {on && info && (
         <div className="setting column">
           <div>
@@ -79,6 +89,17 @@ export function McpSettings() {
               </span>
             ))}
           </div>
+          {writeTools && (
+            <div className="desc faint">
+              <Plug size={12} /> {t('assist.mcp.writeToolsList')}{' '}
+              {info.writeToolNames.map((tool, i) => (
+                <span key={tool}>
+                  {i > 0 && ', '}
+                  <code>{tool}</code>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </>

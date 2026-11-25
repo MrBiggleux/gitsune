@@ -25,6 +25,8 @@ import { useRepoSourcesSync } from './store/repoSources';
 import { useSourcesSchedule } from './store/sources';
 import { useTabs } from './store/tabs';
 import { initMcpSync } from './store/mcp';
+import { initMcpRequests } from './store/mcpRequests';
+import { McpRequestDialog } from './components/dialogs/McpRequestDialog';
 import { initRegistry } from './store/registry';
 import { startReviewWatch } from './store/reviewWatch';
 import { startUpdateChecks } from './store/updates';
@@ -66,6 +68,8 @@ export function App() {
     void initRegistry();
     // Serveur MCP : son fichier de réglage suit l'interrupteur (et celui des fonctions IA).
     initMcpSync();
+    // Outils MCP d'écriture : demandes des assistants, confirmées dans Gitsune.
+    initMcpRequests();
     // Espaces de travail : parcourus au lancement (accueil et palette de commandes).
     void useWorkspaces.getState().scan();
     // Surveillance des dossiers : le moteur signale chaque modification d'un dépôt ouvert.
@@ -105,6 +109,7 @@ export function App() {
           </AnimatePresence>
         </main>
         <Dialogs />
+        <McpRequestDialog />
         {/* Après les dialogues : l'aide s'ouvre par-dessus (depuis les Réglages, par F1…). */}
         {helpUsed && (
           <Suspense fallback={null}>

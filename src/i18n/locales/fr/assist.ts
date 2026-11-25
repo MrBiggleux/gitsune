@@ -101,6 +101,37 @@ export const assist = {
     copy: 'Copier',
     copied: 'Configuration copiée',
     tools: 'Outils (lecture seule) :',
+    writeTools: 'Outils d’écriture (confirmés dans Gitsune)',
+    writeToolsDesc:
+      'Les assistants peuvent aussi demander de créer une branche, d’extraire, de committer, de remiser, de récupérer, de tirer ou de pousser. Gitsune ouvre le dépôt et vous demande de confirmer chaque demande, puis l’exécute comme ses propres opérations. Gitsune doit être ouvert.',
+    writeToolsList: 'Outils d’écriture :',
+    request: {
+      title: '{client} demande une opération',
+      someone: 'Un assistant de code',
+      intro: 'Demande reçue par le serveur MCP de Gitsune, sur le dépôt :',
+      allow: 'Autoriser',
+      refuse: 'Refuser',
+      more: {
+        one: 'Encore {count} demande en attente',
+        other: 'Encore {count} demandes en attente',
+      },
+      message: 'Message',
+      tools: {
+        createBranch: 'Créer la branche {name} depuis {from}',
+        createBranchHere: 'Créer la branche {name} depuis la position actuelle',
+        andCheckout: 'et l’extraire',
+        checkout: 'Extraire la branche {branch}',
+        commit: 'Committer les modifications indexées',
+        commitAll: 'Indexer toutes les modifications, puis les committer',
+        stash: 'Remiser les modifications en cours',
+        stashUntracked: 'Remiser les modifications en cours, fichiers non suivis compris',
+        fetch: 'Récupérer depuis les remotes (fetch)',
+        pull: 'Tirer la branche courante (pull)',
+        push: 'Pousser la branche {branch}',
+        pushCurrent: 'Pousser la branche courante',
+        open_repository: 'Ouvrir le dépôt dans Gitsune',
+      },
+    },
     targets: {
       claude: {
         name: 'Claude Code',

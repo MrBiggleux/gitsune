@@ -107,6 +107,38 @@ export const assist: Messages['assist'] = {
     copy: 'Kopiraj',
     copied: 'Konfiguracija je kopirana',
     tools: 'Alati (samo čitanje):',
+    writeTools: 'Alati za upis (potvrđuju se u Gitsune-u)',
+    writeToolsDesc:
+      'Asistenti mogu i da traže pravljenje grane, checkout, commit, stash, fetch, pull ili push. Gitsune otvara repozitorijum i traži da potvrdite svaki zahtev, pa ga izvršava kao sopstvene operacije. Gitsune mora biti otvoren.',
+    writeToolsList: 'Alati za upis:',
+    request: {
+      title: '{client} traži operaciju',
+      someone: 'Asistent za kod',
+      intro: 'Zahtev koji je primio MCP server Gitsune-a, na repozitorijumu:',
+      allow: 'Dozvoli',
+      refuse: 'Odbij',
+      more: {
+        one: 'Još {count} zahtev čeka',
+        few: 'Još {count} zahteva čekaju',
+        other: 'Još {count} zahteva čeka',
+      },
+      message: 'Poruka',
+      tools: {
+        createBranch: 'Napravi granu {name} od {from}',
+        createBranchHere: 'Napravi granu {name} od trenutnog položaja',
+        andCheckout: 'i uradi checkout',
+        checkout: 'Checkout grane {branch}',
+        commit: 'Commit indeksiranih izmena',
+        commitAll: 'Indeksiraj sve izmene, pa ih commit-uj',
+        stash: 'Stash trenutnih izmena',
+        stashUntracked: 'Stash trenutnih izmena, uključujući nepraćene datoteke',
+        fetch: 'Fetch sa remote-ova',
+        pull: 'Pull trenutne grane',
+        push: 'Push grane {branch}',
+        pushCurrent: 'Push trenutne grane',
+        open_repository: 'Otvori repozitorijum u Gitsune-u',
+      },
+    },
     targets: {
       claude: {
         name: 'Claude Code',

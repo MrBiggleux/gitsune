@@ -8,6 +8,7 @@
  * erreur.
  */
 import type {
+  McpRequest,
   RepoChange,
   PackageScripts,
   RepoScripts,
@@ -721,6 +722,14 @@ function demoAgentTasks(path: string): AgentTaskDetail[] {
 let demoRegistry: Registry | null = null;
 /** Démo : serveur MCP activé dans les réglages. */
 let demoMcp = false;
+let demoMcpWrite = false;
+const mcpListeners = new Set<(request: McpRequest) => void>();
+/**
+ * Démo : demande d'un outil MCP d'écriture simulée depuis la console (captures, essais),
+ * comme si un assistant de code l'avait faite.
+ */
+(globalThis as { gitsuneDemoMcp?: (request: McpRequest) => void }).gitsuneDemoMcp = (request) =>
+  mcpListeners.forEach((listener) => listener(request));
 /**
  * Démo : tags présents sur le serveur, par dépôt (au départ, ceux du dépôt simulé ; un tag
  * créé ensuite n'y est qu'après « Push des tags »).
@@ -3973,6 +3982,7 @@ export const demoBackend: Backend = {
     await sleep(60);
     return {
       enabled: demoMcp,
+      writeTools: demoMcpWrite,
       command: '/opt/Gitsune/gitsune',
       args: ['--mcp'],
       tools: [
@@ -3982,11 +3992,29 @@ export const demoBackend: Backend = {
         'recent_commits',
         'repository_status',
       ],
+      writeToolNames: [
+        'checkout',
+        'commit',
+        'create_branch',
+        'fetch',
+        'open_repository',
+        'pull',
+        'push',
+        'stash',
+      ],
     };
   },
-  async setMcpEnabled(enabled) {
+  async setMcpSettings(enabled, writeTools) {
     await write();
     demoMcp = enabled;
+    demoMcpWrite = writeTools;
+  },
+  onMcpRequest(listener) {
+    mcpListeners.add(listener);
+    return () => void mcpListeners.delete(listener);
+  },
+  async mcpReply(id, ok, message) {
+    console.info(`[démo] MCP ${id} : ${ok ? 'fait' : 'non fait'} — ${message}`);
   },
   async personalSkills() {
     await read();

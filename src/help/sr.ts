@@ -515,7 +515,7 @@ export const sr: HelpContent = {
         { type: 'h', text: 'MCP server (asistenti za kod)' },
         {
           type: 'p',
-          text: 'Podešavanja › AI › **Gitsune MCP server** (podrazumevano isključen): Claude Code, GitHub Copilot, VS Code ili Cursor tada mogu da pregledaju repozitorijume poznate Gitsune-u — nedavne i radne prostore, pod imenima i oznakama koje ste im dali — uz njihovo stanje, grane i poslednje commitove. Samo za čitanje, i samo te repozitorijume. Komanda ili fajl za kopiranje za svakog asistenta prikazani su ispod prekidača; isključivanje AI funkcija gasi i server.',
+          text: 'Podešavanja › AI › **Gitsune MCP server** (podrazumevano isključen): Claude Code, GitHub Copilot, VS Code ili Cursor tada mogu da pregledaju repozitorijume poznate Gitsune-u — nedavne i radne prostore, pod imenima i oznakama koje ste im dali — uz njihovo stanje, grane i poslednje commitove. Samo za čitanje, i samo te repozitorijume. Komanda ili fajl za kopiranje za svakog asistenta prikazani su ispod prekidača; isključivanje AI funkcija gasi i server. **Alati za upis** (drugi prekidač, podrazumevano isključen): asistent može da traži i pravljenje grane, checkout, commit, stash, fetch, pull, push ili otvaranje repozitorijuma. Gitsune, koji mora biti otvoren, prikazuje svaki zahtev (asistent, repozitorijum, operacija, poruka): ništa se ne radi bez **Dozvoli**; operacija se zatim izvršava u Gitsune-u kao da ste je vi pokrenuli (zaključavanje, obaveštenja), a asistent dobija ono što ste videli.',
         },
         { type: 'h', text: 'Cloud agenti (dugme Agenti na traci alatki)' },
         {

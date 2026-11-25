@@ -501,7 +501,7 @@ export const fr: HelpContent = {
       summary:
         'Messages de commit, revue, explications, conflits et hooks rédigés par Claude, ChatGPT, Gemini, Copilot, un modèle local ou un point d’accès compatible OpenAI.',
       keywords:
-        'ia ai mcp serveur agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp hors ligne compatible azure mistral openrouter passerelle clé api modèle message commit revue relire expliquer conflit hook skill correcteur interrupteur',
+        'ia ai mcp serveur écriture outils confirmation autoriser agents agent cloud copilot tâches tasks claude --cloud session claude anthropic openai chatgpt gpt gemini google copilot local lm studio ollama jan llama.cpp hors ligne compatible azure mistral openrouter passerelle clé api modèle message commit revue relire expliquer conflit hook skill correcteur interrupteur',
       blocks: [
         {
           type: 'p',
@@ -520,7 +520,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Serveur MCP (assistants de code)' },
         {
           type: 'p',
-          text: 'Réglages › IA › **Serveur MCP de Gitsune** (désactivé par défaut) : Claude Code, GitHub Copilot, VS Code ou Cursor peuvent alors consulter les dépôts connus de Gitsune — récents et espaces de travail, sous les noms et étiquettes que vous leur avez donnés — ainsi que leur état, leurs branches et leurs derniers commits. En lecture seule, et seulement ces dépôts. La commande ou le fichier à copier pour chaque assistant est donné sous l’interrupteur ; désactiver les fonctions IA coupe aussi le serveur.',
+          text: 'Réglages › IA › **Serveur MCP de Gitsune** (désactivé par défaut) : Claude Code, GitHub Copilot, VS Code ou Cursor peuvent alors consulter les dépôts connus de Gitsune — récents et espaces de travail, sous les noms et étiquettes que vous leur avez donnés — ainsi que leur état, leurs branches et leurs derniers commits. En lecture seule, et seulement ces dépôts. La commande ou le fichier à copier pour chaque assistant est donné sous l’interrupteur ; désactiver les fonctions IA coupe aussi le serveur. **Outils d’écriture** (second interrupteur, coupé par défaut) : l’assistant peut aussi demander de créer une branche, d’extraire, de committer, de remiser, de récupérer, de tirer, de pousser ou d’ouvrir un dépôt. Gitsune, qui doit être ouvert, affiche chaque demande (assistant, dépôt, opération, message) : rien n’est fait sans **Autoriser** ; l’opération passe ensuite par Gitsune comme si vous l’aviez lancée (verrou, notifications), et l’assistant reçoit ce que vous avez vu.',
         },
         { type: 'h', text: 'Agents cloud (bouton Agents de la barre d’outils)' },
         {

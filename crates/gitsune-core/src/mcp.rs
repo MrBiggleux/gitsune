@@ -3,7 +3,11 @@
 //! registre (`registry.rs`) et espaces de travail — par leur nom, leurs étiquettes, leur
 //! état, leurs branches et leurs derniers commits.
 //!
-//! - Lecture seule : aucun outil ne modifie un dépôt ni un réglage.
+//! - Lecture seule par défaut : les outils de lecture ne modifient ni un dépôt ni un réglage.
+//! - Outils d'écriture (créer une branche, extraire, committer, remiser, récupérer, tirer,
+//!   pousser, ouvrir un dépôt) sur un second réglage, coupé par défaut : le serveur ne touche
+//!   jamais un dépôt lui-même, il passe la demande à l'application ouverte (`mcp_bridge`),
+//!   qui la fait confirmer par l'utilisateur et l'exécute comme ses propres opérations.
 //! - Seuls les dépôts connus de Gitsune sont accessibles, jamais un chemin quelconque.
 //! - Désactivé par défaut (`mcp.json`, Réglages › IA) : lancé désactivé, le serveur refuse.
 //!
@@ -38,6 +42,9 @@ const MAX_DETAILS: usize = 50;
 pub struct McpSettings {
     #[serde(default)]
     pub enabled: bool,
+    /// Outils d'écriture, confirmés dans Gitsune (coupés par défaut).
+    #[serde(default)]
+    pub write_tools: bool,
 }
 
 /// Réglages lus (absents ou illisibles : désactivé).
@@ -70,6 +77,10 @@ struct Known {
 pub struct Server {
     registry_file: PathBuf,
     cache: Mutex<Option<(Instant, Vec<Known>)>>,
+    /// Point de rendez-vous de l'application (`mcp-bridge.json`) : outils d'écriture.
+    bridge: Option<PathBuf>,
+    /// Assistant connecté (`clientInfo` de `initialize`), montré dans la confirmation.
+    client: Mutex<Option<String>>,
 }
 
 impl Server {
@@ -77,7 +88,15 @@ impl Server {
         Self {
             registry_file,
             cache: Mutex::new(None),
+            bridge: None,
+            client: Mutex::new(None),
         }
+    }
+
+    /// Avec les outils d'écriture, passés à l'application par le fichier `bridge`.
+    pub fn with_bridge(mut self, bridge: PathBuf) -> Self {
+        self.bridge = Some(bridge);
+        self
     }
 
     /// Boucle du serveur : un message JSON par ligne lu, une réponse par ligne écrite.
@@ -111,6 +130,19 @@ impl Server {
                     .iter()
                     .find(|v| **v == asked)
                     .unwrap_or(&PROTOCOL_VERSIONS[0]);
+                let info = &params["clientInfo"];
+                let client = info["title"]
+                    .as_str()
+                    .or_else(|| info["name"].as_str())
+                    .map(|c| c.chars().take(80).collect::<String>());
+                if let Ok(mut current) = self.client.lock() {
+                    *current = client;
+                }
+                let instructions = if self.bridge.is_some() {
+                    "Access to the Git repositories known to the Gitsune desktop client                      (recent repositories, workspaces), with the names and labels the user gave                      them. Refer to a repository by its name, folder name or path, as returned                      by list_repositories. Write tools (create_branch, checkout, commit, stash,                      fetch, pull, push) are confirmed by the user in Gitsune, then run there:                      the result says what was done, or why not."
+                } else {
+                    "Read-only access to the Git repositories known to the Gitsune desktop                      client (recent repositories, workspaces), with the names and labels the                      user gave them. Refer to a repository by its name, folder name or path, as                      returned by list_repositories."
+                };
                 result(
                     id,
                     json!({
@@ -121,15 +153,12 @@ impl Server {
                             "title": "Gitsune",
                             "version": env!("CARGO_PKG_VERSION"),
                         },
-                        "instructions": "Read-only access to the Git repositories known to the \
-                            Gitsune desktop client (recent repositories, workspaces), with the \
-                            names and labels the user gave them. Refer to a repository by its \
-                            name, folder name or path, as returned by list_repositories.",
+                        "instructions": instructions,
                     }),
                 )
             }
             "ping" => result(id, json!({})),
-            "tools/list" => result(id, json!({ "tools": tools() })),
+            "tools/list" => result(id, json!({ "tools": tools(self.bridge.is_some()) })),
             "tools/call" => {
                 let name = params["name"].as_str().unwrap_or_default();
                 let args = &params["arguments"];
@@ -163,8 +192,35 @@ impl Server {
             "repository_status" => self.repository_status(args),
             "list_branches" => self.list_branches(args),
             "recent_commits" => self.recent_commits(args),
+            _ if self.bridge.is_some() && WRITE_TOOLS.contains(&name) => self.write(name, args),
             _ => Err(ToolError::Unknown),
         }
+    }
+
+    /// Outil d'écriture : arguments vérifiés, dépôt résolu, puis demande à l'application, qui
+    /// la fait confirmer et l'exécute. Résultat : ce que Gitsune a fait, ou pourquoi non.
+    fn write(&self, name: &str, args: &Value) -> Result<Value, ToolError> {
+        let Some(bridge) = &self.bridge else {
+            return Err(ToolError::Unknown);
+        };
+        let arguments = write_arguments(name, args)?;
+        let known = self.resolve(args)?;
+        let client = self.client.lock().ok().and_then(|c| c.clone());
+        let reply = crate::mcp_bridge::send(
+            bridge,
+            &crate::mcp_bridge::BridgeRequest {
+                tool: name.to_string(),
+                repository: known.path.clone(),
+                arguments,
+                client,
+            },
+            crate::mcp_bridge::ANSWER_TIMEOUT,
+        )
+        .map_err(|e| failed(&e))?;
+        if !reply.ok {
+            return Err(ToolError::Failed(reply.message));
+        }
+        Ok(json!({ "repository": known.name, "done": true, "message": reply.message }))
     }
 
     /* ── Dépôts connus ──────────────────────────────────────────────────── */
@@ -448,8 +504,17 @@ fn read_only() -> Value {
     json!({ "readOnlyHint": true, "destructiveHint": false, "openWorldHint": false })
 }
 
-fn tools() -> Value {
-    json!([
+/// Outils annoncés : lecture, et écriture si l'application peut les confirmer.
+fn tools(write: bool) -> Value {
+    let mut list = read_tools();
+    if write {
+        list.extend(write_tools());
+    }
+    Value::Array(list)
+}
+
+fn read_tools() -> Vec<Value> {
+    let tools = json!([
         {
             "name": "list_repositories",
             "title": "List repositories",
@@ -516,7 +581,187 @@ fn tools() -> Value {
             },
             "annotations": read_only(),
         },
-    ])
+    ]);
+    tools.as_array().cloned().unwrap_or_default()
+}
+
+/* ── Outils d'écriture (confirmés dans Gitsune) ─────────────────────────── */
+
+/// Outils d'écriture, passés à l'application.
+const WRITE_TOOLS: [&str; 8] = [
+    "create_branch",
+    "checkout",
+    "commit",
+    "stash",
+    "fetch",
+    "pull",
+    "push",
+    "open_repository",
+];
+
+/// Longueur maximale d'un message de commit ou de remise.
+const MAX_MESSAGE: usize = 10_000;
+
+fn write_hints(network: bool) -> Value {
+    json!({
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": network,
+    })
+}
+
+fn confirmed(description: &str) -> String {
+    format!(
+        "{description} The user confirms it in Gitsune first (they may refuse); Gitsune then \
+         runs it like its own operations and returns what happened."
+    )
+}
+
+fn write_tools() -> Vec<Value> {
+    let object = |properties: Value, required: &[&str]| {
+        let mut required: Vec<&str> = required.to_vec();
+        required.insert(0, "repository");
+        let mut properties = properties;
+        properties["repository"] = repository_arg();
+        json!({ "type": "object", "properties": properties, "required": required })
+    };
+    vec![
+        json!({
+            "name": "create_branch",
+            "title": "Create a branch",
+            "description": confirmed("Create a local branch from a branch, tag or commit (the \
+                current HEAD by default) and check it out unless checkout is false."),
+            "inputSchema": object(json!({
+                "name": { "type": "string", "description": "New branch name, e.g. feature/login." },
+                "from": { "type": "string", "description": "Start point: branch, tag or commit (default HEAD)." },
+                "checkout": { "type": "boolean", "description": "Check the new branch out (default true)." }
+            }), &["name"]),
+            "annotations": write_hints(false),
+        }),
+        json!({
+            "name": "checkout",
+            "title": "Check out a branch",
+            "description": confirmed("Check out a local branch, or a remote one (origin/x), \
+                creating a local branch that tracks it."),
+            "inputSchema": object(json!({
+                "branch": { "type": "string", "description": "Branch to check out." }
+            }), &["branch"]),
+            "annotations": write_hints(false),
+        }),
+        json!({
+            "name": "commit",
+            "title": "Commit",
+            "description": confirmed("Commit the staged changes with this message; with \
+                stage_all, stage every change (untracked files included) first."),
+            "inputSchema": object(json!({
+                "message": { "type": "string", "description": "Commit message: summary line, blank line, body." },
+                "stage_all": { "type": "boolean", "description": "Stage all changes first (default false)." }
+            }), &["message"]),
+            "annotations": write_hints(false),
+        }),
+        json!({
+            "name": "stash",
+            "title": "Stash changes",
+            "description": confirmed("Stash the uncommitted changes (untracked files too if \
+                include_untracked)."),
+            "inputSchema": object(json!({
+                "message": { "type": "string", "description": "Stash message (optional)." },
+                "include_untracked": { "type": "boolean", "description": "Include untracked files (default false)." }
+            }), &[]),
+            "annotations": write_hints(false),
+        }),
+        json!({
+            "name": "fetch",
+            "title": "Fetch",
+            "description": confirmed("Fetch from the repository's remotes, with the user's \
+                accounts in Gitsune."),
+            "inputSchema": object(json!({}), &[]),
+            "annotations": write_hints(true),
+        }),
+        json!({
+            "name": "pull",
+            "title": "Pull",
+            "description": confirmed("Pull the current branch from its upstream, with the \
+                repository's pull strategy (merge, rebase or fast-forward only)."),
+            "inputSchema": object(json!({}), &[]),
+            "annotations": write_hints(true),
+        }),
+        json!({
+            "name": "push",
+            "title": "Push",
+            "description": confirmed("Push the current branch (or the given local branch) to \
+                its remote; never forced."),
+            "inputSchema": object(json!({
+                "branch": { "type": "string", "description": "Local branch (default: the current one)." }
+            }), &[]),
+            "annotations": write_hints(true),
+        }),
+        json!({
+            "name": "open_repository",
+            "title": "Open in Gitsune",
+            "description": "Open the repository in a Gitsune tab, to show the user its graph \
+                and changes. No confirmation: nothing is modified.",
+            "inputSchema": object(json!({}), &[]),
+            "annotations": { "readOnlyHint": true, "destructiveHint": false, "openWorldHint": false },
+        }),
+    ]
+}
+
+/// Arguments d'un outil d'écriture, vérifiés et réduits à ceux attendus.
+fn write_arguments(name: &str, args: &Value) -> Result<Value, ToolError> {
+    let text = |key: &str| {
+        args[key]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    };
+    let flag = |key: &str, default: bool| args[key].as_bool().unwrap_or(default);
+    let branch = |key: &str, required: bool| -> Result<Option<String>, ToolError> {
+        match text(key) {
+            Some(b) if git2::Reference::is_valid_name(&format!("refs/heads/{b}")) => Ok(Some(b)),
+            Some(b) => Err(failed(&format!("invalid branch name: {b}"))),
+            None if required => Err(failed(&format!("missing argument: {key}"))),
+            None => Ok(None),
+        }
+    };
+    let message = |required: bool| -> Result<Option<String>, ToolError> {
+        let m = args["message"]
+            .as_str()
+            .map(|m| m.trim().to_string())
+            .filter(|m| !m.is_empty());
+        match m {
+            Some(m) if m.chars().count() > MAX_MESSAGE => Err(failed("message too long")),
+            None if required => Err(failed("missing argument: message")),
+            m => Ok(m),
+        }
+    };
+    Ok(match name {
+        "create_branch" => json!({
+            "name": branch("name", true)?,
+            "from": text("from"),
+            "checkout": flag("checkout", true),
+        }),
+        "checkout" => {
+            // Branche distante (origin/x) acceptée : nom valide aussi comme référence.
+            let b = text("branch").ok_or_else(|| failed("missing argument: branch"))?;
+            if !git2::Reference::is_valid_name(&format!("refs/heads/{b}")) {
+                return Err(failed(&format!("invalid branch name: {b}")));
+            }
+            json!({ "branch": b })
+        }
+        "commit" => json!({
+            "message": message(true)?,
+            "stageAll": flag("stage_all", false),
+        }),
+        "stash" => json!({
+            "message": message(false)?.unwrap_or_default(),
+            "includeUntracked": flag("include_untracked", false),
+        }),
+        "push" => json!({ "branch": branch("branch", false)? }),
+        _ => json!({}),
+    })
 }
 
 /* ── Utilitaires ────────────────────────────────────────────────────────── */
@@ -550,16 +795,21 @@ fn error(id: Value, code: i64, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
 
-/// Noms des outils (tests, interface).
+/// Noms des outils de lecture (tests, interface).
 pub fn tool_names() -> BTreeSet<String> {
-    tools()
-        .as_array()
-        .map(|t| {
-            t.iter()
-                .filter_map(|t| t["name"].as_str().map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default()
+    names(read_tools())
+}
+
+/// Noms des outils d'écriture (interface).
+pub fn write_tool_names() -> BTreeSet<String> {
+    names(write_tools())
+}
+
+fn names(tools: Vec<Value>) -> BTreeSet<String> {
+    tools
+        .iter()
+        .filter_map(|t| t["name"].as_str().map(str::to_string))
+        .collect()
 }
 
 #[cfg(test)]
@@ -746,8 +996,109 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let file = root.path().join("mcp.json");
         assert!(!settings(&file).enabled);
-        save_settings(&file, McpSettings { enabled: true }).unwrap();
+        save_settings(
+            &file,
+            McpSettings {
+                enabled: true,
+                write_tools: false,
+            },
+        )
+        .unwrap();
         assert!(settings(&file).enabled);
+        assert!(!settings(&file).write_tools);
+        // Réglages d'une version précédente : outils d'écriture coupés.
+        std::fs::write(&file, r#"{"enabled":true}"#).unwrap();
+        assert!(!settings(&file).write_tools);
         assert_eq!(tool_names().len(), 5);
+        assert_eq!(write_tool_names().len(), WRITE_TOOLS.len());
+    }
+
+    #[test]
+    fn outils_d_ecriture() {
+        use crate::mcp_bridge::{self, BridgeInfo, BridgeReply};
+        let f = fixture();
+        let list = |server: &Server| {
+            let r = server
+                .handle(&json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }))
+                .unwrap();
+            names(r["result"]["tools"].as_array().cloned().unwrap())
+        };
+        // Sans le réglage : lecture seule, outils d'écriture inconnus.
+        assert!(!list(&f.server).contains("create_branch"));
+        let refused = f
+            .server
+            .handle(&json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                "params": { "name": "fetch", "arguments": { "repository": "outils" } } }))
+            .unwrap();
+        assert_eq!(refused["error"]["code"], -32602);
+
+        let bridge = f._root.path().join(mcp_bridge::FILE);
+        let server =
+            Server::new(f._root.path().join("repositories.json")).with_bridge(bridge.clone());
+        assert!(list(&server).is_superset(&write_tool_names()));
+        server.handle(&json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize",
+            "params": { "protocolVersion": "2025-06-18",
+                "clientInfo": { "name": "claude-code", "version": "2.1" } } }));
+
+        // Arguments vérifiés avant tout envoi ; dépôt inconnu refusé.
+        let bad = call(
+            &server,
+            "create_branch",
+            json!({ "repository": "outils", "name": "a..b" }),
+        );
+        assert_eq!(bad["isError"], true);
+        let outside = call(&server, "fetch", json!({ "repository": "/etc" }));
+        assert_eq!(outside["isError"], true);
+        // Gitsune fermé : l'agent est prévenu.
+        let closed = call(&server, "fetch", json!({ "repository": "outils" }));
+        assert_eq!(closed["isError"], true);
+        assert!(closed["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("not running"));
+
+        // Gitsune ouvert : demande transmise (dépôt résolu, assistant), réponse rendue.
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let info = BridgeInfo {
+            port: listener.local_addr().unwrap().port(),
+            key: mcp_bridge::new_key(),
+            pid: 1,
+        };
+        mcp_bridge::publish(&bridge, Some(&info)).unwrap();
+        let (key, path) = (info.key.clone(), f.a.clone());
+        let app = std::thread::spawn(move || {
+            for answer in [true, false] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let request = mcp_bridge::read_request(&mut stream, &key).unwrap();
+                assert_eq!(request.tool, "create_branch");
+                assert_eq!(request.repository, path);
+                assert_eq!(request.client.as_deref(), Some("claude-code"));
+                assert_eq!(request.arguments["name"], "feature/x");
+                assert_eq!(request.arguments["checkout"], true);
+                let message = if answer {
+                    "Branche feature/x créée"
+                } else {
+                    "Refusé par l'utilisateur"
+                };
+                mcp_bridge::write_reply(
+                    &mut stream,
+                    &BridgeReply {
+                        ok: answer,
+                        message: message.into(),
+                    },
+                );
+            }
+        });
+        let args = json!({ "repository": "outils", "name": "feature/x" });
+        let done = call(&server, "create_branch", args.clone());
+        assert_eq!(done["isError"], false);
+        assert_eq!(
+            done["structuredContent"]["message"],
+            "Branche feature/x créée"
+        );
+        let refused = call(&server, "create_branch", args);
+        assert_eq!(refused["isError"], true);
+        assert_eq!(refused["content"][0]["text"], "Refusé par l'utilisateur");
+        app.join().unwrap();
     }
 }
