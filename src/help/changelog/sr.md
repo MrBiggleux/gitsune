@@ -10,12 +10,45 @@
 
 ### ✨ Novosti
 
+- **izgled:** veličina interfejsa u procentima, ili ona sistema (Podešavanja › Izgled)
+- **asistent:** radnje na kraju zadatka ispod niti — pregled izmena, commit sa popunjenom porukom, pravljenje PR-a, odustajanje — i izbor skillova kucanjem `/` (ime, opseg i opis)
+- **asistent:** panel Asistent (dugme ✦, Ctrl+Shift+A): nit razgovora po repozitorijumu sa GitHub Copilot CLI ili Claude Code na vašem računaru, podrazumevano u worktree-ju napravljenom za njega; razmišljanje, plan, alati sa diff-ovima, zahtevi za dozvolu, priloženi skillovi, lokalna istorija i nastavljene sesije
+- **rasporedi:** poreklo elemenata koje je postavilo pravilo, oznaka izmena na čekanju
 - Spoljni Git za prenose (Podešavanja › Git › „Git pogon”): kloniranje, fetch i fetch deo pull-a mogu ići preko sistemskog ili ugrađenog Gita, koji razrešava delte na svim jezgrima i paralelno izdvaja fajlove, brže na velikom repozitorijumu; Gitsune mu daje akreditive svojih naloga. Nalog po podmodulu (podešavanja repozitorijuma › Remote-ovi), inače nalog remote-a koji deli njegov host i vlasnika. Višestruki izbor izmenjenih fajlova (Ctrl, Shift, folder u stablu) za zajednički stage, unstage ili odbacivanje. Rešavanje konflikata: preostale oznake se prijavljuju pre označavanja fajla kao rešenog, imena grana na izborima „naša” i „njihova”, iste opcije diffa svuda (zanemareni razmaci, nevidljivi simboli, prelom, bojenje), poređenje revizija sa stablom fajlova. Deljeni izvori: skillovi se pronalaze u `.claude/skills`, `.github/skills` i, na zahtev, u potfolderima; Copilot uputstva u `.github/instructions`. Prebrojavanje na serveru prikazano dok kloniranje počinje. CI samo na zahtev, minuti Actions-a čuvaju se za izdanja.
+- **mcp:** alati za upis potvrđeni u Gitsune-u: asistenti za kod mogu da traže pravljenje grane, checkout, commit, stash, fetch, pull ili push; Gitsune prikazuje svaki zahtev i ništa se ne radi bez „Dozvoli” (podrazumevano isključeno, Podešavanja › AI › MCP server)
+- **readme:** README pri otvaranju repozitorijuma i posle kloniranja na Windows-u, zaglavlja Bezbednost i README usklađena sa ostalim prikazima
+- **readme:** README prikazan posle kloniranja, komande se izvršavaju posle potvrde
+- **repozitorijum:** panel detalja na dnu, sa diff-om izabrane datoteke (kao u Fork-u)
+- **repozitorijum:** jedna operacija u isto vreme po repozitorijumu, push bilo koje grane, čišćenje grana, strelice u listama datoteka i vidljivi stash-ovi
+- **bezbednost:** šta grana menja, dependency review, SARIF iz CI-ja i oznake u diff-ovima
+- **bezbednost:** prikaz Bezbednost, upozorenja GitHub Advanced Security i SARIF datoteke
+- **podešavanja:** uređivači pune visine, ručica između uređivača i liste .gitignore
+- **skillovi:** globalni skillovi ili skillovi po repozitorijumu, ~/.agents/skills, izvori koji prate granu
+- **izvori:** prikaz „Rasporedi” po radnom prostoru
+- **terminal:** drugi terminali, skripte iz package.json i prilagođene komande
+- **terminal:** skripte iz potfoldera i datoteke skripti
+- **traka alata:** javno stanje hosta (oznaka i detalji), vidljive strelice malih dugmadi
+- **traka alata:** bez preklapanja, Git Flow pod Grana, stanja Flow i LFS pored grane
 - **ui:** olakšani prikaz bez grafičke kartice ili u udaljenoj radnoj površini (Podešavanja › Izgled: automatski, uključeno, isključeno): bez zamućenja, lakše senke, ukrasne animacije isključene; tečno kucanje u poruci commita, pretrazi istorije i filtru grana.
 
 ### 🐛 Ispravke
 
+- **spoljni-git:** nalog repozitorijuma za akreditive, izabrani pogon za svaki fetch
+- **spoljni-git:** program za unos prepoznat kada ga Git pokrene (prazni akreditivi)
 - **jira:** Jira Cloud tiketi ponovo dostupni iza poslovnog proksija (Zscaler…): opcija „lokalna mreža ili poslovni proksi” nudi se za svaki sajt, a sajt označen kao „Server / Data Center” koji je zapravo Jira Cloud i dalje se čita preko pravog API-ja (staru pretragu je Atlassian uklonio, greška 410); uspešan test veze odmah ponovo preuzima tikete.
+- **stash:** objašnjeno sivo dugme Stash, svaki zahtev za stash zabeležen u dnevniku
+- **stash:** sadržaj proveren, ništa obrisano van stash-a, opcija za zadržavanje izmena
+- **tagovi:** brisanje udaljenog taga i provera lease-a na Windows-u (WinHTTP)
+- **tagovi:** brisanje udaljenog taga na Windows-u (WinHTTP), prevedene beleške izdanja 0.6.0
+
+### ⚡ Performanse
+
+- **početna:** rezimei prikazani odmah, izmenjene datoteke brojane zasebno, indeks osvežen
+- **stash:** nepraćene datoteke podrazumevano izostavljene, i samo kad je potrebno pre operacije
+
+### 📚 Dokumentacija
+
+- **pomoć:** beleške izdanja 0.6.0 prevedene na engleski i srpski
 
 ## 0.5.0
 

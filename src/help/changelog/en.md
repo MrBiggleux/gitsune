@@ -10,12 +10,45 @@
 
 ### ✨ New features
 
+- **appearance:** interface size as a percentage, or the system’s (Settings › Appearance)
+- **assistant:** end-of-task actions under the thread — review the changes, commit with a prefilled message, create the PR, discard — and skills picked by typing `/` (name, scope and description)
+- **assistant:** Assistant panel (✦ button, Ctrl+Shift+A): a conversation thread per repository with GitHub Copilot CLI or Claude Code running on your machine, in a worktree created for it by default; thinking, plan, tools with their diffs, permission requests, attached skills, local history and resumed sessions
+- **deployments:** origin of the items placed by a rule, badge for pending changes
 - External Git for transfers (Settings › Git › “Git engine”): clone, fetch and the fetch part of pull can go through the system Git or the bundled one, which resolves deltas on every core and checks out files in parallel, faster on a large repository; Gitsune provides its accounts’ credentials. Account per submodule (repository settings › Remotes), otherwise the one of the remote sharing its host and owner. Multi-selection of changed files (Ctrl, Shift, a folder of the tree) to stage, unstage or discard them together. Conflict resolver: remaining markers flagged before marking a file resolved, branch names on the “ours” and “theirs” choices, same diff options everywhere (ignored whitespace, invisible symbols, wrapping, highlighting), revision comparison with a file tree. Shared sources: skills found in `.claude/skills`, `.github/skills` and, on request, in subfolders; Copilot instructions in `.github/instructions`. Server-side enumeration shown while a clone starts. CI on demand only, Actions minutes kept for releases.
+- **mcp:** write tools confirmed in Gitsune: coding assistants can ask to create a branch, check out, commit, stash, fetch, pull or push; Gitsune shows each request and nothing happens without “Allow” (off by default, Settings › AI › MCP server)
+- **readme:** README when opening a repository and after a clone on Windows, Security and README headers aligned with the other views
+- **readme:** README rendered after a clone, commands run after confirmation
+- **repo:** details panel at the bottom, with the diff of the chosen file (like Fork)
+- **repo:** one operation at a time per repository, push of any branch, branch cleanup, arrow keys in file lists and visible stashes
+- **security:** what the branch changes, dependency review, SARIF from CI and markers in diffs
+- **security:** Security view, GitHub Advanced Security alerts and SARIF files
+- **settings:** full-height editors, handle between the editor and the .gitignore list
+- **skills:** global or per-repository skills, ~/.agents/skills, sources that follow a branch
+- **sources:** “Deployments” view per workspace
+- **terminal:** other terminals, package.json scripts and custom commands
+- **terminal:** scripts from subfolders and script files
+- **toolbar:** public status of the host (badge and details), small buttons’ arrows visible
+- **toolbar:** no more overlap, Git Flow under Branch, Flow and LFS states next to the branch
 - **ui:** lightweight display without a graphics card or in Remote Desktop (Settings › Appearance: automatic, on, off): no blur, lighter shadows, decorative animations off; smooth typing in the commit message, the history search and the branch filter.
 
 ### 🐛 Fixes
 
+- **external-git:** the repository’s account for credentials, chosen engine for every fetch
+- **external-git:** credential helper recognized when Git starts it (empty credentials)
 - **jira:** Jira Cloud tickets found again behind a corporate proxy (Zscaler…): the “local network or corporate proxy” option is offered for every site, and a site declared “Server / Data Center” that is actually Jira Cloud is still queried through the right API (the old search was removed by Atlassian, error 410); a successful connection test fetches tickets again right away.
+- **stash:** greyed-out Stash button explained, every stash request traced in the log
+- **stash:** content checked, nothing erased outside the stash, option to keep the changes
+- **tags:** deleting a remote tag and lease check on Windows (WinHTTP)
+- **tags:** deleting a remote tag on Windows (WinHTTP), 0.6.0 release notes translated
+
+### ⚡ Performance
+
+- **home:** summaries shown at once, changed files counted separately, index refreshed
+- **stash:** untracked files excluded by default, and only when needed before an operation
+
+### 📚 Documentation
+
+- **help:** 0.6.0 release notes translated into English and Serbian
 
 ## 0.5.0
 
