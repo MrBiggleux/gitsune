@@ -68,6 +68,46 @@ export const dialogs: Messages['dialogs'] = {
     push: 'Zatim push tagova',
     failed: 'Pravljenje taga nije uspelo',
   },
+  prune: {
+    title: 'Očisti lokalne grane',
+    lead: 'Lokalne grane spojene u {main} (podrazumevano označene: ništa se ne gubi) ili čija je udaljena grana obrisana. Ni trenutna grana ni glavne grane nisu ponuđene.',
+    noMain: 'Glavna grana nije pronađena: ponuđene su samo grane čija je udaljena grana obrisana.',
+    computing: {
+      one: 'Analiza {count} grane…',
+      few: 'Analiza {count} grane…',
+      other: 'Analiza {count} grana…',
+    },
+    empty: 'Nema šta da se očisti: nijedna lokalna grana nije spojena niti je bez udaljene grane.',
+    merged: {
+      merged: 'Spojena u {main}',
+      squashed: 'Spojena u {main} (squash)',
+      rebased: 'Uključena u {main} (rebase)',
+    },
+    gone: 'Udaljena obrisana',
+    unmerged: {
+      one: '{count} nespojen commit',
+      few: '{count} nespojena commita',
+      other: '{count} nespojenih commitova',
+    },
+    statesFailed: 'Stanje spajanja nije dostupno:',
+    hint: 'Savet: fetch sa „prune“ (podešavanja repozitorijuma) otkriva grane obrisane na serveru. Greškom obrisana grana se nalazi u reflogu.',
+    submit: {
+      one: 'Obriši {count} granu',
+      few: 'Obriši {count} grane',
+      other: 'Obriši {count} grana',
+    },
+    done: {
+      one: 'Obrisana {count} lokalna grana',
+      few: 'Obrisane {count} lokalne grane',
+      other: 'Obrisano {count} lokalnih grana',
+    },
+    failed: {
+      one: 'Brisanje nije uspelo: {name}',
+      few: '{count} grane nisu obrisane (među njima {name})',
+      other: '{count} grana nije obrisano (među njima {name})',
+    },
+    menu: 'Očisti lokalne grane…',
+  },
   stash: {
     title: 'Stash izmena',
     submit: 'Stash',

@@ -75,6 +75,7 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
   }
 
   const isCurrent = ref.kind === 'local' && ref.isHead;
+  const hasRemote = (repo?.info?.remotes.length ?? 0) > 0;
   return [
     `#${ref.shorthand}`,
     !isCurrent && {
@@ -140,11 +141,18 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
       icon: <Pencil size={15} />,
       onClick: () => open({ kind: 'rename-branch', path, branch: ref.shorthand }),
     },
-    isCurrent &&
-      head?.upstream && {
-        label: t('repo.refMenu.push'),
+    // Push de n'importe quelle branche locale, pas seulement de la courante : vers sa
+    // branche suivie, sinon publiée sur le remote principal (et suivie ensuite).
+    ref.kind === 'local' &&
+      hasRemote && {
+        label:
+          ref.upstream && !ref.upstreamGone
+            ? ref.ahead > 0
+              ? t('repo.refMenu.pushAhead', { count: ref.ahead })
+              : t('repo.refMenu.push')
+            : t('repo.refMenu.publish'),
         icon: <Upload size={15} />,
-        onClick: () => void git.push(path),
+        onClick: () => void git.push(path, false, isCurrent ? {} : { branch: ref.shorthand }),
       },
     ref.kind === 'local' && pushToItem(path, ref.shorthand, ref.upstreamGone ? null : ref.upstream),
     ref.kind === 'local'

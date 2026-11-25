@@ -4810,3 +4810,65 @@
 .package-scripts-head .mono {
   color: var(--text);
 }
+/* Nettoyage des branches locales. */
+.prune-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  color: var(--text-muted);
+}
+.prune-empty {
+  padding: 14px 0;
+  color: var(--text-muted);
+}
+.prune-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 340px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.prune-list li + li {
+  border-top: 1px solid var(--border);
+}
+.prune-row {
+  padding: 7px 10px;
+  color: var(--text);
+}
+.prune-row:hover {
+  background: var(--bg-hover);
+}
+.prune-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prune-reasons {
+  display: flex;
+  gap: 5px;
+  flex: none;
+}
+.prune-chip {
+  padding: 1px 7px;
+  border-radius: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg-elev);
+}
+.prune-chip.ok {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 13%, transparent);
+}
+.prune-chip.warn {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 13%, transparent);
+}
+.prune-hint {
+  margin-top: 10px;
+  font-size: 12px;
+}

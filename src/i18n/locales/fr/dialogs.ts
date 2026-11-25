@@ -67,6 +67,33 @@ export const dialogs = {
     push: 'Push des tags ensuite',
     failed: 'Création du tag impossible',
   },
+  prune: {
+    title: 'Nettoyer les branches locales',
+    lead: 'Branches locales fusionnées dans {main} (cochées d’office : rien ne se perd) ou dont la branche distante a été supprimée. Ni la branche courante ni les branches principales ne sont proposées.',
+    noMain:
+      'Aucune branche principale trouvée : seules les branches dont la branche distante a été supprimée sont proposées.',
+    computing: { one: 'Analyse de {count} branche…', other: 'Analyse de {count} branches…' },
+    empty: 'Rien à nettoyer : aucune branche locale fusionnée ou sans branche distante.',
+    merged: {
+      merged: 'Fusionnée dans {main}',
+      squashed: 'Fusionnée dans {main} (squash)',
+      rebased: 'Intégrée à {main} (rebase)',
+    },
+    gone: 'Distante supprimée',
+    unmerged: {
+      one: '{count} commit non fusionné',
+      other: '{count} commits non fusionnés',
+    },
+    statesFailed: 'État de fusion indisponible :',
+    hint: 'Astuce : un fetch avec « prune » (paramètres du dépôt) repère les branches supprimées sur le serveur. Une branche supprimée par erreur se retrouve dans le reflog.',
+    submit: { one: 'Supprimer {count} branche', other: 'Supprimer {count} branches' },
+    done: { one: '{count} branche locale supprimée', other: '{count} branches locales supprimées' },
+    failed: {
+      one: 'Suppression impossible : {name}',
+      other: '{count} branches non supprimées (dont {name})',
+    },
+    menu: 'Nettoyer les branches locales…',
+  },
   stash: {
     title: 'Stash des modifications',
     submit: 'Stash',

@@ -145,6 +145,8 @@ export const sr: HelpContent = {
             '**Potpisivanje** commitova (OpenPGP, SSH, X.509): uključuje se u podešavanjima repozitorijuma, odeljak Potpisivanje.',
             '**Pokvarene reference**: grana (često udaljena) ili tag koji pokazuje na komit koji nedostaje u kopiji (prekinut fetch, delimičan klon, nedostajući folder `alternates`, oštećen repozitorijum) više ne sprečava otvaranje repozitorijuma; baner to javlja, a **Popravi** je uklanja pa radi fetch (udaljene grane se vraćaju). Paleta nudi i „Proveri repozitorijum”. Pokvarena trenutna grana ne može se ukloniti: promenite granu, pa fetch, ili ponovo klonirajte.',
             '**Stash**: sklonite izmene (dugme Stash na traci alata) i vratite ih kasnije (Pop, ili dvoklik na bočnoj traci). **Klik** na stash (bočna traka ili graf) prikazuje njegove izmene, uključujući nepraćene fajlove, i diff svakog fajla; Apply, Pop i Drop su iznad liste. Prozor za stash nudi i **Zadrži izmene u trenutnim izmenama** (podrazumevano isključeno): stash čuva kopiju, a radna kopija se ne menja. Gitsune proverava šta stash sadrži: javlja koliko je fajlova uzeto, uklanja prazan stash bez ikakvih izmena i ukazuje na fajlove koji nisu uzeti (ostaju u trenutnim izmenama, nikad se ne brišu).',
+            '**Izabrani stash** je istaknut na bočnoj traci, sa starošću i brojem (#0: najnoviji): više stash-eva sa istom porukom („temp”, „wip”) razlikuju se na prvi pogled.',
+            '**Tastaturom**: posle klika u listi fajlova (trenutne izmene, commit, stash), **Gore** i **Dole** otvaraju susedni fajl i njegov diff, **Home** i **End** prvi i poslednji.',
           ],
         },
         {
@@ -167,6 +169,8 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Kreiranje** grane: dugme **Grana** na traci alata, ili „Nova grana ovde…” na commitu.',
+            '**Push** iz menija bilo koje lokalne grane, ne samo trenutne: na njenu praćenu granu, ili **objavljena** na glavni remote (zatim je prati).',
+            '**Čišćenje lokalnih grana** (desni klik na naslov „Lokalne grane”, meni dugmeta Grana ili paleta): grane spojene u glavnu granu (podrazumevano označene) i one čija je udaljena grana obrisana (označite ih ako njihov rad nije spojen), brišu se odjednom. Ni trenutna grana ni glavne grane nisu ponuđene.',
             '**Praćena grana** (upstream): menja se preko „Praćena grana…”; njeni commitovi za pull ili push prikazani su pored imena. Pri brisanju lokalne grane, polje za potvrdu (neoznačeno) briše i njenu praćenu granu na serveru.',
             '**Merge** (i `--no-ff`) i **rebase** iz menija grane; konflikt otvara [pomoćnika za razrešavanje](#conflicts).',
             '**Tagovi**: „Novi tag ovde…” na commitu, pa „Push tagova”. Pri brisanju taga, polje za potvrdu (neoznačeno) ga briše i na serveru.',
@@ -259,6 +263,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Fetch** preuzima novosti sa svih remote-ova (uz uklanjanje obrisanih grana); **Pull** ih unosi u trenutnu granu; **Push** šalje vaše commitove.',
+            '**Jedna operacija u isto vreme** po repozitorijumu: tokom pull-a, push-a, fetch-a, stash-a, checkout-a…, njeno dugme se vrti, a ostale komande čekaju; operacija pokrenuta u međuvremenu se odbija uz poruku, a polu-upisani fajlovi se ne prikazuju u trenutnim izmenama. Automatski fetch ništa ne blokira: tražena operacija sačeka da se završi.',
             '**Strategija pull-a**: merge, rebase ili samo unapred. Globalno u Podešavanja › Git, ili po repozitorijumu (meni dugmeta Pull, ili [podešavanja repozitorijuma](#repoSettings)).',
             '**Zaštićene lokalne izmene**: pull, merge, checkout (grane ili commita), rebase, cherry-pick, revert ili apply stasha koji bi prepisao lokalno izmenjenu datoteku odbija se bez ikakve izmene, uz spisak datoteka. **Stash i pokušaj ponovo** ih sklanja, ponovo pokreće operaciju, pa ih vraća (pop); u slučaju konflikta stash se čuva.',
             '**Force push**: prvo proverava da se udaljena grana nije pomerila od vašeg poslednjeg fetch-a, da ne biste prepisali tuđi rad.',

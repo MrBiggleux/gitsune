@@ -147,6 +147,8 @@ export const fr: HelpContent = {
             '**Signature** des commits (OpenPGP, SSH, X.509) : à activer dans les paramètres du dépôt, section Signature.',
             '**Références cassées** : une branche (souvent distante) ou un tag qui désigne un commit absent de la copie (fetch interrompu, clone partiel, dossier `alternates` introuvable, dépôt abîmé) n’empêche plus d’ouvrir le dépôt ; un bandeau la signale, et **Réparer** la retire puis fait un fetch (les branches distantes reviennent). La palette propose aussi « Vérifier le dépôt ». Une branche courante cassée ne peut pas être retirée : changez de branche, puis fetch, ou clonez à nouveau.',
             '**Stash** : mettez de côté les modifications (bouton Stash de la barre d’outils) et reprenez-les plus tard (Pop, ou double-clic dans la barre latérale). Un **clic** sur un stash (barre latérale ou graphe) montre ses changements, fichiers non suivis compris, et le diff de chaque fichier ; Apply, Pop et Drop sont au-dessus de la liste. La fenêtre du stash propose aussi **Conserver les modifications dans les changements en cours** (décochée par défaut) : le stash en garde une copie, la copie de travail ne change pas. Gitsune vérifie ce que le stash contient : il annonce le nombre de fichiers pris, retire un stash vide sans rien toucher, et signale les fichiers qui n’auraient pas été pris (ils restent dans les changements en cours, jamais effacés).',
+            'Le **stash choisi** est surligné dans la barre latérale, avec son âge et son numéro (#0 : le plus récent) : plusieurs stashes au même message (« temp », « wip ») se distinguent d’un coup d’œil.',
+            '**Au clavier** : après un clic dans une liste de fichiers (modifications en cours, commit, stash), **Haut** et **Bas** ouvrent le fichier voisin et son diff, **Début** et **Fin** le premier et le dernier.',
           ],
         },
         {
@@ -169,6 +171,8 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             '**Créer** une branche : bouton **Branche** de la barre d’outils, ou « Nouvelle branche ici… » sur un commit.',
+            '**Push** depuis le menu de n’importe quelle branche locale, pas seulement la courante : vers sa branche suivie, ou **publiée** sur le remote principal (elle la suit ensuite).',
+            '**Nettoyer les branches locales** (clic droit sur le titre « Branches locales », menu du bouton Branche ou palette) : les branches fusionnées dans la branche principale (cochées d’office) et celles dont la branche distante a été supprimée (à cocher si leur travail n’est pas fusionné), supprimées en une fois. Ni la branche courante ni les branches principales ne sont proposées.',
             '**Branche suivie** (upstream) : modifiable par « Branche suivie… » ; ses commits à puller ou à pusher s’affichent à côté du nom. En supprimant la branche locale, une case (décochée) supprime aussi sa branche suivie sur le serveur.',
             '**Merge** (aussi `--no-ff`) et **rebase** depuis le menu d’une branche ; un conflit ouvre l’[assistant de résolution](#conflicts).',
             '**Tags** : « Nouveau tag ici… » sur un commit, puis « Push des tags ». En supprimant un tag, une case (décochée) le supprime aussi sur le serveur.',
@@ -262,6 +266,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             '**Fetch** récupère les nouveautés de tous les remotes (avec élagage des branches supprimées) ; **Pull** les intègre à la branche courante ; **Push** envoie vos commits.',
+            '**Une opération à la fois** par dépôt : pendant un pull, un push, un fetch, un stash, un checkout…, son bouton tourne et les autres commandes attendent ; une opération lancée entre-temps est refusée avec un message, et les fichiers à moitié écrits ne s’affichent pas dans les modifications en cours. Le fetch automatique ne bloque rien : une opération demandée attend sa fin.',
             '**Stratégie de pull** : merge, rebase ou avance rapide seulement. Globale dans Réglages › Git, ou propre au dépôt (menu du bouton Pull, ou [paramètres du dépôt](#repoSettings)).',
             '**Modifications locales protégées** : un pull, un merge, un checkout (branche ou commit), un rebase, un cherry-pick, un revert ou l’apply d’un stash qui écraserait un fichier modifié localement est refusé sans rien toucher, avec la liste des fichiers en cause. **Remiser (stash) et réessayer** les met de côté, relance l’opération puis les réapplique (pop) ; en cas de conflit, le stash est gardé.',
             '**Push forcé** : vérifie d’abord que la branche distante n’a pas bougé depuis votre dernier fetch, pour ne pas écraser le travail d’un autre.',

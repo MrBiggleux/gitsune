@@ -7,6 +7,7 @@ import {
   ChartColumnBig,
   ChevronDown,
   CircleDot,
+  Eraser,
   FolderOpen,
   MoreHorizontal,
   Play,
@@ -27,6 +28,7 @@ import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { useAiEnabled } from '../../store/assist';
 import { useRepoIssues } from '../../store/issues';
+import { useOperations, type OperationKind } from '../../store/operations';
 import { useRepos } from '../../store/repos';
 import { useRun } from '../../store/run';
 import { useRepoSettings } from '../../store/repoSettings';
@@ -95,6 +97,14 @@ export function Toolbar({
   // Nom choisi pour l'onglet (renommage), sinon celui du dépôt.
   const alias = useTabs((s) => s.aliases[path]);
   const aiEnabled = useAiEnabled();
+  // Opération en cours sur ce dépôt : son bouton tourne, les autres écritures attendent
+  // (une seule à la fois, voir store/operations.ts ; le fetch automatique ne bloque rien).
+  const running = useOperations((s) => s.running[path]);
+  const busy = !!running && !running.background;
+  const busyTitle = running
+    ? t('operations.running', { operation: t(`operations.kinds.${running.kind}`) })
+    : undefined;
+  const spin = (kind: OperationKind) => running?.kind === kind;
   // Place qui manque (fenêtre étroite, onglets sur le côté, beaucoup de commandes) : les
   // libellés disparaissent d'abord (niveau 1), puis les commandes les moins courantes
   // passent une à une dans le menu « ⋯ » (niveaux suivants). Jamais de chevauchement avec
@@ -121,8 +131,9 @@ export function Toolbar({
       id: 'stash',
       icon: <Archive size={17} />,
       label: t('repo.toolbar.stash'),
-      title: t('repo.toolbar.stashTitle'),
-      disabled: info.changes === 0,
+      title: busy ? busyTitle : t('repo.toolbar.stashTitle'),
+      disabled: info.changes === 0 || busy,
+      busy: spin('stash'),
       onClick: () => open({ kind: 'stash', path }),
       sepBefore: true,
     },
@@ -130,10 +141,10 @@ export function Toolbar({
       id: 'pop',
       icon: <ArchiveRestore size={17} />,
       label: t('repo.toolbar.pop'),
-      title: t('repo.toolbar.popTitle'),
+      title: busy ? busyTitle : t('repo.toolbar.popTitle'),
       count: stashCount,
       neutralCount: true,
-      disabled: stashCount === 0,
+      disabled: stashCount === 0 || busy,
       onClick: () => void git.stashApply(path, 0, true),
     },
     prsSupported && {
@@ -318,8 +329,9 @@ export function Toolbar({
         <ToolButton
           icon={<RefreshCw size={17} />}
           label={t('repo.toolbar.fetch')}
-          title={t('repo.toolbar.fetchTitle')}
-          disabled={!hasRemote}
+          title={busy ? busyTitle : t('repo.toolbar.fetchTitle')}
+          disabled={!hasRemote || busy}
+          busy={spin('fetch')}
           onClick={() => void git.fetch(path)}
           // Plusieurs remotes : le menu permet de n'en récupérer qu'un.
           menu={
@@ -336,9 +348,10 @@ export function Toolbar({
         <ToolButton
           icon={<ArrowDownToLine size={17} />}
           label={t('repo.toolbar.pull')}
-          title={t(PULL_LABELS[strategy])}
+          title={busy ? busyTitle : t(PULL_LABELS[strategy])}
           count={head.behind}
-          disabled={!hasRemote || !head.upstream}
+          disabled={!hasRemote || !head.upstream || busy}
+          busy={spin('pull')}
           onClick={() => void git.pull(path)}
           menu={(el) =>
             openMenuBelow(el, [
@@ -368,8 +381,10 @@ export function Toolbar({
         <ToolButton
           icon={<ArrowUpFromLine size={17} />}
           label={t('repo.toolbar.push')}
+          title={busy ? busyTitle : undefined}
           count={head.ahead}
-          disabled={!hasRemote || !head.branch}
+          disabled={!hasRemote || !head.branch || busy}
+          busy={spin('push')}
           onClick={() => void git.push(path)}
           menu={(el) =>
             openMenuBelow(el, [
@@ -402,6 +417,11 @@ export function Toolbar({
                 label: t('repo.toolbar.newBranchEllipsis'),
                 icon: <GitBranchPlus size={15} />,
                 onClick: newBranch,
+              },
+              {
+                label: t('dialogs.prune.menu'),
+                icon: <Eraser size={15} />,
+                onClick: () => open({ kind: 'prune-branches', path }),
               },
               ...flowItems,
             ])
@@ -520,6 +540,7 @@ interface ToolSpec {
   neutralCount?: boolean;
   disabled?: boolean;
   active?: boolean;
+  busy?: boolean;
   onClick: () => void;
   /** Séparateur avant elle (début d'un groupe), quand elle est dans la barre. */
   sepBefore?: boolean;
@@ -606,6 +627,7 @@ function ToolButton({
   neutralCount,
   disabled,
   active,
+  busy,
   onClick,
   menu,
   menuOnly,
@@ -618,6 +640,8 @@ function ToolButton({
   neutralCount?: boolean;
   disabled?: boolean;
   active?: boolean;
+  /** Opération de ce bouton en cours : icône animée. */
+  busy?: boolean;
   onClick: () => void;
   menu?: (el: HTMLElement) => void;
   /** Le bouton lui-même ouvre ce menu (pas de flèche à part). */
@@ -625,13 +649,16 @@ function ToolButton({
 }) {
   const t = useT();
   return (
-    <div className={`tool${active ? ' active' : ''}${menu ? ' has-menu' : ''}`}>
+    <div
+      className={`tool${active ? ' active' : ''}${menu ? ' has-menu' : ''}${busy ? ' busy' : ''}`}
+    >
       <button
         type="button"
         className="tool-main"
         title={title ?? label}
         disabled={disabled}
         aria-haspopup={menuOnly ? 'menu' : undefined}
+        aria-busy={busy || undefined}
         onClick={(e) => (menuOnly ? menuOnly(e.currentTarget) : onClick())}
       >
         <span className="tool-icon">

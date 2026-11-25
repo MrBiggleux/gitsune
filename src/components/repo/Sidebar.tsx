@@ -9,6 +9,7 @@ import {
   Cloud,
   Eye,
   EyeOff,
+  Eraser,
   Folder,
   GitBranch,
   GitPullRequest,
@@ -36,6 +37,7 @@ import { useChunks } from '../../hooks/useChunks';
 import { useT } from '../../i18n';
 import type { SidebarSection } from '../../lib/sidebarSections';
 import { git, mainRemote } from '../../lib/actions';
+import { absoluteTime, relativeTime } from '../../lib/format';
 import { groupStacks } from '../../lib/prStacks';
 import { sortTags, type TagSort } from '../../lib/refSort';
 import { buildTree, prefixKeys, visibleRows, type TreeNode } from '../../lib/refTree';
@@ -48,7 +50,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { issueMenu } from './issueTools';
 import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
-import { openMenu, openMenuBelow } from '../Menu';
+import { openMenu, openMenuBelow, type MenuItem } from '../Menu';
 import { refMenu, remoteMenu } from './refMenu';
 import { SubmodulesSection } from './SubmodulesSection';
 import { WorktreesSection } from './WorktreesSection';
@@ -242,6 +244,13 @@ export const Sidebar = memo(function Sidebar({
             icon={<Monitor size={14} />}
             count={locals.length}
             forced={forced}
+            menuItems={[
+              {
+                label: t('dialogs.prune.menu'),
+                icon: <Eraser size={15} />,
+                onClick: () => useUi.getState().open({ kind: 'prune-branches', path }),
+              },
+            ]}
             action={{
               icon: <Plus size={14} />,
               title: t('repo.sidebar.newBranch'),
@@ -426,6 +435,7 @@ function Section({
   forced,
   defaultOpen = true,
   action,
+  menuItems,
 }: {
   id: SidebarSection;
   title: string;
@@ -441,6 +451,8 @@ function Section({
     onClick: (e: React.MouseEvent<HTMLElement>) => void;
     inMenu?: boolean;
   };
+  /** Commandes de plus dans le menu du titre (clic droit). */
+  menuItems?: MenuItem[];
 }) {
   const t = useT();
   const [open, setOpen] = useState(() =>
@@ -467,7 +479,8 @@ function Section({
               icon: action.icon,
               onClick: () => action.onClick(e),
             },
-            action?.inMenu && '-',
+            ...(menuItems ?? []),
+            (action?.inMenu || !!menuItems?.length) && '-',
             ...sectionMenu(id, t),
           ])
         }
@@ -687,12 +700,19 @@ const StashItem = memo(function StashItem({
   onSelect: (id: string) => void;
 }) {
   const t = useT();
+  // Stash affiché dans le détail : marqué comme une branche choisie (plusieurs stashes
+  // portent souvent le même message, « temp » ou « wip »).
+  const selected = useRepos((s) => {
+    const sel = s.repos[path]?.selection;
+    return sel?.kind === 'commit' && sel.id === stash.id;
+  });
   return (
     <button
       type="button"
-      className="side-item"
+      className={`side-item stash-item${selected ? ' selected' : ''}`}
       style={{ paddingLeft: 26 }}
-      title={`${stash.message}\n${t('repo.sidebar.doubleClickApply')}`}
+      aria-current={selected || undefined}
+      title={`${stash.message}\nstash@{${stash.index}} · ${absoluteTime(stash.time)}\n${t('repo.sidebar.doubleClickApply')}`}
       onClick={() => onSelect(stash.id)}
       onDoubleClick={() => void git.stashApply(path, stash.index, false)}
       onContextMenu={(e) =>
@@ -721,6 +741,10 @@ const StashItem = memo(function StashItem({
         <Archive size={13} />
       </span>
       <span className="side-label">{stash.message}</span>
+      {/* Distingue les stashes de même message : leur âge et leur numéro. */}
+      <span className="stash-meta">
+        {relativeTime(stash.time)} · #{stash.index}
+      </span>
     </button>
   );
 });

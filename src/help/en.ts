@@ -147,6 +147,8 @@ export const en: HelpContent = {
             '**Signing** commits (OpenPGP, SSH, X.509): turn it on in the repository settings, Signing section.',
             '**Broken references**: a branch (often a remote one) or a tag pointing to a commit missing from the copy (interrupted fetch, partial clone, missing `alternates` folder, damaged repository) no longer prevents opening the repository; a banner reports it, and **Repair** removes it then fetches (remote branches come back). The palette also offers “Check the repository”. A broken current branch cannot be removed: switch branches, then fetch, or clone again.',
             '**Stash**: put changes aside (Stash button of the toolbar) and get them back later (Pop, or double-click in the sidebar). A **click** on a stash (sidebar or graph) shows its changes, untracked files included, and each file’s diff; Apply, Pop and Drop are above the list. The stash window also offers **Keep the changes in the current changes** (unchecked by default): the stash keeps a copy, and the working copy does not change. Gitsune checks what the stash contains: it reports how many files were taken, removes an empty stash without touching anything, and flags any file that was not taken (it stays in the current changes, never erased).',
+            'The **selected stash** is highlighted in the sidebar, with its age and number (#0: the most recent): several stashes with the same message (“temp”, “wip”) are told apart at a glance.',
+            '**With the keyboard**: after a click in a file list (current changes, commit, stash), **Up** and **Down** open the next file and its diff, **Home** and **End** the first and the last.',
           ],
         },
         {
@@ -169,6 +171,8 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Create** a branch: **Branch** button of the toolbar, or “New branch here…” on a commit.',
+            '**Push** from the menu of any local branch, not only the current one: to its upstream, or **published** to the main remote (it then tracks it).',
+            '**Clean up local branches** (right-click on the “Local branches” title, Branch button menu or palette): branches merged into the main branch (checked by default) and those whose remote branch was deleted (to check if their work is not merged), deleted at once. Neither the current branch nor the main branches are listed.',
             '**Tracked branch** (upstream): change it with “Tracked branch…”; its commits to pull or push are shown next to the name. When deleting the local branch, a checkbox (unchecked) also deletes its tracked branch on the server.',
             '**Merge** (also `--no-ff`) and **rebase** from a branch menu; a conflict opens the [resolution assistant](#conflicts).',
             '**Tags**: “New tag here…” on a commit, then “Push tags”. When deleting a tag, a checkbox (unchecked) also deletes it on the server.',
@@ -261,6 +265,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Fetch** gets the news from every remote (pruning deleted branches); **Pull** brings them into the current branch; **Push** sends your commits.',
+            '**One operation at a time** per repository: during a pull, a push, a fetch, a stash, a checkout…, its button spins and the other commands wait; an operation started meanwhile is refused with a message, and half-written files do not show up in the current changes. The automatic fetch blocks nothing: a requested operation waits for it to finish.',
             '**Pull strategy**: merge, rebase or fast-forward only. Global in Settings › Git, or per repository (Pull button menu, or [repository settings](#repoSettings)).',
             '**Local changes protected**: a pull, merge, checkout (branch or commit), rebase, cherry-pick, revert or stash apply that would overwrite a locally modified file is refused without touching anything, listing the files involved. **Stash and retry** sets them aside, runs the operation again, then reapplies them (pop); on conflicts, the stash is kept.',
             '**Force push**: first checks that the remote branch has not moved since your last fetch, so you do not overwrite someone else’s work.',

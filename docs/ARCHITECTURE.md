@@ -25,7 +25,11 @@
 
 - **Un module par responsabilité** : les stores zustand gardent l'état (onglets persistés, dépôts
   chargés en mémoire), les composants l'affichent. Les opérations qui modifient un dépôt passent
-  par `lib/actions.ts`, qui affiche le résultat et recharge le dépôt.
+  par `lib/actions.ts`, qui affiche le résultat et recharge le dépôt. Une seule à la fois par
+  dépôt (`store/operations.ts`, `exclusive`) : une autre demandée entre-temps est refusée avec un
+  message, le fetch automatique (tâche de fond) est attendu puis cède ; pendant l'opération, les
+  rechargements de la surveillance sont ignorés (fichiers à moitié écrits) et la barre d'outils
+  montre le bouton occupé.
 - **Graphe** (`lib/graph.ts`, testé) : disposition en voies calculée côté interface à partir des
   parents des commits (ordre topologique fourni par le moteur). Les voies ne glissent pas : les
   traits restent droits et une voie libérée est réutilisée. Le rendu (`GraphCell`) dessine chaque

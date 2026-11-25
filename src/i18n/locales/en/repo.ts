@@ -182,6 +182,8 @@ export const repo: Messages['repo'] = {
     newTagHere: 'New tag here…',
     rename: 'Rename…',
     push: 'Push',
+    pushAhead: { one: 'Push ({count} commit ahead)', other: 'Push ({count} commits ahead)' },
+    publish: 'Publish (push to the remote)',
     pushTags: 'Push tags',
     copyName: 'Copy name',
     delete: 'Delete…',
