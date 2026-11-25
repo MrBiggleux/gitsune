@@ -564,7 +564,8 @@ impl Assistant {
 
     /// Supprime un fil, son historique et, si demandé, son worktree (et sa branche si
     /// l'agent n'y a rien commité).
-    pub fn delete(&self, repo: &str, id: &str, remove_worktree: bool) -> Result<()> {
+    /// `discard` : la branche du fil est supprimée même si l'agent y a commité (« Abandonner »).
+    pub fn delete(&self, repo: &str, id: &str, remove_worktree: bool, discard: bool) -> Result<()> {
         check_id(id)?;
         self.stop(repo, id);
         let mut inner = self.lock();
@@ -576,13 +577,27 @@ impl Assistant {
         let thread = index.threads[at].clone();
         if remove_worktree {
             if let Some(path) = &thread.worktree {
-                remove_worktree_of(repo, path, thread.branch.as_deref(), thread.base.as_deref())?;
+                let base = if discard {
+                    None
+                } else {
+                    thread.base.as_deref()
+                };
+                remove_worktree_of(repo, path, thread.branch.as_deref(), base)?;
             }
         }
         index.threads.remove(at);
         self.write_index(repo, &index)?;
         let _ = fs::remove_file(self.transcript_file(repo, id));
         Ok(())
+    }
+
+    /// Travail laissé dans le worktree d'un fil (vide : fil sans worktree).
+    pub fn work(&self, repo: &str, id: &str) -> Result<AssistantWork> {
+        let thread = self.thread(&self.lock(), repo, id)?;
+        match &thread.worktree {
+            Some(path) => work_of(path, thread.base.as_deref()),
+            None => Ok(AssistantWork::default()),
+        }
     }
 
     /// Événement d'un agent (fil d'une tâche tokio).
@@ -638,6 +653,46 @@ impl Assistant {
     }
 }
 
+/// Travail laissé par l'agent dans le worktree d'un fil (actions de fin de tâche).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssistantWork {
+    /// Worktree encore là.
+    pub exists: bool,
+    /// Fichiers modifiés, ajoutés ou supprimés, non commités (dossiers non suivis comptés une
+    /// fois).
+    pub changes: usize,
+    /// Commits de la branche depuis son commit de départ.
+    pub commits: usize,
+}
+
+/// Travail d'un worktree : statut (sans descendre dans les dossiers non suivis) et avance de
+/// sa HEAD sur le commit de départ. Lecture seule, un appel par fin de tour.
+pub fn work_of(worktree: &str, base: Option<&str>) -> Result<AssistantWork> {
+    if !Path::new(worktree).exists() {
+        return Ok(AssistantWork::default());
+    }
+    let repo = git2::Repository::open(worktree)?;
+    let mut opts = git2::StatusOptions::new();
+    opts.include_untracked(true)
+        .include_ignored(false)
+        .recurse_untracked_dirs(false)
+        .exclude_submodules(true);
+    let changes = repo.statuses(Some(&mut opts))?.len();
+    let commits = match (repo.head().ok().and_then(|h| h.target()), base) {
+        (Some(head), Some(base)) => git2::Oid::from_str(base)
+            .ok()
+            .and_then(|base| repo.graph_ahead_behind(head, base).ok())
+            .map_or(0, |(ahead, _)| ahead),
+        _ => 0,
+    };
+    Ok(AssistantWork {
+        exists: true,
+        changes,
+        commits,
+    })
+}
+
 fn fill_state(inner: &Inner, thread: &mut AssistantThread) {
     let live = inner.live.get(&thread.id);
     thread.live = live.is_some();
@@ -686,7 +741,8 @@ fn create_worktree(repo: &str, short: &str) -> Result<(String, String, String)> 
 }
 
 /// Retire le worktree d'un fil (même avec des modifications : l'utilisateur l'a demandé), et
-/// sa branche si elle est restée sur son commit de départ.
+/// sa branche si elle est restée sur son commit de départ (`base`), ou dans tous les cas sans
+/// `base` (travail abandonné).
 fn remove_worktree_of(
     repo: &str,
     path: &str,
@@ -705,7 +761,7 @@ fn remove_worktree_of(
     if let Some(wt) = worktrees.iter().find(|w| !w.main && same(&w.path, path)) {
         gitsune_core::worktree::remove(repo, &wt.name, true)?;
     }
-    if let (Some(branch), Some(base)) = (branch, base) {
+    if let Some(branch) = branch {
         let opened = git2::Repository::open(repo)?;
         let main = if opened.is_worktree() {
             git2::Repository::open(opened.commondir())?
@@ -713,10 +769,12 @@ fn remove_worktree_of(
             opened
         };
         if let Ok(mut local) = main.find_branch(branch, git2::BranchType::Local) {
-            let unchanged = local
-                .get()
-                .target()
-                .is_some_and(|oid| oid.to_string() == base);
+            let unchanged = base.is_none_or(|base| {
+                local
+                    .get()
+                    .target()
+                    .is_some_and(|oid| oid.to_string() == base)
+            });
             if unchanged && !local.is_head() {
                 local.delete()?;
             }
@@ -812,12 +870,32 @@ mod tests {
         std::fs::write(Path::new(&path).join("b.txt"), "b").unwrap();
         let mut index = wt.index().unwrap();
         index.add_path(Path::new("b.txt")).unwrap();
+        index.write().unwrap();
         let tree = wt.find_tree(index.write_tree().unwrap()).unwrap();
         let sig = git2::Signature::now("Agent", "agent@example.com").unwrap();
         let parent = wt.head().unwrap().peel_to_commit().unwrap();
         wt.commit(Some("HEAD"), &sig, &sig, "agent", &tree, &[&parent])
             .unwrap();
+        assert_eq!(
+            work_of(&path, Some(&base)).unwrap(),
+            AssistantWork {
+                exists: true,
+                changes: 0,
+                commits: 1
+            }
+        );
+        std::fs::write(Path::new(&path).join("c.txt"), "c").unwrap();
+        assert_eq!(work_of(&path, Some(&base)).unwrap().changes, 1);
         remove_worktree_of(&repo, &path, Some(&branch), Some(&base)).unwrap();
         assert!(opened.find_branch(&branch, git2::BranchType::Local).is_ok());
+        assert!(!work_of(&path, Some(&base)).unwrap().exists);
+
+        // Travail abandonné : branche supprimée malgré son commit.
+        let (path, branch, _) = create_worktree(&repo, "99887766").unwrap();
+        std::fs::write(Path::new(&path).join("d.txt"), "d").unwrap();
+        remove_worktree_of(&repo, &path, Some(&branch), None).unwrap();
+        assert!(opened
+            .find_branch(&branch, git2::BranchType::Local)
+            .is_err());
     }
 }

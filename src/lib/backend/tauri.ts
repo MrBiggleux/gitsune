@@ -441,8 +441,9 @@ export const tauriBackend: Backend = {
     call<void>('assistant_permission')({ path, threadId, requestId, optionId }),
   assistantCancel: (threadId) => call<void>('assistant_cancel')({ threadId }),
   assistantStop: (path, threadId) => call<void>('assistant_stop')({ path, threadId }),
-  assistantDelete: (path, threadId, removeWorktree) =>
-    call<void>('assistant_delete')({ path, threadId, removeWorktree }),
+  assistantDelete: (path, threadId, removeWorktree, discard) =>
+    call<void>('assistant_delete')({ path, threadId, removeWorktree, discard }),
+  assistantWork: (path, threadId) => call<never>('assistant_work')({ path, threadId }),
   onAssistant(listener) {
     const unlisten = listen<AssistantUpdate>('gitsune://assistant', (e) => listener(e.payload));
     return () => void unlisten.then((f) => f());

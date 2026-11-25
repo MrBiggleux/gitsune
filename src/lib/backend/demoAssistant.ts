@@ -22,6 +22,8 @@ interface DemoThread {
   waiting: ((optionId: string | null) => void) | null;
   /** Tour interrompu. */
   cancelled: boolean;
+  /** Fichiers modifiés par l'agent dans le worktree (actions de fin de tâche). */
+  changes: number;
 }
 
 const threads = new Map<string, DemoThread>();
@@ -189,6 +191,7 @@ async function turn(t: DemoThread, skills: string[]) {
     return end(t, 'end_turn');
   }
   event(t, tool(edit, { status: 'completed' }));
+  t.changes = 1;
   event(t, plan(2));
   const run = id('run');
   event(
@@ -300,7 +303,14 @@ export const demoAssistant = {
       live: false,
       busy: false,
     };
-    const t: DemoThread = { repo: path, thread, entries: [], waiting: null, cancelled: false };
+    const t: DemoThread = {
+      repo: path,
+      thread,
+      entries: [],
+      waiting: null,
+      cancelled: false,
+      changes: 0,
+    };
     threads.set(id, t);
     return send(t, prompt, skills);
   },
@@ -325,7 +335,16 @@ export const demoAssistant = {
     t.thread.busy = false;
     publish(t, null);
   },
-  async assistantDelete(_path: string, threadId: string, _removeWorktree: boolean) {
+  async assistantWork(_path: string, threadId: string) {
+    const t = get(threadId);
+    return { exists: !!t.thread.worktree, changes: t.changes, commits: 0 };
+  },
+  async assistantDelete(
+    _path: string,
+    threadId: string,
+    _removeWorktree: boolean,
+    _discard: boolean,
+  ) {
     const t = threads.get(threadId);
     if (!t) return;
     t.cancelled = true;

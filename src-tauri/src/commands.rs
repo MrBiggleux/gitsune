@@ -4056,7 +4056,19 @@ pub async fn assistant_delete(
     path: String,
     thread_id: String,
     remove_worktree: bool,
+    discard: bool,
 ) -> CmdResult<()> {
     let assistant = state.assistant.clone();
-    blocking(move || assistant.delete(&path, &thread_id, remove_worktree)).await
+    blocking(move || assistant.delete(&path, &thread_id, remove_worktree, discard)).await
+}
+
+/// Travail laissé par l'agent dans le worktree d'un fil (fichiers modifiés, commits).
+#[tauri::command]
+pub async fn assistant_work(
+    state: State<'_, AppState>,
+    path: String,
+    thread_id: String,
+) -> CmdResult<crate::assistant::AssistantWork> {
+    let assistant = state.assistant.clone();
+    blocking(move || assistant.work(&path, &thread_id)).await
 }

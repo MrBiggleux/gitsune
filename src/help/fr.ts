@@ -578,12 +578,12 @@ export const fr: HelpContent = {
             '**Worktree** (coché par défaut) : Gitsune crée une branche `assistant/…` depuis la HEAD et son worktree à côté du dépôt (`<dépôt>.worktrees/assistant-…`). L’agent y travaille : votre copie de travail ne bouge pas. Décoché, il travaille directement dans le dépôt.',
             'Le fil montre sa réflexion, son plan, chaque outil (lecture, recherche, commande, modification avec son diff) et sa réponse en Markdown.',
             '**Autorisation demandée** : avant une commande ou une modification, l’agent attend votre choix (Autoriser, Toujours autoriser, Refuser), diff à l’appui. Le bouton carré interrompt le tour en cours.',
-            '**Ouvrir le worktree** l’ouvre dans un onglet pour relire, commiter et pousser comme d’habitude.',
+            '**Travail de l’agent**, à la fin d’un tour : fichiers modifiés et commits du worktree. **Voir les modifications** ouvre le worktree dans un onglet (ou compare la branche à son départ), **Committer** l’ouvre avec le message prérempli du titre du fil (rien n’est commité sans vous), **Créer la PR** pousse la branche et ouvre la création de la pull request, **Abandonner** supprime le fil, le worktree et la branche.',
           ],
         },
         {
           type: 'p',
-          text: '**Skills** : le bouton pièce de puzzle joint une skill à la demande — skills du dépôt ou personnelles (Claude, Copilot, Agents), déployées par Gitsune ou à la main. L’agent lit son `SKILL.md` avant de commencer, quel que soit l’agent choisi.',
+          text: '**Skills** : tapez `/` dans la saisie (`/setup-extension Paiements`) — nom, portée et description, ↑ ↓ puis Entrée — ou passez par le bouton pièce de puzzle pour joindre une skill à la demande — skills du dépôt ou personnelles (Claude, Copilot, Agents), déployées par Gitsune ou à la main. L’agent lit son `SKILL.md` avant de commencer, quel que soit l’agent choisi.',
         },
         {
           type: 'p',

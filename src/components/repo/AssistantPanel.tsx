@@ -7,6 +7,10 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  Eye,
+  FileDiff,
+  GitCommitVertical,
+  GitPullRequest,
   Circle,
   CircleDot,
   FilePen,
@@ -33,7 +37,17 @@ import { AnimatePresence, motion } from 'motion/react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useT } from '../../i18n';
 import { assistantActions } from '../../lib/actions';
-import { answerTone, clipOutput, formatCost, skillsByKey, stableItems } from '../../lib/assistant';
+import {
+  answerTone,
+  clipOutput,
+  formatCost,
+  matchSkills,
+  skillsByKey,
+  slashQuery,
+  stableItems,
+  withoutSlash,
+  type SkillChoice,
+} from '../../lib/assistant';
 import { backend } from '../../lib/backend';
 import { relativeTime } from '../../lib/format';
 import type { LinkRule } from '../../lib/links';
@@ -48,6 +62,7 @@ import type {
 } from '../../lib/types';
 import { listenAssistant, useAssistant } from '../../store/assistant';
 import { useHelp } from '../../store/help';
+import { useRepos } from '../../store/repos';
 import { notify } from '../../store/toasts';
 import { AiProviderMark } from '../AiProviderMark';
 import { useLinkRules } from '../LinkedText';
@@ -133,6 +148,7 @@ export function AssistantPanel({ path, onClose }: { path: string; onClose: () =>
         <>
           <ThreadBar path={path} thread={thread} />
           <ThreadView key={thread.id} path={path} thread={thread} />
+          <WorkBar path={path} thread={thread} />
         </>
       ) : (
         <Welcome onSuggestion={setDraft} />
@@ -725,8 +741,8 @@ function AgentError({ item }: { item: Extract<ThreadItem, { kind: 'error' }> }) 
 
 /* Zone de saisie */
 
-/** Skills proposées : personnelles (toutes cibles) et celles du dépôt, lues à la demande. */
-async function availableSkills(path: string): Promise<{ scope: string; skill: SkillRef }[]> {
+/** Skills proposées : celles du dépôt et les personnelles (toutes cibles), lues à la demande. */
+async function availableSkills(path: string): Promise<SkillChoice[]> {
   const [personal, files] = await Promise.all([
     backend.personalSkills().catch(() => []),
     backend.aiFiles(path).catch(() => null),
@@ -736,15 +752,98 @@ async function availableSkills(path: string): Promise<{ scope: string; skill: Sk
     .filter((f) => f.kind === 'skill')
     .map((f) => ({
       scope: 'repo',
+      origin: f.path.split('/')[0],
       skill: {
         name: f.name ?? f.path.split('/').slice(-2, -1)[0] ?? f.path,
         path: `${root}/${f.path}`,
       },
+      description: f.description,
     }));
   return [
     ...repo,
-    ...personal.map((s) => ({ scope: s.target as string, skill: { name: s.name, path: s.path } })),
+    ...personal.map((s) => ({
+      scope: s.target as string,
+      skill: { name: s.name, path: s.path },
+      description: s.description,
+    })),
   ];
+}
+
+/** Travail de l'agent dans le worktree, une fois le tour fini : voir, committer, PR, abandonner. */
+function WorkBar({ path, thread }: { path: string; thread: AssistantThread }) {
+  const t = useT();
+  const work = useAssistant((s) => s.work[thread.id]);
+  const hosted = useRepos(
+    (s) => !!s.repos[path]?.info?.remotes.some((r) => r.hosted && r.hosted.provider !== 'generic'),
+  );
+  // Références du dépôt changées (commit fait dans le worktree, branche poussée…) : relecture.
+  const refs = useRepos((s) => s.repos[path]?.refs);
+  useEffect(() => {
+    void useAssistant.getState().loadWork(path, thread.id);
+  }, [path, thread.id, refs]);
+
+  if (!thread.worktree || thread.busy || !work) return null;
+  if (!work.exists) return <div className="assistant-work faint">{t('assistant.workGone')}</div>;
+  const nothing = !work.changes && !work.commits;
+  const summary = nothing
+    ? t('assistant.workNone')
+    : [
+        work.changes > 0 && t('assistant.workChanges', { count: work.changes }),
+        work.commits > 0 && t('assistant.workCommits', { count: work.commits }),
+      ]
+        .filter(Boolean)
+        .join(' · ');
+  return (
+    <motion.div
+      className="assistant-work"
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      aria-label={t('assistant.workTitle')}
+    >
+      <span className="assistant-work-summary">
+        <FileDiff size={13} /> {summary}
+      </span>
+      <span className="assistant-work-actions">
+        {!nothing && (
+          <button
+            type="button"
+            className="btn small"
+            title={t('assistant.reviewTitle')}
+            onClick={() => void assistantActions.review(path, thread, work)}
+          >
+            <Eye size={13} /> {t('assistant.review')}
+          </button>
+        )}
+        {work.changes > 0 && (
+          <button
+            type="button"
+            className="btn small primary"
+            title={t('assistant.commitTitle')}
+            onClick={() => void assistantActions.commit(thread)}
+          >
+            <GitCommitVertical size={13} /> {t('assistant.commit')}
+          </button>
+        )}
+        {work.commits > 0 && !work.changes && hosted && (
+          <button
+            type="button"
+            className="btn small primary"
+            title={t('assistant.pullRequestTitle')}
+            onClick={() => void assistantActions.pullRequest(path, thread)}
+          >
+            <GitPullRequest size={13} /> {t('assistant.pullRequest')}
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn small ghost assistant-discard"
+          onClick={() => assistantActions.discard(path, thread)}
+        >
+          {t('assistant.discard')}
+        </button>
+      </span>
+    </motion.div>
+  );
 }
 
 function Composer({
@@ -764,6 +863,20 @@ function Composer({
   const isolate = useAssistant((s) => s.isolate);
   const [skills, setSkills] = useState<SkillRef[]>([]);
   const [sending, setSending] = useState(false);
+  // Sélecteur « / » : skills lues au premier `/`, position du curseur, choix actif, mot
+  // refermé par Échap (le sélecteur ne revient qu'au mot `/` suivant).
+  const [catalog, setCatalog] = useState<SkillChoice[] | null>(null);
+  const loadingCatalog = useRef(false);
+  const [caret, setCaret] = useState(0);
+  const [active, setActive] = useState(0);
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  const slash = slashQuery(draft, caret);
+  const slashOpen = !!slash && slash.start !== dismissed;
+  const matches = useMemo(
+    () => (catalog && slash ? matchSkills(catalog, slash.query) : []),
+    [catalog, slash?.query], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const current = Math.min(active, Math.max(0, matches.length - 1));
   const area = useRef<HTMLTextAreaElement>(null);
   const agent = thread?.agent ?? chosen;
   const name = t(`assistant.agentShort.${agent}`);
@@ -795,8 +908,34 @@ function Composer({
     }
   };
 
+  const loadCatalog = () => {
+    if (catalog || loadingCatalog.current) return;
+    loadingCatalog.current = true;
+    void availableSkills(path)
+      .then(setCatalog)
+      .finally(() => (loadingCatalog.current = false));
+  };
+  const onEdit = (text: string, at: number) => {
+    setDraft(text);
+    setCaret(at);
+    setActive(0);
+    const query = slashQuery(text, at);
+    if (query) loadCatalog();
+    else if (dismissed !== null) setDismissed(null);
+  };
+  const attach = (choice: SkillChoice) => {
+    if (!slash) return;
+    const next = withoutSlash(draft, slash.start, caret);
+    setDraft(next.text);
+    setCaret(next.caret);
+    setSkills((list) =>
+      list.some((s) => s.path === choice.skill.path) ? list : [...list, choice.skill],
+    );
+    requestAnimationFrame(() => area.current?.setSelectionRange(next.caret, next.caret));
+  };
+
   const pickSkill = async (button: HTMLElement) => {
-    let list: { scope: string; skill: SkillRef }[];
+    let list: SkillChoice[];
     try {
       list = await availableSkills(path);
     } catch (error) {
@@ -859,6 +998,47 @@ function Composer({
           ))}
         </div>
       )}
+      <AnimatePresence>
+        {slashOpen && catalog && (
+          <motion.div
+            className="assistant-slash"
+            role="listbox"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 4 }}
+            transition={{ duration: 0.12 }}
+          >
+            {matches.length ? (
+              matches.map((choice, i) => (
+                <button
+                  key={choice.skill.path}
+                  type="button"
+                  role="option"
+                  aria-selected={i === current}
+                  className={`assistant-slash-item${i === current ? ' active' : ''}`}
+                  onMouseEnter={() => setActive(i)}
+                  // Avant le clic : la saisie garde le focus.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => attach(choice)}
+                >
+                  <Puzzle size={13} />
+                  <span className="assistant-slash-name">/{choice.skill.name}</span>
+                  <span className="assistant-slash-scope">
+                    {t(`assistant.skillScope.${choice.scope as 'repo'}`)}
+                    {choice.origin && ` · ${choice.origin}`}
+                  </span>
+                  {choice.description && (
+                    <span className="assistant-slash-desc">{choice.description}</span>
+                  )}
+                </button>
+              ))
+            ) : (
+              <div className="assistant-slash-empty faint">{t('assistant.slashNone')}</div>
+            )}
+            <div className="assistant-slash-hint faint">{t('assistant.slashHint')}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <textarea
         ref={area}
         className="assistant-input"
@@ -868,8 +1048,27 @@ function Composer({
           agent: name,
         })}
         title={t('assistant.sendHint')}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => onEdit(e.target.value, e.target.selectionStart)}
+        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         onKeyDown={(e) => {
+          if (slashOpen && matches.length && !e.nativeEvent.isComposing) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              const step = e.key === 'ArrowDown' ? 1 : -1;
+              setActive((current + step + matches.length) % matches.length);
+              return;
+            }
+            if (e.key === 'Enter' || e.key === 'Tab') {
+              e.preventDefault();
+              attach(matches[current]);
+              return;
+            }
+          }
+          if (slashOpen && e.key === 'Escape') {
+            e.preventDefault();
+            setDismissed(slash.start);
+            return;
+          }
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             void submit();

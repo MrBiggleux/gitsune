@@ -7,6 +7,7 @@ import type {
   AssistantEntry,
   AssistantThread,
   AssistantUpdate,
+  AssistantWork,
 } from '../lib/types';
 
 /**
@@ -27,11 +28,14 @@ interface AssistantState {
   threads: Record<string, AssistantThread[]>;
   transcripts: Record<string, AssistantEntry[]>;
   active: Record<string, string | null>;
+  /** Travail laissé dans le worktree de chaque fil (relu à l'affichage et en fin de tour). */
+  work: Record<string, AssistantWork>;
   /** Choix du dernier fil créé, repris pour le suivant. */
   agent: AgentKind;
   isolate: boolean;
   loadAgents: (force?: boolean) => Promise<void>;
   loadThreads: (repo: string) => Promise<void>;
+  loadWork: (repo: string, threadId: string) => Promise<void>;
   /** Affiche un fil (`null` : nouveau fil), son historique lu au besoin. */
   select: (repo: string, threadId: string | null) => Promise<void>;
   setAgent: (agent: AgentKind) => void;
@@ -57,6 +61,7 @@ export const useAssistant = create<AssistantState>()(
       threads: {},
       transcripts: {},
       active: {},
+      work: {},
       agent: 'copilot',
       isolate: true,
       async loadAgents(force) {
@@ -80,8 +85,26 @@ export const useAssistant = create<AssistantState>()(
           set((s) => ({ threads: { ...s.threads, [repo]: s.threads[repo] ?? [] } }));
         }
       },
+      async loadWork(repo, threadId) {
+        const thread = get().threads[repo]?.find((t) => t.id === threadId);
+        if (!thread?.worktree) return;
+        try {
+          const work = await backend.assistantWork(repo, threadId);
+          const before = get().work[threadId];
+          // Store réécrit seulement si le travail a changé.
+          if (
+            before?.exists !== work.exists ||
+            before.changes !== work.changes ||
+            before.commits !== work.commits
+          )
+            set((s) => ({ work: { ...s.work, [threadId]: work } }));
+        } catch {
+          // Worktree illisible : pas d'actions de fin.
+        }
+      },
       async select(repo, threadId) {
         set((s) => ({ active: { ...s.active, [repo]: threadId } }));
+        if (threadId) void get().loadWork(repo, threadId);
         if (!threadId || get().transcripts[threadId] || loading.has(threadId)) return;
         loading.set(threadId, []);
         let entries: AssistantEntry[] = [];
@@ -110,12 +133,15 @@ export const useAssistant = create<AssistantState>()(
         set((s) => {
           const transcripts = { ...s.transcripts };
           delete transcripts[threadId];
+          const work = { ...s.work };
+          delete work[threadId];
           return {
             threads: {
               ...s.threads,
               [repo]: (s.threads[repo] ?? []).filter((t) => t.id !== threadId),
             },
             transcripts,
+            work,
             active: s.active[repo] === threadId ? { ...s.active, [repo]: null } : s.active,
           };
         });
@@ -124,6 +150,9 @@ export const useAssistant = create<AssistantState>()(
         const known = (get().threads[repo] ?? []).some((t) => t.id === thread.id);
         get().upsert(repo, thread);
         if (!entry) return;
+        // Fin d'un tour : ce que l'agent a laissé dans le worktree a pu changer.
+        if (entry.kind === 'event' && entry.event.type === 'turn-ended')
+          void get().loadWork(repo, thread.id);
         const buffered = loading.get(thread.id);
         if (buffered) {
           buffered.push(entry);

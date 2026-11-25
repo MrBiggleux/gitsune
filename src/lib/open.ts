@@ -82,6 +82,29 @@ export async function openRepoView(path: string, view: CenterView) {
 }
 
 /**
+ * Ouvre un dépôt (un worktree de l'assistant…) sur ses modifications en cours : graphe au
+ * centre, indexation et zone de commit dans le panneau des détails.
+ */
+export async function openRepoChanges(path: string) {
+  const root = await openRepoPath(path, { readme: false });
+  if (!root) return null;
+  const apply = () => {
+    const repos = useRepos.getState();
+    if (!repos.repos[root]?.info) return false;
+    repos.setView(root, { kind: 'graph' });
+    repos.select(root, { kind: 'wip' });
+    return true;
+  };
+  if (!apply()) {
+    const stop = useRepos.subscribe(() => {
+      if (apply()) stop();
+    });
+    setTimeout(stop, 15_000);
+  }
+  return root;
+}
+
+/**
  * Ouvre un terminal dans le dossier du dépôt (élevé sous Windows si `admin`) : le profil
  * `profile` (`''` : terminal par défaut), sinon celui choisi dans les Réglages.
  */

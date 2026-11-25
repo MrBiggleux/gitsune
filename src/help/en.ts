@@ -575,12 +575,12 @@ export const en: HelpContent = {
             '**Worktree** (checked by default): Gitsune creates an `assistant/…` branch from HEAD and its worktree next to the repository (`<repository>.worktrees/assistant-…`). The agent works there: your working copy stays untouched. Unchecked, it works directly in the repository.',
             'The thread shows its thinking, its plan, each tool (read, search, command, edit with its diff) and its answer in Markdown.',
             '**Permission requested**: before a command or an edit, the agent waits for your choice (Allow, Always allow, Reject), with the diff. The square button interrupts the current turn.',
-            '**Open the worktree** opens it in a tab to review, commit and push as usual.',
+            '**Agent’s work**, at the end of a turn: changed files and commits of the worktree. **Review changes** opens the worktree in a tab (or compares the branch with its start), **Commit** opens it with the thread title as a prefilled message (nothing is committed without you), **Create PR** pushes the branch and opens the pull request creation, **Discard** deletes the thread, the worktree and the branch.',
           ],
         },
         {
           type: 'p',
-          text: '**Skills**: the puzzle-piece button attaches a skill to the request — repository or personal skills (Claude, Copilot, Agents), deployed by Gitsune or by hand. The agent reads its `SKILL.md` before starting, whichever agent you chose.',
+          text: '**Skills**: type `/` in the input (`/setup-extension Payments`) — name, scope and description, ↑ ↓ then Enter — or use the puzzle-piece button to attach a skill to the request — repository or personal skills (Claude, Copilot, Agents), deployed by Gitsune or by hand. The agent reads its `SKILL.md` before starting, whichever agent you chose.',
         },
         {
           type: 'p',

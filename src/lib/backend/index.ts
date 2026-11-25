@@ -4,6 +4,7 @@ import type {
   AssistantEntry,
   AssistantThread,
   AssistantUpdate,
+  AssistantWork,
   SkillRef,
   RepoChange,
   AgentSessionTrace,
@@ -958,8 +959,18 @@ export interface Backend {
   assistantCancel(threadId: string): Promise<void>;
   /** Arrête l'agent d'un fil (repris au prochain message). */
   assistantStop(path: string, threadId: string): Promise<void>;
-  /** Supprime un fil, et son worktree si demandé (sa branche aussi si rien n'y a été commité). */
-  assistantDelete(path: string, threadId: string, removeWorktree: boolean): Promise<void>;
+  /**
+   * Supprime un fil, et son worktree si demandé ; sa branche aussi si rien n'y a été commité,
+   * ou dans tous les cas avec `discard` (travail abandonné).
+   */
+  assistantDelete(
+    path: string,
+    threadId: string,
+    removeWorktree: boolean,
+    discard: boolean,
+  ): Promise<void>;
+  /** Travail laissé dans le worktree d'un fil : fichiers modifiés, commits. */
+  assistantWork(path: string, threadId: string): Promise<AssistantWork>;
   onAssistant(listener: (update: AssistantUpdate) => void): () => void;
   onAiChunk(listener: (chunk: AiChunk) => void): () => void;
   /** Ajoute une clé existante (son `.pub`) d'un autre dossier : l'emplacement est retenu. */
