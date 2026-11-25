@@ -3146,7 +3146,7 @@ pub async fn set_mcp_settings(
     })
     .await?;
     if let Some(bridge) = &state.mcp_bridge {
-        bridge.publish(enabled && write_tools);
+        bridge.publish(enabled && write_tools && !crate::kit::ai_policy().disabled);
     }
     Ok(())
 }
@@ -4038,6 +4038,8 @@ pub async fn assistant_start(
     skills: Vec<crate::assistant::SkillRef>,
     isolate: bool,
 ) -> CmdResult<crate::assistant::AssistantThread> {
+    // Règle du poste vérifiée avant tout : ni worktree ni agent si elle l'interdit.
+    crate::kit::check_agents(crate::kit::ai_policy())?;
     let assistant = state.assistant.clone();
     let (repo, text) = (path.clone(), prompt.clone());
     let thread = blocking(move || assistant.create(&repo, agent, &text, isolate)).await?;
@@ -4053,7 +4055,30 @@ pub async fn assistant_send(
     prompt: String,
     skills: Vec<crate::assistant::SkillRef>,
 ) -> CmdResult<crate::assistant::AssistantThread> {
+    crate::kit::check_agents(crate::kit::ai_policy())?;
     state.assistant.send(&path, &thread_id, &prompt, &skills)
+}
+
+/// Règle du poste pour l'IA (`GITSUNE_AI`) : l'interface masque ce qu'elle interdit, le moteur
+/// le refuse de toute façon.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiPolicy {
+    /// Toutes les fonctions IA coupées.
+    pub disabled: bool,
+    /// Modèle local seulement (ni agents de code, ni services en ligne).
+    pub local_only: bool,
+    pub variable: &'static str,
+}
+
+#[tauri::command]
+pub fn ai_policy() -> AiPolicy {
+    let policy = crate::kit::ai_policy();
+    AiPolicy {
+        disabled: policy.disabled,
+        local_only: policy.local_only,
+        variable: crate::kit::AI_POLICY_VARIABLE,
+    }
 }
 
 /// Réponse à une demande d'autorisation de l'agent.

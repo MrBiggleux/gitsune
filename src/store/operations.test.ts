@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { exclusive, isBusy, useOperations } from './operations';
+import { exclusive, hold, isBusy, throughAgentHold, useOperations } from './operations';
 import { useToasts } from './toasts';
 
 const deferred = () => {
@@ -48,5 +48,37 @@ describe('opérations exclusives par dépôt', () => {
       'non',
     );
     expect(isBusy('/d')).toBe(false);
+  });
+
+  it('tient le dépôt pour l’assistant ; ses propres demandes passent', async () => {
+    const release = hold('/h', 'assistant');
+    expect(useOperations.getState().running['/h']?.kind).toBe('assistant');
+    // Opération de l'utilisateur : refusée ; tâche de fond : abandonnée.
+    expect(await exclusive('/h', 'commit', async () => 'non')).toBeUndefined();
+    expect(await exclusive('/h', 'fetch', async () => 'non', true)).toBeUndefined();
+    // Demande de l'agent (outil MCP confirmé) : passe, puis la tenue revient.
+    const done = await throughAgentHold('/h', () =>
+      exclusive('/h', 'checkout', async () => {
+        expect(useOperations.getState().running['/h']?.kind).toBe('checkout');
+        return 'fait';
+      }),
+    );
+    expect(done).toBe('fait');
+    expect(useOperations.getState().running['/h']?.kind).toBe('assistant');
+    release();
+    expect(isBusy('/h')).toBe(false);
+    expect(await exclusive('/h', 'commit', async () => 'oui')).toBe('oui');
+  });
+
+  it('pose la tenue après l’opération en cours', async () => {
+    const gate = deferred();
+    const first = exclusive('/k', 'pull', () => gate.promise);
+    const release = hold('/k', 'assistant');
+    expect(useOperations.getState().running['/k']?.kind).toBe('pull');
+    gate.resolve();
+    await first;
+    expect(useOperations.getState().running['/k']?.kind).toBe('assistant');
+    release();
+    expect(isBusy('/k')).toBe(false);
   });
 });

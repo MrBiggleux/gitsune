@@ -54,7 +54,26 @@ impl bestiaire_secrets::SecretStore for Secrets {
 /// règle du poste : Gitsune n'en a pas.
 pub fn ai(secrets: Arc<dyn SecretStore>) -> Result<Ai, Error> {
     let client = AiClient::new(identity()).map_err(ai_error)?;
-    Ok(Ai::new(client, Arc::new(Secrets(secrets))))
+    Ok(Ai::new(client, Arc::new(Secrets(secrets))).with_policy(ai_policy()))
+}
+
+/// Variable de la règle du poste pour l'IA (posée par l'administrateur : GPO, MDM, profil) :
+/// `off` coupe toutes les fonctions IA (aides, assistant, serveur MCP), `local` ne permet que
+/// le modèle local (ni agents de code, ni services en ligne).
+pub const AI_POLICY_VARIABLE: &str = "GITSUNE_AI";
+
+/// Règle du poste, lue dans l'environnement.
+pub fn ai_policy() -> bestiaire_ai::Policy {
+    bestiaire_ai::Policy::from_env(AI_POLICY_VARIABLE)
+}
+
+/// Agents de code (Copilot CLI, Claude Code, modèles en ligne) permis par la règle du poste ;
+/// sinon `aiDisabled` (sujet : la variable).
+pub fn check_agents(policy: bestiaire_ai::Policy) -> Result<(), Error> {
+    if policy.disabled || policy.local_only {
+        return Err(Error::new(ErrorCode::AiDisabled).subject(AI_POLICY_VARIABLE));
+    }
+    Ok(())
 }
 
 /// Erreur de la couche IA du kit → erreur de Gitsune : même sujet, même détail. Les codes
@@ -83,15 +102,14 @@ pub fn ai_error(e: bestiaire_ai::Error) -> Error {
         Ai::Network => ErrorCode::Network,
         // Règle du poste (jamais : Gitsune n'en a pas) et demande impossible (paramètre non
         // pris en charge) : erreur du service, le code du kit reste lisible dans le détail.
-        Ai::AiProvider | Ai::AiDisabled | Ai::InvalidInput => ErrorCode::AiProvider,
+        Ai::AiDisabled => ErrorCode::AiDisabled,
+        Ai::AiProvider | Ai::InvalidInput => ErrorCode::AiProvider,
     };
     let mut out = Error::new(code);
     out.subject = e.subject;
     out.detail = match (e.code, e.detail) {
-        (Ai::AiDisabled | Ai::InvalidInput, Some(detail)) => {
-            Some(format!("{} : {detail}", e.code.as_str()))
-        }
-        (Ai::AiDisabled | Ai::InvalidInput, None) => Some(e.code.as_str().to_string()),
+        (Ai::InvalidInput, Some(detail)) => Some(format!("{} : {detail}", e.code.as_str())),
+        (Ai::InvalidInput, None) => Some(e.code.as_str().to_string()),
         (_, detail) => detail,
     };
     out
@@ -186,6 +204,20 @@ mod tests {
             json,
             serde_json::json!({ "code": "missingScope", "subject": "read:project" })
         );
+    }
+
+    #[test]
+    fn regle_du_poste() {
+        use bestiaire_ai::{Error as AiError, ErrorCode as Ai, Policy};
+        let e = ai_error(AiError::new(Ai::AiDisabled).subject(AI_POLICY_VARIABLE));
+        assert_eq!(e.code, ErrorCode::AiDisabled);
+        assert_eq!(e.subject.as_deref(), Some("GITSUNE_AI"));
+        assert!(check_agents(Policy::parse(None)).is_ok());
+        assert!(check_agents(Policy::parse(Some("on"))).is_ok());
+        for value in ["off", "local", "0", "Disabled"] {
+            let e = check_agents(Policy::parse(Some(value))).unwrap_err();
+            assert_eq!(e.code, ErrorCode::AiDisabled, "{value}");
+        }
     }
 
     #[test]

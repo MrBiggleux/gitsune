@@ -80,6 +80,7 @@ import { useRepos } from '../store/repos';
 import { notify } from '../store/toasts';
 import { AccountAvatar } from './dialogs/common';
 import { useSettings } from '../store/settings';
+import { useAssistantAllowed } from '../store/aiPolicy';
 import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { Kbd } from './ui';
@@ -297,6 +298,7 @@ function useCommands(close: () => void): Command[] {
   const t = useT();
   const language = useSettings((s) => s.language);
   const aiEnabled = useSettings((s) => s.aiEnabled);
+  const assistantOk = useAssistantAllowed();
   // Terminaux, scripts et commandes du dépôt actif : relus à l'ouverture de la palette.
   const profiles = useRun((s) => s.profiles);
   const runCommands = useRun((s) => s.commands);
@@ -541,7 +543,7 @@ function useCommands(close: () => void): Command[] {
         shortcut: formatShortcut({ mod: true, alt: true, key: 'B' }, t),
         run: act(() => requestTogglePanel('details')),
       });
-      if (aiEnabled)
+      if (assistantOk)
         add({
           id: 'toggle-assistant',
           label: label('assistant.toggle'),
@@ -773,6 +775,7 @@ function useCommands(close: () => void): Command[] {
     language,
     wsRepos,
     aiEnabled,
+    assistantOk,
     profiles,
     runCommands,
     scripts,

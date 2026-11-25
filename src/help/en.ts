@@ -502,7 +502,7 @@ export const en: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Gitsune can rely on the model of your choice to write and review. Nothing is sent until the provider is set up, nor unless you ask, and only what the request needs. Nothing is ever committed or saved for you: always review the proposal. These features are off by default: the **AI features** switch (Settings › AI) shows them; when off, it hides everything AI-related.',
+          text: 'Gitsune can rely on the model of your choice to write and review. Nothing is sent until the provider is set up, nor unless you ask, and only what the request needs. Nothing is ever committed or saved for you: always review the proposal. These features are off by default: the **AI features** switch (Settings › AI) shows them; when off, it hides everything AI-related. An administrator can set them for the whole machine with the `GITSUNE_AI` environment variable: `off` turns off every AI feature (helpers, assistant, MCP server), `local` only allows the local model (no assistant, no online service); Settings › AI shows it.',
         },
         { type: 'h', text: 'Providers (Settings › AI)' },
         {
@@ -588,7 +588,7 @@ export const en: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'The agent acts on your machine with your rights: read every permission request, commands above all. The worktree limits what it touches in the repository, not on the rest of the machine.',
+          text: 'The agent acts on your machine with your rights: read every permission request, commands above all. The worktree limits what it touches in the repository, not on the rest of the machine. Passwords, tokens and keys found in your messages are masked before sending (“Secrets masked” badge) and never written to the history. Without a worktree, the repository is held while the agent works (“Assistant’s work”): your operations wait for the end of the turn, except those the agent itself asks for through the MCP server, after your approval.',
         },
       ],
     },

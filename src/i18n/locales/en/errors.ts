@@ -164,6 +164,8 @@ export const errors: Messages['errors'] = {
   aiContextExceeded:
     'The request exceeds the context window of {subject}: send fewer changes, or raise it in the local server (LM Studio: Context Length; Ollama: num_ctx).',
   aiProvider: 'Error from the AI service {subject}.',
+  aiDisabled:
+    'AI features are turned off on this machine by the {subject} rule (set by your administrator; `local` only allows the local model, without coding agents).',
   agentTasksDenied:
     'GitHub denies access to Copilot agent tasks ({subject}): this needs a fine-grained (or GitHub App) token with the “Agent tasks” permission, a Copilot plan that includes the cloud agent, and the agent enabled for this repository.',
   claudeMissing:

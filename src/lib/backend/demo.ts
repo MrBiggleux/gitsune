@@ -1822,6 +1822,16 @@ const folderAt = (path: string, folder: string): HookFolder | null => {
 
 export const demoBackend: Backend = {
   ...demoAssistant,
+  // Règle du poste simulée (captures) : `localStorage['gitsune.demo.aiPolicy']` = off | local.
+  async aiPolicy() {
+    let value: string | null = null;
+    try {
+      value = localStorage.getItem('gitsune.demo.aiPolicy');
+    } catch {
+      // Stockage indisponible : aucune règle.
+    }
+    return { disabled: value === 'off', localOnly: value === 'local', variable: 'GITSUNE_AI' };
+  },
   kind: 'demo',
 
   async pickFolder(title) {

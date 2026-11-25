@@ -323,6 +323,17 @@
   l'utilisateur), créer la PR (`git.createPullRequest`), abandonner (worktree et branche
   supprimés même avec des commits). Création, suppression et fin de tâche par
   `assistantActions` (`lib/actions.ts`).
+  Secrets reconnaissables (mots de passe, jetons, clés, chaînes de connexion) masqués par
+  `bestiaire_ai::redact` avant l'envoi et dans l'historique (`masked` sur l'entrée, consigne
+  `MASK_RULE`). Agent dans la copie de travail (sans worktree) : dépôt tenu tant qu'un tour est
+  en cours (`hold` de `store/operations.ts`, « Travail de l'assistant ») ; les demandes MCP
+  confirmées le traversent (`throughAgentHold`), sinon l'agent qui les fait attendrait sa propre
+  fin de tour.
+- **Règle du poste pour l'IA** (`GITSUNE_AI`, `kit::ai_policy`, `Policy` de `bestiaire-ai`) :
+  `off` coupe tout (le service `Ai` refuse, l'assistant et le serveur MCP aussi, le pont des
+  outils d'écriture n'est pas publié, l'interrupteur « Fonctions IA » est éteint et masqué),
+  `local` ne permet que le modèle local (ni assistant, ni service en ligne). Erreur
+  `aiDisabled` (sujet : la variable) ; l'interface la lit par `ai_policy` (`store/aiPolicy.ts`).
 - **Skills personnelles** (`gitsune-core::personal_skills`) : `~/.claude/skills`,
   `~/.copilot/skills` et `~/.agents/skills` (dossier commun à plusieurs assistants), éditées
   dans Réglages › Skills › Globales ; celles qu'une source partagée a déployées (manifeste des

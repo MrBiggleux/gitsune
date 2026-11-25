@@ -8,6 +8,10 @@ export const assist: Messages['assist'] = {
   enabled: 'AI funkcije',
   enabledDesc:
     'AI pomoć, editori skillova i fajlova asistenata. Kad su isključene, ništa u vezi sa AI-jem se ne prikazuje u Gitsune-u i ništa se ne šalje (podrazumevano).',
+  policyOff:
+    'AI funkcije su isključene na ovom računaru pravilom {variable}, koje je postavio vaš administrator.',
+  policyLocal:
+    'Pravilo računara {variable}=local: dozvoljen je samo lokalni model; asistent (agenti za kod) i onlajn servisi su isključeni.',
   providerDesc: 'Dobavljač dobija samo ono što zatražite da obradi.',
   providers: {
     anthropic: 'Claude (Anthropic)',

@@ -232,6 +232,9 @@ pub enum ErrorCode {
     /// Autre erreur du service d'IA, ou réponse illisible ; `subject` : l'hôte ou le
     /// fournisseur, `detail` : le statut et le message du service.
     AiProvider,
+    /// Fonctions IA coupées par la règle du poste (`GITSUNE_AI=off`, ou `local` pour une demande
+    /// qui sort du poste) ; `subject` : la variable.
+    AiDisabled,
     /// API des tâches de l'agent cloud de Copilot refusée (jeton, permission « Agent tasks »,
     /// agent non activé) ; `subject` : l'hôte, `detail` : le message de GitHub.
     AgentTasksDenied,
@@ -517,6 +520,7 @@ impl fmt::Display for Error {
             ErrorCode::AiModelMissing => format!("modèle introuvable : {s}"),
             ErrorCode::AiContextExceeded => format!("demande trop longue pour le contexte de {s}"),
             ErrorCode::AiProvider => format!("erreur du service d'IA « {s} »"),
+            ErrorCode::AiDisabled => format!("fonctions IA désactivées sur ce poste ({s})"),
             ErrorCode::AgentTasksDenied => format!("tâches de l'agent Copilot refusées par {s}"),
             ErrorCode::ClaudeMissing => "Claude Code (CLI claude) introuvable".to_string(),
             ErrorCode::CopilotMissing => "GitHub Copilot CLI introuvable".to_string(),

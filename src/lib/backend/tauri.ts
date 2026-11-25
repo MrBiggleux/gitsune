@@ -437,6 +437,7 @@ export const tauriBackend: Backend = {
   aiResolveConflicts: (request, opId) => call<never>('ai_resolve_conflicts')({ request, opId }),
   aiCancel: (opId) => call<void>('ai_cancel')({ opId }),
   assistantAgents: () => call<never>('assistant_agents')(),
+  aiPolicy: () => call<never>('ai_policy')(),
   assistantThreads: (path) => call<never>('assistant_threads')({ path }),
   assistantTranscript: (path, threadId) => call<never>('assistant_transcript')({ path, threadId }),
   assistantStart: (path, agent, prompt, skills, isolate) =>

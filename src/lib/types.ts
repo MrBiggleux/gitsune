@@ -2494,8 +2494,20 @@ export interface AssistantThread {
   busy: boolean;
 }
 
-/** Entrée enregistrée d'un fil (`ThreadEntry` du kit), avec les skills d'une demande. */
-export type AssistantEntry = ThreadEntry & { skills?: string[] };
+/**
+ * Entrée enregistrée d'un fil (`ThreadEntry` du kit), avec les skills d'une demande et
+ * `masked` quand des secrets y ont été masqués avant l'envoi.
+ */
+export type AssistantEntry = ThreadEntry & { skills?: string[]; masked?: boolean };
+
+/** Règle du poste pour l'IA (`GITSUNE_AI`, posée par l'administrateur). */
+export interface AiPolicy {
+  /** Toutes les fonctions IA coupées. */
+  disabled: boolean;
+  /** Modèle local seulement : ni assistant (agents de code), ni services en ligne. */
+  localOnly: boolean;
+  variable: string;
+}
 
 /** Travail laissé par l'agent dans le worktree d'un fil (actions de fin de tâche). */
 export interface AssistantWork {

@@ -5864,6 +5864,10 @@ button.history-card-pr.merged {
   font-size: 11px;
   white-space: nowrap;
 }
+.assistant-chip.masked {
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--border));
+  color: var(--ok);
+}
 .assistant-chip.removable {
   cursor: pointer;
 }

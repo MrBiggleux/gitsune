@@ -582,6 +582,7 @@ pub fn assistant_prompt(
     text: &str,
     skills: &[crate::assistant::SkillRef],
     first: Option<&crate::assistant::AssistantThread>,
+    masked: bool,
 ) -> String {
     let mut message = String::new();
     if let Some(thread) = first {
@@ -594,6 +595,9 @@ pub fn assistant_prompt(
         }
     }
     message.push_str(text.trim());
+    if masked {
+        message.push_str(&format!("\n\n({})", bestiaire_ai::prompt::MASK_RULE));
+    }
     if !skills.is_empty() {
         message.push_str(
             "\n\nUse these skills for this request: read each SKILL.md first (and the files it \
@@ -608,9 +612,23 @@ pub fn assistant_prompt(
 
 #[cfg(test)]
 mod tests {
-    use bestiaire_ai::Provider;
-
     use super::*;
+
+    #[test]
+    fn demande_a_un_agent() {
+        let skills = [crate::assistant::SkillRef {
+            name: "revue".into(),
+            path: "/s/revue/SKILL.md".into(),
+        }];
+        let plain = assistant_prompt("Relis le diff", &[], None, false);
+        assert_eq!(plain, "Relis le diff");
+        let full = assistant_prompt("Relis", &skills, None, true);
+        assert!(full.starts_with("Relis\n\n("));
+        assert!(full.contains("never ask for it"));
+        assert!(full.contains("- revue: /s/revue/SKILL.md"));
+    }
+
+    use bestiaire_ai::Provider;
 
     #[test]
     fn revue_de_pr_annotee() {

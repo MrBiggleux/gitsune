@@ -6,6 +6,10 @@ export const assist = {
   enabled: 'Fonctions IA',
   enabledDesc:
     'Aides IA, éditeurs de skills et des fichiers d’assistants. Désactivées, rien de ce qui touche à l’IA n’apparaît dans Gitsune et rien n’est envoyé (réglage par défaut).',
+  policyOff:
+    'Fonctions IA désactivées sur ce poste par la règle {variable}, posée par votre administrateur.',
+  policyLocal:
+    'Règle du poste {variable}=local : seul le modèle local est permis ; l’assistant (agents de code) et les services en ligne sont désactivés.',
   providerDesc: 'Le fournisseur reçoit seulement ce que vous lui demandez de traiter.',
   providers: {
     anthropic: 'Claude (Anthropic)',

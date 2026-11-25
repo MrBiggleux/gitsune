@@ -25,6 +25,7 @@ import {
   Puzzle,
   RefreshCw,
   Search,
+  ShieldCheck,
   ShieldQuestion,
   Sparkles,
   Square,
@@ -42,6 +43,7 @@ import {
   clipOutput,
   formatCost,
   matchSkills,
+  maskedKeys,
   skillsByKey,
   slashQuery,
   stableItems,
@@ -380,6 +382,7 @@ function ThreadView({ path, thread }: { path: string; thread: AssistantThread })
     return next;
   }, [entries]);
   const skills = useMemo(() => skillsByKey(entries ?? []), [entries]);
+  const masked = useMemo(() => maskedKeys(entries ?? []), [entries]);
   const waiting = items.some((i) => i.kind === 'permission' && i.answer === null);
   const busy = thread.busy;
   const onAnswer = useCallback(
@@ -429,6 +432,7 @@ function ThreadView({ path, thread }: { path: string; thread: AssistantThread })
                 <ThreadRow
                   item={item}
                   skills={item.kind === 'user' ? skills.get(item.key) : undefined}
+                  masked={masked.has(item.key)}
                   rules={rules}
                   answerable={thread.live}
                   onAnswer={onAnswer}
@@ -476,6 +480,8 @@ function Dots() {
 interface RowProps {
   item: ThreadItem;
   skills: string[] | undefined;
+  /** Demande dont des secrets ont été masqués avant l'envoi. */
+  masked: boolean;
   rules: LinkRule[];
   /** Agent lancé : ses autorisations en attente peuvent recevoir une réponse. */
   answerable: boolean;
@@ -483,23 +489,17 @@ interface RowProps {
 }
 
 /** Ligne d'un fil. Astuce React : `memo` + props stables, seule la ligne changée se redessine. */
-const ThreadRow = memo(function ThreadRow({ item, skills, rules, answerable, onAnswer }: RowProps) {
+const ThreadRow = memo(function ThreadRow({
+  item,
+  skills,
+  masked,
+  rules,
+  answerable,
+  onAnswer,
+}: RowProps) {
   switch (item.kind) {
     case 'user':
-      return (
-        <div className="assistant-user">
-          <div className="assistant-bubble">{item.text}</div>
-          {skills && (
-            <div className="assistant-chips">
-              {skills.map((s) => (
-                <span key={s} className="assistant-chip">
-                  <Puzzle size={11} /> {s}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      );
+      return <UserBubble text={item.text} skills={skills} masked={masked} />;
     case 'message':
       return <Markdown source={item.text} rules={rules} className="assistant-message" />;
     case 'thought':
@@ -516,6 +516,38 @@ const ThreadRow = memo(function ThreadRow({ item, skills, rules, answerable, onA
       return <AgentError item={item} />;
   }
 });
+
+/** Demande de l'utilisateur : texte, secrets masqués, skills jointes. */
+function UserBubble({
+  text,
+  skills,
+  masked,
+}: {
+  text: string;
+  skills: string[] | undefined;
+  masked: boolean;
+}) {
+  const t = useT();
+  return (
+    <div className="assistant-user">
+      <div className="assistant-bubble">{text}</div>
+      {(skills || masked) && (
+        <div className="assistant-chips">
+          {masked && (
+            <span className="assistant-chip masked" title={t('assistant.maskedTitle')}>
+              <ShieldCheck size={11} /> {t('assistant.masked')}
+            </span>
+          )}
+          {skills?.map((s) => (
+            <span key={s} className="assistant-chip">
+              <Puzzle size={11} /> {s}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function Thought({ text }: { text: string }) {
   const t = useT();

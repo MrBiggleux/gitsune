@@ -70,10 +70,14 @@ pub struct AssistantThread {
 )]
 pub enum ThreadEntry {
     User {
+        /// Texte envoyé, secrets reconnaissables déjà masqués (jamais écrits sur le disque).
         text: String,
         /// Skills demandées avec ce message (noms).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         skills: Vec<String>,
+        /// Des secrets ont été masqués avant l'envoi.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        masked: bool,
         at: i64,
     },
     Event {
@@ -410,7 +414,8 @@ impl Assistant {
         let thread = AssistantThread {
             id,
             agent,
-            title: title_of(prompt),
+            // Titre tiré de la demande masquée : aucun secret dans `threads.json`.
+            title: title_of(&bestiaire_ai::redact(prompt)),
             created_at: at,
             updated_at: at,
             cwd,
@@ -499,13 +504,18 @@ impl Assistant {
         }
 
         let mut inner = self.lock();
+        // Secrets reconnaissables (mots de passe, jetons, clés, chaînes de connexion) masqués
+        // avant l'envoi à l'agent et dans l'historique.
+        let safe = bestiaire_ai::redact(text);
+        let masked = safe != text;
         let entry = ThreadEntry::User {
-            text: text.to_string(),
+            text: safe.clone(),
             skills: skills.iter().map(|s| s.name.clone()).collect(),
+            masked,
             at: now(),
         };
         self.record(&mut inner, repo, id, &entry);
-        let message = crate::ai::assistant_prompt(text, skills, first.then_some(&thread));
+        let message = crate::ai::assistant_prompt(&safe, skills, first.then_some(&thread), masked);
         let Some(live) = inner.live.get_mut(id) else {
             return Err(err!(NotFound, id));
         };
@@ -802,6 +812,14 @@ mod tests {
     }
 
     #[test]
+    fn titles_never_hold_secrets() {
+        let title = title_of(&bestiaire_ai::redact(
+            "Échec avec password=Sup3rS3cret! en recette",
+        ));
+        assert!(!title.contains("Sup3rS3cret"), "{title}");
+    }
+
+    #[test]
     fn titles_are_clipped() {
         assert_eq!(title_of("\n  Ajoute un test\nsuite"), "Ajoute un test");
         let long = "a".repeat(200);
@@ -820,7 +838,9 @@ mod tests {
         assert_eq!(json["requestId"], "r1");
         let user: ThreadEntry =
             serde_json::from_str(r#"{"kind":"user","text":"x","at":1}"#).unwrap();
-        assert!(matches!(user, ThreadEntry::User { skills, .. } if skills.is_empty()));
+        assert!(
+            matches!(user, ThreadEntry::User { skills, masked, .. } if skills.is_empty() && !masked)
+        );
         let event = ThreadEntry::Event {
             event: AgentEvent::Message { text: "hi".into() },
             at: 2,

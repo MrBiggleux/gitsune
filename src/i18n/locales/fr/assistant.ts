@@ -115,4 +115,7 @@ export const assistant = {
     'Le fil, son historique, son worktree et la branche {branch} seront supprimés, commits compris.',
   slashHint: 'Skills : ↑ ↓ pour choisir, Entrée pour joindre, Échap pour fermer',
   slashNone: 'Aucune skill ne correspond',
+  masked: 'Secrets masqués',
+  maskedTitle:
+    'Des mots de passe, jetons ou clés reconnus dans ce message ont été masqués avant l’envoi à l’agent (••••••).',
 };

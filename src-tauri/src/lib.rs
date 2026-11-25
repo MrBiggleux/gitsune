@@ -69,6 +69,13 @@ pub fn run_mcp() -> i32 {
         eprintln!("Gitsune : dossier de configuration introuvable.");
         return 1;
     };
+    if kit::ai_policy().disabled {
+        eprintln!(
+            "Le serveur MCP de Gitsune est coupé par la règle du poste ({}).",
+            kit::AI_POLICY_VARIABLE
+        );
+        return 1;
+    }
     if !gitsune_core::mcp::settings(&config.join("mcp.json")).enabled {
         eprintln!(
             "Le serveur MCP de Gitsune est désactivé : activez-le dans Gitsune, Réglages › IA › \
@@ -170,7 +177,7 @@ pub fn run() {
             .inspect_err(|e| log::warn!("pont MCP non démarré : {e}"))
             .ok();
             if let Some(bridge) = &mcp_bridge {
-                bridge.publish(mcp.enabled && mcp.write_tools);
+                bridge.publish(mcp.enabled && mcp.write_tools && !kit::ai_policy().disabled);
             }
             app.manage(AppState {
                 accounts: Arc::new(accounts),
@@ -418,6 +425,7 @@ pub fn run() {
             commands::generate_ssh_key,
             commands::upload_ssh_key,
             commands::ai_status,
+            commands::ai_policy,
             commands::assistant_agents,
             commands::assistant_threads,
             commands::assistant_transcript,

@@ -182,6 +182,8 @@ export const errors = {
   aiContextExceeded:
     'La demande dépasse la fenêtre de contexte de {subject} : envoyez moins de modifications, ou augmentez-la dans le serveur local (LM Studio : Context Length ; Ollama : num_ctx).',
   aiProvider: 'Erreur du service d’IA {subject}.',
+  aiDisabled:
+    'Fonctions IA désactivées sur ce poste par la règle {subject} (posée par votre administrateur ; `local` ne permet que le modèle local, sans agents de code).',
   agentTasksDenied:
     'GitHub refuse l’accès aux tâches de l’agent Copilot ({subject}) : il faut un jeton à granularité fine (ou d’application GitHub) avec la permission « Agent tasks », un abonnement Copilot qui inclut l’agent cloud, et l’agent activé pour ce dépôt.',
   claudeMissing:

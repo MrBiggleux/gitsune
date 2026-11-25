@@ -15,5 +15,6 @@ export const operations: Messages['operations'] = {
     reset: 'Reset',
     discard: 'Discarding changes',
     prune: 'Branch cleanup',
+    assistant: 'Assistant’s work',
   },
 };

@@ -14,5 +14,6 @@ export const operations = {
     reset: 'Reset',
     discard: 'Abandon de modifications',
     prune: 'Nettoyage des branches',
+    assistant: 'Travail de l’assistant',
   },
 };

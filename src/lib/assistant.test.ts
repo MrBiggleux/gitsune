@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   answerTone,
   clipOutput,
+  maskedKeys,
   matchSkills,
   skillsByKey,
   slashQuery,
@@ -46,6 +47,10 @@ describe('assistant', () => {
     expect(done[1]).not.toBe(first[1]);
     expect(done[1]).toMatchObject({ tool: { status: 'completed', title: 'Lire a.ts' } });
     expect(skillsByKey(entries).get('e0')).toEqual(['revue']);
+    expect(maskedKeys(entries).size).toBe(0);
+    expect(maskedKeys([{ kind: 'user', text: 'pwd=••••••', at: 1, masked: true }]).has('e0')).toBe(
+      true,
+    );
   });
 
   it('lit la réponse à une autorisation', () => {

@@ -57,6 +57,15 @@ export function skillsByKey(entries: AssistantEntry[]): Map<string, string[]> {
   return map;
 }
 
+/** Demandes dont des secrets ont été masqués avant l'envoi, par clé d'élément. */
+export function maskedKeys(entries: AssistantEntry[]): Set<string> {
+  const keys = new Set<string>();
+  entries.forEach((entry, i) => {
+    if (entry.kind === 'user' && entry.masked) keys.add(`e${i}`);
+  });
+  return keys;
+}
+
 /** Réponse donnée à une autorisation : accordée, refusée ou retirée par l'agent. */
 export function answerTone(
   answer: string,
