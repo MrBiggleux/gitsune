@@ -50,6 +50,8 @@ export type CenterView =
   /** Relecture d'une pull request (fichiers, discussions, revue). */
   | { kind: 'pr-review'; number: number }
   | { kind: 'issues' }
+  /** Sécurité : alertes GitHub Advanced Security et fichiers SARIF. */
+  | { kind: 'security' }
   | { kind: 'stats' }
   /** Agents cloud : tâches Copilot, sessions Claude Code. */
   | { kind: 'agents' }

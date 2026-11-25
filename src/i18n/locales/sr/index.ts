@@ -34,6 +34,7 @@ import { compare } from './compare';
 import { jira } from './jira';
 import { deployments } from './deployments';
 import { run } from './run';
+import { security } from './security';
 
 export const sr: Messages = {
   common,
@@ -71,4 +72,5 @@ export const sr: Messages = {
   jira,
   deployments,
   run,
+  security,
 };

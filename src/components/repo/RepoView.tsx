@@ -46,6 +46,7 @@ import {
   ConflictView,
   IssuesView,
   PrReview,
+  SecurityView,
   PullRequests,
   RepoStatsView,
 } from '../LazyViews';
@@ -315,6 +316,8 @@ export function RepoView({ path }: { path: string }) {
       <PrReview key={view.number} path={path} number={view.number} />
     ) : view.kind === 'issues' ? (
       <IssuesView path={path} />
+    ) : view.kind === 'security' ? (
+      <SecurityView path={path} />
     ) : view.kind === 'stats' ? (
       <RepoStatsView path={path} />
     ) : view.kind === 'agents' ? (

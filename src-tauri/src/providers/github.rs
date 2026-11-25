@@ -24,14 +24,16 @@ use crate::kit;
 
 /// Portées du jeton classique utilisées par Gitsune : dépôts, workflows (pousser un fichier
 /// de `.github/workflows`), organisations et projets des issues en lecture, clés SSH (ajout
-/// depuis Réglages › Clés SSH). Les mêmes que celles pré-cochées par l'interface
-/// (`GITHUB_SCOPES`, AccountsDialog.tsx) et demandées par la connexion par code.
-pub(crate) const SCOPES: [&str; 5] = [
+/// depuis Réglages › Clés SSH), alertes de sécurité (vue Sécurité : code scanning, Dependabot,
+/// secret scanning). Les mêmes que celles pré-cochées par l'interface (`GITHUB_SCOPES`,
+/// AccountsDialog.tsx) et demandées par la connexion par code.
+pub(crate) const SCOPES: [&str; 6] = [
     "repo",
     "workflow",
     "read:org",
     "read:project",
     "write:public_key",
+    "security_events",
 ];
 
 /// Client GitHub du kit, partagé par toute l'application (reprises, limites de débit vues).

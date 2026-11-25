@@ -324,6 +324,36 @@ export const sr: HelpContent = {
         },
       ],
     },
+    security: {
+      title: 'Bezbednost',
+      summary:
+        'Upozorenja GitHub Advanced Security (code scanning, Dependabot, tajne) i SARIF fajlovi.',
+      keywords:
+        'bezbednost ghas github advanced security code scanning codeql dependabot zavisnosti ranjivosti secret scanning tajne sarif ci analiza upozorenje',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Dugme **Bezbednost** na traci alata (GitHub repozitorijum) ili paleta ({key:palette}) otvara prikaz Bezbednost. Ništa se ne čita sa GitHub-a pre otvaranja; svaka lista se čuva pet minuta, **Osveži** je ponovo čita.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Code scanning** (CodeQL ili drugi alat): otvorena upozorenja **ove grane**, **njenog PR-a** (pull request otvoren iz grane) ili **podrazumevane grane**. CodeQL u podrazumevanoj konfiguraciji analizira samo podrazumevanu granu, zaštićene grane i pull request-ove ka njima: radna grana se vidi kroz svoj PR.',
+            '**Dependabot**: ranjive zavisnosti podrazumevane grane (paket, savet, manifest).',
+            '**Tajne**: objavljene tajne otkrivene u repozitorijumu (često samo za administratore). Gitsune nikada ne čita njihovu vrednost.',
+            '**SARIF fajl**: rezultati analize urađene negde drugde, najčešće u CI-ju, dok GitHub Advanced Security nije uključen za repozitorijum. Nedavno otvoreni fajlovi ostaju ponuđeni.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Lista se grupiše po **ozbiljnosti**, **pravilu** ili **fajlu**. Detalji prikazuju poruku, pomoć za pravilo, a za CodeQL i **tok podataka** od izvora do osetljive tačke; klik na lokaciju otvara fajl na pravom redu (blame). Apsolutna putanja iz SARIF-a napravljenog na drugoj mašini svodi se na repozitorijum po imenu njegovog foldera.',
+        },
+        {
+          type: 'tip',
+          text: 'Pristup odbijen: GitHub Advanced Security možda nije uključen za repozitorijum, ili token nema opseg `security_events` (klasični token) ili dozvolu čitanja upozorenja (token sa finim ovlašćenjima); vidite [Naloge](#accounts).',
+        },
+      ],
+    },
     flow: {
       title: 'Git Flow',
       summary: 'Grane feature, release, hotfix i bugfix, kompatibilne sa `git flow`.',

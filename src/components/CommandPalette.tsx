@@ -464,6 +464,13 @@ function useCommands(close: () => void): Command[] {
         icon: <GitPullRequest size={15} />,
         run: act(() => useRepos.getState().setView(p, { kind: 'prs' })),
       });
+      // Sécurité : alertes GitHub Advanced Security, et fichiers SARIF pour tout dépôt.
+      add({
+        id: 'security',
+        label: label('security.palette'),
+        icon: <ShieldAlert size={15} />,
+        run: act(() => useRepos.getState().setView(p, { kind: 'security' })),
+      });
       const issueHost = repo.info.remotes.find((r) => supportsIssues(r.hosted?.provider))?.hosted;
       if (issueHost) {
         const openIssues = (tab: 'issues' | 'projects') => () => {

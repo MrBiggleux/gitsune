@@ -18,6 +18,7 @@ mod links;
 mod programs;
 mod providers;
 mod repo_filter;
+mod sarif;
 mod scripts;
 mod secrets;
 mod ssh_keys;
@@ -359,6 +360,10 @@ pub fn run() {
             commands::org_repos,
             commands::org_pull_requests,
             commands::issues,
+            commands::code_scanning_alerts,
+            commands::code_scanning_alert,
+            commands::security_alerts,
+            commands::read_sarif,
             commands::issue_detail,
             commands::issue_meta,
             commands::issue_titles,

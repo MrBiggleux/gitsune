@@ -170,11 +170,11 @@ const blankInput = (provider: ProviderKind = 'github'): AccountInput => ({
 
 /**
  * Portées pré-cochées du jeton classique GitHub : dépôts, workflows (pousser un fichier de
- * `.github/workflows`), organisations, projets des issues en lecture, et clés SSH (ajout
- * depuis Réglages › Clés SSH). Les mêmes que `SCOPES` du moteur (providers/github.rs), qui
+ * `.github/workflows`), organisations, projets des issues en lecture, clés SSH (ajout
+ * depuis Réglages › Clés SSH) et alertes de sécurité (vue Sécurité). Les mêmes que `SCOPES` du moteur (providers/github.rs), qui
  * signale celles qui manquent à la vérification du jeton.
  */
-const GITHUB_SCOPES = 'repo,workflow,read:org,read:project,write:public_key';
+const GITHUB_SCOPES = 'repo,workflow,read:org,read:project,write:public_key,security_events';
 
 /** Hôte GitHub du compte (github.com ou GitHub Enterprise Server). */
 const githubHost = (input: AccountInput) =>

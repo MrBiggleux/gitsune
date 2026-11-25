@@ -11,6 +11,7 @@ mod github_agents;
 mod github_issues;
 pub mod github_org;
 mod github_review;
+pub mod github_security;
 mod gitlab;
 mod gitlab_issues;
 mod gitlab_review;

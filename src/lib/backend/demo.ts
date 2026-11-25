@@ -149,6 +149,12 @@ import {
   demoUpdateSource,
 } from './demoSources';
 import { fakeCommitId, initialSubmodules } from './demoSubmodules';
+import {
+  DEMO_DEPENDABOT,
+  DEMO_SARIF,
+  demoCodeScanning,
+  demoCodeScanningAlert,
+} from './demoSecurity';
 import type { Backend } from './index';
 import {
   ancestors,
@@ -1668,6 +1674,16 @@ function issueTarget(path: string, accountId?: string) {
 /** Identité de la personne connectée chez l'hébergeur (UUID chez Bitbucket). */
 const viewerOf = (store: ReturnType<typeof demoIssueStore>, account: Account) =>
   store.viewer ?? account.username;
+
+/** Vue Sécurité (démo) : comme le moteur, GitHub seulement, avec un compte et un jeton. */
+function securitySession(path: string, accountId?: string) {
+  const { hosted, account } = issueTarget(path, accountId);
+  if (!hosted) return fail('noRemote');
+  if (hosted.provider !== 'github') return fail('unsupportedProvider', hosted.provider);
+  if (!account) return fail('accountNotFound', hosted.host);
+  if (!account.hasToken) return fail('missingToken', account.label);
+  return { hosted, account };
+}
 
 /** Issues (démo) : compte et données, ou erreur structurée comme le moteur. */
 function issueSession(path: string, accountId?: string) {
@@ -4585,6 +4601,33 @@ export const demoBackend: Backend = {
     await sleep(400);
     repoAt(path);
     if (!prompt.trim()) fail('emptyMessage');
+  },
+  async codeScanningAlerts(path, accountId, reference) {
+    await sleep(250 + Math.floor(runtimeRng() * 300));
+    securitySession(path, accountId);
+    // Comme GitHub : 404 « no analysis found » pour une référence jamais analysée.
+    const items = demoCodeScanning(reference) ?? fail('providerNotFound', reference ?? '');
+    return copy({ items, truncated: false });
+  },
+  async codeScanningAlert(path, accountId, number) {
+    await sleep(150);
+    securitySession(path, accountId);
+    return copy(demoCodeScanningAlert(number) ?? fail('providerNotFound', `#${number}`));
+  },
+  async securityAlerts(path, accountId, kind) {
+    await sleep(200 + Math.floor(runtimeRng() * 250));
+    securitySession(path, accountId);
+    // Secret scanning : réservé aux administrateurs du dépôt (403 pour la démo).
+    if (kind === 'secret-scanning') fail('forbidden', 'github.com');
+    return copy({ items: DEMO_DEPENDABOT, truncated: false });
+  },
+  async pickSarifFile(title) {
+    return window.prompt(title ?? 'Fichier SARIF (démo)', `${DEMO_ROOT}/rapports/codeql.sarif`);
+  },
+  async readSarif(file) {
+    await sleep(120);
+    if (!/\.(sarif|json)$/i.test(file)) fail('invalidSarif', file);
+    return copy(DEMO_SARIF);
   },
   async issues(path, accountId, query) {
     await sleep(300 + Math.floor(runtimeRng() * 400));
