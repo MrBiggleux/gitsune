@@ -29,10 +29,12 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   memo,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import { useT } from '../../i18n';
@@ -253,14 +255,48 @@ function usePick(
   );
 }
 
+/** Touches de déplacement : fichier suivant, précédent, premier, dernier. */
+const MOVES: Record<string, (index: number, count: number) => number> = {
+  ArrowDown: (i, n) => Math.min(n - 1, i + 1),
+  ArrowUp: (i) => Math.max(0, i - 1),
+  Home: () => 0,
+  End: (_, n) => n - 1,
+};
+
+/**
+ * Navigation au clavier dans une liste de fichiers (focus pris au clic) : Haut et Bas
+ * ouvrent le fichier voisin dans l'ordre affiché (l'aperçu suit), Début et Fin le premier
+ * et le dernier. Les dossiers repliés sont sautés.
+ */
+function useKeyNav(visible: FileChange[], selected: string | null | undefined, pick: Pick) {
+  return useCallback(
+    (e: KeyboardEvent<HTMLDivElement>) => {
+      const move = MOVES[e.key];
+      if (!move || !visible.length || e.altKey || e.ctrlKey || e.metaKey) return;
+      // Une case à cocher ou un bouton de la ligne garde ses propres touches.
+      if ((e.target as Element).closest('input, button, textarea')) return;
+      e.preventDefault();
+      const current = visible.findIndex((f) => f.path === selected);
+      const next = current < 0 ? 0 : move(current, visible.length);
+      if (next !== current)
+        pick(visible[next], { ctrlKey: false, metaKey: false, shiftKey: false });
+    },
+    [visible, selected, pick],
+  );
+}
+
 function FlatList(props: FileListProps) {
   const { files, selected, selection, onContextMenu, actions, leading } = props;
   const pick = usePick(files, props);
+  const onKeyDown = useKeyNav(files, selected, pick);
+  const active = files.findIndex((f) => f.path === selected);
   return (
     <Rows
       className="file-list"
       role="list"
       count={files.length}
+      active={active}
+      onKeyDown={onKeyDown}
       render={(index, style) => {
         const file = files[index];
         const { file: name, dir } = splitPath(file.path);
@@ -294,20 +330,31 @@ interface RowsProps {
   className: string;
   role: string;
   count: number;
+  /** Ligne du fichier ouvert : gardée visible (navigation au clavier). */
+  active?: number;
+  onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
   /** Ligne `index` ; `style` la place dans la liste virtualisée (sinon `undefined`). */
   render: (index: number, style?: CSSProperties) => ReactNode;
 }
 
 /** Lignes d'une liste de fichiers : toutes, ou seulement les visibles si elles sont nombreuses. */
 function Rows(props: RowsProps) {
-  if (props.count < VIRTUAL_FROM) {
-    return (
-      <div className={props.className} role={props.role}>
-        {Array.from({ length: props.count }, (_, i) => props.render(i))}
-      </div>
-    );
-  }
+  if (props.count < VIRTUAL_FROM) return <PlainRows {...props} />;
   return <VirtualRows {...props} />;
+}
+
+function PlainRows({ className, role, count, render, active = -1, onKeyDown }: RowsProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Fichier ouvert hors de vue (flèches) : la liste défile juste ce qu'il faut.
+  useEffect(() => {
+    const row = active >= 0 ? ref.current?.children[active] : null;
+    row?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+  return (
+    <div ref={ref} className={className} role={role} tabIndex={0} onKeyDown={onKeyDown}>
+      {Array.from({ length: count }, (_, i) => render(i))}
+    </div>
+  );
 }
 
 /** Premier ancêtre qui défile verticalement (la liste n'a pas sa propre barre). */
@@ -324,7 +371,7 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
  * fonction » (callback ref) est appelée quand l'élément apparaît ; elle peut mettre à jour
  * l'état, contrairement à un effet qui provoquerait un second rendu en cascade.
  */
-function VirtualRows({ className, role, count, render }: RowsProps) {
+function VirtualRows({ className, role, count, render, active = -1, onKeyDown }: RowsProps) {
   const [host, setHost] = useState<{ scroller: HTMLElement | null; offset: number }>({
     scroller: null,
     offset: 0,
@@ -344,11 +391,16 @@ function VirtualRows({ className, role, count, render }: RowsProps) {
     scrollMargin: host.offset,
     overscan: 10,
   });
+  useEffect(() => {
+    if (active >= 0 && host.scroller) virtualizer.scrollToIndex(active, { align: 'auto' });
+  }, [active, host.scroller, virtualizer]);
   return (
     <div
       ref={attach}
       className={className}
       role={role}
+      tabIndex={0}
+      onKeyDown={onKeyDown}
       style={{ height: virtualizer.getTotalSize(), position: 'relative' }}
     >
       {virtualizer.getVirtualItems().map((item) =>
@@ -383,6 +435,13 @@ function FileTree(props: FileListProps) {
   // pour les plages de la sélection.
   const order = useMemo(() => fileOrder(tree), [tree]);
   const pick = usePick(order, props);
+  // Clavier : fichiers visibles seulement (ceux des dossiers repliés sont sautés).
+  const visible = useMemo(
+    () => rows.flatMap((r) => (r.node.kind === 'file' ? [r.node.file] : [])),
+    [rows],
+  );
+  const onKeyDown = useKeyNav(visible, selected, pick);
+  const active = rows.findIndex((r) => r.node.kind === 'file' && r.node.file.path === selected);
   const toggle = (path: string) =>
     setCollapsed((c) => {
       const next = new Set(c);
@@ -400,6 +459,8 @@ function FileTree(props: FileListProps) {
       className="file-list tree"
       role="tree"
       count={rows.length}
+      active={active}
+      onKeyDown={onKeyDown}
       render={(index, style) => {
         const { node, depth } = rows[index];
         return node.kind === 'dir' ? (

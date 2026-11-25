@@ -27,6 +27,7 @@ import type {
   WorkingStatus,
   CompareMode,
 } from '../lib/types';
+import { isBusy } from './operations';
 import { useFileChanges } from './fileChanges';
 import { ALL_BRANCHES, scopeBranch, scopeOf, useGraphScope, type GraphScope } from './graphScope';
 import { hiddenPatternsOf, useRepoSettings } from './repoSettings';
@@ -462,6 +463,9 @@ export const useRepos = create<ReposState>()((set, get) => {
       useFileChanges.getState().note(change);
       const need = needOf(change);
       if (!need.status && !need.refs) return;
+      // Opération en cours (pull, checkout, stash…) : ses écritures intermédiaires (fichiers
+      // à moitié extraits) ne s'affichent pas ; elle relit le dépôt à sa fin.
+      if (isBusy(change.path)) return;
       if (isCovered(starts.get(change.path), need, change.at)) return;
       void queueRefresh(change.path, need, true);
     },

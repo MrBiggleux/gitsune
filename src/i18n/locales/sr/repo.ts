@@ -195,6 +195,12 @@ export const repo: Messages['repo'] = {
     newTagHere: 'Novi tag ovde…',
     rename: 'Preimenuj…',
     push: 'Push',
+    pushAhead: {
+      one: 'Push ({count} commit unapred)',
+      few: 'Push ({count} commita unapred)',
+      other: 'Push ({count} commitova unapred)',
+    },
+    publish: 'Objavi (push na remote)',
     pushTags: 'Push tagova',
     copyName: 'Kopiraj ime',
     delete: 'Obriši…',

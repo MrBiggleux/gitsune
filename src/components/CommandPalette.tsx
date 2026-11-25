@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   GitCompareArrows,
   Archive,
+  Eraser,
   ArrowDownToLine,
   ChartColumnBig,
   CircleHelp,
@@ -372,6 +373,12 @@ function useCommands(close: () => void): Command[] {
         hint: head.branch ?? undefined,
         icon: <GitCompareArrows size={15} />,
         run: act(() => openCompare(p, head.branch ?? 'HEAD', '')),
+      });
+      add({
+        id: 'prune-branches',
+        label: label('dialogs.prune.menu'),
+        icon: <Eraser size={15} />,
+        run: act(() => ui.open({ kind: 'prune-branches', path: p })),
       });
       add({
         id: 'stash',

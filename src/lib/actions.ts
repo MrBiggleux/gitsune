@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { isEngineError, type EngineError } from '../i18n/errors';
 import { accountFor, remoteAccountsOf, useAccounts } from '../store/accounts';
 import { useRepos } from '../store/repos';
+import { exclusive, type OperationKind } from '../store/operations';
 import { protectionOf, pruneOf, pullStrategyOf } from '../store/repoSettings';
 import { repoName } from '../store/recent';
 import { useSettings } from '../store/settings';
@@ -233,6 +234,10 @@ function failureAt(stage: FailureStage, error: unknown) {
   });
 }
 
+/** `exclusive` sans résultat (confirmations, opérations qui ne rendent rien). */
+const exclusiveVoid = (path: string, kind: OperationKind, action: () => Promise<unknown>) =>
+  exclusive(path, kind, action).then(() => undefined);
+
 async function run<T>(path: string, title: string, action: () => Promise<T>) {
   const result = await attempt(title, action, { path });
   await refresh(path);
@@ -241,37 +246,44 @@ async function run<T>(path: string, title: string, action: () => Promise<T>) {
 
 export const git = {
   async fetch(path: string, quiet = false) {
-    // `fetch.prune` du dépôt (sinon de la configuration globale, sinon activé).
-    const options = {
-      prune: pruneOf(path),
-      accountId: repoAccount(path),
-      remoteAccounts: remoteAccounts(path),
-      engine: useSettings.getState().gitEngine,
-    };
-    const result = quiet
-      ? await backend.fetch(path, options, `auto-${Date.now()}`).then(
-          () => true,
-          (error: unknown) => {
-            // Récupération automatique : pas de notification, mais une trace au journal.
-            appLog.warn(`récupération automatique [${path}] : ${errorForLog(error)}`);
-            return undefined;
-          },
-        )
-      : await withProgress(
-          t('repo.actions.fetching'),
-          t('repo.actions.fetched'),
-          async (opId) => {
-            await backend.fetch(path, options, opId);
-            return true;
-          },
-          {
-            path,
-            describe: (error) => failureAt('fetch', error),
-            failedTitle: t('repo.actions.fetchFailed'),
-          },
-        );
-    if (result) useRepos.getState().patch(path, { lastFetch: Date.now() });
-    await refresh(path);
+    return exclusive(
+      path,
+      'fetch',
+      async () => {
+        // `fetch.prune` du dépôt (sinon de la configuration globale, sinon activé).
+        const options = {
+          prune: pruneOf(path),
+          accountId: repoAccount(path),
+          remoteAccounts: remoteAccounts(path),
+          engine: useSettings.getState().gitEngine,
+        };
+        const result = quiet
+          ? await backend.fetch(path, options, `auto-${Date.now()}`).then(
+              () => true,
+              (error: unknown) => {
+                // Récupération automatique : pas de notification, mais une trace au journal.
+                appLog.warn(`récupération automatique [${path}] : ${errorForLog(error)}`);
+                return undefined;
+              },
+            )
+          : await withProgress(
+              t('repo.actions.fetching'),
+              t('repo.actions.fetched'),
+              async (opId) => {
+                await backend.fetch(path, options, opId);
+                return true;
+              },
+              {
+                path,
+                describe: (error) => failureAt('fetch', error),
+                failedTitle: t('repo.actions.fetchFailed'),
+              },
+            );
+        if (result) useRepos.getState().patch(path, { lastFetch: Date.now() });
+        await refresh(path);
+      },
+      quiet,
+    );
   },
 
   /**
@@ -325,27 +337,29 @@ export const git = {
 
   /** Récupère un seul remote (menu contextuel d'un remote). */
   async fetchRemote(path: string, remote: string) {
-    await withProgress(
-      t('repo.actions.fetching'),
-      t('repo.actions.fetched'),
-      (opId) =>
-        backend.fetch(
+    return exclusive(path, 'fetch', async () => {
+      await withProgress(
+        t('repo.actions.fetching'),
+        t('repo.actions.fetched'),
+        (opId) =>
+          backend.fetch(
+            path,
+            {
+              remote,
+              prune: pruneOf(path),
+              accountId: repoAccount(path, remote),
+              engine: useSettings.getState().gitEngine,
+            },
+            opId,
+          ),
+        {
           path,
-          {
-            remote,
-            prune: pruneOf(path),
-            accountId: repoAccount(path, remote),
-            engine: useSettings.getState().gitEngine,
-          },
-          opId,
-        ),
-      {
-        path,
-        describe: (error) => failureAt('fetch', error),
-        failedTitle: t('repo.actions.fetchFailed'),
-      },
-    );
-    await refresh(path);
+          describe: (error) => failureAt('fetch', error),
+          failedTitle: t('repo.actions.fetchFailed'),
+        },
+      );
+      await refresh(path);
+    });
   },
 
   /**
@@ -354,71 +368,73 @@ export const git = {
    * erreur claire (`notFastForward`), sans fusion ni rebase.
    */
   async pull(path: string, strategy: PullStrategy = pullStrategyOf(path), noVerify = false) {
-    const rebase = strategy === 'rebase';
-    const ffOnly = strategy === 'ff-only';
-    let refused: EngineError | null = null;
-    // Compte du remote réellement suivi par la branche (« upstream/x » : upstream), pas
-    // forcément origin.
-    const tracked = infoOf(path)?.head.upstream?.split('/')[0];
-    // Option « fetch avec pull et push » : tous les remotes, dans la même opération.
-    const fetchAll = useSettings.getState().fetchOnSync;
-    const result = await withProgress<MergeOutcome>(
-      rebase
-        ? t('repo.actions.pullingRebase')
-        : ffOnly
-          ? t('repo.actions.pullingFfOnly')
-          : t('repo.actions.pulling'),
-      (r) =>
-        r === 'up-to-date'
-          ? t('repo.actions.upToDate')
-          : r === 'conflicts'
-            ? t('repo.actions.pullConflicts')
-            : t('repo.actions.branchUpToDate'),
-      (opId) =>
-        guarded(
+    return exclusive(path, 'pull', async () => {
+      const rebase = strategy === 'rebase';
+      const ffOnly = strategy === 'ff-only';
+      let refused: EngineError | null = null;
+      // Compte du remote réellement suivi par la branche (« upstream/x » : upstream), pas
+      // forcément origin.
+      const tracked = infoOf(path)?.head.upstream?.split('/')[0];
+      // Option « fetch avec pull et push » : tous les remotes, dans la même opération.
+      const fetchAll = useSettings.getState().fetchOnSync;
+      const result = await withProgress<MergeOutcome>(
+        rebase
+          ? t('repo.actions.pullingRebase')
+          : ffOnly
+            ? t('repo.actions.pullingFfOnly')
+            : t('repo.actions.pulling'),
+        (r) =>
+          r === 'up-to-date'
+            ? t('repo.actions.upToDate')
+            : r === 'conflicts'
+              ? t('repo.actions.pullConflicts')
+              : t('repo.actions.branchUpToDate'),
+        (opId) =>
+          guarded(
+            path,
+            () =>
+              backend.pull(
+                path,
+                {
+                  rebase,
+                  ffOnly,
+                  accountId: repoAccount(path, tracked),
+                  remoteAccounts: remoteAccounts(path),
+                  noVerify,
+                  fetchAll,
+                  prune: pruneOf(path),
+                  engine: useSettings.getState().gitEngine,
+                },
+                opId,
+              ),
+            () => git.pull(path, strategy, noVerify),
+          ).catch((error: unknown) => {
+            if (isEngineError(error) && error.code === 'hookFailed') refused = error;
+            throw error;
+          }),
+        // L'échec dit à quelle étape : récupération (réseau), fusion / rebase, ou hook.
+        {
           path,
-          () =>
-            backend.pull(
-              path,
-              {
-                rebase,
-                ffOnly,
-                accountId: repoAccount(path, tracked),
-                remoteAccounts: remoteAccounts(path),
-                noVerify,
-                fetchAll,
-                prune: pruneOf(path),
-                engine: useSettings.getState().gitEngine,
-              },
-              opId,
-            ),
-          () => git.pull(path, strategy, noVerify),
-        ).catch((error: unknown) => {
-          if (isEngineError(error) && error.code === 'hookFailed') refused = error;
-          throw error;
-        }),
-      // L'échec dit à quelle étape : récupération (réseau), fusion / rebase, ou hook.
-      {
-        path,
-        describe: (error) => failureAt(pullStage(error, rebase), error),
-        failedTitle: t('repo.actions.pullFailed'),
-      },
-    );
-    // Récupération faite même si la fusion a échoué ensuite (conflits) : seul un résultat
-    // la garantit, pas un échec (qui peut venir du réseau).
-    if (result && fetchAll) useRepos.getState().patch(path, { lastFetch: Date.now() });
-    if (result === 'conflicts')
-      useRepos.getState().setView(path, { kind: 'conflicts', file: null });
-    await refresh(path);
-    // Hook de fusion ou pre-rebase bloquant : continuer sans hooks.
-    const hookError = refused as EngineError | null;
-    if (hookError) {
-      offerSkipHooks(hookError, async () => {
-        if (infoOf(path)?.state === 'merge') {
-          await git.continueOperation(path, null);
-        } else await git.pull(path, strategy, true);
-      });
-    }
+          describe: (error) => failureAt(pullStage(error, rebase), error),
+          failedTitle: t('repo.actions.pullFailed'),
+        },
+      );
+      // Récupération faite même si la fusion a échoué ensuite (conflits) : seul un résultat
+      // la garantit, pas un échec (qui peut venir du réseau).
+      if (result && fetchAll) useRepos.getState().patch(path, { lastFetch: Date.now() });
+      if (result === 'conflicts')
+        useRepos.getState().setView(path, { kind: 'conflicts', file: null });
+      await refresh(path);
+      // Hook de fusion ou pre-rebase bloquant : continuer sans hooks.
+      const hookError = refused as EngineError | null;
+      if (hookError) {
+        offerSkipHooks(hookError, async () => {
+          if (infoOf(path)?.state === 'merge') {
+            await git.continueOperation(path, null);
+          } else await git.pull(path, strategy, true);
+        });
+      }
+    });
   },
 
   /**
@@ -444,35 +460,37 @@ export const git = {
     const shown = onUpstream ? upstream : null;
     const send = async (forced: boolean, noVerify = false) => {
       let refused: EngineError | null = null;
-      const pushed = await withProgress(
-        to.remote
-          ? t(forced ? 'repo.actions.forcePushingTo' : 'repo.actions.pushingTo', {
-              branch,
-              remote: to.remote,
-            })
-          : t(forced ? 'repo.actions.forcePushing' : 'repo.actions.pushing', { branch }),
-        t('repo.actions.pushed'),
-        (opId) =>
-          backend
-            .push(
-              path,
-              {
+      const pushed = await exclusive(path, 'push', () =>
+        withProgress(
+          to.remote
+            ? t(forced ? 'repo.actions.forcePushingTo' : 'repo.actions.pushingTo', {
+                branch,
                 remote: to.remote,
-                branch: to.branch,
-                force: forced,
-                tags: false,
-                accountId: repoAccount(path, to.remote),
-                remoteAccounts: remoteAccounts(path),
-                noVerify,
-              },
-              opId,
-            )
-            .then(() => true)
-            .catch((error: unknown) => {
-              if (isEngineError(error) && error.code === 'hookFailed') refused = error;
-              throw error;
-            }),
-        { path, failedTitle: t('repo.actions.pushFailed') },
+              })
+            : t(forced ? 'repo.actions.forcePushing' : 'repo.actions.pushing', { branch }),
+          t('repo.actions.pushed'),
+          (opId) =>
+            backend
+              .push(
+                path,
+                {
+                  remote: to.remote,
+                  branch: to.branch,
+                  force: forced,
+                  tags: false,
+                  accountId: repoAccount(path, to.remote),
+                  remoteAccounts: remoteAccounts(path),
+                  noVerify,
+                },
+                opId,
+              )
+              .then(() => true)
+              .catch((error: unknown) => {
+                if (isEngineError(error) && error.code === 'hookFailed') refused = error;
+                throw error;
+              }),
+          { path, failedTitle: t('repo.actions.pushFailed') },
+        ),
       );
       // Option « fetch avec pull et push » : récupération discrète après l'envoi (un échec
       // va au journal, l'envoi est fait) ; elle relit le dépôt elle-même.
@@ -559,26 +577,28 @@ export const git = {
    * s'il y en a.
    */
   async flowFinish(path: string, kind: FlowKind, branch: string, options: FlowFinishOptions) {
-    const config = repo(path)?.flow;
-    if (!config) return;
-    const into = isTaggedKind(kind)
-      ? t('dialogs.flow.intoBoth', { master: config.master, develop: config.develop })
-      : config.develop;
-    const name = branch.slice(config.prefixes[kind].length);
-    const result = await attempt(t('dialogs.flow.finishFailed'), () =>
-      backend.flowFinish(path, kind, name, options),
-    );
-    await refresh(path);
-    if (result === 'conflicts') {
-      notify.error(t('dialogs.flow.conflicts', { branch }), undefined, { path });
-      useRepos.getState().setView(path, { kind: 'conflicts', file: null });
-    } else if (result) {
-      notify.success(
-        t('dialogs.flow.finished', { branch }),
-        t('dialogs.flow.mergedInto', { into }),
-        { path },
+    return exclusive(path, 'merge', async () => {
+      const config = repo(path)?.flow;
+      if (!config) return;
+      const into = isTaggedKind(kind)
+        ? t('dialogs.flow.intoBoth', { master: config.master, develop: config.develop })
+        : config.develop;
+      const name = branch.slice(config.prefixes[kind].length);
+      const result = await attempt(t('dialogs.flow.finishFailed'), () =>
+        backend.flowFinish(path, kind, name, options),
       );
-    }
+      await refresh(path);
+      if (result === 'conflicts') {
+        notify.error(t('dialogs.flow.conflicts', { branch }), undefined, { path });
+        useRepos.getState().setView(path, { kind: 'conflicts', file: null });
+      } else if (result) {
+        notify.success(
+          t('dialogs.flow.finished', { branch }),
+          t('dialogs.flow.mergedInto', { into }),
+          { path },
+        );
+      }
+    });
   },
 
   /**
@@ -586,54 +606,62 @@ export const git = {
    * `git checkout <rev> -- fichiers` : préparation d'un hotfix depuis une comparaison.
    */
   async checkoutFiles(path: string, rev: string, files: string[]) {
-    const done = await run(path, t('compare.extractFailed'), () =>
-      backend.checkoutFiles(path, rev, files).then(() => true),
-    );
-    if (done) {
-      notify.success(
-        t('compare.extracted', { count: files.length }),
-        t('compare.extractedFrom', { rev }),
-        { path },
+    return exclusive(path, 'checkout', async () => {
+      const done = await run(path, t('compare.extractFailed'), () =>
+        backend.checkoutFiles(path, rev, files).then(() => true),
       );
-    }
-    return !!done;
+      if (done) {
+        notify.success(
+          t('compare.extracted', { count: files.length }),
+          t('compare.extractedFrom', { rev }),
+          { path },
+        );
+      }
+      return !!done;
+    });
   },
 
   async pushTags(path: string) {
-    await withProgress(
-      t('repo.actions.pushingTags'),
-      t('repo.actions.tagsPushed'),
-      (opId) =>
-        backend.push(
-          path,
-          {
-            force: false,
-            tags: true,
-            accountId: repoAccount(path),
-            remoteAccounts: remoteAccounts(path),
-          },
-          opId,
-        ),
-      { path },
-    );
-    await refresh(path);
+    return exclusive(path, 'push', async () => {
+      await withProgress(
+        t('repo.actions.pushingTags'),
+        t('repo.actions.tagsPushed'),
+        (opId) =>
+          backend.push(
+            path,
+            {
+              force: false,
+              tags: true,
+              accountId: repoAccount(path),
+              remoteAccounts: remoteAccounts(path),
+            },
+            opId,
+          ),
+        { path },
+      );
+      await refresh(path);
+    });
   },
 
   checkout: (path: string, ref: string): Promise<void | undefined> =>
-    run(path, t('repo.actions.checkoutFailed'), () =>
-      guarded(
-        path,
-        () => backend.checkout(path, ref),
-        () => git.checkout(path, ref),
+    exclusive(path, 'checkout', () =>
+      run(path, t('repo.actions.checkoutFailed'), () =>
+        guarded(
+          path,
+          () => backend.checkout(path, ref),
+          () => git.checkout(path, ref),
+        ),
       ),
     ),
 
   checkoutCommit: (path: string, id: string): Promise<void | undefined> =>
-    run(path, t('repo.actions.checkoutFailed'), () =>
-      guarded(
-        path,
-        () => backend.checkoutCommit(path, id),
-        () => git.checkoutCommit(path, id),
+    exclusive(path, 'checkout', () =>
+      run(path, t('repo.actions.checkoutFailed'), () =>
+        guarded(
+          path,
+          () => backend.checkoutCommit(path, id),
+          () => git.checkoutCommit(path, id),
+        ),
       ),
     ),
 
@@ -718,6 +746,38 @@ export const git = {
       );
       notify.success(t('repo.actions.branchCreated', { name }), undefined, { path });
     }),
+
+  /**
+   * Supprime des branches locales d'un coup (nettoyage) : `force` pour celles qui ne sont
+   * pas fusionnées (`-D`). Une seule notification ; les échecs (branche ouverte dans un
+   * worktree…) sont signalés, les autres suppressions faites quand même.
+   */
+  async pruneBranches(path: string, branches: { name: string; force: boolean }[]) {
+    if (!branches.length) return;
+    return exclusive(path, 'prune', async () => {
+      const deleted: string[] = [];
+      const failed: { name: string; error: unknown }[] = [];
+      for (const { name, force } of branches) {
+        try {
+          await backend.deleteBranch(path, name, force);
+          deleted.push(name);
+        } catch (error) {
+          failed.push({ name, error });
+        }
+      }
+      await refresh(path);
+      if (deleted.length)
+        notify.success(t('dialogs.prune.done', { count: deleted.length }), deleted.join('\n'), {
+          path,
+        });
+      if (failed.length)
+        notify.error(
+          t('dialogs.prune.failed', { count: failed.length, name: failed[0].name }),
+          failed[0].error,
+          { path },
+        );
+    });
+  },
 
   deleteBranch(path: string, ref: RefInfo) {
     // Branche protégée (paramètres du dépôt) : avertissement en tête de la confirmation.
@@ -850,47 +910,55 @@ export const git = {
   },
 
   merge: (path: string, ref: string, noFastForward = false): Promise<void> =>
-    hooked(path, t('repo.actions.mergeFailed'), t('repo.actions.mergeOf', { ref }), (noVerify) =>
-      guarded(
-        path,
-        () => backend.merge(path, ref, { noFastForward, noVerify }),
-        () => git.merge(path, ref, noFastForward),
+    exclusiveVoid(path, 'merge', () =>
+      hooked(path, t('repo.actions.mergeFailed'), t('repo.actions.mergeOf', { ref }), (noVerify) =>
+        guarded(
+          path,
+          () => backend.merge(path, ref, { noFastForward, noVerify }),
+          () => git.merge(path, ref, noFastForward),
+        ),
       ),
     ),
 
   rebase: (path: string, onto: string): Promise<void> =>
-    hooked(
-      path,
-      t('repo.actions.rebaseFailed'),
-      t('repo.actions.rebaseOnto', { ref: onto }),
-      (noVerify) =>
-        guarded(
-          path,
-          () => backend.rebase(path, onto, noVerify),
-          () => git.rebase(path, onto),
-        ),
+    exclusiveVoid(path, 'merge', () =>
+      hooked(
+        path,
+        t('repo.actions.rebaseFailed'),
+        t('repo.actions.rebaseOnto', { ref: onto }),
+        (noVerify) =>
+          guarded(
+            path,
+            () => backend.rebase(path, onto, noVerify),
+            () => git.rebase(path, onto),
+          ),
+      ),
     ),
 
   async cherryPick(path: string, id: string): Promise<void> {
-    const result = await run(path, t('repo.actions.cherryPickFailed'), () =>
-      guarded(
-        path,
-        () => backend.cherryPick(path, id),
-        () => git.cherryPick(path, id),
-      ),
-    );
-    outcome(path, result, t('repo.actions.cherryPick'));
+    return exclusive(path, 'merge', async () => {
+      const result = await run(path, t('repo.actions.cherryPickFailed'), () =>
+        guarded(
+          path,
+          () => backend.cherryPick(path, id),
+          () => git.cherryPick(path, id),
+        ),
+      );
+      outcome(path, result, t('repo.actions.cherryPick'));
+    });
   },
 
   async revert(path: string, id: string): Promise<void> {
-    const result = await run(path, t('repo.actions.revertFailed'), () =>
-      guarded(
-        path,
-        () => backend.revert(path, id),
-        () => git.revert(path, id),
-      ),
-    );
-    outcome(path, result, t('repo.actions.revert'));
+    return exclusive(path, 'merge', async () => {
+      const result = await run(path, t('repo.actions.revertFailed'), () =>
+        guarded(
+          path,
+          () => backend.revert(path, id),
+          () => git.revert(path, id),
+        ),
+      );
+      outcome(path, result, t('repo.actions.revert'));
+    });
   },
 
   reset(path: string, id: string, mode: ResetMode) {
@@ -900,15 +968,17 @@ export const git = {
       confirm: t('repo.actions.resetConfirm'),
       danger: mode === 'hard',
       onConfirm: () =>
-        run(path, t('repo.actions.resetFailed'), () => backend.reset(path, id, mode)).then(
-          () => undefined,
+        exclusiveVoid(path, 'reset', () =>
+          run(path, t('repo.actions.resetFailed'), () => backend.reset(path, id, mode)),
         ),
     });
   },
 
   continueOperation: (path: string, message: string | null) =>
-    hooked(path, t('repo.actions.continueFailed'), t('repo.actions.operation'), (noVerify) =>
-      backend.continueOperation(path, message, noVerify),
+    exclusiveVoid(path, 'merge', () =>
+      hooked(path, t('repo.actions.continueFailed'), t('repo.actions.operation'), (noVerify) =>
+        backend.continueOperation(path, message, noVerify),
+      ),
     ),
 
   abortOperation(path: string) {
@@ -918,19 +988,23 @@ export const git = {
       confirm: t('repo.actions.abortConfirm'),
       danger: true,
       onConfirm: () =>
-        run(path, t('repo.actions.abortFailed'), async () => {
-          await backend.abortOperation(path);
-          notify.info(t('repo.actions.aborted'), undefined, { path });
-          useRepos.getState().setView(path, { kind: 'graph' });
-        }).then(() => undefined),
+        exclusiveVoid(path, 'merge', () =>
+          run(path, t('repo.actions.abortFailed'), async () => {
+            await backend.abortOperation(path);
+            notify.info(t('repo.actions.aborted'), undefined, { path });
+            useRepos.getState().setView(path, { kind: 'graph' });
+          }),
+        ),
     });
   },
 
   async skipRebaseStep(path: string) {
-    const result = await run(path, t('repo.actions.skipFailed'), () =>
-      backend.skipRebaseStep(path),
-    );
-    outcome(path, result, t('repo.actions.rebase'));
+    return exclusive(path, 'merge', async () => {
+      const result = await run(path, t('repo.actions.skipFailed'), () =>
+        backend.skipRebaseStep(path),
+      );
+      outcome(path, result, t('repo.actions.rebase'));
+    });
   },
 
   stash: (path: string) => useUi.getState().open({ kind: 'stash', path }),
@@ -942,35 +1016,39 @@ export const git = {
    * pris (restés dans les changements en cours) sont signalés, jamais perdus en silence.
    */
   async stashSave(path: string, message: string, includeUntracked: boolean, keep: boolean) {
-    const result = await withProgress(
-      t('repo.actions.stashing'),
-      (done: StashOutcome) =>
-        t(done.kept ? 'repo.actions.stashedKept' : 'repo.actions.stashed', {
-          count: done.files + done.untracked,
-        }),
-      () => backend.stashSave(path, message, includeUntracked, keep),
-      { path, failedTitle: t('dialogs.stash.failed') },
-    );
-    if (result && result.remainingCount > 0) {
-      const more = result.remainingCount - result.remaining.length;
-      notify.info(
-        t('repo.actions.stashRemaining', { count: result.remainingCount }),
-        [
-          ...result.remaining,
-          ...(more > 0 ? [t('repo.actions.stashRemainingMore', { count: more })] : []),
-        ].join('\n'),
-        { path },
+    return exclusive(path, 'stash', async () => {
+      const result = await withProgress(
+        t('repo.actions.stashing'),
+        (done: StashOutcome) =>
+          t(done.kept ? 'repo.actions.stashedKept' : 'repo.actions.stashed', {
+            count: done.files + done.untracked,
+          }),
+        () => backend.stashSave(path, message, includeUntracked, keep),
+        { path, failedTitle: t('dialogs.stash.failed') },
       );
-    }
-    await refresh(path);
-    return result;
+      if (result && result.remainingCount > 0) {
+        const more = result.remainingCount - result.remaining.length;
+        notify.info(
+          t('repo.actions.stashRemaining', { count: result.remainingCount }),
+          [
+            ...result.remaining,
+            ...(more > 0 ? [t('repo.actions.stashRemainingMore', { count: more })] : []),
+          ].join('\n'),
+          { path },
+        );
+      }
+      await refresh(path);
+      return result;
+    });
   },
 
   async stashApply(path: string, index: number, pop: boolean) {
-    const result = await run(path, t('repo.actions.stashApplyFailed'), () =>
-      backend.stashApply(path, index, pop),
-    );
-    outcome(path, result, t(pop ? 'repo.actions.stashPopped' : 'repo.actions.stashApplied'));
+    return exclusive(path, 'stash', async () => {
+      const result = await run(path, t('repo.actions.stashApplyFailed'), () =>
+        backend.stashApply(path, index, pop),
+      );
+      outcome(path, result, t(pop ? 'repo.actions.stashPopped' : 'repo.actions.stashApplied'));
+    });
   },
 
   stashDrop(path: string, index: number, message: string) {
@@ -980,8 +1058,8 @@ export const git = {
       confirm: t('repo.actions.delete'),
       danger: true,
       onConfirm: () =>
-        run(path, t('repo.actions.deleteFailed'), () => backend.stashDrop(path, index)).then(
-          () => undefined,
+        exclusiveVoid(path, 'stash', () =>
+          run(path, t('repo.actions.deleteFailed'), () => backend.stashDrop(path, index)),
         ),
     });
   },
@@ -1036,23 +1114,25 @@ export const git = {
       confirm: t('repo.actions.discardConfirm'),
       danger: true,
       onConfirm: () =>
-        run(path, t('repo.actions.discardFailed'), () => backend.discard(path, files)).then(
-          () => undefined,
+        exclusiveVoid(path, 'discard', () =>
+          run(path, t('repo.actions.discardFailed'), () => backend.discard(path, files)),
         ),
     });
   },
 
   async commit(path: string, message: string, amend: boolean, noVerify = false) {
-    const id = await run(path, t('repo.actions.commitFailed'), () =>
-      backend.commit(path, message, amend, noVerify),
-    );
-    if (id)
-      notify.success(
-        t(amend ? 'repo.actions.amended' : 'repo.actions.committed'),
-        message.split('\n')[0],
-        { path },
+    return exclusive(path, 'commit', async () => {
+      const id = await run(path, t('repo.actions.commitFailed'), () =>
+        backend.commit(path, message, amend, noVerify),
       );
-    return id;
+      if (id)
+        notify.success(
+          t(amend ? 'repo.actions.amended' : 'repo.actions.committed'),
+          message.split('\n')[0],
+          { path },
+        );
+      return id;
+    });
   },
 
   /**

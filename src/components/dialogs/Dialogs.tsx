@@ -24,6 +24,7 @@ import {
   FlowFinishDialog,
   WorktreeDialog,
 } from './SimpleDialogs';
+import { PruneBranchesDialog } from './PruneBranchesDialog';
 import { UpdateDialog } from './UpdateDialog';
 
 /** Propriétés communes : le descripteur du dialogue, son état d'ouverture et la fermeture. */
@@ -119,6 +120,8 @@ function MainDialog() {
       return <FlowFinishDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'stash':
       return <StashDialog key={key} dialog={shown} open={open} onClose={close} />;
+    case 'prune-branches':
+      return <PruneBranchesDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'remote':
       return <RemoteDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'label':

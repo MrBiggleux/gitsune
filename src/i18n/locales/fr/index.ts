@@ -34,6 +34,7 @@ import { jira } from './jira';
 import { deployments } from './deployments';
 import { run } from './run';
 import { security } from './security';
+import { operations } from './operations';
 
 /** Référence des traductions : son type définit les clés (voir i18n/index.ts). */
 export const fr = {
@@ -73,4 +74,5 @@ export const fr = {
   deployments,
   run,
   security,
+  operations,
 };

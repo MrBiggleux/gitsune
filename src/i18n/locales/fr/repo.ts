@@ -182,6 +182,11 @@ export const repo = {
     newTagHere: 'Nouveau tag ici…',
     rename: 'Renommer…',
     push: 'Push',
+    pushAhead: {
+      one: 'Push ({count} commit en avance)',
+      other: 'Push ({count} commits en avance)',
+    },
+    publish: 'Publier (push vers le remote)',
     pushTags: 'Push des tags',
     copyName: 'Copier le nom',
     delete: 'Supprimer…',

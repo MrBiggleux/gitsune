@@ -67,6 +67,32 @@ export const dialogs: Messages['dialogs'] = {
     push: 'Push tags afterwards',
     failed: 'Couldn’t create the tag',
   },
+  prune: {
+    title: 'Clean up local branches',
+    lead: 'Local branches merged into {main} (checked by default: nothing is lost) or whose remote branch was deleted. Neither the current branch nor the main branches are listed.',
+    noMain: 'No main branch found: only branches whose remote branch was deleted are listed.',
+    computing: { one: 'Analyzing {count} branch…', other: 'Analyzing {count} branches…' },
+    empty: 'Nothing to clean up: no local branch is merged or missing its remote branch.',
+    merged: {
+      merged: 'Merged into {main}',
+      squashed: 'Merged into {main} (squash)',
+      rebased: 'Integrated into {main} (rebase)',
+    },
+    gone: 'Remote deleted',
+    unmerged: {
+      one: '{count} unmerged commit',
+      other: '{count} unmerged commits',
+    },
+    statesFailed: 'Merge state unavailable:',
+    hint: 'Tip: a fetch with “prune” (repository settings) detects branches deleted on the server. A branch deleted by mistake can be found in the reflog.',
+    submit: { one: 'Delete {count} branch', other: 'Delete {count} branches' },
+    done: { one: '{count} local branch deleted', other: '{count} local branches deleted' },
+    failed: {
+      one: 'Could not delete: {name}',
+      other: '{count} branches not deleted (including {name})',
+    },
+    menu: 'Clean up local branches…',
+  },
   stash: {
     title: 'Stash changes',
     submit: 'Stash',

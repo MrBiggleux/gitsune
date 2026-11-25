@@ -57,6 +57,8 @@ export type Dialog =
   /** Terminer une branche Git Flow (feature, bugfix, release, hotfix). */
   | { kind: 'flow-finish'; path: string; branch: string }
   | { kind: 'stash'; path: string }
+  /** Nettoyage des branches locales (fusionnées, distante supprimée). */
+  | { kind: 'prune-branches'; path: string }
   | { kind: 'remote'; path: string; /** Remote à modifier (sinon : ajout). */ name?: string }
   | { kind: 'submodule'; path: string }
   /** Nouveau worktree ; `branch` : branche proposée (locale, ou distante `origin/…`). */
