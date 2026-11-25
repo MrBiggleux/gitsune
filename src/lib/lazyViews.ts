@@ -10,6 +10,7 @@ export const loaders = {
   pullRequests: () => import('../components/repo/PullRequests'),
   prReview: () => import('../components/repo/review/PrReview'),
   issues: () => import('../components/repo/Issues'),
+  security: () => import('../components/repo/SecurityView'),
   stats: () => import('../components/repo/RepoStatsView'),
   agents: () => import('../components/repo/AgentsView'),
   fileHistory: () => import('../components/repo/FileHistory'),

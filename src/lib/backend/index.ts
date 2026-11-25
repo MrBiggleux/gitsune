@@ -150,6 +150,10 @@ import type {
   PrDetail,
   PrEvent,
   ReviewSubmission,
+  CodeScanningAlert,
+  CodeScanningAlertList,
+  SarifReport,
+  SecurityAlertList,
 } from '../types';
 
 /**
@@ -715,6 +719,35 @@ export interface Backend {
   /* Issues et projets (GitHub Issues, Projects v2 ; `supported: false` ailleurs) */
   /** Issues du remote principal (50 plus récemment modifiées). */
   issues(path: string, accountId?: string, query?: IssueQuery): Promise<IssueList>;
+
+  /* Sécurité : GitHub Advanced Security (lecture), fichiers SARIF */
+  /**
+   * Alertes code scanning ouvertes de `reference` (`refs/heads/ma-branche`,
+   * `refs/pull/42/merge`), sinon de la branche par défaut. Erreurs : `forbidden` (GitHub
+   * Advanced Security inactif, portée `security_events` absente, droits insuffisants),
+   * `providerNotFound` (aucune analyse pour cette référence).
+   */
+  codeScanningAlerts(
+    path: string,
+    accountId: string | undefined,
+    reference: string | null,
+  ): Promise<CodeScanningAlertList>;
+  /** Détail d'une alerte code scanning (aide de la règle comprise). */
+  codeScanningAlert(
+    path: string,
+    accountId: string | undefined,
+    number: number,
+  ): Promise<CodeScanningAlert>;
+  /** Alertes ouvertes Dependabot (branche par défaut) ou secret scanning (tout le dépôt). */
+  securityAlerts(
+    path: string,
+    accountId: string | undefined,
+    kind: 'dependabot' | 'secret-scanning',
+  ): Promise<SecurityAlertList>;
+  /** Fichier SARIF choisi dans un dialogue du système (`null` : annulé). */
+  pickSarifFile(title?: string): Promise<string | null>;
+  /** Rapport d'un fichier SARIF (`.sarif` ou `.json`) : règles citées et résultats. */
+  readSarif(file: string): Promise<SarifReport>;
   /** Détail : texte, commentaires, PR liées, projets. */
   issueDetail(path: string, number: number, accountId?: string): Promise<IssueDetail>;
   /** Étiquettes du dépôt et personnes assignables. */

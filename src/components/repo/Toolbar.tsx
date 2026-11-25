@@ -16,6 +16,7 @@ import {
   GitPullRequest,
   HardDriveDownload,
   RefreshCw,
+  ShieldAlert,
   Tag,
   Workflow,
 } from 'lucide-react';
@@ -106,11 +107,12 @@ export function Toolbar({
   const prsSupported = info.remotes.some((r) => r.hosted && r.hosted.provider !== 'generic');
   const issuesSupported = info.remotes.some((r) => supportsIssues(r.hosted?.provider));
   const { stashCount, view } = repo;
+  const githubHosted = info.remotes.some((r) => r.hosted?.provider === 'github');
   // Agents cloud (Copilot, Claude Code) : avec les fonctions IA et un remote GitHub.
   const agentsSupported = aiEnabled && info.remotes.some((r) => r.hosted?.provider === 'github');
   // Page du dépôt chez son hébergeur : origin d'abord ; les autres au clic droit.
   const hosted = hostedRemotes(info);
-  const toggleView = (kind: 'prs' | 'issues' | 'agents' | 'stats') =>
+  const toggleView = (kind: 'prs' | 'issues' | 'security' | 'agents' | 'stats') =>
     useRepos.getState().setView(path, view === kind ? { kind: 'graph' } : { kind });
 
   // Commandes qui passent dans le menu « ⋯ » quand la place manque, les dernières d'abord.
@@ -153,6 +155,15 @@ export function Toolbar({
       count: openIssues?.supported ? openIssues.total : 0,
       neutralCount: true,
       onClick: () => toggleView('issues'),
+    },
+    // Sécurité : alertes GitHub Advanced Security (et fichiers SARIF, aussi par la palette).
+    githubHosted && {
+      id: 'security',
+      icon: <ShieldAlert size={17} />,
+      label: t('security.title'),
+      title: t('security.toolbarTitle'),
+      active: view === 'security',
+      onClick: () => toggleView('security'),
     },
     agentsSupported && {
       id: 'agents',
@@ -514,8 +525,11 @@ interface ToolSpec {
   sepBefore?: boolean;
 }
 
-/** Au plus autant de commandes repliables (Stash, Pop, PR, issues, agents, statistiques). */
-const COLLAPSIBLE_MAX = 6;
+/**
+ * Au plus autant de commandes repliables (Stash, Pop, PR, issues, sécurité, agents,
+ * statistiques).
+ */
+const COLLAPSIBLE_MAX = 7;
 
 const FLOW_LABELS = {
   feature: 'repo.toolbar.flowFeature',

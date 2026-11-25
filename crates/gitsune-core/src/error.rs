@@ -182,6 +182,9 @@ pub enum ErrorCode {
     UnsafePath,
     /// Fichier trop volumineux pour être édité ; `subject` : le chemin.
     FileTooLarge,
+    /// Fichier SARIF illisible (pas du JSON, pas de liste `runs`, autre extension) ;
+    /// `subject` : le fichier, `detail` : la cause.
+    InvalidSarif,
     /// Fichier binaire (pas du texte UTF-8) ; `subject` : le chemin.
     NotText,
     /* Sources partagées (hooks, skills) */
@@ -489,6 +492,7 @@ impl fmt::Display for Error {
             ErrorCode::DeviceFlowDisabled => "connexion par code indisponible".into(),
             ErrorCode::UnsafePath => format!("chemin non autorisé « {s} »"),
             ErrorCode::FileTooLarge => format!("fichier trop volumineux « {s} »"),
+            ErrorCode::InvalidSarif => format!("fichier SARIF illisible « {s} »"),
             ErrorCode::NotText => format!("« {s} » n'est pas un fichier texte"),
             ErrorCode::NoRelease => format!("aucune version (tag vX.Y.Z) dans « {s} »"),
             ErrorCode::SourceUnavailable => format!("dossier source inaccessible « {s} »"),

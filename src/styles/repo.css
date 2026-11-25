@@ -4856,3 +4856,276 @@ button.history-card-pr.merged {
   font-size: 11.5px;
   white-space: nowrap;
 }
+
+/* ── Sécurité (GitHub Advanced Security, SARIF) ──────────────────────────── */
+
+.security {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.security-header,
+.security-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+.security-header h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 15px;
+}
+.security-bar {
+  min-height: 44px;
+  padding-block: 6px;
+}
+.security-counts {
+  display: inline-flex;
+  gap: 4px;
+}
+.security-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.security-list {
+  flex: 0 0 44%;
+  min-width: 280px;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  min-height: 0;
+}
+.security-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.security-row-slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+.security-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 14px;
+  font-size: 11.5px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background: var(--bg-elev);
+}
+.security-group-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.security-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 0 14px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.security-item:hover {
+  background: var(--bg-hover);
+}
+.security-item.selected {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.security-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.security-item-title,
+.security-item-where {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.security-item-title {
+  font-size: 13px;
+}
+.security-item-where {
+  font-size: 11.5px;
+}
+.security-truncated {
+  padding: 6px 14px;
+  font-size: 12px;
+}
+.security-detail {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+.security-detail-inner {
+  padding: 16px 20px 24px;
+  user-select: text;
+}
+.security-detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.security-detail-head h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.security-detail-rule {
+  margin: 6px 0 10px;
+  font-size: 12px;
+}
+.security-detail-message {
+  margin: 0 0 12px;
+}
+.security-detail-inner section {
+  margin-top: 16px;
+}
+.security-detail-inner h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.security-place {
+  text-align: left;
+  white-space: normal;
+  word-break: break-all;
+}
+.security-flow {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.security-help {
+  font-size: 13px;
+}
+/* Sévérités : couleurs des thèmes (erreur, avertissement, information). */
+.sev-badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 650;
+  border: 1px solid currentColor;
+}
+.sev-chip {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 650;
+  text-align: center;
+  border: 1px solid currentColor;
+}
+.sev-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.sev-critical {
+  color: var(--error);
+  background-color: color-mix(in srgb, var(--error) 14%, transparent);
+}
+.sev-high {
+  color: var(--error);
+}
+.sev-medium {
+  color: var(--warn);
+}
+.sev-low {
+  color: var(--info);
+}
+.sev-note {
+  color: var(--text-faint);
+}
+.sev-dot.sev-critical {
+  background: var(--error);
+}
+.security-error,
+.security-sarif-start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  margin: 40px auto;
+  padding: 0 20px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.security-error-title {
+  font-weight: 650;
+  color: var(--text);
+}
+.security-error ul {
+  margin: 0;
+  padding-left: 18px;
+  text-align: left;
+}
+.security-sarif-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.security-recent {
+  width: 100%;
+  margin-top: 14px;
+  text-align: left;
+}
+.security-recent h4 {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.security-recent-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.security-recent-row .link-btn {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

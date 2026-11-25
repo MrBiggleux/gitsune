@@ -23,6 +23,7 @@ tempfile = "3.27"
 bestiaire-net = { path = "vendor/bestiaire/crates/bestiaire-net" }
 bestiaire-connectors = { path = "vendor/bestiaire/crates/bestiaire-connectors" }
 bestiaire-ai = { path = "vendor/bestiaire/crates/bestiaire-ai" }
+bestiaire-analysis = { path = "vendor/bestiaire/crates/bestiaire-analysis" }
 bestiaire-secrets = { path = "vendor/bestiaire/crates/bestiaire-secrets" }
 
 [profile.release]

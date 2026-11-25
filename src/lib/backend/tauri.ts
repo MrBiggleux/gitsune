@@ -6,6 +6,10 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type { EngineError } from '../../i18n/errors';
 import {
+  type CodeScanningAlert,
+  type CodeScanningAlertList,
+  type SarifReport,
+  type SecurityAlertList,
   type StashOutcome,
   DEFAULT_DIFF_OPTIONS,
   type AiChunk,
@@ -102,6 +106,26 @@ export const tauriBackend: Backend = {
     const result = await open({ directory: true, multiple: false, title });
     return typeof result === 'string' ? result : null;
   },
+  async pickSarifFile(title) {
+    const result = await open({
+      multiple: false,
+      directory: false,
+      title,
+      filters: [{ name: 'SARIF', extensions: ['sarif', 'json'] }],
+    });
+    return typeof result === 'string' ? result : null;
+  },
+  codeScanningAlerts: (path, accountId, reference) =>
+    call<CodeScanningAlertList>('code_scanning_alerts')({
+      path,
+      accountId: accountId ?? null,
+      reference,
+    }),
+  codeScanningAlert: (path, accountId, number) =>
+    call<CodeScanningAlert>('code_scanning_alert')({ path, accountId: accountId ?? null, number }),
+  securityAlerts: (path, accountId, kind) =>
+    call<SecurityAlertList>('security_alerts')({ path, accountId: accountId ?? null, kind }),
+  readSarif: (file) => call<SarifReport>('read_sarif')({ file }),
   openPath: (path) => call<void>('open_path')({ path }),
   revealPath: (path) => call<void>('reveal_path')({ path }),
   openTerminal: (path, admin, profile) =>

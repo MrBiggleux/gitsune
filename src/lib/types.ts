@@ -17,6 +17,18 @@ import type {
 } from '@bestiaire/ai';
 import type { Deployment, JiraIssue } from '@bestiaire/connectors';
 
+/* Sécurité (vue Sécurité) : types du kit du Bestiaire, sans traduction (alertes GitHub
+   Advanced Security de `bestiaire-connectors`, rapport SARIF de `bestiaire-analysis`). */
+export type {
+  AlertKind,
+  AlertSeverity,
+  CodeScanningAlert,
+  CodeScanningAlertList,
+  SecurityAlert,
+  SecurityAlertList,
+} from '@bestiaire/connectors';
+export type { Finding, Flow, Place, SarifReport, SarifRule, Severity } from '@bestiaire/analysis';
+
 /** Erreur structurée du moteur : `code` traduit côté interface (i18n, namespace `errors`). */
 export interface AppError {
   code: string;

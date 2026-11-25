@@ -151,6 +151,7 @@ export const errors = {
   unsafePath:
     'Chemin non autorisé : {subject} (il doit rester dans la copie de travail, hors de .git).',
   fileTooLarge: 'Fichier trop volumineux pour être modifié ici : {subject}.',
+  invalidSarif: 'Fichier SARIF illisible : {subject}',
   notText: '{subject} n’est pas un fichier texte.',
   noRelease:
     'Aucune version publiée dans « {subject} » : il faut un tag vX.Y.Z (ou choisissez le canal continu).',

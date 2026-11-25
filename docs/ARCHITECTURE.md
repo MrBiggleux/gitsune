@@ -69,6 +69,17 @@
   (`gitsune-core::agent_sessions`, ligne `Claude-Session:`, parcours borné à 3 000 commits) ;
   démarrage d'une session Claude par `claude --cloud` dans un terminal (`claude_cli.rs`), la
   tâche passée par un fichier temporaire, jamais interprétée par le shell.
+- **Sécurité** (vue « Sécurité », `SecurityView.tsx`, chargée à la demande ; `store/security.ts`,
+  `lib/security.ts`) : alertes GitHub Advanced Security en lecture par `bestiaire_connectors::github`
+  (`providers/github_security.rs` : code scanning d'une référence, `refs/heads/<branche>`,
+  `refs/pull/<n>/merge` ou la branche par défaut, et détail d'une alerte avec l'aide de la
+  règle ; Dependabot ; secret scanning, jamais la valeur d'un secret), pages de 100 plafonnées
+  à 2 000 alertes, rien de lu avant l'ouverture de la vue, listes gardées 5 minutes par
+  référence. Fichiers SARIF lus par `bestiaire-analysis` (`src-tauri/src/sarif.rs` : `.sarif`
+  ou `.json`, 100 Mo au plus, seul le rapport à plat est renvoyé) ; chemins absolus d'un SARIF
+  produit en CI ramenés au dépôt (`repoRelative`). Un modèle commun (`Problem`) sert aux deux
+  sources : liste virtualisée par sévérité, règle ou fichier, détail avec chemin des données et
+  ouverture du fichier à la ligne (blame). Portée `security_events` ajoutée au jeton GitHub.
 - **Terminaux et commandes** (`terminal.rs`, `scripts.rs`, `programs.rs` ; interface :
   `lib/run.ts`, `store/run.ts`, `components/repo/runMenus.tsx`) : profils détectés une fois
   (PATH, Git for Windows, `vswhere` pour les Developer PowerShell / invites de Visual Studio,
@@ -611,7 +622,7 @@ branche devient injoignable et la mise à jour du sous-module échoue (« object
   ne l'analyse pas (CI du kit). `bestiaire-net` : client HTTP (rustls, user agent
   `Gitsune/x.y.z` par `kit::client_config`, reprises sur 429 / 503 selon `Retry-After`,
   internet public seulement sauf déclaration) ; `bestiaire-connectors` : modules `github` et
-  `jira`. `src-tauri/src/kit.rs` convertit leurs erreurs codées (`notFound` →
+  `jira` ; `bestiaire-analysis` : lecture des fichiers SARIF (vue Sécurité, erreur `invalidSarif`). `src-tauri/src/kit.rs` convertit leurs erreurs codées (`notFound` →
   `providerNotFound`, `api` → `providerApi`… ; nouveaux : `ssoRequired`, `rateLimited`,
   `blocked`, `issueNotFound`, `pullRequestNotFound`, `deviceCodeExpired`,
   `authorizationDenied`, `deviceFlowDisabled`) et leurs types (même sérialisation que le

@@ -136,6 +136,7 @@ export const errors: Messages['errors'] = {
     'The issue tracker is disabled for {subject}: enable it in the repository settings on the host.',
   unsafePath: 'Path not allowed: {subject} (it must stay inside the working tree, outside .git).',
   fileTooLarge: 'File too large to be edited here: {subject}.',
+  invalidSarif: 'Unreadable SARIF file: {subject}',
   notText: '{subject} is not a text file.',
   noRelease:
     'No published version in “{subject}”: a vX.Y.Z tag is needed (or choose the continuous channel).',

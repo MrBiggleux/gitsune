@@ -326,6 +326,36 @@ export const en: HelpContent = {
         },
       ],
     },
+    security: {
+      title: 'Security',
+      summary:
+        'GitHub Advanced Security alerts (code scanning, Dependabot, secrets) and SARIF files.',
+      keywords:
+        'security ghas github advanced security code scanning codeql dependabot dependencies vulnerabilities secret scanning secrets sarif ci analysis alert',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The toolbar’s **Security** button (GitHub repository) or the palette ({key:palette}) opens the Security view. Nothing is read from GitHub before it opens; each list is kept for five minutes, **Refresh** reads it again.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Code scanning** (CodeQL or another tool): the open alerts of **this branch**, of **its PR** (pull request opened from the branch) or of the **default branch**. CodeQL’s default setup only analyzes the default branch, protected branches and pull requests to them: a working branch is seen through its PR.',
+            '**Dependabot**: vulnerable dependencies of the default branch (package, advisory, manifest).',
+            '**Secrets**: published secrets detected in the repository (often reserved to admins). Gitsune never reads their value.',
+            '**SARIF file**: results of an analysis run elsewhere, usually in CI, while GitHub Advanced Security is not enabled on the repository. Recently opened files stay offered.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'The list groups by **severity**, **rule** or **file**. The details show the message, the rule’s help, and for CodeQL the **data flow** from the source to the sink; clicking a location opens the file at the right line (blame). An absolute path from a SARIF produced on another machine is mapped to the repository by its folder name.',
+        },
+        {
+          type: 'tip',
+          text: 'Access refused: GitHub Advanced Security may not be enabled on the repository, or the token lacks the `security_events` scope (classic token) or read permission for the alerts (fine-grained token); see [Accounts](#accounts).',
+        },
+      ],
+    },
     flow: {
       title: 'Git Flow',
       summary: 'Feature, release, hotfix and bugfix branches, compatible with `git flow`.',

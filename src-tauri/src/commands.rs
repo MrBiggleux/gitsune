@@ -3462,6 +3462,71 @@ pub async fn run_custom_command(
     .await
 }
 
+/* ── Sécurité (GitHub Advanced Security, SARIF) ─────────────────────────────── */
+
+/// Hébergeur GitHub, compte et jeton du dépôt pour la vue Sécurité (erreur `unsupported…`
+/// pour un autre hébergeur : GitHub Advanced Security n'existe que chez GitHub).
+async fn security_session(
+    state: &AppState,
+    path: String,
+    account_id: Option<String>,
+) -> CmdResult<(HostedRepo, Account, String)> {
+    let (hosted, account, token) = issue_session(state, path, account_id).await?;
+    if hosted.provider != ProviderKind::Github {
+        return Err(providers::unsupported(hosted.provider));
+    }
+    Ok((hosted, account, token))
+}
+
+/// Alertes code scanning ouvertes de `reference` (`refs/heads/…`, `refs/pull/42/merge`),
+/// sinon de la branche par défaut.
+#[tauri::command]
+pub async fn code_scanning_alerts(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    reference: Option<String>,
+) -> CmdResult<bestiaire_connectors::github::CodeScanningAlertList> {
+    let (hosted, account, token) = security_session(&state, path, account_id).await?;
+    providers::github_security::code_scanning_alerts(
+        &account,
+        &token,
+        &hosted,
+        reference.as_deref(),
+    )
+    .await
+}
+
+/// Détail d'une alerte code scanning (aide de la règle comprise).
+#[tauri::command]
+pub async fn code_scanning_alert(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    number: u64,
+) -> CmdResult<bestiaire_connectors::github::CodeScanningAlert> {
+    let (hosted, account, token) = security_session(&state, path, account_id).await?;
+    providers::github_security::code_scanning_alert(&account, &token, &hosted, number).await
+}
+
+/// Alertes ouvertes Dependabot ou secret scanning (`kind`).
+#[tauri::command]
+pub async fn security_alerts(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    kind: bestiaire_connectors::github::AlertKind,
+) -> CmdResult<bestiaire_connectors::github::SecurityAlertList> {
+    let (hosted, account, token) = security_session(&state, path, account_id).await?;
+    providers::github_security::security_alerts(&account, &token, &hosted, kind).await
+}
+
+/// Rapport d'un fichier SARIF (`.sarif` ou `.json`).
+#[tauri::command]
+pub async fn read_sarif(file: String) -> CmdResult<bestiaire_analysis::sarif::SarifReport> {
+    blocking(move || crate::sarif::read_report(std::path::Path::new(&file))).await
+}
+
 /* ── Aides IA ─────────────────────────────────────────────────────────────── */
 //
 // Transport, clés et Copilot CLI : service `bestiaire_ai::Ai` du kit (`kit::ai`) ; ces

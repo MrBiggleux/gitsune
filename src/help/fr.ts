@@ -326,6 +326,36 @@ export const fr: HelpContent = {
         },
       ],
     },
+    security: {
+      title: 'Sécurité',
+      summary:
+        'Alertes GitHub Advanced Security (code scanning, Dependabot, secrets) et fichiers SARIF.',
+      keywords:
+        'sécurité ghas github advanced security code scanning codeql dependabot dépendances vulnérabilités secret scanning secrets sarif ci analyse alerte',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Le bouton **Sécurité** de la barre d’outils (dépôt GitHub) ou la palette ({key:palette}) ouvre la vue Sécurité. Rien n’est lu chez GitHub avant son ouverture ; chaque liste est gardée cinq minutes, **Actualiser** la relit.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Code scanning** (CodeQL ou un autre outil) : les alertes ouvertes de **cette branche**, de **sa PR** (pull request ouverte depuis la branche) ou de la **branche par défaut**. CodeQL en configuration par défaut n’analyse que la branche par défaut, les branches protégées et les pull requests vers elles : une branche de travail se voit à travers sa PR.',
+            '**Dependabot** : les dépendances vulnérables de la branche par défaut (paquet, avis, manifeste).',
+            '**Secrets** : les secrets publiés détectés dans le dépôt (souvent réservés aux administrateurs). Gitsune ne lit jamais leur valeur.',
+            '**Fichier SARIF** : les résultats d’une analyse faite ailleurs, en CI le plus souvent, quand GitHub Advanced Security n’est pas activé sur le dépôt. Les derniers fichiers ouverts restent proposés.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'La liste se regroupe par **sévérité**, **règle** ou **fichier**. Le détail montre le message, l’aide de la règle, et pour CodeQL le **chemin des données** de la source au point sensible ; un clic sur un emplacement ouvre le fichier à la bonne ligne (blame). Un chemin absolu d’un SARIF produit sur une autre machine est ramené au dépôt d’après le nom de son dossier.',
+        },
+        {
+          type: 'tip',
+          text: 'Accès refusé : GitHub Advanced Security n’est peut-être pas activé sur le dépôt, ou le jeton n’a pas la portée `security_events` (jeton classique) ou la permission de lecture des alertes (jeton à granularité fine) ; voir [Comptes](#accounts).',
+        },
+      ],
+    },
     flow: {
       title: 'Git Flow',
       summary: 'Branches feature, release, hotfix et bugfix, compatibles avec `git flow`.',

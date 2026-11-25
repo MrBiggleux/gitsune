@@ -137,6 +137,7 @@ export const errors: Messages['errors'] = {
     'Praćenje problema je isključeno za {subject}: uključite ga u podešavanjima repozitorijuma kod hosta.',
   unsafePath: 'Putanja nije dozvoljena: {subject} (mora ostati u radnoj kopiji, van .git).',
   fileTooLarge: 'Fajl je prevelik za uređivanje ovde: {subject}.',
+  invalidSarif: 'Nečitljiv SARIF fajl: {subject}',
   notText: '{subject} nije tekstualni fajl.',
   noRelease:
     'Nema objavljene verzije u „{subject}”: potreban je tag vX.Y.Z (ili izaberite kontinuirani kanal).',
