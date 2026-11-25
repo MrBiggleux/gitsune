@@ -331,7 +331,7 @@ export const fr: HelpContent = {
       summary:
         'Alertes GitHub Advanced Security (code scanning, Dependabot, secrets) et fichiers SARIF.',
       keywords:
-        'sécurité ghas github advanced security code scanning codeql dependabot dépendances vulnérabilités secret scanning secrets sarif ci analyse alerte',
+        'sécurité ghas github advanced security code scanning codeql dependabot dépendances vulnérabilités secret scanning secrets sarif ci analyse alerte dependency review artefact actions introduite corrigée diff marqueur',
       blocks: [
         {
           type: 'p',
@@ -349,6 +349,15 @@ export const fr: HelpContent = {
         {
           type: 'p',
           text: 'La liste se regroupe par **sévérité**, **règle** ou **fichier**. Le détail montre le message, l’aide de la règle, et pour CodeQL le **chemin des données** de la source au point sensible ; un clic sur un emplacement ouvre le fichier à la bonne ligne (blame). Un chemin absolu d’un SARIF produit sur une autre machine est ramené au dépôt d’après le nom de son dossier.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Ce que change la branche** : en code scanning, sur la branche ou sa PR, **Introduites** montre les alertes absentes de la branche par défaut, **Corrigées** celles que la branche fait disparaître (encore ouvertes sur la branche par défaut).',
+            '**Dependency review** (Dependabot › Changements de la branche) : les dépendances ajoutées ou retirées depuis la branche cible de la PR (sinon la branche principale), avec leur licence et leurs vulnérabilités connues. La branche doit être publiée sur GitHub.',
+            '**Artefacts de la CI** (Fichier SARIF) : les artefacts de GitHub Actions de la branche ; Gitsune télécharge l’archive choisie et réunit ses fichiers `.sarif` en un rapport.',
+            '**Dans les diffs** : une fois les alertes chargées (ou un SARIF ouvert), une pastille marque les lignes concernées ; un clic ouvre la vue Sécurité sur le problème.',
+          ],
         },
         {
           type: 'tip',

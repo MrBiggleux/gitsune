@@ -331,7 +331,7 @@ export const en: HelpContent = {
       summary:
         'GitHub Advanced Security alerts (code scanning, Dependabot, secrets) and SARIF files.',
       keywords:
-        'security ghas github advanced security code scanning codeql dependabot dependencies vulnerabilities secret scanning secrets sarif ci analysis alert',
+        'security ghas github advanced security code scanning codeql dependabot dependencies vulnerabilities secret scanning secrets sarif ci analysis alert dependency review artifact actions introduced fixed diff marker',
       blocks: [
         {
           type: 'p',
@@ -349,6 +349,15 @@ export const en: HelpContent = {
         {
           type: 'p',
           text: 'The list groups by **severity**, **rule** or **file**. The details show the message, the rule’s help, and for CodeQL the **data flow** from the source to the sink; clicking a location opens the file at the right line (blame). An absolute path from a SARIF produced on another machine is mapped to the repository by its folder name.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**What the branch changes**: in code scanning, on the branch or its PR, **Introduced** shows the alerts absent from the default branch, **Fixed** those the branch makes go away (still open on the default branch).',
+            '**Dependency review** (Dependabot › Branch changes): the dependencies added or removed since the PR’s target branch (otherwise the main branch), with their license and known vulnerabilities. The branch must be pushed to GitHub.',
+            '**CI artifacts** (SARIF file): the branch’s GitHub Actions artifacts; Gitsune downloads the chosen archive and merges its `.sarif` files into one report.',
+            '**In diffs**: once alerts are loaded (or a SARIF file is open), a badge marks the affected lines; a click opens the Security view on the problem.',
+          ],
         },
         {
           type: 'tip',

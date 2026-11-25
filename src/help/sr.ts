@@ -329,7 +329,7 @@ export const sr: HelpContent = {
       summary:
         'Upozorenja GitHub Advanced Security (code scanning, Dependabot, tajne) i SARIF fajlovi.',
       keywords:
-        'bezbednost ghas github advanced security code scanning codeql dependabot zavisnosti ranjivosti secret scanning tajne sarif ci analiza upozorenje',
+        'bezbednost ghas github advanced security code scanning codeql dependabot zavisnosti ranjivosti secret scanning tajne sarif ci analiza upozorenje dependency review artefakt actions uvedeno ispravljeno diff oznaka',
       blocks: [
         {
           type: 'p',
@@ -347,6 +347,15 @@ export const sr: HelpContent = {
         {
           type: 'p',
           text: 'Lista se grupiše po **ozbiljnosti**, **pravilu** ili **fajlu**. Detalji prikazuju poruku, pomoć za pravilo, a za CodeQL i **tok podataka** od izvora do osetljive tačke; klik na lokaciju otvara fajl na pravom redu (blame). Apsolutna putanja iz SARIF-a napravljenog na drugoj mašini svodi se na repozitorijum po imenu njegovog foldera.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Šta grana menja**: u code scanning-u, na grani ili njenom PR-u, **Uvedena** prikazuje upozorenja kojih nema na podrazumevanoj grani, **Ispravljena** ona koja grana uklanja (još otvorena na podrazumevanoj grani).',
+            '**Dependency review** (Dependabot › Izmene grane): zavisnosti dodate ili uklonjene od ciljne grane PR-a (inače glavne grane), sa licencom i poznatim ranjivostima. Grana mora biti objavljena na GitHub-u.',
+            '**CI artefakti** (SARIF fajl): GitHub Actions artefakti grane; Gitsune preuzima izabranu arhivu i spaja njene `.sarif` fajlove u jedan izveštaj.',
+            '**U diff-ovima**: kada se upozorenja učitaju (ili se otvori SARIF), oznaka obeležava pogođene linije; klik otvara prikaz Bezbednost na problemu.',
+          ],
         },
         {
           type: 'tip',

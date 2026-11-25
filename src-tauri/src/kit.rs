@@ -114,6 +114,7 @@ pub fn error(e: KitError) -> Error {
             ErrorCode::InvalidUrl
         }
         Kit::MissingScope => ErrorCode::MissingScope,
+        Kit::TooLarge => ErrorCode::DownloadTooLarge,
         Kit::SsoRequired => ErrorCode::SsoRequired,
         Kit::OwnPullRequest => ErrorCode::OwnPullRequest,
         Kit::DeviceCodeExpired => ErrorCode::DeviceCodeExpired,

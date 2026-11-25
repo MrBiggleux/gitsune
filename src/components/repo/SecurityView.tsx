@@ -1,11 +1,13 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
+  Archive,
   ExternalLink,
   FileWarning,
   FolderOpen,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  TriangleAlert,
   Waypoints,
   X,
 } from 'lucide-react';
@@ -13,10 +15,13 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { isEngineError } from '../../i18n/errors';
 import { backend } from '../../lib/backend';
+import { formatBytes, relativeTime } from '../../lib/format';
 import { openLink } from '../../lib/openLink';
 import {
+  compareAlerts,
   countBySeverity,
   fromCodeScanning,
+  fromDependencyChange,
   fromSarif,
   fromSecurityAlert,
   groupProblems,
@@ -29,9 +34,17 @@ import {
   type ProblemGrouping,
   type ProblemPlace,
 } from '../../lib/security';
-import type { Severity } from '../../lib/types';
+import type { Artifact, Severity } from '../../lib/types';
+import { mainBranchOf } from '../../store/mergeStates';
 import { useRepo, useRepos } from '../../store/repos';
-import { useSecurity, type SecuritySection } from '../../store/security';
+import {
+  codeKey,
+  useSecurity,
+  type CompareFilter,
+  type DependabotMode,
+  type Loaded,
+  type SecuritySection,
+} from '../../store/security';
 import { errorText } from '../../store/toasts';
 import { useUi } from '../../store/ui';
 import { Markdown } from '../Markdown';
@@ -46,8 +59,10 @@ const ITEM_ROW = 48;
  * Vue Sécurité d'un dépôt : alertes GitHub Advanced Security (code scanning de la branche,
  * de sa pull request ou de la branche par défaut, Dependabot, secret scanning) et résultats
  * d'un fichier SARIF, dans une même liste (par sévérité, règle ou fichier) et un même détail
- * (aide de la règle, chemin des données, ouverture du fichier à la bonne ligne). Chargée à la
- * demande ; rien n'est lu chez GitHub avant son ouverture.
+ * (aide de la règle, chemin des données, ouverture du fichier à la bonne ligne). La branche
+ * est comparée à la branche par défaut : alertes qu'elle introduit ou corrige, dépendances
+ * qu'elle ajoute ou retire (dependency review). Les SARIF peuvent venir d'un artefact de la
+ * CI. Chargée à la demande ; rien n'est lu chez GitHub avant son ouverture.
  */
 export function SecurityView({ path }: { path: string }) {
   const t = useT();
@@ -63,48 +78,116 @@ export function SecurityView({ path }: { path: string }) {
     branch,
     pull?.number ?? null,
   );
+  // Base de la comparaison : la cible de la PR, sinon la branche principale (rien si la
+  // branche courante est la principale).
+  const main = mainBranchOf(path)?.name ?? null;
+  const onMain = !!branch && branch === main;
+  const base = pull?.targetBranch ?? (onMain ? null : main);
+  // Comparaison avec la branche par défaut : pour sa PR, ou une branche autre que la principale.
+  const comparing =
+    section === 'code' && reference !== null && !(onMain && reference === `refs/heads/${branch}`);
+  const compare: CompareFilter = comparing ? (state?.compare ?? 'all') : 'all';
+  const mode: DependabotMode = branch ? (state?.dependabotMode ?? 'alerts') : 'alerts';
+  const reviewing = section === 'dependabot' && mode === 'review';
+  const reviewKey = base && branch && base !== branch ? `${base}...${branch}` : null;
   const [grouping, setGrouping] = useState<ProblemGrouping>('severity');
-  const [selected, setSelected] = useState<string | null>(null);
+  const selected = state?.selected ?? null;
+  const select = useCallback(
+    (key: string | null) => useSecurity.getState().select(path, key),
+    [path],
+  );
 
   // Chargement de la section affichée (gardée quelques minutes : revenir ne relit pas).
   useEffect(() => {
     const store = useSecurity.getState();
     if (!github || section === 'sarif') return;
-    if (section === 'code') void store.loadCode(path, reference);
-    else void store.loadAlerts(path, section);
-  }, [path, github, section, reference]);
+    if (section === 'code') {
+      void store.loadCode(path, reference);
+      // Branche ou PR : la branche par défaut et les alertes corrigées, pour comparer.
+      if (reference !== null) {
+        void store.loadCode(path, null);
+        void store.loadCode(path, reference, false, 'fixed');
+      }
+    } else if (section === 'dependabot' && mode === 'review') {
+      if (base && branch && base !== branch) void store.loadReview(path, base, branch);
+    } else void store.loadAlerts(path, section);
+  }, [path, github, section, reference, mode, base, branch]);
 
-  const code = section === 'code' ? state?.code[reference ?? ''] : undefined;
+  const code = section === 'code' ? state?.code[codeKey(reference)] : undefined;
+  const baseCode = comparing ? state?.code[codeKey(null)] : undefined;
+  const fixedCode = comparing ? state?.code[codeKey(reference, 'fixed')] : undefined;
+  const review = reviewing && reviewKey ? state?.review[reviewKey] : undefined;
   const alerts =
-    section === 'dependabot' ? state?.dependabot : section === 'secrets' ? state?.secrets : null;
-  const loaded = code ?? alerts ?? null;
+    section === 'dependabot' && !reviewing
+      ? state?.dependabot
+      : section === 'secrets'
+        ? state?.secrets
+        : null;
   const sarif = state?.sarif ?? null;
 
   // Astuce React : `useMemo` ne recalcule la liste que si les données changent, pas à
   // chaque sélection d'un problème.
   const codeData = code?.data;
+  const baseData = baseCode?.data;
+  const fixedData = fixedCode?.data;
+  const reviewData = review?.data;
   const alertData = alerts?.data;
   const report = sarif?.report;
+  const comparison = useMemo(
+    () => compareAlerts(codeData?.items, baseData?.items, fixedData?.items),
+    [codeData, baseData, fixedData],
+  );
   const problems = useMemo<Problem[]>(() => {
     if (section === 'sarif') return report ? fromSarif(report) : [];
-    if (section === 'code') return codeData?.items.map(fromCodeScanning) ?? [];
+    if (section === 'code') {
+      if (compare === 'fixed')
+        return comparison?.fixed.map((a) => fromCodeScanning(a, 'fixed')) ?? [];
+      const all =
+        codeData?.items.map((a) =>
+          fromCodeScanning(a, comparison?.introduced.has(a.number) ? 'introduced' : null),
+        ) ?? [];
+      return compare === 'introduced' ? all.filter((p) => p.status === 'introduced') : all;
+    }
+    if (reviewing) return reviewData?.changes.map(fromDependencyChange) ?? [];
     return alertData?.items.map(fromSecurityAlert) ?? [];
-  }, [section, codeData, alertData, report]);
+  }, [section, compare, comparison, codeData, reviewing, reviewData, alertData, report]);
   const groups = useMemo(() => groupProblems(problems, grouping), [problems, grouping]);
   const counts = useMemo(() => countBySeverity(problems), [problems]);
   const current = problems.find((p) => p.key === selected) ?? null;
 
+  // État de la liste : celles qu'il faut pour l'afficher (la comparaison en demande trois).
+  const needed: (Loaded<unknown> | null | undefined)[] =
+    section === 'code'
+      ? compare === 'all'
+        ? [code]
+        : [code, baseCode, fixedCode]
+      : reviewing
+        ? [review]
+        : [alerts];
+  const loading = needed.some((l) => !l || l.loading);
+  const error = needed.find((l) => l?.error)?.error ?? null;
+  const truncated = needed.some((l) => (l?.data as { truncated?: boolean } | null)?.truncated);
+
   const refresh = () => {
     const store = useSecurity.getState();
-    if (section === 'code') void store.loadCode(path, reference, true);
-    else if (section === 'sarif') {
-      if (sarif) void store.openSarif(path, sarif.file);
+    if (section === 'code') {
+      void store.loadCode(path, reference, true);
+      if (reference !== null) {
+        void store.loadCode(path, null, true);
+        void store.loadCode(path, reference, true, 'fixed');
+      }
+    } else if (section === 'sarif') {
+      if (sarif?.artifact) void store.openArtifact(path, sarif.artifact);
+      else if (sarif) void store.openSarif(path, sarif.file);
+    } else if (reviewing) {
+      if (base && branch && reviewKey) void store.loadReview(path, base, branch, true);
     } else void store.loadAlerts(path, section, true);
   };
   const repoUrl = repo?.info?.remotes.find((r) => r.hosted?.provider === 'github')?.hosted?.webUrl;
   const sections: SecuritySection[] = github
     ? ['code', 'dependabot', 'secrets', 'sarif']
     : ['sarif'];
+  const busy = section === 'sarif' ? !!sarif?.loading : loading && section !== 'dependabot';
 
   return (
     <div className="security">
@@ -114,10 +197,7 @@ export function SecurityView({ path }: { path: string }) {
         </h2>
         <Segmented<SecuritySection>
           value={section}
-          onChange={(next) => {
-            setSelected(null);
-            useSecurity.getState().setSection(path, next);
-          }}
+          onChange={(next) => useSecurity.getState().setSection(path, next)}
           options={sections.map((s) => ({ value: s, label: t(`security.sections.${s}`) }))}
         />
         <span className="grow" />
@@ -127,9 +207,9 @@ export function SecurityView({ path }: { path: string }) {
             className="icon-btn"
             title={t('security.refresh')}
             onClick={refresh}
-            disabled={!!loaded?.loading || !!sarif?.loading}
+            disabled={busy}
           >
-            <RefreshCw size={16} className={loaded?.loading ? 'spinning' : undefined} />
+            <RefreshCw size={16} className={busy ? 'spinning' : undefined} />
           </button>
         )}
         {repoUrl && (
@@ -148,10 +228,7 @@ export function SecurityView({ path }: { path: string }) {
         {section === 'code' && (
           <Segmented<'branch' | 'pr' | 'default'>
             value={scope === 'pr' && !pull ? 'branch' : scope}
-            onChange={(next) => {
-              setSelected(null);
-              useSecurity.getState().setScope(path, next);
-            }}
+            onChange={(next) => useSecurity.getState().setScope(path, next)}
             options={[
               {
                 value: 'branch',
@@ -175,10 +252,53 @@ export function SecurityView({ path }: { path: string }) {
             ]}
           />
         )}
+        {comparing && (
+          <Segmented<CompareFilter>
+            value={compare}
+            onChange={(next) => useSecurity.getState().setCompare(path, next)}
+            options={(['all', 'introduced', 'fixed'] as const).map((c) => ({
+              value: c,
+              label:
+                c === 'all'
+                  ? t('security.compare.all')
+                  : t(`security.compare.${c}`, {
+                      count: comparison
+                        ? c === 'introduced'
+                          ? comparison.introduced.size
+                          : comparison.fixed.length
+                        : [code, baseCode, fixedCode].some((l) => l?.error)
+                          ? '–'
+                          : '…',
+                    }),
+              title: t(`security.compare.${c}Hint`),
+            }))}
+          />
+        )}
+        {section === 'dependabot' && branch && (
+          <Segmented<DependabotMode>
+            value={mode}
+            onChange={(next) => useSecurity.getState().setDependabotMode(path, next)}
+            options={[
+              {
+                value: 'alerts',
+                label: t('security.review.alerts'),
+                title: t('security.review.alertsHint'),
+              },
+              {
+                value: 'review',
+                label: t('security.review.changes'),
+                title: reviewKey
+                  ? t('security.review.changesHint', { base: base!, head: branch })
+                  : t('security.review.sameBranch'),
+              },
+            ]}
+          />
+        )}
         {section === 'sarif' && sarif && (
           <SarifFileBar
             path={path}
             file={sarif.file}
+            artifact={sarif.artifact}
             tools={sarif.report?.tools.map((x) => x.name)}
           />
         )}
@@ -197,30 +317,45 @@ export function SecurityView({ path }: { path: string }) {
           </>
         )}
       </div>
+      {reviewing && reviewData?.snapshotWarnings && (
+        <div className="security-warning">
+          <TriangleAlert size={14} /> {t('security.review.snapshots')}
+        </div>
+      )}
 
       {section === 'sarif' && !sarif ? (
-        <SarifStart path={path} />
+        <SarifStart path={path} github={github} branch={branch} />
       ) : section !== 'sarif' && !github ? (
         <Empty icon={<ShieldAlert size={36} />} title={t('security.unsupported')} />
+      ) : reviewing && !reviewKey ? (
+        <Empty icon={<ShieldCheck size={36} />} title={t('security.review.sameBranch')} />
       ) : (
         <div className="security-body">
           <div className="security-list">
             <ListState
               path={path}
               section={section}
-              loading={section === 'sarif' ? !!sarif?.loading : !loaded || loaded.loading}
-              hasData={
-                problems.length > 0 || !!(section === 'sarif' ? sarif?.report : loaded?.data)
-              }
-              error={section === 'sarif' ? sarif?.error : loaded?.error}
+              reviewing={reviewing}
+              loading={section === 'sarif' ? !!sarif?.loading : loading}
+              hasData={problems.length > 0}
+              error={section === 'sarif' ? sarif?.error : error}
               onRetry={refresh}
             >
               {problems.length === 0 ? (
-                <Empty icon={<ShieldCheck size={36} />} title={t(`security.empty.${section}`)} />
+                <Empty
+                  icon={<ShieldCheck size={36} />}
+                  title={
+                    reviewing
+                      ? t('security.empty.review')
+                      : compare !== 'all'
+                        ? t(`security.empty.${compare}`)
+                        : t(`security.empty.${section}`)
+                  }
+                />
               ) : (
-                <ProblemList groups={groups} selected={selected} onSelect={setSelected} />
+                <ProblemList groups={groups} selected={selected} onSelect={select} />
               )}
-              {section !== 'sarif' && loaded?.data?.truncated && (
+              {section !== 'sarif' && truncated && (
                 <p className="security-truncated faint">{t('security.truncated')}</p>
               )}
             </ListState>
@@ -256,6 +391,7 @@ function SeverityCounts({ counts }: { counts: Record<Severity, number> }) {
 function ListState({
   path,
   section,
+  reviewing,
   loading,
   hasData,
   error,
@@ -264,13 +400,23 @@ function ListState({
 }: {
   path: string;
   section: SecuritySection;
+  reviewing: boolean;
   loading: boolean;
   hasData: boolean;
   error: unknown;
   onRetry: () => void;
   children: React.ReactNode;
 }) {
-  if (error) return <SecurityError path={path} section={section} error={error} onRetry={onRetry} />;
+  if (error)
+    return (
+      <SecurityError
+        path={path}
+        section={section}
+        reviewing={reviewing}
+        error={error}
+        onRetry={onRetry}
+      />
+    );
   if (loading && !hasData)
     return (
       <div className="details-loading">
@@ -287,17 +433,20 @@ function ListState({
 function SecurityError({
   path,
   section,
+  reviewing,
   error,
   onRetry,
 }: {
   path: string;
   section: SecuritySection;
+  reviewing: boolean;
   error: unknown;
   onRetry: () => void;
 }) {
   const t = useT();
   const code = isEngineError(error) ? error.code : null;
   const noAnalysis = section === 'code' && code === 'providerNotFound';
+  const noReview = reviewing && code === 'providerNotFound';
   const refused = code === 'forbidden' || code === 'missingScope' || code === 'ssoRequired';
   const accounts =
     refused || code === 'accountNotFound' || code === 'missingToken' || code === 'tokenRejected';
@@ -307,11 +456,14 @@ function SecurityError({
       <div className="security-error-title">
         {noAnalysis
           ? t('security.errors.noAnalysis')
-          : refused
-            ? t('security.errors.forbidden')
-            : errorText(error)}
+          : noReview
+            ? t('security.review.unavailable')
+            : refused
+              ? t('security.errors.forbidden')
+              : errorText(error)}
       </div>
       {noAnalysis && <p>{t('security.errors.noAnalysisHint')}</p>}
+      {noReview && <p>{t('security.review.unavailableHint')}</p>}
       {refused && (
         <ul>
           <li>{t('security.errors.hintGhas')}</li>
@@ -438,9 +590,20 @@ const ProblemRow = memo(function ProblemRow({
         <span className="security-item-title">{problem.title}</span>
         <span className="security-item-where faint mono">{where || problem.rule}</span>
       </span>
+      {problem.status && <StatusTag status={problem.status} />}
     </button>
   );
 });
+
+/** Place du problème par rapport à la branche par défaut (introduite, corrigée…). */
+function StatusTag({ status }: { status: NonNullable<Problem['status']> }) {
+  const t = useT();
+  return (
+    <span className={`security-status status-${status}`} title={t(`security.status.${status}Hint`)}>
+      {t(`security.status.${status}`)}
+    </span>
+  );
+}
 
 /** Détail d'un problème : règle, message, emplacement, chemin des données, aide. */
 function ProblemDetail({
@@ -491,6 +654,7 @@ function ProblemDetail({
           {t(`security.severity.${problem.severity}`)}
         </span>
         <h3>{problem.title}</h3>
+        {problem.status && <StatusTag status={problem.status} />}
         {problem.url && (
           <button
             type="button"
@@ -504,7 +668,33 @@ function ProblemDetail({
       <div className="security-detail-rule faint">
         {t('security.detail.rule')} <span className="mono">{problem.rule}</span>
       </div>
-      {problem.message && <p className="security-detail-message">{problem.message}</p>}
+      {problem.message && problem.advisories.length === 0 && (
+        <p className="security-detail-message">{problem.message}</p>
+      )}
+      {problem.advisories.length > 0 && (
+        <section>
+          <h4>{t('security.review.advisories')}</h4>
+          <ul className="security-advisories">
+            {problem.advisories.map((a) => (
+              <li key={a.id}>
+                <span className={`sev-badge sev-${a.severity}`}>
+                  {t(`security.severity.${a.severity}`)}
+                </span>
+                <span>
+                  <button
+                    type="button"
+                    className="link-btn mono"
+                    onClick={() => void openLink(a.url)}
+                  >
+                    {a.id}
+                  </button>{' '}
+                  {a.summary}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {problem.place && (
         <section>
           <h4>{t('security.detail.location')}</h4>
@@ -517,7 +707,13 @@ function ProblemDetail({
           <span className="mono">{problem.manifest}</span>
         </section>
       )}
-      {section === 'dependabot' && <p className="faint">{t('security.detail.dependabotHint')}</p>}
+      {section === 'dependabot' && !problem.status && (
+        <p className="faint">{t('security.detail.dependabotHint')}</p>
+      )}
+      {problem.status === 'added' && problem.advisories.length === 0 && (
+        <p className="faint">{t('security.review.noAdvisory')}</p>
+      )}
+      {problem.status === 'removed' && <p className="faint">{t('security.review.removedHint')}</p>}
       {section === 'secrets' && <p className="faint">{t('security.detail.secretHint')}</p>}
       {problem.flows.map((steps, i) => (
         <section key={i}>
@@ -587,13 +783,27 @@ function PlaceLink({ path, place }: { path: string; place: ProblemPlace }) {
   );
 }
 
-/** Fichier SARIF ouvert : son nom, ses outils, en changer. */
-function SarifFileBar({ path, file, tools }: { path: string; file: string; tools?: string[] }) {
+/** Rapport SARIF ouvert : fichier ou artefact de la CI, ses outils, en changer. */
+function SarifFileBar({
+  path,
+  file,
+  artifact,
+  tools,
+}: {
+  path: string;
+  file: string;
+  artifact: Artifact | null;
+  tools?: string[];
+}) {
   const t = useT();
-  const name = file.split(/[\\/]/).pop();
+  const name = artifact ? artifact.name : file.split(/[\\/]/).pop();
   return (
     <span className="security-sarif-file">
-      <span className="mono" title={file}>
+      {artifact && <Archive size={14} />}
+      <span
+        className="mono"
+        title={artifact ? t('security.ci.artifactHint', { run: artifact.runId ?? '?' }) : file}
+      >
         {name}
       </span>
       {tools && tools.length > 0 && (
@@ -604,6 +814,14 @@ function SarifFileBar({ path, file, tools }: { path: string; file: string; tools
       <button type="button" className="btn small ghost" onClick={() => void pickSarif(path, t)}>
         <FolderOpen size={13} /> {t('security.sarif.change')}
       </button>
+      <button
+        type="button"
+        className="icon-btn small"
+        title={t('security.sarif.close')}
+        onClick={() => useSecurity.getState().closeSarif(path)}
+      >
+        <X size={13} />
+      </button>
     </span>
   );
 }
@@ -613,8 +831,16 @@ async function pickSarif(path: string, t: ReturnType<typeof useT>) {
   if (file) await useSecurity.getState().openSarif(path, file);
 }
 
-/** Aucun fichier SARIF ouvert : explication, ouvrir un fichier, fichiers récents. */
-function SarifStart({ path }: { path: string }) {
+/** Aucun rapport SARIF ouvert : explication, ouvrir un fichier, récents, artefacts de la CI. */
+function SarifStart({
+  path,
+  github,
+  branch,
+}: {
+  path: string;
+  github: boolean;
+  branch: string | null;
+}) {
   const t = useT();
   const recent = useSecurity((s) => s.recentSarif[path]);
   const open = useCallback(
@@ -652,6 +878,71 @@ function SarifStart({ path }: { path: string }) {
             </div>
           ))}
         </div>
+      )}
+      {github && branch && <CiArtifacts path={path} branch={branch} />}
+    </div>
+  );
+}
+
+/** Ressemble à un artefact d'analyse (montré en premier). */
+const ANALYSIS_NAME = /sarif|codeql|scan|secur|analy|sonar|lint/i;
+
+/**
+ * Artefacts de GitHub Actions de la branche (une liste lue à l'ouverture, gardée quelques
+ * minutes) : ceux qui ressemblent à une analyse d'abord ; ouvrir lit les SARIF de l'archive.
+ */
+function CiArtifacts({ path, branch }: { path: string; branch: string }) {
+  const t = useT();
+  const loaded = useSecurity((s) => s.repos[path]?.artifacts[branch]);
+  useEffect(() => {
+    void useSecurity.getState().loadArtifacts(path, branch);
+  }, [path, branch]);
+  const items = loaded?.data?.items;
+  const sorted = useMemo(
+    () =>
+      [...(items ?? [])].sort(
+        (a, b) => Number(ANALYSIS_NAME.test(b.name)) - Number(ANALYSIS_NAME.test(a.name)),
+      ),
+    [items],
+  );
+  return (
+    <div className="security-recent security-ci">
+      <h4>
+        <Archive size={13} /> {t('security.ci.title', { branch })}
+        <button
+          type="button"
+          className="icon-btn small"
+          title={t('security.refresh')}
+          disabled={!!loaded?.loading}
+          onClick={() => void useSecurity.getState().loadArtifacts(path, branch, true)}
+        >
+          <RefreshCw size={12} className={loaded?.loading ? 'spinning' : undefined} />
+        </button>
+      </h4>
+      {loaded?.error ? (
+        <p className="faint">{errorText(loaded.error)}</p>
+      ) : !loaded || (loaded.loading && !loaded.data) ? (
+        <Spinner />
+      ) : sorted.length === 0 ? (
+        <p className="faint">{t('security.ci.none')}</p>
+      ) : (
+        sorted.map((a) => (
+          <div key={a.id} className="security-recent-row">
+            <button
+              type="button"
+              className="link-btn mono"
+              title={t('security.ci.open')}
+              onClick={() => void useSecurity.getState().openArtifact(path, a)}
+            >
+              {a.name}
+            </button>
+            <span className="faint">
+              {[formatBytes(a.size), a.createdAt ? relativeTime(a.createdAt) : null]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </div>
+        ))
       )}
     </div>
   );

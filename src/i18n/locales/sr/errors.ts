@@ -138,6 +138,7 @@ export const errors: Messages['errors'] = {
   unsafePath: 'Putanja nije dozvoljena: {subject} (mora ostati u radnoj kopiji, van .git).',
   fileTooLarge: 'Fajl je prevelik za uređivanje ovde: {subject}.',
   invalidSarif: 'Nečitljiv SARIF fajl: {subject}',
+  downloadTooLarge: 'Preuzimanje je preveliko: {subject}',
   notText: '{subject} nije tekstualni fajl.',
   noRelease:
     'Nema objavljene verzije u „{subject}”: potreban je tag vX.Y.Z (ili izaberite kontinuirani kanal).',

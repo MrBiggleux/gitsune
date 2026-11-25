@@ -152,8 +152,10 @@ import { fakeCommitId, initialSubmodules } from './demoSubmodules';
 import {
   DEMO_DEPENDABOT,
   DEMO_SARIF,
+  demoArtifacts,
   demoCodeScanning,
   demoCodeScanningAlert,
+  demoDependencyReview,
 } from './demoSecurity';
 import type { Backend } from './index';
 import {
@@ -4602,11 +4604,11 @@ export const demoBackend: Backend = {
     repoAt(path);
     if (!prompt.trim()) fail('emptyMessage');
   },
-  async codeScanningAlerts(path, accountId, reference) {
+  async codeScanningAlerts(path, accountId, reference, state) {
     await sleep(250 + Math.floor(runtimeRng() * 300));
     securitySession(path, accountId);
     // Comme GitHub : 404 « no analysis found » pour une référence jamais analysée.
-    const items = demoCodeScanning(reference) ?? fail('providerNotFound', reference ?? '');
+    const items = demoCodeScanning(reference, state) ?? fail('providerNotFound', reference ?? '');
     return copy({ items, truncated: false });
   },
   async codeScanningAlert(path, accountId, number) {
@@ -4620,6 +4622,22 @@ export const demoBackend: Backend = {
     // Secret scanning : réservé aux administrateurs du dépôt (403 pour la démo).
     if (kind === 'secret-scanning') fail('forbidden', 'github.com');
     return copy({ items: DEMO_DEPENDABOT, truncated: false });
+  },
+  async dependencyReview(path, accountId) {
+    await sleep(300 + Math.floor(runtimeRng() * 300));
+    securitySession(path, accountId);
+    return demoDependencyReview();
+  },
+  async branchArtifacts(path, accountId, branch) {
+    await sleep(250);
+    securitySession(path, accountId);
+    return demoArtifacts(branch);
+  },
+  async artifactSarif(path, accountId, _id, name) {
+    await sleep(600);
+    securitySession(path, accountId);
+    if (name !== 'codeql-sarif') fail('invalidSarif', name);
+    return copy(DEMO_SARIF);
   },
   async pickSarifFile(title) {
     return window.prompt(title ?? 'Fichier SARIF (démo)', `${DEMO_ROOT}/rapports/codeql.sarif`);

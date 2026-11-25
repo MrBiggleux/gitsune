@@ -3478,14 +3478,15 @@ async fn security_session(
     Ok((hosted, account, token))
 }
 
-/// Alertes code scanning ouvertes de `reference` (`refs/heads/…`, `refs/pull/42/merge`),
-/// sinon de la branche par défaut.
+/// Alertes code scanning de `reference` (`refs/heads/…`, `refs/pull/42/merge`), sinon de la
+/// branche par défaut : ouvertes, ou corrigées sur cette référence (`alert_state`).
 #[tauri::command]
 pub async fn code_scanning_alerts(
     state: State<'_, AppState>,
     path: String,
     account_id: Option<String>,
     reference: Option<String>,
+    alert_state: Option<providers::github_security::CodeAlertState>,
 ) -> CmdResult<bestiaire_connectors::github::CodeScanningAlertList> {
     let (hosted, account, token) = security_session(&state, path, account_id).await?;
     providers::github_security::code_scanning_alerts(
@@ -3493,8 +3494,47 @@ pub async fn code_scanning_alerts(
         &token,
         &hosted,
         reference.as_deref(),
+        alert_state.unwrap_or_default(),
     )
     .await
+}
+
+/// Dependency review : dépendances ajoutées ou retirées de la branche `base` à `head`.
+#[tauri::command]
+pub async fn dependency_review(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    base: String,
+    head: String,
+) -> CmdResult<bestiaire_connectors::github::DependencyReview> {
+    let (hosted, account, token) = security_session(&state, path, account_id).await?;
+    providers::github_security::dependency_review(&account, &token, &hosted, &base, &head).await
+}
+
+/// Artefacts de GitHub Actions encore téléchargeables de la branche `branch`.
+#[tauri::command]
+pub async fn branch_artifacts(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    branch: String,
+) -> CmdResult<bestiaire_connectors::github::ArtifactList> {
+    let (hosted, account, token) = security_session(&state, path, account_id).await?;
+    providers::github_security::branch_artifacts(&account, &token, &hosted, &branch).await
+}
+
+/// Rapport des fichiers SARIF de l'artefact `id` (nommé `name`).
+#[tauri::command]
+pub async fn artifact_sarif(
+    state: State<'_, AppState>,
+    path: String,
+    account_id: Option<String>,
+    id: u64,
+    name: String,
+) -> CmdResult<bestiaire_analysis::sarif::SarifReport> {
+    let (hosted, account, token) = security_session(&state, path, account_id).await?;
+    providers::github_security::artifact_sarif(&account, &token, &hosted, id, name).await
 }
 
 /// Détail d'une alerte code scanning (aide de la règle comprise).

@@ -80,6 +80,16 @@
   produit en CI ramenés au dépôt (`repoRelative`). Un modèle commun (`Problem`) sert aux deux
   sources : liste virtualisée par sévérité, règle ou fichier, détail avec chemin des données et
   ouverture du fichier à la ligne (blame). Portée `security_events` ajoutée au jeton GitHub.
+  Comparaison avec la branche par défaut, par numéro d'alerte (`compareAlerts`) : introduites
+  (ouvertes sur la branche, pas sur la branche par défaut) et corrigées (état `fixed` sur la
+  branche, encore ouvertes sur la branche par défaut), deux listes de plus gardées en cache.
+  Dependency review de la cible de la PR (sinon la branche principale) à la branche. SARIF
+  d'un artefact de GitHub Actions : artefacts récents du dépôt filtrés par branche (une liste,
+  300 au plus), archive lue sous 200 Mo (`tooLarge` du kit → `downloadTooLarge`), fichiers
+  `.sarif` / `.sarif.json` extraits par un lecteur zip minimal (`sarif.rs`, `flate2`) et réunis
+  en un rapport. Marqueurs dans les diffs (`useSecurityMarks`, `SecurityMark`) : seulement les
+  alertes et le rapport déjà en mémoire, aucune requête ; un clic choisit le problème dans le
+  store (`focus`) et ouvre la vue.
 - **Terminaux et commandes** (`terminal.rs`, `scripts.rs`, `programs.rs` ; interface :
   `lib/run.ts`, `store/run.ts`, `components/repo/runMenus.tsx`) : profils détectés une fois
   (PATH, Git for Windows, `vswhere` pour les Developer PowerShell / invites de Visual Studio,

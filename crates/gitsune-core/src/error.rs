@@ -185,6 +185,9 @@ pub enum ErrorCode {
     /// Fichier SARIF illisible (pas du JSON, pas de liste `runs`, autre extension) ;
     /// `subject` : le fichier, `detail` : la cause.
     InvalidSarif,
+    /// Téléchargement plus gros que la limite de Gitsune (artefact de GitHub Actions) ;
+    /// `subject` : ce qui était lu, `detail` : la limite en octets.
+    DownloadTooLarge,
     /// Fichier binaire (pas du texte UTF-8) ; `subject` : le chemin.
     NotText,
     /* Sources partagées (hooks, skills) */
@@ -493,6 +496,7 @@ impl fmt::Display for Error {
             ErrorCode::UnsafePath => format!("chemin non autorisé « {s} »"),
             ErrorCode::FileTooLarge => format!("fichier trop volumineux « {s} »"),
             ErrorCode::InvalidSarif => format!("fichier SARIF illisible « {s} »"),
+            ErrorCode::DownloadTooLarge => format!("téléchargement trop volumineux « {s} »"),
             ErrorCode::NotText => format!("« {s} » n'est pas un fichier texte"),
             ErrorCode::NoRelease => format!("aucune version (tag vX.Y.Z) dans « {s} »"),
             ErrorCode::SourceUnavailable => format!("dossier source inaccessible « {s} »"),

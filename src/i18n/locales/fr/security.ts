@@ -22,6 +22,56 @@ export const security = {
     noPrHint: 'Aucune pull request ouverte pour cette branche',
     defaultHint: 'Analyses de la branche par défaut du dépôt',
   },
+  compare: {
+    all: 'Toutes',
+    introduced: 'Introduites ({count})',
+    fixed: 'Corrigées ({count})',
+    allHint: 'Toutes les alertes ouvertes de cette référence',
+    introducedHint:
+      'Alertes ouvertes ici mais pas sur la branche par défaut : apportées par la branche',
+    fixedHint:
+      'Alertes encore ouvertes sur la branche par défaut mais corrigées ici : la branche les fait disparaître',
+  },
+  status: {
+    introduced: 'Nouvelle',
+    fixed: 'Corrigée',
+    added: 'Ajoutée',
+    removed: 'Retirée',
+    introducedHint: 'Introduite par la branche : absente de la branche par défaut',
+    fixedHint: 'Corrigée par la branche : encore ouverte sur la branche par défaut',
+    addedHint: 'Dépendance ajoutée (ou mise à jour) par la branche',
+    removedHint: 'Dépendance retirée (ou remplacée) par la branche',
+  },
+  review: {
+    alerts: 'Alertes',
+    alertsHint: 'Alertes Dependabot de la branche par défaut',
+    changes: 'Changements de la branche',
+    changesHint: 'Dependency review : dépendances ajoutées ou retirées de {base} à {head}',
+    sameBranch:
+      'Dependency review : la branche courante est la branche principale, rien à comparer.',
+    snapshots:
+      'Comparaison incomplète : il manque des données du graphe de dépendances (snapshots) pour l’une des branches. Réessayez après la prochaine analyse.',
+    unavailable: 'Dependency review indisponible pour cette branche.',
+    unavailableHint:
+      'La branche doit être publiée sur GitHub, et le graphe de dépendances activé sur le dépôt (Settings › Code security).',
+    advisories: 'Vulnérabilités connues',
+    noAdvisory: 'Aucune vulnérabilité connue pour cette version.',
+    removedHint:
+      'Retirée par la branche : la version remplaçante, s’il y en a une, est listée à part.',
+  },
+  ci: {
+    title: 'Artefacts de la CI ({branch})',
+    none: 'Aucun artefact téléchargeable pour cette branche (GitHub les garde 90 jours par défaut).',
+    open: 'Lire les fichiers SARIF de cet artefact',
+    artifactHint: 'Artefact de GitHub Actions (exécution {run})',
+  },
+  marks: {
+    label: {
+      one: '{count} problème de sécurité sur cette ligne',
+      other: '{count} problèmes de sécurité sur cette ligne',
+    },
+    open: 'Cliquer pour l’ouvrir dans la vue Sécurité',
+  },
   group: {
     severity: 'Sévérité',
     rule: 'Règle',
@@ -41,6 +91,9 @@ export const security = {
     dependabot: 'Aucune alerte Dependabot ouverte.',
     secrets: 'Aucun secret exposé signalé.',
     sarif: 'Aucun résultat dans ce fichier.',
+    introduced: 'La branche n’introduit aucune alerte.',
+    fixed: 'La branche ne corrige aucune alerte de la branche par défaut.',
+    review: 'La branche ne change aucune dépendance.',
   },
   pick: 'Choisissez un problème pour en voir le détail.',
   detail: {
@@ -80,6 +133,7 @@ export const security = {
     pickTitle: 'Fichier SARIF',
     recent: 'Ouverts récemment',
     forget: 'Retirer de la liste',
+    close: 'Fermer ce rapport',
     tools: 'Outils : {tools}',
     failed: 'Lecture du fichier SARIF impossible',
   },
