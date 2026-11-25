@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { isEngineError, type EngineError } from '../i18n/errors';
 import { accountFor, remoteAccountsOf, useAccounts } from '../store/accounts';
 import { useRepos } from '../store/repos';
+import { incidentHint } from '../store/hostStatus';
 import { exclusive, type OperationKind } from '../store/operations';
 import { touchesUntracked } from './stashScope';
 import { protectionOf, pruneOf, pullStrategyOf } from '../store/repoSettings';
@@ -233,12 +234,20 @@ function protectedWarning(path: string, refname: string, name: string) {
 }
 
 /** Message d'échec précédé de l'étape (« Récupération (fetch) : … »). */
-function failureAt(stage: FailureStage, error: unknown) {
+function failureAt(stage: FailureStage, error: unknown, path?: string) {
   const name = isEngineError(error) ? (error.subject ?? 'hook') : 'hook';
-  return t('repo.actions.failedStep', {
+  const message = t('repo.actions.failedStep', {
     step: t(`repo.actions.steps.${stage}`, { name }),
     message: errorText(error),
   });
+  // Échec réseau pendant un incident de l'hébergeur : on le dit (dernier état lu).
+  return withIncident(stage === 'fetch' ? path : undefined, message);
+}
+
+/** `message`, suivi de l'incident signalé par l'hébergeur du dépôt `path` s'il y en a un. */
+function withIncident(path: string | undefined, message: string) {
+  const hint = path ? incidentHint(path) : null;
+  return hint ? `${message}\n${hint}` : message;
 }
 
 /** `exclusive` sans résultat (confirmations, opérations qui ne rendent rien). */
@@ -282,7 +291,7 @@ export const git = {
               },
               {
                 path,
-                describe: (error) => failureAt('fetch', error),
+                describe: (error) => failureAt('fetch', error, path),
                 failedTitle: t('repo.actions.fetchFailed'),
               },
             );
@@ -307,7 +316,7 @@ export const git = {
     const options: ProgressOptions = {
       describe: () =>
         failures
-          .map(({ path, error }) => `${name(path)} : ${failureAt('fetch', error)}`)
+          .map(({ path, error }) => `${name(path)} : ${failureAt('fetch', error, path)}`)
           .join('\n'),
     };
     await withProgress(
@@ -361,7 +370,7 @@ export const git = {
           ),
         {
           path,
-          describe: (error) => failureAt('fetch', error),
+          describe: (error) => failureAt('fetch', error, path),
           failedTitle: t('repo.actions.fetchFailed'),
         },
       );
@@ -422,7 +431,7 @@ export const git = {
         // L'échec dit à quelle étape : récupération (réseau), fusion / rebase, ou hook.
         {
           path,
-          describe: (error) => failureAt(pullStage(error, rebase), error),
+          describe: (error) => failureAt(pullStage(error, rebase), error, path),
           failedTitle: t('repo.actions.pullFailed'),
         },
       );
@@ -496,7 +505,11 @@ export const git = {
                 if (isEngineError(error) && error.code === 'hookFailed') refused = error;
                 throw error;
               }),
-          { path, failedTitle: t('repo.actions.pushFailed') },
+          {
+            path,
+            failedTitle: t('repo.actions.pushFailed'),
+            describe: (error) => withIncident(path, errorText(error)),
+          },
         ),
       );
       // Option « fetch avec pull et push » : récupération discrète après l'envoi (un échec

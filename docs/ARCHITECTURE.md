@@ -94,6 +94,13 @@
   en un rapport. Marqueurs dans les diffs (`useSecurityMarks`, `SecurityMark`) : seulement les
   alertes et le rapport déjà en mémoire, aucune requête ; un clic choisit le problème dans le
   store (`focus`) et ouvre la vue.
+- **État des hébergeurs** (`providers/host_status.rs`, `store/hostStatus.ts`,
+  `components/repo/HostStatus.tsx`) : pages de statut publiques (GitHub, Bitbucket, Azure
+  DevOps, GitLab.com) lues par `bestiaire_connectors::status`, sans compte ni jeton, une fois
+  toutes les 5 minutes au plus par hébergeur, partagées par les onglets, seulement quand un
+  dépôt de cet hébergeur est affiché et la fenêtre visible. Pastille sur le bouton de
+  l'hébergeur, détail (incidents, services touchés) sous sa flèche ; un échec réseau (fetch,
+  pull, push) cite l'incident d'après le dernier état lu, sans requête de plus.
 - **Terminaux et commandes** (`terminal.rs`, `scripts.rs`, `programs.rs` ; interface :
   `lib/run.ts`, `store/run.ts`, `components/repo/runMenus.tsx`) : profils détectés une fois
   (PATH, Git for Windows, `vswhere` pour les Developer PowerShell / invites de Visual Studio,

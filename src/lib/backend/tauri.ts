@@ -10,6 +10,7 @@ import {
   type CodeScanningAlert,
   type CodeScanningAlertList,
   type DependencyReview,
+  type HostStatus,
   type SarifReport,
   type SecurityAlertList,
   type StashOutcome,
@@ -129,6 +130,7 @@ export const tauriBackend: Backend = {
   securityAlerts: (path, accountId, kind) =>
     call<SecurityAlertList>('security_alerts')({ path, accountId: accountId ?? null, kind }),
   readSarif: (file) => call<SarifReport>('read_sarif')({ file }),
+  hostStatus: (source) => call<HostStatus>('host_status')({ source }),
   dependencyReview: (path, accountId, base, head) =>
     call<DependencyReview>('dependency_review')({
       path,

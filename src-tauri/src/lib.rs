@@ -367,6 +367,7 @@ pub fn run() {
             commands::branch_artifacts,
             commands::artifact_sarif,
             commands::read_sarif,
+            commands::host_status,
             commands::issue_detail,
             commands::issue_meta,
             commands::issue_titles,

@@ -155,7 +155,9 @@ import type {
   CodeScanningAlert,
   CodeScanningAlertList,
   DependencyReview,
+  HostStatus,
   SarifReport,
+  StatusSource,
   SecurityAlertList,
 } from '../types';
 
@@ -769,6 +771,8 @@ export interface Backend {
     id: number,
     name: string,
   ): Promise<SarifReport>;
+  /** État public d'un hébergeur (page de statut, sans compte ni jeton). */
+  hostStatus(source: StatusSource): Promise<HostStatus>;
   /** Fichier SARIF choisi dans un dialogue du système (`null` : annulé). */
   pickSarifFile(title?: string): Promise<string | null>;
   /** Rapport d'un fichier SARIF (`.sarif` ou `.json`) : règles citées et résultats. */

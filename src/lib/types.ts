@@ -33,6 +33,15 @@ export type {
   SecurityAlertList,
 } from '@bestiaire/connectors';
 
+/* État public des hébergeurs (pages de statut) : types du kit du Bestiaire. */
+export type {
+  HostHealth,
+  HostStatus,
+  ServiceStatus,
+  StatusIncident,
+  StatusSource,
+} from '@bestiaire/connectors';
+
 /** État des alertes code scanning lues : ouvertes, ou corrigées sur la référence. */
 export type CodeAlertState = 'open' | 'fixed';
 export type { Finding, Flow, Place, SarifReport, SarifRule, Severity } from '@bestiaire/analysis';
