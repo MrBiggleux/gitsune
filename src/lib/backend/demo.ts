@@ -157,6 +157,7 @@ import {
   demoCodeScanningAlert,
   demoDependencyReview,
 } from './demoSecurity';
+import { demoHostStatus } from './demoHostStatus';
 import type { Backend } from './index';
 import {
   ancestors,
@@ -4638,6 +4639,10 @@ export const demoBackend: Backend = {
     securitySession(path, accountId);
     if (name !== 'codeql-sarif') fail('invalidSarif', name);
     return copy(DEMO_SARIF);
+  },
+  async hostStatus(source) {
+    await sleep(200 + Math.floor(runtimeRng() * 200));
+    return copy(demoHostStatus(source));
   },
   async pickSarifFile(title) {
     return window.prompt(title ?? 'Fichier SARIF (démo)', `${DEMO_ROOT}/rapports/codeql.sarif`);

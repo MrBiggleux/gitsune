@@ -5266,3 +5266,175 @@ button.history-card-pr.merged {
 .stash-item.selected .stash-meta {
   color: var(--text-muted);
 }
+/* État public de l'hébergeur : pastille sur son bouton, détail sous la flèche. Couleurs des
+   thèmes : opérationnel, maintenance (information), dégradé, panne partielle, panne majeure. */
+.health-operational {
+  --health: var(--ok);
+}
+.health-maintenance {
+  --health: var(--info);
+}
+.health-degraded {
+  --health: var(--warn);
+}
+.health-partial-outage {
+  --health: color-mix(in srgb, var(--warn) 45%, var(--error));
+}
+.health-major-outage {
+  --health: var(--error);
+}
+.host-btn {
+  position: relative;
+}
+.host-dot {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--health);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.host-dot.health-major-outage,
+.host-dot.health-partial-outage {
+  animation: host-dot-pulse 2s ease-in-out infinite;
+}
+@keyframes host-dot-pulse {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--bg),
+      0 0 0 5px color-mix(in srgb, var(--health) 30%, transparent);
+  }
+}
+[data-lite='on'] .host-dot {
+  animation: none;
+}
+.health-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--health, var(--text-faint));
+}
+.host-status-panel {
+  position: fixed;
+  z-index: 60;
+  width: 360px;
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+}
+.host-status-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.host-status-title {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.host-status-panel section {
+  margin-top: 12px;
+}
+.host-status-panel h4 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.host-incident {
+  display: flex;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--health, var(--warn)) 8%, transparent);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.host-incident + .host-incident {
+  margin-top: 6px;
+}
+.host-incident:disabled {
+  cursor: default;
+}
+.host-incident:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--health, var(--warn)) 14%, transparent);
+}
+.host-incident-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.host-incident-name {
+  font-weight: 600;
+}
+.host-incident-update {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--text-muted);
+}
+.host-services {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.host-services li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.host-health {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--health);
+}
+.host-status-ok {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 0 0;
+  color: var(--ok);
+}
+.host-status-empty {
+  display: flex;
+  justify-content: center;
+  padding: 14px 0;
+}
+.host-status-error {
+  margin: 8px 0 0;
+}
+.host-status-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+}
+.host-status-foot .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

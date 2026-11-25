@@ -36,6 +36,7 @@ import { deployments } from './deployments';
 import { run } from './run';
 import { security } from './security';
 import { operations } from './operations';
+import { hostStatus } from './hostStatus';
 
 export const en: Messages = {
   common,
@@ -75,4 +76,5 @@ export const en: Messages = {
   run,
   security,
   operations,
+  hostStatus,
 };

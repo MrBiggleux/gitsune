@@ -3561,6 +3561,14 @@ pub async fn security_alerts(
     providers::github_security::security_alerts(&account, &token, &hosted, kind).await
 }
 
+/// État public de l'hébergeur `source` (page de statut, sans compte).
+#[tauri::command]
+pub async fn host_status(
+    source: bestiaire_connectors::status::StatusSource,
+) -> CmdResult<bestiaire_connectors::status::HostStatus> {
+    providers::host_status::host_status(source).await
+}
+
 /// Rapport d'un fichier SARIF (`.sarif` ou `.json`).
 #[tauri::command]
 pub async fn read_sarif(file: String) -> CmdResult<bestiaire_analysis::sarif::SarifReport> {

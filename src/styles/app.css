@@ -223,6 +223,9 @@ textarea {
   width: 30px;
   height: 30px;
   flex: none;
+  /* Sans le padding du navigateur (6 px de chaque côté) : un bouton étroit (flèche d'un
+     menu, 15 px) n'écrase plus son icône à 3 px. */
+  padding: 0;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -231,6 +234,9 @@ textarea {
   transition:
     background 0.15s,
     color 0.15s;
+}
+.icon-btn > svg {
+  flex: none;
 }
 .icon-btn:hover:not(:disabled) {
   background: var(--bg-hover);

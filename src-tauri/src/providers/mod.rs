@@ -15,6 +15,7 @@ pub mod github_security;
 mod gitlab;
 mod gitlab_issues;
 mod gitlab_review;
+pub mod host_status;
 mod issues;
 pub mod my_prs;
 pub mod org;

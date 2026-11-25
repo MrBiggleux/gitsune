@@ -41,9 +41,10 @@ import { supportsIssues } from '../../lib/issues';
 import { formatShortcut } from '../../lib/shortcuts';
 import type { FlowConfig, LfsInfo, PullStrategy } from '../../lib/types';
 import { ProviderMark } from '../dialogs/common';
-import { hostedRemotes, openOnHost, openOnHostItems, openOnHostLabel } from './openOnHost';
+import { hostedRemotes, openOnHost, openOnHostLabel } from './openOnHost';
 import { createPrItem, fetchRemoteItems, pushToItem } from './remoteMenus';
 import { RepoIcon } from '../RepoIcon';
+import { HostButton } from './HostStatus';
 import { commandsMenu, terminalMenu } from './runMenus';
 
 /** Infobulle du bouton Pull selon la stratégie qui s'applique. */
@@ -460,19 +461,8 @@ export function Toolbar({
       <div className="toolbar-end">
         {!endFolded && (
           <>
-            {hosted.length > 0 && (
-              <button
-                type="button"
-                className="icon-btn"
-                title={`${openOnHostLabel(hosted[0], false, t)}${hosted.length > 1 ? `\n${t('repo.toolbar.openOnHostOthers')}` : ''}`}
-                onClick={() => openOnHost(hosted[0])}
-                onContextMenu={
-                  hosted.length > 1 ? (e) => openMenu(e, openOnHostItems(info, t)) : undefined
-                }
-              >
-                <ProviderMark provider={hosted[0].hosted.provider} size={17} title={null} />
-              </button>
-            )}
+            {/* Hébergeur : ouvrir le dépôt, et son état public (pastille, détail). */}
+            <HostButton info={info} />
             <button
               type="button"
               className="icon-btn"
