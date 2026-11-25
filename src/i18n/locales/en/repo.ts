@@ -38,6 +38,7 @@ export const repo: Messages['repo'] = {
     branch: 'Branch',
     stash: 'Stash',
     stashTitle: 'Stash changes',
+    stashNothing: 'Stash: no current change to set aside',
     pop: 'Pop',
     popTitle: 'Apply and drop the latest stash (stash pop)',
     flowStart: 'Start',

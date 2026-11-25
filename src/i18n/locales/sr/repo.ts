@@ -38,6 +38,7 @@ export const repo: Messages['repo'] = {
     branch: 'Grana',
     stash: 'Stash',
     stashTitle: 'Stash tekućih izmena',
+    stashNothing: 'Stash: nema tekućih izmena za sklanjanje',
     pop: 'Pop',
     popTitle: 'Pop poslednjeg stash-a (apply, pa drop)',
     flowStart: 'Započni',

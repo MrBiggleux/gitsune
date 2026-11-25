@@ -131,7 +131,12 @@ export function Toolbar({
       id: 'stash',
       icon: <Archive size={17} />,
       label: t('repo.toolbar.stash'),
-      title: busy ? busyTitle : t('repo.toolbar.stashTitle'),
+      // Grisé : dire pourquoi (rien à remiser, ou une opération en cours).
+      title: busy
+        ? busyTitle
+        : info.changes === 0
+          ? t('repo.toolbar.stashNothing')
+          : t('repo.toolbar.stashTitle'),
       disabled: info.changes === 0 || busy,
       busy: spin('stash'),
       onClick: () => open({ kind: 'stash', path }),

@@ -37,6 +37,7 @@ export const repo = {
     branch: 'Branche',
     stash: 'Stash',
     stashTitle: 'Stash des modifications en cours',
+    stashNothing: 'Stash : aucune modification en cours à mettre de côté',
     pop: 'Pop',
     popTitle: 'Pop du dernier stash (apply puis drop)',
     flowStart: 'Démarrer',
