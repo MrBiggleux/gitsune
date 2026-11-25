@@ -48,6 +48,7 @@
 
 ### 📚 Dokumentacija
 
+- **pomoć:** beleške izdanja 0.6.0 dopunjene na engleskom i srpskom
 - **pomoć:** beleške izdanja 0.6.0 prevedene na engleski i srpski
 
 ## 0.5.0

@@ -48,6 +48,7 @@
 
 ### 📚 Documentation
 
+- **help:** 0.6.0 release notes completed in English and Serbian
 - **help:** 0.6.0 release notes translated into English and Serbian
 
 ## 0.5.0
