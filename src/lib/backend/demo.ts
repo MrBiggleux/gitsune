@@ -158,6 +158,7 @@ import {
   demoDependencyReview,
 } from './demoSecurity';
 import { demoHostStatus } from './demoHostStatus';
+import { DEMO_LOGO, demoReadme } from './demoReadme';
 import type { Backend } from './index';
 import {
   ancestors,
@@ -1843,6 +1844,24 @@ export const demoBackend: Backend = {
     );
     if (!found) return fail('commandFailed', file);
     console.info(`[démo] ${found.kind} ${file} (${profile ?? 'défaut'}) dans ${path}`);
+    return true;
+  },
+  async readme(path, file) {
+    await sleep(80);
+    repoAt(path);
+    const found = demoReadme(file);
+    return found ? copy(found) : file ? fail('pathNotFound', file) : null;
+  },
+  async repoImage(path, file) {
+    await sleep(40);
+    repoAt(path);
+    return /\.(svg|png)$/i.test(file) ? DEMO_LOGO : fail('pathNotFound', file);
+  },
+  async runReadmeCommand(path, readme, command, profile) {
+    // Le moteur montre un dialogue natif avec le texte exact : la démo le simule.
+    if (!window.confirm(`[démo] Exécuter dans un terminal (${readme}) :\n\n${command}`))
+      return false;
+    console.info(`[démo] ${command} (${profile ?? 'défaut'}) dans ${path}`);
     return true;
   },
   async setCustomCommand(command) {

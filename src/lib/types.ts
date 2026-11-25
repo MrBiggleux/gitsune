@@ -33,6 +33,14 @@ export type {
   SecurityAlertList,
 } from '@bestiaire/connectors';
 
+/** README d'un dépôt (ou Markdown qu'il cite), coupé au-delà d'1 Mo. */
+export interface ReadmeFile {
+  /** Chemin relatif au dépôt (`README.md`, `docs/guide.md`). */
+  path: string;
+  content: string;
+  truncated: boolean;
+}
+
 /* État public des hébergeurs (pages de statut) : types du kit du Bestiaire. */
 export type {
   HostHealth,

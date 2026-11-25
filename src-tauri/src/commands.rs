@@ -3373,6 +3373,72 @@ pub async fn run_package_script(
     .await
 }
 
+/* ── README ───────────────────────────────────────────────────────────────── */
+
+/// README du dépôt (ordre de GitHub : `.github`, racine, `docs`), ou le Markdown `file`
+/// qu'il cite ; `None` : pas de README.
+#[tauri::command]
+pub async fn readme(
+    path: String,
+    file: Option<String>,
+) -> CmdResult<Option<gitsune_core::readme::ReadmeFile>> {
+    blocking(move || match file {
+        Some(file) => gitsune_core::readme::read_markdown(&path, &file).map(Some),
+        None => gitsune_core::readme::find_readme(&path),
+    })
+    .await
+}
+
+/// Image du dépôt citée par un README, en adresse `data:` (5 Mo au plus, images seulement).
+#[tauri::command]
+pub async fn repo_image(path: String, file: String) -> CmdResult<String> {
+    use base64::Engine;
+    blocking(move || {
+        let (mime, bytes) = gitsune_core::readme::read_image(&path, &file)?;
+        Ok(format!(
+            "data:{mime};base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(bytes)
+        ))
+    })
+    .await
+}
+
+/// Commande copiée d'un README, au plus (un bloc de README, pas un script entier).
+const README_COMMAND_MAX: usize = 8_000;
+
+/// Exécute une commande tirée du README `readme` dans un terminal ouvert à la racine du dépôt
+/// (`profile` : profil, sinon le shell par défaut). Elle vient du dépôt : un dialogue natif
+/// montre d'abord le texte exact à exécuter, à chaque fois (`false` : refusé).
+#[tauri::command]
+pub async fn run_readme_command(
+    app: AppHandle,
+    path: String,
+    readme: String,
+    command: String,
+    profile: Option<String>,
+) -> CmdResult<bool> {
+    blocking(move || {
+        let command = command.trim().to_string();
+        if command.is_empty() || command.len() > README_COMMAND_MAX || command.contains('\0') {
+            return Err(err!(CommandFailed, readme.clone()));
+        }
+        let accepted = crate::programs::ask(
+            &app,
+            "Exécuter une commande du README",
+            &format!(
+                "Gitsune va exécuter dans un terminal, à la racine du dépôt :\n{path}\n\ncette commande tirée de {readme} :\n\n{command}\n\nElle vient du dépôt : ne l'autorisez que si vous la comprenez et faites confiance à son auteur."
+            ),
+        );
+        if !accepted {
+            return Ok(false);
+        }
+        crate::terminal::run_in(&path, profile.as_deref(), |_| Ok(command.clone()))?;
+        log::info!("commande du README « {readme} » lancée dans {path}");
+        Ok(true)
+    })
+    .await
+}
+
 /// Exécute le fichier de script `file` (chemin relatif au dépôt) par son interpréteur, dans
 /// un terminal ouvert dans son dossier (`profile` : profil, sinon le shell par défaut). Le
 /// moteur relit le fichier ; un fichier nouveau ou changé est d'abord autorisé dans un

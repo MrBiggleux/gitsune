@@ -93,6 +93,8 @@ export interface SettingsState {
   pullRebase: boolean;
   /** Pull et push récupèrent aussi tous les remotes : branches et badges toujours à jour. */
   fetchOnSync: boolean;
+  /** Un dépôt cloné s'ouvre sur son README (s'il en a un). */
+  readmeAfterClone: boolean;
   /** Vérifier toutes les 10 minutes les relectures demandées (badge et notification). */
   reviewWatch: boolean;
   /** Récupérer les remotes à l'ouverture d'un dépôt et toutes les N minutes (0 : jamais). */
@@ -209,6 +211,7 @@ export const useSettings = create<SettingsState>()(
       gitEngine: 'embedded',
       pullRebase: false,
       fetchOnSync: false,
+      readmeAfterClone: true,
       reviewWatch: true,
       autoFetchMinutes: 10,
       backgroundFetch: true,

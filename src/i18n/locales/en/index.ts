@@ -37,6 +37,7 @@ import { run } from './run';
 import { security } from './security';
 import { operations } from './operations';
 import { hostStatus } from './hostStatus';
+import { readme } from './readme';
 
 export const en: Messages = {
   common,
@@ -77,4 +78,5 @@ export const en: Messages = {
   security,
   operations,
   hostStatus,
+  readme,
 };

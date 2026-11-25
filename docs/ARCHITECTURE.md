@@ -94,6 +94,16 @@
   en un rapport. Marqueurs dans les diffs (`useSecurityMarks`, `SecurityMark`) : seulement les
   alertes et le rapport déjà en mémoire, aucune requête ; un clic choisit le problème dans le
   store (`focus`) et ouvre la vue.
+- **README** (`crates/gitsune-core/src/readme.rs`, `components/repo/ReadmeView.tsx` chargée à
+  la demande, `lib/markdown.ts` en mode `document`, `lib/readmeCommands.ts`,
+  `lib/readmeLinks.ts`) : README trouvé dans l'ordre de GitHub (`.github`, racine, `docs`),
+  coupé à 1 Mo ; Markdown cités et images du dépôt lus par chemin vérifié (`safe_path`), les
+  images en `data:` (5 Mo au plus) ; images web en `https:` seulement, sans référent. Le HTML
+  courant des README est ramené au Markdown (rien d'injecté). Blocs de commandes : shell
+  d'après le langage, invites et sorties de session retirées, valeurs à compléter signalées ;
+  exécution par `run_readme_command` : dialogue natif avec le texte exact à chaque fois, puis
+  `terminal::run_in` à la racine du dépôt. Ouverture après un clonage (réglage
+  `readmeAfterClone`), par la palette ou le menu d'un onglet.
 - **État des hébergeurs** (`providers/host_status.rs`, `store/hostStatus.ts`,
   `components/repo/HostStatus.tsx`) : pages de statut publiques (GitHub, Bitbucket, Azure
   DevOps, GitLab.com) lues par `bestiaire_connectors::status`, sans compte ni jeton, une fois

@@ -15,6 +15,7 @@ export const loaders = {
   agents: () => import('../components/repo/AgentsView'),
   fileHistory: () => import('../components/repo/FileHistory'),
   compare: () => import('../components/repo/CompareView'),
+  readme: () => import('../components/repo/ReadmeView'),
   orgPrs: () => import('../components/home/OrgPullRequests'),
   myWork: () => import('../components/home/MyWork'),
   deployments: () => import('../components/home/Deployments'),

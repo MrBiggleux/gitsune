@@ -657,6 +657,13 @@ function GitSettings({ onRules }: { onRules: (root: string) => void }) {
           onChange={(fetchOnSync) => s.set({ fetchOnSync })}
         />
       </Setting>
+      <Setting title={t('readme.afterClone')} desc={t('readme.afterCloneHint')}>
+        <Switch
+          label={t('readme.afterClone')}
+          on={s.readmeAfterClone}
+          onChange={(readmeAfterClone) => s.set({ readmeAfterClone })}
+        />
+      </Setting>
       <Setting
         title={t('dialogs.settings.reviewWatch')}
         desc={t('dialogs.settings.reviewWatchDesc')}

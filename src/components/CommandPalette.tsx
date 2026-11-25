@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   GitCompareArrows,
   Archive,
+  FileText,
   Eraser,
   ArrowDownToLine,
   ChartColumnBig,
@@ -373,6 +374,12 @@ function useCommands(close: () => void): Command[] {
         hint: head.branch ?? undefined,
         icon: <GitCompareArrows size={15} />,
         run: act(() => openCompare(p, head.branch ?? 'HEAD', '')),
+      });
+      add({
+        id: 'readme',
+        label: label('readme.palette'),
+        icon: <FileText size={15} />,
+        run: act(() => useRepos.getState().setView(p, { kind: 'readme', file: null })),
       });
       add({
         id: 'prune-branches',

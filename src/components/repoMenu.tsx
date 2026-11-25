@@ -1,6 +1,7 @@
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  FileText,
   FolderOpen,
   Group,
   RefreshCw,
@@ -10,7 +11,7 @@ import {
 import { t } from '../i18n';
 import { git } from '../lib/actions';
 import { openLink } from '../lib/openLink';
-import { openInSystem, openTerminal } from '../lib/open';
+import { openInSystem, openRepoView, openTerminal } from '../lib/open';
 import { profileLabel } from '../lib/run';
 import { useRun } from '../store/run';
 import { profileIcon } from './repo/runMenus';
@@ -103,6 +104,11 @@ export function placeMenuItems(path: string, hosted?: HostedRepo | null): MenuIt
       label: t('repo.toolbar.openFolder'),
       icon: <FolderOpen size={15} />,
       onClick: () => void openInSystem(path),
+    },
+    {
+      label: t('readme.palette'),
+      icon: <FileText size={15} />,
+      onClick: () => void openRepoView(path, { kind: 'readme', file: null }),
     },
     {
       label: t('repo.toolbar.terminal'),
