@@ -4938,3 +4938,22 @@
   margin-right: auto;
   font-size: 12px;
 }
+
+/* Règle du poste pour l'IA (GITSUNE_AI), Réglages › IA */
+.policy-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 8%, var(--bg));
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.policy-notice svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warn);
+}

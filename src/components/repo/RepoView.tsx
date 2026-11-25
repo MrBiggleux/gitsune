@@ -53,8 +53,8 @@ import {
   RepoStatsView,
   AssistantPanel,
 } from '../LazyViews';
-import { useAiEnabled } from '../../store/assist';
 import { useAssistantBusy } from '../../store/assistant';
+import { assistantAllowed, useAssistantAllowed } from '../../store/aiPolicy';
 import { useIssues } from '../../store/issues';
 import { useIssueTitles } from '../../store/issueTitles';
 import { Sidebar } from './Sidebar';
@@ -141,10 +141,11 @@ export function RepoView({ path }: { path: string }) {
   const hidden = useLayout((s) => s.hidden);
   // Assistant (agents de code), tout à droite, avec les fonctions IA : il prend sa place en
   // premier (on vient de l'ouvrir) ; trop étroit, il s'ouvre par-dessus.
-  const aiEnabled = useAiEnabled();
+  // Assistant permis : fonctions IA activées et règle du poste (`GITSUNE_AI`).
+  const assistantOk = useAssistantAllowed();
   const assistantBusy = useAssistantBusy(path);
   const assistantWidth = useLayout((s) => s.sizes.assistant);
-  const assistantOpen = aiEnabled && !hidden.assistant;
+  const assistantOpen = assistantOk && !hidden.assistant;
   const narrowAssistant = assistantOpen && width > 0 && width < assistantWidth + CENTER_MIN;
   const assistantRoom = assistantOpen && !narrowAssistant ? assistantWidth : 0;
   const narrowDetails = !bottom && width > 0 && width - assistantRoom < detailsWidth + CENTER_MIN;
@@ -188,7 +189,7 @@ export function RepoView({ path }: { path: string }) {
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
       if (key === 'b' && !e.shiftKey) toggleRef.current(e.altKey ? 'details' : 'sidebar');
-      else if (key === 'a' && e.shiftKey && !e.altKey && useSettings.getState().aiEnabled)
+      else if (key === 'a' && e.shiftKey && !e.altKey && assistantAllowed())
         toggleRef.current('assistant');
       else if (key === 'm' && e.shiftKey && !e.altKey) toggleRef.current('changes');
       else return;
@@ -401,7 +402,7 @@ export function RepoView({ path }: { path: string }) {
         }
         trailing={
           <>
-            {aiEnabled && (
+            {assistantOk && (
               <button
                 type="button"
                 className={`icon-btn assistant-btn${assistantOpen ? ' active' : ''}${assistantBusy ? ' busy' : ''}`}

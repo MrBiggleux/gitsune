@@ -8,6 +8,10 @@ export const assist: Messages['assist'] = {
   enabled: 'AI features',
   enabledDesc:
     'AI helpers, skills and assistant files editors. When off, nothing AI-related appears in Gitsune and nothing is sent (the default).',
+  policyOff:
+    'AI features are turned off on this machine by the {variable} rule, set by your administrator.',
+  policyLocal:
+    'Machine rule {variable}=local: only the local model is allowed; the assistant (coding agents) and online services are turned off.',
   providerDesc: 'The provider only receives what you ask it to process.',
   providers: {
     anthropic: 'Claude (Anthropic)',

@@ -500,7 +500,7 @@ export const sr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Gitsune može da se osloni na model po vašem izboru za pisanje i pregled. Ništa se ne šalje dok dobavljač nije podešen, niti bez vašeg zahteva, i samo ono što je potrebno za zahtev. Ništa se nikada ne commit-uje niti čuva umesto vas: uvek pregledajte predlog. Ove funkcije su podrazumevano isključene: prekidač **AI funkcije** (Podešavanja › AI) ih prikazuje; kad je isključen, sakriva sve što je u vezi sa AI-jem.',
+          text: 'Gitsune može da se osloni na model po vašem izboru za pisanje i pregled. Ništa se ne šalje dok dobavljač nije podešen, niti bez vašeg zahteva, i samo ono što je potrebno za zahtev. Ništa se nikada ne commit-uje niti čuva umesto vas: uvek pregledajte predlog. Ove funkcije su podrazumevano isključene: prekidač **AI funkcije** (Podešavanja › AI) ih prikazuje; kad je isključen, sakriva sve što je u vezi sa AI-jem. Administrator ih može podesiti za ceo računar promenljivom okruženja `GITSUNE_AI`: `off` isključuje sve AI funkcije (pomoć, asistent, MCP server), `local` dozvoljava samo lokalni model (bez asistenta i onlajn servisa); Podešavanja › AI to prikazuju.',
         },
         { type: 'h', text: 'Dobavljači (Podešavanja › AI)' },
         {
@@ -586,7 +586,7 @@ export const sr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Agent radi na vašem računaru sa vašim pravima: pročitajte svaki zahtev za dozvolu, pre svega komande. Worktree ograničava šta dira u repozitorijumu, ne i na ostatku računara.',
+          text: 'Agent radi na vašem računaru sa vašim pravima: pročitajte svaki zahtev za dozvolu, pre svega komande. Worktree ograničava šta dira u repozitorijumu, ne i na ostatku računara. Lozinke, tokeni i ključevi pronađeni u vašim porukama maskiraju se pre slanja (oznaka „Tajne maskirane”) i nikad se ne upisuju u istoriju. Bez worktree-ja, repozitorijum je zauzet dok agent radi („Rad asistenta”): vaše operacije čekaju kraj kruga, osim onih koje sam agent traži preko MCP servera, uz vašu saglasnost.',
         },
       ],
     },

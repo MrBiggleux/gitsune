@@ -12,6 +12,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Trash2,
+  ShieldAlert,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useT } from '../../i18n';
@@ -34,6 +35,7 @@ import type { CopilotDeviceCode } from '../../lib/types';
 import { openLink } from '../../lib/openLink';
 import { hasKey, useAssist } from '../../store/assist';
 import { useSettings } from '../../store/settings';
+import { useAiPolicy } from '../../store/aiPolicy';
 import { errorText, notify } from '../../store/toasts';
 import { AiProviderMark } from '../AiProviderMark';
 import { Combobox, Select } from '../Select';
@@ -51,17 +53,29 @@ export function AiSettings() {
   const enabled = useSettings((s) => s.aiEnabled);
   const provider = useSettings((s) => s.aiProvider);
   const set = useSettings((s) => s.set);
+  const policy = useAiPolicy();
 
   return (
     <div className="settings-section ai-settings">
       <p className="section-desc">{t('assist.intro')}</p>
-      <Setting title={t('assist.enabled')} desc={t('assist.enabledDesc')}>
-        <Switch
-          label={t('assist.enabled')}
-          on={enabled}
-          onChange={(aiEnabled) => set({ aiEnabled })}
-        />
-      </Setting>
+      {/* Règle du poste (GITSUNE_AI) : posée par l'administrateur, pas modifiable ici. */}
+      {(policy.disabled || policy.localOnly) && (
+        <p className="policy-notice">
+          <ShieldAlert size={15} />
+          {t(policy.disabled ? 'assist.policyOff' : 'assist.policyLocal', {
+            variable: policy.variable,
+          })}
+        </p>
+      )}
+      {!policy.disabled && (
+        <Setting title={t('assist.enabled')} desc={t('assist.enabledDesc')}>
+          <Switch
+            label={t('assist.enabled')}
+            on={enabled}
+            onChange={(aiEnabled) => set({ aiEnabled })}
+          />
+        </Setting>
+      )}
       {enabled && (
         <>
           <Setting title={t('assist.provider')} desc={t('assist.providerDesc')}>

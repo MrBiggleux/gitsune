@@ -116,4 +116,7 @@ export const assistant: Messages['assistant'] = {
     'The thread, its history, its worktree and the branch {branch} will be deleted, commits included.',
   slashHint: 'Skills: ↑ ↓ to choose, Enter to attach, Esc to close',
   slashNone: 'No matching skill',
+  masked: 'Secrets masked',
+  maskedTitle:
+    'Passwords, tokens or keys found in this message were masked before it was sent to the agent (••••••).',
 };

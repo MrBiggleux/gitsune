@@ -240,17 +240,23 @@ function get(threadId: string) {
   return t;
 }
 
+/** Masquage des secrets (le moteur passe par `redact` du kit) : forme simple pour la démo. */
+const maskDemo = (text: string) =>
+  text.replace(/\b(password|passwd|pwd|token|secret|api[_-]?key)(\s*[=:]\s*)\S+/gi, '$1$2••••••');
+
 function send(t: DemoThread, prompt: string, skills: SkillRef[]) {
   if (t.thread.busy) throw { code: 'locked', subject: t.thread.title };
   t.thread.live = true;
   t.thread.busy = true;
   t.thread.updatedAt = Date.now();
   const names = skills.map((s) => s.name);
+  const text = maskDemo(prompt);
   publish(t, {
     kind: 'user',
-    text: prompt,
+    text,
     at: Date.now(),
     ...(names.length ? { skills: names } : {}),
+    ...(text !== prompt ? { masked: true } : {}),
   });
   void turn(t, names);
   return { ...t.thread };
@@ -287,7 +293,7 @@ export const demoAssistant = {
       id,
       agent,
       title:
-        prompt
+        maskDemo(prompt)
           .split('\n')
           .find((l) => l.trim())
           ?.trim()

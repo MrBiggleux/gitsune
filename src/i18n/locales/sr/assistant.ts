@@ -120,4 +120,7 @@ export const assistant: Messages['assistant'] = {
     'Nit, njena istorija, njen worktree i grana {branch} biće obrisani, uključujući commit-ove.',
   slashHint: 'Skillovi: ↑ ↓ za izbor, Enter za prilaganje, Esc za zatvaranje',
   slashNone: 'Nijedan skill ne odgovara',
+  masked: 'Tajne maskirane',
+  maskedTitle:
+    'Lozinke, tokeni ili ključevi pronađeni u ovoj poruci maskirani su pre slanja agentu (••••••).',
 };

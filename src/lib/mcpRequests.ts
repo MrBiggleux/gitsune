@@ -7,6 +7,7 @@
  */
 import type { Translate } from '../i18n';
 import { useNotifications } from '../store/notifications';
+import { throughAgentHold } from '../store/operations';
 import { useRepos } from '../store/repos';
 import { git } from './actions';
 import { backend } from './backend';
@@ -89,6 +90,18 @@ export async function runMcpRequest(
   if (!useRepos.getState().repos[root]) void useRepos.getState().load(root);
   if (!(await loaded(root))) return { ok: false, message: NOT_OPENED };
   const started = Date.now();
+  // Demande confirmée : elle passe la tenue d'un agent qui travaille dans la copie de travail
+  // (c'est souvent lui qui la fait ; l'attendre bloquerait les deux).
+  const done = await throughAgentHold(root, () => perform(request, root));
+  const notes = useNotifications
+    .getState()
+    .items.filter((n) => n.at >= started && (!n.repo || n.repo === root));
+  const ok = done && !notes.some((n) => n.kind === 'error');
+  return { ok, message: replyText(notes, ok) };
+}
+
+/** Opération demandée, par `actions.ts` ; `true` si elle est faite (état relu). */
+async function perform(request: McpRequest, root: string): Promise<boolean> {
   const a = request.arguments;
   const repo = () => useRepos.getState().repos[root];
   let done = false;
@@ -136,9 +149,5 @@ export async function runMcpRequest(
       done = await git.push(root, false, a.branch ? { branch: a.branch } : {});
       break;
   }
-  const notes = useNotifications
-    .getState()
-    .items.filter((n) => n.at >= started && (!n.repo || n.repo === root));
-  const ok = done && !notes.some((n) => n.kind === 'error');
-  return { ok, message: replyText(notes, ok) };
+  return done;
 }

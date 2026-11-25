@@ -25,6 +25,7 @@ import { useRepoSourcesSync } from './store/repoSources';
 import { useSourcesSchedule } from './store/sources';
 import { useTabs } from './store/tabs';
 import { initMcpSync } from './store/mcp';
+import { initAiPolicy } from './store/aiPolicy';
 import { initMcpRequests } from './store/mcpRequests';
 import { McpRequestDialog } from './components/dialogs/McpRequestDialog';
 import { initRegistry } from './store/registry';
@@ -67,6 +68,8 @@ export function App() {
     // Registre des dépôts (fichier du moteur) : rétabli s'il est plus récent, puis tenu à jour.
     void initRegistry();
     // Serveur MCP : son fichier de réglage suit l'interrupteur (et celui des fonctions IA).
+    // Règle du poste pour l'IA (GITSUNE_AI) : ce qu'elle interdit disparaît de l'interface.
+    void initAiPolicy();
     initMcpSync();
     // Outils MCP d'écriture : demandes des assistants, confirmées dans Gitsune.
     initMcpRequests();

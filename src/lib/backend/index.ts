@@ -1,6 +1,7 @@
 import type {
   AgentKind,
   AgentStatus,
+  AiPolicy,
   AssistantEntry,
   AssistantThread,
   AssistantUpdate,
@@ -931,6 +932,8 @@ export interface Backend {
   /* Assistant : agents de code locaux (Copilot CLI, Claude Code), fils par dépôt. */
   /** Agents pris en charge : installés ou non, version. */
   assistantAgents(): Promise<AgentStatus[]>;
+  /** Règle du poste pour l'IA (`GITSUNE_AI`). */
+  aiPolicy(): Promise<AiPolicy>;
   /** Fils d'un dépôt, les plus récents d'abord. */
   assistantThreads(path: string): Promise<AssistantThread[]>;
   /** Historique d'un fil. */

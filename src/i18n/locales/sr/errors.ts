@@ -167,6 +167,8 @@ export const errors: Messages['errors'] = {
   aiContextExceeded:
     'Zahtev premašuje kontekst modela {subject}: pošaljite manje izmena ili ga povećajte u lokalnom serveru (LM Studio: Context Length; Ollama: num_ctx).',
   aiProvider: 'Greška AI servisa {subject}.',
+  aiDisabled:
+    'AI funkcije su isključene na ovom računaru pravilom {subject} (postavio ga je vaš administrator; `local` dozvoljava samo lokalni model, bez agenata za kod).',
   agentTasksDenied:
     'GitHub odbija pristup zadacima Copilot agenta ({subject}): potreban je token sa preciznim dozvolama (ili GitHub App) sa dozvolom „Agent tasks”, Copilot pretplata koja uključuje cloud agenta i agent uključen za ovaj repozitorijum.',
   claudeMissing:

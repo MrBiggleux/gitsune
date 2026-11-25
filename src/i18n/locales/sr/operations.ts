@@ -15,5 +15,6 @@ export const operations: Messages['operations'] = {
     reset: 'Reset',
     discard: 'Odbacivanje izmena',
     prune: 'Čišćenje grana',
+    assistant: 'Rad asistenta',
   },
 };

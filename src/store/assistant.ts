@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { backend } from '../lib/backend';
+import { hold } from './operations';
 import type {
   AgentKind,
   AgentStatus,
@@ -50,6 +51,25 @@ interface AssistantState {
 
 /** Fils dont l'historique est en cours de lecture : entrées reçues entre-temps. */
 const loading = new Map<string, AssistantEntry[]>();
+
+/**
+ * Fils en cours dans la copie de travail (sans worktree), par dépôt : tant qu'il y en a un, le
+ * dépôt est tenu (« Travail de l'assistant ») et les opérations de l'utilisateur attendent ; un
+ * fil dans un worktree ne touche pas la copie de travail.
+ */
+const inPlace = new Map<string, { threads: Set<string>; release: () => void }>();
+
+function trackHold(repo: string, thread: AssistantThread) {
+  const working = thread.busy && !thread.worktree;
+  const current = inPlace.get(repo);
+  if (working) {
+    if (current) current.threads.add(thread.id);
+    else inPlace.set(repo, { threads: new Set([thread.id]), release: hold(repo, 'assistant') });
+  } else if (current?.threads.delete(thread.id) && current.threads.size === 0) {
+    current.release();
+    inPlace.delete(repo);
+  }
+}
 
 const sortThreads = (list: AssistantThread[]) =>
   [...list].sort((a, b) => b.updatedAt - a.updatedAt);
@@ -122,6 +142,7 @@ export const useAssistant = create<AssistantState>()(
       setAgent: (agent) => set({ agent }),
       setIsolate: (isolate) => set({ isolate }),
       upsert(repo, thread) {
+        trackHold(repo, thread);
         set((s) => {
           const list = s.threads[repo] ?? [];
           const at = list.findIndex((t) => t.id === thread.id);
@@ -130,6 +151,8 @@ export const useAssistant = create<AssistantState>()(
         });
       },
       drop(repo, threadId) {
+        const thread = get().threads[repo]?.find((t) => t.id === threadId);
+        if (thread) trackHold(repo, { ...thread, busy: false });
         set((s) => {
           const transcripts = { ...s.transcripts };
           delete transcripts[threadId];

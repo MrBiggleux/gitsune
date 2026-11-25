@@ -505,7 +505,7 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Gitsune peut s’appuyer sur le modèle de votre choix pour rédiger et relire. Rien n’est envoyé tant que le fournisseur n’est pas configuré, ni sans votre demande, et seulement ce qui sert à la demande. Rien n’est jamais commité ni enregistré à votre place : relisez toujours la proposition. Ces fonctions sont désactivées par défaut : l’interrupteur **Fonctions IA** (Réglages › IA) les affiche ; éteint, il masque tout ce qui touche à l’IA.',
+          text: 'Gitsune peut s’appuyer sur le modèle de votre choix pour rédiger et relire. Rien n’est envoyé tant que le fournisseur n’est pas configuré, ni sans votre demande, et seulement ce qui sert à la demande. Rien n’est jamais commité ni enregistré à votre place : relisez toujours la proposition. Ces fonctions sont désactivées par défaut : l’interrupteur **Fonctions IA** (Réglages › IA) les affiche ; éteint, il masque tout ce qui touche à l’IA. Un administrateur peut les régler pour tout le poste avec la variable d’environnement `GITSUNE_AI` : `off` coupe toutes les fonctions IA (aides, assistant, serveur MCP), `local` ne permet que le modèle local (ni assistant, ni service en ligne) ; Réglages › IA l’indique.',
         },
         { type: 'h', text: 'Fournisseurs (Réglages › IA)' },
         {
@@ -591,7 +591,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'L’agent agit sur votre poste avec vos droits : lisez chaque demande d’autorisation, surtout les commandes. Le worktree limite ce qu’il touche dans le dépôt, pas sur le reste de la machine.',
+          text: 'L’agent agit sur votre poste avec vos droits : lisez chaque demande d’autorisation, surtout les commandes. Le worktree limite ce qu’il touche dans le dépôt, pas sur le reste de la machine. Les mots de passe, jetons et clés reconnus dans vos messages sont masqués avant l’envoi (pastille « Secrets masqués ») et ne sont jamais écrits dans l’historique. Sans worktree, le dépôt est tenu pendant que l’agent travaille (« Travail de l’assistant ») : vos opérations attendent la fin du tour, sauf celles que l’agent demande lui-même par le serveur MCP, après votre accord.',
         },
       ],
     },
