@@ -1,5 +1,54 @@
 # Changelog
 
+## [0.6.0](https://github.com/MrBiggleux/gitsune/compare/v0.5.0...v0.6.0) (2026-11-25)
+
+
+### ✨ Nouveautés
+
+* **appearance:** taille de l'interface en %, ou celle du système ([#68](https://github.com/MrBiggleux/gitsune/issues/68)) ([690f2ca](https://github.com/MrBiggleux/gitsune/commit/690f2ca7ffb5bdd6a997c33f6a83bb7a243de089))
+* **assistant:** actions de fin de tâche et choix des skills par « / » ([#88](https://github.com/MrBiggleux/gitsune/issues/88)) ([743f616](https://github.com/MrBiggleux/gitsune/commit/743f616abef320c6e726eed17ece2ae3843d94cc))
+* **assistant:** panneau Assistant, GitHub Copilot CLI et Claude Code en local ([#87](https://github.com/MrBiggleux/gitsune/issues/87)) ([679f431](https://github.com/MrBiggleux/gitsune/commit/679f4319442c8bb260751045646cb26ea330a68f))
+* **deployments:** origine des éléments posés par une règle, pastille des changements en attente ([#65](https://github.com/MrBiggleux/gitsune/issues/65)) ([ce72f8b](https://github.com/MrBiggleux/gitsune/commit/ce72f8bf47f889e22b89e8f893f44a680160925e))
+* Git externe pour les transferts, comptes par sous-module, sélection multiple, conflits, skills des sous-dossiers, CI à la demande ([#60](https://github.com/MrBiggleux/gitsune/issues/60)) ([7fafcd0](https://github.com/MrBiggleux/gitsune/commit/7fafcd0b6e1ab2c8a633b6360939ee82696bb35b))
+* **mcp:** outils d'écriture confirmés dans Gitsune ([#89](https://github.com/MrBiggleux/gitsune/issues/89)) ([bd852dd](https://github.com/MrBiggleux/gitsune/commit/bd852dd485d07bddb915cee494f3590304b7d37a))
+* **readme:** README à l'ouverture d'un dépôt et après un clonage sous Windows, en-têtes Sécurité et README alignés ([#86](https://github.com/MrBiggleux/gitsune/issues/86)) ([b9bb44f](https://github.com/MrBiggleux/gitsune/commit/b9bb44fccad9cc0bd9d199baa22c11dc533ddec0))
+* **readme:** README rendu après un clonage, commandes exécutables après confirmation ([#85](https://github.com/MrBiggleux/gitsune/issues/85)) ([f022ebe](https://github.com/MrBiggleux/gitsune/commit/f022ebefd4cf8962347510748189e28c9d08e87f))
+* **repo:** panneau des détails en bas, avec le diff du fichier choisi (comme Fork) ([#76](https://github.com/MrBiggleux/gitsune/issues/76)) ([ec76e42](https://github.com/MrBiggleux/gitsune/commit/ec76e425b63f4644deb843f073b4a2df55743a42))
+* **repo:** une opération à la fois par dépôt, push de toute branche, nettoyage des branches, flèches et stash visibles ([#81](https://github.com/MrBiggleux/gitsune/issues/81)) ([a41c62e](https://github.com/MrBiggleux/gitsune/commit/a41c62eae7c7396f8ff41d25cac70ea2a3e37089))
+* **security:** ce que change la branche, dependency review, SARIF de la CI et marqueurs dans les diffs ([#80](https://github.com/MrBiggleux/gitsune/issues/80)) ([aa87a3d](https://github.com/MrBiggleux/gitsune/commit/aa87a3d4ccb22a9a8a418986f891acf3883271c8))
+* **security:** vue Sécurité, alertes GitHub Advanced Security et fichiers SARIF ([#79](https://github.com/MrBiggleux/gitsune/issues/79)) ([6aace2f](https://github.com/MrBiggleux/gitsune/commit/6aace2f8ac1d1e01a2e82e7ff6efc24d4fdff647))
+* **settings:** éditeurs en pleine hauteur, poignée entre l'éditeur et la liste de .gitignore ([#69](https://github.com/MrBiggleux/gitsune/issues/69)) ([38d7776](https://github.com/MrBiggleux/gitsune/commit/38d7776c5945d7695c79a8106f49da98b32b8a0e))
+* **skills:** skills globales ou par dépôt, ~/.agents/skills, sources qui suivent une branche ([#67](https://github.com/MrBiggleux/gitsune/issues/67)) ([70d9a2e](https://github.com/MrBiggleux/gitsune/commit/70d9a2e1d6d99302ca3d3e8cb3c1d9567ad35eb8))
+* **sources:** vue « Déploiements » par espace de travail ([3af5754](https://github.com/MrBiggleux/gitsune/commit/3af575465b55eb4ee45c4c3cf9a2a9385ace3f36))
+* **terminal:** autres terminaux, scripts de package.json et commandes personnalisées ([#70](https://github.com/MrBiggleux/gitsune/issues/70)) ([78326ae](https://github.com/MrBiggleux/gitsune/commit/78326aed8f980f2a2ccb4a55bddd6bb969026fc0))
+* **terminal:** scripts des sous-dossiers et fichiers de script ([#73](https://github.com/MrBiggleux/gitsune/issues/73)) ([c573c9f](https://github.com/MrBiggleux/gitsune/commit/c573c9ff41f61811a708fc17309284788fbe2f10))
+* **toolbar:** état public de l'hébergeur (pastille et détail), flèches des petits boutons visibles ([#84](https://github.com/MrBiggleux/gitsune/issues/84)) ([257d4ea](https://github.com/MrBiggleux/gitsune/commit/257d4ea5a3f0f01ba95e0b9007c2dfc1932c9968))
+* **toolbar:** plus de chevauchement, Git Flow sous Branche, états Flow et LFS près de la branche ([#78](https://github.com/MrBiggleux/gitsune/issues/78)) ([a9560e5](https://github.com/MrBiggleux/gitsune/commit/a9560e54ad21b595b4b807458e7b49ae217ac0c9))
+* **ui:** affichage allégé sans carte graphique ou en Bureau à distance, saisie fluide ([#62](https://github.com/MrBiggleux/gitsune/issues/62)) ([45a077a](https://github.com/MrBiggleux/gitsune/commit/45a077a38b99707a2013a2b4d6a7c170da1b6613))
+
+
+### 🐛 Corrections
+
+* **git-externe:** compte du dépôt pour les identifiants, moteur choisi pour tous les fetch ([#71](https://github.com/MrBiggleux/gitsune/issues/71)) ([a7e1389](https://github.com/MrBiggleux/gitsune/commit/a7e138919ad461b8627c76ec6a458500bc7f7c71))
+* **git-externe:** programme de saisie reconnu quand Git le lance (identifiants vides) ([#72](https://github.com/MrBiggleux/gitsune/issues/72)) ([0f391b9](https://github.com/MrBiggleux/gitsune/commit/0f391b97634af8f14b14e99112ba5395ff74ee39))
+* **jira:** tickets Jira Cloud retrouvés derrière un proxy d'entreprise, option « réseau local » pour tout site ([#58](https://github.com/MrBiggleux/gitsune/issues/58)) ([3a9b17e](https://github.com/MrBiggleux/gitsune/commit/3a9b17e1af19d08d476c33bff08fd7d9ac5c3c01))
+* **stash:** bouton Stash grisé expliqué, chaque demande de stash tracée au journal ([#82](https://github.com/MrBiggleux/gitsune/issues/82)) ([474b738](https://github.com/MrBiggleux/gitsune/commit/474b738c45f87275cf835aeb936c689814cd661b))
+* **stash:** contenu vérifié, rien d'effacé hors du stash, option pour conserver les modifications ([#75](https://github.com/MrBiggleux/gitsune/issues/75)) ([bad00ec](https://github.com/MrBiggleux/gitsune/commit/bad00ecfce308810772c6d084c07632d9e0645ae))
+* **tags:** suppression d'un tag distant et vérification du lease sous Windows (WinHTTP) ([880e70b](https://github.com/MrBiggleux/gitsune/commit/880e70bd93b75807219102e23c2fe0b38915291e))
+* **tags:** suppression d'un tag distant sous Windows (WinHTTP), notes de version 0.6.0 traduites ([#63](https://github.com/MrBiggleux/gitsune/issues/63)) ([9cdb825](https://github.com/MrBiggleux/gitsune/commit/9cdb8256aaf505ea757ef63d20d109bcec9df442))
+
+
+### ⚡ Performances
+
+* **home:** résumés affichés aussitôt, fichiers modifiés comptés à part, index rafraîchi ([#74](https://github.com/MrBiggleux/gitsune/issues/74)) ([a13c7c7](https://github.com/MrBiggleux/gitsune/commit/a13c7c7175549886ec22d987aa621c147dd3e4e7))
+* **stash:** fichiers non suivis exclus par défaut, et seulement si besoin avant une opération ([#83](https://github.com/MrBiggleux/gitsune/issues/83)) ([39de5e4](https://github.com/MrBiggleux/gitsune/commit/39de5e4744e83858842d54c6b58ff5fe7ccd6090))
+
+
+### 📚 Documentation
+
+* **aide:** notes de version 0.6.0 complètes en anglais et en serbe ([#90](https://github.com/MrBiggleux/gitsune/issues/90)) ([eb53a70](https://github.com/MrBiggleux/gitsune/commit/eb53a70100aff0f49eccd3d4de04ccaae830ff95))
+* **aide:** notes de version 0.6.0 traduites en anglais et en serbe ([bccc321](https://github.com/MrBiggleux/gitsune/commit/bccc3219ff507a1cbf73d651d24bbb1b2395626b))
+
 ## [0.5.0](https://github.com/MrBiggleux/gitsune/compare/v0.4.0...v0.5.0) (2026-11-05)
 
 
