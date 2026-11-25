@@ -30,14 +30,18 @@ export async function openRepoPath(path: string): Promise<string | null> {
 }
 
 /**
- * Ouvre un dépôt dans un onglet, directement sur une vue (relecture d'une PR…) : la vue est
- * posée dès que le dépôt apparaît dans le store (son chargement la conserve).
+ * Ouvre un dépôt dans un onglet, directement sur une vue (relecture d'une PR, README après
+ * un clonage…) : la vue est posée dès que le dépôt apparaît dans le store (son chargement la
+ * conserve). Le dépôt y est rangé sous sa racine telle que le moteur la lit, pas sous le
+ * chemin demandé : sous Windows, un clonage rend `D:\dev\app`, l'onglet s'ouvre sur
+ * `D:/dev/app`.
  */
 export async function openRepoView(path: string, view: CenterView) {
-  if (!(await openRepo(path))) return;
+  const root = await openRepoPath(path);
+  if (!root) return;
   const apply = () => {
-    if (!useRepos.getState().repos[path]) return false;
-    useRepos.getState().setView(path, view);
+    if (!useRepos.getState().repos[root]) return false;
+    useRepos.getState().setView(root, view);
     return true;
   };
   if (apply()) return;
