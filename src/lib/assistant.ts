@@ -79,3 +79,41 @@ export const formatCost = (cost: number, locale: string) =>
 export function clipOutput(text: string, max = 4000): string {
   return text.length > max ? `${text.slice(0, max)}\n…` : text;
 }
+
+/** Skill proposée par le sélecteur : portée (dépôt, claude, copilot, agents) et description. */
+export interface SkillChoice {
+  scope: string;
+  /** Dossier d'origine d'une skill du dépôt (`.claude`, `.github`…), pour distinguer les homonymes. */
+  origin?: string;
+  skill: { name: string; path: string };
+  description: string | null;
+}
+
+/**
+ * Mot commençant par `/` sous le curseur (début du texte ou après une espace) : sa position
+ * et ce qui suit le `/`. `null` hors d'un tel mot.
+ */
+export function slashQuery(text: string, caret: number): { start: number; query: string } | null {
+  const before = text.slice(0, caret);
+  const match = /(^|\s)\/([\w.-]*)$/.exec(before);
+  if (!match) return null;
+  return { start: before.length - match[2].length - 1, query: match[2] };
+}
+
+/** Texte sans le mot `/…` choisi (et l'espace qui le suivait), et position du curseur. */
+export function withoutSlash(text: string, start: number, caret: number) {
+  const end = text[caret] === ' ' ? caret + 1 : caret;
+  return { text: text.slice(0, start) + text.slice(end), caret: start };
+}
+
+/** Skills qui correspondent à la saisie : début du nom d'abord, puis nom ou description. */
+export function matchSkills(choices: SkillChoice[], query: string, max = 8): SkillChoice[] {
+  const q = query.toLowerCase();
+  const starts = choices.filter((c) => c.skill.name.toLowerCase().startsWith(q));
+  const contains = choices.filter(
+    (c) =>
+      !starts.includes(c) &&
+      (c.skill.name.toLowerCase().includes(q) || !!c.description?.toLowerCase().includes(q)),
+  );
+  return [...starts, ...contains].slice(0, max);
+}

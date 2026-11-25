@@ -30,13 +30,15 @@ import { openLink } from './openLink';
 import { isMergedState, loadMergedPrs, useMergeStates } from '../store/mergeStates';
 import { confirm, useUi } from '../store/ui';
 import { backend } from './backend';
-import { openRepo } from './open';
+import { openRepo, openRepoChanges } from './open';
 import { useWorktrees } from '../store/worktrees';
 import { useAssistant } from '../store/assistant';
+import { useCommitPrefill } from '../store/commitPrefill';
 import { isTaggedKind } from './flow';
 import type {
   AgentKind,
   AssistantThread,
+  AssistantWork,
   SkillRef,
   FlowFinishOptions,
   FlowKind,
@@ -1232,6 +1234,68 @@ export const assistantActions = {
   },
 
   /**
+   * Voir le travail de l'agent : le worktree dans un onglet, sur ses modifications en cours ;
+   * sinon (tout est commité) la comparaison de sa branche avec son départ, dans le dépôt.
+   */
+  async review(path: string, thread: AssistantThread, work: AssistantWork) {
+    if (!thread.worktree) return;
+    if (work.changes > 0 || !thread.base || !thread.branch) {
+      await openRepoChanges(thread.worktree);
+      return;
+    }
+    useRepos
+      .getState()
+      .setView(path, { kind: 'compare', from: thread.base, to: thread.branch, mode: 'direct' });
+  },
+
+  /**
+   * Commit du travail : rien n'est commité à la place de l'utilisateur. Le worktree s'ouvre sur
+   * ses modifications, message prérempli du titre du fil (à relire, ou à faire écrire par l'IA).
+   */
+  async commit(thread: AssistantThread) {
+    if (!thread.worktree) return;
+    useCommitPrefill.getState().set(thread.worktree, thread.title);
+    const root = await openRepoChanges(thread.worktree);
+    // Racine lue par le moteur (séparateurs de Windows) : le message suit l'onglet.
+    if (root && root !== thread.worktree) {
+      useCommitPrefill.getState().take(thread.worktree);
+      useCommitPrefill.getState().set(root, thread.title);
+    }
+  },
+
+  /** Pull request de la branche du fil (poussée d'abord), sur le remote principal du dépôt. */
+  async pullRequest(path: string, thread: AssistantThread) {
+    const remote = mainRemote(infoOf(path)?.remotes ?? []);
+    if (!thread.branch || !remote?.hosted) return;
+    await git.createPullRequest(path, thread.branch, remote.name);
+  },
+
+  /**
+   * Abandonne le travail d'un fil après confirmation : fil, historique, worktree et branche
+   * supprimés, même si l'agent y a commité.
+   */
+  discard(path: string, thread: AssistantThread) {
+    confirm({
+      title: t('assistant.discardTitle'),
+      message: t('assistant.discardMessage', { branch: thread.branch ?? '' }),
+      confirm: t('assistant.discard'),
+      danger: true,
+      onConfirm: async () => {
+        const done = await attempt(
+          t('assistant.removeFailed'),
+          () => backend.assistantDelete(path, thread.id, true, true).then(() => true),
+          { path },
+        );
+        if (!done) return;
+        useAssistant.getState().drop(path, thread.id);
+        closeTabsOf(thread.worktree);
+        await useWorktrees.getState().load(path);
+        await refresh(path);
+      },
+    });
+  },
+
+  /**
    * Supprime un fil après confirmation ; son worktree (et sa branche, si l'agent n'y a rien
    * commité) aussi si la case est cochée.
    */
@@ -1246,15 +1310,13 @@ export const assistantActions = {
         const removeWorktree = !!thread.worktree && withWorktree;
         const done = await attempt(
           t('assistant.removeFailed'),
-          () => backend.assistantDelete(path, thread.id, removeWorktree).then(() => true),
+          () => backend.assistantDelete(path, thread.id, removeWorktree, false).then(() => true),
           { path },
         );
         if (!done) return;
         useAssistant.getState().drop(path, thread.id);
         if (removeWorktree) {
-          const tabs = useTabs.getState();
-          for (const tab of tabs.tabs.filter((tab) => tab.path === thread.worktree))
-            tabs.close(tab.id);
+          closeTabsOf(thread.worktree);
           await useWorktrees.getState().load(path);
           await refresh(path);
         }
@@ -1262,3 +1324,11 @@ export const assistantActions = {
     });
   },
 };
+
+/** Ferme les onglets d'un worktree retiré (son dossier n'existe plus). */
+function closeTabsOf(path: string | null) {
+  if (!path) return;
+  const norm = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '');
+  const tabs = useTabs.getState();
+  for (const tab of tabs.tabs.filter((tab) => norm(tab.path) === norm(path))) tabs.close(tab.id);
+}

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { answerTone, clipOutput, skillsByKey, stableItems } from './assistant';
+import {
+  answerTone,
+  clipOutput,
+  matchSkills,
+  skillsByKey,
+  slashQuery,
+  stableItems,
+  withoutSlash,
+} from './assistant';
 import type { AssistantEntry } from './types';
 
 const tool = (status: 'in_progress' | 'completed') => ({
@@ -53,5 +61,39 @@ describe('assistant', () => {
   it('coupe les sorties trop longues', () => {
     expect(clipOutput('abc', 10)).toBe('abc');
     expect(clipOutput('abcdef', 3)).toBe('abc\n…');
+  });
+});
+
+describe('sélecteur « / » des skills', () => {
+  it('trouve le mot sous le curseur', () => {
+    expect(slashQuery('/setu', 5)).toEqual({ start: 0, query: 'setu' });
+    expect(slashQuery('Fais /rev', 9)).toEqual({ start: 5, query: 'rev' });
+    expect(slashQuery('a/b', 3)).toBeNull();
+    expect(slashQuery('/setup x', 8)).toBeNull();
+    expect(slashQuery('/', 1)).toEqual({ start: 0, query: '' });
+  });
+
+  it('retire le mot choisi', () => {
+    expect(withoutSlash('/setu Paiements', 0, 5)).toEqual({ text: 'Paiements', caret: 0 });
+    expect(withoutSlash('Fais /rev', 5, 9)).toEqual({ text: 'Fais ', caret: 5 });
+  });
+
+  it('classe les skills', () => {
+    const choice = (name: string, description: string | null = null) => ({
+      scope: 'repo',
+      skill: { name, path: `/s/${name}/SKILL.md` },
+      description,
+    });
+    const list = [
+      choice('revue'),
+      choice('setup-extension', 'Crée une extension'),
+      choice('ext-docs'),
+    ];
+    expect(matchSkills(list, 'ext').map((c) => c.skill.name)).toEqual([
+      'ext-docs',
+      'setup-extension',
+    ]);
+    expect(matchSkills(list, 'crée').map((c) => c.skill.name)).toEqual(['setup-extension']);
+    expect(matchSkills(list, '')).toHaveLength(3);
   });
 });

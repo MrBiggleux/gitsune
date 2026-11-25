@@ -2469,6 +2469,16 @@ export interface AssistantThread {
 /** Entrée enregistrée d'un fil (`ThreadEntry` du kit), avec les skills d'une demande. */
 export type AssistantEntry = ThreadEntry & { skills?: string[] };
 
+/** Travail laissé par l'agent dans le worktree d'un fil (actions de fin de tâche). */
+export interface AssistantWork {
+  /** Worktree encore là. */
+  exists: boolean;
+  /** Fichiers modifiés non commités. */
+  changes: number;
+  /** Commits de la branche depuis son départ. */
+  commits: number;
+}
+
 /** Skill jointe à une demande : l'agent lit son `SKILL.md`. */
 export interface SkillRef {
   name: string;

@@ -301,8 +301,14 @@
   (`AssistantUpdate` : fil et entrée), lus par `store/assistant.ts` ; éléments affichés par
   `threadItems` du kit, stabilisés par `lib/assistant.ts` (lignes `memo`, liste virtualisée).
   Skills jointes : leur `SKILL.md`, à lire par l'agent (consigne `ai::assistant_prompt`,
-  identique pour les deux agents). Aucun jeton ni clé : chaque CLI a sa connexion. Création
-  et suppression (worktree, branche restée sur son commit de départ) par
+  identique pour les deux agents), choisies par `/` dans la saisie (`slashQuery`,
+  `matchSkills` de `lib/assistant.ts`) ou par le bouton. Aucun jeton ni clé : chaque CLI a sa
+  connexion. Fin de tâche : `assistant_work` lit le worktree (statut sans descendre dans les
+  dossiers non suivis, avance sur le commit de départ) à chaque fin de tour et quand les
+  références du dépôt bougent ; voir (worktree ouvert sur ses modifications, ou comparaison
+  de la branche), committer (message prérempli, rien n'est commité à la place de
+  l'utilisateur), créer la PR (`git.createPullRequest`), abandonner (worktree et branche
+  supprimés même avec des commits). Création, suppression et fin de tâche par
   `assistantActions` (`lib/actions.ts`).
 - **Skills personnelles** (`gitsune-core::personal_skills`) : `~/.claude/skills`,
   `~/.copilot/skills` et `~/.agents/skills` (dossier commun à plusieurs assistants), éditées

@@ -573,12 +573,12 @@ export const sr: HelpContent = {
             '**Worktree** (podrazumevano uključen): Gitsune pravi granu `assistant/…` od HEAD-a i njen worktree pored repozitorijuma (`<repozitorijum>.worktrees/assistant-…`). Agent radi tamo: vaša radna kopija ostaje netaknuta. Isključen, radi direktno u repozitorijumu.',
             'Nit prikazuje njegovo razmišljanje, plan, svaki alat (čitanje, pretraga, komanda, izmena sa diff-om) i odgovor u Markdown-u.',
             '**Traži se dozvola**: pre komande ili izmene, agent čeka vaš izbor (Dozvoli, Uvek dozvoli, Odbij), uz diff. Kvadratno dugme prekida tekući krug.',
-            '**Otvori worktree** ga otvara u kartici radi pregleda, commit-a i push-a kao i obično.',
+            '**Rad agenta**, na kraju kruga: izmenjene datoteke i commit-ovi worktree-ja. **Pogledaj izmene** otvara worktree u kartici (ili poredi granu sa njenim početkom), **Commit** ga otvara sa naslovom niti kao popunjenom porukom (ništa se ne commit-uje bez vas), **Napravi PR** šalje granu i otvara pravljenje pull request-a, **Odustani** briše nit, worktree i granu.',
           ],
         },
         {
           type: 'p',
-          text: '**Skillovi**: dugme sa delićem slagalice prilaže skill zahtevu — skillove repozitorijuma ili lične (Claude, Copilot, Agents), koje je Gitsune rasporedio ili ručno dodate. Agent čita njihov `SKILL.md` pre početka, bez obzira na izabranog agenta.',
+          text: '**Skillovi**: otkucajte `/` u polju za unos (`/setup-extension Plaćanja`) — ime, opseg i opis, ↑ ↓ pa Enter — ili koristite dugme sa delićem slagalice da priložite skill zahtevu — skillove repozitorijuma ili lične (Claude, Copilot, Agents), koje je Gitsune rasporedio ili ručno dodate. Agent čita njihov `SKILL.md` pre početka, bez obzira na izabranog agenta.',
         },
         {
           type: 'p',

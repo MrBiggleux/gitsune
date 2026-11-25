@@ -409,6 +409,7 @@ pub fn run() {
             commands::assistant_cancel,
             commands::assistant_stop,
             commands::assistant_delete,
+            commands::assistant_work,
             commands::set_ai_key,
             commands::ai_check,
             commands::ai_local_models,
