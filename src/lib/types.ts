@@ -22,11 +22,19 @@ import type { Deployment, JiraIssue } from '@bestiaire/connectors';
 export type {
   AlertKind,
   AlertSeverity,
+  Artifact,
+  ArtifactList,
   CodeScanningAlert,
   CodeScanningAlertList,
+  DependencyChange,
+  DependencyReview,
+  DependencyVulnerability,
   SecurityAlert,
   SecurityAlertList,
 } from '@bestiaire/connectors';
+
+/** État des alertes code scanning lues : ouvertes, ou corrigées sur la référence. */
+export type CodeAlertState = 'open' | 'fixed';
 export type { Finding, Flow, Place, SarifReport, SarifRule, Severity } from '@bestiaire/analysis';
 
 /** Erreur structurée du moteur : `code` traduit côté interface (i18n, namespace `errors`). */

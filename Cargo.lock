@@ -1940,6 +1940,7 @@ dependencies = [
  "bestiaire-net",
  "bestiaire-secrets",
  "chrono",
+ "flate2",
  "futures",
  "git2",
  "gitsune-core",

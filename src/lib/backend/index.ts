@@ -150,8 +150,11 @@ import type {
   PrDetail,
   PrEvent,
   ReviewSubmission,
+  ArtifactList,
+  CodeAlertState,
   CodeScanningAlert,
   CodeScanningAlertList,
+  DependencyReview,
   SarifReport,
   SecurityAlertList,
 } from '../types';
@@ -731,6 +734,8 @@ export interface Backend {
     path: string,
     accountId: string | undefined,
     reference: string | null,
+    /** Ouvertes (par défaut), ou corrigées sur `reference`. */
+    state?: CodeAlertState,
   ): Promise<CodeScanningAlertList>;
   /** Détail d'une alerte code scanning (aide de la règle comprise). */
   codeScanningAlert(
@@ -744,6 +749,26 @@ export interface Backend {
     accountId: string | undefined,
     kind: 'dependabot' | 'secret-scanning',
   ): Promise<SecurityAlertList>;
+  /** Dependency review : dépendances ajoutées ou retirées de la branche `base` à `head`. */
+  dependencyReview(
+    path: string,
+    accountId: string | undefined,
+    base: string,
+    head: string,
+  ): Promise<DependencyReview>;
+  /** Artefacts de GitHub Actions encore téléchargeables de `branch`, les plus récents d'abord. */
+  branchArtifacts(
+    path: string,
+    accountId: string | undefined,
+    branch: string,
+  ): Promise<ArtifactList>;
+  /** Rapport des fichiers SARIF d'un artefact (archive téléchargée puis lue par le moteur). */
+  artifactSarif(
+    path: string,
+    accountId: string | undefined,
+    id: number,
+    name: string,
+  ): Promise<SarifReport>;
   /** Fichier SARIF choisi dans un dialogue du système (`null` : annulé). */
   pickSarifFile(title?: string): Promise<string | null>;
   /** Rapport d'un fichier SARIF (`.sarif` ou `.json`) : règles citées et résultats. */

@@ -33,8 +33,9 @@ bestiaire-connectors.workspace = true
 # Couche IA (fournisseurs, flux, Copilot CLI) ; `bestiaire-secrets` pour lui prêter le
 # trousseau de Gitsune.
 bestiaire-ai.workspace = true
-# Fichiers SARIF (vue Sécurité).
+# Fichiers SARIF (vue Sécurité) ; `flate2` pour ceux des artefacts zip de GitHub Actions.
 bestiaire-analysis.workspace = true
+flate2 = "1"
 bestiaire-secrets.workspace = true
 futures = "0.3"
 # Attente entre deux interrogations (connexion Microsoft), réponse WinHTTP en `http::Response`.

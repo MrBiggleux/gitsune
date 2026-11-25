@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_DEPENDABOT, DEMO_SARIF, demoCodeScanning } from './backend/demoSecurity';
 import {
+  DEMO_DEPENDABOT,
+  DEMO_SARIF,
+  demoCodeScanning,
+  demoDependencyReview,
+} from './backend/demoSecurity';
+import {
+  compareAlerts,
   countBySeverity,
+  fromDependencyChange,
   fromCodeScanning,
   fromSarif,
   fromSecurityAlert,
   groupProblems,
+  marksOf,
   openPullOf,
   referenceOf,
   repoRelative,
@@ -13,8 +21,41 @@ import {
 import type { PullRequest } from './types';
 
 describe('vue Sécurité', () => {
+  it('alertes introduites et corrigées par la branche', () => {
+    const pr = 'refs/pull/42/merge';
+    expect(compareAlerts(demoCodeScanning(pr)!, undefined, [])).toBeNull();
+    const comparison = compareAlerts(
+      demoCodeScanning(pr)!,
+      demoCodeScanning(null)!,
+      demoCodeScanning(pr, 'fixed')!,
+    )!;
+    expect([...comparison.introduced]).toEqual([21]);
+    expect(comparison.fixed.map((a) => a.number)).toEqual([9]);
+    // Corrigée sur la branche mais déjà fermée sur la branche par défaut : pas comptée.
+    const closed = demoCodeScanning(null)!.filter((a) => a.number !== 9);
+    expect(
+      compareAlerts(demoCodeScanning(pr)!, closed, demoCodeScanning(pr, 'fixed')!)!.fixed,
+    ).toEqual([]);
+    expect(fromCodeScanning(comparison.fixed[0], 'fixed').status).toBe('fixed');
+  });
+
+  it('dépendances changées par la branche', () => {
+    const problems = demoDependencyReview().changes.map(fromDependencyChange);
+    expect(problems[0]).toMatchObject({
+      key: 'review:0',
+      severity: 'high',
+      title: 'lodash.merge 4.6.1',
+      status: 'added',
+      manifest: 'package-lock.json',
+      url: 'https://github.com/advisories/GHSA-4w2v-q235-vp99',
+    });
+    expect(problems[0].advisories[0].id).toBe('GHSA-4w2v-q235-vp99');
+    expect(problems[1]).toMatchObject({ severity: 'note', status: 'added', advisories: [] });
+    expect(problems[3].status).toBe('removed');
+  });
+
   it('alertes GitHub et résultats SARIF dans un même modèle', () => {
-    const code = demoCodeScanning(null)!.map(fromCodeScanning);
+    const code = demoCodeScanning(null)!.map((a) => fromCodeScanning(a));
     expect(code[0]).toMatchObject({
       key: 'code:14',
       severity: 'high',
@@ -43,7 +84,9 @@ describe('vue Sécurité', () => {
   });
 
   it('regroupement et comptes, du plus grave au plus léger', () => {
-    const problems = [...demoCodeScanning('refs/pull/7/merge')!.map(fromCodeScanning)];
+    // Branche par défaut et alerte introduite par la PR : les quatre sévérités.
+    const introduced = demoCodeScanning('refs/pull/7/merge')!.filter((a) => a.number === 21);
+    const problems = [...demoCodeScanning(null)!, ...introduced].map((a) => fromCodeScanning(a));
     const bySeverity = groupProblems(problems, 'severity');
     expect(bySeverity.map((g) => g.label)).toEqual(['critical', 'high', 'medium', 'low']);
     const byFile = groupProblems(problems, 'file');
@@ -51,6 +94,17 @@ describe('vue Sécurité', () => {
     expect(byFile[0].label).toBe('src/lib/graph.ts');
     expect(byFile[0].problems.map((p) => p.severity)).toEqual(['critical', 'medium']);
     expect(countBySeverity(problems)).toEqual({ critical: 1, high: 1, medium: 1, low: 1, note: 0 });
+  });
+
+  it('marqueurs d’un fichier par ligne, du plus grave au plus léger', () => {
+    const problems = [
+      ...demoCodeScanning('refs/pull/7/merge')!.map((a) => fromCodeScanning(a)),
+      ...fromSarif(DEMO_SARIF),
+    ];
+    const marks = marksOf(problems, 'src/lib/graph.ts', '/home/me/gitsune');
+    expect([...marks.keys()].sort((a, b) => a - b)).toEqual([40, 58]);
+    expect(marks.get(58)![0].key).toBe('code:21');
+    expect(marksOf(problems, 'src/absent.ts', '/home/me/gitsune').size).toBe(0);
   });
 
   it('chemins des résultats ramenés au dépôt', () => {

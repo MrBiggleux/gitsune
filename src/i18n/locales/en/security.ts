@@ -23,6 +23,53 @@ export const security: Messages['security'] = {
     noPrHint: 'No open pull request for this branch',
     defaultHint: 'Analyses of the repository’s default branch',
   },
+  compare: {
+    all: 'All',
+    introduced: 'Introduced ({count})',
+    fixed: 'Fixed ({count})',
+    allHint: 'All open alerts of this reference',
+    introducedHint: 'Alerts open here but not on the default branch: brought in by the branch',
+    fixedHint:
+      'Alerts still open on the default branch but fixed here: the branch makes them go away',
+  },
+  status: {
+    introduced: 'New',
+    fixed: 'Fixed',
+    added: 'Added',
+    removed: 'Removed',
+    introducedHint: 'Introduced by the branch: not on the default branch',
+    fixedHint: 'Fixed by the branch: still open on the default branch',
+    addedHint: 'Dependency added (or updated) by the branch',
+    removedHint: 'Dependency removed (or replaced) by the branch',
+  },
+  review: {
+    alerts: 'Alerts',
+    alertsHint: 'Dependabot alerts of the default branch',
+    changes: 'Branch changes',
+    changesHint: 'Dependency review: dependencies added or removed from {base} to {head}',
+    sameBranch: 'Dependency review: the current branch is the main branch, nothing to compare.',
+    snapshots:
+      'Incomplete comparison: dependency graph data (snapshots) is missing for one of the branches. Try again after the next analysis.',
+    unavailable: 'Dependency review is not available for this branch.',
+    unavailableHint:
+      'The branch must be pushed to GitHub, and the dependency graph enabled on the repository (Settings › Code security).',
+    advisories: 'Known vulnerabilities',
+    noAdvisory: 'No known vulnerability for this version.',
+    removedHint: 'Removed by the branch: the replacing version, if any, is listed separately.',
+  },
+  ci: {
+    title: 'CI artifacts ({branch})',
+    none: 'No downloadable artifact for this branch (GitHub keeps them 90 days by default).',
+    open: 'Read the SARIF files of this artifact',
+    artifactHint: 'GitHub Actions artifact (run {run})',
+  },
+  marks: {
+    label: {
+      one: '{count} security problem on this line',
+      other: '{count} security problems on this line',
+    },
+    open: 'Click to open it in the Security view',
+  },
   group: {
     severity: 'Severity',
     rule: 'Rule',
@@ -42,6 +89,9 @@ export const security: Messages['security'] = {
     dependabot: 'No open Dependabot alert.',
     secrets: 'No exposed secret reported.',
     sarif: 'No result in this file.',
+    introduced: 'The branch introduces no alert.',
+    fixed: 'The branch fixes no alert of the default branch.',
+    review: 'The branch changes no dependency.',
   },
   pick: 'Choose a problem to see its details.',
   detail: {
@@ -80,6 +130,7 @@ export const security: Messages['security'] = {
     pickTitle: 'SARIF file',
     recent: 'Recently opened',
     forget: 'Remove from the list',
+    close: 'Close this report',
     tools: 'Tools: {tools}',
     failed: 'Could not read the SARIF file',
   },

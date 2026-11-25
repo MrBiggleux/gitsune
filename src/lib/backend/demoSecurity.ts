@@ -5,7 +5,15 @@
  * rapport SARIF produit « en CI ». Données fixes, sur des fichiers qui existent dans le
  * dépôt de démo (le blame s'ouvre à la bonne ligne).
  */
-import type { AlertSeverity, CodeScanningAlert, SarifReport, SecurityAlert } from '../types';
+import type {
+  AlertSeverity,
+  ArtifactList,
+  CodeAlertState,
+  CodeScanningAlert,
+  DependencyReview,
+  SarifReport,
+  SecurityAlert,
+} from '../types';
 
 const NOW = Math.floor(Date.UTC(2026, 10, 20, 9, 30) / 1000);
 const DAY = 86_400;
@@ -22,6 +30,8 @@ interface DemoAlertSpec {
   message: string;
   /** Présente seulement dans la PR (introduite par la branche). */
   prOnly?: boolean;
+  /** Corrigée dans la PR (encore ouverte sur la branche par défaut). */
+  prFixed?: boolean;
   tags?: string[];
 }
 
@@ -46,6 +56,7 @@ const SPECS: DemoAlertSpec[] = [
     path: 'src/lib/graph.ts',
     line: 31,
     message: "Cette substitution ne remplace que la première occurrence de « ' ».",
+    prFixed: true,
     tags: ['security', 'external/cwe/cwe-116'],
   },
   {
@@ -81,10 +92,15 @@ const RULE_LEVEL: Record<AlertSeverity, string> = {
   note: 'note',
 };
 
-function alertOf(spec: DemoAlertSpec, reference: string, withHelp: boolean): CodeScanningAlert {
+function alertOf(
+  spec: DemoAlertSpec,
+  reference: string,
+  withHelp: boolean,
+  state: CodeAlertState = 'open',
+): CodeScanningAlert {
   return {
     number: spec.number,
-    state: 'open',
+    state,
     severity: spec.severity,
     rule: {
       id: spec.ruleId,
@@ -105,7 +121,7 @@ function alertOf(spec: DemoAlertSpec, reference: string, withHelp: boolean): Cod
       analysisKey: '.github/workflows/codeql.yml:analyze',
       category: '/language:javascript-typescript',
       environment: null,
-      state: 'open',
+      state,
       commitSha: null,
       message: spec.message,
       location: {
@@ -121,7 +137,7 @@ function alertOf(spec: DemoAlertSpec, reference: string, withHelp: boolean): Cod
     url: `${REPO}/security/code-scanning/${spec.number}`,
     createdAt: NOW - spec.number * DAY,
     updatedAt: NOW - DAY,
-    fixedAt: null,
+    fixedAt: state === 'fixed' ? NOW - DAY : null,
     dismissedAt: null,
     dismissedBy: null,
     dismissedReason: null,
@@ -131,14 +147,19 @@ function alertOf(spec: DemoAlertSpec, reference: string, withHelp: boolean): Cod
 
 /**
  * Alertes de `reference` : la branche par défaut (`null`, `refs/heads/develop`), une PR
- * (`refs/pull/…/merge` : une alerte de plus, introduite par la branche) ; ailleurs, aucune
- * analyse (`null`, que la démo transforme en erreur comme GitHub).
+ * (`refs/pull/…/merge` : une alerte introduite par la branche, une autre corrigée) ;
+ * ailleurs, aucune analyse (`null`, que la démo transforme en erreur comme GitHub).
  */
-export function demoCodeScanning(reference: string | null): CodeScanningAlert[] | null {
+export function demoCodeScanning(
+  reference: string | null,
+  state: CodeAlertState = 'open',
+): CodeScanningAlert[] | null {
   const ref = reference ?? 'refs/heads/develop';
   const pr = /^refs\/pull\/\d+\/merge$/.test(ref);
   if (!pr && ref !== 'refs/heads/develop' && ref !== 'refs/heads/main') return null;
-  return SPECS.filter((s) => pr || !s.prOnly).map((s) => alertOf(s, ref, false));
+  if (state === 'fixed')
+    return pr ? SPECS.filter((s) => s.prFixed).map((s) => alertOf(s, ref, false, 'fixed')) : [];
+  return SPECS.filter((s) => (pr ? !s.prFixed : !s.prOnly)).map((s) => alertOf(s, ref, false));
 }
 
 /** Détail d'une alerte (aide de la règle comprise). */
@@ -177,6 +198,64 @@ export const DEMO_DEPENDABOT: SecurityAlert[] = [
     url: `${REPO}/security/dependabot/22`,
   },
 ];
+
+/** Dependency review de démo : une dépendance vulnérable ajoutée, une mise à jour, un retrait. */
+export function demoDependencyReview(): DependencyReview {
+  const change = (
+    changeType: 'added' | 'removed',
+    name: string,
+    version: string,
+    vulnerable = false,
+  ) => ({
+    changeType,
+    manifest: 'package-lock.json',
+    ecosystem: 'npm',
+    name,
+    version,
+    packageUrl: `pkg:npm/${name}@${version}`,
+    license: 'MIT',
+    sourceRepositoryUrl: `https://github.com/example/${name}`,
+    scope: 'runtime',
+    vulnerabilities: vulnerable
+      ? [
+          {
+            severity: 'high' as const,
+            ghsaId: 'GHSA-4w2v-q235-vp99',
+            summary: 'Pollution du prototype par une clé « __proto__ »',
+            url: 'https://github.com/advisories/GHSA-4w2v-q235-vp99',
+          },
+        ]
+      : [],
+  });
+  return {
+    changes: [
+      change('added', 'lodash.merge', '4.6.1', true),
+      change('added', 'marked', '15.0.4'),
+      change('removed', 'marked', '12.0.2'),
+      change('removed', 'left-pad', '1.3.0'),
+    ],
+    snapshotWarnings: null,
+  };
+}
+
+/** Artefacts de démo d'une branche : les SARIF de CodeQL et des journaux (sans SARIF). */
+export function demoArtifacts(branch: string): ArtifactList {
+  const artifact = (id: number, name: string, size: number) => ({
+    id,
+    name,
+    size,
+    expired: false,
+    createdAt: NOW - id * 3600,
+    expiresAt: NOW + 89 * DAY,
+    runId: 9100 + id,
+    branch,
+    headSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
+  });
+  return {
+    items: [artifact(1, 'codeql-sarif', 184_320), artifact(2, 'build-logs', 2_621_440)],
+    truncated: false,
+  };
+}
 
 /** Rapport SARIF de démo : une analyse CodeQL faite en CI, dépôt sans GHAS. */
 export const DEMO_SARIF: SarifReport = {

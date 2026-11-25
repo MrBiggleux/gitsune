@@ -6,8 +6,10 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type { EngineError } from '../../i18n/errors';
 import {
+  type ArtifactList,
   type CodeScanningAlert,
   type CodeScanningAlertList,
+  type DependencyReview,
   type SarifReport,
   type SecurityAlertList,
   type StashOutcome,
@@ -115,17 +117,29 @@ export const tauriBackend: Backend = {
     });
     return typeof result === 'string' ? result : null;
   },
-  codeScanningAlerts: (path, accountId, reference) =>
+  codeScanningAlerts: (path, accountId, reference, state) =>
     call<CodeScanningAlertList>('code_scanning_alerts')({
       path,
       accountId: accountId ?? null,
       reference,
+      alertState: state ?? null,
     }),
   codeScanningAlert: (path, accountId, number) =>
     call<CodeScanningAlert>('code_scanning_alert')({ path, accountId: accountId ?? null, number }),
   securityAlerts: (path, accountId, kind) =>
     call<SecurityAlertList>('security_alerts')({ path, accountId: accountId ?? null, kind }),
   readSarif: (file) => call<SarifReport>('read_sarif')({ file }),
+  dependencyReview: (path, accountId, base, head) =>
+    call<DependencyReview>('dependency_review')({
+      path,
+      accountId: accountId ?? null,
+      base,
+      head,
+    }),
+  branchArtifacts: (path, accountId, branch) =>
+    call<ArtifactList>('branch_artifacts')({ path, accountId: accountId ?? null, branch }),
+  artifactSarif: (path, accountId, id, name) =>
+    call<SarifReport>('artifact_sarif')({ path, accountId: accountId ?? null, id, name }),
   openPath: (path) => call<void>('open_path')({ path }),
   revealPath: (path) => call<void>('reveal_path')({ path }),
   openTerminal: (path, admin, profile) =>

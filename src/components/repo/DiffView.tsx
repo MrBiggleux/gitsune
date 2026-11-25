@@ -55,6 +55,9 @@ import { DiffSearchBar } from './DiffSearch';
 import { DiffToggles } from './DiffToggles';
 import { openBlame, openFileHistory } from './historyMenu';
 import { useDiffSearch } from '../../hooks/useDiffSearch';
+import { useSecurityMarks } from '../../hooks/useSecurityMarks';
+import type { Problem } from '../../lib/security';
+import { SecurityMark } from './SecurityMark';
 import { pairDiffLines } from '../../lib/diffPairs';
 import { lineText, type Mark, type Match } from '../../lib/diffSearch';
 
@@ -163,6 +166,8 @@ export function DiffView({
   // indexée par l'objet ligne évite de recalculer pendant le défilement).
   // Prism arrive à la demande : texte brut le temps du chargement (quelques ms).
   const highlighter = useHighlighter(syntaxHighlight);
+  // Alertes de sécurité déjà lues (vue Sécurité) sur ce fichier, par ligne (version nouvelle).
+  const securityMarks = useSecurityMarks(path, target.path);
   const tokens = useMemo(() => {
     const map = new Map<DiffLine, Token[]>();
     if (!diff) return map;
@@ -814,6 +819,9 @@ export function DiffView({
                     <div
                       className={`diff-line ${item.line.kind}${selected.has(item.line) ? ' selected' : ''}`}
                     >
+                      {item.line.newNo !== null && securityMarks.has(item.line.newNo) && (
+                        <SecurityMark path={path} problems={securityMarks.get(item.line.newNo)!} />
+                      )}
                       <span className="diff-gutter" {...gutter(item.line)}>
                         <span className="ln">{item.line.oldNo ?? ''}</span>
                         <span className="ln">{item.line.newNo ?? ''}</span>
@@ -846,6 +854,12 @@ export function DiffView({
                         side="new"
                         selected={!!item.right && selected.has(item.right)}
                         gutter={gutter(item.right)}
+                        path={path}
+                        security={
+                          item.right?.newNo != null
+                            ? securityMarks.get(item.right.newNo)
+                            : undefined
+                        }
                         tokens={item.right ? tokens.get(item.right) : undefined}
                         eol={showWhitespace}
                         marks={item.right ? search.marks.get(item.right) : undefined}
@@ -921,6 +935,8 @@ function Half({
   side,
   selected,
   gutter,
+  path,
+  security,
   tokens,
   eol,
   marks,
@@ -930,6 +946,9 @@ function Half({
   side: 'old' | 'new';
   selected: boolean;
   gutter: GutterProps;
+  path?: string;
+  /** Problèmes de sécurité de la ligne (côté nouveau seulement). */
+  security?: Problem[];
   tokens?: Token[];
   eol: boolean;
   marks?: Mark[];
@@ -938,6 +957,7 @@ function Half({
   if (!line) return <div className="diff-line blank" />;
   return (
     <div className={`diff-line ${line.kind}${selected ? ' selected' : ''}`}>
+      {security && path && <SecurityMark path={path} problems={security} />}
       <span className="diff-gutter" {...gutter}>
         <span className="ln">{side === 'old' ? line.oldNo : line.newNo}</span>
       </span>

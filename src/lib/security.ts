@@ -5,6 +5,7 @@
  */
 import type {
   CodeScanningAlert,
+  DependencyChange,
   Finding,
   Place,
   PullRequest,
@@ -24,7 +25,21 @@ export interface ProblemPlace {
   message: string | null;
 }
 
-/** Problème affiché : alerte GitHub ou résultat SARIF. */
+/**
+ * Place d'un problème dans la comparaison de la branche avec la branche par défaut : alerte
+ * introduite ou corrigée par la branche, dépendance ajoutée ou retirée (dependency review).
+ */
+export type ProblemStatus = 'introduced' | 'fixed' | 'added' | 'removed';
+
+/** Avis de sécurité d'une dépendance (dependency review). */
+export interface ProblemAdvisory {
+  id: string;
+  summary: string;
+  url: string;
+  severity: Severity;
+}
+
+/** Problème affiché : alerte GitHub, dépendance changée par la branche ou résultat SARIF. */
 export interface Problem {
   /** Clé unique dans la liste (`code:14`, `dependabot:31`, `sarif:2`). */
   key: string;
@@ -41,15 +56,21 @@ export interface Problem {
   number: number | null;
   /** Résultat SARIF : chemins des données (de la source au puits). */
   flows: ProblemPlace[][];
-  /** Manifeste (Dependabot). */
+  /** Manifeste (Dependabot, dependency review). */
   manifest: string | null;
+  status: ProblemStatus | null;
+  /** Dependency review : vulnérabilités connues de la version ajoutée. */
+  advisories: ProblemAdvisory[];
 }
 
 const severityOf = (value: string | null | undefined): Severity =>
   SEVERITY_ORDER.includes(value as Severity) ? (value as Severity) : 'note';
 
-/** Alerte code scanning → problème. */
-export function fromCodeScanning(alert: CodeScanningAlert): Problem {
+/** Alerte code scanning → problème (`status` : sa place par rapport à la branche par défaut). */
+export function fromCodeScanning(
+  alert: CodeScanningAlert,
+  status: ProblemStatus | null = null,
+): Problem {
   const instance = alert.mostRecentInstance;
   const location = instance?.location;
   return {
@@ -63,6 +84,8 @@ export function fromCodeScanning(alert: CodeScanningAlert): Problem {
     number: alert.number,
     flows: [],
     manifest: null,
+    status,
+    advisories: [],
   };
 }
 
@@ -79,6 +102,63 @@ export function fromSecurityAlert(alert: SecurityAlert): Problem {
     number: null,
     flows: [],
     manifest: alert.location || null,
+    status: null,
+    advisories: [],
+  };
+}
+
+/**
+ * Dépendance ajoutée ou retirée par la branche → problème : la sévérité de sa vulnérabilité
+ * la plus grave (`note` sans vulnérabilité connue), le premier avis comme lien.
+ */
+export function fromDependencyChange(change: DependencyChange, index: number): Problem {
+  const advisories = change.vulnerabilities.map((v) => ({
+    id: v.ghsaId,
+    summary: v.summary,
+    url: v.url,
+    severity: severityOf(v.severity),
+  }));
+  const severity =
+    SEVERITY_ORDER.find((s) => advisories.some((a) => a.severity === s)) ?? ('note' as Severity);
+  const removed = change.changeType === 'removed';
+  return {
+    key: `review:${index}`,
+    severity,
+    rule: `${change.ecosystem}:${change.name}`,
+    title: `${change.name} ${change.version}`,
+    message: advisories.map((a) => `${a.id} : ${a.summary}`).join('\n'),
+    place: null,
+    url: advisories[0]?.url ?? change.sourceRepositoryUrl ?? null,
+    number: null,
+    flows: [],
+    manifest: change.manifest || null,
+    status: removed ? 'removed' : 'added',
+    advisories,
+  };
+}
+
+/** Alertes de la branche comparées à celles de la branche par défaut. */
+export interface AlertComparison {
+  /** Numéros des alertes ouvertes sur la branche, pas sur la branche par défaut. */
+  introduced: Set<number>;
+  /** Alertes corrigées sur la branche, encore ouvertes sur la branche par défaut. */
+  fixed: CodeScanningAlert[];
+}
+
+/**
+ * Comparaison par numéro d'alerte (le même problème garde son numéro d'une référence à
+ * l'autre) ; `null` tant que la branche par défaut ou les alertes corrigées manquent.
+ */
+export function compareAlerts(
+  branchOpen: CodeScanningAlert[] | undefined,
+  baseOpen: CodeScanningAlert[] | undefined,
+  branchFixed: CodeScanningAlert[] | undefined,
+): AlertComparison | null {
+  if (!branchOpen || !baseOpen || !branchFixed) return null;
+  const base = new Set(baseOpen.map((a) => a.number));
+  return {
+    introduced: new Set(branchOpen.filter((a) => !base.has(a.number)).map((a) => a.number)),
+    fixed: branchFixed.filter((a) => base.has(a.number)),
   };
 }
 
@@ -106,6 +186,8 @@ export function fromSarif(report: SarifReport): Problem[] {
           .map((flow) => flow.steps.map(placeOf).filter((p): p is ProblemPlace => !!p))
           .filter((steps) => steps.length > 0),
         manifest: null,
+        status: null,
+        advisories: [],
       };
     });
 }
@@ -173,6 +255,21 @@ export function repoRelative(file: string, repo: string): string | null {
   const name = root.split('/').pop();
   const at = name ? path.toLowerCase().lastIndexOf(`/${name.toLowerCase()}/`) : -1;
   return at >= 0 ? path.slice(at + name!.length + 2) : null;
+}
+
+/**
+ * Problèmes d'un fichier du dépôt par numéro de ligne (marqueurs d'un diff), du plus grave
+ * au plus léger ; chemins ramenés au dépôt (`repoRelative`).
+ */
+export function marksOf(problems: Problem[], file: string, repo: string) {
+  const marks = new Map<number, Problem[]>();
+  for (const p of problems) {
+    const line = p.place?.line;
+    if (!line || repoRelative(p.place!.path, repo) !== file) continue;
+    marks.set(line, [...(marks.get(line) ?? []), p]);
+  }
+  for (const list of marks.values()) list.sort(bySeverityThenPlace);
+  return marks;
 }
 
 /** Pull request ouverte dont la branche source est `branch` (la plus récente). */
