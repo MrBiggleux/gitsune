@@ -657,11 +657,11 @@ function GitSettings({ onRules }: { onRules: (root: string) => void }) {
           onChange={(fetchOnSync) => s.set({ fetchOnSync })}
         />
       </Setting>
-      <Setting title={t('readme.afterClone')} desc={t('readme.afterCloneHint')}>
+      <Setting title={t('readme.onOpen')} desc={t('readme.onOpenHint')}>
         <Switch
-          label={t('readme.afterClone')}
-          on={s.readmeAfterClone}
-          onChange={(readmeAfterClone) => s.set({ readmeAfterClone })}
+          label={t('readme.onOpen')}
+          on={s.readmeOnOpen}
+          onChange={(readmeOnOpen) => s.set({ readmeOnOpen })}
         />
       </Setting>
       <Setting

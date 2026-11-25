@@ -1,7 +1,12 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   Archive,
+  ArrowLeft,
   ExternalLink,
+  FileJson,
+  KeyRound,
+  Package,
+  ScanSearch,
   FileWarning,
   FolderOpen,
   RefreshCw,
@@ -35,6 +40,7 @@ import {
   type ProblemPlace,
 } from '../../lib/security';
 import type { Artifact, Severity } from '../../lib/types';
+import { providerName } from '../../store/accounts';
 import { mainBranchOf } from '../../store/mergeStates';
 import { useRepo, useRepos } from '../../store/repos';
 import {
@@ -51,6 +57,14 @@ import { Markdown } from '../Markdown';
 import { Empty, Segmented, Spinner } from '../ui';
 
 const NO_RULES: never[] = [];
+
+/** Icône de chaque section (onglets de l'en-tête). */
+const SECTION_ICONS: Record<SecuritySection, React.ReactNode> = {
+  code: <ScanSearch size={13} />,
+  dependabot: <Package size={13} />,
+  secrets: <KeyRound size={13} />,
+  sarif: <FileJson size={13} />,
+};
 /** Hauteurs des lignes de la liste (titre d'un groupe, problème). */
 const GROUP_ROW = 30;
 const ITEM_ROW = 48;
@@ -183,7 +197,8 @@ export function SecurityView({ path }: { path: string }) {
       if (base && branch && reviewKey) void store.loadReview(path, base, branch, true);
     } else void store.loadAlerts(path, section, true);
   };
-  const repoUrl = repo?.info?.remotes.find((r) => r.hosted?.provider === 'github')?.hosted?.webUrl;
+  const hosted = repo?.info?.remotes.find((r) => r.hosted?.provider === 'github')?.hosted ?? null;
+  const repoUrl = hosted?.webUrl;
   const sections: SecuritySection[] = github
     ? ['code', 'dependabot', 'secrets', 'sarif']
     : ['sarif'];
@@ -191,27 +206,37 @@ export function SecurityView({ path }: { path: string }) {
 
   return (
     <div className="security">
-      <header className="security-header">
-        <h2>
-          <ShieldAlert size={17} /> {t('security.title')}
-        </h2>
+      {/* En-tête commun aux vues du dépôt (pull requests, issues, agents) : retour au
+          graphe, icône et titre, dépôt, onglets, puis actualiser et ouvrir chez GitHub. */}
+      <div className="prs-header">
+        <button
+          type="button"
+          className="icon-btn"
+          title={t('security.back')}
+          onClick={() => useRepos.getState().setView(path, { kind: 'graph' })}
+        >
+          <ArrowLeft size={17} />
+        </button>
+        <ShieldAlert size={16} className="accent-icon" />
+        <h3>{t('security.title')}</h3>
+        {hosted && (
+          <span className="badge">
+            {providerName(hosted.provider)} · {hosted.owner}/{hosted.name}
+          </span>
+        )}
         <Segmented<SecuritySection>
           value={section}
           onChange={(next) => useSecurity.getState().setSection(path, next)}
-          options={sections.map((s) => ({ value: s, label: t(`security.sections.${s}`) }))}
+          options={sections.map((s) => ({
+            value: s,
+            label: (
+              <span className="seg-label">
+                {SECTION_ICONS[s]} {t(`security.sections.${s}`)}
+              </span>
+            ),
+          }))}
         />
         <span className="grow" />
-        {(section !== 'sarif' || sarif) && (
-          <button
-            type="button"
-            className="icon-btn"
-            title={t('security.refresh')}
-            onClick={refresh}
-            disabled={busy}
-          >
-            <RefreshCw size={16} className={busy ? 'spinning' : undefined} />
-          </button>
-        )}
         {repoUrl && (
           <button
             type="button"
@@ -222,101 +247,118 @@ export function SecurityView({ path }: { path: string }) {
             <ExternalLink size={16} />
           </button>
         )}
-      </header>
-
-      <div className="security-bar">
-        {section === 'code' && (
-          <Segmented<'branch' | 'pr' | 'default'>
-            value={scope === 'pr' && !pull ? 'branch' : scope}
-            onChange={(next) => useSecurity.getState().setScope(path, next)}
-            options={[
-              {
-                value: 'branch',
-                label: t('security.scope.branch'),
-                title: t('security.scope.branchHint', { branch: branch ?? 'HEAD' }),
-              },
-              ...(pull
-                ? [
-                    {
-                      value: 'pr' as const,
-                      label: t('security.scope.pr', { number: pull.number }),
-                      title: t('security.scope.prHint', { number: pull.number }),
-                    },
-                  ]
-                : []),
-              {
-                value: 'default',
-                label: t('security.scope.default'),
-                title: t('security.scope.defaultHint'),
-              },
-            ]}
-          />
-        )}
-        {comparing && (
-          <Segmented<CompareFilter>
-            value={compare}
-            onChange={(next) => useSecurity.getState().setCompare(path, next)}
-            options={(['all', 'introduced', 'fixed'] as const).map((c) => ({
-              value: c,
-              label:
-                c === 'all'
-                  ? t('security.compare.all')
-                  : t(`security.compare.${c}`, {
-                      count: comparison
-                        ? c === 'introduced'
-                          ? comparison.introduced.size
-                          : comparison.fixed.length
-                        : [code, baseCode, fixedCode].some((l) => l?.error)
-                          ? '–'
-                          : '…',
-                    }),
-              title: t(`security.compare.${c}Hint`),
-            }))}
-          />
-        )}
-        {section === 'dependabot' && branch && (
-          <Segmented<DependabotMode>
-            value={mode}
-            onChange={(next) => useSecurity.getState().setDependabotMode(path, next)}
-            options={[
-              {
-                value: 'alerts',
-                label: t('security.review.alerts'),
-                title: t('security.review.alertsHint'),
-              },
-              {
-                value: 'review',
-                label: t('security.review.changes'),
-                title: reviewKey
-                  ? t('security.review.changesHint', { base: base!, head: branch })
-                  : t('security.review.sameBranch'),
-              },
-            ]}
-          />
-        )}
-        {section === 'sarif' && sarif && (
-          <SarifFileBar
-            path={path}
-            file={sarif.file}
-            artifact={sarif.artifact}
-            tools={sarif.report?.tools.map((x) => x.name)}
-          />
-        )}
-        <span className="grow" />
-        {problems.length > 0 && (
-          <>
-            <SeverityCounts counts={counts} />
-            <Segmented<ProblemGrouping>
-              value={grouping}
-              onChange={setGrouping}
-              options={(['severity', 'rule', 'file'] as const).map((g) => ({
-                value: g,
-                label: t(`security.group.${g}`),
-              }))}
-            />
-          </>
+        {(section !== 'sarif' || sarif) && (
+          <button
+            type="button"
+            className="icon-btn"
+            title={t('security.refresh')}
+            onClick={refresh}
+            disabled={busy}
+          >
+            {busy ? <Spinner /> : <RefreshCw size={16} />}
+          </button>
         )}
       </div>
+
+      {/* Barre de la section : seulement si elle a quelque chose à montrer. */}
+      {(section === 'code' ||
+        (section === 'dependabot' && !!branch) ||
+        (section === 'sarif' && !!sarif) ||
+        problems.length > 0) && (
+        <div className="security-bar">
+          {section === 'code' && (
+            <Segmented<'branch' | 'pr' | 'default'>
+              value={scope === 'pr' && !pull ? 'branch' : scope}
+              onChange={(next) => useSecurity.getState().setScope(path, next)}
+              options={[
+                {
+                  value: 'branch',
+                  label: t('security.scope.branch'),
+                  title: t('security.scope.branchHint', { branch: branch ?? 'HEAD' }),
+                },
+                ...(pull
+                  ? [
+                      {
+                        value: 'pr' as const,
+                        label: t('security.scope.pr', { number: pull.number }),
+                        title: t('security.scope.prHint', { number: pull.number }),
+                      },
+                    ]
+                  : []),
+                {
+                  value: 'default',
+                  label: t('security.scope.default'),
+                  title: t('security.scope.defaultHint'),
+                },
+              ]}
+            />
+          )}
+          {comparing && (
+            <Segmented<CompareFilter>
+              value={compare}
+              onChange={(next) => useSecurity.getState().setCompare(path, next)}
+              options={(['all', 'introduced', 'fixed'] as const).map((c) => ({
+                value: c,
+                label:
+                  c === 'all'
+                    ? t('security.compare.all')
+                    : t(`security.compare.${c}`, {
+                        count: comparison
+                          ? c === 'introduced'
+                            ? comparison.introduced.size
+                            : comparison.fixed.length
+                          : [code, baseCode, fixedCode].some((l) => l?.error)
+                            ? '–'
+                            : '…',
+                      }),
+                title: t(`security.compare.${c}Hint`),
+              }))}
+            />
+          )}
+          {section === 'dependabot' && branch && (
+            <Segmented<DependabotMode>
+              value={mode}
+              onChange={(next) => useSecurity.getState().setDependabotMode(path, next)}
+              options={[
+                {
+                  value: 'alerts',
+                  label: t('security.review.alerts'),
+                  title: t('security.review.alertsHint'),
+                },
+                {
+                  value: 'review',
+                  label: t('security.review.changes'),
+                  title: reviewKey
+                    ? t('security.review.changesHint', { base: base!, head: branch })
+                    : t('security.review.sameBranch'),
+                },
+              ]}
+            />
+          )}
+          {section === 'sarif' && sarif && (
+            <SarifFileBar
+              path={path}
+              file={sarif.file}
+              artifact={sarif.artifact}
+              tools={sarif.report?.tools.map((x) => x.name)}
+            />
+          )}
+          <span className="grow" />
+          {problems.length > 0 && (
+            <>
+              <SeverityCounts counts={counts} />
+              <Segmented<ProblemGrouping>
+                value={grouping}
+                onChange={setGrouping}
+                options={(['severity', 'rule', 'file'] as const).map((g) => ({
+                  value: g,
+                  label: t(`security.group.${g}`),
+                }))}
+              />
+            </>
+          )}
+        </div>
+      )}
       {reviewing && reviewData?.snapshotWarnings && (
         <div className="security-warning">
           <TriangleAlert size={14} /> {t('security.review.snapshots')}

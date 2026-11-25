@@ -1,4 +1,13 @@
-import { Check, Copy, FileText, FolderOpen, Play, RefreshCw, TriangleAlert, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  FileText,
+  FolderOpen,
+  Play,
+  RefreshCw,
+  TriangleAlert,
+} from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
@@ -121,9 +130,22 @@ export function ReadmeView({ path, file }: { path: string; file: string | null }
 
   return (
     <div className="readme">
-      <header className="readme-header">
-        <FileText size={16} />
-        <span className="readme-path mono">{at}</span>
+      {/* En-tête commun aux vues du dépôt (pull requests, issues, sécurité) : retour au
+          graphe, icône et titre, fichier affiché, puis les actions. */}
+      <div className="prs-header">
+        <button
+          type="button"
+          className="icon-btn"
+          title={t('readme.back')}
+          onClick={() => setView(path, { kind: 'graph' })}
+        >
+          <ArrowLeft size={17} />
+        </button>
+        <FileText size={16} className="accent-icon" />
+        <h3>{t('readme.title')}</h3>
+        <span className="badge mono" title={at}>
+          {at}
+        </span>
         {file && (
           <button
             type="button"
@@ -134,14 +156,6 @@ export function ReadmeView({ path, file }: { path: string; file: string | null }
           </button>
         )}
         <span className="grow" />
-        <button
-          type="button"
-          className="icon-btn"
-          title={t('readme.refresh')}
-          onClick={() => setReloads((n) => n + 1)}
-        >
-          <RefreshCw size={15} />
-        </button>
         {readme && (
           <button
             type="button"
@@ -149,18 +163,19 @@ export function ReadmeView({ path, file }: { path: string; file: string | null }
             title={t('readme.openFile')}
             onClick={() => void openInSystem(`${path}/${readme.path}`)}
           >
-            <FolderOpen size={15} />
+            <FolderOpen size={16} />
           </button>
         )}
         <button
           type="button"
           className="icon-btn"
-          title={t('readme.close')}
-          onClick={() => setView(path, { kind: 'graph' })}
+          title={t('readme.refresh')}
+          disabled={!current}
+          onClick={() => setReloads((n) => n + 1)}
         >
-          <X size={16} />
+          {current ? <RefreshCw size={16} /> : <Spinner />}
         </button>
-      </header>
+      </div>
       <div className="readme-scroll">
         {!current ? (
           <div className="details-loading">

@@ -1,13 +1,14 @@
 import type { Messages } from '../../index';
 
 export const readme: Messages['readme'] = {
+  back: 'Back to graph',
+  title: 'README',
   palette: 'Show README',
   none: 'This repository has no README.',
   truncated: 'File truncated: only the first megabyte is shown.',
   backToReadme: 'README',
   refresh: 'Reload',
   openFile: 'Open the file',
-  close: 'Close',
   copy: 'Copy',
   run: 'Run',
   runHint: 'Run in a terminal, at the repository root (after confirmation)',
@@ -28,7 +29,7 @@ export const readme: Messages['readme'] = {
   },
   started: 'Command started in a terminal',
   failed: 'Could not run the command',
-  afterClone: 'Show the README after a clone',
-  afterCloneHint:
-    'The cloned repository opens on its README (rendered as on the host), if it has one.',
+  onOpen: 'Show the README when opening a repository',
+  onOpenHint:
+    'A repository opened in a new tab (clone, folder, recent, palette…) shows its README, if it has one. Tabs already open keep their view.',
 };

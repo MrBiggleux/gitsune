@@ -20,24 +20,46 @@ export async function openRepo(path: string) {
   return (await openRepoPath(path)) !== null;
 }
 
-/** Comme `openRepo`, mais renvoie la racine du dépôt ouvert (`null` en cas d'échec). */
-export async function openRepoPath(path: string): Promise<string | null> {
+/**
+ * Comme `openRepo`, mais renvoie la racine du dépôt ouvert (`null` en cas d'échec). Un
+ * dépôt qui n'avait pas d'onglet s'affiche sur son README, s'il en a un (réglage « Afficher
+ * le README à l'ouverture d'un dépôt ») ; `readme: false` quand une autre vue est demandée.
+ */
+export async function openRepoPath(
+  path: string,
+  { readme = true }: { readme?: boolean } = {},
+): Promise<string | null> {
   const info = await attempt(t('app.open.failed'), () => backend.openRepo(path, { counts: false }));
   if (!info) return null;
   useRecent.getState().touch(info.path, info.name || repoName(info.path));
+  const fresh = !useTabs.getState().tabs.some((tab) => tab.path === info.path);
   useTabs.getState().open(info.path);
+  if (fresh && readme) void showReadme(info.path);
   return info.path;
 }
 
 /**
- * Ouvre un dépôt dans un onglet, directement sur une vue (relecture d'une PR…) : la vue est
- * posée dès que le dépôt apparaît dans le store (son chargement la conserve).
+ * README d'un dépôt qui vient d'avoir son onglet, s'il en a un et que le réglage le demande :
+ * posé quand le dépôt apparaît dans le store, sauf si l'on est déjà passé à une autre vue.
  */
-export async function openRepoView(path: string, view: CenterView) {
-  if (!(await openRepo(path))) return;
+async function showReadme(root: string) {
+  if (!useSettings.getState().readmeOnOpen) return;
+  const found = await backend.readme(root).then(
+    (readme) => !!readme,
+    () => false,
+  );
+  if (found) whenLoaded(root, { kind: 'readme', file: null }, true);
+}
+
+/**
+ * Pose la vue `view` du dépôt `root` dès qu'il est dans le store (son chargement la garde) ;
+ * `ifGraph` : seulement s'il montre encore le graphe (rien de choisi entre-temps).
+ */
+function whenLoaded(root: string, view: CenterView, ifGraph = false) {
   const apply = () => {
-    if (!useRepos.getState().repos[path]) return false;
-    useRepos.getState().setView(path, view);
+    const repo = useRepos.getState().repos[root];
+    if (!repo) return false;
+    if (!ifGraph || repo.view.kind === 'graph') useRepos.getState().setView(root, view);
     return true;
   };
   if (apply()) return;
@@ -45,6 +67,18 @@ export async function openRepoView(path: string, view: CenterView) {
     if (apply()) stop();
   });
   setTimeout(stop, 15_000);
+}
+
+/**
+ * Ouvre un dépôt dans un onglet, directement sur une vue (relecture d'une PR, README après
+ * un clonage…) : la vue est posée dès que le dépôt apparaît dans le store (son chargement la
+ * conserve). Le dépôt y est rangé sous sa racine telle que le moteur la lit, pas sous le
+ * chemin demandé : sous Windows, un clonage rend `D:\dev\app`, l'onglet s'ouvre sur
+ * `D:/dev/app`.
+ */
+export async function openRepoView(path: string, view: CenterView) {
+  const root = await openRepoPath(path, { readme: false });
+  if (root) whenLoaded(root, view);
 }
 
 /**
@@ -124,7 +158,9 @@ export async function openDropped(paths: string[]) {
     if (result.status === 'fulfilled') {
       const info = result.value;
       useRecent.getState().touch(info.path, info.name || repoName(info.path));
+      const fresh = !useTabs.getState().tabs.some((tab) => tab.path === info.path);
       useTabs.getState().open(info.path);
+      if (fresh) void showReadme(info.path);
     } else if (isEngineError(result.reason) && result.reason.code === 'notARepo') {
       notRepos.push(paths[i]);
     } else {

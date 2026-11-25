@@ -1,6 +1,7 @@
 import type { Messages } from '../../index';
 
 export const security: Messages['security'] = {
+  back: 'Nazad na graf',
   title: 'Bezbednost',
   palette: 'Bezbednost: GitHub upozorenja (code scanning, Dependabot, tajne) i SARIF fajlovi',
   toolbarTitle:

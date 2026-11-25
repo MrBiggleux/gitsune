@@ -1,5 +1,6 @@
 /** Vue Sécurité : GitHub Advanced Security (code scanning, Dependabot, secrets) et SARIF. */
 export const security = {
+  back: 'Retour au graphe',
   title: 'Sécurité',
   palette: 'Sécurité : alertes GitHub (code scanning, Dependabot, secrets) et fichiers SARIF',
   toolbarTitle:

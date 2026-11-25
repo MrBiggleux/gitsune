@@ -1,13 +1,14 @@
 import type { Messages } from '../../index';
 
 export const readme: Messages['readme'] = {
+  back: 'Nazad na graf',
+  title: 'README',
   palette: 'Prikaži README',
   none: 'Ovaj repozitorijum nema README.',
   truncated: 'Fajl je skraćen: prikazan je samo prvi megabajt.',
   backToReadme: 'README',
   refresh: 'Ponovo učitaj',
   openFile: 'Otvori fajl',
-  close: 'Zatvori',
   copy: 'Kopiraj',
   run: 'Pokreni',
   runHint: 'Pokreni u terminalu, u korenu repozitorijuma (posle potvrde)',
@@ -28,7 +29,7 @@ export const readme: Messages['readme'] = {
   },
   started: 'Komanda je pokrenuta u terminalu',
   failed: 'Pokretanje nije uspelo',
-  afterClone: 'Prikaži README posle kloniranja',
-  afterCloneHint:
-    'Klonirani repozitorijum se otvara na svom README-u (prikazanom kao kod hostinga), ako ga ima.',
+  onOpen: 'Prikaži README pri otvaranju repozitorijuma',
+  onOpenHint:
+    'Repozitorijum otvoren u novoj kartici (kloniranje, folder, nedavni, paleta…) prikazuje svoj README, ako ga ima. Već otvorene kartice zadržavaju svoj prikaz.',
 };
