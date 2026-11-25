@@ -5437,18 +5437,6 @@ button.history-card-pr.merged {
   height: 100%;
   min-height: 0;
 }
-.readme-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text-muted);
-}
-.readme-path {
-  color: var(--text);
-  font-size: 12.5px;
-}
 .readme-scroll {
   flex: 1;
   min-height: 0;
