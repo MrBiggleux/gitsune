@@ -102,6 +102,12 @@ export const dialogs: Messages['dialogs'] = {
     message: 'Message (optional)',
     placeholder: 'WIP: form redesign',
     untracked: 'Include untracked files',
+    untrackedCount: {
+      one: 'Include the untracked file ({count})',
+      other: 'Include untracked files ({count})',
+    },
+    untrackedDirs:
+      'Untracked folders taken whole: {dirs}. Their content will be put in the stash then deleted, which can take long. If they are generated (cache, build), add them to .gitignore instead.',
     keep: 'Keep the changes in the current changes',
     failed: 'Couldn’t stash',
   },
