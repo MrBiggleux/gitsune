@@ -1,4 +1,10 @@
 import type {
+  AgentKind,
+  AgentStatus,
+  AssistantEntry,
+  AssistantThread,
+  AssistantUpdate,
+  SkillRef,
   RepoChange,
   AgentSessionTrace,
   AgentTask,
@@ -916,6 +922,45 @@ export interface Backend {
   aiHookScript(request: AiHookScriptRequest, opId: string): Promise<AiText>;
   /** Interrompt une demande en cours (le texte reçu est gardé). */
   aiCancel(opId: string): Promise<void>;
+  /* Assistant : agents de code locaux (Copilot CLI, Claude Code), fils par dépôt. */
+  /** Agents pris en charge : installés ou non, version. */
+  assistantAgents(): Promise<AgentStatus[]>;
+  /** Fils d'un dépôt, les plus récents d'abord. */
+  assistantThreads(path: string): Promise<AssistantThread[]>;
+  /** Historique d'un fil. */
+  assistantTranscript(path: string, threadId: string): Promise<AssistantEntry[]>;
+  /**
+   * Nouveau fil : worktree (branche `assistant/<id>`) si `isolate`, puis première demande ;
+   * la suite arrive par `onAssistant`.
+   */
+  assistantStart(
+    path: string,
+    agent: AgentKind,
+    prompt: string,
+    skills: SkillRef[],
+    isolate: boolean,
+  ): Promise<AssistantThread>;
+  /** Demande suivante (l'agent est relancé au besoin, sa session reprise). */
+  assistantSend(
+    path: string,
+    threadId: string,
+    prompt: string,
+    skills: SkillRef[],
+  ): Promise<AssistantThread>;
+  /** Réponse à une demande d'autorisation (`optionId` : l'un de ses choix). */
+  assistantPermission(
+    path: string,
+    threadId: string,
+    requestId: string,
+    optionId: string,
+  ): Promise<void>;
+  /** Interrompt le tour en cours. */
+  assistantCancel(threadId: string): Promise<void>;
+  /** Arrête l'agent d'un fil (repris au prochain message). */
+  assistantStop(path: string, threadId: string): Promise<void>;
+  /** Supprime un fil, et son worktree si demandé (sa branche aussi si rien n'y a été commité). */
+  assistantDelete(path: string, threadId: string, removeWorktree: boolean): Promise<void>;
+  onAssistant(listener: (update: AssistantUpdate) => void): () => void;
   onAiChunk(listener: (chunk: AiChunk) => void): () => void;
   /** Ajoute une clé existante (son `.pub`) d'un autre dossier : l'emplacement est retenu. */
   importSshKey(path: string): Promise<SshKey>;

@@ -6,6 +6,8 @@ export const PANELS = {
   sidebar: { initial: 250, min: 180, max: 10_000 },
   // Pas de vraie limite : la vue du dépôt borne le panneau à la place disponible.
   details: { initial: 380, min: 240, max: 10_000 },
+  // Assistant (agents de code), tout à droite.
+  assistant: { initial: 440, min: 320, max: 10_000 },
   // Modifications en cours : hauteur de la liste « Unstaged » (le reste pour « Staged »).
   wipUnstaged: { initial: 300, min: 80, max: 10_000 },
   // Détails en bas : hauteur du panneau (le graphe garde le reste, au moins `CENTER_MIN_HEIGHT`
@@ -42,7 +44,7 @@ export const PANELS = {
 export type Panel = keyof typeof PANELS;
 
 /** Panneaux latéraux de la vue d'un dépôt, masquables. */
-export type SidePanel = 'sidebar' | 'details';
+export type SidePanel = 'sidebar' | 'details' | 'assistant';
 
 interface LayoutState {
   sizes: Record<Panel, number>;
@@ -102,7 +104,8 @@ export const useLayout = create<LayoutState>()(
   persist(
     (set) => ({
       sizes: initial,
-      hidden: { sidebar: false, details: false },
+      // L'assistant reste fermé tant qu'on ne l'a pas ouvert.
+      hidden: { sidebar: false, details: false, assistant: true },
       tabsCompact: false,
       toggleTabsCompact: () => set((s) => ({ tabsCompact: !s.tabsCompact })),
       toggle: (panel) => set((s) => ({ hidden: { ...s.hidden, [panel]: !s.hidden[panel] } })),

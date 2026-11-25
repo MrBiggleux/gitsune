@@ -5,6 +5,7 @@
  */
 
 import type {
+  AgentKind,
   AiChunk,
   AiKeyedService,
   AiKeyHolder,
@@ -14,6 +15,7 @@ import type {
   CopilotAuth,
   CopilotStatus,
   DeviceCode as CopilotCode,
+  ThreadEntry,
 } from '@bestiaire/ai';
 import type { Deployment, JiraIssue } from '@bestiaire/connectors';
 
@@ -2423,3 +2425,59 @@ export interface UpdateInfo {
 
 /** Issue de l'installation : redémarrage, ou fichier ouvert par le système. */
 export type InstallOutcome = 'restarting' | 'opened';
+
+/* Assistant : agents de code locaux (voir src-tauri/src/assistant.rs, `bestiaire-agents`) */
+
+export type {
+  AgentEvent,
+  AgentErrorCode,
+  AgentKind,
+  AgentStatus,
+  AgentToolCall,
+  PermissionKind,
+  PermissionOption,
+  PlanEntry,
+  ThreadItem,
+  ToolKind,
+  ToolStatus,
+} from '@bestiaire/ai';
+
+/** Fil de discussion de l'assistant (un par conversation, dans un worktree de préférence). */
+export interface AssistantThread {
+  id: string;
+  agent: AgentKind;
+  /** Première ligne de la première demande. */
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  /** Dossier où l'agent travaille (le worktree, ou le dépôt). */
+  cwd: string;
+  worktree: string | null;
+  branch: string | null;
+  /** Commit de départ du worktree. */
+  base: string | null;
+  /** Session de l'agent, reprise au message suivant. */
+  sessionId: string | null;
+  /** Coût cumulé annoncé par l'agent (Claude Code), en dollars. */
+  costUsd: number;
+  /** Processus de l'agent lancé. */
+  live: boolean;
+  /** Tour en cours. */
+  busy: boolean;
+}
+
+/** Entrée enregistrée d'un fil (`ThreadEntry` du kit), avec les skills d'une demande. */
+export type AssistantEntry = ThreadEntry & { skills?: string[] };
+
+/** Skill jointe à une demande : l'agent lit son `SKILL.md`. */
+export interface SkillRef {
+  name: string;
+  path: string;
+}
+
+/** Entrée (ou nouvel état) d'un fil, reçue du moteur (`gitsune://assistant`). */
+export interface AssistantUpdate {
+  repo: string;
+  thread: AssistantThread;
+  entry: AssistantEntry | null;
+}

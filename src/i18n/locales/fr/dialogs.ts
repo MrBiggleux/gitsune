@@ -585,6 +585,7 @@ export const dialogs = {
       changes: 'Modifications en cours',
       sidebar: 'Afficher ou masquer les branches',
       details: 'Afficher ou masquer les détails',
+      assistant: 'Afficher ou masquer l’assistant (agents de code)',
       searchNext: 'Recherche du graphe : résultat suivant / précédent',
       find: 'Rechercher dans le diff (fichier ou revue de PR)',
       findNext: 'Recherche du diff : résultat suivant / précédent',

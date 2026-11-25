@@ -9,6 +9,7 @@ import {
   PanelRight,
   PanelRightOpen,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -50,7 +51,10 @@ import {
   ReadmeView,
   PullRequests,
   RepoStatsView,
+  AssistantPanel,
 } from '../LazyViews';
+import { useAiEnabled } from '../../store/assist';
+import { useAssistantBusy } from '../../store/assistant';
 import { useIssues } from '../../store/issues';
 import { useIssueTitles } from '../../store/issueTitles';
 import { Sidebar } from './Sidebar';
@@ -135,16 +139,29 @@ export function RepoView({ path }: { path: string }) {
   // Panneaux masqués par l'utilisateur (bouton, raccourci, palette) : la zone centrale
   // prend toute la place ; sur écran étroit, le bouton ouvre la superposition à la place.
   const hidden = useLayout((s) => s.hidden);
-  const narrowDetails = !bottom && width > 0 && width < detailsWidth + CENTER_MIN;
+  // Assistant (agents de code), tout à droite, avec les fonctions IA : il prend sa place en
+  // premier (on vient de l'ouvrir) ; trop étroit, il s'ouvre par-dessus.
+  const aiEnabled = useAiEnabled();
+  const assistantBusy = useAssistantBusy(path);
+  const assistantWidth = useLayout((s) => s.sizes.assistant);
+  const assistantOpen = aiEnabled && !hidden.assistant;
+  const narrowAssistant = assistantOpen && width > 0 && width < assistantWidth + CENTER_MIN;
+  const assistantRoom = assistantOpen && !narrowAssistant ? assistantWidth : 0;
+  const narrowDetails = !bottom && width > 0 && width - assistantRoom < detailsWidth + CENTER_MIN;
   const showDetails = !narrowDetails && !hidden.details;
-  const sidebarRoom = width - (showDetails && !bottom ? detailsWidth : 0) - CENTER_MIN;
+  const sidebarRoom =
+    width - assistantRoom - (showDetails && !bottom ? detailsWidth : 0) - CENTER_MIN;
   const narrowSidebar = width > 0 && sidebarRoom < PANELS.sidebar.min;
   const showSidebar = !narrowSidebar && !hidden.sidebar;
   const onChanges = repo?.selectionKind === 'wip' && (narrowDetails ? detailsOpen : showDetails);
   const sidebarWidth = width > 0 ? Math.min(sidebarPreferred, sidebarRoom) : sidebarPreferred;
   // La zone centrale garde sa largeur minimale ; seule la barre des branches la borne.
   const sidebarMax = sidebarRoom;
-  const detailsMax = width - CENTER_MIN;
+  const detailsMax = width - assistantRoom - CENTER_MIN;
+  const assistantMax = width - (showDetails && !bottom ? detailsWidth : 0) - CENTER_MIN;
+  const closeAssistant = useCallback(() => {
+    if (!useLayout.getState().hidden.assistant) useLayout.getState().toggle('assistant');
+  }, []);
 
   // Afficher / masquer un panneau : superposition sur écran étroit, sinon réglage mémorisé.
   // Astuce React : une ref garde la version à jour de la fonction pour l'écouteur posé
@@ -171,6 +188,8 @@ export function RepoView({ path }: { path: string }) {
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
       if (key === 'b' && !e.shiftKey) toggleRef.current(e.altKey ? 'details' : 'sidebar');
+      else if (key === 'a' && e.shiftKey && !e.altKey && useSettings.getState().aiEnabled)
+        toggleRef.current('assistant');
       else if (key === 'm' && e.shiftKey && !e.altKey) toggleRef.current('changes');
       else return;
       e.preventDefault();
@@ -382,6 +401,17 @@ export function RepoView({ path }: { path: string }) {
         }
         trailing={
           <>
+            {aiEnabled && (
+              <button
+                type="button"
+                className={`icon-btn assistant-btn${assistantOpen ? ' active' : ''}${assistantBusy ? ' busy' : ''}`}
+                title={`${t('assistant.toggle')} (${formatShortcut({ mod: true, shift: true, key: 'A' }, t)})`}
+                aria-pressed={assistantOpen}
+                onClick={() => togglePanel('assistant')}
+              >
+                <Sparkles size={17} />
+              </button>
+            )}
             <button
               type="button"
               className={`icon-btn changes-btn${onChanges ? ' active' : ''}`}
@@ -454,7 +484,25 @@ export function RepoView({ path }: { path: string }) {
           </>
         )}
 
+        {assistantOpen && !narrowAssistant && (
+          <>
+            <Splitter panel="assistant" edge="start" max={assistantMax} current={assistantWidth} />
+            <aside className="repo-assistant" style={{ width: assistantWidth }}>
+              <Suspense fallback={null}>
+                <AssistantPanel path={path} onClose={closeAssistant} />
+              </Suspense>
+            </aside>
+          </>
+        )}
+
         <AnimatePresence>
+          {narrowAssistant && (
+            <Overlay key="assistant" side="right" width={assistantWidth} onClose={closeAssistant}>
+              <Suspense fallback={null}>
+                <AssistantPanel path={path} onClose={closeAssistant} />
+              </Suspense>
+            </Overlay>
+          )}
           {narrowSidebar && sidebarOpen && (
             <Overlay
               key="sidebar"

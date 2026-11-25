@@ -17,6 +17,7 @@ import {
   type StashOutcome,
   DEFAULT_DIFF_OPTIONS,
   type AiChunk,
+  type AssistantUpdate,
   type CopilotDeviceCode,
   type DisplayInfo,
   type LogLevel,
@@ -429,6 +430,23 @@ export const tauriBackend: Backend = {
   aiExplainBranch: (request, opId) => call<never>('ai_explain_branch')({ request, opId }),
   aiResolveConflicts: (request, opId) => call<never>('ai_resolve_conflicts')({ request, opId }),
   aiCancel: (opId) => call<void>('ai_cancel')({ opId }),
+  assistantAgents: () => call<never>('assistant_agents')(),
+  assistantThreads: (path) => call<never>('assistant_threads')({ path }),
+  assistantTranscript: (path, threadId) => call<never>('assistant_transcript')({ path, threadId }),
+  assistantStart: (path, agent, prompt, skills, isolate) =>
+    call<never>('assistant_start')({ path, agent, prompt, skills, isolate }),
+  assistantSend: (path, threadId, prompt, skills) =>
+    call<never>('assistant_send')({ path, threadId, prompt, skills }),
+  assistantPermission: (path, threadId, requestId, optionId) =>
+    call<void>('assistant_permission')({ path, threadId, requestId, optionId }),
+  assistantCancel: (threadId) => call<void>('assistant_cancel')({ threadId }),
+  assistantStop: (path, threadId) => call<void>('assistant_stop')({ path, threadId }),
+  assistantDelete: (path, threadId, removeWorktree) =>
+    call<void>('assistant_delete')({ path, threadId, removeWorktree }),
+  onAssistant(listener) {
+    const unlisten = listen<AssistantUpdate>('gitsune://assistant', (e) => listener(e.payload));
+    return () => void unlisten.then((f) => f());
+  },
   onAiChunk(listener) {
     const unlisten = listen<AiChunk>('gitsune://ai', (e) => listener(e.payload));
     return () => void unlisten.then((f) => f());

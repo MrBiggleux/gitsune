@@ -32,8 +32,12 @@ import { confirm, useUi } from '../store/ui';
 import { backend } from './backend';
 import { openRepo } from './open';
 import { useWorktrees } from '../store/worktrees';
+import { useAssistant } from '../store/assistant';
 import { isTaggedKind } from './flow';
 import type {
+  AgentKind,
+  AssistantThread,
+  SkillRef,
   FlowFinishOptions,
   FlowKind,
   NewWorktree,
@@ -1175,5 +1179,86 @@ export const git = {
     if (added) notify.success(t('gitignore.added', { count: added, file }), undefined, { path });
     else notify.info(t('gitignore.alreadyThere', { file }), undefined, { path });
     if (untrack.length) notify.info(t('gitignore.untracked'), undefined, { path });
+  },
+};
+
+/**
+ * Assistant (agents de code locaux) : un nouveau fil crée un worktree et sa branche, la
+ * suppression d'un fil peut les retirer ; le dépôt est relu ensuite.
+ */
+export const assistantActions = {
+  /** Nouveau fil, première demande envoyée ; le fil s'affiche. */
+  async start(
+    path: string,
+    agent: AgentKind,
+    prompt: string,
+    skills: SkillRef[],
+    isolate: boolean,
+  ): Promise<AssistantThread | undefined> {
+    const thread = await attempt(
+      t('assistant.startFailed'),
+      () => backend.assistantStart(path, agent, prompt, skills, isolate),
+      { path },
+    );
+    if (!thread) return undefined;
+    const store = useAssistant.getState();
+    store.upsert(path, thread);
+    void store.select(path, thread.id);
+    if (thread.worktree) {
+      await useWorktrees.getState().load(path);
+      await refresh(path);
+    }
+    return thread;
+  },
+
+  /** Demande suivante sur un fil. */
+  async send(path: string, threadId: string, prompt: string, skills: SkillRef[]) {
+    const thread = await attempt(
+      t('assistant.sendFailed'),
+      () => backend.assistantSend(path, threadId, prompt, skills),
+      { path },
+    );
+    if (thread) useAssistant.getState().upsert(path, thread);
+    return !!thread;
+  },
+
+  /** Réponse à une demande d'autorisation de l'agent. */
+  answer(path: string, threadId: string, requestId: string, optionId: string) {
+    return attempt(
+      t('assistant.answerFailed'),
+      () => backend.assistantPermission(path, threadId, requestId, optionId),
+      { path },
+    );
+  },
+
+  /**
+   * Supprime un fil après confirmation ; son worktree (et sa branche, si l'agent n'y a rien
+   * commité) aussi si la case est cochée.
+   */
+  remove(path: string, thread: AssistantThread) {
+    confirm({
+      title: t('assistant.removeTitle'),
+      message: t('assistant.removeMessage', { title: thread.title }),
+      confirm: t('common.delete'),
+      danger: true,
+      option: thread.worktree ? t('assistant.removeWorktree') : undefined,
+      onConfirm: async (withWorktree) => {
+        const removeWorktree = !!thread.worktree && withWorktree;
+        const done = await attempt(
+          t('assistant.removeFailed'),
+          () => backend.assistantDelete(path, thread.id, removeWorktree).then(() => true),
+          { path },
+        );
+        if (!done) return;
+        useAssistant.getState().drop(path, thread.id);
+        if (removeWorktree) {
+          const tabs = useTabs.getState();
+          for (const tab of tabs.tabs.filter((tab) => tab.path === thread.worktree))
+            tabs.close(tab.id);
+          await useWorktrees.getState().load(path);
+          await refresh(path);
+        }
+      },
+    });
   },
 };

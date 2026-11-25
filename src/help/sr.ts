@@ -545,6 +545,51 @@ export const sr: HelpContent = {
         },
       ],
     },
+    assistant: {
+      title: 'Asistent (agenti za kod)',
+      summary:
+        'Nit razgovora sa GitHub Copilot CLI ili Claude Code, na vašem računaru, u worktree-ju napravljenom za njega: alati, plan, dozvole i istorija po repozitorijumu.',
+      keywords:
+        'asistent agent agenti copilot cli claude code acp nit razgovor worktree grana dozvola alat plan skill skillovi istorija lokalno zadatak',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Dugme ✦ desno na traci alata ({key:assistant}), sa uključenim AI funkcijama (Podešavanja › AI). Agent radi na vašem računaru, sa sopstvenom prijavom: Gitsune mu ne daje ni token ni ključ, a istorija niti ostaje na ovom računaru, po repozitorijumu.',
+        },
+        { type: 'h', text: 'Podržani agenti' },
+        {
+          type: 'list',
+          items: [
+            '**GitHub Copilot CLI** (`copilot`), preko ACP protokola: instalirajte ga (`npm install -g @github/copilot`), pa se jednom prijavite sa `copilot login`. Zahtevi se računaju u Copilot pretplatu.',
+            '**Claude Code** (`claude`): instalirajte ga sa claude.com/claude-code, pa jednom pokrenite `claude` u terminalu radi prijave (Claude pretplata ili API ključ).',
+            'Početni ekran panela prikazuje pronađene agente i njihovu verziju; **Ponovo pročitaj** ih traži ponovo posle instalacije.',
+          ],
+        },
+        { type: 'h', text: 'Nit' },
+        {
+          type: 'steps',
+          items: [
+            'Izaberite agenta i opišite zadatak; predlog sa početnog ekrana popunjava polje za unos. Enter šalje, Shift+Enter prelazi u novi red.',
+            '**Worktree** (podrazumevano uključen): Gitsune pravi granu `assistant/…` od HEAD-a i njen worktree pored repozitorijuma (`<repozitorijum>.worktrees/assistant-…`). Agent radi tamo: vaša radna kopija ostaje netaknuta. Isključen, radi direktno u repozitorijumu.',
+            'Nit prikazuje njegovo razmišljanje, plan, svaki alat (čitanje, pretraga, komanda, izmena sa diff-om) i odgovor u Markdown-u.',
+            '**Traži se dozvola**: pre komande ili izmene, agent čeka vaš izbor (Dozvoli, Uvek dozvoli, Odbij), uz diff. Kvadratno dugme prekida tekući krug.',
+            '**Otvori worktree** ga otvara u kartici radi pregleda, commit-a i push-a kao i obično.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Skillovi**: dugme sa delićem slagalice prilaže skill zahtevu — skillove repozitorijuma ili lične (Claude, Copilot, Agents), koje je Gitsune rasporedio ili ručno dodate. Agent čita njihov `SKILL.md` pre početka, bez obzira na izabranog agenta.',
+        },
+        {
+          type: 'p',
+          text: '**Istorija**: dugme sa satom prikazuje niti repozitorijuma. Nit nastavlja sesiju agenta sledećom porukom, čak i posle ponovnog pokretanja Gitsune-a. **Obriši nit** briše njenu istoriju; ponuđeno polje uklanja i njen worktree, i granu ako agent u nju ništa nije commit-ovao.',
+        },
+        {
+          type: 'tip',
+          text: 'Agent radi na vašem računaru sa vašim pravima: pročitajte svaki zahtev za dozvolu, pre svega komande. Worktree ograničava šta dira u repozitorijumu, ne i na ostatku računara.',
+        },
+      ],
+    },
     files: {
       title: 'Fajlovi i LFS',
       summary: '.gitignore, .gitattributes i veliki fajlovi sa Git LFS.',

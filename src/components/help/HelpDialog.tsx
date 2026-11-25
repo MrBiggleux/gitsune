@@ -57,6 +57,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   branches: GitBranch,
   conflicts: GitMerge,
   history: FileClock,
+  assistant: Sparkles,
   remotes: ArrowDownUp,
   accounts: UserRound,
   pullRequests: GitPullRequest,

@@ -54,6 +54,8 @@ pub struct AppState {
     pub ai: Arc<bestiaire_ai::Ai>,
     /// Programmes approuvés (terminal, outil de fusion), `<config>/programs.json`.
     pub programs: Arc<crate::programs::ProgramsStore>,
+    /// Assistant : agents de code locaux, fils par dépôt (`<données>/assistant`).
+    pub assistant: crate::assistant::Assistant,
 }
 
 /// Fichiers des niveaux de règles : configuration globale de Git (cherchée à chaque appel :
@@ -3950,4 +3952,111 @@ pub fn copilot_login_cancel() {
 #[tauri::command]
 pub fn ai_cancel(state: State<'_, AppState>, op_id: String) {
     state.ai.cancel(&op_id);
+}
+
+/* Assistant : agents de code locaux (Copilot CLI, Claude Code), voir assistant.rs */
+
+/// Agents pris en charge : installés ou non, version.
+#[tauri::command]
+pub async fn assistant_agents() -> CmdResult<Vec<bestiaire_agents::AgentStatus>> {
+    blocking(|| {
+        Ok(vec![
+            bestiaire_agents::status(bestiaire_agents::AgentKind::Copilot),
+            bestiaire_agents::status(bestiaire_agents::AgentKind::Claude),
+        ])
+    })
+    .await
+}
+
+/// Fils de l'assistant d'un dépôt, les plus récents d'abord.
+#[tauri::command]
+pub async fn assistant_threads(
+    state: State<'_, AppState>,
+    path: String,
+) -> CmdResult<Vec<crate::assistant::AssistantThread>> {
+    let assistant = state.assistant.clone();
+    blocking(move || Ok(assistant.threads(&path))).await
+}
+
+/// Historique d'un fil.
+#[tauri::command]
+pub async fn assistant_transcript(
+    state: State<'_, AppState>,
+    path: String,
+    thread_id: String,
+) -> CmdResult<Vec<crate::assistant::ThreadEntry>> {
+    let assistant = state.assistant.clone();
+    blocking(move || assistant.transcript(&path, &thread_id)).await
+}
+
+/// Nouveau fil : worktree (si `isolate`), puis première demande à l'agent.
+#[tauri::command]
+pub async fn assistant_start(
+    state: State<'_, AppState>,
+    path: String,
+    agent: bestiaire_agents::AgentKind,
+    prompt: String,
+    skills: Vec<crate::assistant::SkillRef>,
+    isolate: bool,
+) -> CmdResult<crate::assistant::AssistantThread> {
+    let assistant = state.assistant.clone();
+    let (repo, text) = (path.clone(), prompt.clone());
+    let thread = blocking(move || assistant.create(&repo, agent, &text, isolate)).await?;
+    state.assistant.send(&path, &thread.id, &prompt, &skills)
+}
+
+/// Demande suivante sur un fil (l'agent est relancé au besoin, sa session reprise).
+#[tauri::command]
+pub async fn assistant_send(
+    state: State<'_, AppState>,
+    path: String,
+    thread_id: String,
+    prompt: String,
+    skills: Vec<crate::assistant::SkillRef>,
+) -> CmdResult<crate::assistant::AssistantThread> {
+    state.assistant.send(&path, &thread_id, &prompt, &skills)
+}
+
+/// Réponse à une demande d'autorisation de l'agent.
+#[tauri::command]
+pub async fn assistant_permission(
+    state: State<'_, AppState>,
+    path: String,
+    thread_id: String,
+    request_id: String,
+    option_id: String,
+) -> CmdResult<()> {
+    state
+        .assistant
+        .respond(&path, &thread_id, &request_id, &option_id)
+}
+
+/// Interrompt le tour en cours d'un fil.
+#[tauri::command]
+pub async fn assistant_cancel(state: State<'_, AppState>, thread_id: String) -> CmdResult<()> {
+    state.assistant.cancel(&thread_id);
+    Ok(())
+}
+
+/// Arrête l'agent d'un fil.
+#[tauri::command]
+pub async fn assistant_stop(
+    state: State<'_, AppState>,
+    path: String,
+    thread_id: String,
+) -> CmdResult<()> {
+    state.assistant.stop(&path, &thread_id);
+    Ok(())
+}
+
+/// Supprime un fil (et son worktree si demandé).
+#[tauri::command]
+pub async fn assistant_delete(
+    state: State<'_, AppState>,
+    path: String,
+    thread_id: String,
+    remove_worktree: bool,
+) -> CmdResult<()> {
+    let assistant = state.assistant.clone();
+    blocking(move || assistant.delete(&path, &thread_id, remove_worktree)).await
 }

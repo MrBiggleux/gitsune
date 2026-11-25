@@ -44,6 +44,7 @@ import {
   Zap,
   BriefcaseBusiness,
   PackageOpen,
+  Sparkles,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeKind } from '../hooks/useTheme';
@@ -540,6 +541,14 @@ function useCommands(close: () => void): Command[] {
         shortcut: formatShortcut({ mod: true, alt: true, key: 'B' }, t),
         run: act(() => requestTogglePanel('details')),
       });
+      if (aiEnabled)
+        add({
+          id: 'toggle-assistant',
+          label: label('assistant.toggle'),
+          icon: <Sparkles size={15} />,
+          shortcut: formatShortcut({ mod: true, shift: true, key: 'A' }, t),
+          run: act(() => requestTogglePanel('assistant')),
+        });
       // Portée du graphe : bascule entre la branche courante seule et toutes les branches.
       const scoped = scopeOf(p).kind !== 'all';
       add({

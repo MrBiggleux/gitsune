@@ -55,6 +55,9 @@
   correcteur, convention **Conventional Commits** (types, portées, « ! », aide à la saisie,
   blocage facultatif), longueur du résumé et modèle de message ; **branches masquées** du graphe
   et de la barre latérale (`dependabot/*`…), portée du graphe à l’ouverture.
+- **Assistant** (fonctions IA activées) : un fil de discussion avec **GitHub Copilot CLI** ou
+  **Claude Code** sur le poste, dans un worktree créé pour lui ; outils, plan, diffs et
+  autorisations dans le panneau, skills jointes, historique local par dépôt et session reprise.
 - **Assistants IA** (paramètres du dépôt) : instructions, skills, prompts et agents lus par
   Claude, GitHub Copilot, Codex, Cursor, Gemini ou Windsurf (`AGENTS.md`, `CLAUDE.md`,
   `.github/copilot-instructions.md`, `.claude/skills/`…), édités sans commit, créés depuis des
