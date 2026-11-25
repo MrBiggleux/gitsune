@@ -181,6 +181,11 @@ export interface SettingsState {
    * connus, en lecture seule. Désactivé par défaut (et coupé avec les fonctions IA).
    */
   mcpServer: boolean;
+  /**
+   * Outils d'écriture du serveur MCP (branche, extraction, commit, remise, récupération,
+   * pull, push) : chaque demande est confirmée dans Gitsune. Désactivés par défaut.
+   */
+  mcpWriteTools: boolean;
   /** Vérification orthographique des messages de commit (dictionnaires embarqués). */
   spellCheck: boolean;
   /** Langues vérifiées : un mot est correct s'il l'est dans l'une d'elles. */
@@ -244,6 +249,7 @@ export const useSettings = create<SettingsState>()(
       aiLocalUrl: DEFAULT_LOCAL_URL,
       aiCompatibleUrl: '',
       mcpServer: false,
+      mcpWriteTools: false,
       spellCheck: true,
       spellLanguages: defaultSpellLanguages(systemLanguage()),
       spellWords: [],

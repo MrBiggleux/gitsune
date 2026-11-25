@@ -18,6 +18,7 @@ import {
   DEFAULT_DIFF_OPTIONS,
   type AiChunk,
   type AssistantUpdate,
+  type McpRequest,
   type CopilotDeviceCode,
   type DisplayInfo,
   type LogLevel,
@@ -418,7 +419,12 @@ export const tauriBackend: Backend = {
   startClaudeSession: (path, prompt, done) =>
     call<void>('start_claude_session')({ path, prompt, done }),
   mcpInfo: () => call<never>('mcp_info')(),
-  setMcpEnabled: (enabled) => call<void>('set_mcp_enabled')({ enabled }),
+  setMcpSettings: (enabled, writeTools) => call<void>('set_mcp_settings')({ enabled, writeTools }),
+  onMcpRequest(listener) {
+    const unlisten = listen<McpRequest>('gitsune://mcp-request', (e) => listener(e.payload));
+    return () => void unlisten.then((f) => f());
+  },
+  mcpReply: (id, ok, message) => call<void>('mcp_reply')({ id, ok, message }),
   personalSkills: () => call<never>('personal_skills')(),
   readPersonalSkill: (target, name) => call<never>('read_personal_skill')({ target, name }),
   writePersonalSkill: (target, name, content) =>
