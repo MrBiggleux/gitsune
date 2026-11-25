@@ -229,6 +229,9 @@ export function CloneDialog({ dialog, open, onClose }: DialogProps<'clone'>) {
     if (path && withHooks) await linkProvidedHooks(path);
     // Clone demandé pour relire une PR (panneau de l'organisation) : la relecture s'ouvre.
     if (path && dialog.then) await openRepoView(path, dialog.then);
+    // Réglage « Afficher le README après un clonage » : le dépôt s'ouvre sur son README.
+    else if (path && useSettings.getState().readmeAfterClone && (await hasReadme(path)))
+      await openRepoView(path, { kind: 'readme', file: null });
     else if (path) await openRepo(path);
   };
   useEffect(() => {
@@ -571,3 +574,10 @@ const RepoRow = memo(function RepoRow({
     </button>
   );
 });
+
+/** Le dépôt a-t-il un README ? (un échec de lecture vaut « non »). */
+const hasReadme = (path: string) =>
+  backend.readme(path).then(
+    (found) => !!found,
+    () => false,
+  );

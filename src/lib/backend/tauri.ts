@@ -11,6 +11,7 @@ import {
   type CodeScanningAlertList,
   type DependencyReview,
   type HostStatus,
+  type ReadmeFile,
   type SarifReport,
   type SecurityAlertList,
   type StashOutcome,
@@ -151,6 +152,10 @@ export const tauriBackend: Backend = {
   runPackageScript: (path, dir, name, profile) =>
     call<boolean>('run_package_script')({ path, dir, name, profile }),
   runScriptFile: (path, file, profile) => call<boolean>('run_script_file')({ path, file, profile }),
+  readme: (path, file) => call<ReadmeFile | null>('readme')({ path, file: file ?? null }),
+  repoImage: (path, file) => call<string>('repo_image')({ path, file }),
+  runReadmeCommand: (path, readme, command, profile) =>
+    call<boolean>('run_readme_command')({ path, readme, command, profile }),
   setCustomCommand: (command) => call<boolean>('set_custom_command')({ command }),
   deleteCustomCommand: (id) => call<void>('delete_custom_command')({ id }),
   runCustomCommand: (path, id) => call<void>('run_custom_command')({ path, id }),

@@ -36,6 +36,7 @@ import { run } from './run';
 import { security } from './security';
 import { operations } from './operations';
 import { hostStatus } from './hostStatus';
+import { readme } from './readme';
 
 /** Référence des traductions : son type définit les clés (voir i18n/index.ts). */
 export const fr = {
@@ -77,4 +78,5 @@ export const fr = {
   security,
   operations,
   hostStatus,
+  readme,
 };

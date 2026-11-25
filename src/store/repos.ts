@@ -61,7 +61,9 @@ export type CenterView =
   /** Commits qui modifient un fichier. */
   | { kind: 'history'; file: string }
   /** Comparaison de deux révisions (branches, tags, commits, stashs). */
-  | { kind: 'compare'; from: string; to: string; mode: CompareMode };
+  | { kind: 'compare'; from: string; to: string; mode: CompareMode }
+  /** README du dépôt, ou un Markdown qu'il cite (`file`, relatif au dépôt). */
+  | { kind: 'readme'; file: string | null };
 
 export interface RepoData {
   path: string;

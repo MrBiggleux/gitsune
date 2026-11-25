@@ -156,6 +156,7 @@ import type {
   CodeScanningAlertList,
   DependencyReview,
   HostStatus,
+  ReadmeFile,
   SarifReport,
   StatusSource,
   SecurityAlertList,
@@ -213,6 +214,20 @@ export interface Backend {
    * confirmation native qui en montre le début (`false` : refusé).
    */
   runScriptFile(path: string, file: string, profile: string | null): Promise<boolean>;
+  /** README du dépôt (`.github`, racine, `docs`), ou le Markdown `file` qu'il cite. */
+  readme(path: string, file?: string | null): Promise<ReadmeFile | null>;
+  /** Image du dépôt citée par un README, en adresse `data:` (5 Mo au plus). */
+  repoImage(path: string, file: string): Promise<string>;
+  /**
+   * Exécute une commande tirée du README `readme` dans un terminal à la racine du dépôt,
+   * après un dialogue natif qui en montre le texte exact (`false` : refusée).
+   */
+  runReadmeCommand(
+    path: string,
+    readme: string,
+    command: string,
+    profile: string | null,
+  ): Promise<boolean>;
   /** Ajoute ou modifie une commande personnalisée (script confirmé nativement ; `false` : refusé). */
   setCustomCommand(command: CustomCommand): Promise<boolean>;
   deleteCustomCommand(id: string): Promise<void>;

@@ -47,6 +47,7 @@ import {
   IssuesView,
   PrReview,
   SecurityView,
+  ReadmeView,
   PullRequests,
   RepoStatsView,
 } from '../LazyViews';
@@ -340,6 +341,8 @@ export function RepoView({ path }: { path: string }) {
         to={view.to}
         mode={view.mode}
       />
+    ) : view.kind === 'readme' ? (
+      <ReadmeView key={view.file ?? ''} path={path} file={view.file} />
     ) : null;
   // Détails en bas : le diff d'un fichier (commit, modifications en cours) s'y affiche, le
   // graphe reste au centre ; celui d'une comparaison garde sa place au centre.

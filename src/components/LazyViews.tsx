@@ -25,6 +25,7 @@ export const RepoStatsView = lazy(() =>
 export const AgentsView = lazy(() => loaders.agents().then((m) => ({ default: m.AgentsView })));
 export const BlameView = lazy(() => loaders.fileHistory().then((m) => ({ default: m.BlameView })));
 export const CompareView = lazy(() => loaders.compare().then((m) => ({ default: m.CompareView })));
+export const ReadmeView = lazy(() => loaders.readme().then((m) => ({ default: m.ReadmeView })));
 export const FileHistoryView = lazy(() =>
   loaders.fileHistory().then((m) => ({ default: m.FileHistoryView })),
 );

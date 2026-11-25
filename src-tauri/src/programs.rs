@@ -367,7 +367,7 @@ fn approve(app: &tauri::AppHandle, what: &str, command: &str) -> bool {
 }
 
 /// Dialogue natif Autoriser / Refuser.
-fn ask(app: &tauri::AppHandle, title: &str, message: &str) -> bool {
+pub(crate) fn ask(app: &tauri::AppHandle, title: &str, message: &str) -> bool {
     app.dialog()
         .message(message)
         .title(title)
