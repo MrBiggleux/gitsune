@@ -4865,26 +4865,17 @@ button.history-card-pr.merged {
   height: 100%;
   min-height: 0;
 }
-.security-header,
+/* Barre de la section (portée, comparaison, regroupement) : sous l'en-tête commun
+   `.prs-header`, mêmes marges, comme la barre de filtres des issues. */
 .security-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 8px 14px;
+  min-height: 42px;
+  padding: 5px 12px;
   border-bottom: 1px solid var(--border);
   flex: none;
-}
-.security-header h2 {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0;
-  font-size: 15px;
-}
-.security-bar {
-  min-height: 44px;
-  padding-block: 6px;
 }
 .security-counts {
   display: inline-flex;
