@@ -547,6 +547,51 @@ export const en: HelpContent = {
         },
       ],
     },
+    assistant: {
+      title: 'Assistant (coding agents)',
+      summary:
+        'A conversation thread with GitHub Copilot CLI or Claude Code, on your machine, in a worktree created for it: tools, plan, permissions and history per repository.',
+      keywords:
+        'assistant agent agents copilot cli claude code acp thread conversation chat worktree branch permission tool plan skill skills history local task',
+      blocks: [
+        {
+          type: 'p',
+          text: '✦ button on the right of the toolbar ({key:assistant}), with AI features turned on (Settings › AI). The agent runs on your machine with its own sign-in: Gitsune gives it no token or key, and the thread history stays on this machine, per repository.',
+        },
+        { type: 'h', text: 'Supported agents' },
+        {
+          type: 'list',
+          items: [
+            '**GitHub Copilot CLI** (`copilot`), driven through the ACP protocol: install it (`npm install -g @github/copilot`), then sign in once with `copilot login`. Requests count against the Copilot subscription.',
+            '**Claude Code** (`claude`): install it from claude.com/claude-code, then run `claude` once in a terminal to sign in (Claude subscription or API key).',
+            'The panel’s home lists the agents found and their version; **Reload** looks for them again after an installation.',
+          ],
+        },
+        { type: 'h', text: 'A thread' },
+        {
+          type: 'steps',
+          items: [
+            'Pick the agent and describe the task; a suggestion on the home fills the input. Enter sends, Shift+Enter adds a line.',
+            '**Worktree** (checked by default): Gitsune creates an `assistant/…` branch from HEAD and its worktree next to the repository (`<repository>.worktrees/assistant-…`). The agent works there: your working copy stays untouched. Unchecked, it works directly in the repository.',
+            'The thread shows its thinking, its plan, each tool (read, search, command, edit with its diff) and its answer in Markdown.',
+            '**Permission requested**: before a command or an edit, the agent waits for your choice (Allow, Always allow, Reject), with the diff. The square button interrupts the current turn.',
+            '**Open the worktree** opens it in a tab to review, commit and push as usual.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Skills**: the puzzle-piece button attaches a skill to the request — repository or personal skills (Claude, Copilot, Agents), deployed by Gitsune or by hand. The agent reads its `SKILL.md` before starting, whichever agent you chose.',
+        },
+        {
+          type: 'p',
+          text: '**History**: the clock button lists the repository’s threads. A thread resumes the agent’s session with the next message, even after Gitsune restarts. **Delete the thread** erases its history; the offered checkbox also removes its worktree, and its branch if the agent committed nothing.',
+        },
+        {
+          type: 'tip',
+          text: 'The agent acts on your machine with your rights: read every permission request, commands above all. The worktree limits what it touches in the repository, not on the rest of the machine.',
+        },
+      ],
+    },
     files: {
       title: 'Files and LFS',
       summary: '.gitignore, .gitattributes and large files with Git LFS.',

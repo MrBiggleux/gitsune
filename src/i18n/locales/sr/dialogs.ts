@@ -596,6 +596,7 @@ export const dialogs: Messages['dialogs'] = {
       changes: 'Trenutne izmene',
       sidebar: 'Prikaži ili sakrij grane',
       details: 'Prikaži ili sakrij detalje',
+      assistant: 'Prikaži ili sakrij asistenta (agenti za kod)',
       searchNext: 'Pretraga grafa: sledeći / prethodni rezultat',
       find: 'Pretraga diffa (fajl ili pregled PR-a)',
       findNext: 'Pretraga diffa: sledeći / prethodni rezultat',

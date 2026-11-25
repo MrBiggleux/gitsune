@@ -157,6 +157,7 @@ import {
   demoCodeScanningAlert,
   demoDependencyReview,
 } from './demoSecurity';
+import { demoAssistant } from './demoAssistant';
 import { demoHostStatus } from './demoHostStatus';
 import { DEMO_LOGO, demoReadme } from './demoReadme';
 import type { Backend } from './index';
@@ -1811,6 +1812,7 @@ const folderAt = (path: string, folder: string): HookFolder | null => {
 };
 
 export const demoBackend: Backend = {
+  ...demoAssistant,
   kind: 'demo',
 
   async pickFolder(title) {

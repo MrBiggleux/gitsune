@@ -574,6 +574,38 @@ pub fn hook_script_prompt(request: &HookScriptRequest) -> Prompt {
         .effort(Effort::Medium)
 }
 
+/// Message envoyé à un agent de l'assistant : la demande de l'utilisateur, précédée au premier
+/// tour du contexte du fil (worktree, branche) et suivie des skills jointes (l'agent lit
+/// leur `SKILL.md` : même chemin pour Copilot CLI et Claude Code, quelle que soit la cible où
+/// Gitsune les a déployées).
+pub fn assistant_prompt(
+    text: &str,
+    skills: &[crate::assistant::SkillRef],
+    first: Option<&crate::assistant::AssistantThread>,
+) -> String {
+    let mut message = String::new();
+    if let Some(thread) = first {
+        if let (Some(branch), Some(_)) = (&thread.branch, &thread.worktree) {
+            message.push_str(&format!(
+                "Context: Gitsune (a Git client) started you in a dedicated Git worktree, on the \
+                 branch `{branch}`, created for this conversation. Work in this folder and stay \
+                 on this branch: do not switch branches or touch other worktrees.\n\n"
+            ));
+        }
+    }
+    message.push_str(text.trim());
+    if !skills.is_empty() {
+        message.push_str(
+            "\n\nUse these skills for this request: read each SKILL.md first (and the files it \
+             points to), then follow its instructions.\n",
+        );
+        for skill in skills {
+            message.push_str(&format!("- {}: {}\n", skill.name, skill.path));
+        }
+    }
+    message
+}
+
 #[cfg(test)]
 mod tests {
     use bestiaire_ai::Provider;

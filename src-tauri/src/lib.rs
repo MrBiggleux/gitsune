@@ -5,6 +5,7 @@
 mod accounts;
 mod ai;
 mod applog;
+mod assistant;
 mod claude_cli;
 mod commands;
 mod credentials;
@@ -167,6 +168,11 @@ pub fn run() {
                 common_rules: config.join("common.gitconfig"),
                 ai: Arc::new(kit::ai(secrets)?),
                 programs: Arc::new(programs::ProgramsStore::load(config.join("programs.json"))),
+                assistant: assistant::Assistant::new(
+                    app.path().app_data_dir()?.join("assistant"),
+                    app.handle().clone(),
+                    app.package_info().version.to_string(),
+                ),
             });
             Ok(())
         })
@@ -394,6 +400,15 @@ pub fn run() {
             commands::generate_ssh_key,
             commands::upload_ssh_key,
             commands::ai_status,
+            commands::assistant_agents,
+            commands::assistant_threads,
+            commands::assistant_transcript,
+            commands::assistant_start,
+            commands::assistant_send,
+            commands::assistant_permission,
+            commands::assistant_cancel,
+            commands::assistant_stop,
+            commands::assistant_delete,
             commands::set_ai_key,
             commands::ai_check,
             commands::ai_local_models,

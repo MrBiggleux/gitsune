@@ -93,6 +93,7 @@ const DEFS = {
   changes: { combo: { mod: true, shift: true, key: 'M' } },
   sidebar: { combo: { mod: true, key: 'B' } },
   details: { combo: { mod: true, alt: true, key: 'B' } },
+  assistant: { combo: { mod: true, shift: true, key: 'A' } },
   commit: { combo: { mod: true, key: 'Enter' } },
   searchNext: { combo: { key: 'Enter' }, also: { shift: true, key: 'Enter' } },
   find: { combo: { mod: true, key: 'F' } },

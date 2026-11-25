@@ -29,6 +29,9 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
   convertit les erreurs (tout code du kit doit avoir sa traduction, vérifié par un test).
   Catalogue des modèles et lecture des réponses : `@bestiaire/ai`, relu par `src/lib/assist.ts`
   (prix par `formatPrice`, jamais de modèle recopié dans Gitsune).
+  Assistant (agents de code locaux, Copilot CLI et Claude Code) : couche `bestiaire-agents` du
+  kit, `src-tauri/src/assistant.rs` (fils, worktree, historique JSONL local, événement
+  `gitsune://assistant`), panneau `AssistantPanel` (lazy), `store/assistant.ts`.
 - Interface : `src/` (zustand, @tanstack/react-virtual, motion, lucide-react). Le contrat interface ↔
   moteur est `src/lib/backend/index.ts` + `src/lib/types.ts` ; garder `tauri.ts`, `demo.ts` et les
   commandes Rust (`src-tauri/src/commands.rs`) alignés. Les types Rust sont sérialisés en camelCase

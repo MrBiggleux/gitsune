@@ -550,6 +550,51 @@ export const fr: HelpContent = {
         },
       ],
     },
+    assistant: {
+      title: 'Assistant (agents de code)',
+      summary:
+        'Un fil de discussion avec GitHub Copilot CLI ou Claude Code, sur votre poste, dans un worktree créé pour lui : outils, plan, autorisations et historique par dépôt.',
+      keywords:
+        'assistant agent agents copilot cli claude code acp fil discussion conversation worktree branche autorisation permission outil plan skill skills historique local tâche',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Bouton ✦ à droite de la barre d’outils ({key:assistant}), avec les fonctions IA activées (Réglages › IA). L’agent tourne sur votre poste, avec sa propre connexion : Gitsune ne lui confie ni jeton ni clé, et l’historique des fils reste sur ce poste, par dépôt.',
+        },
+        { type: 'h', text: 'Agents pris en charge' },
+        {
+          type: 'list',
+          items: [
+            '**GitHub Copilot CLI** (`copilot`), piloté par le protocole ACP : installez-le (`npm install -g @github/copilot`), puis connectez-vous une fois avec `copilot login`. Les demandes comptent dans l’abonnement Copilot.',
+            '**Claude Code** (`claude`) : installez-le depuis claude.com/claude-code, puis lancez `claude` une fois dans un terminal pour vous connecter (abonnement Claude ou clé d’API).',
+            'L’accueil du panneau indique les agents trouvés et leur version ; **Relire** les cherche à nouveau après une installation.',
+          ],
+        },
+        { type: 'h', text: 'Un fil' },
+        {
+          type: 'steps',
+          items: [
+            'Choisissez l’agent et décrivez la tâche ; une suggestion de l’accueil remplit la zone de saisie. Entrée envoie, Maj+Entrée va à la ligne.',
+            '**Worktree** (coché par défaut) : Gitsune crée une branche `assistant/…` depuis la HEAD et son worktree à côté du dépôt (`<dépôt>.worktrees/assistant-…`). L’agent y travaille : votre copie de travail ne bouge pas. Décoché, il travaille directement dans le dépôt.',
+            'Le fil montre sa réflexion, son plan, chaque outil (lecture, recherche, commande, modification avec son diff) et sa réponse en Markdown.',
+            '**Autorisation demandée** : avant une commande ou une modification, l’agent attend votre choix (Autoriser, Toujours autoriser, Refuser), diff à l’appui. Le bouton carré interrompt le tour en cours.',
+            '**Ouvrir le worktree** l’ouvre dans un onglet pour relire, commiter et pousser comme d’habitude.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Skills** : le bouton pièce de puzzle joint une skill à la demande — skills du dépôt ou personnelles (Claude, Copilot, Agents), déployées par Gitsune ou à la main. L’agent lit son `SKILL.md` avant de commencer, quel que soit l’agent choisi.',
+        },
+        {
+          type: 'p',
+          text: '**Historique** : le bouton horloge liste les fils du dépôt. Un fil reprend la session de l’agent au message suivant, même après un redémarrage de Gitsune. **Supprimer le fil** efface son historique ; la case proposée retire aussi son worktree, et sa branche si l’agent n’y a rien commité.',
+        },
+        {
+          type: 'tip',
+          text: 'L’agent agit sur votre poste avec vos droits : lisez chaque demande d’autorisation, surtout les commandes. Le worktree limite ce qu’il touche dans le dépôt, pas sur le reste de la machine.',
+        },
+      ],
+    },
     files: {
       title: 'Fichiers et LFS',
       summary: '.gitignore, .gitattributes et gros fichiers avec Git LFS.',

@@ -287,6 +287,23 @@
   `gitsune-core::assist` ; les consignes sont dans `ai.rs`.
   L'interrupteur « Fonctions IA » (`aiEnabled`) masque toute l'interface liée à l'IA
   (`useAiEnabled`).
+- **Assistant** (`src-tauri/src/assistant.rs`, couche `bestiaire-agents` du kit ; panneau
+  `AssistantPanel`, chargé à la demande, tout à droite de la vue d'un dépôt) : agents de code
+  locaux, GitHub Copilot CLI par ACP (`copilot --acp --stdio`) et Claude Code par son flux
+  JSON (`--input-format stream-json --permission-prompt-tool stdio`), lancés et pilotés par
+  le kit, qui en fait des événements communs (`AgentEvent` : message, réflexion, outil, plan,
+  autorisation, fin de tour, erreur codée). Un fil par conversation, dans un worktree créé
+  pour lui (branche `assistant/<id>` depuis la HEAD, `<parent>/<dépôt>.worktrees/assistant-<id>`)
+  ou dans le dépôt. Historique local par dépôt dans le dossier de données :
+  `assistant/<empreinte du chemin>/threads.json` + `<fil>.jsonl` (entrées `ThreadEntry` de
+  `@bestiaire/ai`, morceaux de texte réunis avant écriture) ; session de l'agent reprise au
+  message suivant (`--resume`, `session/load`). Événements relayés par `gitsune://assistant`
+  (`AssistantUpdate` : fil et entrée), lus par `store/assistant.ts` ; éléments affichés par
+  `threadItems` du kit, stabilisés par `lib/assistant.ts` (lignes `memo`, liste virtualisée).
+  Skills jointes : leur `SKILL.md`, à lire par l'agent (consigne `ai::assistant_prompt`,
+  identique pour les deux agents). Aucun jeton ni clé : chaque CLI a sa connexion. Création
+  et suppression (worktree, branche restée sur son commit de départ) par
+  `assistantActions` (`lib/actions.ts`).
 - **Skills personnelles** (`gitsune-core::personal_skills`) : `~/.claude/skills`,
   `~/.copilot/skills` et `~/.agents/skills` (dossier commun à plusieurs assistants), éditées
   dans Réglages › Skills › Globales ; celles qu'une source partagée a déployées (manifeste des

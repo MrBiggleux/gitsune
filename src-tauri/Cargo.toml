@@ -33,6 +33,8 @@ bestiaire-connectors.workspace = true
 # Couche IA (fournisseurs, flux, Copilot CLI) ; `bestiaire-secrets` pour lui prêter le
 # trousseau de Gitsune.
 bestiaire-ai.workspace = true
+# Agents de code locaux de l'assistant (Copilot CLI par ACP, Claude Code par flux JSON).
+bestiaire-agents.workspace = true
 # Fichiers SARIF (vue Sécurité) ; `flate2` pour ceux des artefacts zip de GitHub Actions.
 bestiaire-analysis.workspace = true
 flate2 = "1"

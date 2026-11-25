@@ -580,6 +580,7 @@ export const dialogs: Messages['dialogs'] = {
       changes: 'Current changes',
       sidebar: 'Show or hide branches',
       details: 'Show or hide details',
+      assistant: 'Show or hide the assistant (coding agents)',
       searchNext: 'Graph search: next / previous match',
       find: 'Search the diff (file or PR review)',
       findNext: 'Diff search: next / previous result',
