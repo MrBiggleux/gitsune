@@ -6,6 +6,12 @@
   još nije prevedena prikazuje se na francuskom. CHANGELOG.md se nikada ne menja ručno.
 -->
 
+## 0.7.0
+
+### ✨ Novosti
+
+- **asistent:** pravilo računara `GITSUNE_AI` koje postavlja administrator (`off` isključuje sve AI funkcije, `local` dozvoljava samo lokalni model, bez asistenta); lozinke, tokeni i ključevi maskirani pre slanja agentu i u istoriji (oznaka „Tajne maskirane”); repozitorijum zauzet dok agent radi u radnoj kopiji („Rad asistenta”), osim MCP zahteva koje sam postavlja
+
 ## 0.6.0
 
 ### ✨ Novosti
