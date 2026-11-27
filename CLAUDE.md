@@ -60,7 +60,9 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
   `src/help/changelog/en.md` et `sr.md` (mêmes versions, sections et éléments, vérifié par
   `releaseNotes.test.ts`) : à compléter à chaque version, sinon elle s'affiche en français. Commit
   de ces traductions en `chore(aide): …` (type masqué du changelog) : en `docs`, il s'ajouterait
-  lui-même à la version et ferait échouer le test. Nouvelle fonction visible : mettre
+  lui-même à la version et ferait échouer le test. Tout `feat`, `fix`, `perf`, `refactor`, `docs` ou
+  `build` fusionné avant la PR de version y ajoute un élément : compléter la traduction juste
+  avant de la fusionner. Nouvelle fonction visible : mettre
   à jour le sujet d'aide concerné.
 - Textes de l'interface, commentaires et docs en français. Quelques « astuce React : … » en
   commentaire sont bienvenus (l'auteur apprend React).
