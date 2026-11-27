@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/MrBiggleux/gitsune/compare/v0.6.0...v0.7.0) (2026-11-27)
+
+
+### ✨ Nouveautés
+
+* **assistant:** règle du poste GITSUNE_AI, secrets masqués, dépôt tenu pendant un tour ([#92](https://github.com/MrBiggleux/gitsune/issues/92)) ([acfdd5b](https://github.com/MrBiggleux/gitsune/commit/acfdd5bd5ae5e37aa6652839bee54b1516074ac4))
+
+
+### 📦 Build et dépendances
+
+* **publication:** script de publication commun à toute la suite ([#95](https://github.com/MrBiggleux/gitsune/issues/95)) ([7ec159b](https://github.com/MrBiggleux/gitsune/commit/7ec159b501e6f685ffaf5cdc2e1c8e75be22b69d))
+
 ## [0.6.0](https://github.com/MrBiggleux/gitsune/compare/v0.5.0...v0.6.0) (2026-11-25)
 
 
