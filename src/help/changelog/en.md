@@ -6,6 +6,13 @@
   A version not translated yet is shown in French. Never edit CHANGELOG.md by hand.
 -->
 
+## 0.7.1
+
+### 🐛 Fixes
+
+- **signing:** SSH signature found when the signer does not write it next to the buffer (1Password `op-ssh-sign` on another drive: signature awaited, read from the output, or retried in the system temporary folder)
+- **signing:** SSH signature found when the signer does not write it next to the buffer
+
 ## 0.7.0
 
 ### ✨ New features

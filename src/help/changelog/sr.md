@@ -6,6 +6,13 @@
   još nije prevedena prikazuje se na francuskom. CHANGELOG.md se nikada ne menja ručno.
 -->
 
+## 0.7.1
+
+### 🐛 Ispravke
+
+- **potpisivanje:** SSH potpis pronađen kada ga program za potpisivanje ne upiše pored bafera (1Password `op-ssh-sign` na drugom disku: potpis se čeka, čita sa izlaza ili se ponovo pokušava u privremenom folderu sistema)
+- **potpisivanje:** SSH potpis pronađen kada ga program za potpisivanje ne upiše pored bafera
+
 ## 0.7.0
 
 ### ✨ Novosti
