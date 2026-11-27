@@ -12,6 +12,7 @@
 
 - **potpisivanje:** SSH potpis pronađen kada ga program za potpisivanje ne upiše pored bafera (1Password `op-ssh-sign` na drugom disku: potpis se čeka, čita sa izlaza ili se ponovo pokušava u privremenom folderu sistema)
 - **potpisivanje:** SSH potpis pronađen kada ga program za potpisivanje ne upiše pored bafera
+- **bezbednost:** Dependabot upozorenja ponovo se čitaju (GitHub više ne prihvata brojeve stranica: straničenje kursorom, ispravljena greška 400)
 
 ## 0.7.0
 
