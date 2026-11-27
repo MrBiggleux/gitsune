@@ -11,13 +11,17 @@
 //!   dans le dossier `.git` du dépôt plutôt que dans `%TEMP%` : sous Windows, un programme
 //!   empaqueté (1Password du Microsoft Store, lancé par son alias `WindowsApps`) voit ses
 //!   nouveaux fichiers sous `AppData` (dont `%TEMP%`) redirigés vers son dossier privé ; le
-//!   `.sig` y serait introuvable.
+//!   `.sig` y serait introuvable. Programme content mais `.sig` absent (remplaçant qui écrit
+//!   ailleurs, alias qui rend la main avant la fin, disque où l'application empaquetée
+//!   n'écrit pas) : la signature est attendue un instant, prise sur la sortie standard si
+//!   elle y est, puis un second essai a lieu dans le dossier temporaire du système, comme
+//!   Git ; le dossier qui a marché est retenu pour la session.
 //!
 //! Les phrases de passe ne passent jamais par Gitsune : gpg les demande par son agent
 //! (pinentry), ssh-keygen par l'agent SSH (clé chargée) ou son propre dialogue.
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use git2::{Config, Oid, Repository, Signature};
@@ -170,7 +174,110 @@ pub fn sign_command(config: &SigningConfig, committer: &str, data: &[u8]) -> Res
 
 /// Signe `data` ; erreur `signingFailed` (sortie d'erreur du programme en détail).
 pub fn sign(config: &SigningConfig, committer: &str, data: &[u8]) -> Result<String> {
-    let command = sign_command(config, committer, data)?;
+    if config.format != SigningFormat::Ssh {
+        return attempt(config, committer, data).map_err(Attempt::into_error);
+    }
+    // SSH : dossier du dépôt, puis dossier temporaire du système ; celui qui a marché pour ce
+    // programme passe en premier.
+    let mut places = vec![config.dir.clone()];
+    if config.dir.is_some() {
+        places.push(None);
+    }
+    if remembered_system(&config.program) {
+        places.reverse();
+    }
+    let mut missing: Vec<PathBuf> = Vec::new();
+    let mut code = 0;
+    for dir in places {
+        let tried = SigningConfig {
+            dir: dir.clone(),
+            ..config.clone()
+        };
+        match attempt(&tried, committer, data) {
+            Ok(signature) => {
+                remember_system(&config.program, config.dir.is_some() && dir.is_none());
+                return Ok(signature);
+            }
+            Err(Attempt::Missing { sig, code: c }) => {
+                missing.push(sig);
+                code = c;
+            }
+            Err(Attempt::Failed(e)) => return Err(e),
+        }
+    }
+    // Programme content mais signature absente partout : le dire (même message que Git), avec
+    // les emplacements essayés.
+    let mut detail = format!(
+        "failed reading ssh signing data buffer from '{}'",
+        missing
+            .first()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default()
+    );
+    for other in missing.iter().skip(1) {
+        detail.push_str(&format!(", then '{}'", other.display()));
+    }
+    detail.push_str(&format!(" (code {code})"));
+    Err(err!(SigningFailed, &config.program).detail(detail))
+}
+
+/// Issue d'un essai de signature.
+enum Attempt {
+    /// Programme content, mais aucune signature (ni `.sig`, ni sortie standard).
+    Missing {
+        sig: PathBuf,
+        code: i32,
+    },
+    Failed(crate::Error),
+}
+
+impl Attempt {
+    fn into_error(self) -> crate::Error {
+        match self {
+            Attempt::Failed(e) => e,
+            // Seul SSH lit un `.sig` : ne se produit pas pour gpg.
+            Attempt::Missing { sig, code } => err!(SigningFailed, "").detail(format!(
+                "missing signature '{}' (code {code})",
+                sig.display()
+            )),
+        }
+    }
+}
+
+/// Programmes SSH dont la signature n'arrive que dans le dossier temporaire du système.
+static SYSTEM_TEMP: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn remembered_system(program: &str) -> bool {
+    SYSTEM_TEMP
+        .lock()
+        .map(|list| list.iter().any(|p| p == program))
+        .unwrap_or(false)
+}
+
+fn remember_system(program: &str, system: bool) {
+    if let Ok(mut list) = SYSTEM_TEMP.lock() {
+        list.retain(|p| p != program);
+        if system {
+            list.push(program.to_string());
+        }
+    }
+}
+
+/// Attente d'un `.sig` écrit juste après la fin apparente du programme (alias `WindowsApps`
+/// qui rend la main avant le vrai signeur).
+const SIG_WAIT: std::time::Duration =
+    std::time::Duration::from_millis(if cfg!(test) { 400 } else { 1500 });
+
+/// En-tête d'une signature SSH (`ssh-keygen -Y sign`).
+const SSH_SIGNATURE: &str = "-----BEGIN SSH SIGNATURE-----";
+
+/// Un essai : le programme lancé une fois avec les fichiers de `config.dir`.
+fn attempt(
+    config: &SigningConfig,
+    committer: &str,
+    data: &[u8],
+) -> std::result::Result<String, Attempt> {
+    let command = sign_command(config, committer, data).map_err(Attempt::Failed)?;
     let mut cmd = Command::new(&command.program);
     cmd.args(&command.args)
         .stdin(if command.data.is_some() {
@@ -185,7 +292,8 @@ pub fn sign(config: &SigningConfig, committer: &str, data: &[u8]) -> Result<Stri
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    let failed = |detail: String| err!(SigningFailed, &command.program).detail(detail);
+    let failed =
+        |detail: String| Attempt::Failed(err!(SigningFailed, &command.program).detail(detail));
     let mut child = cmd.spawn().map_err(|e| failed(e.to_string()))?;
     if let Some(mut stdin) = child.stdin.take() {
         // Programme qui s'arrête avant d'avoir tout lu : son code de sortie le dira.
@@ -195,14 +303,26 @@ pub fn sign(config: &SigningConfig, committer: &str, data: &[u8]) -> Result<Stri
         .wait_with_output()
         .map_err(|e| failed(e.to_string()))?;
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     let sig = command.data.as_ref().map(|file| file.sibling(".sig"));
     let signature = match &sig {
         Some(sig) => {
-            let text = std::fs::read_to_string(sig).unwrap_or_default();
-            let _ = std::fs::remove_file(sig);
+            let mut text = read_signature(sig);
+            if text.trim().is_empty() && out.status.success() {
+                let until = std::time::Instant::now() + SIG_WAIT;
+                while text.trim().is_empty() && std::time::Instant::now() < until {
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    text = read_signature(sig);
+                }
+            }
+            // Remplaçant qui écrit la signature sur sa sortie (forme de `ssh-keygen` sur
+            // l'entrée standard).
+            if text.trim().is_empty() && stdout.contains(SSH_SIGNATURE) {
+                text = stdout.clone();
+            }
             text
         }
-        None => String::from_utf8_lossy(&out.stdout).into_owned(),
+        None => stdout,
     }
     // Fins de ligne CRLF (Windows) retirées, comme Git : la signature entre telle quelle
     // dans l'objet commit.
@@ -219,17 +339,27 @@ pub fn sign(config: &SigningConfig, committer: &str, data: &[u8]) -> Result<Stri
             .collect::<Vec<_>>()
             .join("\n");
         let code = out.status.code().unwrap_or(-1);
-        return Err(failed(match &sig {
-            _ if !detail.trim().is_empty() => detail,
-            // Programme content mais signature absente : le dire (même message que Git).
-            Some(sig) if out.status.success() => format!(
-                "failed reading ssh signing data buffer from '{}' (code {code})",
-                sig.display()
-            ),
-            _ => format!("code {code}"),
-        }));
+        return Err(match &sig {
+            _ if !detail.trim().is_empty() => failed(detail),
+            Some(sig) if out.status.success() => Attempt::Missing {
+                sig: sig.clone(),
+                code,
+            },
+            _ => failed(format!("code {code}")),
+        });
     }
     Ok(signature)
+}
+
+/// Contenu d'un `.sig` (vide s'il n'existe pas), supprimé une fois lu.
+fn read_signature(sig: &Path) -> String {
+    match std::fs::read_to_string(sig) {
+        Ok(text) => {
+            let _ = std::fs::remove_file(sig);
+            text
+        }
+        Err(_) => String::new(),
+    }
 }
 
 /// Identité « Nom <adresse> » d'une signature Git.
@@ -438,8 +568,15 @@ mod tempfile_lite {
             Ok(Self(path))
         }
 
+        /// Chemin passé au programme ; sous Windows avec des `\\` (le dossier `.git` lu par
+        /// libgit2 en a des `/`), la forme qu'attend un programme natif.
         pub fn path_string(&self) -> String {
-            self.0.to_string_lossy().into_owned()
+            let text = self.0.to_string_lossy().into_owned();
+            if cfg!(windows) {
+                text.replace('/', "\\")
+            } else {
+                text
+            }
         }
 
         /// Fichier voisin (`<fichier><suffixe>`).
@@ -590,12 +727,61 @@ mod tests {
                 && detail.ends_with("(code 0)"),
             "{detail}"
         );
+        // Les deux emplacements essayés : dépôt, puis dossier temporaire du système.
+        assert!(detail.contains("', then '"), "{detail}");
         // Sortie d'erreur du programme : préférée au message générique.
         let c = fake_signer(dir.path(), "echo 'agent refusé' >&2; exit 1");
         assert_eq!(
             sign(&c, "", b"x").unwrap_err().detail.as_deref(),
             Some("agent refusé")
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn signature_ssh_en_retard_ou_sur_la_sortie() {
+        let dir = tempfile::tempdir().unwrap();
+        // Alias qui rend la main avant le vrai signeur : `.sig` écrit un peu après.
+        let c = fake_signer(
+            dir.path(),
+            r#"(sleep 0.1; echo TARD > "$last.sig") & exit 0"#,
+        );
+        assert_eq!(sign(&c, "", b"x").unwrap(), "TARD\n");
+        // Remplaçant qui écrit la signature sur sa sortie.
+        let c = fake_signer(
+            dir.path(),
+            "printf -- '-----BEGIN SSH SIGNATURE-----\\nAAAA\\n-----END SSH SIGNATURE-----\\n'",
+        );
+        assert!(sign(&c, "", b"x")
+            .unwrap()
+            .starts_with("-----BEGIN SSH SIGNATURE-----\nAAAA"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn signature_ssh_dans_le_dossier_temporaire_si_le_depot_ne_convient_pas() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path().join("repo.git");
+        std::fs::create_dir(&repo).unwrap();
+        let calls = dir.path().join("appels");
+        // Signeur qui n'écrit rien dans le dossier du dépôt (disque qu'il ne voit pas).
+        let mut c = fake_signer(
+            dir.path(),
+            &format!(
+                r#"echo x >> "{calls}"; case "$last" in "{repo}"*) exit 0;; esac; echo OK > "$last.sig""#,
+                calls = calls.display(),
+                repo = repo.display()
+            ),
+        );
+        c.dir = Some(repo.clone());
+        assert_eq!(sign(&c, "", b"x").unwrap(), "OK\n");
+        let count = || std::fs::read_to_string(&calls).unwrap().lines().count();
+        assert_eq!(count(), 2);
+        // Retenu pour la session : un seul appel ensuite.
+        assert_eq!(sign(&c, "", b"x").unwrap(), "OK\n");
+        assert_eq!(count(), 3);
+        // Aucun fichier laissé dans le dépôt.
+        assert_eq!(std::fs::read_dir(&repo).unwrap().count(), 0);
     }
 
     #[test]
