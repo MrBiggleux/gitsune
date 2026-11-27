@@ -104,5 +104,5 @@ pour l'interface.
 publication` (`scripts/publication.mjs`, logique testée dans `scripts/lib/publication.mjs`) →
   `publication/historique.json` + `publication/<version>/notes.md` + installateurs ; `--release`
   publie la release GitHub et prévient le site. Workflow de release : job `verifier` (release déjà
-  pourvue, variable `PUBLICATION_LOCALE`). Script commun aux six applications de la suite
+  pourvue, variable `PUBLICATION_LOCALE`). Script commun aux applications de la suite (identique octet pour octet)
   (réglages propres : `publication` de package.json) : le corriger dans toutes.

@@ -7,10 +7,12 @@
  *   publication/historique.json             notes de toutes les versions publiées
  *   publication/<version>/notes.md          notes de version (Markdown simple)
  *   publication/<version>/<installateurs>   tels que Tauri les produit
+ *   publication/<version>/<installateur>.sig signature minisign de chacun (mises à jour)
  *
  *   npm run publication -- [--version 0.2.0-beta.1] [--depuis v0.1.0] [--sortie dossier]
  *                          [--sans-compilation] [--notes-seules] [--bundles nsis,msi]
  *                          [--target aarch64-apple-darwin] [--release [--sans-site]]
+ *                          [--sans-signature]
  *
  * - Version : celle de package.json, ou `--version` (préversion comprise) : écrite le temps de
  *   la compilation dans package.json et Cargo.toml (version vue par l'interface et par le
@@ -21,10 +23,13 @@
  * - Fichiers : installateurs de ce système (un seul système par poste : compiler aussi sur les
  *   autres et réunir les dossiers ; un dossier existant est complété, pas vidé).
  *   `--sans-compilation` : reprend ceux déjà compilés pour cette version.
- * - Signatures des mises à jour : avec `TAURI_SIGNING_PRIVATE_KEY` (et
- *   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), chaque installateur reçoit son `.sig` (`tauri signer
- *   sign`), publié à côté. Refus si la clé publique compilée (réglage `clePublique`) est
- *   définie sans clé privée : l'application exigerait des signatures absentes.
+ * - Signatures : chaque installateur copié est signé par `tauri signer sign` (minisign) avec
+ *   la clé privée des mises à jour, donnée par `TAURI_SIGNING_PRIVATE_KEY` (contenu) ou
+ *   `TAURI_SIGNING_PRIVATE_KEY_PATH` (chemin), et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` ; le
+ *   `.sig` est écrit à côté (et joint à la release), sauf s'il vient déjà de Tauri
+ *   (`misesAJour`). Sans clé : erreur si le réglage `signature` est vrai (sauf
+ *   `--sans-signature`) ou si la clé publique compilée (`clePublique`) est définie, simple
+ *   avertissement sinon.
  * - Historique : `historique.json` à la racine du dossier de sortie, au format du site
  *   (version, date, préversion, notes ; la plus récente d'abord) : l'existant est complété,
  *   la version publiée remplacée, et les versions de CHANGELOG.md ajoutées s'il y en a un.
@@ -43,11 +48,21 @@
  *   notes         commande qui écrit les notes sur sa sortie (`{version}` remplacé)
  *   tag           tag des versions (défaut : `v{version}`)
  *   site          dépôt du site à prévenir (défaut : MrBiggleux/bestiaire ; vide : aucun)
+ *   configTauri   fichiers de configuration Tauri ajoutés à `tauri build` (`--config`)
+ *   verification  commandes lancées d'abord (`{version}` remplacé) ; un échec arrête tout
+ *   misesAJour    true : publie aussi les fichiers du programme de mise à jour de Tauri
+ *                 (signatures `.sig`, archive macOS `.app.tar.gz` nommée avec version et
+ *                 architecture)
+ *   apres         commandes lancées une fois les fichiers prêts (`{version}`, `{sortie}`
+ *                 remplacés) ; ce qu'elles écrivent dans le dossier de la version est publié
+ *   signature     `true` : refuser de publier des installateurs non signés (défaut : false)
  *   clePublique   variable de la clé publique des mises à jour compilée dans l'application
  *                 (Gitsune : GITSUNE_UPDATE_PUBKEY ; défaut : aucune)
  *
- * Script commun aux applications de la suite (Datanuki, Gitsune, Makeneko, Loginu,
- * Snapitachi, Galerisu) : le corriger dans toutes.
+ * Script commun aux applications de la suite (dépôts listés dans scripts/depots.json du site
+ * du Bestiaire), identique octet pour octet dans chacune avec scripts/lib/publication.mjs et
+ * ses tests : le corriger dans toutes. Ce qui est propre à une application va dans ses
+ * réglages, jamais ici.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -57,11 +72,16 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
   MOTIF_VERSION,
+  architectureTauri,
+  cleDeSignature,
   depotGitHub,
+  estArtefactMiseAJour,
   entreeHistorique,
   estInstallateur,
   fusionnerHistorique,
   gabarit,
+  nomMiseAJour,
+  nomSignature,
   notesDepuisCommits,
   porteLaVersion,
   refuseeParMsi,
@@ -86,6 +106,7 @@ const { values: options } = parseArgs({
     target: { type: 'string' },
     release: { type: 'boolean', default: false },
     'sans-site': { type: 'boolean', default: false },
+    'sans-signature': { type: 'boolean', default: false },
     aide: { type: 'boolean', short: 'h', default: false },
   },
 });
@@ -99,7 +120,11 @@ if (options.aide) {
 /** Commande git dans le dépôt ; `null` si elle échoue (tag absent…). */
 function git(...args) {
   try {
-    return execFileSync('git', args, { cwd: racine, encoding: 'utf8', stdio: 'pipe' }).trim();
+    return execFileSync('git', args, {
+      cwd: racine,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    }).trim();
   } catch {
     return null;
   }
@@ -153,6 +178,11 @@ async function reglagesDe(paquet) {
     notes: null,
     tag: 'v{version}',
     site: 'MrBiggleux/bestiaire',
+    configTauri: [],
+    verification: [],
+    misesAJour: false,
+    apres: [],
+    signature: false,
     clePublique: null,
     ...paquet.publication,
   };
@@ -165,7 +195,9 @@ async function reglagesDe(paquet) {
 async function notesDe(version, reglages) {
   if (reglages.notes) {
     try {
-      const notes = shell(gabarit(reglages.notes, { version }), { capture: true });
+      const notes = shell(gabarit(reglages.notes, { version }), {
+        capture: true,
+      });
       if (notes) {
         console.log('Notes : commande des réglages.');
         return notes;
@@ -288,6 +320,37 @@ async function dossiersBundle() {
   return dossiers.filter(existsSync);
 }
 
+/** Compile les installateurs de ce système : commandes des réglages, sinon `tauri build`. */
+async function compiler(version, versionInitiale, reglages) {
+  if (reglages.compilation) {
+    for (const commande of reglages.compilation) shell(gabarit(commande, { version }));
+    return;
+  }
+  const args = ['run', 'tauri', '--', 'build'];
+  if (version !== versionInitiale) {
+    // Version passée aussi à Tauri par sa configuration.
+    const config = path.join(racine, 'target', 'publication', 'version.tauri.json');
+    await mkdir(path.dirname(config), { recursive: true });
+    await writeFile(config, JSON.stringify({ version }));
+    args.push('--config', config);
+  }
+  for (const fichier of reglages.configTauri) args.push('--config', fichier);
+  let bundles = options.bundles;
+  if (!bundles && windows && refuseeParMsi(version)) {
+    console.log(`Préversion ${version} : pas d'installateur MSI (WiX), seulement NSIS.`);
+    bundles = 'nsis';
+  }
+  if (bundles) args.push('--bundles', bundles);
+  if (options.target) args.push('--target', options.target);
+  console.log(`> npm ${args.join(' ')}`);
+  const resultat = spawnSync('npm', args, {
+    cwd: racine,
+    stdio: 'inherit',
+    shell: windows,
+  });
+  if (resultat.status !== 0) throw new Error('Compilation échouée.');
+}
+
 /**
  * Écrit `version` dans package.json et les Cargo.toml (racine, src-tauri) le temps de la
  * compilation ; Cargo.lock, que Cargo met à jour, est gardé aussi. Renvoie la remise en
@@ -327,38 +390,43 @@ function ecrireVersion(version) {
   return restaurer;
 }
 
-/** Signe un installateur pour les mises à jour (`<fichier>.sig` à côté). */
-function signer(fichier) {
-  const args = ['run', 'tauri', '--', 'signer', 'sign', windows ? `"${fichier}"` : fichier];
-  const resultat = spawnSync('npm', args, { cwd: racine, stdio: 'inherit', shell: windows });
-  if (resultat.status !== 0 || !existsSync(`${fichier}.sig`))
-    throw new Error(`Signature impossible : ${path.basename(fichier)}`);
+/**
+ * Signature des mises à jour : décidée avant la compilation (pour ne pas compiler pour rien),
+ * selon la clé privée, le réglage `signature` et la clé publique compilée (`clePublique`).
+ * Renvoie `true` s'il faut signer.
+ */
+function signatureAttendue(reglages) {
+  const decision = signatureDesMisesAJour({
+    clePrivee: cleDeSignature(process.env),
+    exigee: reglages.signature && !options['sans-signature'],
+    nomClePublique: reglages.clePublique,
+    clePublique: reglages.clePublique ? process.env[reglages.clePublique] : undefined,
+  });
+  if (decision.erreur) throw new Error(decision.erreur);
+  if (decision.avertissement) console.warn(`Attention : ${decision.avertissement}`);
+  return decision.signer;
 }
 
-/** Compile les installateurs de ce système : commandes des réglages, sinon `tauri build`. */
-async function compiler(version, versionDuPaquet, reglages) {
-  if (reglages.compilation) {
-    for (const commande of reglages.compilation) shell(gabarit(commande, { version }));
-    return;
+/**
+ * Signe les installateurs du dossier (`tauri signer sign`) qui n'ont pas déjà leur `.sig`
+ * (écrit par Tauri pour les mises à jour) ; renvoie les noms des `.sig` écrits.
+ */
+function signer(dossier, fichiers) {
+  const signatures = [];
+  for (const nom of fichiers) {
+    if (!estInstallateur(nom) || fichiers.includes(nomSignature(nom))) continue;
+    const chemin = path.join(dossier, nom);
+    console.log(`> tauri signer sign ${nom}`);
+    const resultat = spawnSync(
+      'npx',
+      ['tauri', 'signer', 'sign', windows ? `"${chemin}"` : chemin],
+      { cwd: racine, stdio: 'inherit', shell: windows },
+    );
+    if (resultat.status !== 0 || !existsSync(`${chemin}.sig`))
+      throw new Error(`Signature impossible : ${nom} (clé ou mot de passe à vérifier).`);
+    signatures.push(nomSignature(nom));
   }
-  const args = ['run', 'tauri', '--', 'build'];
-  if (version !== versionDuPaquet) {
-    // Version passée à Tauri sans toucher à package.json.
-    const config = path.join(racine, 'target', 'publication', 'version.tauri.json');
-    await mkdir(path.dirname(config), { recursive: true });
-    await writeFile(config, JSON.stringify({ version }));
-    args.push('--config', config);
-  }
-  let bundles = options.bundles;
-  if (!bundles && windows && refuseeParMsi(version)) {
-    console.log(`Préversion ${version} : pas d'installateur MSI (WiX), seulement NSIS.`);
-    bundles = 'nsis';
-  }
-  if (bundles) args.push('--bundles', bundles);
-  if (options.target) args.push('--target', options.target);
-  console.log(`> npm ${args.join(' ')}`);
-  const resultat = spawnSync('npm', args, { cwd: racine, stdio: 'inherit', shell: windows });
-  if (resultat.status !== 0) throw new Error('Compilation échouée.');
+  return signatures;
 }
 
 /** Dossier livré en .zip (version portable) : PowerShell sous Windows, `zip` ailleurs. */
@@ -373,7 +441,10 @@ function zipper(dossier, fichier) {
         ],
         { stdio: 'inherit' },
       )
-    : spawnSync('zip', ['-qr', fichier, '.'], { cwd: dossier, stdio: 'inherit' });
+    : spawnSync('zip', ['-qr', fichier, '.'], {
+        cwd: dossier,
+        stdio: 'inherit',
+      });
   if (resultat.status !== 0) throw new Error(`Archive impossible : ${fichier}`);
 }
 
@@ -387,7 +458,11 @@ function publierRelease(version, dossier, fichiers, reglages) {
   if (!depot) throw new Error('Dépôt GitHub introuvable (remote « origin »).');
   const tag = gabarit(reglages.tag, { version });
   const commit = git('rev-parse', 'HEAD');
-  if (!gh(['api', `repos/${depot}/commits/${commit}`, '--jq', '.sha'], { muette: true }))
+  if (
+    !gh(['api', `repos/${depot}/commits/${commit}`, '--jq', '.sha'], {
+      muette: true,
+    })
+  )
     throw new Error(`Le commit ${commit.slice(0, 7)} n'est pas sur GitHub : le pousser d'abord.`);
   const chemins = fichiers.map((nom) => path.join(dossier, nom));
   const existante = gh(
@@ -433,27 +508,19 @@ async function main() {
   if (!MOTIF_VERSION.test(version))
     throw new Error(`Version invalide : ${version} (attendu : 1.2.3 ou 1.2.3-beta.1).`);
 
-  const signature = signatureDesMisesAJour({
-    clePrivee: process.env.TAURI_SIGNING_PRIVATE_KEY,
-    nomClePublique: reglages.clePublique,
-    clePublique: reglages.clePublique ? process.env[reglages.clePublique] : undefined,
-  });
-  if (signature.erreur && !options['notes-seules']) throw new Error(signature.erreur);
-  if (signature.avertissement && !options['notes-seules'])
-    console.warn(`Attention : ${signature.avertissement}`);
-
   const dossierApp = path.resolve(racine, options.sortie);
   const dossier = path.join(dossierApp, version);
   await mkdir(dossier, { recursive: true });
+  for (const commande of reglages.verification) shell(gabarit(commande, { version }));
   const notes = await notesDe(version, reglages);
   await writeFile(path.join(dossier, 'notes.md'), `${notes}\n`);
   const versions = await ecrireHistorique(dossierApp, version, notes, reglages);
 
   let copies = [];
-  const signatures = [];
   if (!options['notes-seules']) {
     const debut = Date.now();
     const compile = !options['sans-compilation'];
+    const signe = signatureAttendue(reglages);
     if (compile) {
       const restaurer = version !== paquet.version ? ecrireVersion(version) : () => {};
       try {
@@ -466,10 +533,16 @@ async function main() {
     for (const bundle of await dossiersBundle()) {
       for (const fichier of await fichiersSous(bundle)) {
         const nom = path.basename(fichier);
-        if (!estInstallateur(nom) || !porteLaVersion(nom, version)) continue;
-        if (compile && (await stat(fichier)).mtimeMs < debut - 1000) continue;
-        await copyFile(fichier, path.join(dossier, nom));
-        copies.push(nom);
+        const miseAJour = reglages.misesAJour && estArtefactMiseAJour(nom);
+        if (!estInstallateur(nom) && !miseAJour) continue;
+        // L'archive macOS de mise à jour ne porte pas la version : seule sa date la désigne
+        // (reprise seulement juste après une compilation).
+        if (!porteLaVersion(nom, version) && !(miseAJour && /\.app\.tar\.gz/i.test(nom))) continue;
+        const sansVersion = !porteLaVersion(nom, version);
+        if ((compile || sansVersion) && (await stat(fichier)).mtimeMs < debut - 1000) continue;
+        const publie = nomMiseAJour(nom, version, architectureTauri(options.target, process.arch));
+        await copyFile(fichier, path.join(dossier, publie));
+        copies.push(publie);
       }
     }
     for (const archive of reglages.archives) {
@@ -482,16 +555,18 @@ async function main() {
       zipper(source, path.join(dossier, nom));
       copies.push(nom);
     }
+    for (const commande of reglages.apres)
+      shell(gabarit(commande, { version, sortie: dossierApp }));
+    // Fichiers écrits par les commandes `apres` dans le dossier de la version.
+    for (const nom of await readdir(dossier))
+      if (nom !== 'notes.md' && (await stat(path.join(dossier, nom))).mtimeMs >= debut - 1000)
+        copies.push(nom);
     copies = [...new Set(copies)].sort();
+    if (signe) copies = [...copies, ...signer(dossier, copies)].sort();
     if (copies.length === 0)
       console.warn(
         `Attention : aucun installateur ${version} trouvé dans target/…/release/bundle.`,
       );
-    if (signature.signer)
-      for (const nom of copies) {
-        signer(path.join(dossier, nom));
-        signatures.push(`${nom}.sig`);
-      }
   }
 
   const relatif = path.relative(process.cwd(), dossier) || dossier;
@@ -500,11 +575,11 @@ async function main() {
   );
   console.log(`${reglages.application} ${version} → ${relatif}`);
   console.log('  notes.md');
-  for (const nom of [...copies, ...signatures].sort()) console.log(`  ${nom}`);
+  for (const nom of copies) console.log(`  ${nom}`);
 
   if (options.release) {
     if (copies.length === 0) throw new Error('Aucun installateur : pas de release.');
-    publierRelease(version, dossier, [...copies, ...signatures], reglages);
+    publierRelease(version, dossier, copies, reglages);
   } else {
     console.log(
       `\nSite du Bestiaire : copier ce dossier et historique.json dans` +
