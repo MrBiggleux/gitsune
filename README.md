@@ -132,8 +132,9 @@ npm run publication -- --notes-seules
 - **Version** : `--version` est écrite le temps de la compilation dans `package.json` et
   `Cargo.toml` (version affichée par l'interface et vue par la mise à jour intégrée), puis
   ces fichiers sont remis en l'état, même après une erreur ou un Ctrl+C.
-- **Signatures des mises à jour** : avec `TAURI_SIGNING_PRIVATE_KEY` (et
-  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), chaque installateur reçoit son `.sig`, publié à côté
+- **Signatures des mises à jour** : avec `TAURI_SIGNING_PRIVATE_KEY` (contenu de la clé) ou
+  `TAURI_SIGNING_PRIVATE_KEY_PATH` (son chemin), et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`,
+  chaque installateur reçoit son `.sig`, publié à côté
   (dossier du site et release). Avec `GITSUNE_UPDATE_PUBKEY` (clé publique compilée, qui fait
   exiger les signatures), la clé privée est obligatoire : sinon le script refuse de publier.
 - **Systèmes** : chaque poste ne produit que ses installateurs ; compiler sur chaque système

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   analyserCommit,
+  architectureTauri,
+  cleDeSignature,
+  estArtefactMiseAJour,
+  nomMiseAJour,
   comparerVersions,
   depotGitHub,
   gabarit,
@@ -8,6 +12,7 @@ import {
   fusionnerHistorique,
   versionsDuChangelog,
   estInstallateur,
+  nomSignature,
   notesDepuisCommits,
   porteLaVersion,
   refuseeParMsi,
@@ -147,12 +152,32 @@ describe('publication locale', () => {
 
   it('réglages : gabarits et dépôt GitHub', () => {
     expect(gabarit('v{version}', { version: '1.2.0' })).toBe('v1.2.0');
-    expect(gabarit('Galerisu-{version}-portable.zip {inconnu}', { version: '0.4.0' })).toBe(
-      'Galerisu-0.4.0-portable.zip {inconnu}',
-    );
+    expect(
+      gabarit('Galerisu-{version}-portable.zip {inconnu}', {
+        version: '0.4.0',
+      }),
+    ).toBe('Galerisu-0.4.0-portable.zip {inconnu}');
     expect(depotGitHub('https://github.com/MrBiggleux/datanuki.git')).toBe('MrBiggleux/datanuki');
     expect(depotGitHub('git@github.com:MrBiggleux/gitsune.git')).toBe('MrBiggleux/gitsune');
     expect(depotGitHub('http://127.0.0.1:1234/git/MrBiggleux/x')).toBeNull();
+  });
+
+  it('reconnaît et nomme les fichiers du programme de mise à jour', () => {
+    expect(estArtefactMiseAJour('Kagiryu_0.2.0_x64-setup.exe.sig')).toBe(true);
+    expect(estArtefactMiseAJour('Kagiryu.app.tar.gz')).toBe(true);
+    expect(estArtefactMiseAJour('Kagiryu_0.2.0_aarch64.dmg')).toBe(false);
+    expect(nomMiseAJour('Kagiryu.app.tar.gz', '0.2.0', 'aarch64')).toBe(
+      'Kagiryu_0.2.0_aarch64.app.tar.gz',
+    );
+    expect(nomMiseAJour('Kagiryu.app.tar.gz.sig', '0.2.0-beta.1', 'universal')).toBe(
+      'Kagiryu_0.2.0-beta.1_universal.app.tar.gz.sig',
+    );
+    expect(nomMiseAJour('Kagiryu_0.2.0_x64-setup.exe.sig', '0.2.0', 'x64')).toBe(
+      'Kagiryu_0.2.0_x64-setup.exe.sig',
+    );
+    expect(architectureTauri('universal-apple-darwin', 'x64')).toBe('universal');
+    expect(architectureTauri('x86_64-apple-darwin', 'arm64')).toBe('x64');
+    expect(architectureTauri(undefined, 'arm64')).toBe('aarch64');
   });
 
   it('écrit la version dans package.json et Cargo.toml', () => {
@@ -182,20 +207,57 @@ describe('publication locale', () => {
     expect(versionDeCargo('[package]\nname = "x"\nversion.workspace = true\n', '1.0.0')).toBeNull();
   });
 
-  it('signe les mises à jour selon les clés', () => {
-    const nom = 'GITSUNE_UPDATE_PUBKEY';
-    expect(signatureDesMisesAJour({ nomClePublique: nom })).toEqual({ signer: false });
-    expect(signatureDesMisesAJour({ clePrivee: 'k' })).toEqual({ signer: true });
+  it('reconnaît la clé de signature fournie par contenu ou par chemin', () => {
+    expect(cleDeSignature({})).toBe(false);
+    expect(cleDeSignature({ TAURI_SIGNING_PRIVATE_KEY: '  ' })).toBe(false);
+    expect(cleDeSignature({ TAURI_SIGNING_PRIVATE_KEY: 'dW50cnVzdGVk…' })).toBe(true);
     expect(
-      signatureDesMisesAJour({ clePrivee: 'k', nomClePublique: nom, clePublique: 'p' }),
-    ).toEqual({
+      cleDeSignature({
+        TAURI_SIGNING_PRIVATE_KEY_PATH: '~/.tauri/app-updates.key',
+      }),
+    ).toBe(true);
+    expect(nomSignature('Inkoi_0.2.0_x64-setup.exe')).toBe('Inkoi_0.2.0_x64-setup.exe.sig');
+    // La signature n'est pas prise pour un installateur.
+    expect(estInstallateur(nomSignature('Inkoi_0.2.0_amd64.deb'))).toBe(false);
+  });
+
+  it('signe les mises à jour selon les clés et les réglages', () => {
+    const nom = 'GITSUNE_UPDATE_PUBKEY';
+    // Sans clé ni exigence : publié sans signature, avec un avertissement.
+    const sans = signatureDesMisesAJour({
+      clePrivee: false,
+      nomClePublique: nom,
+    });
+    expect(sans.signer).toBe(false);
+    expect(sans.erreur).toBeUndefined();
+    expect(sans.avertissement).toBeTruthy();
+    expect(signatureDesMisesAJour({ clePrivee: true })).toEqual({
       signer: true,
     });
-    expect(signatureDesMisesAJour({ clePrivee: 'k', nomClePublique: nom }).avertissement).toContain(
-      nom,
-    );
-    const refus = signatureDesMisesAJour({ nomClePublique: nom, clePublique: 'p' });
+    expect(
+      signatureDesMisesAJour({
+        clePrivee: true,
+        nomClePublique: nom,
+        clePublique: 'p',
+      }),
+    ).toEqual({ signer: true });
+    expect(
+      signatureDesMisesAJour({ clePrivee: true, nomClePublique: nom }).avertissement,
+    ).toContain(nom);
+    // Clé publique compilée sans clé privée : l'application exigerait des signatures absentes.
+    const refus = signatureDesMisesAJour({
+      clePrivee: false,
+      nomClePublique: nom,
+      clePublique: 'p',
+    });
     expect(refus.signer).toBe(false);
     expect(refus.erreur).toContain('TAURI_SIGNING_PRIVATE_KEY');
+    // Réglage `signature` : refus sans clé.
+    const exigee = signatureDesMisesAJour({ clePrivee: false, exigee: true });
+    expect(exigee.signer).toBe(false);
+    expect(exigee.erreur).toContain('--sans-signature');
+    expect(signatureDesMisesAJour({ clePrivee: true, exigee: true })).toEqual({
+      signer: true,
+    });
   });
 });
