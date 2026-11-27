@@ -12,6 +12,10 @@
 
 - **assistant:** `GITSUNE_AI` machine rule, set by the administrator (`off` turns every AI feature off, `local` only allows the local model, without the assistant); passwords, tokens and keys masked before they are sent to the agent and in the history (“Secrets masked” badge); repository held while an agent works in the working copy (“Assistant’s work”), except for the MCP requests it makes itself
 
+### 📦 Build and dependencies
+
+- **publication:** publication script shared by the whole suite
+
 ## 0.6.0
 
 ### ✨ New features

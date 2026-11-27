@@ -12,6 +12,10 @@
 
 - **asistent:** pravilo računara `GITSUNE_AI` koje postavlja administrator (`off` isključuje sve AI funkcije, `local` dozvoljava samo lokalni model, bez asistenta); lozinke, tokeni i ključevi maskirani pre slanja agentu i u istoriji (oznaka „Tajne maskirane”); repozitorijum zauzet dok agent radi u radnoj kopiji („Rad asistenta”), osim MCP zahteva koje sam postavlja
 
+### 📦 Build i zavisnosti
+
+- **publikacija:** skripta za objavljivanje zajednička za ceo paket
+
 ## 0.6.0
 
 ### ✨ Novosti
