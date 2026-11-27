@@ -71,7 +71,8 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
   projets de la suite) : **aucune CI sur les PR ni les commits**, les minutes sont réservées
   aux releases (`release.yml` : release-please sur `main`, installateurs sur un tag). Tout
   vérifier en local avant de pousser, regrouper les commits en un seul push, relire le titre
-  de la PR (Conventional Commits, il devient le commit de squash). `ci.yml`, `ci-macos.yml`
+  de la PR (Conventional Commits, il devient le commit de squash). Fusionner en « Squash and
+  merge » : avec un commit de fusion, release-please compte la PR deux fois (le commit et la fusion). `ci.yml`, `ci-macos.yml`
   et `pr-title.yml` restent lançables à la main (Actions › Run workflow) ; pour les remettre
   sur les PR, rétablir leurs déclencheurs (indiqués en tête de chaque fichier). Ne jamais
   pousser un commit vide ni relancer un job pour rien.
