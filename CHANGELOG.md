@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.1](https://github.com/MrBiggleux/gitsune/compare/v0.7.0...v0.7.1) (2026-11-27)
+
+
+### 🐛 Corrections
+
+* **security:** alertes Dependabot paginées par curseur (kit), notes 0.7.1 traduites ([6411192](https://github.com/MrBiggleux/gitsune/commit/6411192cf359855e1962db37263162a32870a6e9))
+* **signing:** signature SSH retrouvée quand le signeur ne l'écrit pas à côté du tampon ([01b1516](https://github.com/MrBiggleux/gitsune/commit/01b1516a776a5bfc3363c2ce118de8d3aa95a08f))
+* **signing:** signature SSH retrouvée quand le signeur ne l'écrit pas à côté du tampon ([21151ad](https://github.com/MrBiggleux/gitsune/commit/21151adfb99aa3c91740520da008b57e543f1b08))
+
+
+### 📦 Build et dépendances
+
+* **kit:** alertes Dependabot paginées par curseur (bestiaire[#29](https://github.com/MrBiggleux/gitsune/issues/29)) ([3d87793](https://github.com/MrBiggleux/gitsune/commit/3d87793c91565d54ce943b2e77d33415b74d69d2))
+
 ## [0.7.0](https://github.com/MrBiggleux/gitsune/compare/v0.6.0...v0.7.0) (2026-11-27)
 
 
