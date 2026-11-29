@@ -14,6 +14,10 @@
 - **signing:** SSH signature found when the signer does not write it next to the buffer
 - **security:** Dependabot alerts read again (GitHub no longer accepts page numbers on them: cursor-based pagination, error 400 fixed)
 
+### 📦 Build and dependencies
+
+- **kit:** Dependabot alerts paginated by cursor (bestiaire#29)
+
 ## 0.7.0
 
 ### ✨ New features

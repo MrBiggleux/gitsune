@@ -14,6 +14,10 @@
 - **potpisivanje:** SSH potpis pronađen kada ga program za potpisivanje ne upiše pored bafera
 - **bezbednost:** Dependabot upozorenja ponovo se čitaju (GitHub više ne prihvata brojeve stranica: straničenje kursorom, ispravljena greška 400)
 
+### 📦 Build i zavisnosti
+
+- **kit:** Dependabot upozorenja straničena kursorom (bestiaire#29)
+
 ## 0.7.0
 
 ### ✨ Novosti
