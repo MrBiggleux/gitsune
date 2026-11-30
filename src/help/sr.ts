@@ -620,7 +620,7 @@ export const sr: HelpContent = {
       summary:
         '„Otvori sa…” dugmad hostova, kopirani URL, terminali, skripte iz package.json, fajlovi skripti i prilagođene komande.',
       keywords:
-        'link kloniranje otvori sa x-github-client git-client clipboard privremena memorija url terminal administrator komanda folder duboki linkovi gitsune baku blame istorija poruka terminali powershell pwsh visual studio developer vswhere komandna linija cmd git bash wsl iterm skripte package.json npm pnpm yarn bun fajlovi skripti ps1 cmd bat sh mjs node python podfolderi monorepo prilagođene komande pokreni',
+        'link kloniranje otvori sa x-github-client git-client clipboard privremena memorija url terminal administrator komanda folder duboki linkovi gitsune baku blame istorija poruka terminali powershell pwsh visual studio developer vswhere komandna linija cmd git bash wsl iterm skripte package.json npm pnpm yarn bun fajlovi skripti ps1 cmd bat sh mjs node python podfolderi monorepo prilagođene komande pokreni sakrij administrator podizanje privilegija sudo uac',
       blocks: [
         {
           type: 'list',
@@ -652,6 +652,7 @@ export const sr: HelpContent = {
             '**Fajlovi skripti**: `.ps1` (PowerShell), `.cmd` i `.bat` (Windows), `.sh` (bash), `.mjs`, `.cjs` i `.js` (Node) i `.py` (Python), pokreću se svojim interpreterom; `.js` i `.py` samo u korenu ili u folderu `scripts`, `tools`, `bin` ili `ci`, bez konfiguracionih fajlova (`*.config.mjs`), testova i šablona. Prvo pokretanje prikazuje početak fajla u sistemskoj potvrdi, i ponovo ako se promeni. Važi politika izvršavanja PowerShell-a: Gitsune je ne zaobilazi.',
             '**Podfolderi** (parametri repozitorijuma › Komande, podrazumevano isključeno): `package.json` i fajlovi skripti traže se i u podfolderima, do 6 nivoa, bez fajlova koje `.gitignore` zanemaruje, `node_modules`, skrivenih foldera i podmodula. Zgodno za monorepo: više `package.json` fajlova postaje po jedan podmeni za svaki folder.',
             '**Prilagođene komande**: skripta od više redova (promenljive okruženja, čišćenje, prevođenje…), za sve repozitorijume (Podešavanja › Terminal) ili jedan (parametri repozitorijuma › Komande), koju izvršava ljuska izabranog terminala: PowerShell, komandna linija ili `sh`. Svaka nova ili izmenjena skripta potvrđuje se u sistemskom prozoru: Gitsune pokreće samo ono što ste odobrili.',
+            '**Sakrij ili podigni** (parametri repozitorijuma › Komande, i Podešavanja › Terminal za komande svih repozitorijuma): pored svake pronađene skripte i svake komande, **oko** je uklanja iz menija Komande i palete (ostaje na listi, zatamnjena, da biste je ponovo prikazali), a **štit** je pokreće **kao administrator**: upit kontrole korisničkog naloga na Windowsu, `sudo` na macOS-u i Linuxu (lozinka se traži u terminalu). U meniju štit označava te stavke. Prebacivanje prilagođene komande na administratora traži ponovnu potvrdu u sistemskom prozoru.',
           ],
         },
         {

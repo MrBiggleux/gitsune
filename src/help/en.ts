@@ -621,7 +621,7 @@ export const en: HelpContent = {
       summary:
         'Hosts’ “Open with…” buttons, copied URL, terminals, package.json scripts, script files and custom commands.',
       keywords:
-        'clone link open with x-github-client git-client clipboard url terminal administrator command folder deep links gitsune baku blame history message terminals powershell pwsh visual studio developer vswhere command prompt cmd git bash wsl iterm scripts package.json npm pnpm yarn bun script files ps1 cmd bat sh mjs node python subfolders monorepo custom commands run',
+        'clone link open with x-github-client git-client clipboard url terminal administrator command folder deep links gitsune baku blame history message terminals powershell pwsh visual studio developer vswhere command prompt cmd git bash wsl iterm scripts package.json npm pnpm yarn bun script files ps1 cmd bat sh mjs node python subfolders monorepo custom commands run hide administrator elevation elevated sudo uac',
       blocks: [
         {
           type: 'list',
@@ -653,6 +653,7 @@ export const en: HelpContent = {
             '**Script files**: `.ps1` (PowerShell), `.cmd` and `.bat` (Windows), `.sh` (bash), `.mjs`, `.cjs` and `.js` (Node) and `.py` (Python), started by their interpreter; `.js` and `.py` files only at the root or in a `scripts`, `tools`, `bin` or `ci` folder, leaving out configuration files (`*.config.mjs`), tests and templates. The first run shows the beginning of the file in a system confirmation, and again if it changes. PowerShell’s execution policy applies: Gitsune does not bypass it.',
             '**Subfolders** (repository settings › Commands, off by default): `package.json` files and script files are also searched in subfolders, up to 6 levels deep, skipping files ignored by `.gitignore`, `node_modules`, hidden folders and submodules. Handy for a monorepo: several `package.json` files become one submenu per folder.',
             '**Custom commands**: a multi-line script (environment variables, cleanup, build…), for all repositories (Settings › Terminal) or a single one (repository settings › Commands), run by the chosen terminal’s shell: PowerShell, Command Prompt or `sh`. Every new or changed script is confirmed in a system window: Gitsune only runs what you approved.',
+            '**Hide or elevate** (repository settings › Commands, and Settings › Terminal for commands of all repositories): next to each script found and each command, the **eye** removes it from the Commands menu and the palette (it stays in the list, dimmed, to show it again) and the **shield** runs it **as administrator**: User Account Control prompt on Windows, `sudo` on macOS and Linux (your password is asked in the terminal). In the menu, a shield marks these entries. Switching a custom command to administrator has it confirmed again in a system window.',
           ],
         },
         {

@@ -34,6 +34,14 @@ export const run: Messages['run'] = {
   failed: 'Could not run “{name}”',
   loadFailed: 'Could not read the commands',
   saveFailed: 'Could not save the command',
+  options: {
+    hide: 'Hide from the Commands menu',
+    show: 'Show in the Commands menu',
+    admin: 'Run as administrator',
+    adminOff: 'Stop running as administrator',
+    sudo: 'Run with sudo (administrator)',
+    sudoOff: 'Stop running with sudo',
+  },
   editor: {
     add: 'New command',
     name: 'Name',
@@ -67,6 +75,8 @@ export const run: Messages['run'] = {
       'PowerShell (.ps1), Command Prompt (.cmd, .bat), shell (.sh), Node (.mjs, .cjs, .js) and Python (.py). .js and .py files only at the root or in a scripts, tools, bin or ci folder.',
     noScripts: 'No script at the root of this repository.',
     noScriptsDeep: 'No script in this repository.',
+    optionsHint:
+      'Eye: hide a script from the Commands menu and the palette. Shield: run it as administrator (Windows prompt, or sudo and your password in the terminal).',
     scriptProfile: 'Run scripts in',
     scriptProfileDesc:
       'Visual Studio’s Developer PowerShell, for instance, for a project that builds native code.',

@@ -151,9 +151,10 @@ export const tauriBackend: Backend = {
     call<void>('open_terminal')({ path, admin, profile: profile ?? null }),
   terminalProfiles: call<TerminalProfile[]>('terminal_profiles'),
   repoScripts: (path, scan) => call<RepoScripts>('repo_scripts')({ path, scan }),
-  runPackageScript: (path, dir, name, profile) =>
-    call<boolean>('run_package_script')({ path, dir, name, profile }),
-  runScriptFile: (path, file, profile) => call<boolean>('run_script_file')({ path, file, profile }),
+  runPackageScript: (path, dir, name, profile, admin) =>
+    call<boolean>('run_package_script')({ path, dir, name, profile, admin }),
+  runScriptFile: (path, file, profile, admin) =>
+    call<boolean>('run_script_file')({ path, file, profile, admin }),
   readme: (path, file) => call<ReadmeFile | null>('readme')({ path, file: file ?? null }),
   repoImage: (path, file) => call<string>('repo_image')({ path, file }),
   runReadmeCommand: (path, readme, command, profile) =>

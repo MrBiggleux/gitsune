@@ -33,6 +33,14 @@ export const run = {
   failed: 'Exécution de « {name} » impossible',
   loadFailed: 'Lecture des commandes impossible',
   saveFailed: 'Enregistrement de la commande impossible',
+  options: {
+    hide: 'Masquer du menu Commandes',
+    show: 'Afficher dans le menu Commandes',
+    admin: 'Exécuter en administrateur',
+    adminOff: 'Ne plus exécuter en administrateur',
+    sudo: 'Exécuter avec sudo (administrateur)',
+    sudoOff: 'Ne plus exécuter avec sudo',
+  },
   editor: {
     add: 'Nouvelle commande',
     name: 'Nom',
@@ -66,6 +74,8 @@ export const run = {
       'PowerShell (.ps1), invite de commandes (.cmd, .bat), shell (.sh), Node (.mjs, .cjs, .js) et Python (.py). Les .js et .py seulement à la racine ou dans un dossier scripts, tools, bin ou ci.',
     noScripts: 'Aucun script à la racine de ce dépôt.',
     noScriptsDeep: 'Aucun script dans ce dépôt.',
+    optionsHint:
+      'Œil : masquer un script du menu Commandes et de la palette. Bouclier : l’exécuter en administrateur (invite de Windows, ou sudo et votre mot de passe dans le terminal).',
     scriptProfile: 'Exécuter les scripts dans',
     scriptProfileDesc:
       'Developer PowerShell de Visual Studio, par exemple, pour un projet qui compile du code natif.',

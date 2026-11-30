@@ -61,8 +61,9 @@ import {
   runScriptFile,
   SCRIPT_RUNNERS,
   shortCommand,
+  visibleScripts,
 } from '../lib/run';
-import { commandsFor, useRun } from '../store/run';
+import { useRun, visibleCommandsFor } from '../store/run';
 import { profileIcon, scriptFileIcon } from './repo/runMenus';
 import { isWindows } from '../lib/platform';
 import { openCompare } from './repo/compareMenu';
@@ -303,6 +304,8 @@ function useCommands(close: () => void): Command[] {
   const profiles = useRun((s) => s.profiles);
   const runCommands = useRun((s) => s.commands);
   const scripts = useRun((s) => (activePath ? s.scripts[activePath] : undefined));
+  // Scripts masqués du dépôt : la liste se recalcule quand ils changent.
+  const scriptOptions = useSettings((s) => (activePath ? s.scriptOptions[activePath] : undefined));
   useEffect(() => {
     const run = useRun.getState();
     void run.loadProfiles().catch(() => undefined);
@@ -449,7 +452,8 @@ function useCommands(close: () => void): Command[] {
           icon: profileIcon(profile),
           run: act(() => void openTerminal(p, false, profile.id)),
         });
-      for (const package_ of scripts?.packages ?? [])
+      const shown = scripts && visibleScripts(scripts, scriptOptions);
+      for (const package_ of shown?.packages ?? [])
         for (const script of package_.scripts)
           add({
             id: `script:${package_.dir}:${script.name}`,
@@ -460,7 +464,7 @@ function useCommands(close: () => void): Command[] {
             icon: <Play size={15} />,
             run: act(() => void runPackageScript(p, package_.dir, script.name)),
           });
-      for (const file of scripts?.files ?? [])
+      for (const file of shown?.files ?? [])
         add({
           id: `script-file:${file.path}`,
           label: t('dialogs.palette.runScript', { name: file.path }),
@@ -468,7 +472,7 @@ function useCommands(close: () => void): Command[] {
           icon: scriptFileIcon(file.kind),
           run: act(() => void runScriptFile(p, file.path)),
         });
-      for (const command of commandsFor(runCommands, p))
+      for (const command of visibleCommandsFor(runCommands, p))
         add({
           id: `command:${command.id}`,
           label: t('dialogs.palette.runCommand', { name: command.name }),
@@ -779,5 +783,6 @@ function useCommands(close: () => void): Command[] {
     profiles,
     runCommands,
     scripts,
+    scriptOptions,
   ]);
 }

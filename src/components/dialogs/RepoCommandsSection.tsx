@@ -1,8 +1,15 @@
 import { FileTerminal, Package, Play } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { isWindows } from '../../lib/platform';
-import { runPackageScript, runScriptFile, SCRIPT_RUNNERS } from '../../lib/run';
+import {
+  packageScriptKey,
+  runPackageScript,
+  runScriptFile,
+  SCRIPT_RUNNERS,
+  scriptFileKey,
+  setScriptOptions,
+} from '../../lib/run';
 import type { PackageScripts, ScriptScan } from '../../lib/types';
 import { commandsFor, useRun } from '../../store/run';
 import { DEFAULT_SCRIPT_SCAN, useSettings } from '../../store/settings';
@@ -11,14 +18,16 @@ import { Select } from '../Select';
 import { Setting, Spinner, Switch } from '../ui';
 import { folderLabel, scriptFileIcon, scriptProfileOptions } from '../repo/runMenus';
 import { CommandsEditor } from './CommandsEditor';
+import { RunOptions } from './RunOptions';
 
 /** Choix « shell par défaut » des scripts : aucun profil ne porte cet identifiant. */
 const DEFAULT_SHELL = '@default';
 
 /**
  * Paramètres du dépôt › Commandes : où chercher les scripts (sous-dossiers, fichiers de
- * script), le terminal où ils s'exécutent, les scripts trouvés, puis les commandes
- * personnalisées propres au dépôt.
+ * script), le terminal où ils s'exécutent, les scripts trouvés (chacun masquable du menu
+ * Commandes, ou exécuté en administrateur), puis les commandes personnalisées propres au
+ * dépôt.
  */
 export function RepoCommandsSection({ path }: { path: string }) {
   const t = useT();
@@ -106,6 +115,7 @@ export function RepoCommandsSection({ path }: { path: string }) {
         </p>
       ) : (
         <>
+          <p className="desc">{t('run.repo.optionsHint')}</p>
           {scripts.packages.length > 0 && (
             <div className="package-scripts">
               {scripts.packages.map((p) => (
@@ -120,20 +130,18 @@ export function RepoCommandsSection({ path }: { path: string }) {
                 <span>{t('run.scriptFiles')}</span>
               </div>
               {scripts.files.map((f) => (
-                <div key={f.path} className="package-script">
-                  <button
-                    type="button"
-                    className="icon-btn small"
-                    title={t('run.editor.run')}
-                    onClick={() => void runScriptFile(path, f.path)}
-                  >
-                    <Play size={14} />
-                  </button>
-                  <span className="package-script-name mono">
-                    {scriptFileIcon(f.kind, 13)} {f.path}
-                  </span>
-                  <span className="package-script-command mono">{SCRIPT_RUNNERS[f.kind]}</span>
-                </div>
+                <ScriptRow
+                  key={f.path}
+                  path={path}
+                  optionKey={scriptFileKey(f.path)}
+                  name={
+                    <>
+                      {scriptFileIcon(f.kind, 13)} {f.path}
+                    </>
+                  }
+                  detail={SCRIPT_RUNNERS[f.kind]}
+                  onRun={() => void runScriptFile(path, f.path)}
+                />
               ))}
             </div>
           )}
@@ -159,7 +167,6 @@ export function RepoCommandsSection({ path }: { path: string }) {
 
 /** Scripts d'un package.json : son dossier et son gestionnaire, puis une ligne par script. */
 function PackageGroup({ path, package_ }: { path: string; package_: PackageScripts }) {
-  const t = useT();
   return (
     <>
       <div className="package-scripts-head">
@@ -168,21 +175,53 @@ function PackageGroup({ path, package_ }: { path: string; package_: PackageScrip
         <span>· {package_.manager}</span>
       </div>
       {package_.scripts.map((s) => (
-        <div key={s.name} className="package-script">
-          <button
-            type="button"
-            className="icon-btn small"
-            title={t('run.editor.run')}
-            onClick={() => void runPackageScript(path, package_.dir, s.name)}
-          >
-            <Play size={14} />
-          </button>
-          <span className="package-script-name mono">{s.name}</span>
-          <span className="package-script-command mono" title={s.command}>
-            {s.command}
-          </span>
-        </div>
+        <ScriptRow
+          key={s.name}
+          path={path}
+          optionKey={packageScriptKey(package_.dir, s.name)}
+          name={s.name}
+          detail={s.command}
+          onRun={() => void runPackageScript(path, package_.dir, s.name)}
+        />
       ))}
     </>
+  );
+}
+
+/**
+ * Ligne d'un script trouvé : exécuter, nom, commande (ou interpréteur), puis ses options
+ * (masqué, administrateur), gardées dans les réglages du dépôt. Astuce React : le sélecteur
+ * ne lit que les options de ce script, la ligne ne se redessine pas quand une autre change.
+ */
+function ScriptRow({
+  path,
+  optionKey,
+  name,
+  detail,
+  onRun,
+}: {
+  path: string;
+  optionKey: string;
+  name: ReactNode;
+  detail: string;
+  onRun: () => void;
+}) {
+  const t = useT();
+  const options = useSettings((s) => s.scriptOptions[path]?.[optionKey]);
+  return (
+    <div className={`package-script${options?.hidden ? ' is-hidden' : ''}`}>
+      <button type="button" className="icon-btn small" title={t('run.editor.run')} onClick={onRun}>
+        <Play size={14} />
+      </button>
+      <span className="package-script-name mono">{name}</span>
+      <span className="package-script-command mono" title={detail}>
+        {detail}
+      </span>
+      <RunOptions
+        hidden={options?.hidden}
+        admin={options?.admin}
+        onChange={(patch) => setScriptOptions(path, optionKey, patch)}
+      />
+    </div>
   );
 }

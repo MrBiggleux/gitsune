@@ -422,6 +422,8 @@ const demoPrograms: Programs = {
       script: 'cargo clean -p whisper-rs-sys --release\nnpm run app:build',
       profile: 'vs-powershell:a1b2c3d4',
       repo: null,
+      hidden: false,
+      admin: false,
     },
   ],
 };
@@ -1849,22 +1851,26 @@ export const demoBackend: Backend = {
   async repoScripts(path, scan) {
     return copy(demoScripts(path, scan));
   },
-  async runPackageScript(path, dir, name, profile) {
+  async runPackageScript(path, dir, name, profile, admin) {
     // Démo : la confirmation native est acceptée d'office.
     const package_ = demoScripts(path, { subfolders: true, files: false }).packages.find(
       (p) => p.dir === dir,
     );
     if (!package_?.scripts.some((s) => s.name === name)) return fail('commandFailed', name);
     const where = dir ? `${path}/${dir}` : path;
-    console.info(`[démo] ${package_.manager} run ${name} (${profile ?? 'défaut'}) dans ${where}`);
+    console.info(
+      `[démo] ${package_.manager} run ${name} (${profile ?? 'défaut'}${admin ? ', administrateur' : ''}) dans ${where}`,
+    );
     return true;
   },
-  async runScriptFile(path, file, profile) {
+  async runScriptFile(path, file, profile, admin) {
     const found = demoScripts(path, { subfolders: true, files: true }).files.find(
       (f) => f.path === file,
     );
     if (!found) return fail('commandFailed', file);
-    console.info(`[démo] ${found.kind} ${file} (${profile ?? 'défaut'}) dans ${path}`);
+    console.info(
+      `[démo] ${found.kind} ${file} (${profile ?? 'défaut'}${admin ? ', administrateur' : ''}) dans ${path}`,
+    );
     return true;
   },
   async readme(path, file) {
@@ -1893,6 +1899,8 @@ export const demoBackend: Backend = {
       script: command.script.trimEnd(),
       profile: command.profile || null,
       repo: command.repo || null,
+      hidden: command.hidden ?? false,
+      admin: command.admin ?? false,
     };
     const index = demoPrograms.commands.findIndex((c) => c.id === command.id);
     if (index >= 0) demoPrograms.commands[index] = clean;
@@ -1905,7 +1913,8 @@ export const demoBackend: Backend = {
   async runCustomCommand(path, id) {
     const command = demoPrograms.commands.find((c) => c.id === id);
     if (!command) return fail('programNotApproved', id);
-    console.info(`[démo] commande « ${command.name} » dans ${path} :\n${command.script}`);
+    const admin = command.admin ? ' (administrateur)' : '';
+    console.info(`[démo] commande « ${command.name} »${admin} dans ${path} :\n${command.script}`);
   },
   async openPath(path) {
     // Comme le moteur : un exécutable n'est jamais ouvert.

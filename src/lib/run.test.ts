@@ -1,8 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SCRIPT_SCAN, scriptScanFor, useSettings } from '../store/settings';
-import { commandsFor } from '../store/run';
-import { fileDir, fileName, profileName, scriptProfileFor, shortCommand } from './run';
-import type { CustomCommand, TerminalProfile } from './types';
+import { commandsFor, visibleCommandsFor } from '../store/run';
+import {
+  fileDir,
+  fileName,
+  packageScriptKey,
+  profileName,
+  scriptFileKey,
+  scriptOptionsFor,
+  scriptProfileFor,
+  setScriptOptions,
+  shortCommand,
+  visibleScripts,
+} from './run';
+import type { CustomCommand, RepoScripts, TerminalProfile } from './types';
 
 const PROFILES: TerminalProfile[] = [
   { id: 'wt', tool: 'windows-terminal', detail: null, shell: 'none' },
@@ -59,6 +70,64 @@ describe('terminaux et commandes', () => {
     useSettings.setState({ scriptScans: { '/r': { subfolders: true, files: false } } });
     expect(scriptScanFor('/r')).toEqual({ subfolders: true, files: false });
     expect(scriptScanFor('/autre')).toEqual(DEFAULT_SCRIPT_SCAN);
+  });
+
+  it('options des scripts : masqués hors du menu, réglages sans option vide', () => {
+    useSettings.setState({ scriptOptions: {} });
+    const scripts: RepoScripts = {
+      packages: [
+        {
+          dir: '',
+          manager: 'npm',
+          scripts: [
+            { name: 'build', command: 'vite build' },
+            { name: 'dev', command: 'vite' },
+          ],
+        },
+        { dir: 'site', manager: 'pnpm', scripts: [{ name: 'build', command: 'astro build' }] },
+      ],
+      files: [
+        { path: 'scripts/a.sh', kind: 'shell' },
+        { path: 'b.ps1', kind: 'powershell' },
+      ],
+      truncated: false,
+    };
+    const options = (path: string) => useSettings.getState().scriptOptions[path];
+    // Sans option : la liste telle quelle.
+    expect(visibleScripts(scripts, options('/r'))).toBe(scripts);
+    setScriptOptions('/r', packageScriptKey('', 'dev'), { hidden: true });
+    setScriptOptions('/r', packageScriptKey('site', 'build'), { hidden: true, admin: true });
+    setScriptOptions('/r', scriptFileKey('b.ps1'), { hidden: true });
+    setScriptOptions('/r', scriptFileKey('scripts/a.sh'), { admin: true });
+    const shown = visibleScripts(scripts, options('/r'));
+    expect(shown.packages.map((p) => [p.dir, p.scripts.map((s) => s.name)])).toEqual([
+      ['', ['build']],
+    ]);
+    expect(shown.files.map((f) => f.path)).toEqual(['scripts/a.sh']);
+    // Autre dépôt : rien de masqué.
+    expect(visibleScripts(scripts, options('/autre'))).toBe(scripts);
+    expect(scriptOptionsFor('/r', scriptFileKey('scripts/a.sh'))).toEqual({ admin: true });
+    // Options retirées une à une : plus rien d'enregistré pour le dépôt.
+    setScriptOptions('/r', packageScriptKey('', 'dev'), { hidden: false });
+    setScriptOptions('/r', packageScriptKey('site', 'build'), { hidden: false });
+    expect(scriptOptionsFor('/r', packageScriptKey('site', 'build'))).toEqual({ admin: true });
+    setScriptOptions('/r', packageScriptKey('site', 'build'), { admin: false });
+    setScriptOptions('/r', scriptFileKey('b.ps1'), { hidden: false });
+    setScriptOptions('/r', scriptFileKey('scripts/a.sh'), { admin: false });
+    expect(useSettings.getState().scriptOptions).toEqual({});
+  });
+
+  it('commandes masquées hors du menu', () => {
+    const command = (id: string, hidden?: boolean): CustomCommand => ({
+      id,
+      name: id,
+      script: 'x',
+      profile: null,
+      repo: null,
+      hidden,
+    });
+    const all = [command('a'), command('b', true), command('c', false)];
+    expect(visibleCommandsFor(all, '/r').map((c) => c.id)).toEqual(['a', 'c']);
   });
 
   it('nom et dossier d’un fichier de script', () => {

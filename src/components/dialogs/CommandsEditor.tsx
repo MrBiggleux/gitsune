@@ -4,12 +4,13 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { isWindows } from '../../lib/platform';
 import { newCommandId, profileName, runCustomCommand } from '../../lib/run';
-import type { CustomCommand, ShellKind, TerminalProfile } from '../../lib/types';
+import type { CustomCommand, ScriptOptions, ShellKind, TerminalProfile } from '../../lib/types';
 import { useRun } from '../../store/run';
 import { notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { Select } from '../Select';
 import { scriptProfileOptions } from '../repo/runMenus';
+import { RunOptions } from './RunOptions';
 
 /** Exemples de script selon le shell du profil choisi. */
 const PLACEHOLDERS: Record<ShellKind, string> = {
@@ -57,6 +58,18 @@ export function CommandsEditor({ repo }: { repo: string | null }) {
           }),
     });
 
+  // Masquer, exécuter en administrateur : enregistré par le moteur, qui fait confirmer une
+  // élévation nouvelle (`false` : refusée).
+  const setOptions = (command: CustomCommand, patch: ScriptOptions) =>
+    useRun
+      .getState()
+      .saveCommand({ ...command, ...patch })
+      .then((ok) => {
+        if (!ok)
+          notify.error(t('run.saveFailed'), { code: 'programNotApproved', subject: command.name });
+      })
+      .catch((e: unknown) => notify.error(t('run.saveFailed'), e));
+
   return (
     <div className="commands-editor">
       {list.length === 0 && !draft && (
@@ -81,6 +94,7 @@ export function CommandsEditor({ repo }: { repo: string | null }) {
                 repo={repo}
                 onEdit={setDraft}
                 onDelete={remove}
+                onOptions={setOptions}
               />
             </motion.div>
           ),
@@ -116,18 +130,20 @@ const CommandRow = memo(function CommandRow({
   repo,
   onEdit,
   onDelete,
+  onOptions,
 }: {
   command: CustomCommand;
   profile: string | null;
   repo: string | null;
   onEdit: (command: CustomCommand) => void;
   onDelete: (command: CustomCommand) => void;
+  onOptions: (command: CustomCommand, patch: ScriptOptions) => void;
 }) {
   const t = useT();
   const firstLine = command.script.split('\n').find((l) => l.trim()) ?? '';
   const lines = command.script.split('\n').filter((l) => l.trim()).length;
   return (
-    <div className="command-row">
+    <div className={`command-row${command.hidden ? ' is-hidden' : ''}`}>
       <Zap size={15} className="command-icon" />
       <div className="command-main">
         <div className="command-name">
@@ -141,6 +157,11 @@ const CommandRow = memo(function CommandRow({
           )}
         </div>
       </div>
+      <RunOptions
+        hidden={command.hidden}
+        admin={command.admin}
+        onChange={(patch) => onOptions(command, patch)}
+      />
       {repo && (
         <button
           type="button"

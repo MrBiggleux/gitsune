@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { systemLanguage, type Language } from '../i18n/languages';
-import type { MergeToolConfig, GitEngine, ScriptScan } from '../lib/types';
+import type { MergeToolConfig, GitEngine, ScriptOptions, ScriptScan } from '../lib/types';
 import { DEFAULT_LOCAL_URL, DEFAULT_MODELS, type AiProvider, type AiService } from '../lib/assist';
 import type { IssueTracker } from '../lib/links';
 import type { TagSort } from '../lib/refSort';
@@ -121,6 +121,11 @@ export interface SettingsState {
   scriptProfiles: Record<string, string>;
   /** Où chercher les scripts, par dépôt (absent : `DEFAULT_SCRIPT_SCAN`). */
   scriptScans: Record<string, ScriptScan>;
+  /**
+   * Options des scripts trouvés, par dépôt puis par script (`scriptKey` de lib/run.ts) :
+   * masqué, exécuté en administrateur. Absent : aucune option.
+   */
+  scriptOptions: Record<string, Record<string, ScriptOptions>>;
   /** Adresses comptées comme « moi » dans les statistiques de l'accueil. */
   myEmails: string[];
   /** Diff : côte à côte ou unifié, lignes de contexte, fichier entier, espaces. */
@@ -229,6 +234,7 @@ export const useSettings = create<SettingsState>()(
       terminalProfile: '',
       scriptProfiles: {},
       scriptScans: {},
+      scriptOptions: {},
       myEmails: [],
       diffMode: 'unified',
       diffWrap: true,

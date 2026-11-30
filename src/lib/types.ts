@@ -961,6 +961,14 @@ export interface ScriptScan {
   files: boolean;
 }
 
+/** Options d'un script trouvé dans un dépôt (ses paramètres › Commandes). */
+export interface ScriptOptions {
+  /** Masqué du menu Commandes et de la palette. */
+  hidden?: boolean;
+  /** Exécuté en administrateur (invite UAC sous Windows, `sudo` ailleurs). */
+  admin?: boolean;
+}
+
 /** Commande personnalisée : script exécuté dans un terminal, dans le dossier du dépôt. */
 export interface CustomCommand {
   id: string;
@@ -971,6 +979,13 @@ export interface CustomCommand {
   profile: string | null;
   /** Dépôt où la commande est proposée (`null` : tous). */
   repo: string | null;
+  /** Masquée du menu Commandes et de la palette (toujours dans les paramètres). */
+  hidden?: boolean;
+  /**
+   * Exécutée en administrateur (invite UAC sous Windows, `sudo` ailleurs) ; l'activer fait
+   * confirmer la commande à nouveau par le moteur.
+   */
+  admin?: boolean;
 }
 
 /** Environnement d'affichage vu du moteur (`src-tauri/src/display.rs`). */
