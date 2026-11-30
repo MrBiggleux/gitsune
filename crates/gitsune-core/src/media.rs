@@ -37,10 +37,11 @@ fn blob(repo: &git2::Repository, id: Oid, path: &str) -> Result<Option<FileBlob>
         return Ok(None);
     }
     let blob = repo.find_blob(id)?;
-    Ok(Some(encode(blob.content(), path)))
+    Ok(Some(encode_blob(blob.content(), path)))
 }
 
-fn encode(bytes: &[u8], path: &str) -> FileBlob {
+/// Contenu en base64 (rien au-delà de `MAX_MEDIA_BYTES`), avec sa taille et son type MIME.
+pub(crate) fn encode_blob(bytes: &[u8], path: &str) -> FileBlob {
     let size = bytes.len() as u64;
     FileBlob {
         data: (size <= MAX_MEDIA_BYTES)
@@ -114,7 +115,7 @@ pub fn file_blob(path: &str, target: &DiffTarget, side: FileSide) -> Result<Opti
                     return Ok(None);
                 };
                 return match std::fs::read(workdir.join(file)) {
-                    Ok(bytes) => Ok(Some(encode(&bytes, file))),
+                    Ok(bytes) => Ok(Some(encode_blob(&bytes, file))),
                     Err(_) => Ok(None),
                 };
             }

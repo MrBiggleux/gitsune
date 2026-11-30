@@ -312,6 +312,55 @@ export interface FileBlame {
   tooLarge: boolean;
 }
 
+/* ── Explorateur de dépôt ─────────────────────────────────────────────────── */
+
+/** Sorte d'entrée d'un arbre Git. */
+export type EntryKind = 'dir' | 'file' | 'symlink' | 'submodule';
+
+/** Entrée d'un dossier de l'arbre d'une révision. */
+export interface TreeEntry {
+  name: string;
+  /** Chemin relatif au dépôt, avec des `/`. */
+  path: string;
+  kind: EntryKind;
+  /** Taille d'un fichier en octets (`null` : dossier, sous-module). */
+  size: number | null;
+}
+
+/** Un dossier de l'arbre d'une révision (`crates/gitsune-core/src/explorer.rs`). */
+export interface RevTree {
+  /** Commit lu (`null` : dépôt sans commit). */
+  commit: string | null;
+  /** Dossier lu (vide : la racine). */
+  dir: string;
+  /** Dossiers d'abord, puis fichiers, par nom. */
+  entries: TreeEntry[];
+}
+
+/** Tous les fichiers d'une révision (recherche par nom). */
+export interface TreeFiles {
+  commit: string | null;
+  files: string[];
+  /** Arbre immense : liste partielle. */
+  truncated: boolean;
+}
+
+/** Contenu d'un fichier dans une révision. */
+export interface RevFile {
+  path: string;
+  commit: string;
+  kind: EntryKind;
+  size: number;
+  /** Lignes du texte (vide : binaire, trop grand, lien ou sous-module). */
+  lines: string[];
+  binary: boolean;
+  tooLarge: boolean;
+  /** Image ou vidéo affichable. */
+  media: FileBlob | null;
+  /** Cible d'un lien symbolique, ou commit d'un sous-module. */
+  target: string | null;
+}
+
 /** Commit qui modifie un fichier (historique du fichier). */
 export interface FileCommit {
   commit: CommitSummary;

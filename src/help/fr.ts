@@ -79,7 +79,7 @@ export const fr: HelpContent = {
       title: 'Graphe et historique',
       summary: 'Lire l’historique, chercher un commit, filtrer les branches et voir un diff.',
       keywords:
-        'graphe historique commit recherche sha auteur portée branche courante masquées issues colonne diff côte à côte unifié cherry-pick revert reset statistiques',
+        'graphe historique commit recherche sha auteur portée branche courante masquées issues colonne diff côte à côte unifié cherry-pick revert reset statistiques explorateur arborescence fichiers parcourir révision',
       blocks: [
         {
           type: 'p',
@@ -111,6 +111,14 @@ export const fr: HelpContent = {
             '**Directe** montre toutes les différences entre les deux ; **Depuis la divergence**, seulement ce que la seconde apporte depuis leur ancêtre commun. Le diff de chaque fichier s’affiche à droite.',
             '**Préparer un hotfix** : depuis la branche du hotfix, comparez-la avec la branche qui contient les corrections, cochez les fichiers voulus puis **Extraire** : ils prennent leur contenu de cette révision, dans la copie de travail et l’index, prêts à être commités (un fichier absent de la révision est supprimé ; Gitsune prévient si des fichiers modifiés localement seraient remplacés).',
             'Sur les fichiers cochés, aussi : **copier les chemins**, **copier le patch** ou **l’enregistrer** (applicable avec `git apply`).',
+          ],
+        },
+        { type: 'h', text: 'Explorer les fichiers' },
+        {
+          type: 'list',
+          items: [
+            '**Explorateur** : palette de commandes ({key:palette}) › « Explorer les fichiers du dépôt », menu d’un onglet ou d’un dépôt, ou clic droit sur un commit, une branche ou un tag › « Explorer les fichiers ici ». L’arbre des fichiers de la révision s’affiche à gauche, dossier par dossier ; le fichier choisi à droite, avec coloration syntaxique, aperçu des images, cible d’un lien ou commit d’un sous-module.',
+            'Le champ **Révision** accepte une branche, un tag, un SHA ou `HEAD~3` (vide : HEAD) ; le fichier affiché reste ouvert s’il existe dans la nouvelle révision. **Rechercher un fichier** trouve un fichier par son nom dans tout l’arbre (plusieurs mots possibles, Entrée ouvre le premier). Depuis un fichier : copier son chemin, son **blame** dans cette version ou son **historique**. Clic droit sur un fichier d’un commit › « Afficher dans l’explorateur ». L’explorateur lit les commits : la copie de travail n’est jamais modifiée.',
           ],
         },
         {

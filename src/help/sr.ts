@@ -77,7 +77,7 @@ export const sr: HelpContent = {
       title: 'Graf i istorija',
       summary: 'Čitajte istoriju, pronađite commit, filtrirajte grane i pogledajte diff.',
       keywords:
-        'graf istorija commit pretraga sha autor opseg trenutna grana sakrivene issues kolona diff uporedo objedinjeno cherry-pick revert reset statistika',
+        'graf istorija commit pretraga sha autor opseg trenutna grana sakrivene issues kolona diff uporedo objedinjeno cherry-pick revert reset statistika istraživač stablo fajlova fajlovi pregledaj revizija',
       blocks: [
         {
           type: 'p',
@@ -109,6 +109,14 @@ export const sr: HelpContent = {
             '**Direktno** prikazuje sve razlike između njih; **Od razdvajanja**, samo ono što druga donosi od zajedničkog pretka. Diff svakog fajla prikazuje se desno.',
             '**Priprema hotfix-a**: sa grane hotfix-a uporedite je sa granom koja sadrži ispravke, označite potrebne fajlove pa **Izdvoji**: preuzimaju sadržaj iz te revizije, u radnoj kopiji i indeksu, spremni za commit (fajl koji ne postoji u reviziji se briše; Gitsune upozorava ako bi lokalno izmenjeni fajlovi bili zamenjeni).',
             'Za označene fajlove još: **kopiraj putanje**, **kopiraj patch** ili ga **sačuvaj** (primenljiv sa `git apply`).',
+          ],
+        },
+        { type: 'h', text: 'Istraži fajlove' },
+        {
+          type: 'list',
+          items: [
+            '**Istraživač**: paleta komandi ({key:palette}) › „Istraži fajlove repozitorijuma”, meni kartice ili repozitorijuma, ili desni klik na commit, granu ili tag › „Istraži fajlove ovde”. Stablo fajlova revizije prikazuje se levo, folder po folder; izabrani fajl desno, sa bojenjem sintakse, pregledom slika, ciljem veze ili commitom podmodula.',
+            'Polje **Revizija** prihvata granu, tag, SHA ili `HEAD~3` (prazno: HEAD); prikazani fajl ostaje otvoren ako postoji u novoj reviziji. **Pretraži fajl** pronalazi fajl po imenu u celom stablu (može više reči, Enter otvara prvi). Iz fajla: kopirajte putanju, otvorite **blame** u toj verziji ili **istoriju**. Desni klik na fajl commita › „Prikaži u istraživaču”. Istraživač čita commitove: radna kopija se nikad ne menja.',
           ],
         },
         {

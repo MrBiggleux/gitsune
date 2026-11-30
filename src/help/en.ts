@@ -79,7 +79,7 @@ export const en: HelpContent = {
       title: 'Graph and history',
       summary: 'Read the history, find a commit, filter branches and view a diff.',
       keywords:
-        'graph history commit search sha author scope current branch hidden issues column diff split unified cherry-pick revert reset statistics',
+        'graph history commit search sha author scope current branch hidden issues column diff split unified cherry-pick revert reset statistics explorer file tree files browse revision',
       blocks: [
         {
           type: 'p',
@@ -111,6 +111,14 @@ export const en: HelpContent = {
             '**Direct** shows every difference between the two; **Since divergence**, only what the second brings since their common ancestor. Each file’s diff shows on the right.',
             '**Preparing a hotfix**: from the hotfix branch, compare it with the branch holding the fixes, check the files you need, then **Extract**: they take their content from that revision, in the working copy and the index, ready to be committed (a file missing from the revision is deleted; Gitsune warns if locally modified files would be replaced).',
             'For the checked files, also: **copy paths**, **copy the patch** or **save it** (applies with `git apply`).',
+          ],
+        },
+        { type: 'h', text: 'Explore files' },
+        {
+          type: 'list',
+          items: [
+            '**Explorer**: command palette ({key:palette}) › “Explore repository files”, a tab or repository menu, or right-click a commit, branch or tag › “Explore files here”. The revision’s file tree shows on the left, folder by folder; the chosen file on the right, with syntax highlighting, image preview, a link’s target or a submodule’s commit.',
+            'The **Revision** field accepts a branch, tag, SHA or `HEAD~3` (empty: HEAD); the shown file stays open if it exists in the new revision. **Search for a file** finds a file by name in the whole tree (several words allowed, Enter opens the first). From a file: copy its path, open its **blame** at this version or its **history**. Right-click a file of a commit › “Show in explorer”. The explorer reads commits: the working copy is never modified.',
           ],
         },
         {

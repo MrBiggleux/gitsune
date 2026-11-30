@@ -23,6 +23,9 @@ import {
   type DisplayInfo,
   type LogLevel,
   type RepoScripts,
+  type RevFile,
+  type RevTree,
+  type TreeFiles,
   type ProgressEvent,
   type RepoChange,
   type TerminalProfile,
@@ -151,6 +154,9 @@ export const tauriBackend: Backend = {
     call<void>('open_terminal')({ path, admin, profile: profile ?? null }),
   terminalProfiles: call<TerminalProfile[]>('terminal_profiles'),
   repoScripts: (path, scan) => call<RepoScripts>('repo_scripts')({ path, scan }),
+  treeEntries: (path, rev, dir) => call<RevTree>('tree_entries')({ path, rev, dir }),
+  treeFiles: (path, rev) => call<TreeFiles>('tree_files')({ path, rev }),
+  fileAt: (path, rev, file) => call<RevFile>('file_at')({ path, rev, file }),
   runPackageScript: (path, dir, name, profile, admin) =>
     call<boolean>('run_package_script')({ path, dir, name, profile, admin }),
   runScriptFile: (path, file, profile, admin) =>

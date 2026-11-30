@@ -49,6 +49,7 @@ import {
   PrReview,
   SecurityView,
   ReadmeView,
+  ExplorerView,
   PullRequests,
   RepoStatsView,
   AssistantPanel,
@@ -363,6 +364,9 @@ export function RepoView({ path }: { path: string }) {
       />
     ) : view.kind === 'readme' ? (
       <ReadmeView key={view.file ?? ''} path={path} file={view.file} />
+    ) : view.kind === 'explorer' ? (
+      // Autre révision : arbre relu de zéro (clé) ; autre fichier : l'arbre reste.
+      <ExplorerView key={view.rev ?? ''} path={path} rev={view.rev} file={view.file} />
     ) : null;
   // Détails en bas : le diff d'un fichier (commit, modifications en cours) s'y affiche, le
   // graphe reste au centre ; celui d'une comparaison garde sa place au centre.

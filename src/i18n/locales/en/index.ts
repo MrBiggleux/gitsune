@@ -38,6 +38,7 @@ import { security } from './security';
 import { operations } from './operations';
 import { hostStatus } from './hostStatus';
 import { readme } from './readme';
+import { explorer } from './explorer';
 import { assistant } from './assistant';
 
 export const en: Messages = {
@@ -80,5 +81,6 @@ export const en: Messages = {
   operations,
   hostStatus,
   readme,
+  explorer,
   assistant,
 };

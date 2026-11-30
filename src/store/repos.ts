@@ -63,7 +63,12 @@ export type CenterView =
   /** Comparaison de deux révisions (branches, tags, commits, stashs). */
   | { kind: 'compare'; from: string; to: string; mode: CompareMode }
   /** README du dépôt, ou un Markdown qu'il cite (`file`, relatif au dépôt). */
-  | { kind: 'readme'; file: string | null };
+  | { kind: 'readme'; file: string | null }
+  /**
+   * Explorateur : arbre des fichiers de la révision `rev` (branche, tag, commit ; `null` :
+   * HEAD) et contenu du fichier `file`.
+   */
+  | { kind: 'explorer'; rev: string | null; file: string | null };
 
 export interface RepoData {
   path: string;

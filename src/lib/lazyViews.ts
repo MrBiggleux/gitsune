@@ -16,6 +16,7 @@ export const loaders = {
   fileHistory: () => import('../components/repo/FileHistory'),
   compare: () => import('../components/repo/CompareView'),
   readme: () => import('../components/repo/ReadmeView'),
+  explorer: () => import('../components/repo/ExplorerView'),
   assistant: () => import('../components/repo/AssistantPanel'),
   orgPrs: () => import('../components/home/OrgPullRequests'),
   myWork: () => import('../components/home/MyWork'),

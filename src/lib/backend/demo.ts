@@ -12,6 +12,7 @@ import type {
   RepoChange,
   PackageScripts,
   RepoScripts,
+  TreeEntry,
   ScriptFile,
   ScriptScan,
   TerminalProfile,
@@ -779,6 +780,28 @@ function repoEffects(path: string): RepoEffects {
     },
   };
 }
+
+/** Démo : fichiers de la révision `tip` (ajoutés au fil des commits, sans les supprimés). */
+function demoFilesAt(repo: DemoRepo, tip: string | null): Map<string, boolean> {
+  const files = new Map<string, boolean>();
+  if (!tip) return files;
+  const history = [...ancestors(repo, [tip])]
+    .map((id) => repo.commits.get(id)!)
+    .filter((c) => !c.stash)
+    .sort((a, b) => a.seq - b.seq);
+  for (const c of history)
+    for (const f of c.files) {
+      if (f.directory) continue;
+      if (f.oldPath && f.status === 'renamed') files.delete(f.oldPath);
+      if (f.status === 'deleted') files.delete(f.path);
+      else files.set(f.path, f.binary);
+    }
+  return files;
+}
+
+/** Démo : commit de la révision `rev` (`null` : HEAD). */
+const demoTip = (repo: DemoRepo, rev: string | null) =>
+  rev ? resolveRef(repo, rev).id : headCommit(repo);
 
 function repoAt(path: string): DemoRepo {
   return repos.get(normalize(path)) ?? fail('notARepo', path);
@@ -2608,6 +2631,66 @@ export const demoBackend: Backend = {
       commits: [...ids].map((id) => summaryOf(repo.commits.get(id)!)),
       binary: false,
       tooLarge: false,
+    });
+  },
+  async treeEntries(path, rev, dir) {
+    await sleep(40 + Math.floor(runtimeRng() * 80));
+    const repo = repoAt(path);
+    const tip = demoTip(repo, rev);
+    const clean = dir.replace(/^\/+|\/+$/g, '');
+    if (!tip) return { commit: null, dir: clean, entries: [] };
+    const prefix = clean ? `${clean}/` : '';
+    const entries = new Map<string, TreeEntry>();
+    for (const [file, binary] of demoFilesAt(repo, tip)) {
+      if (!file.startsWith(prefix)) continue;
+      const rest = file.slice(prefix.length);
+      const slash = rest.indexOf('/');
+      const name = slash < 0 ? rest : rest.slice(0, slash);
+      if (!entries.has(name))
+        entries.set(name, {
+          name,
+          path: prefix + name,
+          kind: slash < 0 ? 'file' : 'dir',
+          size: slash < 0 ? (binary ? 40_000 : 400) + (hashString(file) % 9000) : null,
+        });
+    }
+    if (clean && entries.size === 0) fail('pathNotFound', clean);
+    const folder = (e: TreeEntry) => (e.kind === 'dir' ? 0 : 1);
+    const sorted = [...entries.values()].sort(
+      (a, b) => folder(a) - folder(b) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
+    );
+    return copy({ commit: tip, dir: clean, entries: sorted });
+  },
+  async treeFiles(path, rev) {
+    await sleep(120);
+    const repo = repoAt(path);
+    const tip = demoTip(repo, rev);
+    return copy({ commit: tip, files: [...demoFilesAt(repo, tip).keys()], truncated: false });
+  },
+  async fileAt(path, rev, file) {
+    const repo = repoAt(path);
+    const tip = demoTip(repo, rev);
+    const binary = demoFilesAt(repo, tip).get(file);
+    if (!tip || binary === undefined) return fail('pathNotFound', file);
+    const base = {
+      path: file,
+      commit: tip,
+      kind: 'file' as const,
+      tooLarge: false,
+      media: null,
+      target: null,
+    };
+    if (binary) {
+      await sleep(60);
+      return { ...base, size: 40_000 + (hashString(file) % 9000), lines: [], binary: true };
+    }
+    // Même contenu que le blame de cette version.
+    const { lines } = await demoBackend.blame(path, file, tip);
+    return copy({
+      ...base,
+      size: lines.reduce((n, l) => n + l.length + 1, 0),
+      lines,
+      binary: false,
     });
   },
   async fileHistory(path, file, from, limit, follow) {

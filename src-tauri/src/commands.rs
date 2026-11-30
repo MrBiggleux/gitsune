@@ -1836,6 +1836,36 @@ pub async fn blame(path: String, file: String, rev: Option<String>) -> CmdResult
     blocking(move || gitsune_core::blame::blame(&path, &file, rev.as_deref())).await
 }
 
+/// Explorateur : entrées du dossier `dir` (vide : la racine) dans la révision `rev` (vide :
+/// HEAD).
+#[tauri::command]
+pub async fn tree_entries(
+    path: String,
+    rev: Option<String>,
+    dir: String,
+) -> CmdResult<gitsune_core::explorer::RevTree> {
+    blocking(move || gitsune_core::explorer::tree_entries(&path, rev.as_deref(), &dir)).await
+}
+
+/// Explorateur : tous les fichiers de la révision `rev` (recherche par nom).
+#[tauri::command]
+pub async fn tree_files(
+    path: String,
+    rev: Option<String>,
+) -> CmdResult<gitsune_core::explorer::TreeFiles> {
+    blocking(move || gitsune_core::explorer::tree_files(&path, rev.as_deref())).await
+}
+
+/// Explorateur : contenu du fichier `file` dans la révision `rev` (vide : HEAD).
+#[tauri::command]
+pub async fn file_at(
+    path: String,
+    rev: Option<String>,
+    file: String,
+) -> CmdResult<gitsune_core::explorer::RevFile> {
+    blocking(move || gitsune_core::explorer::file_at(&path, rev.as_deref(), &file)).await
+}
+
 /// Commits de la branche courante qui modifient un fichier, par pages.
 #[tauri::command]
 pub async fn file_history(

@@ -56,6 +56,9 @@ import type {
   Programs,
   CustomCommand,
   RepoScripts,
+  RevFile,
+  RevTree,
+  TreeFiles,
   ScriptScan,
   TerminalProfile,
   DisplayInfo,
@@ -347,6 +350,15 @@ export interface Backend {
   lockWorktree(path: string, name: string, locked: boolean, reason: string | null): Promise<void>;
   /** Nettoie les worktrees dont le dossier a disparu ; renvoie leur nombre. */
   pruneWorktrees(path: string): Promise<number>;
+  /**
+   * Explorateur : entrées du dossier `dir` (vide : la racine) dans la révision `rev`
+   * (branche, tag, commit ; `null` : HEAD), dossiers d'abord.
+   */
+  treeEntries(path: string, rev: string | null, dir: string): Promise<RevTree>;
+  /** Explorateur : tous les fichiers de la révision `rev` (recherche par nom). */
+  treeFiles(path: string, rev: string | null): Promise<TreeFiles>;
+  /** Explorateur : contenu du fichier `file` dans la révision `rev` (`null` : HEAD). */
+  fileAt(path: string, rev: string | null, file: string): Promise<RevFile>;
   /** Blame d'un fichier : copie de travail (`rev` nul) ou version d'un commit. */
   blame(path: string, file: string, rev: string | null): Promise<FileBlame>;
   /**

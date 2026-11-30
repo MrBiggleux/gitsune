@@ -3,6 +3,7 @@ import {
   GitCompareArrows,
   Archive,
   FileText,
+  FolderTree,
   Eraser,
   ArrowDownToLine,
   ChartColumnBig,
@@ -386,6 +387,12 @@ function useCommands(close: () => void): Command[] {
         label: label('readme.palette'),
         icon: <FileText size={15} />,
         run: act(() => useRepos.getState().setView(p, { kind: 'readme', file: null })),
+      });
+      add({
+        id: 'explorer',
+        label: label('explorer.palette'),
+        icon: <FolderTree size={15} />,
+        run: act(() => useRepos.getState().setView(p, { kind: 'explorer', rev: null, file: null })),
       });
       add({
         id: 'prune-branches',
