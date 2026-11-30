@@ -1836,6 +1836,36 @@ pub async fn blame(path: String, file: String, rev: Option<String>) -> CmdResult
     blocking(move || gitsune_core::blame::blame(&path, &file, rev.as_deref())).await
 }
 
+/// Explorateur : entrées du dossier `dir` (vide : la racine) dans la révision `rev` (vide :
+/// HEAD).
+#[tauri::command]
+pub async fn tree_entries(
+    path: String,
+    rev: Option<String>,
+    dir: String,
+) -> CmdResult<gitsune_core::explorer::RevTree> {
+    blocking(move || gitsune_core::explorer::tree_entries(&path, rev.as_deref(), &dir)).await
+}
+
+/// Explorateur : tous les fichiers de la révision `rev` (recherche par nom).
+#[tauri::command]
+pub async fn tree_files(
+    path: String,
+    rev: Option<String>,
+) -> CmdResult<gitsune_core::explorer::TreeFiles> {
+    blocking(move || gitsune_core::explorer::tree_files(&path, rev.as_deref())).await
+}
+
+/// Explorateur : contenu du fichier `file` dans la révision `rev` (vide : HEAD).
+#[tauri::command]
+pub async fn file_at(
+    path: String,
+    rev: Option<String>,
+    file: String,
+) -> CmdResult<gitsune_core::explorer::RevFile> {
+    blocking(move || gitsune_core::explorer::file_at(&path, rev.as_deref(), &file)).await
+}
+
 /// Commits de la branche courante qui modifient un fichier, par pages.
 #[tauri::command]
 pub async fn file_history(
@@ -3379,9 +3409,9 @@ pub async fn repo_scripts(
 }
 
 /// Exécute le script `name` du package.json du dossier `dir` du dépôt (vide : la racine)
-/// dans un terminal ouvert dans ce dossier (`profile` : profil, sinon le shell par défaut).
-/// Le moteur relit le fichier ; un script nouveau ou changé est d'abord autorisé dans un
-/// dialogue natif (`false` : refusé).
+/// dans un terminal ouvert dans ce dossier (`profile` : profil, sinon le shell par défaut ;
+/// `admin` : élevé, invite UAC ou `sudo`). Le moteur relit le fichier ; un script nouveau ou
+/// changé est d'abord autorisé dans un dialogue natif (`false` : refusé).
 #[tauri::command]
 pub async fn run_package_script(
     app: AppHandle,
@@ -3390,6 +3420,7 @@ pub async fn run_package_script(
     dir: String,
     name: String,
     profile: Option<String>,
+    admin: bool,
 ) -> CmdResult<bool> {
     let store = state.programs.clone();
     blocking(move || {
@@ -3405,9 +3436,12 @@ pub async fn run_package_script(
             return Ok(false);
         }
         let folder = crate::scripts::resolve(repo, &dir)?;
-        crate::terminal::run_in(&folder.to_string_lossy(), profile.as_deref(), |shell| {
-            crate::scripts::run_line(package.manager, &script.name, shell)
-        })?;
+        crate::terminal::run_in(
+            &folder.to_string_lossy(),
+            profile.as_deref(),
+            admin,
+            |shell| crate::scripts::run_line(package.manager, &script.name, shell),
+        )?;
         log::info!("script « {} » lancé", script.name);
         Ok(true)
     })
@@ -3473,7 +3507,7 @@ pub async fn run_readme_command(
         if !accepted {
             return Ok(false);
         }
-        crate::terminal::run_in(&path, profile.as_deref(), |_| Ok(command.clone()))?;
+        crate::terminal::run_in(&path, profile.as_deref(), false, |_| Ok(command.clone()))?;
         log::info!("commande du README « {readme} » lancée dans {path}");
         Ok(true)
     })
@@ -3481,9 +3515,10 @@ pub async fn run_readme_command(
 }
 
 /// Exécute le fichier de script `file` (chemin relatif au dépôt) par son interpréteur, dans
-/// un terminal ouvert dans son dossier (`profile` : profil, sinon le shell par défaut). Le
-/// moteur relit le fichier ; un fichier nouveau ou changé est d'abord autorisé dans un
-/// dialogue natif qui en montre le début (`false` : refusé).
+/// un terminal ouvert dans son dossier (`profile` : profil, sinon le shell par défaut ;
+/// `admin` : élevé, invite UAC ou `sudo`). Le moteur relit le fichier ; un fichier nouveau
+/// ou changé est d'abord autorisé dans un dialogue natif qui en montre le début (`false` :
+/// refusé).
 #[tauri::command]
 pub async fn run_script_file(
     app: AppHandle,
@@ -3491,6 +3526,7 @@ pub async fn run_script_file(
     path: String,
     file: String,
     profile: Option<String>,
+    admin: bool,
 ) -> CmdResult<bool> {
     let store = state.programs.clone();
     blocking(move || {
@@ -3516,7 +3552,7 @@ pub async fn run_script_file(
             .ok_or_else(|| err!(PathNotFound, file.clone()))?
             .to_string_lossy()
             .into_owned();
-        crate::terminal::run_in(&folder, profile.as_deref(), |shell| {
+        crate::terminal::run_in(&folder, profile.as_deref(), admin, |shell| {
             crate::scripts::file_line(os, kind, &full.to_string_lossy(), &shown, shell)
         })?;
         log::info!("fichier de script « {shown} » lancé");
@@ -3544,7 +3580,8 @@ pub async fn delete_custom_command(state: State<'_, AppState>, id: String) -> Cm
     blocking(move || store.delete_command(&id)).await
 }
 
-/// Exécute la commande personnalisée `id` (approuvée) dans un terminal, dans le dépôt.
+/// Exécute la commande personnalisée `id` (approuvée) dans un terminal, dans le dépôt
+/// (élevé si la commande le demande : invite UAC ou `sudo`).
 #[tauri::command]
 pub async fn run_custom_command(
     state: State<'_, AppState>,
@@ -3560,7 +3597,7 @@ pub async fn run_custom_command(
         return Err(err!(ProgramNotApproved, command.name));
     }
     blocking(move || {
-        crate::terminal::run_in(&path, command.profile.as_deref(), |_| {
+        crate::terminal::run_in(&path, command.profile.as_deref(), command.admin, |_| {
             Ok(command.script.clone())
         })?;
         log::info!("commande « {} » lancée", command.name);

@@ -77,7 +77,7 @@ export const sr: HelpContent = {
       title: 'Graf i istorija',
       summary: 'Čitajte istoriju, pronađite commit, filtrirajte grane i pogledajte diff.',
       keywords:
-        'graf istorija commit pretraga sha autor opseg trenutna grana sakrivene issues kolona diff uporedo objedinjeno cherry-pick revert reset statistika',
+        'graf istorija commit pretraga sha autor opseg trenutna grana sakrivene issues kolona diff uporedo objedinjeno cherry-pick revert reset statistika istraživač stablo fajlova fajlovi pregledaj revizija',
       blocks: [
         {
           type: 'p',
@@ -109,6 +109,14 @@ export const sr: HelpContent = {
             '**Direktno** prikazuje sve razlike između njih; **Od razdvajanja**, samo ono što druga donosi od zajedničkog pretka. Diff svakog fajla prikazuje se desno.',
             '**Priprema hotfix-a**: sa grane hotfix-a uporedite je sa granom koja sadrži ispravke, označite potrebne fajlove pa **Izdvoji**: preuzimaju sadržaj iz te revizije, u radnoj kopiji i indeksu, spremni za commit (fajl koji ne postoji u reviziji se briše; Gitsune upozorava ako bi lokalno izmenjeni fajlovi bili zamenjeni).',
             'Za označene fajlove još: **kopiraj putanje**, **kopiraj patch** ili ga **sačuvaj** (primenljiv sa `git apply`).',
+          ],
+        },
+        { type: 'h', text: 'Istraži fajlove' },
+        {
+          type: 'list',
+          items: [
+            '**Istraživač**: paleta komandi ({key:palette}) › „Istraži fajlove repozitorijuma”, meni kartice ili repozitorijuma, ili desni klik na commit, granu ili tag › „Istraži fajlove ovde”. Stablo fajlova revizije prikazuje se levo, folder po folder; izabrani fajl desno, sa bojenjem sintakse, pregledom slika, ciljem veze ili commitom podmodula.',
+            'Polje **Revizija** prihvata granu, tag, SHA ili `HEAD~3` (prazno: HEAD); prikazani fajl ostaje otvoren ako postoji u novoj reviziji. **Pretraži fajl** pronalazi fajl po imenu u celom stablu (može više reči, Enter otvara prvi). Iz fajla: kopirajte putanju, otvorite **blame** u toj verziji ili **istoriju**. Desni klik na fajl commita › „Prikaži u istraživaču”. Istraživač čita commitove: radna kopija se nikad ne menja.',
           ],
         },
         {
@@ -620,7 +628,7 @@ export const sr: HelpContent = {
       summary:
         '„Otvori sa…” dugmad hostova, kopirani URL, terminali, skripte iz package.json, fajlovi skripti i prilagođene komande.',
       keywords:
-        'link kloniranje otvori sa x-github-client git-client clipboard privremena memorija url terminal administrator komanda folder duboki linkovi gitsune baku blame istorija poruka terminali powershell pwsh visual studio developer vswhere komandna linija cmd git bash wsl iterm skripte package.json npm pnpm yarn bun fajlovi skripti ps1 cmd bat sh mjs node python podfolderi monorepo prilagođene komande pokreni',
+        'link kloniranje otvori sa x-github-client git-client clipboard privremena memorija url terminal administrator komanda folder duboki linkovi gitsune baku blame istorija poruka terminali powershell pwsh visual studio developer vswhere komandna linija cmd git bash wsl iterm skripte package.json npm pnpm yarn bun fajlovi skripti ps1 cmd bat sh mjs node python podfolderi monorepo prilagođene komande pokreni sakrij administrator podizanje privilegija sudo uac',
       blocks: [
         {
           type: 'list',
@@ -652,6 +660,7 @@ export const sr: HelpContent = {
             '**Fajlovi skripti**: `.ps1` (PowerShell), `.cmd` i `.bat` (Windows), `.sh` (bash), `.mjs`, `.cjs` i `.js` (Node) i `.py` (Python), pokreću se svojim interpreterom; `.js` i `.py` samo u korenu ili u folderu `scripts`, `tools`, `bin` ili `ci`, bez konfiguracionih fajlova (`*.config.mjs`), testova i šablona. Prvo pokretanje prikazuje početak fajla u sistemskoj potvrdi, i ponovo ako se promeni. Važi politika izvršavanja PowerShell-a: Gitsune je ne zaobilazi.',
             '**Podfolderi** (parametri repozitorijuma › Komande, podrazumevano isključeno): `package.json` i fajlovi skripti traže se i u podfolderima, do 6 nivoa, bez fajlova koje `.gitignore` zanemaruje, `node_modules`, skrivenih foldera i podmodula. Zgodno za monorepo: više `package.json` fajlova postaje po jedan podmeni za svaki folder.',
             '**Prilagođene komande**: skripta od više redova (promenljive okruženja, čišćenje, prevođenje…), za sve repozitorijume (Podešavanja › Terminal) ili jedan (parametri repozitorijuma › Komande), koju izvršava ljuska izabranog terminala: PowerShell, komandna linija ili `sh`. Svaka nova ili izmenjena skripta potvrđuje se u sistemskom prozoru: Gitsune pokreće samo ono što ste odobrili.',
+            '**Sakrij ili podigni** (parametri repozitorijuma › Komande, i Podešavanja › Terminal za komande svih repozitorijuma): pored svake pronađene skripte i svake komande, **oko** je uklanja iz menija Komande i palete (ostaje na listi, zatamnjena, da biste je ponovo prikazali), a **štit** je pokreće **kao administrator**: upit kontrole korisničkog naloga na Windowsu, `sudo` na macOS-u i Linuxu (lozinka se traži u terminalu). U meniju štit označava te stavke. Prebacivanje prilagođene komande na administratora traži ponovnu potvrdu u sistemskom prozoru.',
           ],
         },
         {

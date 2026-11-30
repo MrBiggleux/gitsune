@@ -56,6 +56,9 @@ import type {
   Programs,
   CustomCommand,
   RepoScripts,
+  RevFile,
+  RevTree,
+  TreeFiles,
   ScriptScan,
   TerminalProfile,
   DisplayInfo,
@@ -207,22 +210,29 @@ export interface Backend {
   repoScripts(path: string, scan: ScriptScan): Promise<RepoScripts>;
   /**
    * Exécute le script `name` du package.json du dossier `dir` (relatif au dépôt, vide : la
-   * racine) dans un terminal ouvert dans ce dossier (`profile` : sinon le shell par défaut).
-   * Le moteur relit le fichier ; un script nouveau ou changé est autorisé dans une
-   * confirmation native (`false` : refusé).
+   * racine) dans un terminal ouvert dans ce dossier (`profile` : sinon le shell par défaut ;
+   * `admin` : élevé, invite UAC ou `sudo`). Le moteur relit le fichier ; un script nouveau ou
+   * changé est autorisé dans une confirmation native (`false` : refusé).
    */
   runPackageScript(
     path: string,
     dir: string,
     name: string,
     profile: string | null,
+    admin: boolean,
   ): Promise<boolean>;
   /**
    * Exécute le fichier de script `file` (relatif au dépôt) par son interpréteur, dans un
-   * terminal ouvert dans son dossier. Un fichier nouveau ou changé est autorisé dans une
-   * confirmation native qui en montre le début (`false` : refusé).
+   * terminal ouvert dans son dossier (`admin` : élevé, invite UAC ou `sudo`). Un fichier
+   * nouveau ou changé est autorisé dans une confirmation native qui en montre le début
+   * (`false` : refusé).
    */
-  runScriptFile(path: string, file: string, profile: string | null): Promise<boolean>;
+  runScriptFile(
+    path: string,
+    file: string,
+    profile: string | null,
+    admin: boolean,
+  ): Promise<boolean>;
   /** README du dépôt (`.github`, racine, `docs`), ou le Markdown `file` qu'il cite. */
   readme(path: string, file?: string | null): Promise<ReadmeFile | null>;
   /** Image du dépôt citée par un README, en adresse `data:` (5 Mo au plus). */
@@ -240,7 +250,10 @@ export interface Backend {
   /** Ajoute ou modifie une commande personnalisée (script confirmé nativement ; `false` : refusé). */
   setCustomCommand(command: CustomCommand): Promise<boolean>;
   deleteCustomCommand(id: string): Promise<void>;
-  /** Exécute une commande personnalisée dans un terminal, dans le dépôt `path`. */
+  /**
+   * Exécute une commande personnalisée dans un terminal, dans le dépôt `path` (élevé si elle
+   * le demande : `admin`).
+   */
   runCustomCommand(path: string, id: string): Promise<void>;
   /** Programmes approuvés côté moteur : terminal, outil de fusion, commandes personnalisées. */
   programs(): Promise<Programs>;
@@ -337,6 +350,15 @@ export interface Backend {
   lockWorktree(path: string, name: string, locked: boolean, reason: string | null): Promise<void>;
   /** Nettoie les worktrees dont le dossier a disparu ; renvoie leur nombre. */
   pruneWorktrees(path: string): Promise<number>;
+  /**
+   * Explorateur : entrées du dossier `dir` (vide : la racine) dans la révision `rev`
+   * (branche, tag, commit ; `null` : HEAD), dossiers d'abord.
+   */
+  treeEntries(path: string, rev: string | null, dir: string): Promise<RevTree>;
+  /** Explorateur : tous les fichiers de la révision `rev` (recherche par nom). */
+  treeFiles(path: string, rev: string | null): Promise<TreeFiles>;
+  /** Explorateur : contenu du fichier `file` dans la révision `rev` (`null` : HEAD). */
+  fileAt(path: string, rev: string | null, file: string): Promise<RevFile>;
   /** Blame d'un fichier : copie de travail (`rev` nul) ou version d'un commit. */
   blame(path: string, file: string, rev: string | null): Promise<FileBlame>;
   /**

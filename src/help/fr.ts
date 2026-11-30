@@ -79,7 +79,7 @@ export const fr: HelpContent = {
       title: 'Graphe et historique',
       summary: 'Lire l’historique, chercher un commit, filtrer les branches et voir un diff.',
       keywords:
-        'graphe historique commit recherche sha auteur portée branche courante masquées issues colonne diff côte à côte unifié cherry-pick revert reset statistiques',
+        'graphe historique commit recherche sha auteur portée branche courante masquées issues colonne diff côte à côte unifié cherry-pick revert reset statistiques explorateur arborescence fichiers parcourir révision',
       blocks: [
         {
           type: 'p',
@@ -111,6 +111,14 @@ export const fr: HelpContent = {
             '**Directe** montre toutes les différences entre les deux ; **Depuis la divergence**, seulement ce que la seconde apporte depuis leur ancêtre commun. Le diff de chaque fichier s’affiche à droite.',
             '**Préparer un hotfix** : depuis la branche du hotfix, comparez-la avec la branche qui contient les corrections, cochez les fichiers voulus puis **Extraire** : ils prennent leur contenu de cette révision, dans la copie de travail et l’index, prêts à être commités (un fichier absent de la révision est supprimé ; Gitsune prévient si des fichiers modifiés localement seraient remplacés).',
             'Sur les fichiers cochés, aussi : **copier les chemins**, **copier le patch** ou **l’enregistrer** (applicable avec `git apply`).',
+          ],
+        },
+        { type: 'h', text: 'Explorer les fichiers' },
+        {
+          type: 'list',
+          items: [
+            '**Explorateur** : palette de commandes ({key:palette}) › « Explorer les fichiers du dépôt », menu d’un onglet ou d’un dépôt, ou clic droit sur un commit, une branche ou un tag › « Explorer les fichiers ici ». L’arbre des fichiers de la révision s’affiche à gauche, dossier par dossier ; le fichier choisi à droite, avec coloration syntaxique, aperçu des images, cible d’un lien ou commit d’un sous-module.',
+            'Le champ **Révision** accepte une branche, un tag, un SHA ou `HEAD~3` (vide : HEAD) ; le fichier affiché reste ouvert s’il existe dans la nouvelle révision. **Rechercher un fichier** trouve un fichier par son nom dans tout l’arbre (plusieurs mots possibles, Entrée ouvre le premier). Depuis un fichier : copier son chemin, son **blame** dans cette version ou son **historique**. Clic droit sur un fichier d’un commit › « Afficher dans l’explorateur ». L’explorateur lit les commits : la copie de travail n’est jamais modifiée.',
           ],
         },
         {
@@ -625,7 +633,7 @@ export const fr: HelpContent = {
       summary:
         '« Ouvrir avec… » des hébergeurs, URL copiée, terminaux, scripts de package.json, fichiers de script et commandes personnalisées.',
       keywords:
-        'lien liens profonds gitsune baku blame historique message clonage ouvrir avec x-github-client git-client presse-papier url terminal administrateur commande dossier terminaux powershell pwsh visual studio developer vswhere invite de commandes cmd git bash wsl iterm scripts package.json npm pnpm yarn bun fichiers de script ps1 cmd bat sh mjs node python sous-dossiers monorepo commandes personnalisées exécuter',
+        'lien liens profonds gitsune baku blame historique message clonage ouvrir avec x-github-client git-client presse-papier url terminal administrateur commande dossier terminaux powershell pwsh visual studio developer vswhere invite de commandes cmd git bash wsl iterm scripts package.json npm pnpm yarn bun fichiers de script ps1 cmd bat sh mjs node python sous-dossiers monorepo commandes personnalisées exécuter masquer cacher administrateur élévation sudo uac',
       blocks: [
         {
           type: 'list',
@@ -657,6 +665,7 @@ export const fr: HelpContent = {
             '**Fichiers de script** : `.ps1` (PowerShell), `.cmd` et `.bat` (Windows), `.sh` (bash), `.mjs`, `.cjs` et `.js` (Node) et `.py` (Python), lancés par leur interpréteur ; les `.js` et `.py` seulement à la racine ou dans un dossier `scripts`, `tools`, `bin` ou `ci`, sans les fichiers de configuration (`*.config.mjs`), de tests ni les modèles. Le premier lancement montre le début du fichier dans une confirmation du système, à nouveau s’il change. La stratégie d’exécution de PowerShell s’applique : Gitsune ne la contourne pas.',
             '**Sous-dossiers** (paramètres du dépôt › Commandes, désactivé par défaut) : les `package.json` et fichiers de script sont aussi cherchés dans les sous-dossiers, jusqu’à 6 niveaux, sans les fichiers ignorés par `.gitignore`, `node_modules`, les dossiers cachés ni les sous-modules. Pratique pour un monorepo : plusieurs `package.json` deviennent un sous-menu par dossier.',
             '**Commandes personnalisées** : un script de plusieurs lignes (variables d’environnement, nettoyage, compilation…), pour tous les dépôts (Réglages › Terminal) ou un seul (paramètres du dépôt › Commandes), exécuté par le shell du terminal choisi : PowerShell, invite de commandes ou `sh`. Chaque script nouveau ou modifié est confirmé par une fenêtre du système : Gitsune ne lance que ce que vous avez approuvé.',
+            '**Masquer ou élever** (paramètres du dépôt › Commandes, et Réglages › Terminal pour les commandes de tous les dépôts) : en face de chaque script trouvé et de chaque commande, l’**œil** la retire du menu Commandes et de la palette (elle reste dans la liste, estompée, pour la réafficher) et le **bouclier** l’exécute **en administrateur** : invite de contrôle de compte sous Windows, `sudo` sous macOS et Linux (votre mot de passe est demandé dans le terminal). Dans le menu, un bouclier signale ces entrées. Passer une commande personnalisée en administrateur la fait confirmer à nouveau par une fenêtre du système.',
           ],
         },
         {

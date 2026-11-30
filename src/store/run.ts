@@ -84,3 +84,7 @@ export const useRun = create<RunState>()((set, get) => ({
 /** Commandes proposées dans le dépôt `path` : les siennes et celles de tous les dépôts. */
 export const commandsFor = (commands: CustomCommand[] | null, path: string) =>
   (commands ?? []).filter((c) => !c.repo || c.repo === path);
+
+/** Commandes du menu Commandes et de la palette du dépôt `path` : sans les masquées. */
+export const visibleCommandsFor = (commands: CustomCommand[] | null, path: string) =>
+  commandsFor(commands, path).filter((c) => !c.hidden);

@@ -57,6 +57,12 @@ pub struct CustomCommand {
     /// Dépôt où la commande est proposée (`None` : tous).
     #[serde(default)]
     pub repo: Option<String>,
+    /// Masquée du menu Commandes et de la palette (toujours dans les paramètres).
+    #[serde(default)]
+    pub hidden: bool,
+    /// Exécutée en administrateur (invite UAC sous Windows, `sudo` ailleurs).
+    #[serde(default)]
+    pub admin: bool,
 }
 
 /// Script de package.json autorisé, tel qu'il était à l'autorisation.
@@ -167,13 +173,22 @@ impl ProgramsStore {
     ) -> Result<bool, Error> {
         let command = clean_command(command)?;
         let current = self.get();
-        let known = current
-            .commands
-            .iter()
-            .any(|c| c.id == command.id && c.script == command.script);
-        if !known {
-            let shown = format!("« {} »\n\n{}", command.name, command.script);
-            if !approve(app, "Commande personnalisée", &shown) {
+        if !is_known(&current, &command) {
+            let (title, shown) = if command.admin {
+                (
+                    "Commande personnalisée (administrateur)",
+                    format!(
+                        "« {} », exécutée en administrateur :\n\n{}",
+                        command.name, command.script
+                    ),
+                )
+            } else {
+                (
+                    "Commande personnalisée",
+                    format!("« {} »\n\n{}", command.name, command.script),
+                )
+            };
+            if !approve(app, title, &shown) {
                 return Ok(false);
             }
         }
@@ -276,6 +291,7 @@ fn clean_command(command: CustomCommand) -> Result<CustomCommand, Error> {
         script: command.script.trim_end().to_string(),
         profile: filled(command.profile),
         repo: filled(command.repo),
+        ..command
     };
     if command.id.is_empty() || command.name.is_empty() {
         bail!(NameRequired);
@@ -284,6 +300,15 @@ fn clean_command(command: CustomCommand) -> Result<CustomCommand, Error> {
         bail!(CommandFailed, command.name);
     }
     Ok(command)
+}
+
+/// `command` déjà approuvée telle quelle : même script, sans élévation nouvelle (masquer une
+/// commande ou lui retirer l'élévation ne redemande rien).
+fn is_known(programs: &Programs, command: &CustomCommand) -> bool {
+    programs
+        .commands
+        .iter()
+        .any(|c| c.id == command.id && c.script == command.script && (c.admin || !command.admin))
 }
 
 /// `programs` avec `command` ajoutée, ou remplaçant celle de même identifiant (à sa place).
@@ -667,6 +692,7 @@ mod tests {
             script: script.into(),
             profile: Some(String::new()),
             repo: None,
+            ..Default::default()
         };
         let clean = clean_command(command("a", "cargo build\n\n")).unwrap();
         assert_eq!(
@@ -685,6 +711,25 @@ mod tests {
             .map(|c| c.script.as_str())
             .collect();
         assert_eq!(scripts, ["z", "y"]);
+        // Masquer ou retirer l'élévation : rien à confirmer ; élever : confirmé à nouveau.
+        let known = clean_command(command("b", "y")).unwrap();
+        let hidden = CustomCommand {
+            hidden: true,
+            ..known.clone()
+        };
+        assert!(is_known(&programs, &hidden));
+        let admin = CustomCommand {
+            admin: true,
+            ..known.clone()
+        };
+        assert!(!is_known(&programs, &admin));
+        let programs = with_command(programs, admin.clone());
+        assert!(is_known(&programs, &admin));
+        assert!(is_known(&programs, &known));
+        assert!(!is_known(
+            &programs,
+            &clean_command(command("b", "y2")).unwrap()
+        ));
         // Script de package.json : autorisé pour ce dépôt, ce dossier, ce nom et cette commande.
         let script = |repo: &str, dir: &str, command: &str| ApprovedScript {
             repo: repo.into(),

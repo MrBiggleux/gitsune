@@ -26,6 +26,9 @@ export const AgentsView = lazy(() => loaders.agents().then((m) => ({ default: m.
 export const BlameView = lazy(() => loaders.fileHistory().then((m) => ({ default: m.BlameView })));
 export const CompareView = lazy(() => loaders.compare().then((m) => ({ default: m.CompareView })));
 export const ReadmeView = lazy(() => loaders.readme().then((m) => ({ default: m.ReadmeView })));
+export const ExplorerView = lazy(() =>
+  loaders.explorer().then((m) => ({ default: m.ExplorerView })),
+);
 export const AssistantPanel = lazy(() =>
   loaders.assistant().then((m) => ({ default: m.AssistantPanel })),
 );

@@ -10,7 +10,13 @@ import { useRun } from '../store/run';
 import { useSettings } from '../store/settings';
 import { attempt, notify } from '../store/toasts';
 import { backend } from './backend';
-import type { CustomCommand, ScriptKind, TerminalProfile } from './types';
+import type {
+  CustomCommand,
+  RepoScripts,
+  ScriptKind,
+  ScriptOptions,
+  TerminalProfile,
+} from './types';
 
 /** Libellé d'un profil (« PowerShell 7 », « Developer PowerShell · VS Professional 2026 »…). */
 export const profileLabel = (profile: TerminalProfile, tr: Translate = t) =>
@@ -40,32 +46,97 @@ export function scriptProfileFor(path: string, profiles: TerminalProfile[]): str
   return profile && runsScripts(profile) ? profile.id : null;
 }
 
-/** Lance `run` avec le profil des scripts du dépôt ; `false` du moteur : refusé à la confirmation. */
+/** Clé des options d'un script de package.json (dossier, nom). */
+export const packageScriptKey = (dir: string, name: string) => `package:${dir}:${name}`;
+
+/** Clé des options d'un fichier de script (chemin relatif au dépôt). */
+export const scriptFileKey = (file: string) => `file:${file}`;
+
+const NO_OPTIONS: ScriptOptions = {};
+
+/** Options du script `key` du dépôt `path` (masqué, administrateur). */
+export const scriptOptionsFor = (path: string, key: string): ScriptOptions =>
+  useSettings.getState().scriptOptions[path]?.[key] ?? NO_OPTIONS;
+
+/**
+ * Change les options du script `key` du dépôt `path`. Une option désactivée est retirée, un
+ * script sans option aussi, puis le dépôt sans script (réglages exportés plus courts).
+ */
+export function setScriptOptions(path: string, key: string, patch: ScriptOptions) {
+  const all = useSettings.getState().scriptOptions;
+  const merged = { ...all[path]?.[key], ...patch };
+  const options: ScriptOptions = {};
+  if (merged.hidden) options.hidden = true;
+  if (merged.admin) options.admin = true;
+  const repo = { ...all[path] };
+  if (Object.keys(options).length) repo[key] = options;
+  else delete repo[key];
+  const next = { ...all };
+  if (Object.keys(repo).length) next[path] = repo;
+  else delete next[path];
+  useSettings.getState().set({ scriptOptions: next });
+}
+
+/**
+ * Scripts du dépôt proposés dans le menu Commandes et la palette : sans ceux que ses
+ * `options` (réglage `scriptOptions` du dépôt) masquent ; un package.json dont tous les
+ * scripts le sont disparaît.
+ */
+export function visibleScripts(
+  scripts: RepoScripts,
+  options: Record<string, ScriptOptions> | undefined,
+): RepoScripts {
+  if (!options) return scripts;
+  return {
+    ...scripts,
+    packages: scripts.packages
+      .map((p) => ({
+        ...p,
+        scripts: p.scripts.filter((s) => !options[packageScriptKey(p.dir, s.name)]?.hidden),
+      }))
+      .filter((p) => p.scripts.length > 0),
+    files: scripts.files.filter((f) => !options[scriptFileKey(f.path)]?.hidden),
+  };
+}
+
+/**
+ * Lance `run` avec le profil des scripts du dépôt et l'élévation du script `key` ; `false` du
+ * moteur : refusé à la confirmation.
+ */
 async function runScript(
   path: string,
+  key: string,
   name: string,
-  run: (profile: string | null) => Promise<boolean>,
+  run: (profile: string | null, admin: boolean) => Promise<boolean>,
 ) {
   const profiles = await useRun
     .getState()
     .loadProfiles()
     .catch(() => []);
-  const ok = await attempt(t('run.failed', { name }), () => run(scriptProfileFor(path, profiles)));
+  const admin = scriptOptionsFor(path, key).admin ?? false;
+  const ok = await attempt(t('run.failed', { name }), () =>
+    run(scriptProfileFor(path, profiles), admin),
+  );
   if (ok === false)
     notify.error(t('run.failed', { name }), { code: 'programNotApproved', subject: name });
 }
 
 /**
  * Exécute le script `name` du package.json du dossier `dir` (vide : la racine) dans un
- * terminal ouvert dans ce dossier (autorisé une fois par le moteur).
+ * terminal ouvert dans ce dossier (autorisé une fois par le moteur), en administrateur si
+ * ses options le demandent.
  */
 export function runPackageScript(path: string, dir: string, name: string) {
-  return runScript(path, name, (profile) => backend.runPackageScript(path, dir, name, profile));
+  return runScript(path, packageScriptKey(dir, name), name, (profile, admin) =>
+    backend.runPackageScript(path, dir, name, profile, admin),
+  );
 }
 
 /** Exécute le fichier de script `file` dans un terminal ouvert dans son dossier. */
 export function runScriptFile(path: string, file: string) {
-  return runScript(path, fileName(file), (profile) => backend.runScriptFile(path, file, profile));
+  return runScript(path, scriptFileKey(file), fileName(file), (profile, admin) =>
+    backend.runScriptFile(path, file, profile, admin),
+  );
 }
 
 /** Nom d'un fichier (dernier élément de son chemin relatif). */

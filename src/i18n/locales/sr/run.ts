@@ -34,6 +34,14 @@ export const run: Messages['run'] = {
   failed: 'Pokretanje „{name}” nije uspelo',
   loadFailed: 'Čitanje komandi nije uspelo',
   saveFailed: 'Čuvanje komande nije uspelo',
+  options: {
+    hide: 'Sakrij iz menija Komande',
+    show: 'Prikaži u meniju Komande',
+    admin: 'Pokreni kao administrator',
+    adminOff: 'Ne pokreći više kao administrator',
+    sudo: 'Pokreni sa sudo (administrator)',
+    sudoOff: 'Ne pokreći više sa sudo',
+  },
   editor: {
     add: 'Nova komanda',
     name: 'Naziv',
@@ -67,6 +75,8 @@ export const run: Messages['run'] = {
       'PowerShell (.ps1), komandna linija (.cmd, .bat), ljuska (.sh), Node (.mjs, .cjs, .js) i Python (.py). Fajlovi .js i .py samo u korenu ili u folderu scripts, tools, bin ili ci.',
     noScripts: 'Nema skripti u korenu ovog repozitorijuma.',
     noScriptsDeep: 'Nema skripti u ovom repozitorijumu.',
+    optionsHint:
+      'Oko: sakrij skriptu iz menija Komande i palete. Štit: pokreni je kao administrator (upit Windowsa, ili sudo i vaša lozinka u terminalu).',
     scriptProfile: 'Pokreni skripte u',
     scriptProfileDesc:
       'Na primer Developer PowerShell iz Visual Studija, za projekat koji prevodi nativni kod.',

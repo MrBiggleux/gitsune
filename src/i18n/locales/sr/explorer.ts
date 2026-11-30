@@ -1,0 +1,28 @@
+import type { Messages } from '../../index';
+
+export const explorer: Messages['explorer'] = {
+  title: 'Istraživač',
+  back: 'Nazad na graf',
+  palette: 'Istraži fajlove repozitorijuma',
+  menu: 'Istraži fajlove ovde',
+  showFile: 'Prikaži u istraživaču',
+  revision: 'Revizija',
+  revisionHint: 'Grana, tag ili commit (prazno: HEAD). Enter: prikaži.',
+  search: 'Pretraži fajl…',
+  clear: 'Obriši pretragu',
+  searching: 'Čitanje liste fajlova…',
+  noMatch: 'Nijedan fajl ne odgovara.',
+  truncated: 'Ogroman repozitorijum: pretraga u delu fajlova.',
+  empty: 'Ovaj repozitorijum još nema commit.',
+  pick: 'Izaberite fajl u stablu.',
+  loadFailed: 'Čitanje nije uspelo',
+  binary: 'Binarni fajl: bez pregleda.',
+  tooLarge: 'Fajl je prevelik za prikaz.',
+  symlink: 'Simbolička veza ka {target}',
+  submodule: 'Podmodul, na commitu {sha}',
+  lines: { one: '{count} red', few: '{count} reda', other: '{count} redova' },
+  blame: 'Blame',
+  history: 'Istorija',
+  copyPath: 'Kopiraj putanju',
+  copied: 'Putanja kopirana',
+};

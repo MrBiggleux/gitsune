@@ -4181,6 +4181,72 @@ fn blame_copie_de_travail_et_commit() {
 }
 
 #[test]
+fn explorateur_arbre_fichiers_et_contenu() {
+    let r = Repo::new();
+    // Dépôt sans commit : arbre vide, pas d'erreur.
+    let empty = explorer::tree_entries(r.p(), None, "").unwrap();
+    assert_eq!((empty.commit, empty.entries.len()), (None, 0));
+    assert!(explorer::tree_files(r.p(), None).unwrap().files.is_empty());
+
+    let c1 = r.commit("src/main.rs", "fn main() {}\n", "premier");
+    r.commit("README.md", "# Titre\r\nTexte\n", "readme");
+    r.write("logo.png", "\u{89}PNG\r\n\u{1a}\n\0\0");
+    r.write("src/lib/mod.rs", "pub mod a;\n");
+    index::stage(r.p(), &["logo.png".into(), "src/lib/mod.rs".into()]).unwrap();
+    let c3 = index::commit(r.p(), "image", false).unwrap();
+    // Copie de travail modifiée : l'explorateur lit les objets, pas les fichiers.
+    r.write("README.md", "changé\n");
+
+    let root = explorer::tree_entries(r.p(), None, "").unwrap();
+    assert_eq!(root.commit.as_deref(), Some(c3.as_str()));
+    let names: Vec<(&str, explorer::EntryKind)> = root
+        .entries
+        .iter()
+        .map(|e| (e.name.as_str(), e.kind))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("src", explorer::EntryKind::Dir),
+            ("logo.png", explorer::EntryKind::File),
+            ("README.md", explorer::EntryKind::File),
+        ]
+    );
+    assert_eq!(root.entries[2].size, Some(15));
+    let src = explorer::tree_entries(r.p(), None, "/src/").unwrap();
+    let paths: Vec<&str> = src.entries.iter().map(|e| e.path.as_str()).collect();
+    assert_eq!(paths, ["src/lib", "src/main.rs"]);
+    assert!(explorer::tree_entries(r.p(), None, "src/main.rs").is_err());
+    assert!(explorer::tree_entries(r.p(), None, "absent").is_err());
+    // Révision plus ancienne : seulement src/main.rs.
+    let old = explorer::tree_entries(r.p(), Some(&c1), "").unwrap();
+    assert_eq!(old.entries.len(), 1);
+    assert!(explorer::tree_entries(r.p(), Some("pas-une-ref"), "").is_err());
+
+    let all = explorer::tree_files(r.p(), Some("HEAD")).unwrap();
+    let mut files = all.files.clone();
+    files.sort();
+    assert_eq!(
+        files,
+        ["README.md", "logo.png", "src/lib/mod.rs", "src/main.rs"]
+    );
+    assert!(!all.truncated);
+
+    let readme = explorer::file_at(r.p(), None, "README.md").unwrap();
+    assert_eq!(readme.lines, ["# Titre", "Texte"]);
+    assert_eq!(readme.commit, c3);
+    assert!(!readme.binary && readme.media.is_none());
+    let logo = explorer::file_at(r.p(), None, "logo.png").unwrap();
+    assert!(logo.binary && logo.lines.is_empty());
+    assert_eq!(
+        logo.media.as_ref().and_then(|m| m.mime.as_deref()),
+        Some("image/png")
+    );
+    assert!(explorer::file_at(r.p(), Some(&c1), "README.md").is_err());
+    assert!(explorer::file_at(r.p(), None, "src").is_err());
+}
+
+#[test]
 fn historique_d_un_fichier_avec_renommage() {
     let r = Repo::new();
     let c1 = r.commit("ancien.txt", "un\ndeux\ntrois\nquatre\ncinq\n", "création");

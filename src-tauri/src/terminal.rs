@@ -738,6 +738,16 @@ pub fn sh_script(path: &str, body: &str) -> String {
     )
 }
 
+/// Corps exécuté avec `sudo` (macOS, Linux) : le mot de passe est demandé dans le terminal.
+/// `PATH` est gardé (Node, Cargo… installés pour l'utilisateur, absents du `secure_path` de
+/// sudo) ; le shell est celui du script (bash s'il est là).
+pub fn sudo_body(body: &str) -> String {
+    format!(
+        "sudo env \"PATH=$PATH\" \"${{BASH:-/bin/sh}}\" -c {}",
+        sh_quote(body.trim_end())
+    )
+}
+
 /// PowerShell par défaut : la version 7 si elle est installée.
 fn default_powershell(has: &dyn Fn(&str) -> bool) -> &'static str {
     if has("pwsh.exe") {
@@ -807,6 +817,29 @@ pub fn script_in(
         }
         Shell::None => None,
     }
+}
+
+/// Comme `script_in`, avec élévation (`admin`) : terminal lancé en administrateur sous
+/// Windows (invite UAC ; le script va lui-même dans le dossier, un processus élevé ne reçoit
+/// pas le dossier courant), `body` exécuté par `sudo` ailleurs.
+pub fn script_as(
+    os: Os,
+    profile: Option<&TerminalProfile>,
+    path: &str,
+    body: &str,
+    admin: bool,
+    has: &dyn Fn(&str) -> bool,
+) -> Option<Plan> {
+    let sudo;
+    let body = if admin && os != Os::Windows && shell_of(os, profile) == Shell::Posix {
+        sudo = sudo_body(body);
+        sudo.as_str()
+    } else {
+        body
+    };
+    let mut plan = script_in(os, profile, path, body, has)?;
+    plan.launch.elevated = admin && os == Os::Windows;
+    Some(plan)
 }
 
 /// Terminal du profil `profile` ouvert dans `path` (`admin` : élevé, Windows). Le dossier
@@ -893,10 +926,12 @@ fn execute(plan: Plan, path: &str) -> Result<(), Error> {
 }
 
 /// Ouvre un terminal dans `path` qui exécute le script que `body` écrit pour le shell du
-/// profil (`profile` : identifiant, sinon le shell par défaut des scripts).
+/// profil (`profile` : identifiant, sinon le shell par défaut des scripts), en
+/// administrateur si `admin` (invite UAC sous Windows, `sudo` ailleurs).
 pub fn run_in(
     path: &str,
     profile: Option<&str>,
+    admin: bool,
     body: impl FnOnce(Shell) -> Result<String, Error>,
 ) -> Result<(), Error> {
     if !Path::new(path).is_dir() {
@@ -907,7 +942,7 @@ pub fn run_in(
         .map(find_profile)
         .transpose()?;
     let text = body(shell_of(CURRENT, profile.as_ref()))?;
-    let plan = script_in(CURRENT, profile.as_ref(), path, &text, &in_path)
+    let plan = script_as(CURRENT, profile.as_ref(), path, &text, admin, &in_path)
         .ok_or_else(|| err!(TerminalNotFound))?;
     execute(plan, path)
 }
@@ -1188,6 +1223,50 @@ mod tests {
         let plan = script_in(Os::Linux, Some(&kitty), "/a", "make", &|_| true).unwrap();
         assert_eq!(plan.launch, launch("kitty", &["bash", FILE]));
         assert_eq!(script_in(Os::Linux, None, "/a", "make", &|_| false), None);
+    }
+
+    #[test]
+    fn scripts_en_administrateur() {
+        let pwsh = |n: &str| n == "pwsh.exe";
+        // Windows : même script, terminal élevé (invite UAC), dossier dans le script.
+        let plan = script_as(Os::Windows, None, r"C:\a", "npm run build", true, &pwsh).unwrap();
+        assert!(plan.launch.elevated);
+        assert!(plan.launch.args[2].starts_with(r"Set-Location -LiteralPath 'C:\a'"));
+        let vs_cmd = profile_of(Os::Windows, Tool::VsCmd);
+        let plan = script_as(Os::Windows, Some(&vs_cmd), r"C:\a", "nmake", true, &pwsh).unwrap();
+        assert!(plan.launch.elevated);
+        assert!(plan.file.unwrap().content.contains(r#"cd /d "C:\a""#));
+        let plan = script_as(Os::Windows, None, r"C:\a", "x", false, &pwsh).unwrap();
+        assert!(!plan.launch.elevated);
+        // macOS, Linux : corps passé à sudo, PATH gardé ; jamais « élevé » au lancement.
+        let plan = script_as(Os::Mac, None, "/a", "npm run 'x'", true, &|_| false).unwrap();
+        assert!(!plan.launch.elevated);
+        assert!(plan
+            .file
+            .unwrap()
+            .content
+            .contains(r#"sudo env "PATH=$PATH" "${BASH:-/bin/sh}" -c 'npm run '\''x'\'''"#));
+        let plan = script_as(Os::Linux, None, "/a", "make", false, &|_| true).unwrap();
+        assert!(!plan.file.unwrap().content.contains("sudo"));
+    }
+
+    /// Corps passé à `sudo` relu tel quel par le shell (apostrophes, plusieurs lignes) ;
+    /// `sudo` remplacé par `command` pour ne rien demander.
+    #[cfg(unix)]
+    #[test]
+    fn corps_sudo_reel() {
+        let dir = tempfile::tempdir().unwrap();
+        let body = "printf '%s\\n' \"l'un\" > sortie\necho deux >> sortie";
+        let line = sudo_body(body).replacen("sudo ", "command ", 1);
+        let status = Command::new("sh")
+            .arg("-c")
+            .arg(&line)
+            .current_dir(dir.path())
+            .status()
+            .unwrap();
+        assert!(status.success());
+        let out = std::fs::read_to_string(dir.path().join("sortie")).unwrap();
+        assert_eq!(out, "l'un\ndeux\n");
     }
 
     #[test]

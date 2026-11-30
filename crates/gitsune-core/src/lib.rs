@@ -16,6 +16,7 @@ mod config_text;
 pub mod conflicts;
 pub mod deploy_rules;
 pub mod diff;
+pub mod explorer;
 pub mod external;
 pub mod flow;
 pub mod gitignore;

@@ -4772,7 +4772,7 @@
 }
 .package-script {
   display: grid;
-  grid-template-columns: auto minmax(90px, auto) minmax(0, 1fr);
+  grid-template-columns: auto minmax(90px, auto) minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 3px 10px 3px 4px;
@@ -4786,6 +4786,18 @@
 }
 .package-script-name {
   font-weight: 600;
+}
+/* Script ou commande masqué du menu Commandes : estompé, ses options restent nettes. */
+.package-script.is-hidden .package-script-name,
+.package-script.is-hidden .package-script-command,
+.command-row.is-hidden .command-main,
+.command-row.is-hidden .command-icon {
+  opacity: 0.5;
+}
+/* Bascules d'un script ou d'une commande : masquer, exécuter en administrateur. */
+.run-options {
+  display: inline-flex;
+  gap: 2px;
 }
 .package-script-command {
   overflow: hidden;

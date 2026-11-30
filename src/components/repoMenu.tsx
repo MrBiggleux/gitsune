@@ -2,6 +2,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   FileText,
+  FolderTree,
   FolderOpen,
   Group,
   RefreshCw,
@@ -109,6 +110,11 @@ export function placeMenuItems(path: string, hosted?: HostedRepo | null): MenuIt
       label: t('readme.palette'),
       icon: <FileText size={15} />,
       onClick: () => void openRepoView(path, { kind: 'readme', file: null }),
+    },
+    {
+      label: t('explorer.palette'),
+      icon: <FolderTree size={15} />,
+      onClick: () => void openRepoView(path, { kind: 'explorer', rev: null, file: null }),
     },
     {
       label: t('repo.toolbar.terminal'),

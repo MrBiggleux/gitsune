@@ -1,0 +1,28 @@
+import type { Messages } from '../../index';
+
+export const explorer: Messages['explorer'] = {
+  title: 'Explorer',
+  back: 'Back to graph',
+  palette: 'Explore repository files',
+  menu: 'Explore files here',
+  showFile: 'Show in explorer',
+  revision: 'Revision',
+  revisionHint: 'Branch, tag or commit (empty: HEAD). Enter: show.',
+  search: 'Search for a file…',
+  clear: 'Clear search',
+  searching: 'Reading the file list…',
+  noMatch: 'No matching file.',
+  truncated: 'Huge repository: searching part of the files.',
+  empty: 'This repository has no commit yet.',
+  pick: 'Choose a file in the tree.',
+  loadFailed: 'Could not read',
+  binary: 'Binary file: no preview.',
+  tooLarge: 'File too large to display.',
+  symlink: 'Symbolic link to {target}',
+  submodule: 'Submodule, at commit {sha}',
+  lines: { one: '{count} line', other: '{count} lines' },
+  blame: 'Blame',
+  history: 'History',
+  copyPath: 'Copy path',
+  copied: 'Path copied',
+};

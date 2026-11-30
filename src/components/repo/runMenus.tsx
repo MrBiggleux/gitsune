@@ -10,12 +10,14 @@ import {
   SquareTerminal,
   Zap,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { t, type Translate } from '../../i18n';
 import { openTerminal } from '../../lib/open';
 import { isWindows } from '../../lib/platform';
 import {
   fileDir,
   fileName,
+  packageScriptKey,
   profileLabel,
   profileName,
   runCustomCommand,
@@ -23,11 +25,14 @@ import {
   runScriptFile,
   runsScripts,
   SCRIPT_RUNNERS,
+  scriptFileKey,
+  scriptOptionsFor,
   shortCommand,
+  visibleScripts,
 } from '../../lib/run';
 import { formatShortcut } from '../../lib/shortcuts';
 import type { PackageScripts, ScriptFile, ScriptKind, TerminalProfile } from '../../lib/types';
-import { commandsFor, useRun } from '../../store/run';
+import { useRun, visibleCommandsFor } from '../../store/run';
 import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
 import type { MenuEntry, MenuItem } from '../Menu';
@@ -40,6 +45,10 @@ const MAX_SCRIPTS_INLINE = 12;
 export const scriptFileIcon = (kind: ScriptKind, size = 15) =>
   kind === 'node' || kind === 'python' ? <FileCode size={size} /> : <FileTerminal size={size} />;
 
+/** Icône d'un script exécuté en administrateur (bouclier), sinon `icon`. */
+const adminIcon = (admin: boolean | undefined, icon: ReactNode) =>
+  admin ? <ShieldAlert size={15} /> : icon;
+
 /** Libellé du dossier d'un package.json ou d'un fichier (vide : la racine du dépôt). */
 export const folderLabel = (dir: string) => dir || t('run.repoRoot');
 
@@ -47,7 +56,10 @@ export const folderLabel = (dir: string) => dir || t('run.repoRoot');
 const packageEntries = (path: string, package_: PackageScripts): MenuEntry[] =>
   package_.scripts.map((s) => ({
     label: s.name,
-    icon: <Play size={15} />,
+    icon: adminIcon(
+      scriptOptionsFor(path, packageScriptKey(package_.dir, s.name)).admin,
+      <Play size={15} />,
+    ),
     shortcut: shortCommand(s.command),
     onClick: () => void runPackageScript(path, package_.dir, s.name),
   }));
@@ -90,7 +102,7 @@ function fileItems(path: string, files: ScriptFile[]): MenuItem[] {
   if (files.length === 0) return [];
   const entry = (f: ScriptFile, label: string): MenuEntry => ({
     label,
-    icon: scriptFileIcon(f.kind),
+    icon: adminIcon(scriptOptionsFor(path, scriptFileKey(f.path)).admin, scriptFileIcon(f.kind)),
     shortcut: SCRIPT_RUNNERS[f.kind],
     onClick: () => void runScriptFile(path, f.path),
   });
@@ -172,7 +184,8 @@ export async function terminalMenu(path: string): Promise<MenuItem[]> {
 /**
  * Menu du bouton Commandes : scripts des package.json et fichiers de script (relus à chaque
  * ouverture, là où les paramètres du dépôt disent de chercher), commandes personnalisées du
- * dépôt, puis leur gestion.
+ * dépôt, puis leur gestion. Les scripts et commandes masqués n'y sont pas ; ceux exécutés en
+ * administrateur portent un bouclier.
  */
 export async function commandsMenu(path: string): Promise<MenuItem[]> {
   const run = useRun.getState();
@@ -181,9 +194,9 @@ export async function commandsMenu(path: string): Promise<MenuItem[]> {
     run.loadCommands().catch(() => []),
     run.loadProfiles().catch(() => [] as TerminalProfile[]),
   ]);
-  const mine = commandsFor(commands, path).map((c): MenuEntry => ({
+  const mine = visibleCommandsFor(commands, path).map((c): MenuEntry => ({
     label: c.name,
-    icon: <Zap size={15} />,
+    icon: adminIcon(c.admin, <Zap size={15} />),
     // Terminal de la commande, abrégé : le nom doit rester lisible.
     shortcut: shortCommand(profileName(c.profile, profiles) ?? '', 24) || undefined,
     onClick: () => void runCustomCommand(path, c),
@@ -193,7 +206,8 @@ export async function commandsMenu(path: string): Promise<MenuItem[]> {
     icon: <Settings2 size={15} />,
     onClick: () => useUi.getState().open({ kind: 'repo-settings', path, section: 'commands' }),
   };
-  const found = [...packageItems(path, scripts.packages), ...fileItems(path, scripts.files)];
+  const shown = visibleScripts(scripts, useSettings.getState().scriptOptions[path]);
+  const found = [...packageItems(path, shown.packages), ...fileItems(path, shown.files)];
   return [
     ...found,
     scripts.truncated && { label: t('run.truncated'), disabled: true },
