@@ -4,6 +4,7 @@ import {
   Archive,
   FileText,
   FolderTree,
+  ListRestart,
   Eraser,
   ArrowDownToLine,
   ChartColumnBig,
@@ -387,6 +388,12 @@ function useCommands(close: () => void): Command[] {
         label: label('readme.palette'),
         icon: <FileText size={15} />,
         run: act(() => useRepos.getState().setView(p, { kind: 'readme', file: null })),
+      });
+      add({
+        id: 'interactive-rebase',
+        label: label('rebase.palette'),
+        icon: <ListRestart size={15} />,
+        run: act(() => ui.open({ kind: 'interactive-rebase', path: p, from: null })),
       });
       add({
         id: 'explorer',

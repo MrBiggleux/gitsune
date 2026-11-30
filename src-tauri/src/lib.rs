@@ -300,6 +300,8 @@ pub fn run() {
             commands::merge_states,
             commands::merge,
             commands::rebase,
+            commands::interactive_rebase_todo,
+            commands::interactive_rebase,
             commands::cherry_pick,
             commands::revert,
             commands::reset,

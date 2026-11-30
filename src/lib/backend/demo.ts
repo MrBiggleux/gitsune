@@ -1544,6 +1544,20 @@ function mergeInto(
 }
 
 /** Rejoue les commits de HEAD absents de `onto` par-dessus `onto`. */
+/** Démo : commits de HEAD à `base` exclu (premiers parents), du plus récent au plus ancien. */
+function demoChain(repo: DemoRepo, head: string, base: string | null): DemoCommit[] {
+  const out: DemoCommit[] = [];
+  let id: string | undefined = head;
+  while (id && id !== base) {
+    if (out.length >= 300) fail('tooManyCommits', '300');
+    const commit: DemoCommit = repo.commits.get(id)!;
+    out.push(commit);
+    id = commit.parents[0];
+  }
+  if (base && id !== base) fail('notInHistory', base.slice(0, 7));
+  return out;
+}
+
 function rebaseOnto(repo: DemoRepo, onto: Resolved): RebaseOutcome {
   const head = requireHead(repo);
   const ontoSet = ancestors(repo, [onto.id]);
@@ -3165,6 +3179,110 @@ export const demoBackend: Backend = {
     const repo = repoAt(path);
     requireClean(repo);
     return rebaseOnto(repo, resolveRef(repo, onto));
+  },
+  async interactiveRebaseTodo(path, from) {
+    await read();
+    const repo = repoAt(path);
+    const head = requireHead(repo);
+    const upstream = upstreamOf(repo, repo.head.branch);
+    const pushed = upstream ? ancestors(repo, [repo.remoteBranches.get(upstream)!]) : new Set();
+    let chain: DemoCommit[];
+    if (from) {
+      const first = resolveRef(repo, from).id;
+      chain = [];
+      let id: string | undefined = head;
+      while (id && chain.length < 300) {
+        const commit: DemoCommit = repo.commits.get(id)!;
+        chain.push(commit);
+        if (id === first) break;
+        id = commit.parents[0];
+      }
+      if (chain.at(-1)?.id !== first) fail('notInHistory', from.slice(0, 7));
+      if (chain.some((c) => c.parents.length > 1)) fail('mergeCommit', 'Rebase interactif');
+    } else {
+      chain = [];
+      for (const limit of [300, 10]) {
+        let id: string | undefined = head;
+        while (id && chain.length < limit) {
+          const commit: DemoCommit = repo.commits.get(id)!;
+          if (commit.parents.length > 1 || (limit === 300 && (!upstream || pushed.has(id)))) break;
+          chain.push(commit);
+          id = commit.parents[0];
+        }
+        if (chain.length) break;
+      }
+      if (!chain.length) fail('mergeCommit', 'Rebase interactif');
+    }
+    return copy({
+      base: chain.at(-1)!.parents[0] ?? null,
+      head,
+      branch: repo.head.branch,
+      commits: chain.reverse().map((c) => ({
+        commit: summaryOf(c),
+        message: c.message,
+        pushed: pushed.has(c.id),
+      })),
+    });
+  },
+  async interactiveRebase(path, base, head, steps) {
+    await write();
+    const repo = repoAt(path);
+    requireClean(repo);
+    if (requireHead(repo) !== head) fail('headMoved');
+    const original = demoChain(repo, head, base).reverse();
+    const ids = new Set(original.map((c) => c.id));
+    if (steps.length !== ids.size || !steps.every((s) => ids.has(s.id))) fail('headMoved');
+    // Comme le moteur : un commit déplacé avant un autre qui touche les mêmes fichiers ne
+    // s'applique plus ; rien n'est modifié.
+    const rank = new Map(original.map((c, i) => [c.id, i]));
+    const kept = steps.filter((s) => s.action !== 'drop');
+    for (let i = 0; i < kept.length; i++)
+      for (const earlier of kept.slice(i + 1)) {
+        if (rank.get(earlier.id)! > rank.get(kept[i].id)!) continue;
+        const moved = repo.commits.get(kept[i].id)!;
+        const files = moved.files
+          .map((f) => f.path)
+          .filter((p) => repo.commits.get(earlier.id)!.files.some((f) => f.path === p));
+        if (files.length)
+          return {
+            outcome: 'conflict',
+            head: null,
+            rewritten: 0,
+            conflict: { commit: summaryOf(moved), files },
+          };
+      }
+    const groups: { source: DemoCommit; message: string | null; members: DemoCommit[] }[] = [];
+    for (const step of steps) {
+      if (step.action === 'drop') continue;
+      const commit = repo.commits.get(step.id)!;
+      if ((step.action === 'squash' || step.action === 'fixup') && groups.length)
+        groups.at(-1)!.members.push(commit);
+      else groups.push({ source: commit, message: step.message, members: [] });
+    }
+    let tip: string | null = base;
+    let rewritten = 0;
+    for (const { source, message: edited, members } of groups) {
+      const message = edited ? `${edited.trim()}\n` : source.message;
+      if (!members.length && message === source.message && (source.parents[0] ?? null) === tip) {
+        tip = source.id;
+        continue;
+      }
+      const files = [source, ...members].flatMap((c) => copy(c.files));
+      tip = newCommit(
+        repo,
+        message,
+        tip ? [tip] : [],
+        [...new Map(files.map((f) => [f.path, f])).values()],
+        undefined,
+        { author: { ...source.author } },
+      ).id;
+      rewritten += 1 + members.length;
+    }
+    if (!tip) return fail('nothingToCommit');
+    if (tip === head) return { outcome: 'unchanged', head, rewritten: 0, conflict: null };
+    moveHead(repo, tip);
+    changed(repo);
+    return { outcome: 'done', head: tip, rewritten, conflict: null };
   },
   async cherryPick(path, id) {
     await write();

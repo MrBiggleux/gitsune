@@ -4872,3 +4872,189 @@ fn comparaison_de_branches_et_extraction_pour_un_hotfix() {
     assert_eq!(staged, ["a.txt", "b.txt", "src/c.txt"]);
     assert!(compare::checkout_files(r.p(), "feature", &["../dehors.txt".into()]).is_err());
 }
+
+/* ── Rebase interactif ─────────────────────────────────────────────────────── */
+
+/// Messages des commits de HEAD, du plus récent au plus ancien (premiers parents).
+fn first_parent_messages(r: &Repo) -> Vec<String> {
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let mut out = Vec::new();
+    let mut current = repo.head().unwrap().peel_to_commit().ok();
+    while let Some(c) = current {
+        out.push(c.message().unwrap().trim().to_string());
+        current = c.parent(0).ok();
+    }
+    out
+}
+
+fn step(id: &str, action: interactive::TodoAction, message: Option<&str>) -> interactive::TodoStep {
+    interactive::TodoStep {
+        id: id.into(),
+        action,
+        message: message.map(str::to_string),
+    }
+}
+
+#[test]
+fn rebase_interactif_reordonner_renommer_fusionner_supprimer() {
+    use interactive::{InteractiveOutcome, TodoAction::*};
+    let r = Repo::new();
+    let base = r.commit("base.txt", "base\n", "base");
+    let a = r.commit("a.txt", "a\n", "A");
+    let b = r.commit("b.txt", "b\n", "B");
+    let c = r.commit("c.txt", "c\n", "C");
+    let d = r.commit("d.txt", "d\n", "D");
+
+    // Sans branche suivie : les derniers commits, jusqu'au premier.
+    let auto = interactive::todo(r.p(), None).unwrap();
+    assert_eq!(auto.base, None);
+    assert_eq!(auto.commits.len(), 5);
+    // À partir de A : A à D, du plus ancien au plus récent, rejoués sur base.
+    let todo = interactive::todo(r.p(), Some(&a)).unwrap();
+    assert_eq!(todo.base.as_deref(), Some(base.as_str()));
+    let ids: Vec<&str> = todo.commits.iter().map(|c| c.commit.id.as_str()).collect();
+    assert_eq!(ids, [a.as_str(), b.as_str(), c.as_str(), d.as_str()]);
+    assert_eq!(todo.commits[0].message.trim(), "A");
+    assert!(todo.commits.iter().all(|c| !c.pushed));
+
+    // Même ordre, même message : rien ne change.
+    let same: Vec<_> = ids.iter().map(|id| step(id, Pick, None)).collect();
+    let unchanged = interactive::run(r.p(), todo.base.as_deref(), &todo.head, &same).unwrap();
+    assert_eq!(unchanged.outcome, InteractiveOutcome::Unchanged);
+
+    // D en premier, A renommé et B fondu dedans (message du groupe), C supprimé.
+    let steps = [
+        step(&d, Pick, None),
+        step(&a, Reword, Some("A et B\n\ndétail")),
+        step(&b, Squash, None),
+        step(&c, Drop, None),
+    ];
+    let done = interactive::run(r.p(), todo.base.as_deref(), &todo.head, &steps).unwrap();
+    assert_eq!(done.outcome, InteractiveOutcome::Done);
+    assert_eq!(done.rewritten, 3);
+    assert_eq!(first_parent_messages(&r), ["A et B\n\ndétail", "D", "base"]);
+    // C supprimé : son fichier quitte la copie de travail ; ORIG_HEAD permet de revenir.
+    assert!(!r.path.join("c.txt").exists());
+    assert_eq!(r.read("a.txt"), "a\n");
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let orig = repo.find_reference("ORIG_HEAD").unwrap().target().unwrap();
+    assert_eq!(orig.to_string(), d);
+    // Auteur d'origine gardé, sur la branche courante.
+    let head = repo.head().unwrap();
+    assert!(head.is_branch());
+    assert_eq!(
+        head.peel_to_commit().unwrap().author().name(),
+        Ok("Testeur")
+    );
+    assert!(diff::status(r.p(), false).unwrap().unstaged.is_empty());
+
+    // Fixup (message du commit gardé seul) et squash sans message (messages réunis).
+    let e = r.commit("e.txt", "e\n", "E");
+    let f = r.commit("f.txt", "f\n", "F");
+    let g = r.commit("g.txt", "g\n", "G");
+    let todo = interactive::todo(r.p(), Some(&e)).unwrap();
+    let steps = [
+        step(&e, Pick, None),
+        step(&f, Fixup, None),
+        step(&g, Squash, None),
+    ];
+    interactive::run(r.p(), todo.base.as_deref(), &todo.head, &steps).unwrap();
+    assert_eq!(first_parent_messages(&r)[0], "E\n\nG");
+    assert_eq!(r.read("f.txt"), "f\n");
+}
+
+#[test]
+fn rebase_interactif_conflit_et_refus_sans_rien_toucher() {
+    use interactive::TodoAction::*;
+    let r = Repo::new();
+    r.commit("f.txt", "un\n", "base");
+    let x = r.commit("f.txt", "deux\n", "X");
+    let y = r.commit("f.txt", "trois\n", "Y");
+    let todo = interactive::todo(r.p(), Some(&x)).unwrap();
+
+    // Y avant X : Y ne s'applique plus. Rien n'a bougé.
+    let swapped = [step(&y, Pick, None), step(&x, Pick, None)];
+    let result = interactive::run(r.p(), todo.base.as_deref(), &todo.head, &swapped).unwrap();
+    assert_eq!(result.outcome, interactive::InteractiveOutcome::Conflict);
+    let conflict = result.conflict.unwrap();
+    assert_eq!(
+        (conflict.commit.id.as_str(), conflict.files.as_slice()),
+        (y.as_str(), &["f.txt".to_string()][..])
+    );
+    assert_eq!(first_parent_messages(&r), ["Y", "X", "base"]);
+    assert_eq!(r.read("f.txt"), "trois\n");
+
+    // La branche a bougé depuis la préparation.
+    let picks = [step(&x, Pick, None), step(&y, Reword, Some("Y2"))];
+    let err = interactive::run(r.p(), todo.base.as_deref(), &x, &picks).unwrap_err();
+    assert_eq!(err.code, error::ErrorCode::HeadMoved);
+    // Étapes incomplètes.
+    let err = interactive::run(r.p(), todo.base.as_deref(), &todo.head, &picks[..1]).unwrap_err();
+    assert_eq!(err.code, error::ErrorCode::HeadMoved);
+
+    // Supprimer Y changerait f.txt, modifié localement : refus, rien n'est touché.
+    r.write("f.txt", "local\n");
+    let drop = [step(&x, Pick, None), step(&y, Drop, None)];
+    let err = interactive::run(r.p(), todo.base.as_deref(), &todo.head, &drop).unwrap_err();
+    assert_eq!(err.code, error::ErrorCode::LocalChangesWouldBeOverwritten);
+    assert_eq!(r.read("f.txt"), "local\n");
+    assert_eq!(first_parent_messages(&r), ["Y", "X", "base"]);
+    // Renommer seulement ne change aucun fichier : la modification locale ne gêne pas.
+    interactive::run(r.p(), todo.base.as_deref(), &todo.head, &picks).unwrap();
+    assert_eq!(first_parent_messages(&r), ["Y2", "X", "base"]);
+    assert_eq!(r.read("f.txt"), "local\n");
+
+    // Commit d'une autre branche : hors de l'historique.
+    let head = first_parent_messages(&r).len();
+    assert_eq!(head, 3);
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let tree = repo.head().unwrap().peel_to_tree().unwrap();
+    let sig = repo.signature().unwrap();
+    let other = repo
+        .commit(None, &sig, &sig, "ailleurs", &tree, &[])
+        .unwrap();
+    let err = interactive::todo(r.p(), Some(&other.to_string())).unwrap_err();
+    assert_eq!(err.code, error::ErrorCode::NotInHistory);
+}
+
+#[test]
+fn rebase_interactif_commits_deja_pousses() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "A");
+    let b = r.commit("b.txt", "b\n", "B");
+    r.commit("c.txt", "c\n", "C");
+    let d = r.commit("d.txt", "d\n", "D");
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let branch = repo.head().unwrap().shorthand().unwrap().to_string();
+    repo.remote("origin", "https://exemple.invalid/depot.git")
+        .unwrap();
+    repo.reference(
+        &format!("refs/remotes/origin/{branch}"),
+        git2::Oid::from_str(&b).unwrap(),
+        true,
+        "test",
+    )
+    .unwrap();
+    let mut config = repo.config().unwrap();
+    config
+        .set_str(&format!("branch.{branch}.remote"), "origin")
+        .unwrap();
+    config
+        .set_str(
+            &format!("branch.{branch}.merge"),
+            &format!("refs/heads/{branch}"),
+        )
+        .unwrap();
+
+    // Sans point de départ : les commits à pousser (C et D).
+    let auto = interactive::todo(r.p(), None).unwrap();
+    assert_eq!(auto.base.as_deref(), Some(b.as_str()));
+    assert_eq!(auto.commits.len(), 2);
+    assert_eq!(auto.commits[1].commit.id, d);
+    assert!(auto.commits.iter().all(|c| !c.pushed));
+    // Depuis B : B est déjà poussé.
+    let todo = interactive::todo(r.p(), Some(&b)).unwrap();
+    let pushed: Vec<bool> = todo.commits.iter().map(|c| c.pushed).collect();
+    assert_eq!(pushed, [true, false, false]);
+    assert_eq!(todo.branch.as_deref(), Some(branch.as_str()));
+}

@@ -29,6 +29,7 @@ export const loaders = {
   submodule: () => import('../components/dialogs/SubmoduleDialog'),
   newIssue: () => import('../components/dialogs/NewIssueDialog'),
   label: () => import('../components/dialogs/LabelDialog'),
+  interactiveRebase: () => import('../components/dialogs/InteractiveRebaseDialog'),
   help: () => import('../components/help/HelpDialog'),
   hookEditor: () => import('../components/dialogs/HookEditor'),
   aiAnswers: () => import('../components/dialogs/AiAnswerDialogs'),

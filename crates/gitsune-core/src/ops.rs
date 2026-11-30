@@ -69,7 +69,7 @@ pub fn overwritten(error: git2::Error, conflicts: &RefCell<Vec<String>>) -> Erro
 }
 
 /// Extrait un arbre (commit, branche) sans jamais écraser de modification locale.
-fn checkout_strict(repo: &Repository, object: &git2::Object<'_>) -> Result<()> {
+pub(crate) fn checkout_strict(repo: &Repository, object: &git2::Object<'_>) -> Result<()> {
     let conflicts = RefCell::new(Vec::new());
     let mut checkout = strict_checkout(&conflicts);
     let result = repo.checkout_tree(object, Some(&mut checkout));

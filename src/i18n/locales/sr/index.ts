@@ -39,6 +39,7 @@ import { operations } from './operations';
 import { hostStatus } from './hostStatus';
 import { readme } from './readme';
 import { explorer } from './explorer';
+import { rebase } from './rebase';
 import { assistant } from './assistant';
 
 export const sr: Messages = {
@@ -82,5 +83,6 @@ export const sr: Messages = {
   hostStatus,
   readme,
   explorer,
+  rebase,
   assistant,
 };

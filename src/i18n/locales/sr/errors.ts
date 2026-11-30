@@ -39,6 +39,10 @@ export const errors: Messages['errors'] = {
   unsupportedOperation:
     'Ovu operaciju ({subject}) je pokrenuo drugi alat: završite je iz komandne linije.',
   mergeCommit: '{subject} nije moguć na merge komitu.',
+  notInHistory: 'Commit {subject} nije u istoriji trenutne grane (prateći prve roditelje).',
+  tooManyCommits:
+    'Više od {subject} commitova za prepisivanje: izaberite noviji commit ili uradite običan rebase.',
+  headMoved: 'Grana se u međuvremenu promenila: ponovo otvorite interaktivni rebase.',
   notConflicted: '„{subject}” nije u konfliktu.',
   invalidSide: 'Nepoznata strana: {subject}.',
   noUpstream: 'Grana „{subject}” ne prati nijednu udaljenu granu: prvo uradite push.',

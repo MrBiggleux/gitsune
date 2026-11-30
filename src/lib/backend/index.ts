@@ -57,6 +57,9 @@ import type {
   CustomCommand,
   RepoScripts,
   RevFile,
+  RebaseTodo,
+  TodoStep,
+  InteractiveResult,
   RevTree,
   TreeFiles,
   ScriptScan,
@@ -479,6 +482,22 @@ export interface Backend {
   merge(path: string, ref: string, options: MergeOptions): Promise<MergeOutcome>;
   /** `noVerify` : comme `--no-verify`, le hook `pre-rebase` est sauté. */
   rebase(path: string, onto: string, noVerify?: boolean): Promise<RebaseOutcome>;
+  /**
+   * Rebase interactif : commits réécrivables, de `from` (compris) à HEAD ; `null` : ceux qui
+   * ne sont pas encore poussés, sinon les derniers.
+   */
+  interactiveRebaseTodo(path: string, from: string | null): Promise<RebaseTodo>;
+  /**
+   * Rebase interactif : réécrit les commits de `base` (exclu) à `head` selon `steps`, en
+   * mémoire puis d'un coup ; un conflit ne modifie rien. `noVerify` : hooks sautés.
+   */
+  interactiveRebase(
+    path: string,
+    base: string | null,
+    head: string,
+    steps: TodoStep[],
+    noVerify?: boolean,
+  ): Promise<InteractiveResult>;
   cherryPick(path: string, id: string): Promise<MergeOutcome>;
   revert(path: string, id: string): Promise<MergeOutcome>;
   reset(path: string, id: string, mode: ResetMode): Promise<void>;

@@ -24,6 +24,8 @@ import {
   type LogLevel,
   type RepoScripts,
   type RevFile,
+  type RebaseTodo,
+  type InteractiveResult,
   type RevTree,
   type TreeFiles,
   type ProgressEvent,
@@ -302,6 +304,10 @@ export const tauriBackend: Backend = {
   setUpstream: (path, branch, upstream) => call<void>('set_upstream')({ path, branch, upstream }),
   mergeStates: (path, branches, into) => call<never>('merge_states')({ path, branches, into }),
   merge: (path, ref, options) => call<never>('merge')({ path, reference: ref, options }),
+  interactiveRebaseTodo: (path, from) =>
+    call<RebaseTodo>('interactive_rebase_todo')({ path, from }),
+  interactiveRebase: (path, base, head, steps, noVerify) =>
+    call<InteractiveResult>('interactive_rebase')({ path, base, head, steps, noVerify }),
   rebase: (path, onto, noVerify) =>
     call<never>('rebase')({ path, onto, noVerify: noVerify ?? false }),
   cherryPick: (path, id) => call<never>('cherry_pick')({ path, id }),

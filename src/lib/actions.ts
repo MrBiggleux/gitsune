@@ -48,6 +48,9 @@ import type {
   MergeOutcome,
   PullStrategy,
   RebaseOutcome,
+  RebaseTodo,
+  InteractiveResult,
+  TodoStep,
   RefInfo,
   ResetMode,
   StashOutcome,
@@ -960,6 +963,52 @@ export const git = {
           ),
       ),
     ),
+
+  /**
+   * Rebase interactif, calculé en mémoire par le moteur : la branche est réécrite d'un coup,
+   * ou rien n'est touché si un commit ne s'applique plus (résultat `conflict`, montré par
+   * le dialogue, qui reste ouvert). Un hook refusé propose de continuer sans les hooks ;
+   * des modifications locales gênantes, un stash puis une nouvelle tentative.
+   */
+  interactiveRebase(
+    path: string,
+    todo: RebaseTodo,
+    steps: TodoStep[],
+    noVerify = false,
+  ): Promise<InteractiveResult | null> {
+    const retry = (skipHooks: boolean) => git.interactiveRebase(path, todo, steps, skipHooks);
+    const work = exclusive(path, 'merge', async () => {
+      try {
+        const result = await guarded(
+          path,
+          () => backend.interactiveRebase(path, todo.base, todo.head, steps, noVerify),
+          () => retry(noVerify),
+        );
+        await refresh(path);
+        if (result.outcome === 'done') {
+          const ui = useUi.getState();
+          if (ui.dialog?.kind === 'interactive-rebase' && ui.dialog.path === path) ui.close();
+          const pushed = todo.commits.some((c) => c.pushed);
+          notify.success(
+            t('rebase.done', { count: result.rewritten }),
+            pushed ? t('rebase.forcePush') : t('rebase.undoHint'),
+            { path },
+          );
+        } else if (result.outcome === 'unchanged')
+          notify.info(t('rebase.unchanged'), undefined, { path });
+        return result;
+      } catch (error) {
+        await refresh(path);
+        if (isEngineError(error) && error.code === 'hookFailed')
+          offerSkipHooks(error, () => void retry(true));
+        else if (!(isEngineError(error) && error.code === 'localChangesWouldBeOverwritten'))
+          notify.error(t('rebase.failed'), error, { path });
+        return null;
+      }
+    });
+    // Dépôt occupé par une autre opération : `exclusive` le signale et ne lance rien.
+    return work.then((result) => result ?? null);
+  },
 
   async cherryPick(path: string, id: string): Promise<void> {
     return exclusive(path, 'merge', async () => {

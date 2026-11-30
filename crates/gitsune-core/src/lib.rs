@@ -26,6 +26,7 @@ pub mod hosted;
 pub mod identity;
 pub mod index;
 pub mod index_refresh;
+pub mod interactive;
 pub mod lfs;
 pub mod mcp;
 pub mod mcp_bridge;

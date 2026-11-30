@@ -77,7 +77,7 @@ export const sr: HelpContent = {
       title: 'Graf i istorija',
       summary: 'Čitajte istoriju, pronađite commit, filtrirajte grane i pogledajte diff.',
       keywords:
-        'graf istorija commit pretraga sha autor opseg trenutna grana sakrivene issues kolona diff uporedo objedinjeno cherry-pick revert reset statistika istraživač stablo fajlova fajlovi pregledaj revizija',
+        'graf istorija commit pretraga sha autor opseg trenutna grana sakrivene issues kolona diff uporedo objedinjeno cherry-pick revert reset statistika istraživač stablo fajlova fajlovi pregledaj revizija interaktivni rebase redosled squash fixup preimenuj obriši spoji commitovi orig_head',
       blocks: [
         {
           type: 'p',
@@ -117,6 +117,15 @@ export const sr: HelpContent = {
           items: [
             '**Istraživač**: paleta komandi ({key:palette}) › „Istraži fajlove repozitorijuma”, meni kartice ili repozitorijuma, ili desni klik na commit, granu ili tag › „Istraži fajlove ovde”. Stablo fajlova revizije prikazuje se levo, folder po folder; izabrani fajl desno, sa bojenjem sintakse, pregledom slika, ciljem veze ili commitom podmodula.',
             'Polje **Revizija** prihvata granu, tag, SHA ili `HEAD~3` (prazno: HEAD); prikazani fajl ostaje otvoren ako postoji u novoj reviziji. **Pretraži fajl** pronalazi fajl po imenu u celom stablu (može više reči, Enter otvara prvi). Iz fajla: kopirajte putanju, otvorite **blame** u toj verziji ili **istoriju**. Desni klik na fajl commita › „Prikaži u istraživaču”. Istraživač čita commitove: radna kopija se nikad ne menja.',
+          ],
+        },
+        { type: 'h', text: 'Interaktivni rebase' },
+        {
+          type: 'list',
+          items: [
+            '**Interaktivni rebase**: desni klik na commit grane › „Interaktivni rebase odavde…” (taj commit i sledeći), ili paleta ({key:palette}) › „Interaktivni rebase poslednjih commitova…” (oni koji još nisu poslati, inače poslednjih deset). Commitovi su prikazani od najnovijeg do najstarijeg, kao u grafu.',
+            'Za svaki commit: **Zadrži**, **Preimenuj** (nova poruka), **Spoji** u zadržani commit odmah ispod (squash: poruke spojene i izmenljive; fixup: samo njegova poruka) ili **Obriši**. Menjajte redosled prevlačenjem ručke, strelicama ili Alt+↑/↓; sa tastature, p, r, s, f i d biraju akciju, kao u `git rebase -i`.',
+            'Gitsune sve izračunava bez diranja grane i fajlova, pa primenjuje odjednom. Ako se commit više ne primenjuje na novom mestu, **ništa se ne menja**: prikazuju se konflikt i njegovi fajlovi, a lista ostaje izmenljiva. Prethodna verzija ostaje dostupna kao `ORIG_HEAD`. Oblak označava već poslate commitove: njihovo prepisivanje zahteva prinudni push (force-with-lease). Izvršavaju se hookovi `pre-rebase`, `commit-msg` i `post-rewrite`; commitovi se potpisuju ako repozitorijum to traži.',
           ],
         },
         {

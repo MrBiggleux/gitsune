@@ -57,6 +57,11 @@ export type Dialog =
   /** Terminer une branche Git Flow (feature, bugfix, release, hotfix). */
   | { kind: 'flow-finish'; path: string; branch: string }
   | { kind: 'stash'; path: string }
+  /**
+   * Rebase interactif des commits de `from` (compris) à HEAD ; `from` nul : ceux qui ne sont
+   * pas encore poussés, sinon les derniers.
+   */
+  | { kind: 'interactive-rebase'; path: string; from: string | null }
   /** Nettoyage des branches locales (fusionnées, distante supprimée). */
   | { kind: 'prune-branches'; path: string }
   | { kind: 'remote'; path: string; /** Remote à modifier (sinon : ajout). */ name?: string }
