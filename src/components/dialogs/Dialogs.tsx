@@ -6,6 +6,7 @@ import {
   AiReviewDialog,
   CloneDialog,
   GitignoreDialog,
+  InteractiveRebaseDialog,
   LabelDialog,
   NewIssueDialog,
   RepoSettingsDialog,
@@ -120,6 +121,8 @@ function MainDialog() {
       return <FlowFinishDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'stash':
       return <StashDialog key={key} dialog={shown} open={open} onClose={close} />;
+    case 'interactive-rebase':
+      return <InteractiveRebaseDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'prune-branches':
       return <PruneBranchesDialog key={key} dialog={shown} open={open} onClose={close} />;
     case 'remote':

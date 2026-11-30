@@ -79,7 +79,7 @@ export const en: HelpContent = {
       title: 'Graph and history',
       summary: 'Read the history, find a commit, filter branches and view a diff.',
       keywords:
-        'graph history commit search sha author scope current branch hidden issues column diff split unified cherry-pick revert reset statistics explorer file tree files browse revision',
+        'graph history commit search sha author scope current branch hidden issues column diff split unified cherry-pick revert reset statistics explorer file tree files browse revision interactive rebase reorder squash fixup reword drop meld commits orig_head',
       blocks: [
         {
           type: 'p',
@@ -119,6 +119,15 @@ export const en: HelpContent = {
           items: [
             '**Explorer**: command palette ({key:palette}) › “Explore repository files”, a tab or repository menu, or right-click a commit, branch or tag › “Explore files here”. The revision’s file tree shows on the left, folder by folder; the chosen file on the right, with syntax highlighting, image preview, a link’s target or a submodule’s commit.',
             'The **Revision** field accepts a branch, tag, SHA or `HEAD~3` (empty: HEAD); the shown file stays open if it exists in the new revision. **Search for a file** finds a file by name in the whole tree (several words allowed, Enter opens the first). From a file: copy its path, open its **blame** at this version or its **history**. Right-click a file of a commit › “Show in explorer”. The explorer reads commits: the working copy is never modified.',
+          ],
+        },
+        { type: 'h', text: 'Interactive rebase' },
+        {
+          type: 'list',
+          items: [
+            '**Interactive rebase**: right-click a commit of the branch › “Interactive rebase from here…” (that commit and the following ones), or the palette ({key:palette}) › “Interactive rebase of recent commits…” (those not pushed yet, otherwise the last ten). Commits are listed newest to oldest, as in the graph.',
+            'For each commit: **Keep**, **Reword** (new message), **Squash** into the kept commit just below (messages combined and editable; fixup: its message only) or **Drop**. Reorder by dragging the handle, with the arrows, or Alt+↑/↓; from the keyboard, p, r, s, f and d choose the action, as in `git rebase -i`.',
+            'Gitsune computes everything without touching the branch or the files, then applies it at once. If a commit no longer applies at its new place, **nothing is changed**: the conflict and its files are shown, and the list stays editable. The previous version remains available as `ORIG_HEAD`. A cloud marks commits already pushed: rewriting them will require a force push (force-with-lease). The `pre-rebase`, `commit-msg` and `post-rewrite` hooks run; commits are signed if the repository requires it.',
           ],
         },
         {

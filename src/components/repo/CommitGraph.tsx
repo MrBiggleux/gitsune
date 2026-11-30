@@ -15,6 +15,7 @@ import {
   Sparkles,
   Tag,
   Undo2,
+  ListRestart,
   X,
 } from 'lucide-react';
 import { memo, startTransition, useEffect, useMemo, useRef, useState } from 'react';
@@ -42,6 +43,7 @@ import { openIssueHref } from '../../lib/openMention';
 import { LinkedText, useLinkRules } from '../LinkedText';
 import { refMenu } from './refMenu';
 import { compareItems } from './compareMenu';
+import { inFirstParentChain } from '../../lib/interactiveRebase';
 import { explorerItem } from './explorerMenu';
 import { formatShortcut } from '../../lib/shortcuts';
 import { useVisibleRefs } from '../../store/repoSettings';
@@ -662,6 +664,16 @@ function commitMenu(path: string, commit: CommitSummary, info: RepoInfo): MenuIt
       branch && {
         label: t('repo.commitMenu.rebaseHere', { branch }),
         onClick: () => void git.rebase(path, commit.id),
+      },
+    info.state === 'clean' &&
+      inFirstParentChain(
+        useRepos.getState().repos[path]?.commits ?? [],
+        info.head.commit,
+        commit.id,
+      ) && {
+        label: t('rebase.menu'),
+        icon: <ListRestart size={15} />,
+        onClick: () => open({ kind: 'interactive-rebase', path, from: commit.id }),
       },
     {
       label: t('repo.commitMenu.revert'),

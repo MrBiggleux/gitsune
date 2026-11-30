@@ -399,11 +399,7 @@ pub fn commit_signed_with(
     tree: &git2::Tree<'_>,
     parents: &[&git2::Commit<'_>],
 ) -> Result<Oid> {
-    let buffer = repo.commit_create_buffer(author, committer, message, tree, parents)?;
-    let signature = sign(config, &ident(committer), &buffer)?;
-    let content =
-        std::str::from_utf8(&buffer).map_err(|e| err!(SigningFailed, &config.program).detail(e))?;
-    let id = repo.commit_signed(content, &signature, None)?;
+    let id = create_signed(repo, config, author, committer, message, tree, parents)?;
     let summary = message.lines().next().unwrap_or_default();
     let reflog = match parents.len() {
         0 => format!("commit (initial): {summary}"),
@@ -412,6 +408,39 @@ pub fn commit_signed_with(
     };
     update_head(repo, id, &reflog)?;
     Ok(id)
+}
+
+/// Commit signé créé sans toucher à aucune référence.
+fn create_signed(
+    repo: &Repository,
+    config: &SigningConfig,
+    author: &Signature<'_>,
+    committer: &Signature<'_>,
+    message: &str,
+    tree: &git2::Tree<'_>,
+    parents: &[&git2::Commit<'_>],
+) -> Result<Oid> {
+    let buffer = repo.commit_create_buffer(author, committer, message, tree, parents)?;
+    let signature = sign(config, &ident(committer), &buffer)?;
+    let content =
+        std::str::from_utf8(&buffer).map_err(|e| err!(SigningFailed, &config.program).detail(e))?;
+    Ok(repo.commit_signed(content, &signature, None)?)
+}
+
+/// Crée un commit (signé si le dépôt le demande) sans déplacer HEAD ni aucune branche :
+/// pour une réécriture calculée en mémoire (rebase interactif), appliquée d'un coup.
+pub fn create_commit(
+    repo: &Repository,
+    author: &Signature<'_>,
+    committer: &Signature<'_>,
+    message: &str,
+    tree: &git2::Tree<'_>,
+    parents: &[&git2::Commit<'_>],
+) -> Result<Oid> {
+    match config_of(repo) {
+        Some(config) => create_signed(repo, &config, author, committer, message, tree, parents),
+        None => Ok(repo.commit(None, author, committer, message, tree, parents)?),
+    }
 }
 
 /// Avance HEAD vers `id` : la branche pointée (créée si besoin), sinon HEAD détachée.

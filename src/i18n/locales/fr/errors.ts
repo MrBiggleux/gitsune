@@ -44,6 +44,11 @@ export const errors = {
   unsupportedOperation:
     'Cette opération ({subject}) a été démarrée par un autre outil : terminez-la en ligne de commande.',
   mergeCommit: '{subject} impossible sur un commit de merge.',
+  notInHistory:
+    'Le commit {subject} n’est pas dans l’historique de la branche courante (en suivant les premiers parents).',
+  tooManyCommits:
+    'Plus de {subject} commits à réécrire : choisissez un commit plus récent, ou faites un rebase ordinaire.',
+  headMoved: 'La branche a changé entre-temps : rouvrez le rebase interactif.',
   notConflicted: '« {subject} » n’est pas en conflit.',
   invalidSide: 'Côté inconnu : {subject}.',
   // Remotes et réseau

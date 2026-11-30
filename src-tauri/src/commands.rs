@@ -649,6 +649,35 @@ pub async fn rebase(
     .await
 }
 
+/// Rebase interactif : commits réécrivables, à partir de `from` (compris) jusqu'à HEAD ;
+/// sans `from`, ceux qui ne sont pas encore poussés, sinon les derniers.
+#[tauri::command]
+pub async fn interactive_rebase_todo(
+    path: String,
+    from: Option<String>,
+) -> CmdResult<gitsune_core::interactive::RebaseTodo> {
+    blocking(move || gitsune_core::interactive::todo(&path, from.as_deref())).await
+}
+
+/// Rebase interactif : réécrit les commits de `base` (exclu) à `head` selon `steps`, en
+/// mémoire puis d'un coup (rien n'est touché en cas de conflit). `noVerify` : le hook
+/// `pre-rebase` (et `commit-msg` des messages changés) est sauté.
+#[tauri::command]
+pub async fn interactive_rebase(
+    state: State<'_, AppState>,
+    path: String,
+    base: Option<String>,
+    head: String,
+    steps: Vec<gitsune_core::interactive::TodoStep>,
+    no_verify: Option<bool>,
+) -> CmdResult<gitsune_core::interactive::InteractiveResult> {
+    let verify = !no_verify.unwrap_or(false);
+    with_ref_hooks(&state, verify, path.clone(), move || {
+        gitsune_core::interactive::run(&path, base.as_deref(), &head, &steps)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn cherry_pick(
     state: State<'_, AppState>,

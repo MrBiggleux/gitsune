@@ -54,6 +54,12 @@ pub enum ErrorCode {
     NoOperation,
     UnsupportedOperation,
     MergeCommit,
+    /// Commit hors de l'historique de la branche courante (rebase interactif).
+    NotInHistory,
+    /// La branche a bougé depuis la préparation d'une opération (rebase interactif).
+    HeadMoved,
+    /// Trop de commits pour un rebase interactif (`subject` : le maximum).
+    TooManyCommits,
     NotConflicted,
     InvalidSide,
     /* Remotes et réseau */
@@ -403,6 +409,11 @@ impl fmt::Display for Error {
                 format!("opération « {s} » à terminer en ligne de commande")
             }
             ErrorCode::MergeCommit => format!("{s} impossible sur un commit de fusion"),
+            ErrorCode::NotInHistory => {
+                format!("{s} n'est pas dans l'historique de la branche courante")
+            }
+            ErrorCode::HeadMoved => "la branche a changé depuis la préparation".into(),
+            ErrorCode::TooManyCommits => format!("plus de {s} commits"),
             ErrorCode::NotConflicted => format!("« {s} » n'est pas en conflit"),
             ErrorCode::InvalidSide => format!("côté inconnu « {s} »"),
             ErrorCode::NoUpstream => format!("la branche « {s} » ne suit aucune branche distante"),

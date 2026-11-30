@@ -39,6 +39,11 @@ export const errors: Messages['errors'] = {
   unsupportedOperation:
     'This operation ({subject}) was started by another tool: finish it from the command line.',
   mergeCommit: '{subject} is not possible on a merge commit.',
+  notInHistory:
+    'Commit {subject} is not in the current branch’s history (following first parents).',
+  tooManyCommits:
+    'More than {subject} commits to rewrite: choose a more recent commit, or use a regular rebase.',
+  headMoved: 'The branch changed in the meantime: reopen the interactive rebase.',
   notConflicted: '“{subject}” is not conflicted.',
   invalidSide: 'Unknown side: {subject}.',
   noUpstream: 'Branch “{subject}” has no upstream branch: push it first.',

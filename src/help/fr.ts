@@ -79,7 +79,7 @@ export const fr: HelpContent = {
       title: 'Graphe et historique',
       summary: 'Lire l’historique, chercher un commit, filtrer les branches et voir un diff.',
       keywords:
-        'graphe historique commit recherche sha auteur portée branche courante masquées issues colonne diff côte à côte unifié cherry-pick revert reset statistiques explorateur arborescence fichiers parcourir révision',
+        'graphe historique commit recherche sha auteur portée branche courante masquées issues colonne diff côte à côte unifié cherry-pick revert reset statistiques explorateur arborescence fichiers parcourir révision rebase interactif réordonner squash fixup reword renommer supprimer drop fusionner commits orig_head',
       blocks: [
         {
           type: 'p',
@@ -119,6 +119,15 @@ export const fr: HelpContent = {
           items: [
             '**Explorateur** : palette de commandes ({key:palette}) › « Explorer les fichiers du dépôt », menu d’un onglet ou d’un dépôt, ou clic droit sur un commit, une branche ou un tag › « Explorer les fichiers ici ». L’arbre des fichiers de la révision s’affiche à gauche, dossier par dossier ; le fichier choisi à droite, avec coloration syntaxique, aperçu des images, cible d’un lien ou commit d’un sous-module.',
             'Le champ **Révision** accepte une branche, un tag, un SHA ou `HEAD~3` (vide : HEAD) ; le fichier affiché reste ouvert s’il existe dans la nouvelle révision. **Rechercher un fichier** trouve un fichier par son nom dans tout l’arbre (plusieurs mots possibles, Entrée ouvre le premier). Depuis un fichier : copier son chemin, son **blame** dans cette version ou son **historique**. Clic droit sur un fichier d’un commit › « Afficher dans l’explorateur ». L’explorateur lit les commits : la copie de travail n’est jamais modifiée.',
+          ],
+        },
+        { type: 'h', text: 'Rebase interactif' },
+        {
+          type: 'list',
+          items: [
+            '**Rebase interactif** : clic droit sur un commit de la branche › « Rebase interactif à partir d’ici… » (ce commit et les suivants), ou palette ({key:palette}) › « Rebase interactif des derniers commits… » (ceux qui ne sont pas encore poussés, sinon les dix derniers). Les commits s’affichent du plus récent au plus ancien, comme dans le graphe.',
+            'Pour chaque commit : **Garder**, **Renommer** (nouveau message), **Fusionner** dans le commit gardé juste en dessous (squash : messages réunis et modifiables ; fixup : son message seul) ou **Supprimer**. Réordonnez en glissant la poignée, avec les flèches, ou Alt+↑/↓ ; au clavier, les touches p, r, s, f et d choisissent l’action, comme `git rebase -i`.',
+            'Gitsune calcule tout sans toucher à la branche ni aux fichiers, puis applique d’un coup. Si un commit ne s’applique plus à sa nouvelle place, **rien n’est modifié** : le conflit et ses fichiers s’affichent, la liste reste modifiable. L’ancienne version reste accessible par `ORIG_HEAD`. Un nuage signale les commits déjà poussés : les réécrire demandera un push forcé (force-with-lease). Les hooks `pre-rebase`, `commit-msg` et `post-rewrite` s’exécutent ; les commits sont signés si le dépôt le demande.',
           ],
         },
         {

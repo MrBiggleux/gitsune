@@ -4969,3 +4969,136 @@
   margin-top: 1px;
   color: var(--warn);
 }
+
+/* ── Rebase interactif ─────────────────────────────────────────────────── */
+.rebase-dialog .desc {
+  margin: 0 0 8px;
+}
+.rebase-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  font-size: 12.5px;
+}
+.rebase-banner > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.rebase-banner.warn {
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: var(--text);
+}
+.rebase-banner.error {
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+  color: var(--text);
+}
+.rebase-files {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.rebase-scroll {
+  max-height: 55vh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.rebase-list {
+  display: flex;
+  flex-direction: column;
+}
+.rebase-row {
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.rebase-row:last-child {
+  border-bottom: none;
+}
+.rebase-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  font-size: 12.5px;
+  outline: none;
+}
+.rebase-line:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.rebase-grip {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-faint);
+  cursor: grab;
+  touch-action: none;
+}
+.rebase-grip:active {
+  cursor: grabbing;
+}
+.rebase-action {
+  width: 190px;
+  flex: none;
+}
+.rebase-sha {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.rebase-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rebase-author {
+  flex: none;
+  max-width: 120px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11.5px;
+}
+.rebase-pushed {
+  display: inline-flex;
+  flex: none;
+  color: var(--warn);
+}
+/* Commits fondus : décalés sous leur commit gardé ; supprimés : barrés. */
+.rebase-row.squash .rebase-line,
+.rebase-row.fixup .rebase-line {
+  padding-left: 22px;
+}
+.rebase-row.drop .rebase-summary,
+.rebase-row.drop .rebase-sha {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+.rebase-row.orphan {
+  box-shadow: inset 3px 0 0 var(--error);
+}
+.rebase-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 6px 34px;
+  font-size: 12px;
+}
+.rebase-message {
+  display: block;
+  width: calc(100% - 40px);
+  margin: 0 8px 8px 32px;
+  font-family: var(--font-code);
+  font-size: 12px;
+  resize: vertical;
+}
+.rebase-safe {
+  margin-top: 8px !important;
+  font-size: 11.5px;
+}
+.rebase-keys {
+  font-size: 11.5px;
+}

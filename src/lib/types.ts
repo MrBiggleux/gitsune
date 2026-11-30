@@ -518,6 +518,52 @@ export interface StashOutcome {
 export type MergeOutcome = 'up-to-date' | 'fast-forward' | 'merged' | 'conflicts';
 export type RebaseOutcome = 'up-to-date' | 'done' | 'conflicts';
 
+/* ── Rebase interactif (`crates/gitsune-core/src/interactive.rs`) ───────────── */
+
+/**
+ * Que faire d'un commit : le garder, le renommer, le fondre dans le commit gardé précédent
+ * (messages réunis, ou le sien seul pour fixup), le supprimer.
+ */
+export type TodoAction = 'pick' | 'reword' | 'squash' | 'fixup' | 'drop';
+
+/** Un commit à réécrire. */
+export interface TodoCommit {
+  commit: CommitSummary;
+  /** Message complet. */
+  message: string;
+  /** Déjà sur la branche suivie : le réécrire demandera un push forcé. */
+  pushed: boolean;
+}
+
+/** Ce qu'un rebase interactif peut réécrire. */
+export interface RebaseTodo {
+  /** Commit sur lequel les commits sont rejoués (`null` : depuis le premier commit). */
+  base: string | null;
+  /** HEAD à la préparation (l'exécution refuse si la branche a bougé). */
+  head: string;
+  /** Branche courante (`null` : HEAD détachée). */
+  branch: string | null;
+  /** Du plus ancien au plus récent. */
+  commits: TodoCommit[];
+}
+
+/** Étape demandée au moteur, dans l'ordre voulu (du plus ancien au plus récent). */
+export interface TodoStep {
+  id: string;
+  action: TodoAction;
+  /** Nouveau message du commit gardé (reword, ou message d'un groupe squash). */
+  message: string | null;
+}
+
+/** Résultat : branche réécrite, rien à changer, ou conflit (rien n'est alors modifié). */
+export interface InteractiveResult {
+  outcome: 'done' | 'unchanged' | 'conflict';
+  head: string | null;
+  /** Commits réécrits. */
+  rewritten: number;
+  conflict: { commit: CommitSummary; files: string[] } | null;
+}
+
 export interface MergeOptions {
   /** Toujours créer un commit de fusion (`--no-ff`). */
   noFastForward: boolean;
