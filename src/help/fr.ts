@@ -153,6 +153,7 @@ export const fr: HelpContent = {
             '**Ligne par ligne** : dans le diff d’un fichier modifié, cliquez dans la marge (numéros de ligne) des lignes ajoutées ou supprimées à prendre ; **Maj+clic** choisit une plage, **glisser** en prend plusieurs. La barre en bas propose alors « Stage les lignes », « Unstage les lignes » côté staged, ou « Abandonner les lignes » ; clic droit sur une ligne pour la seule ligne. Échap vide le choix.',
             '**Écrivez le résumé** du commit, puis une description facultative (Markdown accepté). La zone indique la branche visée ; un cadenas signale une branche protégée.',
             '**Commitez** ({key:commit}), ou « Commit puis push » en une fois. « Amend » remplace le dernier commit.',
+            '**Co-auteur IA** (liste « Sans IA » à droite de l’auteur) : Claude, GitHub Copilot, Cursor, ou un co-auteur ajouté dans Réglages › Git (« Nom <adresse> », pour Codex, Gemini…). Le message reçoit la ligne `Co-authored-by`, que GitHub, GitLab et Azure DevOps affichent avec le commit. Le choix est gardé pour les commits suivants du dépôt, jusqu’à la fermeture de Gitsune.',
           ],
         },
         {

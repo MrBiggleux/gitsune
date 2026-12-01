@@ -518,6 +518,10 @@ export const dialogs: Messages['dialogs'] = {
     reviewWatchDesc:
       'Na svakih 10 minuta, na vašim GitHub, GitLab i Azure DevOps nalozima: broj pregleda na čekanju na „Moj rad”, i obaveštenje za svaki novi zahtev.',
     fetchOnSync: 'Fetch uz pull i push',
+    aiCoAuthors: 'AI koautori',
+    aiCoAuthorsDesc:
+      'Nude se u listi „Bez AI” u oblasti za commit, pored Claude, GitHub Copilot i Cursor: jedan po redu, „Ime <adresa>” (na primer Codex ili Gemini sa adresom po izboru).',
+    aiCoAuthorsInvalid: 'Red zanemaren (očekivano: Ime <adresa>): {line}',
     fetchOnSyncDesc:
       'Pull preuzima sve remote-ove, ne samo onaj od grane, a posle push-a sledi fetch: grane i brojači za povlačenje ili slanje ostaju ažurni.',
     autoFetch: 'Automatski fetch',

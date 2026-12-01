@@ -36,6 +36,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { TerminalSettings } from './TerminalSettings';
 import { useT, type MessageKey } from '../../i18n';
 import { openLogsFolder } from '../../lib/appLog';
+import { parseCoAuthor } from '../../lib/coAuthors';
 import { backend } from '../../lib/backend';
 import { describeError } from '../../i18n/errors';
 import { useUpdates } from '../../store/updates';
@@ -632,6 +633,50 @@ function ThemeCard({
   );
 }
 
+/**
+ * Co-auteurs IA ajoutés à la liste de la zone de commit (« Nom <adresse> », un par ligne).
+ * Astuce React : le texte est un état local pendant la saisie ; le store n'est écrit qu'en
+ * quittant le champ (lignes vides retirées).
+ */
+function AiCoAuthorsSetting() {
+  const t = useT();
+  const saved = useSettings((s) => s.aiCoAuthors);
+  const set = useSettings((s) => s.set);
+  const [draft, setDraft] = useState<string | null>(null);
+  const invalid = (draft ?? saved.join('\n'))
+    .split('\n')
+    .filter((l) => l.trim() && !parseCoAuthor(l));
+  return (
+    <Setting title={t('dialogs.settings.aiCoAuthors')} desc={t('dialogs.settings.aiCoAuthorsDesc')}>
+      <div className="settings-coauthors">
+        <textarea
+          className="textarea mono"
+          rows={3}
+          spellCheck={false}
+          placeholder="Codex <codex@exemple.fr>"
+          value={draft ?? saved.join('\n')}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => {
+            if (draft === null) return;
+            set({
+              aiCoAuthors: draft
+                .split('\n')
+                .map((l) => l.trim())
+                .filter(Boolean),
+            });
+            setDraft(null);
+          }}
+        />
+        {invalid.length > 0 && (
+          <div className="desc warn">
+            {t('dialogs.settings.aiCoAuthorsInvalid', { line: invalid[0] })}
+          </div>
+        )}
+      </div>
+    </Setting>
+  );
+}
+
 /* ── Git ─────────────────────────────────────────────────────────────────── */
 
 function GitSettings({ onRules }: { onRules: (root: string) => void }) {
@@ -641,6 +686,7 @@ function GitSettings({ onRules }: { onRules: (root: string) => void }) {
     <div className="settings-section">
       <h3>{t('identity.sections.identity')}</h3>
       <GlobalIdentitySettings />
+      <AiCoAuthorsSetting />
       <h3>{t('dialogs.settings.engineTitle')}</h3>
       <EngineSetting />
       <h3>{t('dialogs.settings.sync')}</h3>

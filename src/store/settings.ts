@@ -93,6 +93,11 @@ export interface SettingsState {
   pullRebase: boolean;
   /** Pull et push récupèrent aussi tous les remotes : branches et badges toujours à jour. */
   fetchOnSync: boolean;
+  /**
+   * Co-auteurs IA ajoutés à la liste de la zone de commit, « Nom <adresse> » (Codex,
+   * Gemini…) ; Claude, GitHub Copilot et Cursor y sont d'office (`lib/coAuthors.ts`).
+   */
+  aiCoAuthors: string[];
   /** Un dépôt ouvert dans un nouvel onglet (clonage compris) s'affiche sur son README. */
   readmeOnOpen: boolean;
   /** Vérifier toutes les 10 minutes les relectures demandées (badge et notification). */
@@ -221,6 +226,7 @@ export const useSettings = create<SettingsState>()(
       gitEngine: 'embedded',
       pullRebase: false,
       fetchOnSync: false,
+      aiCoAuthors: [],
       readmeOnOpen: true,
       reviewWatch: true,
       autoFetchMinutes: 10,

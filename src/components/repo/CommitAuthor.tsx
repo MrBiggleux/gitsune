@@ -1,11 +1,15 @@
-import { ArrowRight, GitBranch, Lock, TriangleAlert } from 'lucide-react';
-import { memo, useEffect } from 'react';
+import { ArrowRight, Bot, GitBranch, Lock, Settings2, TriangleAlert } from 'lucide-react';
+import { memo, useEffect, useMemo } from 'react';
 import { useT } from '../../i18n';
+import { coAuthorChoices } from '../../lib/coAuthors';
 import { shortId } from '../../lib/format';
 import type { HeadInfo } from '../../lib/types';
 import { hasOverride, isComplete, useIdentity } from '../../store/identity';
 import { useProtected, useProtectedPatterns } from '../../store/repoSettings';
+import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
+import { AiProviderMark } from '../AiProviderMark';
+import { Select, type SelectItem } from '../Select';
 import { Avatar } from '../ui';
 
 /**
@@ -51,6 +55,59 @@ export const CommitAuthor = memo(function CommitAuthor({ path }: { path: string 
         <span className="badge accent">{t('identity.source.local')}</span>
       )}
     </button>
+  );
+});
+
+/** Valeur de la liste qui ouvre Réglages › Git (co-auteurs ajoutés). */
+const MANAGE = '__manage';
+
+/**
+ * Co-auteur IA du prochain commit, à droite de l'auteur : « Sans IA », Claude, GitHub
+ * Copilot, Cursor et ceux de Réglages › Git. Le commit reçoit la ligne
+ * `Co-authored-by: …` (voir `withCoAuthor`).
+ */
+// Astuce React : `memo` + `onChange` stable (un `setState`) : la liste ne se redessine pas
+// à chaque lettre tapée dans le message.
+export const CommitCoAuthor = memo(function CommitCoAuthor({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const t = useT();
+  const custom = useSettings((s) => s.aiCoAuthors);
+  const choices = useMemo(() => coAuthorChoices(custom), [custom]);
+  // Choix devenu introuvable (co-auteur retiré des réglages) : « Sans IA ».
+  const current = choices.some((c) => c.id === value) ? value : '';
+  const options: SelectItem<string>[] = [
+    { value: '', label: t('repo.wip.coAuthor.none') },
+    `#${t('repo.wip.coAuthor.group')}`,
+    ...choices.map((c) => ({
+      value: c.id,
+      label: c.label,
+      icon: c.mark ? <AiProviderMark provider={c.mark} size={14} /> : <Bot size={14} />,
+    })),
+    '-',
+    { value: MANAGE, label: t('repo.wip.coAuthor.manage'), icon: <Settings2 size={14} /> },
+  ];
+  const chosen = choices.find((c) => c.id === current);
+  return (
+    <Select
+      className={`commit-coauthor${chosen ? ' active' : ''}`}
+      value={current}
+      options={options}
+      aria-label={t('repo.wip.coAuthor.label')}
+      title={
+        chosen
+          ? t('repo.wip.coAuthor.title', { trailer: `${chosen.name} <${chosen.email}>` })
+          : t('repo.wip.coAuthor.hint')
+      }
+      onChange={(id) => {
+        if (id === MANAGE) useUi.getState().open({ kind: 'settings', section: 'git' });
+        else onChange(id);
+      }}
+    />
   );
 });
 

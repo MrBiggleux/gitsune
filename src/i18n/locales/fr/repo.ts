@@ -255,6 +255,14 @@ export const repo = {
     committedBy: 'commité par',
   },
   wip: {
+    coAuthor: {
+      label: 'Co-auteur IA',
+      none: 'Sans IA',
+      group: 'Commit réalisé avec',
+      manage: 'Ajouter un co-auteur…',
+      hint: 'Indiquer qu’une IA a contribué au commit (ligne Co-authored-by du message)',
+      title: 'Le message recevra « Co-authored-by: {trailer} »',
+    },
     target: {
       on: 'sur la branche',
       first: 'premier commit sur',

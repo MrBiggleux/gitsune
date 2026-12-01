@@ -251,6 +251,14 @@ export const repo: Messages['repo'] = {
     committedBy: 'committed',
   },
   wip: {
+    coAuthor: {
+      label: 'AI co-author',
+      none: 'No AI',
+      group: 'Commit made with',
+      manage: 'Add a co-author…',
+      hint: 'Show that an AI contributed to the commit (Co-authored-by line in the message)',
+      title: 'The message will get “Co-authored-by: {trailer}”',
+    },
     target: {
       on: 'on branch',
       first: 'first commit on',

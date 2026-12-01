@@ -12,18 +12,24 @@ import {
   typeSuggestions,
   withType,
 } from '../../lib/commitConvention';
+import { coAuthorChoices, withCoAuthor } from '../../lib/coAuthors';
 import { formatShortcut } from '../../lib/shortcuts';
 import type { SpellLanguage } from '../../lib/spell/languages';
 import type { HeadInfo, RepoState } from '../../lib/types';
 import { useAiEnabled } from '../../store/assist';
-import { commitDrafts as drafts, useCommitPrefill } from '../../store/commitPrefill';
+import {
+  commitCoAuthors,
+  commitDrafts as drafts,
+  useCommitPrefill,
+} from '../../store/commitPrefill';
 import { useHooks } from '../../store/hooks';
 import { useLayout } from '../../store/layout';
 import { useRepoSettings } from '../../store/repoSettings';
+import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { SpellField, SpellLanguagesButton } from '../SpellField';
 import { Kbd } from '../ui';
-import { CommitAuthor, CommitTarget } from './CommitAuthor';
+import { CommitAuthor, CommitCoAuthor, CommitTarget } from './CommitAuthor';
 import { CommitAiButton, ReviewButton } from './CommitAiButton';
 import { ConventionBar } from './CommitConvention';
 
@@ -61,6 +67,13 @@ export const CommitBox = memo(function CommitBox({
   const [busy, setBusy] = useState(false);
   // Hooks de commit présents : « Sans hooks » permet de les sauter (--no-verify).
   const [noVerify, setNoVerify] = useState(false);
+  // Co-auteur IA (`Co-authored-by`), gardé par dépôt pendant la session.
+  const [coAuthor, setCoAuthor] = useState(() => commitCoAuthors.get(path) ?? '');
+  useEffect(() => {
+    if (coAuthor) commitCoAuthors.set(path, coAuthor);
+    else commitCoAuthors.delete(path);
+  }, [path, coAuthor]);
+  const customCoAuthors = useSettings((s) => s.aiCoAuthors);
   const commitHooks = useHooks(
     (s) =>
       s.infos[path]?.installed.some((h) => h.enabled && COMMIT_HOOKS.includes(h.name)) ?? false,
@@ -136,7 +149,12 @@ export const CommitBox = memo(function CommitBox({
     }
   };
 
-  const message = body.trim() ? `${summary.trim()}\n\n${body.trim()}` : summary.trim();
+  const typed = body.trim() ? `${summary.trim()}\n\n${body.trim()}` : summary.trim();
+  const coAuthorChoice = useMemo(
+    () => coAuthorChoices(customCoAuthors).find((c) => c.id === coAuthor),
+    [customCoAuthors, coAuthor],
+  );
+  const message = coAuthorChoice && typed ? withCoAuthor(typed, coAuthorChoice) : typed;
   // Convention : un conseil, qui ne bloque que si le dépôt le demande.
   const issue = rules ? checkConventional(summary, rules) : null;
   const blocked = !!issue && !!repoSettings?.blockNonConforming;
@@ -169,7 +187,10 @@ export const CommitBox = memo(function CommitBox({
       className="commit-box"
       onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && void commit(false)}
     >
-      <CommitAuthor path={path} />
+      <div className="commit-who">
+        <CommitAuthor path={path} />
+        <CommitCoAuthor value={coAuthor} onChange={setCoAuthor} />
+      </div>
       <CommitTarget head={head} path={path} />
       <div className={`commit-summary-field${aiEnabled ? ' with-ai' : ''}`}>
         <SpellField

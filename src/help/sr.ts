@@ -151,6 +151,7 @@ export const sr: HelpContent = {
             '**Liniju po liniju**: u diff-u izmenjenog fajla kliknite u marginu (brojevi linija) dodatih ili obrisanih linija koje uzimate; **Shift+klik** bira opseg, **prevlačenje** uzima više njih. Traka na dnu tada nudi „Stage linija”, „Unstage linija” na staged strani, ili „Odbaci linije”; desni klik na liniju za samo tu liniju. Esc poništava izbor.',
             '**Napišite rezime** commita, pa opcioni opis (Markdown je dozvoljen). Zona commita prikazuje ciljnu granu; katanac označava zaštićenu granu.',
             '**Commit** ({key:commit}), ili „Commit, pa push” odjednom. „Amend” zamenjuje poslednji commit.',
+            '**AI koautor** (lista „Bez AI” desno od autora): Claude, GitHub Copilot, Cursor, ili koautor dodat u Podešavanja › Git („Ime <adresa>”, za Codex, Gemini…). Poruka dobija red `Co-authored-by`, koji GitHub, GitLab i Azure DevOps prikazuju uz commit. Izbor se čuva za sledeće commitove repozitorijuma, dok se Gitsune ne zatvori.',
           ],
         },
         {

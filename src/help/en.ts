@@ -153,6 +153,7 @@ export const en: HelpContent = {
             '**Line by line**: in the diff of a changed file, click the margin (line numbers) of the added or removed lines to take; **Shift+click** picks a range, **dragging** takes several. The bar at the bottom then offers “Stage lines”, “Unstage lines” on the staged side, or “Discard lines”; right-click a line for that line only. Esc clears the selection.',
             '**Write the summary** of the commit, then an optional description (Markdown allowed). The commit area shows the target branch; a padlock marks a protected branch.',
             '**Commit** ({key:commit}), or “Commit and push” in one go. “Amend” replaces the last commit.',
+            '**AI co-author** (“No AI” list right of the author): Claude, GitHub Copilot, Cursor, or a co-author added in Settings › Git (“Name <address>”, for Codex, Gemini…). The message gets the `Co-authored-by` line, which GitHub, GitLab and Azure DevOps show with the commit. The choice is kept for the repository’s next commits, until Gitsune is closed.',
           ],
         },
         {
