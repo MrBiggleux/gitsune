@@ -14,6 +14,12 @@ export const run = {
     linux: '{detail}',
   },
   defaultTerminal: 'Terminal par défaut',
+  runner: {
+    label: 'Où l’exécuter',
+    auto: 'Automatique ({name})',
+    title:
+      'Automatique : le shell qui convient au type du script (PowerShell pour un .ps1, cmd pour un .cmd), sinon celui des scripts du dépôt. Choisissez un autre profil au besoin, par exemple le Developer PowerShell de Visual Studio.',
+  },
   defaultShell: 'Shell par défaut',
   installed: 'Terminaux installés',
   otherTerminals: 'Autres terminaux',

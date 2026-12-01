@@ -484,7 +484,7 @@ function useCommands(close: () => void): Command[] {
           label: t('dialogs.palette.runScript', { name: file.path }),
           hint: SCRIPT_RUNNERS[file.kind],
           icon: scriptFileIcon(file.kind),
-          run: act(() => void runScriptFile(p, file.path)),
+          run: act(() => void runScriptFile(p, file.path, file.kind)),
         });
       for (const command of visibleCommandsFor(runCommands, p))
         add({

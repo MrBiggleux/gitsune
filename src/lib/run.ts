@@ -10,11 +10,13 @@ import { useRun } from '../store/run';
 import { useSettings } from '../store/settings';
 import { attempt, notify } from '../store/toasts';
 import { backend } from './backend';
+import { isWindows } from './platform';
 import type {
   CustomCommand,
   RepoScripts,
   ScriptKind,
   ScriptOptions,
+  ShellKind,
   TerminalProfile,
 } from './types';
 
@@ -46,6 +48,56 @@ export function scriptProfileFor(path: string, profiles: TerminalProfile[]): str
   return profile && runsScripts(profile) ? profile.id : null;
 }
 
+/** Shell naturel d'un fichier de script (`null` : n'importe lequel, l'interpréteur suit). */
+const NATURAL_SHELL: Partial<Record<ScriptKind, ShellKind>> = {
+  powershell: 'powershell',
+  batch: 'cmd',
+};
+
+/**
+ * Profil choisi automatiquement pour un script (`kind` : type du fichier, `null` pour un
+ * script de package.json) à partir du profil des scripts du dépôt (`base`, `null` : shell
+ * par défaut). Le profil du dépôt est gardé s'il convient ; sinon un `.ps1` va dans
+ * PowerShell (7 s'il est installé), un `.cmd` / `.bat` dans cmd. Visual Studio : un
+ * `.cmd` lancé depuis le Developer PowerShell d'une installation passe dans son Developer
+ * Command Prompt (et inversement), pour garder l'environnement de compilation.
+ */
+export function autoRunnerFor(
+  kind: ScriptKind | null,
+  base: string | null,
+  profiles: TerminalProfile[],
+): string | null {
+  const want = kind ? NATURAL_SHELL[kind] : undefined;
+  if (!want) return base;
+  const has = (id: string) => profiles.some((p) => p.id === id && runsScripts(p));
+  const current = base ? profiles.find((p) => p.id === base) : undefined;
+  // Sans profil : le shell par défaut est PowerShell sous Windows.
+  if (current ? current.shell === want : want === 'powershell' && isWindows) return base;
+  const vs = /^vs-(?:powershell|cmd):(.+)$/.exec(base ?? '');
+  if (vs) {
+    const twin = `vs-${want === 'cmd' ? 'cmd' : 'powershell'}:${vs[1]}`;
+    if (has(twin)) return twin;
+  }
+  const native = (want === 'cmd' ? ['cmd'] : ['pwsh', 'powershell']).find(has);
+  return native ?? base;
+}
+
+/**
+ * Profil où s'exécute le script `key` du dépôt `path` : celui choisi pour ce script s'il est
+ * encore installé, sinon le choix automatique (`autoRunnerFor`).
+ */
+export function scriptRunnerFor(
+  path: string,
+  key: string,
+  kind: ScriptKind | null,
+  profiles: TerminalProfile[],
+): string | null {
+  const chosen = scriptOptionsFor(path, key).profile;
+  const profile = chosen ? profiles.find((p) => p.id === chosen) : undefined;
+  if (profile && runsScripts(profile)) return profile.id;
+  return autoRunnerFor(kind, scriptProfileFor(path, profiles), profiles);
+}
+
 /** Clé des options d'un script de package.json (dossier, nom). */
 export const packageScriptKey = (dir: string, name: string) => `package:${dir}:${name}`;
 
@@ -68,6 +120,7 @@ export function setScriptOptions(path: string, key: string, patch: ScriptOptions
   const options: ScriptOptions = {};
   if (merged.hidden) options.hidden = true;
   if (merged.admin) options.admin = true;
+  if (merged.profile) options.profile = merged.profile;
   const repo = { ...all[path] };
   if (Object.keys(options).length) repo[key] = options;
   else delete repo[key];
@@ -106,6 +159,7 @@ export function visibleScripts(
 async function runScript(
   path: string,
   key: string,
+  kind: ScriptKind | null,
   name: string,
   run: (profile: string | null, admin: boolean) => Promise<boolean>,
 ) {
@@ -115,7 +169,7 @@ async function runScript(
     .catch(() => []);
   const admin = scriptOptionsFor(path, key).admin ?? false;
   const ok = await attempt(t('run.failed', { name }), () =>
-    run(scriptProfileFor(path, profiles), admin),
+    run(scriptRunnerFor(path, key, kind, profiles), admin),
   );
   if (ok === false)
     notify.error(t('run.failed', { name }), { code: 'programNotApproved', subject: name });
@@ -127,14 +181,17 @@ async function runScript(
  * ses options le demandent.
  */
 export function runPackageScript(path: string, dir: string, name: string) {
-  return runScript(path, packageScriptKey(dir, name), name, (profile, admin) =>
+  return runScript(path, packageScriptKey(dir, name), null, name, (profile, admin) =>
     backend.runPackageScript(path, dir, name, profile, admin),
   );
 }
 
-/** Exécute le fichier de script `file` dans un terminal ouvert dans son dossier. */
-export function runScriptFile(path: string, file: string) {
-  return runScript(path, scriptFileKey(file), fileName(file), (profile, admin) =>
+/**
+ * Exécute le fichier de script `file` (de type `kind`) dans un terminal ouvert dans son
+ * dossier, avec le profil choisi pour lui ou celui qui convient à son type.
+ */
+export function runScriptFile(path: string, file: string, kind: ScriptKind) {
+  return runScript(path, scriptFileKey(file), kind, fileName(file), (profile, admin) =>
     backend.runScriptFile(path, file, profile, admin),
   );
 }

@@ -4772,7 +4772,7 @@
 }
 .package-script {
   display: grid;
-  grid-template-columns: auto minmax(90px, auto) minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(90px, auto) minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 10px;
   padding: 3px 10px 3px 4px;
@@ -4793,6 +4793,18 @@
 .command-row.is-hidden .command-main,
 .command-row.is-hidden .command-icon {
   opacity: 0.5;
+}
+/* Où exécuter un script (automatique ou un profil) : liste compacte avant ses bascules. */
+.package-script-runner.select {
+  width: auto;
+  max-width: 220px;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+/* Pas de liste (aucun profil, mode démo…) : la ligne garde ses colonnes. */
+.package-script:not(:has(.package-script-runner)) {
+  grid-template-columns: auto minmax(90px, auto) minmax(0, 1fr) auto;
 }
 /* Bascules d'un script ou d'une commande : masquer, exécuter en administrateur. */
 .run-options {

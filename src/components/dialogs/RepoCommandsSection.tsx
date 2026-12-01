@@ -1,22 +1,26 @@
 import { FileTerminal, Package, Play } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { isWindows } from '../../lib/platform';
 import {
+  autoRunnerFor,
   packageScriptKey,
+  profileName,
   runPackageScript,
   runScriptFile,
+  runsScripts,
   SCRIPT_RUNNERS,
   scriptFileKey,
+  scriptProfileFor,
   setScriptOptions,
 } from '../../lib/run';
-import type { PackageScripts, ScriptScan } from '../../lib/types';
+import type { PackageScripts, ScriptKind, ScriptScan, TerminalProfile } from '../../lib/types';
 import { commandsFor, useRun } from '../../store/run';
 import { DEFAULT_SCRIPT_SCAN, useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
-import { Select } from '../Select';
+import { Select, type SelectItem } from '../Select';
 import { Setting, Spinner, Switch } from '../ui';
-import { folderLabel, scriptFileIcon, scriptProfileOptions } from '../repo/runMenus';
+import { folderLabel, profileIcon, scriptFileIcon, scriptProfileOptions } from '../repo/runMenus';
 import { CommandsEditor } from './CommandsEditor';
 import { RunOptions } from './RunOptions';
 
@@ -35,6 +39,14 @@ export function RepoCommandsSection({ path }: { path: string }) {
   const profiles = useRun((s) => s.profiles);
   const commands = useRun((s) => s.commands);
   const scriptProfile = useSettings((s) => s.scriptProfiles[path] ?? '');
+  // Profil des scripts du dépôt une fois résolu (choix du dépôt, sinon le terminal) : base
+  // du choix automatique de chaque script. Relu quand l'un des deux réglages change.
+  const terminalProfile = useSettings((s) => s.terminalProfile);
+  const base = useMemo(
+    () => (profiles ? scriptProfileFor(path, profiles) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [path, profiles, scriptProfile, terminalProfile],
+  );
   const scan = useSettings((s) => s.scriptScans[path] ?? DEFAULT_SCRIPT_SCAN);
   const shared = commandsFor(commands, path).filter((c) => !c.repo).length;
 
@@ -119,7 +131,13 @@ export function RepoCommandsSection({ path }: { path: string }) {
           {scripts.packages.length > 0 && (
             <div className="package-scripts">
               {scripts.packages.map((p) => (
-                <PackageGroup key={p.dir} path={path} package_={p} />
+                <PackageGroup
+                  key={p.dir}
+                  path={path}
+                  package_={p}
+                  base={base}
+                  profiles={profiles}
+                />
               ))}
             </div>
           )}
@@ -140,7 +158,10 @@ export function RepoCommandsSection({ path }: { path: string }) {
                     </>
                   }
                   detail={SCRIPT_RUNNERS[f.kind]}
-                  onRun={() => void runScriptFile(path, f.path)}
+                  kind={f.kind}
+                  base={base}
+                  profiles={profiles}
+                  onRun={() => void runScriptFile(path, f.path, f.kind)}
                 />
               ))}
             </div>
@@ -166,7 +187,17 @@ export function RepoCommandsSection({ path }: { path: string }) {
 }
 
 /** Scripts d'un package.json : son dossier et son gestionnaire, puis une ligne par script. */
-function PackageGroup({ path, package_ }: { path: string; package_: PackageScripts }) {
+function PackageGroup({
+  path,
+  package_,
+  base,
+  profiles,
+}: {
+  path: string;
+  package_: PackageScripts;
+  base: string | null;
+  profiles: TerminalProfile[] | null;
+}) {
   return (
     <>
       <div className="package-scripts-head">
@@ -181,6 +212,9 @@ function PackageGroup({ path, package_ }: { path: string; package_: PackageScrip
           optionKey={packageScriptKey(package_.dir, s.name)}
           name={s.name}
           detail={s.command}
+          kind={null}
+          base={base}
+          profiles={profiles}
           onRun={() => void runPackageScript(path, package_.dir, s.name)}
         />
       ))}
@@ -189,25 +223,47 @@ function PackageGroup({ path, package_ }: { path: string; package_: PackageScrip
 }
 
 /**
- * Ligne d'un script trouvé : exécuter, nom, commande (ou interpréteur), puis ses options
- * (masqué, administrateur), gardées dans les réglages du dépôt. Astuce React : le sélecteur
- * ne lit que les options de ce script, la ligne ne se redessine pas quand une autre change.
+ * Ligne d'un script trouvé : exécuter, nom, commande (ou interpréteur), où l'exécuter
+ * (automatique d'après son type, ou un profil choisi : PowerShell de Visual Studio…), puis
+ * ses options (masqué, administrateur), gardées dans les réglages du dépôt. Astuce React :
+ * le sélecteur ne lit que les options de ce script, la ligne ne se redessine pas quand une
+ * autre change.
  */
 function ScriptRow({
   path,
   optionKey,
   name,
   detail,
+  kind,
+  base,
+  profiles,
   onRun,
 }: {
   path: string;
   optionKey: string;
   name: ReactNode;
   detail: string;
+  /** Type du fichier de script (`null` : script de package.json). */
+  kind: ScriptKind | null;
+  base: string | null;
+  profiles: TerminalProfile[] | null;
   onRun: () => void;
 }) {
   const t = useT();
   const options = useSettings((s) => s.scriptOptions[path]?.[optionKey]);
+  const usable = (profiles ?? []).filter(runsScripts);
+  const auto = autoRunnerFor(kind, base, profiles ?? []);
+  const autoName = profileName(auto, profiles, t) ?? t('run.defaultShell');
+  const chosen = usable.some((p) => p.id === options?.profile) ? options!.profile! : '';
+  const runners: SelectItem<string>[] = [
+    { value: '', label: t('run.runner.auto', { name: autoName }) },
+    ...(usable.length ? ['-' as const] : []),
+    ...usable.map((p) => ({
+      value: p.id,
+      label: profileName(p.id, profiles, t)!,
+      icon: profileIcon(p, 14),
+    })),
+  ];
   return (
     <div className={`package-script${options?.hidden ? ' is-hidden' : ''}`}>
       <button type="button" className="icon-btn small" title={t('run.editor.run')} onClick={onRun}>
@@ -217,6 +273,18 @@ function ScriptRow({
       <span className="package-script-command mono" title={detail}>
         {detail}
       </span>
+      {usable.length > 0 && (
+        <Select
+          className="package-script-runner"
+          value={chosen}
+          options={runners}
+          aria-label={t('run.runner.label')}
+          title={t('run.runner.title')}
+          onChange={(profile) =>
+            setScriptOptions(path, optionKey, { profile: profile || undefined })
+          }
+        />
+      )}
       <RunOptions
         hidden={options?.hidden}
         admin={options?.admin}

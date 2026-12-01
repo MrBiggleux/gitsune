@@ -1062,6 +1062,11 @@ export interface ScriptOptions {
   hidden?: boolean;
   /** Exécuté en administrateur (invite UAC sous Windows, `sudo` ailleurs). */
   admin?: boolean;
+  /**
+   * Profil où l'exécuter (PowerShell de Visual Studio…), choisi pour ce script ; absent :
+   * choix automatique d'après le type de fichier (`scriptRunnerFor`).
+   */
+  profile?: string;
 }
 
 /** Commande personnalisée : script exécuté dans un terminal, dans le dossier du dépôt. */

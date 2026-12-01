@@ -15,6 +15,12 @@ export const run: Messages['run'] = {
     linux: '{detail}',
   },
   defaultTerminal: 'Default terminal',
+  runner: {
+    label: 'Where to run it',
+    auto: 'Automatic ({name})',
+    title:
+      'Automatic: the shell that fits the script type (PowerShell for a .ps1, cmd for a .cmd), otherwise the repository’s script profile. Pick another profile when needed, for instance Visual Studio’s Developer PowerShell.',
+  },
   defaultShell: 'Default shell',
   installed: 'Installed terminals',
   otherTerminals: 'Other terminals',
