@@ -154,14 +154,19 @@ export const CommitBox = memo(function CommitBox({
   const commit = async (push: boolean) => {
     if (!canCommit) return;
     setBusy(true);
-    const id = await git.commit(path, message, amend, commitHooks && noVerify);
+    // Après le commit (ou après « Continuer sans hooks » si un hook l'a refusé) : zone
+    // vidée, puis push pour « Commit et push » (forcé après un amend).
+    const wasAmend = amend;
+    const done = async () => {
+      setSummary(template?.summary ?? '');
+      setBody(template?.body ?? '');
+      setAmend(false);
+      drafts.delete(path);
+      if (push) await git.push(path, wasAmend);
+    };
+    const id = await git.commit(path, message, amend, commitHooks && noVerify, done);
     setBusy(false);
-    if (!id) return;
-    setSummary(template?.summary ?? '');
-    setBody(template?.body ?? '');
-    setAmend(false);
-    drafts.delete(path);
-    if (push) await git.push(path, amend);
+    if (id) await done();
   };
 
   return (

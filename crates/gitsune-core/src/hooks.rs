@@ -488,8 +488,9 @@ fn shell(runtime: &GitRuntime) -> Option<PathBuf> {
     }
     let mut candidates = Vec::new();
     if let Some(dir) = &runtime.bundled {
-        candidates.push(dir.join("usr").join("bin").join("sh.exe"));
+        // `bin\sh.exe` d'abord : il prépare le PATH de MSYS (comme Git pour ses hooks).
         candidates.push(dir.join("bin").join("sh.exe"));
+        candidates.push(dir.join("usr").join("bin").join("sh.exe"));
     }
     if let Some(git) = runtime.git() {
         // …\Git\cmd\git.exe → …\Git\bin\sh.exe
@@ -504,6 +505,30 @@ fn shell(runtime: &GitRuntime) -> Option<PathBuf> {
         }
     }
     candidates.into_iter().find(|p| p.is_file())
+}
+
+/// Dossiers mis en tête du PATH d'un hook : celui du Git de Gitsune et, sous Windows, les
+/// outils de sa distribution (`mingw64\bin`, `usr\bin`), que Git ajoute aussi pour ses hooks.
+fn hook_path_front(runtime: &GitRuntime) -> Vec<PathBuf> {
+    let Some(dir) = runtime
+        .git()
+        .and_then(|g| g.parent().map(Path::to_path_buf))
+    else {
+        return Vec::new();
+    };
+    let mut front = vec![dir.clone()];
+    if cfg!(windows) {
+        // …\Git\cmd\git.exe → …\Git
+        if let Some(root) = dir.parent() {
+            for sub in [["mingw64", "bin"], ["usr", "bin"]] {
+                let tools = root.join(sub[0]).join(sub[1]);
+                if tools.is_dir() {
+                    front.push(tools);
+                }
+            }
+        }
+    }
+    front
 }
 
 /// Résultat d'un hook : rien à faire, réussi, ou ignoré faute d'interpréteur.
@@ -540,45 +565,47 @@ pub fn run_hook_with_input(
         return Ok(HookRun::NoShell);
     };
     let workdir = repo::workdir(repo)?;
-    // Sous Unix, le shebang du hook choisit l'interpréteur ; ailleurs, on passe par sh.
-    let mut cmd = if cfg!(unix) {
-        Command::new(&file)
-    } else {
-        let mut c = Command::new(&sh);
-        c.arg(file.to_string_lossy().replace('\\', "/"));
-        c
-    };
-    cmd.args(args)
-        .current_dir(&workdir)
-        .env("GIT_DIR", repo.path())
-        .env("GIT_INDEX_FILE", repo.path().join("index"))
-        .env_remove("GIT_WORK_TREE")
-        .stdin(if input.is_some() {
-            Stdio::piped()
+    // PATH du hook : le Git de Gitsune en tête (les hooks appellent souvent `git`), les
+    // outils de Git for Windows (dirname, sed…), puis le PATH du shell de connexion de
+    // l'utilisateur (node, npx, python, dotnet… : une application lancée depuis le Dock ne
+    // les voit pas, voir `user_env`).
+    let path = crate::user_env::path_with(&hook_path_front(runtime));
+    let build = |through_shell: bool| {
+        // Sous Unix, le shebang du hook choisit l'interpréteur ; ailleurs, on passe par sh.
+        let mut cmd = if through_shell {
+            let mut c = Command::new(&sh);
+            c.arg(file.to_string_lossy().replace('\\', "/"));
+            c
         } else {
-            Stdio::null()
-        })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    if let Some(git) = runtime
-        .git()
-        .and_then(|g| g.parent().map(Path::to_path_buf))
-    {
-        // Les hooks appellent souvent `git` : celui de Gitsune est mis en tête du PATH.
-        let mut paths = vec![git];
-        if let Some(current) = std::env::var_os("PATH") {
-            paths.extend(std::env::split_paths(&current));
+            Command::new(&file)
+        };
+        cmd.args(args)
+            .current_dir(&workdir)
+            .env("GIT_DIR", repo.path())
+            .env("GIT_INDEX_FILE", repo.path().join("index"))
+            .env_remove("GIT_WORK_TREE")
+            .stdin(if input.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if let Some(path) = &path {
+            cmd.env("PATH", path);
         }
-        if let Ok(joined) = std::env::join_paths(paths) {
-            cmd.env("PATH", joined);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         }
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    let mut child = cmd.spawn()?;
+        cmd
+    };
+    let mut child = match build(!cfg!(unix)).spawn() {
+        // Script sans shebang (ENOEXEC) : Git le lance alors avec sh, on fait de même.
+        Err(e) if cfg!(unix) && e.raw_os_error() == Some(8) => build(true).spawn()?,
+        other => other?,
+    };
     if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
         use std::io::Write;
         // Un hook qui ne lit pas son entrée la ferme : l'erreur d'écriture est sans effet.

@@ -87,15 +87,16 @@ impl GitRuntime {
                 }
             }
         }
-        // git lfs doit trouver git-lfs : on ajoute son dossier en tête du PATH.
-        if let Some(lfs_dir) = self.lfs().and_then(|p| p.parent().map(Path::to_path_buf)) {
-            let mut paths = vec![lfs_dir];
-            if let Some(current) = std::env::var_os("PATH") {
-                paths.extend(std::env::split_paths(&current));
-            }
-            if let Ok(joined) = std::env::join_paths(paths) {
-                cmd.env("PATH", joined);
-            }
+        // git lfs doit trouver git-lfs : on ajoute son dossier en tête du PATH. Le reste
+        // vient du shell de connexion de l'utilisateur : les hooks et les assistants
+        // d'identification lancés par ce Git y trouvent leurs outils (voir `user_env`).
+        let front: Vec<PathBuf> = self
+            .lfs()
+            .and_then(|p| p.parent().map(Path::to_path_buf))
+            .into_iter()
+            .collect();
+        if let Some(path) = crate::user_env::path_with(&front) {
+            cmd.env("PATH", path);
         }
         #[cfg(windows)]
         {

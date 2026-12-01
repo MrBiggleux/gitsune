@@ -858,26 +858,47 @@ export const git = {
           { name: upstream.shorthand },
         ),
       onConfirm: async (force, withUpstream) => {
-        const deleted = await run(path, t('repo.actions.deleteFailed'), async () => {
+        // Locale d'abord, puis la branche distante (seulement si la locale est supprimée).
+        const finish = async () => {
+          if (!upstream || !withUpstream) {
+            notify.success(t('repo.actions.branchDeleted', { name: ref.shorthand }), undefined, {
+              path,
+            });
+            return;
+          }
+          // Opération réseau : notification de progression, remplacée par le succès ou l'erreur.
+          await withProgress(
+            t('repo.actions.deletingUpstream', { name: upstream.shorthand }),
+            t('repo.actions.branchesDeleted', { name: ref.shorthand, remote: upstream.shorthand }),
+            () => backend.deleteRemoteBranch(path, remote, remoteBranch, repoAccount(path, remote)),
+            { path, failedTitle: t('repo.actions.deleteUpstreamFailed') },
+          );
+          await refresh(path);
+        };
+        try {
           await backend.deleteBranch(path, ref.shorthand, force);
-          return true;
-        });
-        // Branche distante seulement une fois la locale supprimée (refus si non mergée…).
-        if (!deleted) return;
-        if (!upstream || !withUpstream) {
-          notify.success(t('repo.actions.branchDeleted', { name: ref.shorthand }), undefined, {
-            path,
-          });
+        } catch (error) {
+          await refresh(path);
+          // Non fusionnée dans la branche courante (`-d`) : on propose de forcer (`-D`).
+          if (isEngineError(error) && error.code === 'notMerged')
+            confirm({
+              title: t('repo.actions.forceDeleteTitle', { name: ref.shorthand }),
+              message: t('repo.actions.forceDeleteMessage', { name: ref.shorthand }),
+              confirm: t('repo.actions.forceDelete'),
+              danger: true,
+              onConfirm: async () => {
+                const deleted = await run(path, t('repo.actions.deleteFailed'), async () => {
+                  await backend.deleteBranch(path, ref.shorthand, true);
+                  return true;
+                });
+                if (deleted) await finish();
+              },
+            });
+          else notify.error(t('repo.actions.deleteFailed'), error, { path });
           return;
         }
-        // Opération réseau : notification de progression, remplacée par le succès ou l'erreur.
-        await withProgress(
-          t('repo.actions.deletingUpstream', { name: upstream.shorthand }),
-          t('repo.actions.branchesDeleted', { name: ref.shorthand, remote: upstream.shorthand }),
-          () => backend.deleteRemoteBranch(path, remote, remoteBranch, repoAccount(path, remote)),
-          { path, failedTitle: t('repo.actions.deleteUpstreamFailed') },
-        );
         await refresh(path);
+        await finish();
       },
     });
   },
@@ -1195,10 +1216,25 @@ export const git = {
     });
   },
 
-  async commit(path: string, message: string, amend: boolean, noVerify = false) {
-    return exclusive(path, 'commit', async () => {
+  /**
+   * Commit des fichiers indexés. Un hook qui refuse (`pre-commit`, `commit-msg`) montre sa
+   * sortie et propose de continuer sans hooks (`--no-verify`) ; `then` est alors appelé
+   * après ce second commit (« Commit et push » : le push suit).
+   */
+  async commit(
+    path: string,
+    message: string,
+    amend: boolean,
+    noVerify = false,
+    then?: (id: string) => unknown,
+  ): Promise<string | undefined> {
+    let refused: EngineError | null = null;
+    const id = await exclusive(path, 'commit', async () => {
       const id = await run(path, t('repo.actions.commitFailed'), () =>
-        backend.commit(path, message, amend, noVerify),
+        backend.commit(path, message, amend, noVerify).catch((error: unknown) => {
+          if (!noVerify && isEngineError(error) && error.code === 'hookFailed') refused = error;
+          throw error;
+        }),
       );
       if (id)
         notify.success(
@@ -1208,6 +1244,13 @@ export const git = {
         );
       return id;
     });
+    const hookError = refused as EngineError | null;
+    if (hookError)
+      offerSkipHooks(hookError, async () => {
+        const forced = await git.commit(path, message, amend, true);
+        if (forced) await then?.(forced);
+      });
+    return id;
   },
 
   /**

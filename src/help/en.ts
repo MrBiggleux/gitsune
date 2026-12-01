@@ -191,7 +191,7 @@ export const en: HelpContent = {
           items: [
             '**Create** a branch: **Branch** button of the toolbar, or “New branch here…” on a commit.',
             '**Push** from the menu of any local branch, not only the current one: to its upstream, or **published** to the main remote (it then tracks it).',
-            '**Clean up local branches** (right-click on the “Local branches” title, Branch button menu or palette): branches merged into the main branch (checked by default) and those whose remote branch was deleted (to check if their work is not merged), deleted at once. Neither the current branch nor the main branches are listed.',
+            '**Clean up local branches** (right-click on the “Local branches” title, Branch button menu or palette): branches merged into the main branch (checked by default) and those whose remote branch was deleted (to check if their work is not merged), deleted at once. Neither the current branch nor the main branches are listed. Deletion is forced (`-D`): a branch merged by squash or rebase, or into the main branch while on another branch, goes too.',
             '**Tracked branch** (upstream): change it with “Tracked branch…”; its commits to pull or push are shown next to the name. When deleting the local branch, a checkbox (unchecked) also deletes its tracked branch on the server.',
             '**Merge** (also `--no-ff`) and **rebase** from a branch menu; a conflict opens the [resolution assistant](#conflicts).',
             '**Tags**: “New tag here…” on a commit, then “Push tags”. When deleting a tag, a checkbox (unchecked) also deletes it on the server.',
@@ -401,6 +401,7 @@ export const en: HelpContent = {
             '**Initialize** Git Flow in the repository settings, **Git Flow** section: production and development branches, prefixes (`feature/`, `release/`…).',
             '**Start** a branch in this same section, or from the arrow of the toolbar’s **Branch** button: Feature…, Release…, Hotfix… or Bugfix…, and Finish a branch…. When Git Flow is on, the **Flow** badge next to the branch name says so (development and production branches in its tooltip) and opens the same menu; likewise, the **LFS** badge marks a repository that uses Git LFS and opens its settings.',
             '**Finish** it (“Finish a branch…”, or right-click the branch › “Finish feature…”, “Finish release…”: a simplified window): merged into the right branches, tagged for a release or a hotfix.',
+            '**Right-click a local branch › Git Flow**: Start feature…, bugfix…, release… or hotfix… (those that start from this branch first: develop for feature, bugfix and release, the production branch for hotfix), and the Git Flow settings.',
           ],
         },
         {
@@ -473,6 +474,7 @@ export const en: HelpContent = {
           items: [
             '**Link** a hooks folder (`core.hooksPath`): they follow the repository’s updates. **Copy** to `.git/hooks`: a frozen copy.',
             'Each hook can be turned on or off one by one.',
+            '**A hook that refuses** a commit or a push: its output is shown, and **Continue without hooks** runs the operation again without the hooks that can refuse (like `--no-verify`); after “Commit and push”, the push follows. Hooks see the PATH of your login shell (`node`, `npx`, `python`, `dotnet`…), like in a terminal, even when Gitsune is started from the Dock or the Finder.',
             '**Global hooks** (Settings › Hooks): for every repository. Once the folder is chosen or created, **New hook** adds one (prefilled, made executable) and the pencil opens the editor: syntax highlighting, suggestions ({key:editorComplete}) for the hook’s arguments (`$1`…), variables, `git` commands and templates (`if`, `while read`…), saving ({key:editorSave}).',
             '**Templates** (global hook editor): a library of common, ready-to-use hooks. .NET: sort the `using` directives of `.cs` files and the items of `.csproj` / `.props` files (fewer conflicts, easier to resolve), check `dotnet format`. Messages: a ticket reference required at the start (`ABC-123`, `AB#123`, `#123`), ticket taken from the branch name, Conventional Commits. Quality: whitespace and conflict markers, files too large, secrets. Push: protected branches, tests before pushing; and changed dependencies after a merge. On a new hook, the template sets the hook and its script; on an existing hook, it is added to the script, in its own section. Sorting goes through the index: only what is staged is sorted. Some are set with `git config` (ticket pattern, maximum size, protected branches, test command), shown under the template.',
             '**Write with AI** (global hook editor): describe what the hook should do, or the change you want; AI writes the script, taking the hook’s arguments into account, and it appears in the editor. Nothing is saved: review it, go back to the previous script if needed, then save ([AI helpers](#assist)).',
