@@ -179,6 +179,12 @@ export const repo: Messages['repo'] = {
     mergeInto: 'Merge into {branch}',
     mergeIntoNoFf: 'Merge into {branch} (--no-ff)',
     rebaseOnto: 'Rebase {branch} onto {onto}',
+    flow: 'Git Flow',
+    flowFeature: 'Start feature…',
+    flowBugfix: 'Start bugfix…',
+    flowRelease: 'Start release…',
+    flowHotfix: 'Start hotfix…',
+    flowSettings: 'Git Flow settings…',
     newBranchHere: 'New branch here…',
     newTagHere: 'New tag here…',
     rename: 'Rename…',
@@ -624,6 +630,10 @@ export const repo: Messages['repo'] = {
     deleteBranchMessage:
       'The local branch will be deleted. Its commits stay reachable if they were merged or pushed.',
     deleteBranchForce: 'Force (even if it isn’t merged)',
+    forceDeleteTitle: 'Delete “{name}” anyway?',
+    forceDeleteMessage:
+      'Branch “{name}” isn’t merged into the current branch: its unmerged commits will no longer be visible (the reflog keeps them for a while). It may have been merged by squash or rebase, or into another branch.',
+    forceDelete: 'Delete anyway',
     deleteUpstream: 'Also delete {name} on the server (for everyone)',
     deleteUpstreamProtected: 'Also delete {name} on the server (for everyone) — protected branch',
     deleteUpstreamFailed: 'Could not delete the remote branch',

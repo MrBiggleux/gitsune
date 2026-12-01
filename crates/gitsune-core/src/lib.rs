@@ -56,6 +56,7 @@ pub mod stats;
 pub mod submodule;
 pub mod transfer;
 pub mod types;
+pub mod user_env;
 pub mod workspace;
 pub mod worktree;
 

@@ -21,7 +21,7 @@ import type { DialogProps } from './Dialogs';
 const NO_REFS: never[] = [];
 
 /**
- * Nettoyage des branches locales (comme `git branch -d` en série) : celles qui sont
+ * Nettoyage des branches locales (comme `git branch -D` en série) : celles qui sont
  * fusionnées dans la branche principale (cochées d'office) et celles dont la branche
  * distante a été supprimée (cochées à la main si leur travail n'est pas fusionné). L'état
  * de fusion vient d'un seul appel au moteur, à l'ouverture.
@@ -81,10 +81,13 @@ export function PruneBranchesDialog({ dialog, open, onClose }: DialogProps<'prun
   };
 
   const submit = () => {
+    // Suppression forcée (`-D`) pour toutes : `-d` ne compare qu'à la branche courante et
+    // refuse une branche fusionnée dans la branche principale depuis une autre branche, ou
+    // intégrée par squash ou rebase. Le travail des fusionnées est dans la branche
+    // principale ; les autres ont été cochées en connaissance de cause.
     const list = candidates
       .filter((c) => chosen.has(c.name))
-      // Non fusionnée : suppression forcée (`-D`), elle a été cochée en connaissance de cause.
-      .map((c) => ({ name: c.name, force: !isMerged(c) }));
+      .map((c) => ({ name: c.name, force: true }));
     onClose();
     void git.pruneBranches(path, list);
   };

@@ -14,6 +14,7 @@ import {
   Unlink,
   Upload,
   FolderTree,
+  Workflow,
 } from 'lucide-react';
 import { t } from '../../i18n';
 import { git } from '../../lib/actions';
@@ -99,6 +100,7 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
       onClick: () => void git.rebase(path, ref.shorthand),
     },
     flowFinishEntry(path, ref),
+    flowMenuEntry(path, ref),
     '-',
     ...compareItems(path, ref.shorthand),
     explorerItem(path, ref.shorthand),
@@ -195,6 +197,46 @@ export function refMenu(path: string, ref: RefInfo): MenuItem[] {
     },
   ];
 }
+
+/**
+ * Sous-menu « Git Flow » d'une branche locale quand Git Flow est activé : démarrer une
+ * feature, un bugfix, une release ou un hotfix (depuis la branche de base de Git Flow,
+ * comme `git flow <type> start`), et ses paramètres. Celles qui partent de cette branche
+ * (develop pour feature, bugfix et release ; master pour hotfix) viennent en premier.
+ */
+function flowMenuEntry(path: string, ref: RefInfo): MenuItem {
+  if (ref.kind !== 'local') return null;
+  const config = useRepos.getState().repos[path]?.flow;
+  if (!config?.enabled) return null;
+  const open = useUi.getState().open;
+  const kinds = (['feature', 'bugfix', 'release', 'hotfix'] as const).map((flow) => ({
+    flow,
+    fromHere: ref.shorthand === (flow === 'hotfix' ? config.master : config.develop),
+  }));
+  const ordered = [...kinds.filter((k) => k.fromHere), ...kinds.filter((k) => !k.fromHere)];
+  return {
+    label: t('repo.refMenu.flow'),
+    icon: <Workflow size={15} />,
+    children: [
+      ...ordered.map(({ flow }) => ({
+        label: t(FLOW_START[flow]),
+        onClick: () => open({ kind: 'repo-settings', path, section: 'flow', flow }),
+      })),
+      '-',
+      {
+        label: t('repo.refMenu.flowSettings'),
+        onClick: () => open({ kind: 'repo-settings', path, section: 'flow' }),
+      },
+    ],
+  };
+}
+
+const FLOW_START = {
+  feature: 'repo.refMenu.flowFeature',
+  bugfix: 'repo.refMenu.flowBugfix',
+  release: 'repo.refMenu.flowRelease',
+  hotfix: 'repo.refMenu.flowHotfix',
+} as const;
 
 /**
  * « Terminer la feature / la release… » : branche locale Git Flow (feature, bugfix,

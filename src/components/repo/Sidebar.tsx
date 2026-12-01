@@ -215,9 +215,10 @@ export const Sidebar = memo(function Sidebar({
 
   return (
     <div className="sidebar">
+      {/* Épinglée en tête, hors de la zone qui défile : toujours à portée de clic. */}
+      <ChangesEntry path={path} changes={repo.info.changes} onNavigate={onNavigate} />
       {filterable && <SidebarFilter onFilter={setFilter} />}
       <div className="sidebar-scroll">
-        <ChangesEntry path={path} changes={repo.info.changes} onNavigate={onNavigate} />
         {hiddenCount > 0 && (
           <button
             type="button"

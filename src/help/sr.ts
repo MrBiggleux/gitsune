@@ -190,7 +190,7 @@ export const sr: HelpContent = {
           items: [
             '**Kreiranje** grane: dugme **Grana** na traci alata, ili „Nova grana ovde…” na commitu.',
             '**Push** iz menija bilo koje lokalne grane, ne samo trenutne: na njenu praćenu granu, ili **objavljena** na glavni remote (zatim je prati).',
-            '**Čišćenje lokalnih grana** (desni klik na naslov „Lokalne grane”, meni dugmeta Grana ili paleta): grane spojene u glavnu granu (podrazumevano označene) i one čija je udaljena grana obrisana (označite ih ako njihov rad nije spojen), brišu se odjednom. Ni trenutna grana ni glavne grane nisu ponuđene.',
+            '**Čišćenje lokalnih grana** (desni klik na naslov „Lokalne grane”, meni dugmeta Grana ili paleta): grane spojene u glavnu granu (podrazumevano označene) i one čija je udaljena grana obrisana (označite ih ako njihov rad nije spojen), brišu se odjednom. Ni trenutna grana ni glavne grane nisu ponuđene. Brisanje je prinudno (`-D`): briše se i grana spojena squash-om ili rebase-om, ili u glavnu granu dok ste na drugoj grani.',
             '**Praćena grana** (upstream): menja se preko „Praćena grana…”; njeni commitovi za pull ili push prikazani su pored imena. Pri brisanju lokalne grane, polje za potvrdu (neoznačeno) briše i njenu praćenu granu na serveru.',
             '**Merge** (i `--no-ff`) i **rebase** iz menija grane; konflikt otvara [pomoćnika za razrešavanje](#conflicts).',
             '**Tagovi**: „Novi tag ovde…” na commitu, pa „Push tagova”. Pri brisanju taga, polje za potvrdu (neoznačeno) ga briše i na serveru.',
@@ -400,6 +400,7 @@ export const sr: HelpContent = {
             '**Inicijalizujte** Git Flow u podešavanjima repozitorijuma, odeljak **Git Flow**: produkciona i razvojna grana, prefiksi (`feature/`, `release/`…).',
             '**Započnite** granu u istom odeljku ili preko strelice dugmeta **Grana** na traci alata: Feature…, Release…, Hotfix… ili Bugfix…, i Završi granu…. Kada je Git Flow aktivan, oznaka **Flow** pored imena grane to pokazuje (grane za razvoj i produkciju u opisu) i otvara isti meni; isto tako oznaka **LFS** označava repozitorijum koji koristi Git LFS i otvara njegova podešavanja.',
             '**Završite je** („Završi granu…”, ili desni klik na granu › „Završi feature…”, „Završi release…”: pojednostavljeni prozor): spajanje u prave grane, tag za release ili hotfix.',
+            '**Desni klik na lokalnu granu › Git Flow**: Započni feature…, bugfix…, release… ili hotfix… (prvo one koje polaze od te grane: develop za feature, bugfix i release, produkciona grana za hotfix), i Git Flow podešavanja.',
           ],
         },
         {
@@ -472,6 +473,7 @@ export const sr: HelpContent = {
           items: [
             '**Povežite** folder sa hookovima (`core.hooksPath`): prate ažuriranja repozitorijuma. **Kopirajte** u `.git/hooks`: zamrznuta kopija.',
             'Svaki hook se uključuje ili isključuje pojedinačno.',
+            '**Hook koji odbije** commit ili push: prikazuje se njegov izlaz, a **Nastavi bez hookova** ponavlja operaciju bez hookova koji mogu da odbiju (kao `--no-verify`); posle „Commit i push” sledi push. Hookovi vide PATH vašeg login shella (`node`, `npx`, `python`, `dotnet`…), kao u terminalu, čak i kada je Gitsune pokrenut iz Docka ili Findera.',
             '**Globalni hookovi** (Podešavanja › Hookovi): za sve repozitorijume. Kad je folder izabran ili napravljen, **Novi hook** dodaje jedan (unapred popunjen, izvršni), a olovka otvara editor: bojenje sintakse, predlozi ({key:editorComplete}) za argumente hooka (`$1`…), promenljive, `git` komande i šablone (`if`, `while read`…), čuvanje ({key:editorSave}).',
             '**Šabloni** (editor globalnog hooka): biblioteka čestih hookova, spremnih za upotrebu. .NET: sortiranje `using` direktiva u `.cs` fajlovima i stavki u `.csproj` / `.props` fajlovima (manje konflikata, lakše razrešavanje), provera `dotnet format`. Poruke: obavezna referenca tiketa na početku (`ABC-123`, `AB#123`, `#123`), tiket preuzet iz imena grane, Conventional Commits. Kvalitet: razmaci i markeri konflikta, preveliki fajlovi, tajne. Slanje: zaštićene grane, testovi pre slanja; i izmenjene zavisnosti posle merge-a. Na novom hooku šablon određuje hook i njegovu skriptu; na postojećem se dodaje skripti, u posebnom odeljku. Sortiranje ide preko indeksa: sortira se samo ono što je indeksirano. Neki se podešavaju preko `git config` (obrazac tiketa, najveća veličina, zaštićene grane, komanda testova), navedeno ispod šablona.',
             '**Napiši uz AI** (editor globalnog hooka): opišite šta hook treba da radi ili željenu izmenu; AI piše skriptu vodeći računa o argumentima hooka, i ona stiže u editor. Ništa se ne čuva: pregledajte je, po potrebi vratite prethodnu skriptu, pa sačuvajte ([AI pomoć](#assist)).',

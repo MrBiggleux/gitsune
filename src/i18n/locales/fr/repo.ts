@@ -179,6 +179,12 @@ export const repo = {
     mergeInto: 'Merge dans {branch}',
     mergeIntoNoFf: 'Merge dans {branch} (--no-ff)',
     rebaseOnto: 'Rebase de {branch} sur {onto}',
+    flow: 'Git Flow',
+    flowFeature: 'Démarrer une feature…',
+    flowBugfix: 'Démarrer un bugfix…',
+    flowRelease: 'Démarrer une release…',
+    flowHotfix: 'Démarrer un hotfix…',
+    flowSettings: 'Paramètres Git Flow…',
     newBranchHere: 'Nouvelle branche ici…',
     newTagHere: 'Nouveau tag ici…',
     rename: 'Renommer…',
@@ -626,6 +632,10 @@ export const repo = {
     deleteBranchMessage:
       'La branche locale sera supprimée. Ses commits restent accessibles s’ils sont mergés ou pushés.',
     deleteBranchForce: 'Forcer (même si elle n’est pas mergée)',
+    forceDeleteTitle: 'Supprimer « {name} » quand même ?',
+    forceDeleteMessage:
+      'La branche « {name} » n’est pas mergée dans la branche courante : ses commits non mergés ne seront plus visibles (le reflog les garde un temps). Elle a pu être fusionnée par squash ou rebase, ou dans une autre branche.',
+    forceDelete: 'Supprimer quand même',
     deleteUpstream: 'Supprimer aussi {name} sur le serveur (pour tout le monde)',
     deleteUpstreamProtected:
       'Supprimer aussi {name} sur le serveur (pour tout le monde) — branche protégée',

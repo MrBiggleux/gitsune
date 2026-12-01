@@ -134,6 +134,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             log::info!("Gitsune {} démarré", app.package_info().version);
+            // PATH du shell de connexion, lu en tâche de fond pour les hooks (node, python…).
+            gitsune_core::user_env::warm();
             // Fenêtres créées (et replacées par window-state) avant `setup` : on la montre.
             links::show_main(app.handle());
             // Liens de clonage : celui du lancement, puis ceux reçus ensuite.

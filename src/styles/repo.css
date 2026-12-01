@@ -3829,14 +3829,16 @@ body.dragging-card * {
   overflow-wrap: anywhere;
 }
 
-/* Entrée « Modifications en cours » en tête du panneau gauche (accès rapide au staging). */
+/* Entrée « Modifications en cours » épinglée en tête du panneau gauche, au-dessus du filtre
+   et hors de la zone qui défile (accès rapide au staging). */
 .side-changes {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 6px;
   width: calc(100% - 12px);
   height: 30px;
-  margin: 2px 6px 4px;
+  margin: 8px 6px 0;
   padding: 0 8px 0 9px;
   border: none;
   border-radius: var(--radius);

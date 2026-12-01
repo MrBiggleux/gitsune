@@ -192,6 +192,12 @@ export const repo: Messages['repo'] = {
     mergeInto: 'Merge u {branch}',
     mergeIntoNoFf: 'Merge u {branch} (--no-ff)',
     rebaseOnto: 'Rebase grane {branch} na {onto}',
+    flow: 'Git Flow',
+    flowFeature: 'Započni feature…',
+    flowBugfix: 'Započni bugfix…',
+    flowRelease: 'Započni release…',
+    flowHotfix: 'Započni hotfix…',
+    flowSettings: 'Git Flow podešavanja…',
     newBranchHere: 'Nova grana ovde…',
     newTagHere: 'Novi tag ovde…',
     rename: 'Preimenuj…',
@@ -682,6 +688,10 @@ export const repo: Messages['repo'] = {
     deleteBranchMessage:
       'Lokalna grana biće obrisana. Njeni komiti ostaju dostupni ako su merge-ovani ili push-ovani.',
     deleteBranchForce: 'Forsiraj (čak i ako nije merge-ovana)',
+    forceDeleteTitle: 'Ipak obrisati „{name}”?',
+    forceDeleteMessage:
+      'Grana „{name}” nije merge-ovana u trenutnu granu: njeni nemerge-ovani commit-ovi više neće biti vidljivi (reflog ih čuva neko vreme). Možda je spojena squash-om ili rebase-om, ili u drugu granu.',
+    forceDelete: 'Ipak obriši',
     deleteUpstream: 'Obriši i {name} na serveru (za sve korisnike)',
     deleteUpstreamProtected: 'Obriši i {name} na serveru (za sve korisnike) — zaštićena grana',
     deleteUpstreamFailed: 'Brisanje udaljene grane nije uspelo',
