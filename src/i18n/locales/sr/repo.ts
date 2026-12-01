@@ -272,6 +272,14 @@ export const repo: Messages['repo'] = {
     committedBy: 'komitovao',
   },
   wip: {
+    coAuthor: {
+      label: 'AI koautor',
+      none: 'Bez AI',
+      group: 'Commit urađen sa',
+      manage: 'Dodaj koautora…',
+      hint: 'Naznačite da je AI doprineo commitu (red Co-authored-by u poruci)',
+      title: 'Poruka će dobiti „Co-authored-by: {trailer}”',
+    },
     target: {
       on: 'na grani',
       first: 'prvi commit na',

@@ -502,6 +502,10 @@ export const dialogs: Messages['dialogs'] = {
     reviewWatchDesc:
       'Every 10 minutes, on your GitHub, GitLab and Azure DevOps accounts: number of waiting reviews on “My work”, and a notification for each new request.',
     fetchOnSync: 'Fetch with pull and push',
+    aiCoAuthors: 'AI co-authors',
+    aiCoAuthorsDesc:
+      'Offered in the “No AI” list of the commit area, besides Claude, GitHub Copilot and Cursor: one per line, “Name <address>” (for instance Codex or Gemini with the address you choose).',
+    aiCoAuthorsInvalid: 'Line ignored (expected: Name <address>): {line}',
     fetchOnSyncDesc:
       'A pull fetches every remote, not only the branch’s one, and a push is followed by a fetch: branches and their to-pull / to-push counts stay up to date.',
     autoFetch: 'Automatic fetch',

@@ -2523,6 +2523,37 @@ mark.diff-match.current {
 }
 
 /* Auteur des prochains commits (zone de commit). */
+/* Auteur et co-auteur IA sur une ligne : l'auteur se raccourcit, la liste garde sa taille. */
+.commit-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.commit-who .commit-author {
+  flex: 1;
+}
+.commit-coauthor.select {
+  flex: none;
+  width: auto;
+  max-width: 45%;
+  height: 24px;
+  margin-top: -2px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+.commit-coauthor.select:hover {
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}
+.commit-coauthor.select.active {
+  border-color: var(--accent-soft);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
 .commit-author {
   display: flex;
   align-items: center;

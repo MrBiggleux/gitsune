@@ -5102,3 +5102,21 @@
 .rebase-keys {
   font-size: 11.5px;
 }
+
+/* Réglages › Git : co-auteurs IA ajoutés (« Nom <adresse> », un par ligne). */
+.settings-coauthors {
+  flex: 0 0 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.settings-coauthors .textarea {
+  height: auto;
+  min-height: 64px;
+  padding: 6px 8px;
+  font-size: 12px;
+  resize: vertical;
+}
+.settings-coauthors .desc.warn {
+  color: var(--warn);
+}

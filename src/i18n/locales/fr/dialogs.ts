@@ -507,6 +507,10 @@ export const dialogs = {
     reviewWatchDesc:
       'Toutes les 10 minutes, sur vos comptes GitHub, GitLab et Azure DevOps : nombre de relectures en attente sur « Mon travail », et une notification pour chaque nouvelle demande.',
     fetchOnSync: 'Fetch avec pull et push',
+    aiCoAuthors: 'Co-auteurs IA',
+    aiCoAuthorsDesc:
+      'Proposés dans la liste « Sans IA » de la zone de commit, en plus de Claude, GitHub Copilot et Cursor : un par ligne, « Nom <adresse> » (par exemple Codex ou Gemini avec l’adresse de votre choix).',
+    aiCoAuthorsInvalid: 'Ligne ignorée (attendu : Nom <adresse>) : {line}',
     fetchOnSyncDesc:
       'Un pull récupère tous les remotes, pas seulement celui de la branche, et un push est suivi d’un fetch : branches et compteurs à tirer ou à pousser restent à jour.',
     autoFetch: 'Fetch automatique',
