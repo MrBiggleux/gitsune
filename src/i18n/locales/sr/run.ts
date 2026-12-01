@@ -15,6 +15,12 @@ export const run: Messages['run'] = {
     linux: '{detail}',
   },
   defaultTerminal: 'Podrazumevani terminal',
+  runner: {
+    label: 'Gde da se pokrene',
+    auto: 'Automatski ({name})',
+    title:
+      'Automatski: shell koji odgovara tipu skripte (PowerShell za .ps1, cmd za .cmd), inače profil skripti repozitorijuma. Po potrebi izaberite drugi profil, na primer Developer PowerShell iz Visual Studija.',
+  },
   defaultShell: 'Podrazumevana ljuska',
   installed: 'Instalirani terminali',
   otherTerminals: 'Drugi terminali',

@@ -103,8 +103,13 @@ function fileItems(path: string, files: ScriptFile[]): MenuItem[] {
   const entry = (f: ScriptFile, label: string): MenuEntry => ({
     label,
     icon: adminIcon(scriptOptionsFor(path, scriptFileKey(f.path)).admin, scriptFileIcon(f.kind)),
-    shortcut: SCRIPT_RUNNERS[f.kind],
-    onClick: () => void runScriptFile(path, f.path),
+    // Interpréteur choisi pour ce script (Developer PowerShell…), sinon celui de son type.
+    shortcut:
+      profileName(
+        scriptOptionsFor(path, scriptFileKey(f.path)).profile ?? null,
+        useRun.getState().profiles,
+      ) ?? SCRIPT_RUNNERS[f.kind],
+    onClick: () => void runScriptFile(path, f.path, f.kind),
   });
   if (files.length <= MAX_SCRIPTS_INLINE)
     return [`#${t('run.scriptFiles')}`, ...files.map((f) => entry(f, f.path))];

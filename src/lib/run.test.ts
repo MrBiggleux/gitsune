@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SCRIPT_SCAN, scriptScanFor, useSettings } from '../store/settings';
 import { commandsFor, visibleCommandsFor } from '../store/run';
 import {
+  autoRunnerFor,
   fileDir,
   fileName,
   packageScriptKey,
@@ -9,6 +10,7 @@ import {
   scriptFileKey,
   scriptOptionsFor,
   scriptProfileFor,
+  scriptRunnerFor,
   setScriptOptions,
   shortCommand,
   visibleScripts,
@@ -25,6 +27,53 @@ const PROFILES: TerminalProfile[] = [
     shell: 'powershell',
   },
 ];
+
+const WINDOWS: TerminalProfile[] = [
+  ...PROFILES,
+  { id: 'powershell', tool: 'windows-powershell', detail: null, shell: 'powershell' },
+  { id: 'cmd', tool: 'cmd', detail: null, shell: 'cmd' },
+  { id: 'vs-cmd:1', tool: 'vs-cmd', detail: 'Visual Studio Community 2026', shell: 'cmd' },
+];
+
+describe('interpréteur des scripts', () => {
+  beforeEach(() =>
+    useSettings.setState({ terminalProfile: '', scriptProfiles: {}, scriptOptions: {} }),
+  );
+
+  it('choisit le shell qui convient au type de fichier', () => {
+    // Profil du dépôt qui convient : gardé.
+    expect(autoRunnerFor('powershell', 'vs-powershell:1', WINDOWS)).toBe('vs-powershell:1');
+    expect(autoRunnerFor('batch', 'cmd', WINDOWS)).toBe('cmd');
+    // .cmd depuis PowerShell : cmd ; .ps1 depuis cmd : PowerShell 7 d'abord.
+    expect(autoRunnerFor('batch', 'pwsh', WINDOWS)).toBe('cmd');
+    expect(autoRunnerFor('powershell', 'cmd', WINDOWS)).toBe('pwsh');
+    expect(
+      autoRunnerFor(
+        'powershell',
+        'cmd',
+        WINDOWS.filter((p) => p.id !== 'pwsh'),
+      ),
+    ).toBe('powershell');
+    // Visual Studio : le jumeau de la même installation garde l'environnement.
+    expect(autoRunnerFor('batch', 'vs-powershell:1', WINDOWS)).toBe('vs-cmd:1');
+    expect(autoRunnerFor('powershell', 'vs-cmd:1', WINDOWS)).toBe('vs-powershell:1');
+    // Python, node, package.json : le profil du dépôt tel quel.
+    expect(autoRunnerFor('python', 'cmd', WINDOWS)).toBe('cmd');
+    expect(autoRunnerFor(null, null, WINDOWS)).toBeNull();
+  });
+
+  it('le profil choisi pour un script passe avant le choix automatique', () => {
+    const key = 'file:build.ps1';
+    expect(scriptRunnerFor('/r', key, 'powershell', WINDOWS)).toBe('pwsh');
+    setScriptOptions('/r', key, { profile: 'vs-powershell:1' });
+    expect(scriptRunnerFor('/r', key, 'powershell', WINDOWS)).toBe('vs-powershell:1');
+    // Profil désinstallé : retour au choix automatique.
+    expect(scriptRunnerFor('/r', key, 'powershell', PROFILES.slice(0, 2))).toBe('pwsh');
+    // « Automatique » : l'option disparaît des réglages.
+    setScriptOptions('/r', key, { profile: undefined });
+    expect(useSettings.getState().scriptOptions).toEqual({});
+  });
+});
 
 describe('terminaux et commandes', () => {
   beforeEach(() => useSettings.setState({ terminalProfile: '', scriptProfiles: {} }));
