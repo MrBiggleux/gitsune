@@ -141,6 +141,12 @@ textarea {
   flex: 1;
   min-height: 0;
   position: relative;
+  /* Contexte d'empilement propre : WebKit (WKWebView sous macOS) dessine la barre de
+     défilement d'une zone qui défile au premier plan de son contexte d'empilement ; sans
+     cette isolation, celle de la barre latérale ou d'une arborescence pouvait passer
+     par-dessus une modale (frère de `.app-main`). Les listes, bulles et menus passent par
+     un portail dans <body> : ils ne sont pas concernés. */
+  isolation: isolate;
 }
 
 .page {
@@ -1369,6 +1375,9 @@ body.resizing-x .tabstrip.vertical {
   padding: 24px 16px;
   background: rgba(5, 8, 15, 0.55);
   backdrop-filter: blur(3px);
+  /* Calque composité propre (le fondu anime déjà l'opacité) : rien de la page, barres de
+     défilement comprises, ne se dessine par-dessus. */
+  will-change: opacity;
 }
 .modal {
   display: flex;
