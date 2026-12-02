@@ -4103,12 +4103,14 @@ pub async fn assistant_start(
     prompt: String,
     skills: Vec<crate::assistant::SkillRef>,
     isolate: bool,
+    permission_mode: Option<crate::assistant::PermissionMode>,
 ) -> CmdResult<crate::assistant::AssistantThread> {
     // Règle du poste vérifiée avant tout : ni worktree ni agent si elle l'interdit.
     crate::kit::check_agents(crate::kit::ai_policy())?;
     let assistant = state.assistant.clone();
     let (repo, text) = (path.clone(), prompt.clone());
-    let thread = blocking(move || assistant.create(&repo, agent, &text, isolate)).await?;
+    let mode = permission_mode.unwrap_or_default();
+    let thread = blocking(move || assistant.create(&repo, agent, &text, isolate, mode)).await?;
     state.assistant.send(&path, &thread.id, &prompt, &skills)
 }
 
@@ -4159,6 +4161,18 @@ pub async fn assistant_permission(
     state
         .assistant
         .respond(&path, &thread_id, &request_id, &option_id)
+}
+
+/// Mode d'autorisation d'un fil : les demandes qu'il couvre sont acceptées d'office, y
+/// compris celles déjà en attente.
+#[tauri::command]
+pub async fn assistant_permission_mode(
+    state: State<'_, AppState>,
+    path: String,
+    thread_id: String,
+    mode: crate::assistant::PermissionMode,
+) -> CmdResult<crate::assistant::AssistantThread> {
+    state.assistant.set_permission_mode(&path, &thread_id, mode)
 }
 
 /// Interrompt le tour en cours d'un fil.

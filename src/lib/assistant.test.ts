@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   answerTone,
+  autoAnswers,
   clipOutput,
   maskedKeys,
   matchSkills,
@@ -51,6 +52,14 @@ describe('assistant', () => {
     expect(maskedKeys([{ kind: 'user', text: 'pwd=••••••', at: 1, masked: true }]).has('e0')).toBe(
       true,
     );
+  });
+
+  it('repère les réponses données d’office (mode d’autorisation)', () => {
+    const entries: AssistantEntry[] = [
+      { kind: 'answer', requestId: 'p1', optionId: 'allow', at: 1 },
+      { kind: 'answer', requestId: 'p2', optionId: 'allow', auto: true, at: 2 },
+    ];
+    expect([...autoAnswers(entries)]).toEqual(['p2']);
   });
 
   it('lit la réponse à une autorisation', () => {

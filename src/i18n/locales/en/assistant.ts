@@ -68,7 +68,20 @@ export const assistant: Messages['assistant'] = {
     reject_once: 'Reject',
     reject_always: 'Always reject',
   },
+  permissionMode: {
+    label: 'Permissions',
+    ask: 'Ask every time',
+    askHint: 'Every action of the agent waits for your approval',
+    edits: 'Accept edits',
+    editsHint:
+      'Reads, searches and file edits are accepted; commands, deletions and web access are asked',
+    all: 'Allow everything',
+    allHint: 'The agent acts without asking, commands included: best kept to a worktree',
+    autoTitle: 'Granted automatically by the thread’s permission mode',
+    failed: 'Couldn’t change the permission mode',
+  },
   answered: {
+    auto: 'Allowed automatically',
     allow: 'Allowed',
     reject: 'Rejected',
     cancelled: 'Request withdrawn',

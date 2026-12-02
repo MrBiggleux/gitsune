@@ -2585,6 +2585,13 @@ export type {
   ToolStatus,
 } from '@bestiaire/ai';
 
+/**
+ * Mode d'autorisation d'un fil : ce que Gitsune accepte de lui-même quand l'agent demande à
+ * agir. `ask` : rien ; `edits` : lectures, recherches et modifications de fichiers (pas les
+ * commandes, suppressions ni accès au réseau) ; `all` : tout.
+ */
+export type AssistantPermissionMode = 'ask' | 'edits' | 'all';
+
 /** Fil de discussion de l'assistant (un par conversation, dans un worktree de préférence). */
 export interface AssistantThread {
   id: string;
@@ -2603,6 +2610,8 @@ export interface AssistantThread {
   sessionId: string | null;
   /** Coût cumulé annoncé par l'agent (Claude Code), en dollars. */
   costUsd: number;
+  /** Demandes d'autorisation acceptées d'office. */
+  permissionMode: AssistantPermissionMode;
   /** Processus de l'agent lancé. */
   live: boolean;
   /** Tour en cours. */
@@ -2610,10 +2619,11 @@ export interface AssistantThread {
 }
 
 /**
- * Entrée enregistrée d'un fil (`ThreadEntry` du kit), avec les skills d'une demande et
- * `masked` quand des secrets y ont été masqués avant l'envoi.
+ * Entrée enregistrée d'un fil (`ThreadEntry` du kit), avec les skills d'une demande,
+ * `masked` quand des secrets y ont été masqués avant l'envoi, et `auto` pour une réponse
+ * donnée par Gitsune d'après le mode d'autorisation du fil.
  */
-export type AssistantEntry = ThreadEntry & { skills?: string[]; masked?: boolean };
+export type AssistantEntry = ThreadEntry & { skills?: string[]; masked?: boolean; auto?: boolean };
 
 /** Règle du poste pour l'IA (`GITSUNE_AI`, posée par l'administrateur). */
 export interface AiPolicy {

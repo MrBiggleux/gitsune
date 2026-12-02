@@ -6,6 +6,7 @@ import type {
   AgentKind,
   AgentStatus,
   AssistantEntry,
+  AssistantPermissionMode,
   AssistantThread,
   AssistantUpdate,
   AssistantWork,
@@ -34,6 +35,8 @@ interface AssistantState {
   /** Choix du dernier fil créé, repris pour le suivant. */
   agent: AgentKind;
   isolate: boolean;
+  /** Mode d'autorisation du dernier choix, repris pour les nouveaux fils. */
+  permissionMode: AssistantPermissionMode;
   loadAgents: (force?: boolean) => Promise<void>;
   loadThreads: (repo: string) => Promise<void>;
   loadWork: (repo: string, threadId: string) => Promise<void>;
@@ -41,6 +44,7 @@ interface AssistantState {
   select: (repo: string, threadId: string | null) => Promise<void>;
   setAgent: (agent: AgentKind) => void;
   setIsolate: (isolate: boolean) => void;
+  setPermissionMode: (mode: AssistantPermissionMode) => void;
   /** Fil créé ou mis à jour : ajouté à la liste de son dépôt (moteur, actions). */
   upsert: (repo: string, thread: AssistantThread) => void;
   /** Fil supprimé. */
@@ -84,6 +88,7 @@ export const useAssistant = create<AssistantState>()(
       work: {},
       agent: 'copilot',
       isolate: true,
+      permissionMode: 'ask',
       async loadAgents(force) {
         if (get().agents && !force) return;
         try {
@@ -141,6 +146,7 @@ export const useAssistant = create<AssistantState>()(
       },
       setAgent: (agent) => set({ agent }),
       setIsolate: (isolate) => set({ isolate }),
+      setPermissionMode: (permissionMode) => set({ permissionMode }),
       upsert(repo, thread) {
         trackHold(repo, thread);
         set((s) => {
@@ -193,7 +199,11 @@ export const useAssistant = create<AssistantState>()(
       name: 'gitsune.assistant',
       version: 1,
       // Seuls les choix sont gardés : les fils viennent du moteur.
-      partialize: (s) => ({ agent: s.agent, isolate: s.isolate }),
+      partialize: (s) => ({
+        agent: s.agent,
+        isolate: s.isolate,
+        permissionMode: s.permissionMode,
+      }),
     },
   ),
 );

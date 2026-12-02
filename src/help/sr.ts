@@ -593,6 +593,7 @@ export const sr: HelpContent = {
             '**Worktree** (podrazumevano uključen): Gitsune pravi granu `assistant/…` od HEAD-a i njen worktree pored repozitorijuma (`<repozitorijum>.worktrees/assistant-…`). Agent radi tamo: vaša radna kopija ostaje netaknuta. Isključen, radi direktno u repozitorijumu.',
             'Nit prikazuje njegovo razmišljanje, plan, svaki alat (čitanje, pretraga, komanda, izmena sa diff-om) i odgovor u Markdown-u.',
             '**Traži se dozvola**: pre komande ili izmene, agent čeka vaš izbor (Dozvoli, Uvek dozvoli, Odbij), uz diff. Kvadratno dugme prekida tekući krug.',
+            '**Dozvole** (lista pored dela slagalice, za prikazanu nit i sledeće): **Pitaj svaki put** (podrazumevano); **Prihvati izmene**: čitanja, pretrage i izmene fajlova se odobravaju automatski, ali se komande, brisanja i pristup webu i dalje traže; **Dozvoli sve**: nema više zahteva, uključujući komande (najbolje samo za nit u worktree-u). Automatski odobrena dozvola ostaje u niti („Automatski dozvoljeno”); promena režima odgovara i na zahtev na čekanju koji pokriva.',
             '**Rad agenta**, na kraju kruga: izmenjene datoteke i commit-ovi worktree-ja. **Pogledaj izmene** otvara worktree u kartici (ili poredi granu sa njenim početkom), **Commit** ga otvara sa naslovom niti kao popunjenom porukom (ništa se ne commit-uje bez vas), **Napravi PR** šalje granu i otvara pravljenje pull request-a, **Odustani** briše nit, worktree i granu.',
           ],
         },

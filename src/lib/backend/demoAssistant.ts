@@ -9,6 +9,7 @@ import type {
   AgentKind,
   AgentStatus,
   AssistantEntry,
+  AssistantPermissionMode,
   AssistantThread,
   AssistantUpdate,
   SkillRef,
@@ -175,7 +176,11 @@ async function turn(t: DemoThread, skills: string[]) {
       { id: 'reject', kind: 'reject_once', name: 'Reject' },
     ],
   });
-  const answer = await new Promise<string | null>((resolve) => (t.waiting = resolve));
+  // Mode du fil qui couvre une modification : réponse automatique, comme le moteur.
+  const answer =
+    t.thread.permissionMode === 'ask'
+      ? await new Promise<string | null>((resolve) => (t.waiting = resolve))
+      : autoAnswer(t, requestId);
   t.waiting = null;
   if (answer === null) {
     event(t, { type: 'permission-cancelled', requestId });
@@ -224,6 +229,12 @@ async function turn(t: DemoThread, skills: string[]) {
       (t.thread.worktree ? ' du worktree : ouvrez-le pour relire et commiter.' : '.'),
   );
   end(t, 'end_turn');
+}
+
+/** Réponse donnée d'office d'après le mode du fil (« autoriser une fois »). */
+function autoAnswer(t: DemoThread, requestId: string) {
+  publish(t, { kind: 'answer', requestId, optionId: 'allow', auto: true, at: Date.now() });
+  return 'allow';
 }
 
 function end(t: DemoThread, stopReason: string) {
@@ -282,6 +293,7 @@ export const demoAssistant = {
     prompt: string,
     skills: SkillRef[],
     isolate: boolean,
+    permissionMode: AssistantPermissionMode,
   ) {
     counter++;
     const id = `${Date.now().toString(16)}${counter}`.slice(-12).padStart(12, '0');
@@ -306,6 +318,7 @@ export const demoAssistant = {
       base: null,
       sessionId: null,
       costUsd: 0,
+      permissionMode,
       live: false,
       busy: false,
     };
@@ -327,6 +340,20 @@ export const demoAssistant = {
     const t = get(threadId);
     publish(t, { kind: 'answer', requestId, optionId, at: Date.now() });
     t.waiting?.(optionId);
+  },
+  async assistantPermissionMode(_path: string, threadId: string, mode: AssistantPermissionMode) {
+    const t = get(threadId);
+    t.thread.permissionMode = mode;
+    publish(t, null);
+    // Demande en attente (une modification) que le nouveau mode couvre : réponse aussitôt.
+    if (mode !== 'ask' && t.waiting) {
+      const pending = [...t.entries]
+        .reverse()
+        .find((e) => e.kind === 'event' && e.event.type === 'permission');
+      if (pending?.kind === 'event' && pending.event.type === 'permission')
+        t.waiting(autoAnswer(t, pending.event.requestId));
+    }
+    return { ...t.thread };
   },
   async assistantCancel(threadId: string) {
     const t = get(threadId);

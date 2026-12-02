@@ -37,6 +37,7 @@ import { useCommitPrefill } from '../store/commitPrefill';
 import { isTaggedKind } from './flow';
 import type {
   AgentKind,
+  AssistantPermissionMode,
   AssistantThread,
   AssistantWork,
   SkillRef,
@@ -1289,9 +1290,11 @@ export const assistantActions = {
     skills: SkillRef[],
     isolate: boolean,
   ): Promise<AssistantThread | undefined> {
+    // Mode d'autorisation du dernier choix (sélecteur du panneau).
+    const mode = useAssistant.getState().permissionMode;
     const thread = await attempt(
       t('assistant.startFailed'),
-      () => backend.assistantStart(path, agent, prompt, skills, isolate),
+      () => backend.assistantStart(path, agent, prompt, skills, isolate, mode),
       { path },
     );
     if (!thread) return undefined;
@@ -1314,6 +1317,21 @@ export const assistantActions = {
     );
     if (thread) useAssistant.getState().upsert(path, thread);
     return !!thread;
+  },
+
+  /**
+   * Mode d'autorisation : retenu pour les nouveaux fils et, sur un fil (`threadId`),
+   * appliqué aussitôt (ses demandes en attente qu'il couvre reçoivent leur réponse).
+   */
+  async setPermissionMode(path: string, threadId: string | null, mode: AssistantPermissionMode) {
+    useAssistant.getState().setPermissionMode(mode);
+    if (!threadId) return;
+    const thread = await attempt(
+      t('assistant.permissionMode.failed'),
+      () => backend.assistantPermissionMode(path, threadId, mode),
+      { path },
+    );
+    if (thread) useAssistant.getState().upsert(path, thread);
   },
 
   /** Réponse à une demande d'autorisation de l'agent. */

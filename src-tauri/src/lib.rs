@@ -439,6 +439,7 @@ pub fn run() {
             commands::assistant_start,
             commands::assistant_send,
             commands::assistant_permission,
+            commands::assistant_permission_mode,
             commands::assistant_cancel,
             commands::assistant_stop,
             commands::assistant_delete,

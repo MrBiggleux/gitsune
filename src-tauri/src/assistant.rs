@@ -18,7 +18,10 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use bestiaire_agents::{AgentErrorCode, AgentEvent, AgentKind, AgentSession, StartOptions};
+use bestiaire_agents::{
+    AgentErrorCode, AgentEvent, AgentKind, AgentSession, PermissionKind, PermissionOption,
+    StartOptions, ToolKind,
+};
 use gitsune_core::{err, Error, ErrorCode, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -26,6 +29,53 @@ use tauri::{AppHandle, Emitter};
 
 /// Événement Tauri des fils de l'assistant.
 pub const ASSISTANT_EVENT: &str = "gitsune://assistant";
+
+/// Mode d'autorisation d'un fil : ce que Gitsune accepte de lui-même quand l'agent demande
+/// l'autorisation d'agir (les autres demandes attendent la réponse de l'utilisateur).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PermissionMode {
+    /// Chaque demande attend l'utilisateur.
+    #[default]
+    Ask,
+    /// Lectures, recherches et modifications de fichiers acceptées ; commandes, suppressions
+    /// et accès au réseau attendent l'utilisateur.
+    Edits,
+    /// Tout est accepté.
+    All,
+}
+
+impl PermissionMode {
+    /// Demande acceptée d'office pour un outil de type `kind` (`None` : inconnu).
+    pub fn allows(self, kind: Option<ToolKind>) -> bool {
+        match self {
+            PermissionMode::Ask => false,
+            PermissionMode::Edits => matches!(
+                kind,
+                Some(
+                    ToolKind::Read
+                        | ToolKind::Search
+                        | ToolKind::Think
+                        | ToolKind::Edit
+                        | ToolKind::Move
+                )
+            ),
+            PermissionMode::All => true,
+        }
+    }
+}
+
+/// Choix « autoriser une fois » d'une demande (sinon « toujours ») : réponse automatique.
+fn allow_option(options: &[PermissionOption]) -> Option<&PermissionOption> {
+    options
+        .iter()
+        .find(|o| o.kind == PermissionKind::AllowOnce)
+        .or_else(|| {
+            options
+                .iter()
+                .find(|o| o.kind == PermissionKind::AllowAlways)
+        })
+}
 
 /// Fil de discussion avec un agent.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -54,6 +104,9 @@ pub struct AssistantThread {
     /// Coût cumulé annoncé par l'agent (Claude Code), en dollars.
     #[serde(default)]
     pub cost_usd: f64,
+    /// Demandes d'autorisation acceptées d'office (voir [`PermissionMode`]).
+    #[serde(default)]
+    pub permission_mode: PermissionMode,
     /// Processus de l'agent lancé, tour en cours (jamais relus du fichier).
     #[serde(default, skip_deserializing)]
     pub live: bool,
@@ -87,6 +140,9 @@ pub enum ThreadEntry {
     Answer {
         request_id: String,
         option_id: String,
+        /// Réponse donnée par Gitsune d'après le mode d'autorisation du fil.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        auto: bool,
         at: i64,
     },
 }
@@ -124,6 +180,10 @@ struct Live {
     /// Lancement auquel il appartient : la fin d'un ancien processus ne retire pas le nouveau.
     generation: u64,
     busy: bool,
+    /// Type des appels d'outils annoncés (la demande d'autorisation ne cite que l'appel).
+    tools: HashMap<String, ToolKind>,
+    /// Demandes d'autorisation sans réponse : type de l'outil et choix proposés.
+    asks: HashMap<String, (Option<ToolKind>, Vec<PermissionOption>)>,
 }
 
 #[derive(Default)]
@@ -401,6 +461,7 @@ impl Assistant {
         agent: AgentKind,
         prompt: &str,
         isolate: bool,
+        permission_mode: PermissionMode,
     ) -> Result<AssistantThread> {
         let id = uuid::Uuid::new_v4().simple().to_string();
         let short = &id[..8];
@@ -424,6 +485,7 @@ impl Assistant {
             base,
             session_id: None,
             cost_usd: 0.0,
+            permission_mode,
             live: false,
             busy: false,
         };
@@ -463,6 +525,8 @@ impl Assistant {
                         session: None,
                         generation,
                         busy: false,
+                        tools: HashMap::new(),
+                        asks: HashMap::new(),
                     },
                 );
                 Some(generation)
@@ -534,14 +598,18 @@ impl Assistant {
     /// Réponse de l'utilisateur à une demande d'autorisation.
     pub fn respond(&self, repo: &str, id: &str, request_id: &str, option_id: &str) -> Result<()> {
         let mut inner = self.lock();
-        let session = inner.live.get(id).and_then(|l| l.session.as_ref());
-        let Some(session) = session else {
+        let Some(live) = inner.live.get_mut(id) else {
+            return Err(err!(NotFound, id));
+        };
+        let Some(session) = live.session.as_ref() else {
             return Err(err!(NotFound, id));
         };
         session.respond(request_id, option_id);
+        live.asks.remove(request_id);
         let entry = ThreadEntry::Answer {
             request_id: request_id.to_string(),
             option_id: option_id.to_string(),
+            auto: false,
             at: now(),
         };
         self.record(&mut inner, repo, id, &entry);
@@ -549,6 +617,72 @@ impl Assistant {
             self.emit(repo, thread, Some(entry));
         }
         Ok(())
+    }
+
+    /// Change le mode d'autorisation d'un fil ; les demandes en attente qu'il couvre
+    /// reçoivent aussitôt leur réponse.
+    pub fn set_permission_mode(
+        &self,
+        repo: &str,
+        id: &str,
+        mode: PermissionMode,
+    ) -> Result<AssistantThread> {
+        check_id(id)?;
+        let mut inner = self.lock();
+        self.thread(&inner, repo, id)?;
+        let thread = self
+            .update_thread(&inner, repo, id, |t| t.permission_mode = mode)
+            .ok_or_else(|| err!(NotFound, id))?;
+        self.emit(repo, thread.clone(), None);
+        let waiting: Vec<(String, Option<ToolKind>, Vec<PermissionOption>)> = inner
+            .live
+            .get(id)
+            .map(|l| {
+                l.asks
+                    .iter()
+                    .map(|(r, (k, o))| (r.clone(), *k, o.clone()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for (request_id, kind, options) in waiting {
+            self.auto_answer(&mut inner, repo, &thread, &request_id, kind, &options);
+        }
+        Ok(thread)
+    }
+
+    /// Répond d'office à une demande si le mode du fil la couvre (`true` : répondue).
+    fn auto_answer(
+        &self,
+        inner: &mut Inner,
+        repo: &str,
+        thread: &AssistantThread,
+        request_id: &str,
+        kind: Option<ToolKind>,
+        options: &[PermissionOption],
+    ) -> bool {
+        if !thread.permission_mode.allows(kind) {
+            return false;
+        }
+        let Some(option) = allow_option(options) else {
+            return false;
+        };
+        let Some(live) = inner.live.get_mut(&thread.id) else {
+            return false;
+        };
+        let Some(session) = live.session.as_ref() else {
+            return false;
+        };
+        session.respond(request_id, &option.id);
+        live.asks.remove(request_id);
+        let entry = ThreadEntry::Answer {
+            request_id: request_id.to_string(),
+            option_id: option.id.clone(),
+            auto: true,
+            at: now(),
+        };
+        self.record(inner, repo, &thread.id, &entry);
+        self.emit(repo, thread.clone(), Some(entry));
+        true
     }
 
     /// Interrompt le tour en cours.
@@ -617,6 +751,40 @@ impl Assistant {
             .live
             .get(id)
             .is_some_and(|l| l.generation == generation);
+        // Demande d'autorisation, et le type de son outil : annoncé avant (même appel),
+        // sinon une modification si elle porte un diff.
+        let mut ask: Option<(String, Option<ToolKind>, Vec<PermissionOption>)> = None;
+        if current {
+            if let Some(live) = inner.live.get_mut(id) {
+                match &event {
+                    AgentEvent::Tool(call) => {
+                        if let Some(kind) = call.kind {
+                            live.tools.insert(call.id.clone(), kind);
+                        }
+                    }
+                    AgentEvent::Permission {
+                        request_id,
+                        tool_call_id,
+                        diffs,
+                        options,
+                        ..
+                    } => {
+                        let kind = tool_call_id
+                            .as_ref()
+                            .and_then(|t| live.tools.get(t).copied())
+                            .or((!diffs.is_empty()).then_some(ToolKind::Edit));
+                        live.asks
+                            .insert(request_id.clone(), (kind, options.clone()));
+                        ask = Some((request_id.clone(), kind, options.clone()));
+                    }
+                    AgentEvent::PermissionCancelled { request_id } => {
+                        live.asks.remove(request_id);
+                    }
+                    AgentEvent::TurnEnded { .. } => live.asks.clear(),
+                    _ => {}
+                }
+            }
+        }
         match &event {
             AgentEvent::TurnEnded { .. } if current => {
                 if let Some(live) = inner.live.get_mut(id) {
@@ -658,7 +826,12 @@ impl Assistant {
             _ => self.thread(&inner, repo, id).ok(),
         };
         if let Some(thread) = thread {
-            self.emit(repo, thread, Some(entry));
+            self.emit(repo, thread.clone(), Some(entry));
+            // Mode du fil qui couvre la demande : Gitsune répond aussitôt, après l'avoir
+            // montrée (l'historique garde la demande et sa réponse automatique).
+            if let Some((request_id, kind, options)) = ask {
+                self.auto_answer(&mut inner, repo, &thread, &request_id, kind, &options);
+            }
         }
     }
 }
@@ -831,11 +1004,19 @@ mod tests {
         let entry = ThreadEntry::Answer {
             request_id: "r1".into(),
             option_id: "allow".into(),
+            auto: false,
             at: 5,
         };
         let json = serde_json::to_value(&entry).unwrap();
         assert_eq!(json["kind"], "answer");
         assert_eq!(json["requestId"], "r1");
+        // Réponse de l'utilisateur : pas de champ `auto` (historiques d'avant inchangés).
+        assert!(json.get("auto").is_none());
+        let auto: ThreadEntry = serde_json::from_str(
+            r#"{"kind":"answer","requestId":"r2","optionId":"allow","auto":true,"at":6}"#,
+        )
+        .unwrap();
+        assert!(matches!(auto, ThreadEntry::Answer { auto: true, .. }));
         let user: ThreadEntry =
             serde_json::from_str(r#"{"kind":"user","text":"x","at":1}"#).unwrap();
         assert!(
@@ -847,6 +1028,56 @@ mod tests {
         };
         let json = serde_json::to_value(&event).unwrap();
         assert_eq!(json["event"]["type"], "message");
+    }
+
+    #[test]
+    fn permission_modes_cover_tool_kinds() {
+        use PermissionMode::*;
+        assert!(!Ask.allows(Some(ToolKind::Read)));
+        for kind in [
+            ToolKind::Read,
+            ToolKind::Search,
+            ToolKind::Edit,
+            ToolKind::Move,
+        ] {
+            assert!(Edits.allows(Some(kind)), "{kind:?}");
+        }
+        for kind in [
+            ToolKind::Execute,
+            ToolKind::Delete,
+            ToolKind::Fetch,
+            ToolKind::Other,
+        ] {
+            assert!(!Edits.allows(Some(kind)), "{kind:?}");
+            assert!(All.allows(Some(kind)), "{kind:?}");
+        }
+        // Outil inconnu : seul « tout autoriser » le couvre.
+        assert!(!Edits.allows(None));
+        assert!(All.allows(None));
+        // Fils d'avant ce réglage : « demander ».
+        let thread: serde_json::Value = serde_json::json!({
+            "id": "a", "agent": "claude", "title": "t", "createdAt": 1, "updatedAt": 1, "cwd": "/r"
+        });
+        let thread: AssistantThread = serde_json::from_value(thread).unwrap();
+        assert_eq!(thread.permission_mode, Ask);
+        assert_eq!(serde_json::to_value(Edits).unwrap(), "edits");
+    }
+
+    #[test]
+    fn automatic_answers_allow_once_first() {
+        let option = |id: &str, kind| PermissionOption {
+            id: id.into(),
+            kind,
+            name: id.into(),
+        };
+        let options = [
+            option("never", PermissionKind::RejectOnce),
+            option("always", PermissionKind::AllowAlways),
+            option("once", PermissionKind::AllowOnce),
+        ];
+        assert_eq!(allow_option(&options).unwrap().id, "once");
+        assert_eq!(allow_option(&options[..2]).unwrap().id, "always");
+        assert!(allow_option(&options[..1]).is_none());
     }
 
     /// Dépôt temporaire avec un commit.
