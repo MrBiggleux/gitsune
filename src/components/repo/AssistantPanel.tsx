@@ -26,6 +26,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  ShieldOff,
   ShieldQuestion,
   Sparkles,
   Square,
@@ -35,11 +36,21 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useLocale, useT } from '../../i18n';
 import { assistantActions } from '../../lib/actions';
 import {
   answerTone,
+  autoAnswers,
   clipOutput,
   formatCost,
   matchSkills,
@@ -56,6 +67,7 @@ import type { LinkRule } from '../../lib/links';
 import { openRepo } from '../../lib/open';
 import type {
   AgentKind,
+  AssistantPermissionMode,
   AssistantThread,
   PermissionOption,
   SkillRef,
@@ -383,6 +395,7 @@ function ThreadView({ path, thread }: { path: string; thread: AssistantThread })
   }, [entries]);
   const skills = useMemo(() => skillsByKey(entries ?? []), [entries]);
   const masked = useMemo(() => maskedKeys(entries ?? []), [entries]);
+  const auto = useMemo(() => autoAnswers(entries ?? []), [entries]);
   const waiting = items.some((i) => i.kind === 'permission' && i.answer === null);
   const busy = thread.busy;
   const onAnswer = useCallback(
@@ -433,6 +446,7 @@ function ThreadView({ path, thread }: { path: string; thread: AssistantThread })
                   item={item}
                   skills={item.kind === 'user' ? skills.get(item.key) : undefined}
                   masked={masked.has(item.key)}
+                  auto={item.kind === 'permission' && auto.has(item.request.requestId)}
                   rules={rules}
                   answerable={thread.live}
                   onAnswer={onAnswer}
@@ -482,6 +496,8 @@ interface RowProps {
   skills: string[] | undefined;
   /** Demande dont des secrets ont été masqués avant l'envoi. */
   masked: boolean;
+  /** Autorisation accordée d'office (mode d'autorisation du fil). */
+  auto: boolean;
   rules: LinkRule[];
   /** Agent lancé : ses autorisations en attente peuvent recevoir une réponse. */
   answerable: boolean;
@@ -493,6 +509,7 @@ const ThreadRow = memo(function ThreadRow({
   item,
   skills,
   masked,
+  auto,
   rules,
   answerable,
   onAnswer,
@@ -509,7 +526,7 @@ const ThreadRow = memo(function ThreadRow({
     case 'plan':
       return <Plan item={item} />;
     case 'permission':
-      return <Permission item={item} answerable={answerable} onAnswer={onAnswer} />;
+      return <Permission item={item} auto={auto} answerable={answerable} onAnswer={onAnswer} />;
     case 'turn':
       return <TurnEnd item={item} />;
     case 'error':
@@ -675,10 +692,12 @@ function Plan({ item }: { item: Extract<ThreadItem, { kind: 'plan' }> }) {
 
 function Permission({
   item,
+  auto,
   answerable,
   onAnswer,
 }: {
   item: Extract<ThreadItem, { kind: 'permission' }>;
+  auto: boolean;
   answerable: boolean;
   onAnswer: (requestId: string, optionId: string) => void;
 }) {
@@ -696,8 +715,11 @@ function Permission({
         <ShieldQuestion size={14} />
         <span className="assistant-permission-label">{t('assistant.permissionTitle')}</span>
         {tone && (
-          <span className={`badge assistant-answer ${tone}`}>
-            {t(`assistant.answered.${tone}`)}
+          <span
+            className={`badge assistant-answer ${tone}`}
+            title={auto ? t('assistant.permissionMode.autoTitle') : undefined}
+          >
+            {auto ? t('assistant.answered.auto') : t(`assistant.answered.${tone}`)}
           </span>
         )}
       </div>
@@ -878,6 +900,44 @@ function WorkBar({ path, thread }: { path: string; thread: AssistantThread }) {
   );
 }
 
+/** Icône de chaque mode d'autorisation (prudent → permissif). */
+const MODE_ICONS: Record<AssistantPermissionMode, ReactNode> = {
+  ask: <ShieldQuestion size={14} />,
+  edits: <FilePen size={14} />,
+  all: <ShieldOff size={14} />,
+};
+
+/**
+ * Mode d'autorisation (zone de saisie) : ce que Gitsune accepte de lui-même quand l'agent
+ * demande à agir. « Tout autoriser » est signalé (danger) : l'agent exécute alors les
+ * commandes sans demander.
+ */
+function PermissionModeSelect({
+  value,
+  onChange,
+}: {
+  value: AssistantPermissionMode;
+  onChange: (mode: AssistantPermissionMode) => void;
+}) {
+  const t = useT();
+  const options = (['ask', 'edits', 'all'] as const).map((mode) => ({
+    value: mode,
+    label: t(`assistant.permissionMode.${mode}`),
+    hint: t(`assistant.permissionMode.${mode}Hint`),
+    icon: MODE_ICONS[mode],
+  }));
+  return (
+    <Select
+      value={value}
+      options={options}
+      aria-label={t('assistant.permissionMode.label')}
+      title={`${t('assistant.permissionMode.label')} : ${t(`assistant.permissionMode.${value}Hint`)}`}
+      className={`assistant-mode-select${value === 'all' ? ' danger' : value === 'edits' ? ' relaxed' : ''}`}
+      onChange={onChange}
+    />
+  );
+}
+
 function Composer({
   path,
   thread,
@@ -913,6 +973,9 @@ function Composer({
   const agent = thread?.agent ?? chosen;
   const name = t(`assistant.agentShort.${agent}`);
   const busy = !!thread?.busy;
+  // Mode d'autorisation : celui du fil, sinon le dernier choix (repris par le nouveau fil).
+  const lastMode = useAssistant((s) => s.permissionMode);
+  const mode = thread?.permissionMode ?? lastMode;
 
   // Hauteur suivant le texte (jusqu'à une limite, puis défilement).
   useLayoutEffect(() => {
@@ -1136,6 +1199,12 @@ function Composer({
         >
           <Puzzle size={15} />
         </button>
+        <PermissionModeSelect
+          value={mode}
+          onChange={(next) =>
+            void assistantActions.setPermissionMode(path, thread?.id ?? null, next)
+          }
+        />
         <span className="spacer" />
         {busy ? (
           <button

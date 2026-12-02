@@ -6237,6 +6237,18 @@ button.history-card-pr.merged {
 .assistant-agent-select {
   min-width: 112px;
 }
+/* Mode d'autorisation : discret en « demander », teinté quand l'agent agit sans demander. */
+.assistant-mode-select.select {
+  width: auto;
+  max-width: 210px;
+}
+.assistant-mode-select.relaxed {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--border-strong));
+}
+.assistant-mode-select.danger {
+  border-color: color-mix(in srgb, var(--error) 55%, var(--border-strong));
+  color: var(--error);
+}
 .assistant-toggle {
   display: inline-flex;
   align-items: center;

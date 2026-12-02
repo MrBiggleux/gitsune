@@ -66,6 +66,13 @@ export function maskedKeys(entries: AssistantEntry[]): Set<string> {
   return keys;
 }
 
+/** Demandes d'autorisation acceptées d'office (mode d'autorisation du fil). */
+export function autoAnswers(entries: AssistantEntry[]): Set<string> {
+  const ids = new Set<string>();
+  for (const entry of entries) if (entry.kind === 'answer' && entry.auto) ids.add(entry.requestId);
+  return ids;
+}
+
 /** Réponse donnée à une autorisation : accordée, refusée ou retirée par l'agent. */
 export function answerTone(
   answer: string,

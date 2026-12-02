@@ -67,7 +67,20 @@ export const assistant = {
     reject_once: 'Refuser',
     reject_always: 'Toujours refuser',
   },
+  permissionMode: {
+    label: 'Autorisations',
+    ask: 'Demander à chaque fois',
+    askHint: 'Chaque action de l’agent attend votre accord',
+    edits: 'Accepter les modifications',
+    editsHint:
+      'Lectures, recherches et modifications de fichiers acceptées ; commandes, suppressions et accès au web vous sont demandés',
+    all: 'Tout autoriser',
+    allHint: 'L’agent agit sans rien demander, commandes comprises : à réserver à un worktree',
+    autoTitle: 'Accordée d’office par le mode d’autorisation du fil',
+    failed: 'Impossible de changer le mode d’autorisation',
+  },
   answered: {
+    auto: 'Autorisé d’office',
     allow: 'Autorisé',
     reject: 'Refusé',
     cancelled: 'Demande retirée',

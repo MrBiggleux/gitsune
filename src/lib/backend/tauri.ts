@@ -453,8 +453,10 @@ export const tauriBackend: Backend = {
   aiPolicy: () => call<never>('ai_policy')(),
   assistantThreads: (path) => call<never>('assistant_threads')({ path }),
   assistantTranscript: (path, threadId) => call<never>('assistant_transcript')({ path, threadId }),
-  assistantStart: (path, agent, prompt, skills, isolate) =>
-    call<never>('assistant_start')({ path, agent, prompt, skills, isolate }),
+  assistantStart: (path, agent, prompt, skills, isolate, permissionMode) =>
+    call<never>('assistant_start')({ path, agent, prompt, skills, isolate, permissionMode }),
+  assistantPermissionMode: (path, threadId, mode) =>
+    call<never>('assistant_permission_mode')({ path, threadId, mode }),
   assistantSend: (path, threadId, prompt, skills) =>
     call<never>('assistant_send')({ path, threadId, prompt, skills }),
   assistantPermission: (path, threadId, requestId, optionId) =>

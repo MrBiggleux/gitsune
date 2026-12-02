@@ -68,7 +68,20 @@ export const assistant: Messages['assistant'] = {
     reject_once: 'Odbij',
     reject_always: 'Uvek odbij',
   },
+  permissionMode: {
+    label: 'Dozvole',
+    ask: 'Pitaj svaki put',
+    askHint: 'Svaka radnja agenta čeka vaše odobrenje',
+    edits: 'Prihvati izmene',
+    editsHint:
+      'Čitanja, pretrage i izmene fajlova se prihvataju; komande, brisanja i pristup webu se traže',
+    all: 'Dozvoli sve',
+    allHint: 'Agent radi bez pitanja, uključujući komande: najbolje samo u worktree-u',
+    autoTitle: 'Odobreno automatski prema režimu dozvola niti',
+    failed: 'Nije moguće promeniti režim dozvola',
+  },
   answered: {
+    auto: 'Automatski dozvoljeno',
     allow: 'Dozvoljeno',
     reject: 'Odbijeno',
     cancelled: 'Zahtev povučen',

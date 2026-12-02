@@ -3,6 +3,7 @@ import type {
   AgentStatus,
   AiPolicy,
   AssistantEntry,
+  AssistantPermissionMode,
   AssistantThread,
   AssistantUpdate,
   AssistantWork,
@@ -981,7 +982,7 @@ export interface Backend {
   assistantTranscript(path: string, threadId: string): Promise<AssistantEntry[]>;
   /**
    * Nouveau fil : worktree (branche `assistant/<id>`) si `isolate`, puis première demande ;
-   * la suite arrive par `onAssistant`.
+   * la suite arrive par `onAssistant`. `permissionMode` : demandes acceptées d'office.
    */
   assistantStart(
     path: string,
@@ -989,6 +990,16 @@ export interface Backend {
     prompt: string,
     skills: SkillRef[],
     isolate: boolean,
+    permissionMode: AssistantPermissionMode,
+  ): Promise<AssistantThread>;
+  /**
+   * Mode d'autorisation d'un fil ; les demandes en attente qu'il couvre reçoivent aussitôt
+   * leur réponse.
+   */
+  assistantPermissionMode(
+    path: string,
+    threadId: string,
+    mode: AssistantPermissionMode,
   ): Promise<AssistantThread>;
   /** Demande suivante (l'agent est relancé au besoin, sa session reprise). */
   assistantSend(
