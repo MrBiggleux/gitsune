@@ -6,6 +6,21 @@
   još nije prevedena prikazuje se na francuskom. CHANGELOG.md se nikada ne menja ručno.
 -->
 
+## 0.8.0
+
+### ✨ Novosti
+
+- **asistent:** lista „Dozvole” u panelu Asistent, po niti: pitaj svaki put (podrazumevano), prihvati izmene (čitanja, pretrage i izmene fajlova odobravaju se automatski, komande, brisanja i pristup webu i dalje se traže) ili dozvoli sve; automatski odobren zahtev ostaje u niti („Automatski dozvoljeno”), a promena režima odgovara na zahtev na čekanju koji pokriva
+- **komande:** svaka skripta repozitorijuma bira gde se pokreće (podešavanja repozitorijuma › Komande): automatski prema tipu — PowerShell (7 ako je instaliran) za `.ps1`, cmd za `.cmd` ili `.bat`, odgovarajući Developer prompt iste instalacije Visual Studija — ili izabrani profil, na primer Developer PowerShell iz Visual Studija; prikazuje se pored skripte u meniju Komande
+- **commit:** lista „Bez AI” pored autora u oblasti za commit: Claude, GitHub Copilot, Cursor ili koautor dodat u Podešavanja › Git; poruka dobija odgovarajući red `Co-authored-by`, koji se čuva za sledeće commitove repozitorijuma dok se Gitsune ne zatvori
+- Hookovi se pokreću sa PATH-om vašeg login shella (`node`, `npx`, `python`, `dotnet`… pronađeni i kada je Gitsune pokrenut iz Docka); commit koji hook odbije prikazuje njegov izlaz i nudi „Nastavi bez hookova”, a posle „Commit i push” sledi push. „Trenutne izmene” zakačene na vrhu bočne trake. Čišćenje grana briše sa `-D` (grane spojene squash-om, rebase-om ili u glavnu granu sa druge grane), a brisanje nespojene grane nudi „Ipak obriši”. Podmeni Git Flow na lokalnoj grani: započni feature, bugfix, release ili hotfix
+- Skrivanje skripte ili komande iz menija Komande, ili pokretanje kao administrator (UAC na Windows-u, `sudo` na macOS-u i Linux-u); istraživač repozitorijuma: stablo fajlova bilo koje revizije (HEAD, grana, tag, commit) sa izabranim fajlom, njegovim blame-om i istorijom, pretraga po imenu, bez diranja radne kopije
+- **rebase:** interaktivni rebase iz menija commita ili palete: promena redosleda (prevlačenje, strelice, Alt+↑/↓), preimenovanje, squash, fixup ili brisanje commitova, sa tasterima `p r s f d` kao u `git rebase -i`; sve se računa u memoriji i primenjuje odjednom (konflikt ništa ne menja), upozorenje za već poslate commitove
+
+### 🐛 Ispravke
+
+- **interfejs:** traka za pomeranje dugog stabla više se ne prikazuje preko dijaloga na malom ekranu (macOS)
+
 ## 0.7.1
 
 ### 🐛 Ispravke
