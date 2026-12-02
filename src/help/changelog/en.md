@@ -6,6 +6,20 @@
   A version not translated yet is shown in French. Never edit CHANGELOG.md by hand.
 -->
 
+## 0.8.0
+
+### ✨ New features
+
+- **commands:** each repository script picks where it runs (repository settings › Commands): automatic by its type — PowerShell (7 if installed) for a `.ps1`, cmd for a `.cmd` or a `.bat`, the twin Developer prompt of the same Visual Studio installation — or a chosen profile, for instance Visual Studio’s Developer PowerShell; shown next to the script in the Commands menu
+- **commit:** “No AI” list next to the author in the commit area: Claude, GitHub Copilot, Cursor or a co-author added in Settings › Git; the message gets the matching `Co-authored-by` line, kept for the repository’s next commits until Gitsune is closed
+- Hooks run with the PATH of your login shell (`node`, `npx`, `python`, `dotnet`… found even when Gitsune is started from the Dock); a commit refused by a hook shows its output and offers “Continue without hooks”, the push following after “Commit and push”. “Current changes” pinned at the top of the sidebar. Branch clean-up deletes with `-D` (branches merged by squash, by rebase or into the main branch from another branch), and deleting an unmerged branch offers “Delete anyway”. Git Flow submenu on a local branch: start a feature, bugfix, release or hotfix
+- Hide a script or a command from the Commands menu, or run it as administrator (UAC on Windows, `sudo` on macOS and Linux); repository explorer: the file tree of any revision (HEAD, branch, tag, commit) with the chosen file, its blame and history, search by name, without touching the working copy
+- **rebase:** interactive rebase from a commit’s menu or the palette: reorder (drag and drop, arrows, Alt+↑/↓), reword, squash, fixup or drop commits, with the `p r s f d` keys of `git rebase -i`; everything is computed in memory and applied at once (a conflict changes nothing), warning for commits already pushed
+
+### 🐛 Fixes
+
+- **interface:** the scrollbar of a long tree no longer shows above a dialog on a small screen (macOS)
+
 ## 0.7.1
 
 ### 🐛 Fixes
