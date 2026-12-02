@@ -5058,3 +5058,58 @@ fn rebase_interactif_commits_deja_pousses() {
     assert_eq!(pushed, [true, false, false]);
     assert_eq!(todo.branch.as_deref(), Some(branch.as_str()));
 }
+
+/// Dépôt avec `main` (f = 1) et `feature` (f = 2, g ajouté), extrait sur `main`.
+fn deux_branches() -> Repo {
+    let r = Repo::new();
+    r.commit("f.txt", "1\n", "c1");
+    ops::create_branch(r.p(), "feature", "main", true).unwrap();
+    r.commit("f.txt", "2\n", "c2");
+    r.commit("g.txt", "g\n", "c3");
+    ops::checkout(r.p(), "main").unwrap();
+    r
+}
+
+#[test]
+fn extraction_attend_le_verrou_de_l_index() {
+    // Un autre (rafraîchissement de l'index, `git status` d'un éditeur) tient index.lock :
+    // l'extraction attend qu'il le libère au lieu d'échouer à mi-chemin (fichiers de
+    // `feature` écrits, HEAD resté sur `main`, tout en changements en cours).
+    let r = deux_branches();
+    let lock = r.path.join(".git/index.lock");
+    std::fs::write(&lock, b"").unwrap();
+    let release = {
+        let lock = lock.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            std::fs::remove_file(lock).unwrap();
+        })
+    };
+    ops::checkout(r.p(), "feature").unwrap();
+    release.join().unwrap();
+    assert_eq!(r.info().head.branch.as_deref(), Some("feature"));
+    assert_eq!(r.read("f.txt"), "2\n");
+    let st = diff::status(r.p(), false).unwrap();
+    assert!(st.staged.is_empty() && st.unstaged.is_empty(), "{st:?}");
+}
+
+#[test]
+fn extraction_interrompue_par_le_verrou_puis_index_ecrit() {
+    // Verrou repris juste avant l'écriture de l'index : libgit2 a déjà écrit les fichiers.
+    // L'index resté en mémoire est écrit une fois le verrou libéré.
+    let r = deux_branches();
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let feature = repo.revparse_single("refs/heads/feature").unwrap();
+    let lock = r.path.join(".git/index.lock");
+    std::fs::write(&lock, b"").unwrap();
+    let error = repo
+        .checkout_tree(&feature, Some(git2::build::CheckoutBuilder::new().safe()))
+        .unwrap_err();
+    assert_eq!(error.code(), git2::ErrorCode::Locked);
+    assert_eq!(r.read("f.txt"), "2\n");
+    std::fs::remove_file(&lock).unwrap();
+    ops::finish_index_write(&repo, error).unwrap();
+    repo.set_head("refs/heads/feature").unwrap();
+    let st = diff::status(r.p(), false).unwrap();
+    assert!(st.staged.is_empty() && st.unstaged.is_empty(), "{st:?}");
+}

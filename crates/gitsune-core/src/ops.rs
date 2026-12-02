@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashSet;
+use std::time::{Duration, Instant};
 
 use crate::hooks;
 use git2::{
@@ -68,13 +69,59 @@ pub fn overwritten(error: git2::Error, conflicts: &RefCell<Vec<String>>) -> Erro
     err!(LocalChangesWouldBeOverwritten, file_list(files))
 }
 
+/// Attente maximale d'un `index.lock` pris par un autre processus (rafraîchissement de
+/// l'index en tâche de fond, `git status` d'un éditeur…), qui ne le garde que peu de temps.
+const INDEX_LOCK_WAIT: Duration = Duration::from_secs(10);
+
+/// Attend que personne ne tienne `index.lock` (`false` : toujours pris après `limit`).
+pub(crate) fn wait_index_unlocked(repo: &Repository, limit: Duration) -> bool {
+    let lock = repo.path().join("index.lock");
+    let started = Instant::now();
+    while lock.exists() {
+        if started.elapsed() >= limit {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    true
+}
+
+/// Refus (sans rien avoir écrit) si `index.lock` reste pris : voir [`checkout_strict`].
+fn ensure_index_free(repo: &Repository) -> Result<()> {
+    if !wait_index_unlocked(repo, INDEX_LOCK_WAIT) {
+        bail!(Locked);
+    }
+    Ok(())
+}
+
 /// Extrait un arbre (commit, branche) sans jamais écraser de modification locale.
+///
+/// libgit2 écrit d'abord les fichiers, puis l'index, et ne prend `index.lock` qu'à ce
+/// moment-là : un verrou tenu par un autre fait échouer l'extraction **après** l'écriture
+/// des fichiers. HEAD n'étant pas déplacé ensuite, tous les fichiers de l'autre branche
+/// apparaissaient comme des changements en cours, que le pull suivant transformait en
+/// conflits. D'où l'attente du verrou avant d'écrire quoi que ce soit, et, si un autre le
+/// reprend entre-temps, la réécriture de l'index resté en mémoire une fois libéré.
 pub(crate) fn checkout_strict(repo: &Repository, object: &git2::Object<'_>) -> Result<()> {
+    ensure_index_free(repo)?;
     let conflicts = RefCell::new(Vec::new());
     let mut checkout = strict_checkout(&conflicts);
     let result = repo.checkout_tree(object, Some(&mut checkout));
     drop(checkout);
-    result.map_err(|e| overwritten(e, &conflicts))
+    match result {
+        Err(e) if e.code() == ErrorCode::Locked => finish_index_write(repo, e),
+        other => other.map_err(|e| overwritten(e, &conflicts)),
+    }
+}
+
+/// Extraction interrompue par `index.lock` : fichiers déjà écrits, index (à jour en
+/// mémoire) pas encore. Il est écrit dès que le verrou est libéré.
+pub(crate) fn finish_index_write(repo: &Repository, error: git2::Error) -> Result<()> {
+    if !wait_index_unlocked(repo, INDEX_LOCK_WAIT) {
+        return Err(error.into());
+    }
+    repo.index()?.write()?;
+    Ok(())
 }
 
 /// Fichiers modifiés localement (index, copie de travail, non suivis), limités à `touched`
@@ -328,6 +375,7 @@ pub fn merge_in(
         .clone()
         .filter(|m| !m.trim().is_empty())
         .unwrap_or_else(|| merge_message(repo, reference));
+    ensure_index_free(repo)?;
     repo.merge(&[&their], None, Some(&mut merge_checkout()))
         .map_err(|e| {
             let ours = repo::head_commit(repo).ok().flatten();
@@ -477,6 +525,7 @@ pub fn rebase_in(repo: &Repository, onto: &str) -> Result<RebaseOutcome> {
     if !dirty.is_empty() {
         bail!(LocalChangesWouldBeOverwritten, file_list(dirty));
     }
+    ensure_index_free(repo)?;
     let mut rebase = repo.rebase(None, Some(&upstream), None, Some(&mut opts))?;
     run_rebase(repo, &mut rebase, false)
 }
@@ -506,6 +555,7 @@ pub fn cherry_pick(path: &str, id: &str) -> Result<MergeOutcome> {
     single_parent(&commit, "cherry-pick")?;
     let mut opts = git2::CherrypickOptions::new();
     opts.checkout_builder(merge_checkout());
+    ensure_index_free(&repo)?;
     repo.cherrypick(&commit, Some(&mut opts))
         .map_err(|e| refuse_dirty(&repo, e, &commit_changes(&repo, &commit)))?;
     if has_conflicts(&repo)? {
@@ -538,6 +588,7 @@ pub fn revert(path: &str, id: &str) -> Result<MergeOutcome> {
     single_parent(&commit, "revert")?;
     let mut opts = git2::RevertOptions::new();
     opts.checkout_builder(merge_checkout());
+    ensure_index_free(&repo)?;
     repo.revert(&commit, Some(&mut opts))
         .map_err(|e| refuse_dirty(&repo, e, &commit_changes(&repo, &commit)))?;
     if has_conflicts(&repo)? {
@@ -573,6 +624,7 @@ pub fn reset(path: &str, id: &str, mode: ResetMode) -> Result<()> {
         ResetMode::Mixed => ResetType::Mixed,
         ResetMode::Hard => ResetType::Hard,
     };
+    ensure_index_free(&repo)?;
     repo.reset(commit.as_object(), kind, None)?;
     Ok(())
 }
