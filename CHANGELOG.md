@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.8.0](https://github.com/MrBiggleux/gitsune/compare/v0.7.1...v0.8.0) (2026-12-02)
+
+
+### ✨ Nouveautés
+
+* **assistant:** mode d'autorisation (demander, accepter les modifications, tout autoriser) ([#109](https://github.com/MrBiggleux/gitsune/issues/109)) ([a3c28e7](https://github.com/MrBiggleux/gitsune/commit/a3c28e7fe8a25774761aa4a5f53579a924510985))
+* **commandes:** interpréteur choisi par script, automatique selon son type ([#107](https://github.com/MrBiggleux/gitsune/issues/107)) ([ce78d67](https://github.com/MrBiggleux/gitsune/commit/ce78d67e5deee4ba84338abebe86ada820b8c6c5))
+* **commit:** co-auteur IA (Co-authored-by) choisi dans la zone de commit ([#105](https://github.com/MrBiggleux/gitsune/issues/105)) ([8e45a42](https://github.com/MrBiggleux/gitsune/commit/8e45a4254b5ab34f9e8a2b2cc5f315a64ee75492))
+* hooks avec le PATH de l'utilisateur, sous-menu Git Flow, nettoyage forcé ([#104](https://github.com/MrBiggleux/gitsune/issues/104)) ([a62760c](https://github.com/MrBiggleux/gitsune/commit/a62760c3c44738a1c2202ea95a6cb8568a89cc02))
+* masquer ou élever les commandes, explorateur de dépôt ([#101](https://github.com/MrBiggleux/gitsune/issues/101)) ([8bea557](https://github.com/MrBiggleux/gitsune/commit/8bea55732173d73abcb5138d3b8e1ffe5738a4d6))
+* **rebase:** rebase interactif (réordonner, renommer, squash, fixup, supprimer) ([#103](https://github.com/MrBiggleux/gitsune/issues/103)) ([756e4ef](https://github.com/MrBiggleux/gitsune/commit/756e4ef2c5a7726cc38881074d40e2eb2bf35efe))
+
+
+### 🐛 Corrections
+
+* **interface:** barre de défilement visible par-dessus une modale (WebKit) ([#106](https://github.com/MrBiggleux/gitsune/issues/106)) ([5d4b316](https://github.com/MrBiggleux/gitsune/commit/5d4b31663504b3d0d861eaaf25473cf56aaddfff))
+
 ## [0.7.1](https://github.com/MrBiggleux/gitsune/compare/v0.7.0...v0.7.1) (2026-11-27)
 
 
