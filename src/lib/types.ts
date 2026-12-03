@@ -2656,3 +2656,16 @@ export interface AssistantUpdate {
   thread: AssistantThread;
   entry: AssistantEntry | null;
 }
+
+/** Entrée de la Jump List de Windows : titre, lien `gitsune://` lancé, info-bulle. */
+export interface JumpListItem {
+  title: string;
+  link: string;
+  description: string;
+}
+
+/** Jump List (`jumplist.rs`) : catégories dans l'ordre d'affichage, puis les tâches. */
+export interface JumpList {
+  categories: { title: string; items: JumpListItem[] }[];
+  tasks: JumpListItem[];
+}

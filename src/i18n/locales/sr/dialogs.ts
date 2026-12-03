@@ -565,6 +565,9 @@ export const dialogs: Messages['dialogs'] = {
     linkHandlers: 'Otvaraj linkove za clone',
     linkHandlersDesc:
       'Dugmad „Otvori sa…“ hostova i git: linkovi: x-github-client: (GitHub Desktop), git-client: (Azure DevOps), x-git:, git:. Na macOS-u se povezivanje vrši pri instalaciji.',
+    jumpList: 'Jump List trake zadataka',
+    jumpListDesc:
+      'Desni klik na ikonu Gitsunea: zakačeni i nedavni repozitorijumi, radni prostori i zadaci Otvori, Clone, Napravi repozitorijum i Moj rad. Stavka uklonjena sa liste se ne vraća; isključivanje pa ponovno uključivanje ovog podešavanja je vraća.',
     myEmails: 'Moje adrese',
     myEmailsDesc:
       'Komitovi potpisani ovim adresama računaju se kao tvoji u aktivnosti na početnoj strani (ako je lista prazna, računaju se svi komitovi).',

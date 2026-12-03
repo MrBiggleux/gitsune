@@ -42,6 +42,7 @@ import { describeError } from '../../i18n/errors';
 import { useUpdates } from '../../store/updates';
 import { useWorkspaces } from '../../store/workspaces';
 import { SIDEBAR_SECTION_LABELS, SIDEBAR_SECTIONS } from '../../lib/sidebarSections';
+import { isWindows } from '../../lib/platform';
 import { themeName } from '../../lib/themeName';
 import type { LiteMode } from '../../lib/renderMode';
 import { useRenderEnv } from '../../lib/renderMode';
@@ -524,6 +525,15 @@ function Appearance() {
           onChange={(remoteMergeMarks) => s.set({ remoteMergeMarks })}
         />
       </Setting>
+      {isWindows && (
+        <Setting title={t('dialogs.settings.jumpList')} desc={t('dialogs.settings.jumpListDesc')}>
+          <Switch
+            label={t('dialogs.settings.jumpList')}
+            on={s.jumpList}
+            onChange={(jumpList) => s.set({ jumpList })}
+          />
+        </Setting>
+      )}
       <h3>{t('dialogs.settings.sidebar')}</h3>
       <p className="faint">{t('dialogs.settings.sidebarDesc')}</p>
       {SIDEBAR_SECTIONS.map((section) => (

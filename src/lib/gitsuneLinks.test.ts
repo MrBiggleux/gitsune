@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseCloneLink } from './cloneLinks';
 import {
   cleanMessage,
+  gitsuneLink,
   isAbsoluteRepo,
   isBranchName,
   MAX_MESSAGE,
@@ -50,6 +51,31 @@ describe('liens profonds gitsune://', () => {
         message: 'feat: titre\n\nCorps du message\nPROJ-12',
       },
     });
+  });
+
+  it('montre un espace de travail ou lance une commande (Jump List)', () => {
+    expect(parseGitsuneLink(`gitsune://workspace?path=${win}`)).toEqual({
+      link: { action: 'workspace', path: 'C:\\Users\\moi\\src\\baku' },
+    });
+    expect(parseGitsuneLink('gitsune://workspace?path=relatif')).toEqual({ error: 'folder' });
+    expect(parseGitsuneLink('gitsune://workspace')).toEqual({ error: 'folder' });
+    expect(parseGitsuneLink('gitsune://command?id=Clone')).toEqual({
+      link: { action: 'command', command: 'clone' },
+    });
+    expect(parseGitsuneLink('gitsune://command?id=my-work')).toEqual({
+      link: { action: 'command', command: 'my-work' },
+    });
+    expect(parseGitsuneLink('gitsune://command?id=push')).toEqual({ error: 'command' });
+    expect(parseGitsuneLink('gitsune://command')).toEqual({ error: 'command' });
+  });
+
+  it('écrit des liens sans espace ni guillemet, relus à l’identique', () => {
+    const path = 'C:\\Mes dépôts\\l"outil+1 & co';
+    const link = gitsuneLink('open', { repo: path });
+    expect(link).toBe(`gitsune://open?repo=${encodeURIComponent(path)}`);
+    expect(link).not.toMatch(/[\s"]/);
+    expect(parseGitsuneLink(link)).toEqual({ link: { action: 'open', repo: path } });
+    expect(gitsuneLink('command', { id: 'init' })).toBe('gitsune://command?id=init');
   });
 
   it('accepte les variantes d’écriture du lien', () => {

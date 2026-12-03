@@ -642,7 +642,7 @@ export const en: HelpContent = {
       summary:
         'Hosts’ “Open with…” buttons, copied URL, terminals, package.json scripts, script files and custom commands.',
       keywords:
-        'clone link open with x-github-client git-client clipboard url terminal administrator command folder deep links gitsune baku blame history message terminals powershell pwsh visual studio developer vswhere command prompt cmd git bash wsl iterm scripts package.json npm pnpm yarn bun script files ps1 cmd bat sh mjs node python subfolders monorepo custom commands run hide administrator elevation elevated sudo uac',
+        'clone link open with jump list taskbar start menu right-click x-github-client git-client clipboard url terminal administrator command folder deep links gitsune baku blame history message terminals powershell pwsh visual studio developer vswhere command prompt cmd git bash wsl iterm scripts package.json npm pnpm yarn bun script files ps1 cmd bat sh mjs node python subfolders monorepo custom commands run hide administrator elevation elevated sudo uac',
       blocks: [
         {
           type: 'list',
@@ -650,6 +650,7 @@ export const en: HelpContent = {
             '**Clone links**: the hosts’ “Open with…” buttons (GitHub Desktop, Azure DevOps…) open the clone dialog prefilled. Turn them on in Settings › Git.',
             '**Clipboard**: a copied repository URL (link, repository page, `git clone` command) is picked up when the clone dialog opens.',
             '**`gitsune://` links**: the other applications of the suite (Baku) open Gitsune at a precise place: a repository, a file’s history, a commit, the blame of a line, a branch, or a prefilled commit message. The repository must exist on this machine (absolute path) and the parameters are checked; checking out or creating a branch asks for confirmation, and a prefilled message is never committed automatically. This protocol stays associated even when clone links are disabled.',
+            '**Jump List** (Windows): right-click Gitsune’s icon in the taskbar or Start menu: pinned and recent repositories, workspaces (shown and expanded on the home page), and the Open repository, Clone, Create repository and My work tasks. Whether Gitsune is open or not, the entry takes you straight there. An entry removed from the list (“Remove from this list”) stays out of it: turning the setting off and on again (Settings › Appearance) brings it back.',
           ],
         },
         { type: 'h', text: 'Terminals' },
@@ -686,7 +687,7 @@ export const en: HelpContent = {
         {
           type: 'code',
           title: 'gitsune:// links (encoded parameters)',
-          code: 'gitsune://open?repo=<repo>\ngitsune://history?repo=<repo>&path=<file>\ngitsune://commit?repo=<repo>&sha=<commit>\ngitsune://blame?repo=<repo>&path=<file>&line=<line>\ngitsune://branch?repo=<repo>&name=<branch>&create=1\ngitsune://commit-message?repo=<repo>&message=<message>',
+          code: 'gitsune://open?repo=<repo>\ngitsune://history?repo=<repo>&path=<file>\ngitsune://commit?repo=<repo>&sha=<commit>\ngitsune://blame?repo=<repo>&path=<file>&line=<line>\ngitsune://branch?repo=<repo>&name=<branch>&create=1\ngitsune://commit-message?repo=<repo>&message=<message>\ngitsune://workspace?path=<folder>\ngitsune://command?id=open-folder|clone|init|my-work',
         },
       ],
     },

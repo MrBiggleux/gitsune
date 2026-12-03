@@ -646,7 +646,7 @@ export const fr: HelpContent = {
       summary:
         '« Ouvrir avec… » des hébergeurs, URL copiée, terminaux, scripts de package.json, fichiers de script et commandes personnalisées.',
       keywords:
-        'lien liens profonds gitsune baku blame historique message clonage ouvrir avec x-github-client git-client presse-papier url terminal administrateur commande dossier terminaux powershell pwsh visual studio developer vswhere invite de commandes cmd git bash wsl iterm scripts package.json npm pnpm yarn bun fichiers de script ps1 cmd bat sh mjs node python sous-dossiers monorepo commandes personnalisées exécuter masquer cacher administrateur élévation sudo uac',
+        'lien liens profonds jump list barre des tâches menu démarrer clic droit gitsune baku blame historique message clonage ouvrir avec x-github-client git-client presse-papier url terminal administrateur commande dossier terminaux powershell pwsh visual studio developer vswhere invite de commandes cmd git bash wsl iterm scripts package.json npm pnpm yarn bun fichiers de script ps1 cmd bat sh mjs node python sous-dossiers monorepo commandes personnalisées exécuter masquer cacher administrateur élévation sudo uac',
       blocks: [
         {
           type: 'list',
@@ -654,6 +654,7 @@ export const fr: HelpContent = {
             '**Liens de clonage** : les boutons « Ouvrir avec… » des hébergeurs (GitHub Desktop, Azure DevOps…) ouvrent le dialogue de clone prérempli. À activer dans Réglages › Git.',
             '**Presse-papier** : une URL de dépôt copiée (lien, page du dépôt, commande `git clone`) est reprise à l’ouverture du dialogue de clone.',
             '**Liens `gitsune://`** : les autres applications de la suite (Baku) ouvrent Gitsune à un endroit précis : un dépôt, l’historique d’un fichier, un commit, le blame d’une ligne, une branche, ou le message de commit prérempli. Le dépôt doit exister sur ce poste (chemin absolu) et les paramètres sont vérifiés ; extraire ou créer une branche se confirme, et un message prérempli n’est jamais commité d’office. Ce protocole reste associé même si les liens de clonage sont désactivés.',
+            '**Jump List** (Windows) : clic droit sur l’icône de Gitsune dans la barre des tâches ou le menu Démarrer : dépôts épinglés et récents, espaces de travail (montrés et dépliés sur l’accueil), et les tâches Ouvrir un dépôt, Clone, Créer un dépôt et Mon travail. Gitsune ouvert ou non, l’entrée y mène directement. Une entrée retirée de la liste (« Supprimer de cette liste ») n’y revient plus : désactiver puis réactiver le réglage (Réglages › Apparence) la fait revenir.',
           ],
         },
         { type: 'h', text: 'Terminaux' },
@@ -690,7 +691,7 @@ export const fr: HelpContent = {
         {
           type: 'code',
           title: 'Liens gitsune:// (paramètres encodés)',
-          code: 'gitsune://open?repo=<dépôt>\ngitsune://history?repo=<dépôt>&path=<fichier>\ngitsune://commit?repo=<dépôt>&sha=<commit>\ngitsune://blame?repo=<dépôt>&path=<fichier>&line=<ligne>\ngitsune://branch?repo=<dépôt>&name=<branche>&create=1\ngitsune://commit-message?repo=<dépôt>&message=<message>',
+          code: 'gitsune://open?repo=<dépôt>\ngitsune://history?repo=<dépôt>&path=<fichier>\ngitsune://commit?repo=<dépôt>&sha=<commit>\ngitsune://blame?repo=<dépôt>&path=<fichier>&line=<ligne>\ngitsune://branch?repo=<dépôt>&name=<branche>&create=1\ngitsune://commit-message?repo=<dépôt>&message=<message>\ngitsune://workspace?path=<dossier>\ngitsune://command?id=open-folder|clone|init|my-work',
         },
       ],
     },

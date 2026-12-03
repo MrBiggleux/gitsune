@@ -12,6 +12,7 @@ import { RepoView } from './components/repo/RepoView';
 import { TabStrip } from './components/TabStrip';
 import { Toasts } from './components/Toasts';
 import { useCloneLinks } from './hooks/useCloneLinks';
+import { useJumpList } from './hooks/useJumpList';
 import { useShortcuts } from './hooks/useShortcuts';
 import { useAnimations, useApplyUiScale, useLiteMode, useTheme } from './hooks/useTheme';
 import { backend } from './lib/backend';
@@ -39,6 +40,8 @@ export function App() {
   useShortcuts();
   // Liens « Ouvrir avec… » des hébergeurs : dialogue de clone prérempli.
   useCloneLinks();
+  // Windows : dépôts, espaces de travail et tâches dans la Jump List de l'icône.
+  useJumpList();
   // Sources partagées : vérifiées peu après le démarrage, puis régulièrement.
   useSourcesSchedule();
   // … et les dépôts qui en utilisent des éléments, réévalués à chaque mise à jour.

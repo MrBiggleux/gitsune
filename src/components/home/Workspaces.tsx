@@ -18,7 +18,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useChunks } from '../../hooks/useChunks';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
@@ -187,6 +187,32 @@ function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: s
   const open = !workspace.collapsed || filtering;
   const name = repoName(workspace.path);
 
+  // Espace demandé par la Jump List : amené à l'écran et brièvement mis en évidence.
+  // Astuce React : le sélecteur renvoie un nombre ; les autres espaces ne se redessinent pas.
+  const revealedAt = useWorkspaces((s) =>
+    s.revealed?.path === workspace.path ? s.revealed.at : 0,
+  );
+  const blockRef = useRef<HTMLDivElement>(null);
+  const [fresh, setFresh] = useState(false);
+  // Astuce React : l'état dérivé d'une nouvelle demande se pose pendant le rendu (pas dans un
+  // effet, qui provoquerait un second rendu en cascade) ; l'effet ne touche qu'au DOM et au store.
+  const [shownAt, setShownAt] = useState(0);
+  if (revealedAt && revealedAt !== shownAt) {
+    setShownAt(revealedAt);
+    setFresh(true);
+  }
+  useEffect(() => {
+    if (!revealedAt) return;
+    blockRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    // Demande traitée : l'accueil ne défilera plus à son prochain affichage.
+    useWorkspaces.setState({ revealed: null });
+  }, [revealedAt]);
+  useEffect(() => {
+    if (!fresh) return;
+    const timer = setTimeout(() => setFresh(false), 1600);
+    return () => clearTimeout(timer);
+  }, [fresh]);
+
   // Fonction stable : les lignes de dossier (`memo`) ne se redessinent pas pour rien.
   const toggleDir = useCallback(
     (path: string) =>
@@ -253,7 +279,7 @@ function WorkspaceBlock({ workspace, filter }: { workspace: Workspace; filter: s
   if (filtering && !filtered.length) return null;
 
   return (
-    <div className="ws-block">
+    <div ref={blockRef} className={`ws-block${fresh ? ' fresh' : ''}`}>
       <div
         className="ws-root"
         onClick={() => toggle(workspace.path)}

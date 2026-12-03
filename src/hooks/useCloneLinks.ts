@@ -12,9 +12,10 @@ import { useUi } from '../store/ui';
 /**
  * Liens de clonage ouverts depuis le navigateur (« Ouvrir avec GitHub Desktop »,
  * « Cloner dans… » d'Azure DevOps, liens git:) : ouvrent le dialogue de clone prérempli.
- * Liens d'action `gitsune://open|history|commit|blame|branch|commit-message` (Baku…) :
- * exécutés dans l'ordre (`gitsuneLinkActions.ts`). Associe aussi les protocoles de clonage
- * à Gitsune selon le réglage (Windows, Linux) ; `gitsune:` reste toujours associé.
+ * Liens d'action `gitsune://open|history|commit|blame|branch|commit-message` (Baku…) et
+ * `gitsune://workspace|command` (Jump List de Windows) : exécutés dans l'ordre
+ * (`gitsuneLinkActions.ts`). Associe aussi les protocoles de clonage à Gitsune selon le
+ * réglage (Windows, Linux) ; `gitsune:` reste toujours associé.
  */
 export function useCloneLinks() {
   const enabled = useSettings((s) => s.linkHandlers);

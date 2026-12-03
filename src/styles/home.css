@@ -990,6 +990,23 @@
   border-radius: var(--radius);
   background: var(--bg);
   overflow: hidden;
+  scroll-margin-top: 12px;
+}
+/* Espace ouvert depuis la Jump List de Windows : brève mise en évidence. */
+.ws-block.fresh {
+  animation: ws-fresh 1.6s ease-out;
+}
+@keyframes ws-fresh {
+  from {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-block.fresh {
+    animation: none;
+    border-color: var(--accent);
+  }
 }
 .ws-root {
   display: flex;

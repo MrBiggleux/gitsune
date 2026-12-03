@@ -641,7 +641,7 @@ export const sr: HelpContent = {
       summary:
         '„Otvori sa…” dugmad hostova, kopirani URL, terminali, skripte iz package.json, fajlovi skripti i prilagođene komande.',
       keywords:
-        'link kloniranje otvori sa x-github-client git-client clipboard privremena memorija url terminal administrator komanda folder duboki linkovi gitsune baku blame istorija poruka terminali powershell pwsh visual studio developer vswhere komandna linija cmd git bash wsl iterm skripte package.json npm pnpm yarn bun fajlovi skripti ps1 cmd bat sh mjs node python podfolderi monorepo prilagođene komande pokreni sakrij administrator podizanje privilegija sudo uac',
+        'link kloniranje otvori sa jump list traka zadataka start meni desni klik x-github-client git-client clipboard privremena memorija url terminal administrator komanda folder duboki linkovi gitsune baku blame istorija poruka terminali powershell pwsh visual studio developer vswhere komandna linija cmd git bash wsl iterm skripte package.json npm pnpm yarn bun fajlovi skripti ps1 cmd bat sh mjs node python podfolderi monorepo prilagođene komande pokreni sakrij administrator podizanje privilegija sudo uac',
       blocks: [
         {
           type: 'list',
@@ -649,6 +649,7 @@ export const sr: HelpContent = {
             '**Linkovi za kloniranje**: dugmad „Otvori sa…” hostova (GitHub Desktop, Azure DevOps…) otvaraju popunjen dijalog za clone. Uključuju se u Podešavanja › Git.',
             '**Privremena memorija**: kopirani URL repozitorijuma (link, stranica repozitorijuma, komanda `git clone`) preuzima se pri otvaranju dijaloga za clone.',
             '**Linkovi `gitsune://`**: druge aplikacije iz paketa (Baku) otvaraju Gitsune na tačno određenom mestu: repozitorijum, istoriju fajla, commit, blame linije, granu ili unapred popunjenu poruku commita. Repozitorijum mora postojati na ovom računaru (apsolutna putanja), a parametri se proveravaju; checkout ili pravljenje grane traži potvrdu, a popunjena poruka se nikad ne commituje automatski. Ovaj protokol ostaje povezan i kada su linkovi za clone isključeni.',
+            '**Jump List** (Windows): desni klik na ikonu Gitsunea na traci zadataka ili u Start meniju: zakačeni i nedavni repozitorijumi, radni prostori (prikazani i otvoreni na početnoj strani) i zadaci Otvori repozitorijum, Clone, Napravi repozitorijum i Moj rad. Bez obzira na to da li je Gitsune otvoren, stavka vodi pravo tamo. Stavka uklonjena sa liste („Ukloni sa ove liste”) se ne vraća: isključivanje pa ponovno uključivanje podešavanja (Podešavanja › Izgled) je vraća.',
           ],
         },
         { type: 'h', text: 'Terminali' },
@@ -685,7 +686,7 @@ export const sr: HelpContent = {
         {
           type: 'code',
           title: 'Linkovi gitsune:// (kodirani parametri)',
-          code: 'gitsune://open?repo=<repo>\ngitsune://history?repo=<repo>&path=<fajl>\ngitsune://commit?repo=<repo>&sha=<commit>\ngitsune://blame?repo=<repo>&path=<fajl>&line=<linija>\ngitsune://branch?repo=<repo>&name=<grana>&create=1\ngitsune://commit-message?repo=<repo>&message=<message>',
+          code: 'gitsune://open?repo=<repo>\ngitsune://history?repo=<repo>&path=<fajl>\ngitsune://commit?repo=<repo>&sha=<commit>\ngitsune://blame?repo=<repo>&path=<fajl>&line=<linija>\ngitsune://branch?repo=<repo>&name=<grana>&create=1\ngitsune://commit-message?repo=<repo>&message=<message>\ngitsune://workspace?path=<fascikla>\ngitsune://command?id=open-folder|clone|init|my-work',
         },
       ],
     },
