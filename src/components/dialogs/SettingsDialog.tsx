@@ -534,6 +534,15 @@ function Appearance() {
           />
         </Setting>
       )}
+      {isMac && (
+        <Setting title={t('dialogs.settings.dockMenu')} desc={t('dialogs.settings.dockMenuDesc')}>
+          <Switch
+            label={t('dialogs.settings.dockMenu')}
+            on={s.jumpList}
+            onChange={(jumpList) => s.set({ jumpList })}
+          />
+        </Setting>
+      )}
       <h3>{t('dialogs.settings.sidebar')}</h3>
       <p className="faint">{t('dialogs.settings.sidebarDesc')}</p>
       {SIDEBAR_SECTIONS.map((section) => (

@@ -162,6 +162,8 @@ pub fn run() {
             let global_hooks = GlobalHooksStore::load(config.join("global-hooks.json"));
             app.manage(ssh_keys::ImportedKeys::new(config.join("ssh-keys.json")));
             app.manage(jumplist::JumpListState::new(config.join("jump-list.json")));
+            // macOS : menu du Dock (mêmes entrées que la Jump List de Windows).
+            jumplist::install(app.handle());
             // Sources partagées : configuration à côté des autres réglages, copies locales
             // dans les données de l'application, skills déployées chez l'utilisateur.
             let home = app.path().home_dir()?;

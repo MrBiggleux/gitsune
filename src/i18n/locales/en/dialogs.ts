@@ -552,6 +552,9 @@ export const dialogs: Messages['dialogs'] = {
     jumpList: 'Taskbar Jump List',
     jumpListDesc:
       'Right-click Gitsune’s icon: pinned and recent repositories, workspaces, and the Open, Clone, Create repository and My work tasks. An entry removed from the list stays out of it; turning this setting off and on again brings it back.',
+    dockMenu: 'Dock menu',
+    dockMenuDesc:
+      'Right-click Gitsune’s icon in the Dock: pinned and recent repositories, workspaces, and the Open, Clone, Create repository and My work tasks. Available while Gitsune is open.',
     myEmails: 'My addresses',
     myEmailsDesc:
       'Commits signed with these addresses count as yours in the home activity (all commits count if the list is empty).',

@@ -13,8 +13,11 @@
 //! qu'une fois, au début de l'écriture suivante, et refuse toute la catégorie si on les remet.
 //! On les garde donc dans `jump-list.json` et elles ne reviennent plus. Désactiver puis
 //! réactiver le réglage vide cette liste.
+//!
+//! macOS : les mêmes entrées dans le menu du Dock (`dock.rs`), tant que Gitsune tourne ; un
+//! clic remet le lien à `links::push` sans relancer l'application. Pas d'entrée retirée.
 
-// Hors de Windows, la commande ne fait rien : le reste n'y sert qu'aux tests.
+// Hors de Windows, une partie (fichier des entrées retirées) ne sert qu'aux tests.
 #![cfg_attr(not(windows), allow(dead_code))]
 
 use std::collections::HashSet;
@@ -23,6 +26,8 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(target_os = "macos")]
+mod dock;
 #[cfg(windows)]
 mod shell;
 
@@ -35,6 +40,9 @@ const MAX_DESCRIPTION: usize = 1023;
 /// Entrées reçues au plus par catégorie, et entrées retirées gardées au plus.
 const MAX_ITEMS: usize = 50;
 const MAX_REMOVED: usize = 500;
+/// Places des catégories dans le menu du Dock (macOS), qui n'a pas de réglage pour cela.
+#[cfg(target_os = "macos")]
+const DOCK_SLOTS: usize = 15;
 
 /// Entrée : titre affiché, lien `gitsune://` passé à Gitsune, info-bulle (chemin…).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -220,15 +228,26 @@ pub fn set_process_app_id() {
     shell::set_process_app_id(crate::IDENTIFIER);
 }
 
-/// Écrit la Jump List (`None` : la vide et oublie les entrées retirées). Sans effet hors de
-/// Windows. Les erreurs ne sont que journalisées par l'interface : rien à montrer.
+/// Branche ce qui doit l'être au démarrage (macOS : menu du Dock). À appeler depuis `setup`.
+pub fn install(app: &tauri::AppHandle) {
+    #[cfg(target_os = "macos")]
+    dock::install(app);
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
+/// Écrit la Jump List (Windows ; `None` : la vide et oublie les entrées retirées) ou le menu du
+/// Dock (macOS ; `None` : le retire). Sans effet ailleurs. Les erreurs ne sont que journalisées
+/// par l'interface : rien à montrer.
 #[tauri::command]
 pub async fn set_jump_list(
+    app: tauri::AppHandle,
     state: tauri::State<'_, JumpListState>,
     list: Option<JumpList>,
 ) -> Result<(), String> {
     #[cfg(windows)]
     {
+        let _ = app;
         let state = state.inner().clone();
         // Fil à part, initialisé pour COM comme le demande le shell (celui du pool peut
         // l'être autrement).
@@ -240,9 +259,15 @@ pub async fn set_jump_list(
         .await
         .map_err(|e| e.to_string())?
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
     {
-        let _ = (state, list);
+        let _ = state;
+        let prepared = list.map(|list| prepare(&list, &HashSet::new(), DOCK_SLOTS));
+        dock::update(&app, prepared)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (app, state, list);
         Ok(())
     }
 }

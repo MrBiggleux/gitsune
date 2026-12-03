@@ -115,7 +115,7 @@ export interface SettingsState {
   cloneFromClipboard: boolean;
   /** Liens de clonage (x-github-client:, git-client:, git:…) ouverts par Gitsune. */
   linkHandlers: boolean;
-  /** Windows : dépôts, espaces de travail et tâches dans la Jump List de l'icône. */
+  /** Dépôts, espaces de travail et tâches dans la Jump List (Windows) ou le menu du Dock (macOS). */
   jumpList: boolean;
   /** Commande du terminal (`{path}` : dossier du dépôt) ; vide : terminal du système. */
   terminalCommand: string;

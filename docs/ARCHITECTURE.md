@@ -263,6 +263,12 @@
   les contient) ; désactiver le réglage vide la liste et ce fichier. Le processus prend
   l'identifiant d'application des raccourcis des installateurs (`IDENTIFIER`, posé par NSIS et
   MSI) avant d'ouvrir sa fenêtre, pour que la liste suive l'icône quel que soit le lancement.
+- **Menu du Dock** (macOS, même réglage, « Menu du Dock ») : mêmes entrées que la Jump List,
+  15 places (`src-tauri/src/jumplist/dock.rs`). Menu `muda` (celui de Tauri) dont l'identifiant
+  de chaque entrée est son lien : Tauri relaie le clic à `on_menu_event`, qui le remet à
+  `links::push`. Tauri n'exposant pas le menu du Dock, `applicationDockMenu:` est ajoutée à la
+  classe du délégué de tao (`class_addMethod`, au `setup`), puis le délégué est reposé pour
+  qu'AppKit relise ses méthodes. Le menu n'existe que pendant que Gitsune tourne.
 - **Connexion GitHub** (`src-tauri/src/github_login.rs`) : jeton personnel, ou connexion par
   code (OAuth device flow du kit, github.com seulement) avec l'application OAuth de Gitsune
   (identifiant client public `CLIENT_ID`, aucun secret ; tant qu'il manque, le bouton est

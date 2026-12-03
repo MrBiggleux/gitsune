@@ -8,12 +8,13 @@ import { gitsuneLink, type GitsuneCommand } from './gitsuneLinks';
 import type { JumpList, JumpListItem } from './types';
 
 /**
- * Jump List de Windows (clic droit sur l'icône de Gitsune dans la barre des tâches) : dépôts
- * épinglés et récents, espaces de travail, et quelques tâches. Chaque entrée est un lien
+ * Jump List de Windows (clic droit sur l'icône de Gitsune dans la barre des tâches) et menu
+ * du Dock de macOS (même contenu, tant que Gitsune tourne) : dépôts épinglés et récents,
+ * espaces de travail, et quelques tâches. Chaque entrée est un lien
  * `gitsune://` (`open`, `workspace`, `command`) que Gitsune reçoit comme ceux des autres
  * applications de la suite (`useCloneLinks`). Le moteur (`jumplist.rs`) vérifie les liens,
- * répartit les places (10 par défaut, réglage de Windows) et écarte les entrées que
- * l'utilisateur a retirées de la liste.
+ * répartit les places (Windows : 10 par défaut, réglage du système ; Dock : 15) et, sous
+ * Windows, écarte les entrées que l'utilisateur a retirées de la liste.
  */
 
 /** Entrées envoyées au plus par catégorie (le moteur garde celles qui tiennent). */

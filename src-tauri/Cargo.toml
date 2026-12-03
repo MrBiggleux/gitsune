@@ -92,6 +92,16 @@ windows = { version = "0.62", features = [
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", features = ["apple-native"] }
+# Menu du Dock : menu de muda (celui de Tauri, dont Tauri relaie les clics) et méthode
+# `applicationDockMenu:` ajoutée au délégué de l'application. Mêmes versions que Tauri.
+muda = { version = "0.20", default-features = false }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+  "std",
+  "NSApplication",
+  "NSMenu",
+  "NSResponder",
+] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3", features = ["linux-native-sync-persistent", "crypto-rust"] }

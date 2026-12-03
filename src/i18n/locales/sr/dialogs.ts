@@ -568,6 +568,9 @@ export const dialogs: Messages['dialogs'] = {
     jumpList: 'Jump List trake zadataka',
     jumpListDesc:
       'Desni klik na ikonu Gitsunea: zakačeni i nedavni repozitorijumi, radni prostori i zadaci Otvori, Clone, Napravi repozitorijum i Moj rad. Stavka uklonjena sa liste se ne vraća; isključivanje pa ponovno uključivanje ovog podešavanja je vraća.',
+    dockMenu: 'Meni u Docku',
+    dockMenuDesc:
+      'Desni klik na ikonu Gitsunea u Docku: zakačeni i nedavni repozitorijumi, radni prostori i zadaci Otvori, Clone, Napravi repozitorijum i Moj rad. Dostupno dok je Gitsune otvoren.',
     myEmails: 'Moje adrese',
     myEmailsDesc:
       'Komitovi potpisani ovim adresama računaju se kao tvoji u aktivnosti na početnoj strani (ako je lista prazna, računaju se svi komitovi).',
