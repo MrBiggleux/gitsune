@@ -1,8 +1,9 @@
 /**
  * Liens profonds `gitsune://<action>?…` envoyés par les autres applications de la suite
  * (Baku) : ouvrir un dépôt, l'historique d'un fichier, un commit, le blame d'une ligne,
- * une branche, ou préremplir le message de commit. Analyse seule (testée) : l'exécution
- * est dans `gitsuneLinkActions.ts`.
+ * une branche, ou préremplir le message de commit. La Jump List de Windows (`jumpList.ts`)
+ * s'en sert aussi : montrer un espace de travail, lancer une commande de la liste fermée
+ * `GITSUNE_COMMANDS`. Analyse seule (testée) : l'exécution est dans `gitsuneLinkActions.ts`.
  *
  * Tout ce qui vient d'un lien est validé ici et borné en taille : chemin de dépôt absolu,
  * chemin de fichier relatif sans `..`, SHA hexadécimal, ligne entière, nom de branche
@@ -17,12 +18,22 @@ export type GitsuneLink =
   | { action: 'commit'; repo: string; sha: string }
   | { action: 'blame'; repo: string; path: string; line?: number }
   | { action: 'branch'; repo: string; name: string; create: boolean }
-  | { action: 'commit-message'; repo: string; message: string };
+  | { action: 'commit-message'; repo: string; message: string }
+  | { action: 'workspace'; path: string }
+  | { action: 'command'; command: GitsuneCommand };
 
 export type GitsuneLinkAction = GitsuneLink['action'];
 
+/**
+ * Commandes qu'un lien peut lancer : chacune ouvre seulement un dialogue ou une vue, jamais
+ * une opération sur un dépôt.
+ */
+export const GITSUNE_COMMANDS = ['open-folder', 'clone', 'init', 'my-work'] as const;
+export type GitsuneCommand = (typeof GITSUNE_COMMANDS)[number];
+
 /** Paramètre refusé (clé de traduction `links.deep.invalid.<code>`). */
-export type GitsuneLinkError = 'repo' | 'path' | 'sha' | 'line' | 'name' | 'message';
+export type GitsuneLinkError =
+  'repo' | 'path' | 'sha' | 'line' | 'name' | 'message' | 'folder' | 'command';
 
 /** Lien reconnu (valide ou non), ou `null` : ce n'est pas un lien d'action de Gitsune. */
 export type GitsuneLinkResult = { link: GitsuneLink } | { error: GitsuneLinkError } | null;
@@ -34,6 +45,8 @@ export const GITSUNE_ACTIONS: readonly GitsuneLinkAction[] = [
   'blame',
   'branch',
   'commit-message',
+  'workspace',
+  'command',
 ];
 
 /** Longueur maximale d'un lien (le moteur refuse aussi au-delà, `links.rs`). */
@@ -111,6 +124,18 @@ export function parseGitsuneLink(text: string): GitsuneLinkResult {
   }
   const get = (name: string) => params.get(name) ?? '';
 
+  // Actions sans dépôt.
+  if (action === 'workspace') {
+    const path = get('path').trim();
+    return isAbsoluteRepo(path) ? { link: { action, path } } : { error: 'folder' };
+  }
+  if (action === 'command') {
+    const command = get('id').trim().toLowerCase() as GitsuneCommand;
+    return GITSUNE_COMMANDS.includes(command)
+      ? { link: { action, command } }
+      : { error: 'command' };
+  }
+
   const repo = get('repo').trim();
   if (!isAbsoluteRepo(repo)) {
     // `open?repo=https://…` : clonage (liens d'avant les actions).
@@ -149,4 +174,15 @@ export function parseGitsuneLink(text: string): GitsuneLinkResult {
       return message ? { link: { action, repo, message } } : { error: 'message' };
     }
   }
+}
+
+/**
+ * Lien `gitsune://<action>?<paramètres>`, paramètres encodés un à un (`%20` plutôt que `+`,
+ * aucun espace ni guillemet : il passe tel quel sur une ligne de commande Windows).
+ */
+export function gitsuneLink(action: GitsuneLinkAction, params: Record<string, string>): string {
+  const query = Object.entries(params)
+    .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+    .join('&');
+  return query ? `gitsune://${action}?${query}` : `gitsune://${action}`;
 }

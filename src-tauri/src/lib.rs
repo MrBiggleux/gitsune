@@ -14,6 +14,7 @@ mod entra;
 mod github_login;
 mod global_hooks;
 mod jira;
+mod jumplist;
 mod kit;
 mod links;
 mod mcp_bridge;
@@ -112,6 +113,8 @@ pub fn run_askpass(prompt: &str) -> i32 {
 
 pub fn run() {
     applog::install_panic_hook();
+    // Windows : avant toute fenêtre, pour que la sienne ait la Jump List.
+    jumplist::set_process_app_id();
     tauri::Builder::default()
         // En premier : un second lancement (lien ouvert alors que Gitsune tourne) est
         // renvoyé à cette instance, qui reçoit le lien par le plugin deep-link.
@@ -158,6 +161,9 @@ pub fn run() {
             let bundled = app.path().resource_dir().ok().map(|d| d.join("git"));
             let global_hooks = GlobalHooksStore::load(config.join("global-hooks.json"));
             app.manage(ssh_keys::ImportedKeys::new(config.join("ssh-keys.json")));
+            app.manage(jumplist::JumpListState::new(config.join("jump-list.json")));
+            // macOS : menu du Dock (mêmes entrées que la Jump List de Windows).
+            jumplist::install(app.handle());
             // Sources partagées : configuration à côté des autres réglages, copies locales
             // dans les données de l'application, skills déployées chez l'utilisateur.
             let home = app.path().home_dir()?;
@@ -207,6 +213,7 @@ pub fn run() {
             commands::default_clone_dir,
             links::take_links,
             links::set_link_handlers,
+            jumplist::set_jump_list,
             links::read_clipboard,
             links::write_clipboard,
             commands::import_ssh_key,

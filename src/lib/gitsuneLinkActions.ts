@@ -1,11 +1,14 @@
 import { t } from '../i18n';
 import { commitDrafts, useCommitPrefill } from '../store/commitPrefill';
+import { openMyWork } from '../store/myWork';
 import { useRepos, type RepoData } from '../store/repos';
+import { useTabs } from '../store/tabs';
 import { notify } from '../store/toasts';
 import { confirm, useUi } from '../store/ui';
+import { useWorkspaces } from '../store/workspaces';
 import { git } from './actions';
-import type { GitsuneLink, GitsuneLinkError } from './gitsuneLinks';
-import { openRepoPath } from './open';
+import type { GitsuneCommand, GitsuneLink, GitsuneLinkError } from './gitsuneLinks';
+import { openRepoFolder, openRepoPath } from './open';
 
 /** Attente maximale du premier chargement d'un dépôt ouvert par un lien. */
 const READY_TIMEOUT = 30_000;
@@ -39,6 +42,8 @@ export function reportInvalidLink(error: GitsuneLinkError) {
  * confirmation, et un message de commit n'est que prérempli : jamais de commit d'office.
  */
 export async function runGitsuneLink(link: GitsuneLink) {
+  if (link.action === 'workspace') return revealWorkspace(link.path);
+  if (link.action === 'command') return runCommand(link.command);
   const root = await openRepoPath(link.repo);
   if (!root) return;
   const repos = useRepos.getState();
@@ -123,4 +128,28 @@ function prefillMessage(root: string, message: string) {
     confirm: t('links.deep.replace'),
     onConfirm: apply,
   });
+}
+
+/** Espace de travail demandé par un lien (Jump List) : montré sur l'accueil, déplié. */
+function revealWorkspace(path: string) {
+  if (!useWorkspaces.getState().reveal(path)) {
+    notify.error(t('links.deep.workspaceMissing'), path);
+    return;
+  }
+  useTabs.getState().activate(null);
+}
+
+/** Commande demandée par un lien (tâches de la Jump List) : un dialogue ou une vue. */
+async function runCommand(command: GitsuneCommand) {
+  switch (command) {
+    case 'open-folder':
+      return openRepoFolder();
+    case 'clone':
+      return useUi.getState().open({ kind: 'clone' });
+    case 'init':
+      return useUi.getState().open({ kind: 'init' });
+    case 'my-work':
+      useTabs.getState().activate(null);
+      return openMyWork();
+  }
 }

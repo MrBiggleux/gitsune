@@ -2034,6 +2034,7 @@ export const demoBackend: Backend = {
     };
   },
   async setLinkHandlers() {},
+  async setJumpList() {},
   async writeClipboard(text) {
     await navigator.clipboard.writeText(text);
   },

@@ -1,5 +1,6 @@
 import type {
   AgentKind,
+  JumpList,
   AgentStatus,
   AiPolicy,
   AssistantEntry,
@@ -287,6 +288,11 @@ export interface Backend {
   onFileDrop(listener: (event: FileDropEvent) => void): () => void;
   /** Associe (ou dissocie) les protocoles de clonage à Gitsune (Windows, Linux). */
   setLinkHandlers(enabled: boolean): Promise<void>;
+  /**
+   * Jump List de Windows (clic droit sur l'icône de la barre des tâches), `null` pour la
+   * vider. Sans effet ailleurs.
+   */
+  setJumpList(list: JumpList | null): Promise<void>;
   /** Texte du presse-papier, ou `null`. */
   readClipboard(): Promise<string | null>;
   /** Copie un texte dans le presse-papier du système. */

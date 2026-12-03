@@ -30,6 +30,13 @@ interface WorkspacesState {
   add: (path: string) => Promise<void>;
   remove: (path: string) => void;
   toggle: (path: string) => void;
+  /**
+   * Espace à montrer sur l'accueil (lien de la Jump List) : `at` change à chaque demande,
+   * pour la répéter. Non enregistré.
+   */
+  revealed: { path: string; at: number } | null;
+  /** Déplie un espace et le signale à l'accueil ; faux s'il n'existe pas. */
+  reveal: (path: string) => boolean;
   /** Parcourt un espace (ou tous) puis charge les résumés de ses dépôts. */
   scan: (path?: string) => Promise<void>;
 }
@@ -135,6 +142,17 @@ export const useWorkspaces = create<WorkspacesState>()(
             ),
           })),
 
+        revealed: null,
+        reveal: (path) => {
+          const found = get().workspaces.find((w) => samePath(w.path, path));
+          if (!found) return false;
+          set((s) => ({
+            workspaces: s.workspaces.map((w) => (w === found ? { ...w, collapsed: false } : w)),
+            revealed: { path: found.path, at: Date.now() },
+          }));
+          return true;
+        },
+
         async scan(path) {
           const targets = path ? [path] : get().workspaces.map((w) => w.path);
           await Promise.all(targets.map((p) => scanOne(p)));
@@ -167,3 +185,9 @@ export function rescanWorkspacesOf(path: string) {
 /** Tous les dépôts trouvés dans les espaces de travail (palette de commandes). */
 export const workspaceRepos = (state: Pick<WorkspacesState, 'scans'>) =>
   Object.values(state.scans).flatMap((s) => s.scan?.repos ?? []);
+
+/** Même dossier, aux séparateurs, à la casse (Windows, macOS) et à la barre finale près. */
+function samePath(a: string, b: string) {
+  const normal = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  return a === b || normal(a) === normal(b);
+}

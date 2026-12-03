@@ -248,7 +248,27 @@
   branche se confirme, la créer passe par le dialogue de création prérempli, et le message
   n'est que prérempli dans la zone de commit (`store/commitPrefill.ts`, remplacement d'un
   brouillon confirmé), jamais commité. Le protocole `gitsune:` reste associé même quand le
-  réglage des liens de clonage est désactivé : Baku détecte Gitsune par lui.
+  réglage des liens de clonage est désactivé : Baku détecte Gitsune par lui. Sans dépôt :
+  `workspace?path=` (montre et déplie un espace de travail sur l'accueil) et `command?id=`
+  (liste fermée : `open-folder`, `clone`, `init`, `my-work`, qui n'ouvrent qu'un dialogue ou
+  une vue), utilisés par la Jump List.
+- **Jump List** (Windows, réglage « Jump List de la barre des tâches », actif par défaut) :
+  `src/lib/jumpList.ts` construit la liste (dépôts épinglés et récents, espaces de travail,
+  tâches ; testé) et la tient à jour (abonnement aux stores, écriture différée et seulement si
+  elle change) ; `src-tauri/src/jumplist/` vérifie les liens, répartit les places (réglage de
+  Windows, 10 par défaut) chacune à son tour entre les catégories (testé) et l'écrit par COM
+  (`ICustomDestinationList`, `shell.rs`, crate `windows`). Chaque entrée lance
+  `gitsune.exe "gitsune://…"` : même chemin que les liens profonds. Les entrées que
+  l'utilisateur retire sont gardées dans `jump-list.json` (Windows refuserait la catégorie qui
+  les contient) ; désactiver le réglage vide la liste et ce fichier. Le processus prend
+  l'identifiant d'application des raccourcis des installateurs (`IDENTIFIER`, posé par NSIS et
+  MSI) avant d'ouvrir sa fenêtre, pour que la liste suive l'icône quel que soit le lancement.
+- **Menu du Dock** (macOS, même réglage, « Menu du Dock ») : mêmes entrées que la Jump List,
+  15 places (`src-tauri/src/jumplist/dock.rs`). Menu `muda` (celui de Tauri) dont l'identifiant
+  de chaque entrée est son lien : Tauri relaie le clic à `on_menu_event`, qui le remet à
+  `links::push`. Tauri n'exposant pas le menu du Dock, `applicationDockMenu:` est ajoutée à la
+  classe du délégué de tao (`class_addMethod`, au `setup`), puis le délégué est reposé pour
+  qu'AppKit relise ses méthodes. Le menu n'existe que pendant que Gitsune tourne.
 - **Connexion GitHub** (`src-tauri/src/github_login.rs`) : jeton personnel, ou connexion par
   code (OAuth device flow du kit, github.com seulement) avec l'application OAuth de Gitsune
   (identifiant client public `CLIENT_ID`, aucun secret ; tant qu'il manque, le bouton est

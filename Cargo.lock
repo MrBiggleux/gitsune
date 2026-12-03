@@ -1960,7 +1960,10 @@ dependencies = [
  "keyring",
  "log",
  "minisign-verify",
+ "muda",
  "notify",
+ "objc2",
+ "objc2-app-kit",
  "reqwest",
  "semver",
  "serde",
@@ -1977,6 +1980,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

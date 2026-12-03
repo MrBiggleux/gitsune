@@ -554,6 +554,12 @@ export const dialogs = {
     linkHandlers: 'Ouvrir les liens de clonage',
     linkHandlersDesc:
       'Boutons « Ouvrir avec… » des hébergeurs et liens git: : x-github-client: (GitHub Desktop), git-client: (Azure DevOps), x-git:, git:. Sur macOS, l’association est faite à l’installation.',
+    jumpList: 'Jump List de la barre des tâches',
+    jumpListDesc:
+      'Clic droit sur l’icône de Gitsune : dépôts épinglés et récents, espaces de travail, et les tâches Ouvrir, Clone, Créer un dépôt et Mon travail. Une entrée retirée de la liste n’y revient plus ; désactiver puis réactiver ce réglage la fait revenir.',
+    dockMenu: 'Menu du Dock',
+    dockMenuDesc:
+      'Clic droit sur l’icône de Gitsune dans le Dock : dépôts épinglés et récents, espaces de travail, et les tâches Ouvrir, Clone, Créer un dépôt et Mon travail. Disponible tant que Gitsune est ouvert.',
     myEmails: 'Mes adresses',
     myEmailsDesc:
       'Les commits signés avec ces adresses comptent comme les vôtres dans l’activité de l’accueil (tous les commits sont comptés si la liste est vide).',

@@ -192,6 +192,7 @@ export const tauriBackend: Backend = {
     return () => void unlisten.then((f) => f());
   },
   setLinkHandlers: (enabled) => call<void>('set_link_handlers')({ enabled }),
+  setJumpList: (list) => call<void>('set_jump_list')({ list }),
   readClipboard: () => call<string | null>('read_clipboard')(),
   writeClipboard: (text) => call<void>('write_clipboard')({ text }),
   async pickPublicKey(title) {
