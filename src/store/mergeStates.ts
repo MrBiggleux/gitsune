@@ -6,6 +6,7 @@ import { accountFor } from './accounts';
 import { mainBranchSetting } from './repoSettings';
 import { useRepos } from './repos';
 import { useSettings } from './settings';
+import { mainRemote } from '../lib/mainRemote';
 
 /**
  * États de fusion des branches locales dont la branche suivie a été supprimée sur le
@@ -175,7 +176,7 @@ export async function refreshRemoteMergeStates(path: string) {
 export function loadMergedPrs(path: string, force = false) {
   if (prsRequested.has(path) && !force) return;
   const remotes = useRepos.getState().repos[path]?.info?.remotes ?? [];
-  const origin = remotes.find((r) => r.name === 'origin') ?? remotes[0];
+  const origin = mainRemote(remotes);
   if (!origin?.hosted || origin.hosted.provider === 'generic') return;
   prsRequested.add(path);
   void backend

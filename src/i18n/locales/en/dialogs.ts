@@ -157,6 +157,8 @@ export const dialogs: Messages['dialogs'] = {
     branchCount: { one: '{count} branch', other: '{count} branches' },
     tagCount: { one: '{count} tag', other: '{count} tags' },
     defaultBranch: 'default branch {branch}',
+    addThis: 'Add as remote',
+    suggested: 'Name suggested from the chosen repository; you can change it.',
   },
   clone: {
     title: 'Clone a repository',

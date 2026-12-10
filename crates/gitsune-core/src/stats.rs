@@ -57,11 +57,7 @@ fn summary(path: &str, counts: bool) -> RepoSummary {
         });
     }
     if let Ok(remotes) = repo::remotes(&repo) {
-        out.hosted = remotes
-            .iter()
-            .find(|r| r.name == "origin")
-            .or(remotes.first())
-            .and_then(|r| r.hosted.clone());
+        out.hosted = repo::main_remote(&remotes).and_then(|r| r.hosted.clone());
     }
     out
 }

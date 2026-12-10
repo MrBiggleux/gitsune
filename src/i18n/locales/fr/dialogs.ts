@@ -158,6 +158,8 @@ export const dialogs = {
     branchCount: { one: '{count} branche', other: '{count} branches' },
     tagCount: { one: '{count} tag', other: '{count} tags' },
     defaultBranch: 'branche par défaut {branch}',
+    addThis: 'Ajouter comme remote',
+    suggested: 'Nom proposé d’après le dépôt choisi ; modifiable.',
   },
   clone: {
     title: 'Clone d’un dépôt',

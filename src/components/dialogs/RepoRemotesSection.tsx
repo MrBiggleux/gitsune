@@ -1,7 +1,9 @@
-import { Boxes, Globe, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Boxes, Globe, Pencil, Plus, Star, StarOff, Trash2 } from 'lucide-react';
 import { useEffect } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
+import { mainRemote } from '../../lib/mainRemote';
+import { setPrimaryRemote } from '../../lib/primaryRemote';
 import type { RemoteInfo, SubmoduleInfo } from '../../lib/types';
 import { accountsForHost, providerName, remoteTarget, useAccounts } from '../../store/accounts';
 import { useRepos } from '../../store/repos';
@@ -27,7 +29,12 @@ export function RepoRemotesSection({ path }: { path: string }) {
       <div className="repo-remotes">
         {remotes?.length === 0 && <div className="faint">{t('dialogs.remote.none')}</div>}
         {remotes?.map((remote) => (
-          <RemoteCard key={remote.name} path={path} remote={remote} />
+          <RemoteCard
+            key={remote.name}
+            path={path}
+            remote={remote}
+            main={remotes.length > 1 && mainRemote(remotes)?.name === remote.name}
+          />
         ))}
       </div>
       {submodules && submodules.length > 0 && (
@@ -61,7 +68,8 @@ export function RepoRemotesSection({ path }: { path: string }) {
   );
 }
 
-function RemoteCard({ path, remote }: { path: string; remote: RemoteInfo }) {
+/** Un remote ; `main` : remote principal (marqué s'il y a plusieurs remotes). */
+function RemoteCard({ path, remote, main }: { path: string; remote: RemoteInfo; main: boolean }) {
   const t = useT();
   const target = remoteTarget(remote.url, remote.hosted);
   const chosen = useChosenAccount(path, target.host, remote.name);
@@ -90,7 +98,22 @@ function RemoteCard({ path, remote }: { path: string; remote: RemoteInfo }) {
             {providerName(remote.hosted.provider)} · {remote.hosted.owner}/{remote.hosted.name}
           </span>
         )}
+        {main && (
+          <span className="badge primary-remote-badge" title={t('repo.primaryRemote.title')}>
+            <Star size={10} /> {t('repo.primaryRemote.badge')}
+          </span>
+        )}
         <span className="grow" />
+        {remote.hosted && (
+          <button
+            type="button"
+            className="icon-btn small"
+            title={t(remote.primary ? 'repo.primaryRemote.clear' : 'repo.primaryRemote.make')}
+            onClick={() => void setPrimaryRemote(path, remote.primary ? null : remote.name)}
+          >
+            {remote.primary ? <StarOff size={14} /> : <Star size={14} />}
+          </button>
+        )}
         <button
           type="button"
           className="icon-btn small"

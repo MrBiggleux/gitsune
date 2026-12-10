@@ -304,12 +304,27 @@ impl<'r> Upstreams<'r> {
     }
 }
 
+/// Clé du `.git/config` qui désigne le remote principal choisi par l'utilisateur.
+pub const PRIMARY_REMOTE: &str = "gitsune.primaryRemote";
+
+/// Remote principal choisi (`gitsune.primaryRemote`), s'il y en a un.
+pub fn primary_remote(repo: &Repository) -> Option<String> {
+    repo.config()
+        .ok()?
+        .get_string(PRIMARY_REMOTE)
+        .ok()
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty())
+}
+
 pub fn remotes(repo: &Repository) -> Result<Vec<RemoteInfo>> {
+    let primary = primary_remote(repo);
     let mut out = Vec::new();
     for name in strings(&repo.remotes()?) {
         if let Ok(remote) = repo.find_remote(&name) {
             let url = remote.url().unwrap_or_default().to_string();
             out.push(RemoteInfo {
+                primary: primary.as_deref() == Some(name.as_str()),
                 name,
                 hosted: parse_remote_url(&url),
                 push_url: remote.pushurl().ok().flatten().map(str::to_string),
@@ -318,6 +333,35 @@ pub fn remotes(repo: &Repository) -> Result<Vec<RemoteInfo>> {
         }
     }
     Ok(out)
+}
+
+/// Remote principal parmi ceux que `keep` retient, pour parler à l'hébergeur (pull
+/// requests, issues, Actions, avatars…) : le remote principal choisi s'il est hébergé, sinon
+/// `origin` s'il l'est, sinon le premier remote hébergé. Même règle que `mainRemote` de
+/// l'interface (src/lib/actions.ts).
+pub fn main_hosted_by(
+    remotes: &[RemoteInfo],
+    keep: impl Fn(&RemoteInfo) -> bool,
+) -> Option<&RemoteInfo> {
+    let ok = |r: &&RemoteInfo| r.hosted.is_some() && keep(r);
+    remotes
+        .iter()
+        .filter(ok)
+        .find(|r| r.primary)
+        .or_else(|| remotes.iter().filter(ok).find(|r| r.name == "origin"))
+        .or_else(|| remotes.iter().find(ok))
+}
+
+/// Remote principal hébergé (voir `main_hosted_by`).
+pub fn main_hosted(remotes: &[RemoteInfo]) -> Option<&RemoteInfo> {
+    main_hosted_by(remotes, |_| true)
+}
+
+/// Remote principal, hébergé ou non : `main_hosted`, sinon `origin`, sinon le premier.
+pub fn main_remote(remotes: &[RemoteInfo]) -> Option<&RemoteInfo> {
+    main_hosted(remotes)
+        .or_else(|| remotes.iter().find(|r| r.name == "origin"))
+        .or(remotes.first())
 }
 
 /// Nombre de fichiers modifiés et de fichiers en conflit.

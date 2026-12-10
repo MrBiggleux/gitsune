@@ -563,6 +563,11 @@ export interface Backend {
     url: string,
     pushUrl: string | null,
   ): Promise<void>;
+  /**
+   * Choisit le remote principal (pull requests, issues, liens et état de l'hébergeur) ;
+   * `null` : règle par défaut (`origin`, sinon le premier remote hébergé).
+   */
+  setPrimaryRemote(path: string, name: string | null): Promise<void>;
   /* Fichiers d'exclusion (.gitignore), sans commit */
   /** Fichiers des assistants IA du dépôt (instructions, skills, prompts, agents, réglages). */
   aiFiles(path: string): Promise<AiFiles>;

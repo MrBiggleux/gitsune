@@ -735,6 +735,16 @@ export const repo = {
     amended: 'Amend terminé',
     committed: 'Commit créé',
   },
+  primaryRemote: {
+    make: 'Définir comme remote principal',
+    clear: 'Ne plus en faire le remote principal',
+    badge: 'principal',
+    title: 'Remote principal : pull requests, issues, liens et état de l’hébergeur passent par lui',
+    set: '« {name} » est le remote principal',
+    cleared: 'Remote principal : règle par défaut (origin, sinon le premier hébergé)',
+    failed: 'Choix du remote principal impossible',
+    addOption: 'En faire le remote principal (pull requests, issues, liens vers l’hébergeur)',
+  },
   menus: {
     showDiff: 'Afficher les différences',
     copyPath: 'Copier le chemin',

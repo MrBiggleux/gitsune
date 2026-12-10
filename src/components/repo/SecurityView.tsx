@@ -55,6 +55,7 @@ import { errorText } from '../../store/toasts';
 import { useUi } from '../../store/ui';
 import { Markdown } from '../Markdown';
 import { Empty, Segmented, Spinner } from '../ui';
+import { mainRemote } from '../../lib/mainRemote';
 
 const NO_RULES: never[] = [];
 
@@ -197,7 +198,13 @@ export function SecurityView({ path }: { path: string }) {
       if (base && branch && reviewKey) void store.loadReview(path, base, branch, true);
     } else void store.loadAlerts(path, section, true);
   };
-  const hosted = repo?.info?.remotes.find((r) => r.hosted?.provider === 'github')?.hosted ?? null;
+  // Comme le moteur : le remote principal s'il est sur GitHub, sinon le premier sur GitHub.
+  const remotes = repo?.info?.remotes ?? [];
+  const mainHost = mainRemote(remotes)?.hosted;
+  const hosted =
+    (mainHost?.provider === 'github' ? mainHost : null) ??
+    remotes.find((r) => r.hosted?.provider === 'github')?.hosted ??
+    null;
   const repoUrl = hosted?.webUrl;
   const sections: SecuritySection[] = github
     ? ['code', 'dependabot', 'secrets', 'sarif']

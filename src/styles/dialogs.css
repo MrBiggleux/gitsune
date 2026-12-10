@@ -391,6 +391,23 @@
 .clone-target .field {
   margin-bottom: 0;
 }
+/* Ajout d'un remote : même liste des dépôts des comptes que le clone, au-dessus du nom. */
+.remote-dialog {
+  height: min(680px, 100%);
+}
+.remote-dialog .modal-body,
+.remote-dialog .dialog-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.remote-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: start;
+}
 @media (max-width: 700px) {
   .clone-target {
     grid-template-columns: 1fr;

@@ -14,10 +14,19 @@ import {
   Loader2,
   PenLine,
   PlugZap,
+  Plus,
   Tag,
   TriangleAlert,
 } from 'lucide-react';
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { useT } from '../../i18n';
 import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
@@ -29,8 +38,11 @@ import { useUi, type Confirmation } from '../../store/ui';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { Field, Modal, Segmented } from '../ui';
 import type { DialogProps } from './Dialogs';
-import type { RemoteCheck } from '../../lib/types';
+import type { RemoteCheck, RemoteRepo } from '../../lib/types';
+import { preferredProtocol, suggestRemoteName, type RemoteProtocol } from '../../lib/remotePick';
+import { RepoAccountBar, RepoBrowser, useAccountRepos, type RepoPick } from './RepoBrowser';
 import { refNameError } from './refName';
+import { setPrimaryRemote } from '../../lib/primaryRemote';
 import { flowKindOf, isTaggedKind } from '../../lib/flow';
 import { useWorktrees } from '../../store/worktrees';
 import { Combobox } from '../Select';
@@ -49,6 +61,8 @@ function FormModal({
   children,
   width = 440,
   focusSubmit,
+  className,
+  hint,
 }: {
   open: boolean;
   onClose: () => void;
@@ -63,6 +77,9 @@ function FormModal({
   width?: number;
   /** Donne le focus au bouton principal (Entrée valide sans champ à remplir). */
   focusSubmit?: boolean;
+  className?: string;
+  /** Texte discret à gauche des boutons (l'URL choisie, par exemple). */
+  hint?: string;
 }) {
   const t = useT();
   const handle = (e?: FormEvent) => {
@@ -76,8 +93,14 @@ function FormModal({
       title={title}
       icon={icon}
       width={width}
+      className={className}
       footer={
         <>
+          {hint !== undefined && (
+            <span className="footer-hint mono ellipsis" title={hint}>
+              {hint}
+            </span>
+          )}
           <button type="button" className="btn ghost" onClick={onClose}>
             {t('common.cancel')}
           </button>
@@ -516,43 +539,124 @@ type RemoteCheckState =
   | { key: string; status: 'ok'; result: RemoteCheck }
   | { key: string; status: 'error'; message: string };
 
-/** Ajout ou modification d'un remote : nom, URL (fetch et push) et compte utilisé. */
+/** Ajout d'un remote : choix dans les dépôts des comptes (comme le clone) ou URL saisie. */
+type RemoteSource = 'repos' | 'url';
+
+/**
+ * Ajout ou modification d'un remote : nom, URL (fetch et push) et compte utilisé. À l'ajout,
+ * le dépôt peut se choisir dans la liste de ceux des comptes, sans aller chercher son URL
+ * chez l'hébergeur ; le nouveau remote est ensuite récupéré (fetch).
+ */
 export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
   const t = useT();
-  const existing = useRepos((s) =>
-    dialog.name ? s.repos[dialog.path]?.info?.remotes.find((r) => r.name === dialog.name) : null,
-  );
-  const [name, setName] = useState(dialog.name ?? '');
+  const editing = !!dialog.name;
+  const remotes = useRepos((s) => s.repos[dialog.path]?.info?.remotes);
+  const existing = editing ? remotes?.find((r) => r.name === dialog.name) : null;
+  // Astuce React : `null` = nom pas encore saisi ; on affiche alors le nom proposé d'après
+  // le dépôt choisi, calculé à chaque rendu plutôt que recopié dans l'état par un effet.
+  const [typedName, setTypedName] = useState<string | null>(dialog.name ?? null);
   const [url, setUrl] = useState(existing?.url ?? '');
   const [splitPush, setSplitPush] = useState(!!existing?.pushUrl);
   const [pushUrl, setPushUrl] = useState(existing?.pushUrl ?? '');
-  const exists = useRepos((s) =>
-    s.repos[dialog.path]?.info?.remotes.some((r) => r.name === name && r.name !== dialog.name),
+
+  // Ajout : en faire le remote principal (proposé seulement s'il y en a déjà un autre).
+  const [makePrimary, setMakePrimary] = useState(false);
+  const [source, setSource] = useState<RemoteSource>('repos');
+  const browser = useAccountRepos(!editing && source === 'repos');
+  // Sans compte, seule la saisie de l'URL reste possible.
+  const fromRepos = !editing && source === 'repos' && !(browser.loaded && !browser.accounts.length);
+  const [selected, setSelected] = useState<RemoteRepo | null>(null);
+  // Protocole des remotes existants (un dépôt cloné en SSH reçoit un remote SSH).
+  const [protocol, setProtocol] = useState<RemoteProtocol>(() =>
+    preferredProtocol((remotes ?? []).map((r) => r.url)),
   );
-  const error = name ? (refNameError(name) ?? (exists ? 'dialogs.remote.exists' : null)) : null;
+  const urlOf = (repo: RemoteRepo) =>
+    protocol === 'ssh' && repo.sshUrl ? repo.sshUrl : repo.httpsUrl;
+  const finalUrl = fromRepos ? (selected ? urlOf(selected) : '') : url.trim();
+
+  const taken = (remotes ?? []).map((r) => r.name).filter((n) => n !== dialog.name);
+  const nameFor = (repo: RemoteRepo | null) =>
+    typedName ?? (fromRepos && repo ? suggestRemoteName(repo.owner, taken) : '');
+  const name = nameFor(selected);
+  const nameError = (n: string) =>
+    n ? (refNameError(n) ?? (taken.includes(n) ? 'dialogs.remote.exists' : null)) : null;
+  const error = nameError(name);
 
   // Compte : d'après l'hôte de l'URL saisie (l'hébergeur reconnu tant qu'elle ne change pas).
-  const target = remoteTarget(url, url === existing?.url ? existing.hosted : null);
+  const target = remoteTarget(finalUrl, finalUrl === existing?.url ? existing.hosted : null);
   const chosen = useChosenAccount(dialog.path, target.host, dialog.name);
   // Astuce React : `null` = « pas encore touché » ; on suit alors le choix enregistré, qui
   // dépend de l'URL saisie, sans effet pour recopier l'état.
   const [picked, setPicked] = useState<string | null>(null);
-  const accountId = picked ?? chosen;
+  // Dépôt choisi dans la liste : le compte qui l'a listé, celui qui y a accès.
+  const accountId = fromRepos ? (browser.accountId ?? '') : (picked ?? chosen);
+
   // Vérification de l'accès : liée à l'URL et au compte vérifiés (changer l'un ou l'autre
   // l'efface d'elle-même, sans effet).
   const [check, setCheck] = useState<RemoteCheckState | null>(null);
-  const checkKey = `${url.trim()}\n${accountId}`;
+  const checkKey = `${finalUrl}\n${accountId}`;
   const shown = check?.key === checkKey ? check : null;
   const verify = async () => {
     const key = checkKey;
     setCheck({ key, status: 'checking' });
     try {
-      const result = await backend.verifyRemote(dialog.path, url.trim(), accountId || undefined);
+      const result = await backend.verifyRemote(dialog.path, finalUrl, accountId || undefined);
       setCheck({ key, status: 'ok', result });
     } catch (error) {
       setCheck({ key, status: 'error', message: errorText(error) });
     }
   };
+
+  const save = async (remoteUrl: string, remoteName: string) => {
+    onClose();
+    const ok = await attempt(
+      t(editing ? 'dialogs.remote.editFailed' : 'dialogs.remote.failed'),
+      async () => {
+        if (dialog.name) {
+          await backend.updateRemote(
+            dialog.path,
+            dialog.name,
+            remoteName,
+            remoteUrl,
+            splitPush ? pushUrl.trim() || null : null,
+          );
+        } else {
+          await backend.addRemote(dialog.path, remoteName, remoteUrl);
+        }
+        return true;
+      },
+    );
+    const host = remoteUrl === finalUrl ? target.host : remoteTarget(remoteUrl, null).host;
+    if (ok && host) {
+      // Un compte choisi avant de changer d'hôte dans l'URL ne s'applique plus.
+      const { accounts, setRemoteAccount, moveRemoteAccount } = useAccounts.getState();
+      const valid = accountsForHost(accounts, host).some((a) => a.id === accountId);
+      if (dialog.name && dialog.name !== remoteName)
+        moveRemoteAccount(dialog.path, dialog.name, null);
+      setRemoteAccount(dialog.path, remoteName, host, valid ? accountId : null);
+    }
+    if (ok && !editing && makePrimary && remotes?.length) {
+      await setPrimaryRemote(dialog.path, remoteName);
+    }
+    // Nouveau remote : ses branches sont récupérées aussitôt (le fetch recharge le dépôt).
+    if (ok && !editing) await git.fetchRemote(dialog.path, remoteName);
+    else await useRepos.getState().refresh(dialog.path);
+  };
+
+  // Astuce React : une ref garde la dernière version de `confirm` pour que `pick` reste la
+  // même fonction d'un rendu à l'autre : les lignes (`memo`) ne se redessinent pas.
+  const confirm = (repo: RemoteRepo) => {
+    const repoName = nameFor(repo);
+    if (repoName && !nameError(repoName)) void save(urlOf(repo), repoName);
+  };
+  const latest = useRef(confirm);
+  useEffect(() => {
+    latest.current = confirm;
+  });
+  const pick = useCallback<RepoPick>((repo, action) => {
+    setSelected(repo);
+    if (action === 'confirm') latest.current(repo);
+  }, []);
 
   return (
     <FormModal
@@ -565,65 +669,79 @@ export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
       }
       icon={<Globe size={18} />}
       submit={dialog.name ? t('dialogs.remote.save') : t('dialogs.remote.submit')}
-      valid={!!name && !error && !!url.trim() && (!dialog.name || !!existing)}
-      width={500}
-      onSubmit={async () => {
-        onClose();
-        const ok = await attempt(
-          t(dialog.name ? 'dialogs.remote.editFailed' : 'dialogs.remote.failed'),
-          async () => {
-            if (dialog.name) {
-              await backend.updateRemote(
-                dialog.path,
-                dialog.name,
-                name,
-                url.trim(),
-                splitPush ? pushUrl.trim() || null : null,
-              );
-            } else {
-              await backend.addRemote(dialog.path, name, url.trim());
-            }
-            return true;
-          },
-        );
-        if (ok && target.host) {
-          // Un compte choisi avant de changer d'hôte dans l'URL ne s'applique plus.
-          const { accounts, setRemoteAccount, moveRemoteAccount } = useAccounts.getState();
-          const valid = accountsForHost(accounts, target.host).some((a) => a.id === accountId);
-          if (dialog.name && dialog.name !== name)
-            moveRemoteAccount(dialog.path, dialog.name, null);
-          setRemoteAccount(dialog.path, name, target.host, valid ? accountId : null);
-        }
-        await useRepos.getState().refresh(dialog.path);
-      }}
+      valid={!!name && !error && !!finalUrl && (!dialog.name || !!existing)}
+      width={editing ? 500 : 720}
+      className={editing ? undefined : 'remote-dialog'}
+      hint={fromRepos ? finalUrl : undefined}
+      onSubmit={() => save(finalUrl, name)}
     >
-      <Field
-        label={t('dialogs.remote.name')}
-        help={t(
-          error ??
-            (dialog.name && name !== dialog.name
-              ? 'dialogs.remote.renameHelp'
-              : 'dialogs.remote.example'),
+      {!editing && (
+        <div className="clone-top">
+          <Segmented<RemoteSource>
+            value={fromRepos ? 'repos' : 'url'}
+            onChange={setSource}
+            options={[
+              { value: 'repos', label: t('dialogs.clone.myRepos') },
+              { value: 'url', label: t('dialogs.clone.url') },
+            ]}
+          />
+          {fromRepos && <RepoAccountBar browser={browser} onChange={() => setSelected(null)} />}
+        </div>
+      )}
+      {fromRepos && (
+        <RepoBrowser
+          browser={browser}
+          selected={selected?.fullName ?? null}
+          onPick={pick}
+          confirmLabel={t('dialogs.remote.addThis')}
+          confirmIcon={Plus}
+        />
+      )}
+      <div className={fromRepos ? 'remote-pick' : undefined}>
+        <Field
+          label={t('dialogs.remote.name')}
+          help={t(
+            error ??
+              (dialog.name && name !== dialog.name
+                ? 'dialogs.remote.renameHelp'
+                : fromRepos && typedName === null && name
+                  ? 'dialogs.remote.suggested'
+                  : 'dialogs.remote.example'),
+          )}
+        >
+          <input
+            autoFocus={!fromRepos}
+            className={`input mono${error ? ' invalid' : ''}`}
+            value={name}
+            onChange={(e) => setTypedName(e.target.value)}
+            spellCheck={false}
+            placeholder="upstream"
+          />
+        </Field>
+        {fromRepos && (
+          <Field label={t('dialogs.clone.protocol')}>
+            <Segmented<RemoteProtocol>
+              value={protocol}
+              onChange={setProtocol}
+              options={[
+                { value: 'https', label: 'HTTPS', title: t('dialogs.clone.httpsTitle') },
+                { value: 'ssh', label: 'SSH', title: t('dialogs.clone.sshTitle') },
+              ]}
+            />
+          </Field>
         )}
-      >
-        <input
-          autoFocus
-          className={`input mono${error ? ' invalid' : ''}`}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          spellCheck={false}
-          placeholder="upstream"
-        />
-      </Field>
-      <Field label={t('dialogs.remote.url')} help={t('dialogs.remote.urlHelp')}>
-        <input
-          className="input mono"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          spellCheck={false}
-          placeholder={t('dialogs.remote.urlPlaceholder')}
-        />
-      </Field>
+      </div>
+      {!fromRepos && (
+        <Field label={t('dialogs.remote.url')} help={t('dialogs.remote.urlHelp')}>
+          <input
+            className="input mono"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            spellCheck={false}
+            placeholder={t('dialogs.remote.urlPlaceholder')}
+          />
+        </Field>
+      )}
       {dialog.name && (
         <>
           <label className="check">
@@ -647,64 +765,78 @@ export function RemoteDialog({ dialog, open, onClose }: DialogProps<'remote'>) {
           )}
         </>
       )}
-      <Field
-        label={t('dialogs.remote.account')}
-        help={
-          !target.host ? (
-            t('dialogs.remote.accountLocal')
-          ) : (
-            <>
-              {t('dialogs.remote.accountHelp', { host: target.host })}{' '}
-              <button
-                type="button"
-                className="text-link"
-                onClick={() => useUi.getState().open({ kind: 'accounts' })}
-              >
-                {t('dialogs.remote.manageAccounts')}
-              </button>
-            </>
-          )
-        }
-      >
-        <AccountPicker target={target} value={accountId} onChange={setPicked} />
-      </Field>
-      <div className="remote-verify">
-        <button
-          type="button"
-          className="btn small"
-          disabled={!url.trim() || shown?.status === 'checking'}
-          onClick={() => void verify()}
-        >
-          {shown?.status === 'checking' ? (
-            <Loader2 size={14} className="spinning" />
-          ) : (
-            <PlugZap size={14} />
-          )}
-          {t('dialogs.remote.verify')}
-        </button>
-        <span className="remote-verify-result" aria-live="polite">
-          {shown?.status === 'checking' && (
-            <span className="faint">{t('dialogs.remote.verifying')}</span>
-          )}
-          {shown?.status === 'ok' && (
-            <span className="ok-text">
-              <CircleCheck size={14} />
-              {t('dialogs.remote.verified', {
-                branches: t('dialogs.remote.branchCount', { count: shown.result.branches }),
-                tags: t('dialogs.remote.tagCount', { count: shown.result.tags }),
-              })}
-              {shown.result.defaultBranch &&
-                ` · ${t('dialogs.remote.defaultBranch', { branch: shown.result.defaultBranch })}`}
+      {!fromRepos && (
+        <>
+          <Field
+            label={t('dialogs.remote.account')}
+            help={
+              !target.host ? (
+                t('dialogs.remote.accountLocal')
+              ) : (
+                <>
+                  {t('dialogs.remote.accountHelp', { host: target.host })}{' '}
+                  <button
+                    type="button"
+                    className="text-link"
+                    onClick={() => useUi.getState().open({ kind: 'accounts' })}
+                  >
+                    {t('dialogs.remote.manageAccounts')}
+                  </button>
+                </>
+              )
+            }
+          >
+            <AccountPicker target={target} value={accountId} onChange={setPicked} />
+          </Field>
+          <div className="remote-verify">
+            <button
+              type="button"
+              className="btn small"
+              disabled={!finalUrl || shown?.status === 'checking'}
+              onClick={() => void verify()}
+            >
+              {shown?.status === 'checking' ? (
+                <Loader2 size={14} className="spinning" />
+              ) : (
+                <PlugZap size={14} />
+              )}
+              {t('dialogs.remote.verify')}
+            </button>
+            <span className="remote-verify-result" aria-live="polite">
+              {shown?.status === 'checking' && (
+                <span className="faint">{t('dialogs.remote.verifying')}</span>
+              )}
+              {shown?.status === 'ok' && (
+                <span className="ok-text">
+                  <CircleCheck size={14} />
+                  {t('dialogs.remote.verified', {
+                    branches: t('dialogs.remote.branchCount', { count: shown.result.branches }),
+                    tags: t('dialogs.remote.tagCount', { count: shown.result.tags }),
+                  })}
+                  {shown.result.defaultBranch &&
+                    ` · ${t('dialogs.remote.defaultBranch', { branch: shown.result.defaultBranch })}`}
+                </span>
+              )}
+              {shown?.status === 'error' && (
+                <span className="error-text">
+                  <CircleAlert size={14} />
+                  {shown.message}
+                </span>
+              )}
             </span>
-          )}
-          {shown?.status === 'error' && (
-            <span className="error-text">
-              <CircleAlert size={14} />
-              {shown.message}
-            </span>
-          )}
-        </span>
-      </div>
+          </div>
+        </>
+      )}
+      {!editing && !!remotes?.length && (
+        <label className="check" title={t('repo.primaryRemote.title')}>
+          <input
+            type="checkbox"
+            checked={makePrimary}
+            onChange={(e) => setMakePrimary(e.target.checked)}
+          />
+          {t('repo.primaryRemote.addOption')}
+        </label>
+      )}
     </FormModal>
   );
 }

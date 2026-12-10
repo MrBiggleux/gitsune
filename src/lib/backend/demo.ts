@@ -1043,7 +1043,21 @@ function remotesInfo(repo: DemoRepo): RemoteInfo[] {
     url: r.url,
     pushUrl: r.pushUrl ?? null,
     hosted: parseHosted(r.url),
+    primary: r.name === repo.primaryRemote,
   }));
+}
+
+/**
+ * Remote principal pour l'hébergeur (démo), comme le moteur (`repo::main_hosted`) : celui
+ * choisi s'il est hébergé, sinon `origin` hébergé, sinon le premier hébergé.
+ */
+function mainHostedRemote(repo: DemoRepo) {
+  const hosted = repo.remotes.filter((r) => parseHosted(r.url));
+  return (
+    hosted.find((r) => r.name === repo.primaryRemote) ??
+    hosted.find((r) => r.name === 'origin') ??
+    hosted[0]
+  );
 }
 
 function info(repo: DemoRepo): RepoInfo {
@@ -1717,7 +1731,7 @@ const ISSUE_HOSTS = ['github', 'gitlab', 'azure', 'bitbucket'];
  */
 function issueTarget(path: string, accountId?: string) {
   const repo = repoAt(path);
-  const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
+  const remote = mainHostedRemote(repo);
   const hosted = remote ? parseHosted(remote.url) : null;
   const account =
     hosted && ISSUE_HOSTS.includes(hosted.provider) ? accountFor(hosted.host, accountId) : null;
@@ -1754,7 +1768,7 @@ const REVIEW_HOSTS = ['github', 'gitlab', 'azure'];
 /** PR de démonstration d'un dépôt et compte qui relit. */
 function demoPr(path: string, number: number, accountId?: string) {
   const repo = repoAt(path);
-  const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
+  const remote = mainHostedRemote(repo);
   const hosted = (remote && parseHosted(remote.url)) ?? fail('noRemote');
   if (!REVIEW_HOSTS.includes(hosted.provider)) fail('unsupportedProvider', hosted.provider);
   const account = accountFor(hosted.host, accountId) ?? fail('accountNotFound', hosted.host);
@@ -2392,7 +2406,7 @@ export const demoBackend: Backend = {
         const main =
           repo.remoteBranches.get('origin/main') ?? repo.remoteBranches.get('origin/develop');
         const merged = main ? ancestors(repo, [main]) : new Set<string>();
-        const origin = repo.remotes.find((r) => r.name === 'origin');
+        const origin = mainHostedRemote(repo);
         const branches = [...repo.branches]
           .flatMap(([branch, tip]): BranchWork[] => {
             const upstream = upstreamOf(repo, branch);
@@ -2759,7 +2773,7 @@ export const demoBackend: Backend = {
     await sleep(250);
     const repo = repoAt(path);
     const c = repo.commits.get(resolveRef(repo, sha).id);
-    const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
+    const remote = mainHostedRemote(repo);
     const hosted = remote ? parseHosted(remote.url) : null;
     if (!c || !hosted || !['github', 'gitlab'].includes(hosted.provider)) return null;
     // Démo : un commit sur deux vient d'une PR fusionnée (numéro tiré de son identifiant).
@@ -3571,6 +3585,13 @@ export const demoBackend: Backend = {
     const branches = known ? [...known.branches.keys()].length : 3 + Math.floor(runtimeRng() * 8);
     return { branches, tags: known ? known.tags.size : 2, defaultBranch: 'main' };
   },
+  async setPrimaryRemote(path, name) {
+    await write();
+    const repo = repoAt(path);
+    if (name && !repo.remotes.some((r) => r.name === name)) fail('remoteNotFound', name);
+    repo.primaryRemote = name ?? undefined;
+    changed(repo);
+  },
   async updateRemote(path, name, newName, url, pushUrl) {
     await write();
     const repo = repoAt(path);
@@ -3594,6 +3615,7 @@ export const demoBackend: Backend = {
         if (item.ref.startsWith(`${name}/`))
           item.ref = `${next}/${item.ref.slice(name.length + 1)}`;
       }
+      if (repo.primaryRemote === name) repo.primaryRemote = next;
       remote.name = next;
     }
     remote.url = url.trim();
@@ -3713,6 +3735,7 @@ export const demoBackend: Backend = {
     const repo = repoAt(path);
     if (!repo.remotes.some((r) => r.name === name)) fail('remoteNotFound', name);
     repo.remotes = repo.remotes.filter((r) => r.name !== name);
+    if (repo.primaryRemote === name) repo.primaryRemote = undefined;
     for (const ref of [...repo.remoteBranches.keys()]) {
       if (ref.startsWith(`${name}/`)) repo.remoteBranches.delete(ref);
     }
@@ -4713,7 +4736,7 @@ export const demoBackend: Backend = {
   async pullRequests(path, accountId, filter = 'open') {
     await sleep(300 + Math.floor(runtimeRng() * 400));
     const repo = repoAt(path);
-    const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
+    const remote = mainHostedRemote(repo);
     const hosted = remote ? parseHosted(remote.url) : null;
     const none = (error: AppError | null) => ({
       supported: false,
@@ -4784,7 +4807,7 @@ export const demoBackend: Backend = {
   async agentTasks(path, accountId) {
     await sleep(250 + Math.floor(runtimeRng() * 300));
     const repo = repoAt(path);
-    const remote = repo.remotes.find((r) => r.name === 'origin') ?? repo.remotes[0];
+    const remote = mainHostedRemote(repo);
     const hosted = remote ? parseHosted(remote.url) : null;
     const account =
       hosted?.provider === 'github' ? accountFor(hosted.host, accountId ?? undefined) : null;

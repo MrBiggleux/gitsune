@@ -342,6 +342,7 @@ export const tauriBackend: Backend = {
   removeRemote: (path, name) => call<void>('remove_remote')({ path, name }),
   updateRemote: (path, name, newName, url, pushUrl) =>
     call<void>('update_remote')({ path, name, newName, url, pushUrl }),
+  setPrimaryRemote: (path, name) => call<void>('set_primary_remote')({ path, name }),
   aiFiles: (path) => call<never>('ai_files')({ path }),
   jiraSetToken: (siteId, token) => call<void>('jira_set_token')({ siteId, token }),
   jiraHasToken: (siteId) => call<boolean>('jira_has_token')({ siteId }),

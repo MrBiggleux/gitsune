@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { backend } from '../lib/backend';
 import type { HostHealth, HostStatus, StatusSource } from '../lib/types';
 import { useRepos } from './repos';
+import { mainRemote } from '../lib/mainRemote';
 
 /**
  * État public des hébergeurs (GitHub, Bitbucket, Azure DevOps, GitLab.com), lu sur leur page
@@ -74,10 +75,9 @@ export function useHostStatusPolling(source: StatusSource | null) {
   }, [source]);
 }
 
-/** Page de statut du remote principal d'un dépôt (origin d'abord), ou `null`. */
+/** Page de statut du remote principal d'un dépôt (voir `mainRemote`), ou `null`. */
 export function statusSourceOfRepo(path: string): StatusSource | null {
-  const remotes = useRepos.getState().repos[path]?.info?.remotes ?? [];
-  const main = remotes.find((r) => r.name === 'origin') ?? remotes[0];
+  const main = mainRemote(useRepos.getState().repos[path]?.info?.remotes ?? []);
   return main?.hosted ? statusSourceOf(main.hosted.host) : null;
 }
 

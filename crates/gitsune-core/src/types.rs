@@ -49,6 +49,10 @@ pub struct RemoteInfo {
     /// URL d'envoi propre au remote (`remote.<nom>.pushurl`), sinon la même que `url`.
     pub push_url: Option<String>,
     pub hosted: Option<HostedRepo>,
+    /// Remote principal choisi par l'utilisateur (`gitsune.primaryRemote`) : celui des pull
+    /// requests, des issues et des liens vers l'hébergeur (voir `repo::main_hosted`).
+    #[serde(default)]
+    pub primary: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

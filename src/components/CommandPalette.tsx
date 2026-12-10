@@ -90,6 +90,7 @@ import { Kbd } from './ui';
 import { formatShortcut, shortcutText } from '../lib/shortcuts';
 import { useHelp } from '../store/help';
 import { useRepair } from '../store/repair';
+import { mainRemote } from '../lib/mainRemote';
 
 type Section = 'actions' | 'branches' | 'tabs' | 'recent' | 'workspaces' | 'accounts';
 
@@ -506,7 +507,9 @@ function useCommands(close: () => void): Command[] {
         icon: <ShieldAlert size={15} />,
         run: act(() => useRepos.getState().setView(p, { kind: 'security' })),
       });
-      const issueHost = repo.info.remotes.find((r) => supportsIssues(r.hosted?.provider))?.hosted;
+      // Issues du remote principal, comme le moteur (`issue_target`).
+      const mainHost = mainRemote(repo.info.remotes)?.hosted;
+      const issueHost = supportsIssues(mainHost?.provider) ? mainHost : null;
       if (issueHost) {
         const openIssues = (tab: 'issues' | 'projects') => () => {
           useIssues.getState().patch(p, { tab });

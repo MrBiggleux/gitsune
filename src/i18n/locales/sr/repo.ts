@@ -799,6 +799,16 @@ export const repo: Messages['repo'] = {
     amended: 'Amend je završen',
     committed: 'Komit je napravljen',
   },
+  primaryRemote: {
+    make: 'Postavi kao glavni remote',
+    clear: 'Ukloni kao glavni remote',
+    badge: 'glavni',
+    title: 'Glavni remote: pull request-ovi, issue-i, veze i stanje hostinga idu preko njega',
+    set: '„{name}” je glavni remote',
+    cleared: 'Glavni remote: podrazumevano pravilo (origin, inače prvi hostovani)',
+    failed: 'Izbor glavnog remote-a nije uspeo',
+    addOption: 'Neka bude glavni remote (pull request-ovi, issue-i, veze ka hostingu)',
+  },
   menus: {
     showDiff: 'Prikaži izmene',
     copyPath: 'Kopiraj putanju',

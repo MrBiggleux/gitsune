@@ -22,6 +22,7 @@ import {
   GitCommitVertical,
   Lock,
   FolderTree,
+  Star,
 } from 'lucide-react';
 import {
   memo,
@@ -150,12 +151,13 @@ export const Sidebar = memo(function Sidebar({
     const locals = refs.filter((r) => r.kind === 'local');
     const remoteRefs = refs.filter((r) => r.kind === 'remote' && !r.shorthand.endsWith('/HEAD'));
     const tags = refs.filter((r) => r.kind === 'tag');
-    // Un dossier par remote (origin ouvert, les autres repliés), ses branches dessous.
+    // Un dossier par remote (le principal ouvert, les autres repliés), ses branches dessous.
+    const main = mainRemote(remoteNames ?? [])?.name;
     const remoteTree: TreeNode[] = (remoteNames ?? []).map((r) => ({
       name: r.name,
       key: `remote:${r.name}`,
       remote: r.name,
-      defaultOpen: r.name === 'origin',
+      defaultOpen: r.name === main,
       children: prefixKeys(
         buildTree(
           remoteRefs.filter((ref) => ref.shorthand.startsWith(`${r.name}/`)),
@@ -596,7 +598,13 @@ const FolderRow = memo(function FolderRow({
   path: string;
   onToggle: (key: string) => void;
 }) {
+  const t = useT();
   const remote = node.remote;
+  // Étoile du remote principal, s'il y a le choix (sélecteur étroit : un booléen).
+  const main = useRepos((s) => {
+    const remotes = s.repos[path]?.info?.remotes ?? [];
+    return !!remote && remotes.length > 1 && mainRemote(remotes)?.name === remote;
+  });
   return (
     <button
       type="button"
@@ -608,6 +616,11 @@ const FolderRow = memo(function FolderRow({
       <ChevronRight size={12} className={`chevron${open ? ' open' : ''}`} />
       {remote ? <Cloud size={13} /> : <Folder size={13} />}
       <span className="side-label">{node.name}</span>
+      {main && (
+        <span className="primary-remote-mark" title={t('repo.primaryRemote.title')}>
+          <Star size={11} />
+        </span>
+      )}
     </button>
   );
 });
