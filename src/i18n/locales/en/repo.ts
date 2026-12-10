@@ -725,6 +725,16 @@ export const repo: Messages['repo'] = {
     amended: 'Last commit amended',
     committed: 'Commit created',
   },
+  primaryRemote: {
+    make: 'Set as primary remote',
+    clear: 'Unset as primary remote',
+    badge: 'primary',
+    title: 'Primary remote: pull requests, issues, links and host status go through it',
+    set: '“{name}” is the primary remote',
+    cleared: 'Primary remote: default rule (origin, otherwise the first hosted one)',
+    failed: 'Could not set the primary remote',
+    addOption: 'Make it the primary remote (pull requests, issues, links to the host)',
+  },
   menus: {
     showDiff: 'Show changes',
     copyPath: 'Copy path',

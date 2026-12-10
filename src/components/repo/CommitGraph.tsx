@@ -47,6 +47,7 @@ import { inFirstParentChain } from '../../lib/interactiveRebase';
 import { explorerItem } from './explorerMenu';
 import { formatShortcut } from '../../lib/shortcuts';
 import { useVisibleRefs } from '../../store/repoSettings';
+import { mainRemote } from '../../lib/mainRemote';
 
 /** Identifiant de la ligne « modifications en cours » en tête du graphe. */
 const WIP = '__wip__';
@@ -170,10 +171,7 @@ export const CommitGraph = memo(function CommitGraph({ path }: { path: string })
   // Colonne « Issues » : hébergeur qui gère les issues, et au moins une mention chargée.
   const graphIssues = useSettings((s) => s.graphIssues);
   const remotes = info?.remotes;
-  const hosted = useMemo(
-    () => remotes?.find((r) => r.name === 'origin')?.hosted ?? remotes?.[0]?.hosted ?? null,
-    [remotes],
-  );
+  const hosted = useMemo(() => mainRemote(remotes ?? [])?.hosted ?? null, [remotes]);
   const issuesHost = supportsIssues(hosted?.provider);
   const hasMentions = useMemo(() => !!commits?.some((c) => c.issues?.length), [commits]);
   // Règles de liens (une seule fois pour tout le graphe : les lignes reçoivent le même

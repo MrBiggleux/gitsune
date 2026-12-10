@@ -6,10 +6,11 @@ import { jiraRules } from '../lib/jira';
 import { useJira } from '../store/jira';
 import { useRepos } from '../store/repos';
 import { useSettings } from '../store/settings';
+import { mainRemote } from '../lib/mainRemote';
 
 /**
  * Règles de liens d'un dépôt : sites Jira, règles ajoutées dans les réglages (selon leur
- * portée : chemin du dépôt ou URL des remotes) et automatiques (hébergeur du remote `origin`).
+ * portée : chemin du dépôt ou URL des remotes) et automatiques (hébergeur du remote principal).
  */
 export function useLinkRules(path: string): LinkRule[] {
   const remotes = useRepos((s) => s.repos[path]?.info?.remotes);
@@ -17,8 +18,7 @@ export function useLinkRules(path: string): LinkRule[] {
   const trackers = useSettings((s) => s.issueTrackers);
   const jiraSites = useJira((s) => s.sites);
   return useMemo(() => {
-    const hosted =
-      remotes?.find((r) => r.name === 'origin')?.hosted ?? remotes?.[0]?.hosted ?? null;
+    const hosted = mainRemote(remotes ?? [])?.hosted ?? null;
     const context = [path, ...(remotes ?? []).map((r) => r.url)];
     // Sites Jira d'abord : à clé égale, leur pastille (titre, statut) l'emporte sur une
     // règle personnalisée qui ne ferait qu'un lien.

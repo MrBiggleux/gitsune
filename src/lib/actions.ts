@@ -3,6 +3,7 @@
  * puis rechargement du dépôt. Les composants n'appellent pas le moteur directement pour
  * les opérations qui modifient le dépôt.
  */
+import { mainRemote } from './mainRemote';
 import { t } from '../i18n';
 import { isEngineError, type EngineError } from '../i18n/errors';
 import { accountFor, remoteAccountsOf, useAccounts } from '../store/accounts';
@@ -73,18 +74,8 @@ const infoOf = (path: string) => repo(path)?.info ?? useTabStatus.getState().inf
 const refresh = (path: string) =>
   repo(path) ? useRepos.getState().refresh(path) : refreshTab(path);
 
-/**
- * Remote principal, celui des pull requests et des issues (comme le moteur) : `origin` s'il
- * est hébergé, sinon le premier remote hébergé, sinon `origin` ou le premier.
- */
-export function mainRemote<R extends { name: string; hosted: unknown }>(remotes: R[]) {
-  return (
-    remotes.find((r) => r.name === 'origin' && r.hosted) ??
-    remotes.find((r) => r.hosted) ??
-    remotes.find((r) => r.name === 'origin') ??
-    remotes[0]
-  );
-}
+/** Remote principal (règle partagée avec le moteur, voir `mainRemote.ts`). */
+export { mainRemote };
 
 /** Compte du dépôt pour un remote (par défaut le remote principal). */
 export function repoAccount(path: string, remoteName?: string) {

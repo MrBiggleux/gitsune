@@ -464,7 +464,39 @@ pub fn add_remote(path: &str, name: &str, url: &str) -> Result<()> {
 pub fn remove_remote(path: &str, name: &str) -> Result<()> {
     let repo = open(path)?;
     repo.remote_delete(name)?;
+    // Le remote principal supprimé : la règle par défaut reprend (`origin`, sinon le premier).
+    if crate::repo::primary_remote(&repo).as_deref() == Some(name) {
+        clear_primary(&repo)?;
+    }
     Ok(())
+}
+
+/// Choisit le remote principal (`None` : règle par défaut, `origin` puis le premier hébergé).
+pub fn set_primary_remote(path: &str, name: Option<&str>) -> Result<()> {
+    let repo = open(path)?;
+    match name.map(str::trim).filter(|n| !n.is_empty()) {
+        Some(name) => {
+            repo.find_remote(name)
+                .map_err(|_| err!(RemoteNotFound, name))?;
+            repo.config()?
+                .open_level(git2::ConfigLevel::Local)?
+                .set_str(crate::repo::PRIMARY_REMOTE, name)?;
+        }
+        None => clear_primary(&repo)?,
+    }
+    Ok(())
+}
+
+/// Retire le remote principal choisi (clé absente : rien à faire).
+fn clear_primary(repo: &git2::Repository) -> Result<()> {
+    match repo
+        .config()?
+        .open_level(git2::ConfigLevel::Local)?
+        .remove(crate::repo::PRIMARY_REMOTE)
+    {
+        Err(e) if e.code() != git2::ErrorCode::NotFound => Err(e.into()),
+        _ => Ok(()),
+    }
 }
 
 /// Modifie un remote : nom, URL et URL d'envoi (`None` ou vide : la même que l'URL).
@@ -510,6 +542,10 @@ pub fn update_remote(
                 let _ = repo.remote_set_pushurl(name, Some(push));
             }
             return Err(e.into());
+        }
+        // Le remote principal garde ce rôle sous son nouveau nom.
+        if crate::repo::primary_remote(&repo).as_deref() == Some(name) {
+            set_primary_remote(path, Some(new_name))?;
         }
     }
     repo.remote_set_url(new_name, url.trim())?;
@@ -1153,6 +1189,49 @@ mod tests {
     fn key(dir: &Path, name: &str) {
         std::fs::write(dir.join(name), "privée").unwrap();
         std::fs::write(dir.join(format!("{name}.pub")), "publique").unwrap();
+    }
+
+    /// Remote principal : choisi, suivi au renommage, oublié à la suppression ; il passe
+    /// avant `origin` pour l'hébergeur.
+    #[test]
+    fn remote_principal() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().to_str().unwrap();
+        git2::Repository::init(path).unwrap();
+        add_remote(
+            path,
+            "origin",
+            "https://dev.azure.com/org/projet/_git/depot",
+        )
+        .unwrap();
+        add_remote(path, "github", "https://github.com/moi/depot.git").unwrap();
+        let main = |path: &str| {
+            let remotes = crate::repo::remotes(&open(path).unwrap()).unwrap();
+            crate::repo::main_hosted(&remotes).map(|r| r.name.clone())
+        };
+        assert_eq!(main(path).as_deref(), Some("origin"));
+
+        set_primary_remote(path, Some("github")).unwrap();
+        assert_eq!(main(path).as_deref(), Some("github"));
+        assert!(set_primary_remote(path, Some("absent")).is_err());
+
+        update_remote(
+            path,
+            "github",
+            "gh",
+            "https://github.com/moi/depot.git",
+            None,
+        )
+        .unwrap();
+        assert_eq!(main(path).as_deref(), Some("gh"));
+        let remotes = crate::repo::remotes(&open(path).unwrap()).unwrap();
+        assert!(remotes.iter().any(|r| r.name == "gh" && r.primary));
+
+        remove_remote(path, "gh").unwrap();
+        assert_eq!(crate::repo::primary_remote(&open(path).unwrap()), None);
+        assert_eq!(main(path).as_deref(), Some("origin"));
+        // Retirer un choix absent n'est pas une erreur.
+        set_primary_remote(path, None).unwrap();
     }
 
     #[test]

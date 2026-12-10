@@ -545,6 +545,16 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Remote principal (barre latérale et paramètres du dépôt) : étoile à l'accent. */
+.primary-remote-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent-strong);
+}
+.primary-remote-badge {
+  gap: 3px;
+  color: var(--accent-strong);
+}
 /* Commits à pousser / à tirer : mêmes couleurs que les badges des onglets. */
 .side-track {
   display: inline-flex;
@@ -5319,10 +5329,19 @@ button.history-card-pr.merged {
   border-radius: 50%;
   background: var(--health);
   box-shadow: 0 0 0 2px var(--bg);
+  /* Apparition (et changement d'état : la clé React recrée la pastille). */
+  animation: host-dot-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1.4);
+}
+@keyframes host-dot-in {
+  from {
+    transform: scale(0);
+  }
 }
 .host-dot.health-major-outage,
 .host-dot.health-partial-outage {
-  animation: host-dot-pulse 2s ease-in-out infinite;
+  animation:
+    host-dot-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1.4),
+    host-dot-pulse 2s ease-in-out 0.3s infinite;
 }
 @keyframes host-dot-pulse {
   50% {

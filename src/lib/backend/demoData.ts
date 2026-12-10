@@ -132,6 +132,8 @@ export interface DemoRepo {
   /** `branch` null : HEAD détachée sur `commit`. */
   head: { branch: string | null; commit: string | null };
   remotes: { name: string; url: string; pushUrl?: string | null }[];
+  /** Remote principal choisi (`gitsune.primaryRemote`). */
+  primaryRemote?: string;
   work: WorkFile[];
   stashes: StashEntry[];
   op: Operation | null;

@@ -9,6 +9,8 @@ import {
   Pencil,
   RefreshCw,
   Sparkles,
+  Star,
+  StarOff,
   Tag,
   Trash2,
   Unlink,
@@ -18,6 +20,7 @@ import {
 } from 'lucide-react';
 import { t } from '../../i18n';
 import { git } from '../../lib/actions';
+import { setPrimaryRemote } from '../../lib/primaryRemote';
 import { backend } from '../../lib/backend';
 import { flowKindOf } from '../../lib/flow';
 import { branchWebUrl } from '../../lib/links';
@@ -303,7 +306,10 @@ function scopedTo(path: string, ref: RefInfo) {
   );
 }
 
-/** Menu contextuel d'un remote : récupérer, copier l'URL, ouvrir sur l'hébergeur, supprimer. */
+/**
+ * Menu contextuel d'un remote : récupérer, copier l'URL, ouvrir sur l'hébergeur, en faire le
+ * remote principal, supprimer.
+ */
 export function remoteMenu(path: string, name: string): MenuItem[] {
   const remote = useRepos.getState().repos[path]?.info?.remotes.find((r) => r.name === name);
   const copyText = (text: string) => {
@@ -328,6 +334,19 @@ export function remoteMenu(path: string, name: string): MenuItem[] {
       onClick: () => copyText(remote.url),
     },
     '-',
+    // Remote principal : celui des pull requests, issues et liens (hébergé seulement).
+    remote?.hosted &&
+      (remote.primary
+        ? {
+            label: t('repo.primaryRemote.clear'),
+            icon: <StarOff size={15} />,
+            onClick: () => void setPrimaryRemote(path, null),
+          }
+        : {
+            label: t('repo.primaryRemote.make'),
+            icon: <Star size={15} />,
+            onClick: () => void setPrimaryRemote(path, name),
+          }),
     {
       label: t('repo.menus.editRemote'),
       icon: <Pencil size={15} />,

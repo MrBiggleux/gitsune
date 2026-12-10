@@ -25,7 +25,7 @@ const STAGES = ['investigating', 'identified', 'monitoring', 'in_progress', 'sch
 
 /**
  * Bouton de l'hébergeur (à droite de la barre d'outils) : ouvre le dépôt chez l'hébergeur,
- * et porte une pastille de couleur selon l'état public de celui-ci (GitHub, Bitbucket,
+ * et porte une pastille de couleur selon l'état public de celui-ci (verte : tout va bien) (GitHub, Bitbucket,
  * Azure DevOps, GitLab.com). La flèche ouvre le détail : services touchés, incidents en
  * cours, lien vers la page de statut. Serveur auto-hébergé : le bouton seul.
  */
@@ -55,9 +55,8 @@ export function HostButton({ info }: { info: RepoInfo }) {
         onContextMenu={hosted.length > 1 ? (e) => openMenu(e, openOnHostItems(info, t)) : undefined}
       >
         <ProviderMark provider={remote.hosted.provider} size={17} title={null} />
-        {health && health !== 'operational' && (
-          <span className={`host-dot health-${health}`} aria-hidden />
-        )}
+        {/* Pastille verte quand tout va bien, colorée (et pulsante) en cas d'incident. */}
+        {health && <span key={health} className={`host-dot health-${health}`} aria-hidden />}
       </button>
       {source && (
         <button

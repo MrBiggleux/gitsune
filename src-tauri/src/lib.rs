@@ -333,6 +333,7 @@ pub fn run() {
             commands::add_remote,
             commands::remove_remote,
             commands::update_remote,
+            commands::set_primary_remote,
             commands::ai_files,
             commands::read_repo_file,
             commands::tracked_files_with,

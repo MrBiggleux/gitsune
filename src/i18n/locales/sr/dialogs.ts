@@ -173,6 +173,8 @@ export const dialogs: Messages['dialogs'] = {
     branchCount: { one: '{count} grana', few: '{count} grane', other: '{count} grana' },
     tagCount: { one: '{count} tag', few: '{count} taga', other: '{count} tagova' },
     defaultBranch: 'podrazumevana grana {branch}',
+    addThis: 'Dodaj kao remote',
+    suggested: 'Ime predloženo prema izabranom repozitorijumu; može se promeniti.',
   },
   clone: {
     title: 'Clone repozitorijuma',

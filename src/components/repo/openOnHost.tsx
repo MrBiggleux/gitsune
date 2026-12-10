@@ -4,6 +4,7 @@ import type { HostedRepo, RepoInfo } from '../../lib/types';
 import { providerName } from '../../store/accounts';
 import { ProviderMark } from '../dialogs/common';
 import type { MenuItem } from '../Menu';
+import { mainRemote } from '../../lib/mainRemote';
 
 /** Remote reconnu chez un hébergeur (GitHub, Azure DevOps…), avec sa page web. */
 export interface HostedRemote {
@@ -11,12 +12,17 @@ export interface HostedRemote {
   hosted: HostedRepo;
 }
 
-/** Remotes hébergés d'un dépôt, `origin` en tête ; une même page n'apparaît qu'une fois. */
+/**
+ * Remotes hébergés d'un dépôt, le remote principal en tête (voir `mainRemote` : celui choisi,
+ * sinon `origin`) ; une même page n'apparaît qu'une fois.
+ */
 export function hostedRemotes(info: RepoInfo | null | undefined): HostedRemote[] {
   const seen = new Set<string>();
-  return (info?.remotes ?? [])
+  const remotes = info?.remotes ?? [];
+  const main = mainRemote(remotes)?.name;
+  return remotes
     .flatMap((r) => (r.hosted ? [{ name: r.name, hosted: r.hosted }] : []))
-    .sort((a, b) => Number(b.name === 'origin') - Number(a.name === 'origin'))
+    .sort((a, b) => Number(b.name === main) - Number(a.name === main))
     .filter((r) => !seen.has(r.hosted.webUrl) && !!seen.add(r.hosted.webUrl));
 }
 

@@ -897,6 +897,12 @@ pub async fn update_remote(
     .await
 }
 
+/// Choisit le remote principal du dépôt (`None` : `origin`, sinon le premier hébergé).
+#[tauri::command]
+pub async fn set_primary_remote(path: String, name: Option<String>) -> CmdResult<()> {
+    blocking(move || remote::set_primary_remote(&path, name.as_deref())).await
+}
+
 /* ── Assistants IA (instructions, skills, prompts) ─────────────────────────── */
 
 #[tauri::command]
@@ -1360,13 +1366,7 @@ pub async fn lfs_pull(
         let auth = repo::open(&path)
             .ok()
             .and_then(|r| repo::remotes(&r).ok())
-            .and_then(|remotes| {
-                remotes
-                    .iter()
-                    .find(|r| r.name == "origin")
-                    .or(remotes.first())
-                    .map(|r| r.url.clone())
-            })
+            .and_then(|remotes| repo::main_remote(&remotes).map(|r| r.url.clone()))
             .and_then(|url| {
                 let (user, token) = gitsune_core::CredentialProvider::https(&creds, &url)?;
                 Some(lfs::LfsAuth { url, user, token })
@@ -1928,11 +1928,7 @@ pub async fn commit_pull_request(
     account_id: Option<String>,
 ) -> CmdResult<Option<providers::CommitPullRequest>> {
     let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
-    let Some(remote) = remotes
-        .iter()
-        .find(|r| r.name == "origin" && r.hosted.is_some())
-        .or_else(|| remotes.iter().find(|r| r.hosted.is_some()))
-    else {
+    let Some(remote) = repo::main_hosted(&remotes) else {
         return Ok(None);
     };
     let Some(hosted) = remote.hosted.clone() else {
@@ -1954,11 +1950,7 @@ pub async fn pull_requests(
     light: Option<bool>,
 ) -> CmdResult<PullRequestList> {
     let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
-    let Some(remote) = remotes
-        .iter()
-        .find(|r| r.name == "origin" && r.hosted.is_some())
-        .or_else(|| remotes.iter().find(|r| r.hosted.is_some()))
-    else {
+    let Some(remote) = repo::main_hosted(&remotes) else {
         return Ok(PullRequestList {
             supported: false,
             hosted: None,
@@ -2007,19 +1999,15 @@ pub async fn pull_requests(
 
 /* ── Revue de pull requests ──────────────────────────────────────────────── */
 
-/// Hébergeur, compte et jeton pour relire une PR (remote `origin`, sinon le premier
-/// hébergé) ; erreur si l'hébergeur ne le permet pas encore ou si aucun compte ne convient.
+/// Hébergeur, compte et jeton pour relire une PR (remote principal, voir
+/// `repo::main_hosted`) ; erreur si l'hébergeur ne le permet pas encore ou si aucun compte ne convient.
 async fn review_session(
     state: &AppState,
     path: String,
     account_id: Option<String>,
 ) -> CmdResult<(HostedRepo, Account, String)> {
     let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
-    let remote = remotes
-        .iter()
-        .find(|r| r.name == "origin" && r.hosted.is_some())
-        .or_else(|| remotes.iter().find(|r| r.hosted.is_some()))
-        .ok_or_else(|| err!(NoRemote))?;
+    let remote = repo::main_hosted(&remotes).ok_or_else(|| err!(NoRemote))?;
     let hosted = remote.hosted.clone().ok_or_else(|| err!(NoRemote))?;
     if !providers::supports_review(hosted.provider) {
         return Err(providers::unsupported(hosted.provider));
@@ -2196,24 +2184,20 @@ pub struct AgentTaskList {
     pub error: Option<Error>,
 }
 
-/// Remote GitHub du dépôt (`origin`, sinon le premier) et son compte.
+/// Remote GitHub du dépôt (le principal s'il est sur GitHub, sinon `origin`, sinon le
+/// premier) et son compte.
 async fn agent_target(
     state: &AppState,
     path: String,
     account_id: Option<String>,
 ) -> CmdResult<(Option<HostedRepo>, Option<Account>)> {
     let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
-    let github = |r: &&RemoteInfo| {
+    let github = |r: &RemoteInfo| {
         r.hosted
             .as_ref()
             .is_some_and(|h| h.provider == ProviderKind::Github)
     };
-    let Some(remote) = remotes
-        .iter()
-        .filter(github)
-        .find(|r| r.name == "origin")
-        .or_else(|| remotes.iter().find(github))
-    else {
+    let Some(remote) = repo::main_hosted_by(&remotes, github) else {
         return Ok((None, None));
     };
     let account = credentials(state, account_id).account(&remote.url);
@@ -2326,7 +2310,7 @@ pub async fn start_claude_session(path: String, prompt: String, done: String) ->
 
 /* ── Issues et projets ────────────────────────────────────────────────────── */
 
-/// Hébergeur du remote principal (`origin`, sinon le premier hébergé) et compte retenu
+/// Hébergeur du remote principal (`repo::main_hosted`) et compte retenu
 /// (choisi, sinon résolu d'après l'URL). Compte `None` : hébergeur sans issues, ou aucun
 /// compte pour cet hôte.
 async fn issue_target(
@@ -2335,11 +2319,7 @@ async fn issue_target(
     account_id: Option<String>,
 ) -> CmdResult<(Option<HostedRepo>, Option<Account>)> {
     let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
-    let Some(remote) = remotes
-        .iter()
-        .find(|r| r.name == "origin" && r.hosted.is_some())
-        .or_else(|| remotes.iter().find(|r| r.hosted.is_some()))
-    else {
+    let Some(remote) = repo::main_hosted(&remotes) else {
         return Ok((None, None));
     };
     let hosted = remote.hosted.clone();
@@ -2685,11 +2665,7 @@ pub async fn avatars(
     requests: Vec<providers::AvatarRequest>,
 ) -> CmdResult<Vec<providers::AvatarResult>> {
     let remotes = blocking(move || repo::open(&path).and_then(|r| repo::remotes(&r))).await?;
-    let Some(remote) = remotes
-        .iter()
-        .find(|r| r.name == "origin" && r.hosted.is_some())
-        .or_else(|| remotes.iter().find(|r| r.hosted.is_some()))
-    else {
+    let Some(remote) = repo::main_hosted(&remotes) else {
         return Ok(Vec::new());
     };
     let Some(hosted) = remote.hosted.clone() else {

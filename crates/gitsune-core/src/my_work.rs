@@ -5,7 +5,6 @@
 use git2::{BranchType, Oid, Repository};
 use serde::{Deserialize, Serialize};
 
-use crate::hosted::parse_remote_url;
 use crate::repo::open;
 use crate::types::{HostedRepo, LastCommit};
 
@@ -90,10 +89,10 @@ fn repo_work(path: &str, emails: &[String]) -> RepoWork {
         .ok()
         .filter(|h| h.is_branch())
         .and_then(|h| h.shorthand().ok().map(str::to_string));
-    out.hosted = repo
-        .find_remote("origin")
+    // Remote principal (choisi, sinon `origin`, sinon le premier hébergé).
+    out.hosted = crate::repo::remotes(&repo)
         .ok()
-        .and_then(|r| r.url().ok().and_then(parse_remote_url));
+        .and_then(|remotes| crate::repo::main_hosted(&remotes).and_then(|r| r.hosted.clone()));
     out.stashes = repo.reflog("refs/stash").map(|r| r.len()).unwrap_or(0);
 
     // Adresses de l'utilisateur : celles des réglages, sinon `user.email` du dépôt.

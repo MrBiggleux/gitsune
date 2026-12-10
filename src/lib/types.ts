@@ -99,6 +99,11 @@ export interface RemoteInfo {
   pushUrl: string | null;
   /** Dépôt hébergé reconnu d'après l'URL (GitHub, Azure DevOps, GitLab…). */
   hosted: HostedRepo | null;
+  /**
+   * Remote principal choisi par l'utilisateur (`gitsune.primaryRemote`) : pull requests,
+   * issues, liens et état de l'hébergeur passent par lui (voir `mainRemote`).
+   */
+  primary: boolean;
 }
 
 export interface RepoInfo {
