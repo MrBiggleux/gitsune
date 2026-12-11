@@ -932,7 +932,9 @@ function PermissionModeSelect({
       value={value}
       options={options}
       aria-label={t('assistant.permissionMode.label')}
-      title={`${t('assistant.permissionMode.label')} : ${t(`assistant.permissionMode.${value}Hint`)}`}
+      // Icône seule (place comptée près de la saisie) : mode et aide dans l'infobulle.
+      iconOnly
+      title={`${t('assistant.permissionMode.label')} : ${t(`assistant.permissionMode.${value}`)}\n${t(`assistant.permissionMode.${value}Hint`)}`}
       className={`assistant-mode-select${value === 'all' ? ' danger' : value === 'edits' ? ' relaxed' : ''}`}
       onChange={onChange}
     />
