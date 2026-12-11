@@ -55,6 +55,11 @@ export interface SelectProps<T extends string> {
   title?: string;
   /** Affiché quand `value` ne correspond à aucune option. */
   placeholder?: string;
+  /**
+   * Bouton réduit à l'icône de l'option choisie (place comptée) : le libellé reste dans
+   * l'infobulle et pour les lecteurs d'écran ; la liste ouverte est inchangée.
+   */
+  iconOnly?: boolean;
   id?: string;
   'aria-label'?: string;
 }
@@ -81,6 +86,7 @@ export function Select<T extends string>({
   style,
   title,
   placeholder,
+  iconOnly,
   id,
   'aria-label': ariaLabel,
 }: SelectProps<T>) {
@@ -160,13 +166,15 @@ export function Select<T extends string>({
     e.preventDefault();
   };
 
+  // Icône seule : seulement si l'option choisie en a une (sinon le bouton serait vide).
+  const compact = !!iconOnly && !!current?.icon;
   return (
     <>
       <button
         ref={button}
         id={id}
         type="button"
-        className={`select select-trigger${open ? ' open' : ''}${className ? ` ${className}` : ''}`}
+        className={`select select-trigger${open ? ' open' : ''}${compact ? ' icon-only' : ''}${className ? ` ${className}` : ''}`}
         style={style}
         title={title ?? current?.label}
         disabled={disabled}

@@ -1232,6 +1232,21 @@ body.resizing-x .tabstrip.vertical {
 .select-trigger > .select-value.placeholder {
   color: var(--text-faint);
 }
+/* Bouton réduit à l'icône : le libellé, masqué, reste lu par les lecteurs d'écran. */
+.select-trigger.icon-only {
+  position: relative;
+  flex: none;
+  width: auto;
+  gap: 4px;
+  padding-right: 8px;
+}
+.select-trigger.icon-only > .select-value {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .select-chevron {
   flex: none;
   margin-right: -3px;
