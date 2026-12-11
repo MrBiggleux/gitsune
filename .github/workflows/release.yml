@@ -3,11 +3,14 @@
 #    en squash) et tient à jour une PR « chore(main): release x.y.z » (CHANGELOG + numéros de
 #    version de package.json et Cargo) ;
 # 2. quand cette PR est fusionnée, il crée le tag et la release GitHub ;
-# 3. les installateurs Windows, macOS et Linux sont alors construits et attachés à la release.
+# 3. l'installateur Windows est alors construit et attaché à la release (macOS et Linux : à la
+#    demande, ci-dessous ; les minutes macOS comptent ×10).
 # Un tag `v*` poussé à la main (première version, rattrapage) construit et publie de même,
-# sauf publication locale (job `verifier` : release déjà pourvue, variable PUBLICATION_LOCALE) ;
-# une exécution manuelle ne produit que des artefacts. Le Git portable (pour Git LFS) est
-# téléchargé par `npm run git:bundle` et embarqué dans les ressources.
+# sauf publication locale (job `verifier` : release déjà pourvue, variable PUBLICATION_LOCALE).
+# Exécution manuelle (Actions › Release › Run workflow) : plateformes cochées (macOS et Linux
+# par défaut) ; avec un tag, leurs installateurs sont attachés à cette release existante,
+# sinon ce ne sont que des artefacts. Le Git portable (pour Git LFS) est téléchargé par
+# `npm run git:bundle` et embarqué dans les ressources.
 # Le CHANGELOG.md est aussi lu par l'application : notes de version de l'aide, affichées
 # après une mise à jour.
 # Préversions (release-please-config.json) : `"versioning": "prerelease"` et
@@ -25,7 +28,25 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+  # À la demande : macOS et Linux (ou Windows), pour une release existante ou en artefacts.
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release à compléter (ex. v0.9.0) ; vide : artefacts seulement'
+        type: string
+        default: ''
+      macos:
+        description: 'macOS (Apple Silicon)'
+        type: boolean
+        default: true
+      linux:
+        description: 'Linux'
+        type: boolean
+        default: true
+      windows:
+        description: 'Windows (déjà construit à la création du tag)'
+        type: boolean
+        default: false
 
 # Droits donnés job par job : rien par défaut.
 permissions: {}
@@ -51,7 +72,9 @@ jobs:
   # Publication locale (`npm run publication -- --release`, README.md) : la release a déjà ses
   # installateurs, compilés sur un poste ; rien à recompiler (minutes Actions). La variable
   # PUBLICATION_LOCALE à `true` supprime toute compilation automatique (release-please ou tag) ;
-  # une exécution manuelle compile toujours.
+  # une exécution manuelle compile toujours (les plateformes cochées).
+  # Plateformes (`matrice`) : Windows seul pour une release ou un tag, celles cochées pour une
+  # exécution manuelle.
   verifier:
     needs: release-please
     if: >-
@@ -62,15 +85,46 @@ jobs:
     timeout-minutes: 5
     outputs:
       compiler: ${{ steps.decision.outputs.compiler }}
+      matrice: ${{ steps.decision.outputs.matrice }}
     steps:
       - id: decision
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLICATION_LOCALE: ${{ vars.PUBLICATION_LOCALE }}
           TAG: ${{ needs.release-please.outputs.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+          TAG_DEMANDE: ${{ inputs.tag }}
+          MACOS: ${{ inputs.macos }}
+          LINUX: ${{ inputs.linux }}
+          WINDOWS: ${{ inputs.windows }}
         run: |
+          # Apple Silicon seulement : Apple abandonne les Mac Intel (macOS 26 est le dernier à
+          # les prendre en charge), pas d'installateur Intel.
+          windows='{"name":"Windows","platform":"windows-latest","args":""}'
+          macos='{"name":"macOS (Apple Silicon)","platform":"macos-latest","args":"--target aarch64-apple-darwin"}'
+          linux='{"name":"Linux","platform":"ubuntu-22.04","args":""}'
+          plateformes=()
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            if [ "$WINDOWS" = true ]; then plateformes+=("$windows"); fi
+            if [ "$MACOS" = true ]; then plateformes+=("$macos"); fi
+            if [ "$LINUX" = true ]; then plateformes+=("$linux"); fi
+          else
+            plateformes+=("$windows")
+          fi
+          matrice="{\"include\":[$(IFS=,; echo "${plateformes[*]}")]}"
+          echo "matrice=$matrice" >> "$GITHUB_OUTPUT"
+          echo "Plateformes : $matrice"
+
           compiler=true
-          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+          if [ ${#plateformes[@]} -eq 0 ]; then
+            compiler=false
+            echo "Aucune plateforme cochée : rien à construire."
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ -n "$TAG_DEMANDE" ]; then
+            # Release à compléter : elle doit exister (créée par release-please ou un tag).
+            if ! gh release view "$TAG_DEMANDE" -R "$GITHUB_REPOSITORY" > /dev/null; then
+              echo "::error::Release $TAG_DEMANDE introuvable."
+              exit 1
+            fi
+          elif [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
             if [ "$PUBLICATION_LOCALE" = true ]; then
               compiler=false
               echo "Variable PUBLICATION_LOCALE : pas de compilation automatique."
@@ -94,20 +148,13 @@ jobs:
     name: Installateur ${{ matrix.name }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - name: Windows
-            platform: windows-latest
-            args: ''
-          # Apple Silicon seulement : Apple abandonne les Mac Intel (macOS 26 est le dernier à
-          # les prendre en charge), pas d'installateur Intel.
-          - name: macOS (Apple Silicon)
-            platform: macos-latest
-            args: --target aarch64-apple-darwin
-          - name: Linux
-            platform: ubuntu-22.04
-            args: ''
+      # Plateformes choisies par le job `verifier`.
+      matrix: ${{ fromJSON(needs.verifier.outputs.matrice) }}
     runs-on: ${{ matrix.platform }}
+    env:
+      # Release visée : celle de release-please, le tag poussé, ou celle demandée à la main
+      # (vide : exécution manuelle sans publication, artefacts seulement).
+      TAG: ${{ needs.release-please.outputs.tag_name || (github.ref_type == 'tag' && github.ref_name) || inputs.tag }}
     # Écriture du contenu : attacher les installateurs à la release (tauri-action) ;
     # attestation de provenance (jeton OIDC, attestations) quand le dépôt est public.
     permissions:
@@ -117,8 +164,10 @@ jobs:
     steps:
       # Jeton jamais laissé dans .git/config : les scripts de `npm ci` et de la construction
       # ne peuvent pas s'en servir (tauri-action le reçoit par son environnement).
+      # Release demandée à la main : construite depuis son tag (le code de cette version).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || '' }}
           persist-credentials: false
           # Kit du Bestiaire (sous-module privé `vendor/bestiaire`, secret BESTIAIRE_TOKEN).
           submodules: true
@@ -202,20 +251,20 @@ jobs:
           }
 
       - name: Construire et publier
-        if: github.event_name == 'push'
+        if: env.TAG != ''
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Clé publique des mises à jour, compilée dans Gitsune (vide : empreinte seule).
           GITSUNE_UPDATE_PUBKEY: ${{ vars.GITSUNE_UPDATE_PUBKEY }}
         with:
-          tagName: ${{ needs.release-please.outputs.tag_name || github.ref_name }}
-          releaseName: Gitsune ${{ needs.release-please.outputs.tag_name || github.ref_name }}
+          tagName: ${{ env.TAG }}
+          releaseName: Gitsune ${{ env.TAG }}
           releaseDraft: false
           args: ${{ matrix.args }}
 
       - name: Construire seulement
-        if: github.event_name == 'workflow_dispatch'
+        if: env.TAG == ''
         run: npx tauri build ${{ matrix.args }}
         env:
           GITSUNE_UPDATE_PUBKEY: ${{ vars.GITSUNE_UPDATE_PUBKEY }}
@@ -228,8 +277,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.release-please.outputs.tag_name || github.ref_name }}
-          PUBLISH: ${{ github.event_name == 'push' }}
+          PUBLISH: ${{ env.TAG != '' }}
         run: |
           if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
             echo "Pas de clé de signature des mises à jour : étape sautée."
@@ -249,7 +297,7 @@ jobs:
       # Provenance (SLSA) des installateurs, vérifiable par `gh attestation verify` : GitHub ne
       # la propose aux dépôts privés qu'avec Enterprise Cloud, d'où la condition.
       - name: Attestation de provenance
-        if: github.event_name == 'push' && !github.event.repository.private
+        if: env.TAG != '' && !github.event.repository.private
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
@@ -260,8 +308,8 @@ jobs:
             target/**/release/bundle/deb/*.deb
             target/**/release/bundle/rpm/*.rpm
 
-      - name: Artefacts (exécution manuelle)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Artefacts (exécution manuelle sans release)
+        if: env.TAG == ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gitsune-${{ matrix.platform }}-${{ strategy.job-index }}
