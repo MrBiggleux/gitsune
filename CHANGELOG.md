@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.9.0](https://github.com/MrBiggleux/gitsune/compare/v0.8.0...v0.9.0) (2026-12-11)
+
+
+### ✨ Nouveautés
+
+* Jump List (Windows) et menu du Dock (macOS) avec dépôts récents, espaces de travail et tâches ([#113](https://github.com/MrBiggleux/gitsune/issues/113)) ([c4bb75e](https://github.com/MrBiggleux/gitsune/commit/c4bb75e41afe0ccb5f057e567c0f565f123ad544))
+* **remotes:** ajout depuis les dépôts des comptes, remote principal et pastille verte de l'hébergeur ([#114](https://github.com/MrBiggleux/gitsune/issues/114)) ([f5aa46c](https://github.com/MrBiggleux/gitsune/commit/f5aa46cbc8300f5715920761660ded13bdcb0202))
+
+
+### 🐛 Corrections
+
+* **assistant:** icône seule dans le bouton du mode d'autorisation ([#116](https://github.com/MrBiggleux/gitsune/issues/116)) ([8e5983a](https://github.com/MrBiggleux/gitsune/commit/8e5983ad1961fc4995ae32f1cdc53c547a20e994))
+* **assistant:** libellé des modes d'autorisation visible, aide dessous ([#115](https://github.com/MrBiggleux/gitsune/issues/115)) ([244cdb0](https://github.com/MrBiggleux/gitsune/commit/244cdb0abce9ebce5fc5673a8348f8b639b5ac28))
+* **moteur:** checkout et pull sûrs quand index.lock est pris ([#111](https://github.com/MrBiggleux/gitsune/issues/111)) ([7fd2f5f](https://github.com/MrBiggleux/gitsune/commit/7fd2f5f1137ded728252a2a2e5d554c3f646dee4))
+
 ## [0.8.0](https://github.com/MrBiggleux/gitsune/compare/v0.7.1...v0.8.0) (2026-12-02)
 
 
