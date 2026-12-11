@@ -923,7 +923,8 @@ function PermissionModeSelect({
   const options = (['ask', 'edits', 'all'] as const).map((mode) => ({
     value: mode,
     label: t(`assistant.permissionMode.${mode}`),
-    hint: t(`assistant.permissionMode.${mode}Hint`),
+    // Aide sous le libellé : à droite, sur une ligne, elle masquait le libellé.
+    description: t(`assistant.permissionMode.${mode}Hint`),
     icon: MODE_ICONS[mode],
   }));
   return (
