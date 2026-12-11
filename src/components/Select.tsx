@@ -30,8 +30,13 @@ export interface SelectOption<T extends string> {
   value: T;
   label: string;
   icon?: ReactNode;
-  /** Texte secondaire, discret, à droite du libellé. */
+  /** Texte secondaire court, discret, à droite du libellé (prix, chemin, raccourci). */
   hint?: string;
+  /**
+   * Aide sous le libellé, sur plusieurs lignes si besoin : pour une phrase qui explique le
+   * choix (`hint`, sur une seule ligne, masquerait le libellé).
+   */
+  description?: string;
   disabled?: boolean;
 }
 
@@ -213,6 +218,7 @@ export function Select<T extends string>({
               label={option.label}
               icon={option.icon}
               hint={option.hint}
+              description={option.description}
               disabled={option.disabled}
               active={i === active}
               selected={i === selected}
@@ -402,6 +408,7 @@ function OptionRow({
   label,
   icon,
   hint,
+  description,
   disabled,
   active,
   selected,
@@ -413,6 +420,7 @@ function OptionRow({
   label: string;
   icon?: ReactNode;
   hint?: string;
+  description?: string;
   disabled?: boolean;
   active: boolean;
   selected: boolean;
@@ -426,15 +434,23 @@ function OptionRow({
       data-index={index}
       aria-selected={selected}
       aria-disabled={disabled || undefined}
-      className={`select-option${active ? ' active' : ''}${selected ? ' selected' : ''}`}
-      title={label}
+      className={`select-option${active ? ' active' : ''}${selected ? ' selected' : ''}${description ? ' described' : ''}`}
+      title={description ? undefined : label}
       onMouseEnter={() => !disabled && onHover(index)}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => !disabled && onPick(index)}
     >
       <Check size={14} className="select-option-check" aria-hidden />
       {icon && <span className="select-option-icon">{icon}</span>}
-      <span className="select-option-label">{label}</span>
+      {description ? (
+        // Libellé, puis son aide dessous (lue avec l'option par les lecteurs d'écran).
+        <span className="select-option-text">
+          <span className="select-option-label">{label}</span>
+          <span className="select-option-desc">{description}</span>
+        </span>
+      ) : (
+        <span className="select-option-label">{label}</span>
+      )}
       {hint && <span className="select-option-hint">{hint}</span>}
     </div>
   );
