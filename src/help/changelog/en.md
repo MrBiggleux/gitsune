@@ -6,6 +6,19 @@
   A version not translated yet is shown in French. Never edit CHANGELOG.md by hand.
 -->
 
+## 0.9.0
+
+### ✨ New features
+
+- Jump List (Windows) and Dock menu (macOS): right-click Gitsune’s icon for pinned and recent repositories, workspaces (shown unfolded on the home screen) and the Open a repository, Clone, Create a repository and My work tasks; on Windows it also works while Gitsune is closed, and an entry you remove does not come back (Settings › Appearance)
+- **remotes:** add a remote by picking the repository from your accounts (“My repositories” tab, as when cloning; suggested name, HTTPS or SSH like the existing remotes) or by typing its URL, then fetched right away; primary remote (remote’s menu, repository settings or the add dialog, starred in the sidebar) used for pull requests, issues, “Open on…” links and host status, for instance GitHub for a repository created on Azure DevOps; the host button shows a green dot when everything is fine
+
+### 🐛 Fixes
+
+- **assistant:** the permission mode button only shows the mode’s icon (name and help in its tooltip)
+- **assistant:** permission modes show their full name, with their help underneath
+- **engine:** checkout and pull are safe while `index.lock` is held by another process (Gitsune’s background refresh, an editor’s `git status`): Gitsune waits for the lock before writing anything instead of leaving every file of the new branch in the current changes
+
 ## 0.8.0
 
 ### ✨ New features

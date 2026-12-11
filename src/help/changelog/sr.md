@@ -6,6 +6,19 @@
   još nije prevedena prikazuje se na francuskom. CHANGELOG.md se nikada ne menja ručno.
 -->
 
+## 0.9.0
+
+### ✨ Novosti
+
+- Jump List (Windows) i meni u Docku (macOS): desni klik na ikonu Gitsunea za zakačene i nedavne repozitorijume, radne prostore (prikazane rasklopljene na početnom ekranu) i zadatke Otvori repozitorijum, Clone, Napravi repozitorijum i Moj rad; na Windows-u radi i dok je Gitsune zatvoren, a stavka koju uklonite se ne vraća (Podešavanja › Izgled)
+- **remotes:** dodavanje remote-a izborom repozitorijuma sa vaših naloga (kartica „Moji repozitorijumi”, kao pri kloniranju; predloženo ime, HTTPS ili SSH kao postojeći remote-ovi) ili unosom njegovog URL-a, a zatim se odmah preuzima; glavni remote (meni remote-a, podešavanja repozitorijuma ili dijalog za dodavanje, označen zvezdicom na bočnoj traci) koristi se za pull request-ove, issue-e, veze „Otvori na…” i stanje hostinga, na primer GitHub za repozitorijum napravljen na Azure DevOps-u; dugme hostinga prikazuje zelenu tačku kada je sve u redu
+
+### 🐛 Ispravke
+
+- **asistent:** dugme režima dozvola prikazuje samo ikonu režima (ime i pomoć u opisu alatke)
+- **asistent:** režimi dozvola prikazuju puno ime, sa pomoći ispod
+- **engine:** checkout i pull su bezbedni dok drugi proces drži `index.lock` (osvežavanje Gitsunea u pozadini, `git status` editora): Gitsune čeka zaključavanje pre bilo kakvog pisanja, umesto da sve fajlove nove grane ostavi u trenutnim izmenama
+
 ## 0.8.0
 
 ### ✨ Novosti
