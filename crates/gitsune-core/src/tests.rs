@@ -4715,7 +4715,22 @@ fn abandon_des_modifications_sans_changement_de_texte() {
     r.commit(".gitattributes", "* text=auto\n", "attributs");
     r.commit("bom.txt", "texte\n", "bom");
     std::fs::write(r.path.join("bom.txt"), b"\xef\xbb\xbftexte\n").unwrap();
-    r.commit("crlf.txt", "x\ny\n", "fins de ligne");
+    // Fichier antidaté avant d'être indexé : son entrée n'est jamais « racy ». Sinon, quand
+    // elle a la date de l'index (même tic d'horloge du système de fichiers, fréquent sur une
+    // machine chargée), la prochaine écriture de l'index par libgit2 (`truncate_racily_clean`)
+    // la voit modifiée (tailles 4 et 6) et met sa taille à 0 ; le statut hache alors le
+    // fichier filtré (CRLF → LF), identique au blob, et le juge inchangé. Rien de faux pour
+    // l'utilisateur (contenu normalisé identique, rien à valider ; Git lui-même le juge
+    // propre ou modifié selon l'histoire de l'index), mais ce test veut le cas « modifié ».
+    r.write("crlf.txt", "x\ny\n");
+    std::fs::File::options()
+        .write(true)
+        .open(r.path.join("crlf.txt"))
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(3600))
+        .unwrap();
+    index::stage(r.p(), &["crlf.txt".to_string()]).unwrap();
+    index::commit(r.p(), "fins de ligne", false).unwrap();
     std::fs::write(r.path.join("crlf.txt"), "x\r\ny\r\n").unwrap();
     r.commit("latin1.txt", "été\n", "encodage");
     std::fs::write(r.path.join("latin1.txt"), b"\xe9t\xe9\n").unwrap();
