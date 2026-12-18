@@ -1754,13 +1754,15 @@ pub async fn org_pull_requests(
     providers::org::pull_requests(&state.http, &account, &token, &owner, &repos).await
 }
 
-/// Version de Gitsune plus récente sur le site des téléchargements (`None` : à jour).
+/// Version de Gitsune plus récente dans les releases GitHub (`None` : à jour) ; notes dans
+/// la langue de l'interface (`language` : `fr`, `en`, `sr`).
 #[tauri::command]
 pub async fn check_update(
     state: State<'_, AppState>,
     prerelease: bool,
+    language: Option<String>,
 ) -> CmdResult<Option<crate::updater::UpdateInfo>> {
-    crate::updater::check(&state.http, prerelease).await
+    crate::updater::check(&state.http, prerelease, language.as_deref().unwrap_or("fr")).await
 }
 
 /// Télécharge et vérifie l'installateur de `version` (progression : `op_id`).

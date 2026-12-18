@@ -747,7 +747,7 @@ export const en: HelpContent = {
         },
         {
           type: 'p',
-          text: '**Updates**: at startup and then every 6 hours, Gitsune checks whether a newer version is published on the Bestiaire site; a “Version x.y.z” badge then appears in the tab bar. It opens the version’s notes and **Install and restart**: the installer is downloaded, verified (SHA-256 checksum and Gitsune’s signature), then started, and Gitsune restarts (on macOS and for a Linux package, the file is opened for you to install). **Skip this version** stops offering it. Manual check, automatic check and pre-releases: Settings › About. An installed pre-release (`0.5.0-beta.1`) always receives the following ones of the same version, then the final version.',
+          text: '**Updates**: at startup and then every 6 hours, Gitsune checks whether a newer version is published in the repository’s **GitHub releases**, with an installer for your system (macOS and Linux are built a little after Windows: the version is offered to them as soon as their installer is published); a “Version x.y.z” badge then appears in the tab bar. It opens the notes of the versions it brings, in your language, and **Install and restart**: the installer is downloaded, verified (SHA-256 checksum and Gitsune’s signature), then started, and Gitsune restarts (on macOS and for a Linux package, the file is opened for you to install). **Skip this version** stops offering it. Manual check, automatic check and pre-releases: Settings › About. An installed pre-release (`0.5.0-beta.1`) always receives the following ones of the same version, then the final version.',
         },
         { type: 'releases' },
       ],

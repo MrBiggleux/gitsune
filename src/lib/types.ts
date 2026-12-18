@@ -2572,7 +2572,7 @@ export interface AiFiles {
   elapsedMs: number;
 }
 
-/** Version de Gitsune plus récente publiée sur le site des téléchargements (Bestiaire). */
+/** Version de Gitsune plus récente publiée dans les releases GitHub du dépôt. */
 export interface UpdateInfo {
   current: string;
   version: string;

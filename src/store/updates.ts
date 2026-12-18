@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { languageInfo } from '../i18n';
 import { isEngineError, type EngineError } from '../i18n/errors';
 import { backend } from '../lib/backend';
 import { openLink } from '../lib/openLink';
 import type { UpdateInfo } from '../lib/types';
+import { useSettings } from './settings';
 
 /** Première recherche automatique, un peu après le lancement (le temps de tout ouvrir). */
 const FIRST_CHECK_DELAY = 20_000;
@@ -30,7 +32,7 @@ interface UpdatesState {
   progress: number | null;
   error: EngineError | null;
   check: () => Promise<void>;
-  /** Télécharge, vérifie et installe la version disponible (ou ouvre la page du site). */
+  /** Télécharge, vérifie et installe la version disponible (ou ouvre la page de la release). */
   install: () => Promise<void>;
   skip: () => void;
   set: (patch: Partial<Pick<UpdatesState, 'auto' | 'prerelease'>>) => void;
@@ -40,7 +42,7 @@ const asError = (e: unknown): EngineError =>
   isEngineError(e) ? e : { code: 'unknown', detail: String(e) };
 
 /**
- * Mises à jour de Gitsune, depuis le site Bestiaire (le moteur lit son manifeste, télécharge
+ * Mises à jour de Gitsune, depuis les releases GitHub du dépôt (le moteur les lit, télécharge
  * l'installateur et en vérifie l'empreinte et la signature). Réglages et version ignorée
  * gardés d'une session à l'autre.
  */
@@ -62,7 +64,10 @@ export const useUpdates = create<UpdatesState>()(
         if (get().checking || get().phase !== 'idle') return;
         set({ checking: true, error: null });
         try {
-          const info = await backend.checkUpdate(get().prerelease);
+          const info = await backend.checkUpdate(
+            get().prerelease,
+            languageInfo(useSettings.getState().language).code,
+          );
           set({ info, checked: true, lastCheck: Date.now() });
         } catch (e) {
           set({ error: asError(e) });

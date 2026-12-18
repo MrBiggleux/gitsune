@@ -1,4 +1,4 @@
-/** Mises à jour de Gitsune (site Bestiaire) : pastille, dialogue, Réglages › À propos. */
+/** Mises à jour de Gitsune (releases GitHub) : pastille, dialogue, Réglages › À propos. */
 export const updates = {
   title: 'Mises à jour',
   badge: 'Version {version}',
@@ -11,10 +11,10 @@ export const updates = {
     'L’installateur est vérifié par sa signature (clé de Gitsune) et son empreinte SHA-256.',
   checksum: 'Empreinte vérifiée',
   checksumHint:
-    'L’installateur est vérifié par l’empreinte SHA-256 publiée sur le site (pas encore de signature).',
+    'L’installateur est vérifié par l’empreinte SHA-256 publiée avec la release GitHub (pas encore de signature).',
   installRestart: 'Installer et redémarrer',
   downloadOpen: 'Télécharger et ouvrir',
-  openSite: 'Voir sur le site',
+  openSite: 'Voir sur GitHub',
   later: 'Plus tard',
   skip: 'Ignorer cette version',
   downloading: 'Téléchargement… {percent} %',
@@ -22,7 +22,7 @@ export const updates = {
   restarting: 'Installation en cours : Gitsune va redémarrer.',
   opened: 'L’installateur est ouvert : suivez ses étapes, puis relancez Gitsune.',
   noNotes: 'Pas de notes pour cette version.',
-  site: 'Page des téléchargements',
+  site: 'Release sur GitHub',
   settings: {
     current: 'Version installée : {version}',
     check: 'Rechercher maintenant',
@@ -31,8 +31,7 @@ export const updates = {
     available: 'Version {version} disponible',
     show: 'Voir',
     auto: 'Rechercher les mises à jour automatiquement',
-    autoDesc:
-      'Au lancement, puis toutes les 6 heures : une seule lecture du site des téléchargements.',
+    autoDesc: 'Au lancement, puis toutes les 6 heures : une seule lecture des releases GitHub.',
     prerelease: 'Proposer les préversions',
     prereleaseDesc: 'Versions de test (0.6.0-beta.1…), avant leur publication définitive.',
     skipped: 'Version {version} ignorée',
