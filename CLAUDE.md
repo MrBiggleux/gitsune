@@ -69,9 +69,9 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
 - Titres de PR / commits en Conventional Commits.
 - CI (dépôt public : minutes des runners standard non comptées ; une PR venue d'un fork attend
   l'approbation de l'auteur) : **aucune CI sur les PR ni les commits**, seulement les
-  releases (`release.yml` : release-please sur `main` ; installateur Windows seul sur un
-  tag, macOS et Linux à la demande : Actions › Release › Run workflow, avec le tag de la
-  release à compléter). Tout
+  releases (`release.yml` : release-please sur `main` ; installateurs Windows, macOS et Linux
+  sur un tag ; Actions › Release › Run workflow, avec le tag, pour reconstruire une plateforme
+  qui a échoué). Tout
   vérifier en local avant de pousser, regrouper les commits en un seul push, relire le titre
   de la PR (Conventional Commits, il devient le commit de squash). Fusionner en « Squash and
   merge » : avec un commit de fusion, release-please compte la PR deux fois (le commit et la fusion). `ci.yml`, `ci-macos.yml`
