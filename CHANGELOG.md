@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0](https://github.com/MrBiggleux/gitsune/compare/v0.10.0...v0.11.0) (2026-12-18)
+
+
+### ✨ Nouveautés
+
+* **linux:** installateurs ARM64 ([#139](https://github.com/MrBiggleux/gitsune/issues/139)) ([d5ffc0c](https://github.com/MrBiggleux/gitsune/commit/d5ffc0c465a15f44db9919b76a0cdc868fb82068))
+
+
+### 🐛 Corrections
+
+* **macos:** git-credential-manager démarre une fois l'application signée ([#136](https://github.com/MrBiggleux/gitsune/issues/136)) ([def6ea1](https://github.com/MrBiggleux/gitsune/commit/def6ea16c1c05c04d5a0f94f50ee33061859e5c4))
+
 ## [0.10.0](https://github.com/MrBiggleux/gitsune/compare/v0.9.0...v0.10.0) (2026-12-18)
 
 
