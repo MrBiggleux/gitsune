@@ -744,8 +744,8 @@ branche devient injoignable et la mise à jour du sous-module échoue (« object
   `withoutFence`, `promptLanguage`. Les moteurs (`tauri.ts`,
   `demo.ts`) n'en importent que des types (découpage, `scripts/check-bundle.mjs`). ESLint et
   Prettier ignorent `vendor/`.
-- **CI** : `actions/checkout` avec `submodules: true` et `token: ${{ secrets.BESTIAIRE_TOKEN }}`
-  (jeton à grain fin limité au dépôt `bestiaire`, Contents en lecture seule) ; `vendor/**` et
+- **CI** : `actions/checkout` avec `submodules: true`, sans jeton (le dépôt `bestiaire` est
+  public) ; `vendor/**` et
   `.gitmodules` dans les filtres de chemins.
 
 | Repris dans le kit                                  | Depuis Gitsune                                                                                 | Enveloppe dans Gitsune                                          |

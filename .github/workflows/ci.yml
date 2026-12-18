@@ -1,7 +1,7 @@
-# CI à la demande seulement (Actions › CI › Run workflow, sur une branche) : les minutes
-# Actions du compte (dépôt privé : macOS compte ×10, Windows ×2) sont réservées aux releases
-# (`release.yml`), les projets de la suite les épuisant en parallèle. Les vérifications se font
-# en local avant de pousser (CLAUDE.md). Pour la relancer sur les PR : remettre le déclencheur
+# CI à la demande seulement (Actions › CI › Run workflow, sur une branche) : les vérifications
+# se font en local avant de pousser (CLAUDE.md). Le dépôt est public : les minutes des runners
+# standard ne sont plus comptées, et une PR venue d'un fork attend l'approbation de l'auteur
+# (Settings › Actions). Pour la relancer sur les PR : remettre le déclencheur
 # `pull_request` (types opened, synchronize, reopened, ready_for_review ; le job `changes`
 # ignore déjà les brouillons et ne lance que les jobs concernés par les fichiers modifiés).
 # - moteur sous Windows seulement si `crates/gitsune-core` (ou les dépendances) change ;
@@ -77,10 +77,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
-          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          # Kit du Bestiaire (sous-module public `vendor/bestiaire`, lu sans jeton).
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -101,10 +99,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
-          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          # Kit du Bestiaire (sous-module public `vendor/bestiaire`, lu sans jeton).
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - name: Dépendances système de Tauri
         run: |
           sudo apt-get update
@@ -129,11 +125,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Le kit du Bestiaire est un sous-module privé : même pour `gitsune-core` seul, Cargo
-          # résout tout l'espace de travail (dépendances `path` de `src-tauri`), d'où le jeton
-          # à grain fin (Contents en lecture seule sur `bestiaire`, secret BESTIAIRE_TOKEN).
+          # Kit du Bestiaire (sous-module public, lu sans jeton) : même pour `gitsune-core` seul,
+          # Cargo résout tout l'espace de travail (dépendances `path` de `src-tauri`).
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: stable

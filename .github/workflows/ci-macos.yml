@@ -1,5 +1,5 @@
-# Moteur sous macOS (coûte 10× les minutes Linux sur un dépôt privé) : à la demande seulement,
-# depuis Actions › CI macOS › Run workflow (minutes réservées aux releases, voir `ci.yml`).
+# Moteur sous macOS : à la demande seulement, depuis Actions › CI macOS › Run workflow
+# (voir `ci.yml`).
 # Pour le relancer sur les PR étiquetées `ci:macos` : remettre le déclencheur `pull_request`
 # (types synchronize, reopened, ready_for_review, labeled ; la condition du job vérifie déjà
 # l'étiquette et ignore les brouillons).
@@ -30,11 +30,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Le kit du Bestiaire est un sous-module privé : même pour `gitsune-core` seul, Cargo
-          # résout tout l'espace de travail (dépendances `path` de `src-tauri`), d'où le jeton
-          # à grain fin (Contents en lecture seule sur `bestiaire`, secret BESTIAIRE_TOKEN).
+          # Kit du Bestiaire (sous-module public, lu sans jeton) : même pour `gitsune-core` seul,
+          # Cargo résout tout l'espace de travail (dépendances `path` de `src-tauri`).
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: stable
