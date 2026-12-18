@@ -10,10 +10,12 @@
 
 ### ✨ New features
 
+- **updates:** Gitsune now looks for its updates in the GitHub releases of its repository (public API, no token): the latest release with an installer for your system is offered, macOS and Linux as soon as theirs is published, with its SHA-256 checksum and signature verified, the notes of every version it brings in your language, and “View on GitHub” opening the release
 - **sources:** an “Update to review” badge in the tab bar while an automatic update of a shared source is held back, opening its details; in “Automatic” mode, each source chooses what applies without review: new skills (on by default), changed allowed tools and new executables (off by default), a new hook always being held back, and an update applied automatically is reported with what it adds; Settings › Hooks gets the same Global and Specific tabs as Skills (a source’s hooks set in chosen repositories from the Deployments view)
 
 ### 📦 Build and dependencies
 
+- **deps:** security fixes for dependencies (zlib used by libgit2, serde_json, tokio, url; vite, cross-spawn and eslint for development)
 - License changed from MIT to GPL-3.0
 
 ## 0.9.0
