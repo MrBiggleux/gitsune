@@ -6,6 +6,16 @@
   A version not translated yet is shown in French. Never edit CHANGELOG.md by hand.
 -->
 
+## 0.11.0
+
+### ✨ New features
+
+- **linux:** ARM64 installers (`.deb`, `.rpm`, AppImage), for instance for a Linux virtual machine on an Apple Silicon Mac
+
+### 🐛 Fixes
+
+- **macos:** git-credential-manager starts again once the application is signed
+
 ## 0.10.0
 
 ### ✨ New features
