@@ -6,6 +6,20 @@
   A version not translated yet is shown in French. Never edit CHANGELOG.md by hand.
 -->
 
+## 0.12.0
+
+### ✨ New features
+
+- **updates:** download in the background while you work, then “Restart and install”: the update is installed in place on every system, macOS and Linux packages (`.deb`, `.rpm`) included
+
+### 🐛 Fixes
+
+- **avatars:** the “GitHub” committer of merges made on GitHub shows GitHub’s logo, no longer the author’s avatar
+
+### 📦 Build and dependencies
+
+- **git:** much lighter macOS and Linux packages: the copies of `git` are gone
+
 ## 0.11.0
 
 ### ✨ New features
