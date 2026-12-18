@@ -16,7 +16,16 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +51,34 @@ function assetSuffix(
 
 const gitPresent = () =>
   existsSync(join(target, 'cmd', 'git.exe')) || existsSync(join(target, 'bin', 'git'));
+
+/**
+ * Commandes que Git lance par leur nom à l'autre bout d'un transfert (clone ou push d'un
+ * dépôt local) : gardées, comme le fait Git compilé avec `SKIP_DASHED_BUILT_INS`.
+ */
+const KEPT_LINKS = ['git', 'git-receive-pack', 'git-upload-archive', 'git-upload-pack'];
+
+/**
+ * macOS et Linux : retire de `libexec/git-core` les liens `git-add`, `git-commit`… vers `git`,
+ * qui contient déjà ces commandes. Tauri copie les ressources en suivant les liens : chacun
+ * devenait une copie entière de `git`, plus de 500 Mo en tout dans l'application.
+ */
+function removeBuiltinLinks() {
+  const core = join(target, 'libexec', 'git-core');
+  if (!existsSync(join(core, 'git'))) return;
+  const programs = [join(core, 'git'), join(target, 'bin', 'git')].map((p) => realpathSync(p));
+  let removed = 0;
+  for (const name of readdirSync(core)) {
+    const path = join(core, name);
+    if (KEPT_LINKS.includes(name) || !lstatSync(path).isSymbolicLink()) continue;
+    if (!programs.includes(realpathSync(path))) continue;
+    rmSync(path);
+    removed++;
+  }
+  // Archive organisée autrement : à revoir, plutôt que de livrer les copies sans le voir.
+  if (!removed) throw new Error('Aucun lien vers git dans libexec/git-core');
+  console.log(`Liens vers git retirés : ${removed}`);
+}
 
 if (ifMissing && !lockMode && gitPresent()) {
   console.log('Git embarqué déjà présent :', target);
@@ -130,4 +167,5 @@ execFileSync('tar', ['-xzf', file, '-C', target], { stdio: 'inherit' });
 rmSync(file, { force: true });
 
 if (!gitPresent()) throw new Error('Archive extraite, mais git est introuvable dedans');
+removeBuiltinLinks();
 console.log(`Git embarqué (${release.tag_name}) prêt dans ${target}`);
