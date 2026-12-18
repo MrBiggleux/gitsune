@@ -6,6 +6,20 @@
   još nije prevedena prikazuje se na francuskom. CHANGELOG.md se nikada ne menja ručno.
 -->
 
+## 0.12.0
+
+### ✨ Novosti
+
+- **ažuriranja:** preuzimanje u pozadini dok radite, zatim „Ponovo pokreni i instaliraj”: ažuriranje se instalira na licu mesta na svakom sistemu, uključujući macOS i Linux pakete (`.deb`, `.rpm`)
+
+### 🐛 Ispravke
+
+- **avatari:** committer „GitHub” kod spajanja urađenih na GitHub-u prikazuje logotip GitHub-a, a ne više avatar autora
+
+### 📦 Build i zavisnosti
+
+- **git:** mnogo lakši paketi za macOS i Linux: kopije programa `git` su uklonjene
+
 ## 0.11.0
 
 ### ✨ Novosti
