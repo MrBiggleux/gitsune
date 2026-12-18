@@ -10,10 +10,12 @@
 
 ### ✨ Novosti
 
+- **ažuriranja:** Gitsune sada traži svoja ažuriranja u GitHub izdanjima svog repozitorijuma (javni API, bez tokena): nudi se najnovije izdanje sa instalacionim programom za vaš sistem, macOS i Linux čim se njihov objavi, uz proveru SHA-256 kontrolnog zbira i potpisa, beleške svih verzija koje donosi na vašem jeziku, a „Pogledaj na GitHub-u” otvara izdanje
 - **izvori:** značka „Ažuriranje za proveru” na traci kartica dok je automatsko ažuriranje deljenog izvora zadržano, otvara njegove detalje; u režimu „Automatska” svaki izvor bira šta se primenjuje bez provere: novi skill-ovi (podrazumevano da), izmenjeni dozvoljeni alati i nove izvršne datoteke (podrazumevano ne), dok se novi hook uvek zadržava, a automatski primenjeno ažuriranje prijavljuje šta dodaje; Podešavanja › Hookovi dobijaju iste kartice Globalni i Posebni kao Skillovi (hookovi izvora postavljeni u izabrane repozitorijume iz prikaza Postavljanja)
 
 ### 📦 Build i zavisnosti
 
+- **zavisnosti:** bezbednosne ispravke zavisnosti (zlib koji koristi libgit2, serde_json, tokio, url; vite, cross-spawn i eslint za razvoj)
 - Licenca promenjena sa MIT na GPL-3.0
 
 ## 0.9.0
