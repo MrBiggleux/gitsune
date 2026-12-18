@@ -6,6 +6,16 @@
   još nije prevedena prikazuje se na francuskom. CHANGELOG.md se nikada ne menja ručno.
 -->
 
+## 0.11.0
+
+### ✨ Novosti
+
+- **linux:** instalacioni programi za ARM64 (`.deb`, `.rpm`, AppImage), na primer za Linux u virtuelnoj mašini na Mac računaru sa Apple Silicon čipom
+
+### 🐛 Ispravke
+
+- **macos:** git-credential-manager se ponovo pokreće kada je aplikacija potpisana
+
 ## 0.10.0
 
 ### ✨ Novosti
