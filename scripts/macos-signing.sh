@@ -19,6 +19,7 @@ set -euo pipefail
 
 KEYCHAIN="${RUNNER_TEMP:-/tmp}/gitsune-signature.keychain-db"
 GIT_DIR_BUNDLED="src-tauri/resources/git"
+GCM_ENTITLEMENTS="scripts/git-credential-manager.entitlements"
 
 # Variable pour les étapes suivantes du job (masquée dans les journaux si c'est un secret).
 export_env() {
@@ -64,14 +65,27 @@ setup() {
   # n'est pas signé par le même développeur. Chaque fichier Mach-O est signé avec le
   # « hardened runtime » et un horodatage, comme l'application elle-même.
   if [[ -d "$GIT_DIR_BUNDLED" ]]; then
-    local count=0
+    local count=0 gcm=""
     while IFS= read -r -d '' file; do
       if file -b "$file" | grep -q 'Mach-O'; then
-        codesign --force --options runtime --timestamp --sign "$identity" "$file"
+        # git-credential-manager est un programme .NET : sans l'autorisation de compiler à la
+        # volée, il ne démarre plus sous le « hardened runtime ».
+        if [[ "$(basename "$file")" == git-credential-manager ]]; then
+          gcm="$file"
+          codesign --force --options runtime --timestamp --entitlements "$GCM_ENTITLEMENTS" \
+            --sign "$identity" "$file"
+        else
+          codesign --force --options runtime --timestamp --sign "$identity" "$file"
+        fi
         count=$((count + 1))
       fi
     done < <(find "$GIT_DIR_BUNDLED" -type f -print0)
     echo "Git embarqué : $count exécutables signés."
+    # Une fois toutes ses bibliothèques signées : il doit encore démarrer.
+    if [[ -n "$gcm" ]] && ! "$gcm" --version; then
+      echo "::error::git-credential-manager ne démarre plus une fois signé."
+      exit 1
+    fi
   fi
 
   # Notarisation : clé d'API App Store Connect (de préférence), sinon identifiant Apple.
