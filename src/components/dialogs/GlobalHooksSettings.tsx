@@ -20,16 +20,32 @@ import { attempt, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { HookEditor } from '../LazyViews';
 import { Spinner, Switch } from '../ui';
-import { SourcesSettings } from './SourcesSettings';
+import { PlaceTabs, RepoPlace } from './SourcePlaces';
+import { SourcesSettings, type SkillPlace } from './SourcesSettings';
+
+/** Onglet affiché (gardé pendant la session quand on revient aux réglages). */
+let lastPlace: SkillPlace = 'global';
 
 /**
- * Réglages → Hooks : dossier de hooks globaux de Gitsune, appliqués à tous les dépôts.
- * Un hook du même nom dans un dépôt le remplace ; chaque dépôt peut aussi en désactiver
- * un, ou ignorer tous les hooks globaux (paramètres du dépôt).
+ * Réglages → Hooks, en deux onglets (comme Réglages › Skills) :
+ * - « Globaux » : dossier de hooks globaux de Gitsune, appliqués à tous les dépôts. Un hook
+ *   du même nom dans un dépôt le remplace ; chaque dépôt peut aussi en désactiver un, ou
+ *   ignorer tous les hooks globaux (paramètres du dépôt) ;
+ * - « Spécifiques » : hooks des sources posés dans des dépôts choisis (vue Déploiements, ou
+ *   page « Assistants IA » d'un dépôt), liés (`core.hooksPath`) ou copiés dans `.githooks/`.
+ * `place` : onglet à ouvrir (sinon celui de la dernière visite).
  */
-export function GlobalHooksSettings() {
+export function GlobalHooksSettings({ place: initial }: { place?: SkillPlace }) {
   const t = useT();
   const [info, setInfo] = useState<GlobalHooksInfo | null>(null);
+  const [place, setPlaceState] = useState<SkillPlace>(() => {
+    if (initial) lastPlace = initial;
+    return lastPlace;
+  });
+  const setPlace = (next: SkillPlace) => {
+    lastPlace = next;
+    setPlaceState(next);
+  };
   // Hook ouvert dans l'éditeur (`hook` nul : nouveau hook) ; `null` : la liste.
   const [editing, setEditing] = useState<{ hook: string | null } | null>(null);
 
@@ -101,11 +117,32 @@ export function GlobalHooksSettings() {
     );
   }
 
+  if (place === 'repo') {
+    return (
+      <div className="hooks-section skills-section">
+        <PlaceTabs use="hooks" value={place} onChange={setPlace} />
+        <RepoPlace use="hooks" />
+        <SourcesSettings
+          use="hooks"
+          place="repo"
+          global={info}
+          onGlobal={(next) => void refresh(next)}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="hooks-section">
+    <div className="hooks-section skills-section">
+      <PlaceTabs use="hooks" value={place} onChange={setPlace} />
       {/* Sources partagées qui fournissent des hooks (dépôt dédié ou commun) : l'une
           d'elles peut servir de hooks globaux. */}
-      <SourcesSettings use="hooks" global={info} onGlobal={(next) => void refresh(next)} />
+      <SourcesSettings
+        use="hooks"
+        place="global"
+        global={info}
+        onGlobal={(next) => void refresh(next)}
+      />
       <div className="hooks-list-head hooks-global-head">
         <h3>
           <Globe size={15} /> {t('hooks.globalTitle')}

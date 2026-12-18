@@ -1962,6 +1962,8 @@ export interface Source {
   channel: SourceChannel;
   branch: string | null;
   policy: UpdatePolicy;
+  /** Politique automatique : ajouts appliqués sans validation. */
+  autoAccept: AutoAccept;
   accountId: string | null;
   current: string | null;
   currentLabel: string | null;
@@ -1986,6 +1988,19 @@ export interface Source {
    * outils autorisés, exécutables), à valider avant de l'appliquer.
    */
   review?: string[];
+}
+
+/**
+ * Mise à jour automatique : ajouts appliqués sans validation (puis signalés). Les nouveaux
+ * hooks sont toujours retenus.
+ */
+export interface AutoAccept {
+  /** Nouvelles skills. */
+  skills: boolean;
+  /** Outils autorisés (`allowed-tools`) d'une skill modifiés. */
+  tools: boolean;
+  /** Nouveaux fichiers exécutables fournis avec les skills. */
+  executables: boolean;
 }
 
 export interface SourceSkill {
@@ -2050,6 +2065,8 @@ export interface SourceCheck {
   error: AppError | null;
   /** Mise à jour automatique retenue : ce qu'elle ajoute, à valider. */
   review?: string[];
+  /** Mise à jour appliquée d'office : ce qu'elle a ajouté (accepté par les réglages). */
+  added?: string[];
 }
 
 export interface SourcesCheck {
@@ -2079,6 +2096,7 @@ export interface SourceOptions {
   /** Chaîne vide : branche par défaut. */
   branch?: string;
   policy?: UpdatePolicy;
+  autoAccept?: AutoAccept;
   accountId?: string;
   targets?: SkillTarget[];
   excluded?: string[];

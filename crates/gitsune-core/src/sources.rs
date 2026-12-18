@@ -58,6 +58,43 @@ pub enum UpdatePolicy {
     Prompt,
 }
 
+/// Mise à jour automatique : ce qu'une nouvelle version peut ajouter sans être retenue
+/// (appliquée d'office, puis signalée avec le détail). Les nouveaux hooks, lancés par Git à
+/// chaque commit de tous les dépôts, sont toujours retenus.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AutoAccept {
+    /// Nouvelles skills.
+    pub skills: bool,
+    /// Outils autorisés (`allowed-tools`) d'une skill modifiés.
+    pub tools: bool,
+    /// Nouveaux fichiers exécutables fournis avec les skills.
+    pub executables: bool,
+}
+
+impl Default for AutoAccept {
+    /// Une nouvelle skill n'est que du texte lu par l'assistant : acceptée ; des outils ou
+    /// des scripts en plus restent à valider.
+    fn default() -> Self {
+        Self {
+            skills: true,
+            tools: false,
+            executables: false,
+        }
+    }
+}
+
+impl AutoAccept {
+    fn allows(&self, kind: EscalationKind) -> bool {
+        match kind {
+            EscalationKind::Skill => self.skills,
+            EscalationKind::Tools => self.tools,
+            EscalationKind::Executable => self.executables,
+            EscalationKind::Hook | EscalationKind::Unreadable => false,
+        }
+    }
+}
+
 /// Ressources utilisées d'une source : un dépôt commun (hooks et skills), ou un dépôt par
 /// type de ressource. Le reste de son contenu est ignoré (ni proposé, ni déployé).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -124,6 +161,9 @@ pub struct Source {
     pub branch: Option<String>,
     #[serde(default)]
     pub policy: UpdatePolicy,
+    /// Politique automatique : ajouts appliqués sans validation.
+    #[serde(default)]
+    pub auto_accept: AutoAccept,
     /// Compte à utiliser (sinon : d'après l'hôte de l'URL).
     #[serde(default)]
     pub account_id: Option<String>,
@@ -192,6 +232,7 @@ pub struct SourceOptions {
     /// `Some("")` : revenir à la branche par défaut.
     pub branch: Option<String>,
     pub policy: Option<UpdatePolicy>,
+    pub auto_accept: Option<AutoAccept>,
     pub account_id: Option<String>,
     pub targets: Option<Vec<SkillTarget>>,
     pub excluded: Option<Vec<String>>,
@@ -395,6 +436,9 @@ pub struct SourceCheck {
     /// Mise à jour automatique retenue : ce qu'elle ajoute, à valider.
     #[serde(default)]
     pub review: Vec<String>,
+    /// Mise à jour appliquée d'office : ce qu'elle a ajouté (réglages de la source).
+    #[serde(default)]
+    pub added: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -716,6 +760,7 @@ impl SourcesStore {
             channel: input.channel,
             branch: input.branch.clone().filter(|b| !b.trim().is_empty()),
             policy: input.policy.unwrap_or_default(),
+            auto_accept: AutoAccept::default(),
             account_id: input.account_id.clone(),
             current: None,
             current_label: None,
@@ -789,6 +834,9 @@ impl SourcesStore {
             }
             if let Some(policy) = options.policy {
                 s.policy = policy;
+            }
+            if let Some(accept) = options.auto_accept {
+                s.auto_accept = accept;
             }
             if options.account_id.is_some() {
                 s.account_id = options.account_id.clone().filter(|a| !a.is_empty());
@@ -871,6 +919,7 @@ impl SourcesStore {
                 changes: 0,
                 error: None,
                 review: Vec::new(),
+                added: Vec::new(),
             };
             match found {
                 Ok(None) => {
@@ -890,14 +939,25 @@ impl SourcesStore {
                         source.name,
                         changelog.len()
                     );
-                    // Application d'office seulement si la version n'élargit pas ce que la
-                    // source peut faire ; sinon proposée, avec le détail.
-                    let review = if source.policy == UpdatePolicy::Auto {
+                    // Application d'office seulement si ce que la version ajoute est accepté
+                    // par les réglages de la source ; sinon proposée, avec tout le détail.
+                    let auto = source.policy == UpdatePolicy::Auto;
+                    let found = if auto {
                         self.escalations(&source, &target).unwrap_or_else(|e| {
-                            vec![format!("contenu de la nouvelle version illisible : {e}")]
+                            vec![Escalation {
+                                kind: EscalationKind::Unreadable,
+                                text: format!("contenu de la nouvelle version illisible : {e}"),
+                            }]
                         })
                     } else {
                         Vec::new()
+                    };
+                    let held = found.iter().any(|e| !source.auto_accept.allows(e.kind));
+                    let lines: Vec<String> = found.into_iter().map(|e| e.text).collect();
+                    let (review, added) = if held {
+                        (lines, Vec::new())
+                    } else {
+                        (Vec::new(), lines)
                     };
                     if !review.is_empty() {
                         log::warn!(
@@ -914,9 +974,12 @@ impl SourcesStore {
                         s.last_error = None;
                         s.review = review.clone();
                     })?;
-                    if source.policy == UpdatePolicy::Auto && review.is_empty() {
+                    if auto && review.is_empty() {
                         match self.apply(&id) {
-                            Ok(()) => result.applied = Some(label),
+                            Ok(()) => {
+                                result.applied = Some(label);
+                                result.added = added;
+                            }
                             Err(e) => {
                                 result.error = Some(e.clone());
                                 self.update_source(&id, |s| s.last_error = Some(e))?;
@@ -1019,7 +1082,7 @@ impl SourcesStore {
 
     /// Ce que la version `target` ajoute aux droits de la version installée : nouveaux
     /// hooks, nouvelles skills, outils autorisés changés, nouveaux fichiers exécutables.
-    fn escalations(&self, source: &Source, target: &str) -> Result<Vec<String>> {
+    fn escalations(&self, source: &Source, target: &str) -> Result<Vec<Escalation>> {
         let current = capabilities(&self.cache_dir(&source.id), source.scope, source.recursive);
         let next = match source.kind {
             SourceKind::Folder => {
@@ -1634,25 +1697,50 @@ fn capabilities(dir: &Path, scope: SourceScope, recursive: bool) -> Capabilities
     caps
 }
 
+/// Nature d'un ajout d'une version, pour les réglages de la mise à jour automatique.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EscalationKind {
+    Hook,
+    Skill,
+    Tools,
+    Executable,
+    /// Nouvelle version illisible : rien n'est sûr, toujours retenue.
+    Unreadable,
+}
+
+/// Ajout d'une version : sa nature et la phrase à montrer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Escalation {
+    kind: EscalationKind,
+    text: String,
+}
+
 /// Droits ajoutés par `next` par rapport à `current`, en phrases à montrer.
-fn escalations(current: &Capabilities, next: &Capabilities) -> Vec<String> {
+fn escalations(current: &Capabilities, next: &Capabilities) -> Vec<Escalation> {
     let mut out = Vec::new();
+    let mut push = |kind, text| out.push(Escalation { kind, text });
     for hook in next.hooks.difference(&current.hooks) {
-        out.push(format!("nouveau hook « {hook} »"));
+        push(EscalationKind::Hook, format!("nouveau hook « {hook} »"));
     }
     for (skill, tools) in &next.skills {
         match current.skills.get(skill) {
-            None => out.push(format!("nouvelle skill « {skill} »")),
-            Some(before) if before != tools => out.push(format!(
-                "outils autorisés de « {skill} » : {} → {}",
-                before.as_deref().unwrap_or("aucun"),
-                tools.as_deref().unwrap_or("aucun")
-            )),
+            None => push(EscalationKind::Skill, format!("nouvelle skill « {skill} »")),
+            Some(before) if before != tools => push(
+                EscalationKind::Tools,
+                format!(
+                    "outils autorisés de « {skill} » : {} → {}",
+                    before.as_deref().unwrap_or("aucun"),
+                    tools.as_deref().unwrap_or("aucun")
+                ),
+            ),
             Some(_) => {}
         }
     }
     for file in next.executables.difference(&current.executables) {
-        out.push(format!("nouveau fichier exécutable « {file} »"));
+        push(
+            EscalationKind::Executable,
+            format!("nouveau fichier exécutable « {file} »"),
+        );
     }
     out
 }
@@ -2522,6 +2610,86 @@ mod tests {
     }
 
     #[test]
+    fn mise_a_jour_automatique_selon_les_ajouts_acceptes() {
+        let origin = Origin::new();
+        origin.write(
+            "skills/a/SKILL.md",
+            "---\nname: a\nallowed-tools: Read\n---\n# A\n",
+        );
+        origin.commit("a");
+        origin.tag("v1.0.0");
+        let h = home(false);
+        let info = h.store.add(&git_source(&origin), &NoCredentials).unwrap();
+        let id = info.sources[0].source.id.clone();
+        assert_eq!(info.sources[0].source.auto_accept, AutoAccept::default());
+        let set = |accept: Option<AutoAccept>| {
+            h.store
+                .set_options(
+                    &id,
+                    &SourceOptions {
+                        policy: Some(UpdatePolicy::Auto),
+                        auto_accept: accept,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        };
+        set(None);
+
+        // Nouvelle skill (texte seul) : acceptée par défaut, appliquée puis signalée.
+        origin.write("skills/b/SKILL.md", "# B\n");
+        origin.commit("b");
+        origin.tag("v1.1.0");
+        let check = h.store.check(None, &no_creds).unwrap();
+        let r = &check.results[0];
+        assert_eq!(r.applied.as_deref(), Some("v1.1.0"));
+        assert_eq!(r.added, vec!["nouvelle skill « b »".to_string()]);
+        assert!(r.review.is_empty());
+
+        // Nouvelle skill avec un script : l'exécutable n'est pas accepté, tout est retenu.
+        origin.write("skills/c/SKILL.md", "# C\n");
+        origin.write("skills/c/run.sh", "echo c\n");
+        origin.commit("c");
+        origin.tag("v1.2.0");
+        let check = h.store.check(None, &no_creds).unwrap();
+        let r = &check.results[0];
+        assert_eq!(r.applied, None);
+        assert!(r.added.is_empty());
+        let review = r.review.join(" | ");
+        assert!(review.contains("nouvelle skill « c »"), "{review}");
+        assert!(review.contains("skills/c/run.sh"), "{review}");
+
+        // Tout accepté : appliquée au contrôle suivant, avec le détail.
+        set(Some(AutoAccept {
+            skills: true,
+            tools: true,
+            executables: true,
+        }));
+        let check = h.store.check(None, &no_creds).unwrap();
+        let r = &check.results[0];
+        assert_eq!(r.applied.as_deref(), Some("v1.2.0"));
+        assert_eq!(r.added.len(), 2);
+        assert!(check.info.sources[0].source.review.is_empty());
+
+        // Outils élargis : acceptés aussi. Nouveau hook : toujours retenu.
+        origin.write(
+            "skills/a/SKILL.md",
+            "---\nname: a\nallowed-tools: Read, Bash\n---\n# A\n",
+        );
+        origin.commit("outils");
+        origin.tag("v1.3.0");
+        let check = h.store.check(None, &no_creds).unwrap();
+        assert_eq!(check.results[0].applied.as_deref(), Some("v1.3.0"));
+        origin.write("hooks/pre-commit", "#!/bin/sh\n");
+        origin.commit("hook");
+        origin.tag("v1.4.0");
+        let check = h.store.check(None, &no_creds).unwrap();
+        let r = &check.results[0];
+        assert_eq!(r.applied, None);
+        assert_eq!(r.review, vec!["nouveau hook « pre-commit »".to_string()]);
+    }
+
+    #[test]
     fn source_sans_version_suit_sa_branche() {
         let origin = Origin::new();
         origin.write("skills/a/SKILL.md", "# A\n");
@@ -2886,6 +3054,7 @@ mod tests {
             channel: SourceChannel::default(),
             branch: None,
             policy: UpdatePolicy::default(),
+            auto_accept: AutoAccept::default(),
             account_id: None,
             current: None,
             current_label: None,

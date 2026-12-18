@@ -64,7 +64,11 @@ function announce(results: SourceCheck[], silent: boolean) {
   const seen = new Set(announced);
   for (const r of results) {
     if (r.applied) {
-      notify.success(t('sources.notify.applied', { name: r.name, version: r.applied }));
+      // Ajouts acceptés par les réglages de la source : listés (gardés dans la cloche).
+      notify.success(
+        t('sources.notify.applied', { name: r.name, version: r.applied }),
+        r.added?.length ? r.added.map((line) => `• ${line}`).join('\n') : undefined,
+      );
     } else if (r.available) {
       const key = `${r.id}:${r.available}`;
       // Contrôle d'arrière-plan : chaque version n'est annoncée qu'une fois.

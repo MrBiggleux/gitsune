@@ -47,6 +47,8 @@ export type Dialog =
       accountId?: string;
       tab?: 'accounts' | 'ssh';
       workspace?: string;
+      /** Sections Skills et Hooks : onglet ouvert (« Globaux » ou « Spécifiques »). */
+      place?: 'global' | 'repo';
     }
   /** `name` : nom proposé (branche pour une issue). */
   | { kind: 'branch'; path: string; from: string; fromLabel: string; name?: string }

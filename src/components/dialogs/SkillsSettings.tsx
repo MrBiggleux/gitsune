@@ -4,9 +4,7 @@ import {
   ArrowLeft,
   Eye,
   FilePlus,
-  FolderGit2,
   FolderOpen,
-  Globe,
   HardDrive,
   Lock,
   PackageOpen,
@@ -31,15 +29,14 @@ import { SKILL_TARGETS, skillDir, targetDir } from '../../lib/skillTargets';
 import type { PersonalSkill, SkillTarget } from '../../lib/types';
 import { aiOptions, openAiSettings, useAiEnabled } from '../../store/assist';
 import { attempt, notify } from '../../store/toasts';
-import { openDeployments } from '../../store/deployments';
 import { useSources } from '../../store/sources';
-import { useTabs } from '../../store/tabs';
-import { confirm, useUi } from '../../store/ui';
+import { confirm } from '../../store/ui';
 import { AiWritePanel } from '../AiWritePanel';
 import { Markdown } from '../Markdown';
 import { Select } from '../Select';
 import { SpellField } from '../SpellField';
 import { Segmented, Spinner } from '../ui';
+import { PlaceTabs, RepoPlace } from './SourcePlaces';
 import { SourcesSettings, type SkillPlace } from './SourcesSettings';
 
 /** Onglet affiché (gardé pendant la session quand on revient aux réglages). */
@@ -58,12 +55,18 @@ type Editing = { skill: PersonalSkill | null };
  *   partagées déployées là, et skills personnelles (celles d'une source en lecture seule) ;
  * - « Spécifiques » : sources partagées déployées dans des dépôts choisis (vue
  *   Déploiements, ou page « Assistants IA » d'un dépôt).
+ * `place` : onglet à ouvrir (sinon celui de la dernière visite).
  */
-export function SkillsSettings() {
+export function SkillsSettings({ place: initial }: { place?: SkillPlace }) {
   const t = useT();
   const [skills, setSkills] = useState<PersonalSkill[] | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [place, setPlaceState] = useState<SkillPlace>(lastPlace);
+  // Astuce React : l'initialiseur de `useState` ne sert qu'au premier rendu ; l'onglet
+  // demandé (pastille « à valider ») l'emporte sur celui de la dernière visite.
+  const [place, setPlaceState] = useState<SkillPlace>(() => {
+    if (initial) lastPlace = initial;
+    return lastPlace;
+  });
   const setPlace = (next: SkillPlace) => {
     lastPlace = next;
     setPlaceState(next);
@@ -115,27 +118,10 @@ export function SkillsSettings() {
 
   return (
     <div className="hooks-section skills-section">
-      <div className="skills-places">
-        <Segmented<SkillPlace>
-          value={place}
-          onChange={setPlace}
-          options={(['global', 'repo'] as const).map((value) => ({
-            value,
-            title: t(`ai.skills.placeIntro.${value}`),
-            label: (
-              <>
-                {value === 'global' ? <Globe size={13} /> : <FolderGit2 size={13} />}
-                {t(`ai.skills.places.${value}`)}
-                <span className="faint">· {t(`ai.skills.places.${value}Hint`)}</span>
-              </>
-            ),
-          }))}
-        />
-        <p className="faint">{t(`ai.skills.placeIntro.${place}`)}</p>
-      </div>
+      <PlaceTabs use="skills" value={place} onChange={setPlace} />
       {place === 'repo' ? (
         <>
-          <RepoPlace />
+          <RepoPlace use="skills" />
           <SourcesSettings use="skills" place="repo" />
         </>
       ) : (
@@ -187,32 +173,6 @@ function SkillDirs({ skills }: { skills: PersonalSkill[] }) {
         })}
       </ul>
       <p className="faint">{t('ai.skills.dirsDuplicate')}</p>
-    </div>
-  );
-}
-
-/** Onglet « Spécifiques » : où choisir les dépôts qui reçoivent les skills des sources. */
-function RepoPlace() {
-  const t = useT();
-  const installed = useSources((s) => !!s.info?.sources.some((x) => x.current));
-  return (
-    <div className="skills-repo-place">
-      <button
-        type="button"
-        className="btn primary"
-        disabled={!installed}
-        onClick={() => {
-          useUi.getState().close();
-          useTabs.getState().activate(null);
-          openDeployments();
-        }}
-      >
-        <PackageOpen size={14} /> {t('ai.skills.repoDeploy')}
-      </button>
-      <div className="faint">
-        <div>{t('ai.skills.repoDeployHint')}</div>
-        <div>{t('ai.skills.repoSingle')}</div>
-      </div>
     </div>
   );
 }

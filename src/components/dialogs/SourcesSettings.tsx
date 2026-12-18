@@ -25,6 +25,7 @@ import { backend } from '../../lib/backend';
 import { relativeTime } from '../../lib/format';
 import { SKILL_TARGETS, skillDir, targetDir } from '../../lib/skillTargets';
 import type {
+  AutoAccept,
   DeploymentView,
   GlobalHooksInfo,
   RemoteRepo,
@@ -62,9 +63,9 @@ const serves = (scope: SourceScope, use: SourceUse) => scope === 'all' || scope 
 /**
  * Sources partagées d'un onglet des Réglages (Hooks ou Skills) : dépôts Git ou dossiers
  * qui fournissent hooks et skills à l'équipe, un dépôt commun ou un dépôt par type de
- * ressource. Gitsune en garde une copie locale, la vérifie et la met à jour ; les hooks
- * peuvent servir de hooks globaux, les skills sont déployées chez l'utilisateur (`place`
- * « global ») ou dans des dépôts (`place` « repo »).
+ * ressource. Gitsune en garde une copie locale, la vérifie et la met à jour ; hooks et
+ * skills sont déployés chez l'utilisateur (`place` « global » : hooks globaux, dossiers de
+ * skills) ou dans des dépôts (`place` « repo »).
  * `global` / `onGlobal` : hooks globaux partagés avec l'onglet Hooks (sinon lus ici).
  */
 export function SourcesSettings({
@@ -75,8 +76,8 @@ export function SourcesSettings({
 }: {
   use: SourceUse;
   /**
-   * Skills : déploiement montré, dans les dossiers de l'utilisateur (`global`) ou dans les
-   * dépôts (`repo`). Absent (hooks) : tout est montré.
+   * Déploiement montré : chez l'utilisateur (`global`) ou dans les dépôts (`repo`, avec
+   * « Utilisée dans »). Absent : tout est montré.
    */
   place?: SkillPlace;
   global?: GlobalHooksInfo | null;
@@ -738,6 +739,22 @@ function SourceCard({
                     ]}
                   />
                 </Setting>
+                {/* Ajouts appliqués sans validation (les hooks restent toujours retenus). */}
+                {source.policy === 'auto' &&
+                  source.scope !== 'hooks' &&
+                  ACCEPT_KINDS.map((kind) => (
+                    <Setting
+                      key={kind}
+                      title={t(`sources.accept.${kind}`)}
+                      desc={t(`sources.accept.${kind}Desc`)}
+                    >
+                      <Switch
+                        on={source.autoAccept[kind]}
+                        onChange={(on) => set({ autoAccept: { ...source.autoAccept, [kind]: on } })}
+                        label={t(`sources.accept.${kind}`)}
+                      />
+                    </Setting>
+                  ))}
                 {source.kind === 'git' && (
                   <Setting title={t('sources.signedTags')} desc={t('sources.signedTagsSoon')}>
                     <Switch on={false} onChange={() => undefined} label={t('sources.signedTags')} />
@@ -852,6 +869,13 @@ function UsedInPanel({ sourceId }: { sourceId: string }) {
   );
 }
 
+/** Ajouts qu'une mise à jour automatique peut appliquer sans validation (réglables). */
+const ACCEPT_KINDS = [
+  'skills',
+  'tools',
+  'executables',
+] as const satisfies readonly (keyof AutoAccept)[];
+
 /** Version disponible : journal des changements et « Mettre à jour ». */
 function UpdatePanel({ source }: { source: SourceView }) {
   const t = useT();
@@ -965,7 +989,9 @@ function ContentPanel({
           <h4>
             <Webhook size={14} /> {t('sources.hooksTitle')}
             <span className="grow" />
+            {/* Onglet « Spécifiques » : les hooks vont dans les dépôts, pas dans le global. */}
             {content.hooks.length > 0 &&
+              place !== 'repo' &&
               (usedForHooks ? (
                 <>
                   <span className="badge ok">

@@ -4,6 +4,7 @@
  * Tout est simulé en mémoire, comme le reste du moteur de démo.
  */
 import type {
+  AutoAccept,
   AppError,
   DeploymentStatus,
   DeploymentView,
@@ -65,6 +66,9 @@ function scoped(s: DemoSource): SourceContent {
   };
 }
 
+/** Ajouts acceptés d'office par défaut (comme `AutoAccept::default` du moteur). */
+const AUTO_ACCEPT: AutoAccept = { skills: true, tools: false, executables: false };
+
 function initial(): DemoSource[] {
   const team: Source = {
     id: 'equipe-skills-1a2b3c',
@@ -74,6 +78,7 @@ function initial(): DemoSource[] {
     channel: 'stable',
     branch: null,
     policy: 'prompt',
+    autoAccept: { ...AUTO_ACCEPT },
     accountId: null,
     current: '7d1e2f0a9b8c',
     currentLabel: 'v1.3.0',
@@ -230,7 +235,9 @@ export function demoAddSource(input: NewSource): SourcesInfo {
       location,
       channel: input.channel,
       branch: input.branch ?? null,
-      policy: input.policy ?? 'auto',
+      // Comme le moteur : « proposer » sauf choix explicite.
+      policy: input.policy ?? 'prompt',
+      autoAccept: { ...AUTO_ACCEPT },
       accountId: input.accountId ?? null,
       current: 'a1b2c3d4e5f6',
       currentLabel: git
@@ -278,6 +285,7 @@ export function demoSetSourceOptions(id: string, options: SourceOptions): Source
   }
   if (options.branch !== undefined) src.branch = options.branch.trim() || null;
   if (options.policy) src.policy = options.policy;
+  if (options.autoAccept) src.autoAccept = { ...options.autoAccept };
   if (options.accountId !== undefined) src.accountId = options.accountId || null;
   if (options.targets) src.targets = TARGETS.filter((t) => options.targets!.includes(t));
   if (options.excluded) src.excluded = [...options.excluded];
@@ -302,6 +310,7 @@ function apply(s: DemoSource) {
   src.available = null;
   src.availableLabel = null;
   src.changelog = [];
+  src.review = [];
   if (s.next) {
     const before = s.content;
     s.content = s.next;

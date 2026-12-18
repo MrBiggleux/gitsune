@@ -99,13 +99,25 @@ export const sources: Messages['sources'] = {
   review: {
     title: 'This version widens what the source can do',
     hint: 'It was not applied automatically: review these changes before “Update”.',
+    badge: { one: 'Update to review', other: '{count} updates to review' },
+    badgeTitle: 'Held back: they widen what the source can do. Click to review them.',
   },
   policy: {
     auto: 'Automatic',
     prompt: 'Prompted',
     autoDesc:
-      'Applied as soon as they are found, unless they add hooks, skills, allowed tools or executables: then prompted, with the details.',
+      'Applied as soon as they are found, then reported with what they add. A version that adds a hook (run on every commit) is always prompted, with the details; for skills, choose below what applies without review.',
     promptDesc: 'Reported: you read the changelog, then “Update”.',
+  },
+  accept: {
+    skills: 'Apply new skills',
+    skillsDesc: 'A skill is text read by the assistant: added automatically, then reported.',
+    tools: 'Apply changed allowed tools',
+    toolsDesc:
+      'A skill that changes its allowed tools (allowed-tools) can run other tools without asking you.',
+    executables: 'Apply new executables',
+    executablesDesc:
+      'Scripts and programs shipped with the skills, which the assistant can run. Off: the version is held back.',
   },
   signedTags: 'Require signed tags',
   signedTagsSoon: 'Not supported yet: tag signatures are not verified.',
