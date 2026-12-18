@@ -83,6 +83,10 @@ jobs:
     name: Compilation nécessaire ?
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Lecture des releases (`gh release view`) : sans ce droit, le jeton ne voit aucune release
+    # (« release not found »), même dans un dépôt public.
+    permissions:
+      contents: read
     outputs:
       compiler: ${{ steps.decision.outputs.compiler }}
       matrice: ${{ steps.decision.outputs.matrice }}
