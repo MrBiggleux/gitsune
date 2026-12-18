@@ -111,8 +111,18 @@ export const sources: Messages['sources'] = {
     auto: 'Automatska',
     prompt: 'Predložena',
     autoDesc:
-      'Primenjuju se čim se pronađu, osim ako dodaju hookove, skill-ove, dozvoljene alate ili izvršne datoteke: tada se predlažu, sa detaljima.',
+      'Primenjuju se čim se pronađu, pa se prijavljuje šta dodaju. Verzija koja dodaje hook (pokreće se pri svakom commitu) uvek se predlaže, sa detaljima; za skill-ove ispod izaberite šta se primenjuje bez provere.',
     promptDesc: 'Prijavljuju se: pročitate izmene, pa „Ažuriraj”.',
+  },
+  accept: {
+    skills: 'Primeni nove skill-ove',
+    skillsDesc: 'Skill je tekst koji asistent čita: dodaje se automatski, pa se prijavljuje.',
+    tools: 'Primeni izmenjene dozvoljene alate',
+    toolsDesc:
+      'Skill koji menja svoje dozvoljene alate (allowed-tools) može da pokreće druge alate bez pitanja.',
+    executables: 'Primeni nove izvršne datoteke',
+    executablesDesc:
+      'Skripte i programi koji dolaze uz skill-ove, a asistent ih može pokrenuti. Isključeno: verzija se zadržava.',
   },
   signedTags: 'Zahtevaj potpisane tagove',
   signedTagsSoon: 'Još nije podržano: potpisi tagova se ne proveravaju.',

@@ -105,8 +105,18 @@ export const sources = {
     auto: 'Automatiques',
     prompt: 'Proposées',
     autoDesc:
-      'Appliquées dès qu’elles sont trouvées, sauf si elles ajoutent des hooks, des skills, des outils autorisés ou des exécutables : proposées alors, avec le détail.',
+      'Appliquées dès qu’elles sont trouvées, puis signalées avec ce qu’elles ajoutent. Une version qui ajoute un hook (lancé à chaque commit) est toujours proposée, avec le détail ; pour les skills, choisissez ci-dessous ce qui s’applique sans validation.',
     promptDesc: 'Signalées : vous relisez le journal puis « Mettre à jour ».',
+  },
+  accept: {
+    skills: 'Appliquer les nouvelles skills',
+    skillsDesc: 'Une skill est un texte lu par l’assistant : ajoutée d’office, puis signalée.',
+    tools: 'Appliquer les outils autorisés modifiés',
+    toolsDesc:
+      'Une skill qui change ses outils autorisés (allowed-tools) peut lancer d’autres outils sans vous demander.',
+    executables: 'Appliquer les nouveaux exécutables',
+    executablesDesc:
+      'Scripts et programmes fournis avec les skills, que l’assistant peut lancer. Désactivé : la version est retenue.',
   },
   signedTags: 'Exiger des tags signés',
   signedTagsSoon: 'Pas encore pris en charge : la signature des tags n’est pas vérifiée.',

@@ -25,6 +25,7 @@ import { backend } from '../../lib/backend';
 import { relativeTime } from '../../lib/format';
 import { SKILL_TARGETS, skillDir, targetDir } from '../../lib/skillTargets';
 import type {
+  AutoAccept,
   DeploymentView,
   GlobalHooksInfo,
   RemoteRepo,
@@ -738,6 +739,22 @@ function SourceCard({
                     ]}
                   />
                 </Setting>
+                {/* Ajouts appliqués sans validation (les hooks restent toujours retenus). */}
+                {source.policy === 'auto' &&
+                  source.scope !== 'hooks' &&
+                  ACCEPT_KINDS.map((kind) => (
+                    <Setting
+                      key={kind}
+                      title={t(`sources.accept.${kind}`)}
+                      desc={t(`sources.accept.${kind}Desc`)}
+                    >
+                      <Switch
+                        on={source.autoAccept[kind]}
+                        onChange={(on) => set({ autoAccept: { ...source.autoAccept, [kind]: on } })}
+                        label={t(`sources.accept.${kind}`)}
+                      />
+                    </Setting>
+                  ))}
                 {source.kind === 'git' && (
                   <Setting title={t('sources.signedTags')} desc={t('sources.signedTagsSoon')}>
                     <Switch on={false} onChange={() => undefined} label={t('sources.signedTags')} />
@@ -851,6 +868,13 @@ function UsedInPanel({ sourceId }: { sourceId: string }) {
     </div>
   );
 }
+
+/** Ajouts qu'une mise à jour automatique peut appliquer sans validation (réglables). */
+const ACCEPT_KINDS = [
+  'skills',
+  'tools',
+  'executables',
+] as const satisfies readonly (keyof AutoAccept)[];
 
 /** Version disponible : journal des changements et « Mettre à jour ». */
 function UpdatePanel({ source }: { source: SourceView }) {
