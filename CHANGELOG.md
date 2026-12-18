@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.10.0](https://github.com/MrBiggleux/gitsune/compare/v0.9.0...v0.10.0) (2026-12-18)
+
+
+### ✨ Nouveautés
+
+* **mises-a-jour:** mises à jour de Gitsune depuis les releases GitHub ([#127](https://github.com/MrBiggleux/gitsune/issues/127)) ([805f454](https://github.com/MrBiggleux/gitsune/commit/805f454a4ae9a04a8fa8818c6ea630084fbf6106))
+* **sources:** mises à jour automatiques réglables et onglets Hooks ([#119](https://github.com/MrBiggleux/gitsune/issues/119)) ([7bf6ac4](https://github.com/MrBiggleux/gitsune/commit/7bf6ac42a92341f1806270049af7732f6d0f7862))
+
+
+### 📦 Build et dépendances
+
+* **deps:** corrections de sécurité des dépendances ([#126](https://github.com/MrBiggleux/gitsune/issues/126)) ([b96b1b7](https://github.com/MrBiggleux/gitsune/commit/b96b1b757cafab7645fd732328f5bb0d55d0acc4))
+* **kit:** monter le sous-module du Bestiaire (licence MPL-2.0) ([#130](https://github.com/MrBiggleux/gitsune/issues/130)) ([4203875](https://github.com/MrBiggleux/gitsune/commit/420387585ca5d0d3af34e75c6bf619ccb98e4d60))
+* passer la licence de MIT à GPL-3.0 ([#124](https://github.com/MrBiggleux/gitsune/issues/124)) ([5f130bb](https://github.com/MrBiggleux/gitsune/commit/5f130bba7dbd976606db9eb67bb39c0f329d9843))
+
 ## [0.9.0](https://github.com/MrBiggleux/gitsune/compare/v0.8.0...v0.9.0) (2026-12-11)
 
 
