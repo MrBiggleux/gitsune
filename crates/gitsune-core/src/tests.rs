@@ -576,10 +576,16 @@ fn remises() {
 #[test]
 fn remises_tous_les_changements_et_option_conserver() {
     let r = Repo::new();
+    // Nom qui se lit aussi comme un motif ; Windows interdit `*` dans un nom de fichier.
+    let motif = if cfg!(windows) {
+        "d[1].txt"
+    } else {
+        "d[1]*.txt"
+    };
     r.commit("a.txt", "a\n", "base");
     r.commit("b.txt", "b\n", "base b");
     r.commit("c.txt", "c\n", "base c");
-    r.commit("d[1]*.txt", "d\n", "nom à motifs");
+    r.commit(motif, "d\n", "nom à motifs");
     let repo = git2::Repository::open(r.p()).unwrap();
     let stage = |file: &str| {
         let mut index = repo.index().unwrap();
@@ -596,9 +602,9 @@ fn remises_tous_les_changements_et_option_conserver() {
     r.write("src/neuf/ajout.txt", "ajouté\n");
     stage("src/neuf/ajout.txt");
     std::fs::remove_file(Path::new(r.p()).join("c.txt")).unwrap();
-    r.write("d[1]*.txt", "d indexé\n");
-    stage("d[1]*.txt");
-    r.write("d[1]*.txt", "d\n");
+    r.write(motif, "d indexé\n");
+    stage(motif);
+    r.write(motif, "d\n");
     std::fs::create_dir_all(Path::new(r.p()).join("outils")).unwrap();
     r.write("outils/script.sh", "echo\n");
 

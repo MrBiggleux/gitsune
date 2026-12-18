@@ -217,6 +217,8 @@ fn parse_path(text: &str, mark: &str) -> Option<Vec<PathBuf>> {
 mod tests {
     use super::*;
 
+    // Shell de connexion : lu sous macOS et Linux seulement (PATH séparé par `:`).
+    #[cfg(unix)]
     #[test]
     fn parse_path_reads_between_marks() {
         let text =
