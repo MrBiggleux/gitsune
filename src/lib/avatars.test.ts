@@ -10,6 +10,10 @@ describe('avatars', () => {
       'https://avatars.githubusercontent.com/u/12345?s=64&v=4',
     );
     expect(githubNoreplyAvatar('noreply@anthropic.com')).toBeNull();
+    // Committer des fusions faites sur GitHub : son logo, jamais l'avatar de l'auteur.
+    expect(githubNoreplyAvatar('noreply@github.com', 64)).toBe(
+      'https://avatars.githubusercontent.com/u/19864447?s=64&v=4',
+    );
   });
 
   it('empreinte Gravatar (SHA-256, adresse normalisée)', async () => {

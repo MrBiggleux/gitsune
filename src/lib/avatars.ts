@@ -5,11 +5,20 @@
 
 const NOREPLY = /^(?:(\d+)\+)?([^@]+)@users\.noreply\.github\.com$/i;
 
-/** Avatar GitHub d'une adresse noreply (`123+login@…` ou `login@…`), sinon `null`. */
+/** Committer des fusions faites sur GitHub (« GitHub ») : compte `web-flow`, le logo. */
+const GITHUB_ITSELF = 'noreply@github.com';
+const GITHUB_ITSELF_ID = '19864447';
+
+/**
+ * Avatar GitHub d'une adresse noreply (`123+login@…` ou `login@…`), logo de GitHub pour la
+ * sienne, sinon `null`.
+ */
 export function githubNoreplyAvatar(email: string, size = 96): string | null {
-  const match = NOREPLY.exec(email.trim());
-  if (!match) return null;
-  const [, id, login] = match;
+  const address = email.trim();
+  const match = NOREPLY.exec(address);
+  const itself = address.toLowerCase() === GITHUB_ITSELF;
+  if (!match && !itself) return null;
+  const [, id, login] = match ?? ['', GITHUB_ITSELF_ID, 'web-flow'];
   return id
     ? `https://avatars.githubusercontent.com/u/${id}?s=${size}&v=4`
     : `https://github.com/${encodeURIComponent(login)}.png?size=${size}`;
