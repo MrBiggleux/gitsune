@@ -6,6 +6,16 @@
   još nije prevedena prikazuje se na francuskom. CHANGELOG.md se nikada ne menja ručno.
 -->
 
+## 0.10.0
+
+### ✨ Novosti
+
+- **izvori:** značka „Ažuriranje za proveru” na traci kartica dok je automatsko ažuriranje deljenog izvora zadržano, otvara njegove detalje; u režimu „Automatska” svaki izvor bira šta se primenjuje bez provere: novi skill-ovi (podrazumevano da), izmenjeni dozvoljeni alati i nove izvršne datoteke (podrazumevano ne), dok se novi hook uvek zadržava, a automatski primenjeno ažuriranje prijavljuje šta dodaje; Podešavanja › Hookovi dobijaju iste kartice Globalni i Posebni kao Skillovi (hookovi izvora postavljeni u izabrane repozitorijume iz prikaza Postavljanja)
+
+### 📦 Build i zavisnosti
+
+- Licenca promenjena sa MIT na GPL-3.0
+
 ## 0.9.0
 
 ### ✨ Novosti
