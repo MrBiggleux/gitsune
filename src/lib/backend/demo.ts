@@ -510,7 +510,7 @@ const DEMO_SCRIPTS: Record<string, { packages: PackageScripts[]; files: ScriptFi
   },
 };
 
-/** Démo : notes de la version « publiée » sur le site des téléchargements. */
+/** Démo : notes de la version « publiée » dans les releases GitHub. */
 const DEMO_UPDATE_NOTES = `### ✨ Nouveautés
 
 * **pr:** relire dans Gitsune une pull request de l'organisation (clone proposé)
@@ -4648,7 +4648,7 @@ export const demoBackend: Backend = {
       file: { name: `Gitsune_${version}_x64-setup.exe`, size: 43_120_512 },
       signed: true,
       installs: true,
-      pageUrl: 'https://bestiaire-apps.runasp.net/#/',
+      pageUrl: 'https://github.com/MrBiggleux/gitsune/releases',
     };
   },
   async downloadUpdate(_version, opId) {

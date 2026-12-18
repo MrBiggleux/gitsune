@@ -287,11 +287,15 @@
   kit, dépôts illisibles avec une erreur codée), groupes GitLab et projets Azure DevOps (une liste
   des PR ouvertes du groupe ou du projet, gardée une minute, sert aux comptes par dépôt et aux
   PR elles-mêmes).
-- **Mises à jour** (`src-tauri/src/updater.rs`, `src/store/updates.ts`) : manifeste du site
-  Bestiaire (`telechargements/manifeste.json`), version la plus récente au-delà de celle
-  installée, installateur du système téléchargé (progression `gitsune://progress`), vérifié
-  (taille, SHA-256, signature minisign si `GITSUNE_UPDATE_PUBKEY` est compilée) puis lancé ;
-  le moteur garde le chemin du fichier vérifié, l'interface ne donne qu'une version.
+- **Mises à jour** (`src-tauri/src/updater.rs`, `src/store/updates.ts`) : releases GitHub du
+  dépôt (API publique, sans jeton, une requête par recherche), version la plus récente au-delà
+  de celle installée **qui fournit un installateur pour ce système** (macOS et Linux sont
+  compilés à la demande, après Windows), fichier reconnu à son nom, notes tirées du
+  `CHANGELOG.md` du tag ou de sa traduction (`src/help/changelog/<langue>.md`, versions
+  sautées comprises) ; installateur téléchargé (progression `gitsune://progress`), vérifié
+  (taille, SHA-256 du `digest` de l'asset, signature minisign si `GITSUNE_UPDATE_PUBKEY` est
+  compilée) puis lancé ; seuls les assets des releases du dépôt sont acceptés, et le moteur
+  garde le chemin du fichier vérifié, l'interface ne donne qu'une version.
 - **Relecture d'une PR de l'organisation** (`src/lib/reviewPr.ts`,
   `gitsune_core::hosted::find_clone`) : clone local retrouvé parmi les dépôts connus d'après
   leurs remotes, sinon clonage proposé puis vue de relecture.

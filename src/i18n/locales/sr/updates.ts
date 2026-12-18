@@ -1,6 +1,6 @@
 import type { Messages } from '../../index';
 
-/** Ažuriranja Gitsune-a (sajt Bestiaire): oznaka, dijalog, Podešavanja › O programu. */
+/** Ažuriranja Gitsune-a (GitHub izdanja): oznaka, dijalog, Podešavanja › O programu. */
 export const updates: Messages['updates'] = {
   title: 'Ažuriranja',
   badge: 'Verzija {version}',
@@ -11,10 +11,11 @@ export const updates: Messages['updates'] = {
   signed: 'Potpisano',
   signedHint: 'Instalater se proverava potpisom (ključ Gitsune-a) i SHA-256 otiskom.',
   checksum: 'Otisak proveren',
-  checksumHint: 'Instalater se proverava SHA-256 otiskom objavljenim na sajtu (još bez potpisa).',
+  checksumHint:
+    'Instalater se proverava SHA-256 otiskom objavljenim uz GitHub izdanje (još bez potpisa).',
   installRestart: 'Instaliraj i ponovo pokreni',
   downloadOpen: 'Preuzmi i otvori',
-  openSite: 'Pogledaj na sajtu',
+  openSite: 'Pogledaj na GitHub-u',
   later: 'Kasnije',
   skip: 'Preskoči ovu verziju',
   downloading: 'Preuzimanje… {percent} %',
@@ -22,7 +23,7 @@ export const updates: Messages['updates'] = {
   restarting: 'Instalacija u toku: Gitsune će se ponovo pokrenuti.',
   opened: 'Instalater je otvoren: pratite korake, pa ponovo pokrenite Gitsune.',
   noNotes: 'Nema beleški za ovu verziju.',
-  site: 'Stranica za preuzimanje',
+  site: 'Izdanje na GitHub-u',
   settings: {
     current: 'Instalirana verzija: {version}',
     check: 'Proveri sada',
@@ -31,7 +32,7 @@ export const updates: Messages['updates'] = {
     available: 'Dostupna verzija {version}',
     show: 'Prikaži',
     auto: 'Automatski proveravaj ažuriranja',
-    autoDesc: 'Pri pokretanju, pa na svakih 6 sati: jedno čitanje sajta za preuzimanje.',
+    autoDesc: 'Pri pokretanju, pa na svakih 6 sati: jedno čitanje GitHub izdanja.',
     prerelease: 'Nudi probne verzije',
     prereleaseDesc: 'Test verzije (0.6.0-beta.1…), pre konačnog izdanja.',
     skipped: 'Verzija {version} preskočena',

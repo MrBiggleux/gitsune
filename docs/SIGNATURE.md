@@ -89,10 +89,11 @@ codesign --verify --deep --strict --verbose=2 /Applications/Gitsune.app
 
 # Signature des mises à jour
 
-Gitsune se met à jour depuis le site Bestiaire (`src-tauri/src/updater.rs`) : il lit
-`telechargements/manifeste.json`, télécharge l'installateur de son système et en vérifie la
-taille et l'empreinte SHA-256 publiées. L'empreinte ne protège que d'un fichier abîmé : si le
-site était compromis, elle le serait avec lui. La **signature** (minisign, celle de
+Gitsune se met à jour depuis les releases GitHub du dépôt (`src-tauri/src/updater.rs`) : il
+lit l'API des releases, télécharge l'installateur de son système et en vérifie la taille et
+l'empreinte SHA-256 publiées par GitHub (`digest` de l'asset). L'empreinte ne protège que
+d'un fichier abîmé : si la release était remplacée (compte ou jeton compromis), elle le
+serait avec elle. La **signature** (minisign, celle de
 `tauri signer`) protège de ce cas : seul le détenteur de la clé privée peut signer, et la clé
 publique est compilée dans Gitsune. Dès qu'elle y est, une mise à jour sans signature valide
 est refusée.
@@ -121,13 +122,13 @@ La CI (`release.yml`) compile alors la clé publique dans Gitsune et signe chaqu
 installateur : `Gitsune_x.y.z_x64-setup.exe.sig` à côté de l'installateur, dans la release
 GitHub (et dans les artefacts d'une exécution manuelle).
 
-## 3. Publier sur le site
+## 3. Dans la release
 
-Copier le `.sig` dans le même dossier que l'installateur sur le site
-(`telechargements/gitsune/x.y.z/`), pour que le manifeste le liste : Gitsune le cherche sous le
-nom de l'installateur suivi de `.sig`. Tant que la clé publique n'est pas compilée (variable
-absente), Gitsune vérifie seulement l'empreinte ; la pastille du dialogue de mise à jour
-indique « Empreinte vérifiée » au lieu de « Signée ».
+Rien à copier : Gitsune cherche le `.sig` parmi les assets de la release, sous le nom de
+l'installateur suivi de `.sig`. Une release publiée à la main (`npm run publication --
+--release`) doit donc joindre aussi les `.sig`. Tant que la clé publique n'est pas compilée
+(variable absente), Gitsune vérifie seulement l'empreinte ; la pastille du dialogue de mise
+à jour indique « Empreinte vérifiée » au lieu de « Signée ».
 
 # Signature Windows (Authenticode)
 

@@ -710,7 +710,8 @@ export interface Backend {
   /** Vérifie un compte avant de l'enregistrer (jeton saisi, sinon celui du trousseau). */
   checkAccountInput(input: AccountInput): Promise<AccountCheck>;
   /** Version plus récente de Gitsune (`null` : à jour) ; préversions si `prerelease`. */
-  checkUpdate(prerelease: boolean): Promise<UpdateInfo | null>;
+  /** `language` : langue des notes de version (`fr`, `en`, `sr`). */
+  checkUpdate(prerelease: boolean, language: string): Promise<UpdateInfo | null>;
   /** Télécharge et vérifie (empreinte, signature) l'installateur de `version`. */
   downloadUpdate(version: string, opId: string): Promise<void>;
   /** Lance l'installateur téléchargé (Gitsune se ferme), ou l'ouvre. */

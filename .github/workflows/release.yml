@@ -268,8 +268,8 @@ jobs:
         env:
           GITSUNE_UPDATE_PUBKEY: ${{ vars.GITSUNE_UPDATE_PUBKEY }}
 
-      # Signature des installateurs pour les mises à jour (`.sig` à publier à côté sur le
-      # site) ; rien sans la clé privée.
+      # Signature des installateurs pour les mises à jour (`.sig` joints à la release, où
+      # Gitsune les cherche) ; rien sans la clé privée.
       - name: Signer les installateurs (mises à jour)
         shell: bash
         env:
