@@ -8,7 +8,10 @@ s'ouvre normalement.
 La CI s'en charge (`release.yml`, `scripts/macos-signing.sh`) dès que les secrets ci-dessous
 existent ; sans eux, l'installateur est construit sans signature, comme avant. Le Git
 embarqué (Git LFS) est signé aussi : Apple refuse de notariser une application dont un
-exécutable n'est pas signé par le même développeur.
+exécutable n'est pas signé par le même développeur. Parmi eux, `git-credential-manager` (.NET)
+reçoit l'autorisation de compiler à la volée (`scripts/git-credential-manager.entitlements`),
+sans laquelle il ne démarre plus ; le script le lance après l'avoir signé et arrête le job s'il
+échoue.
 
 ## 1. Certificat Developer ID Application
 
