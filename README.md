@@ -157,4 +157,6 @@ libgit2 (aucune installation de Git requise) et range les secrets dans le trouss
 
 ## Licence
 
-MIT
+[GNU GPL v3.0](LICENSE) (`GPL-3.0-only`), © 2026 MrBiggleux. Gitsune peut être utilisé, étudié,
+modifié et redistribué ; une version modifiée qui est distribuée doit l'être sous la même
+licence, avec son code source. Les versions jusqu'à la 0.9.0 ont été publiées sous licence MIT.

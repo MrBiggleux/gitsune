@@ -570,7 +570,7 @@ export const dialogs = {
     add: 'Ajouter',
     myIdentity: 'Mon identité Git',
     noIdentity: 'Aucune adresse dans la configuration Git globale (user.email)',
-    version: 'Version {version} · licence MIT',
+    version: 'Version {version} · licence GPL-3.0',
     tagline: 'Client Git de bureau — moteur libgit2 embarqué, rien d’autre à installer.',
     help: 'Aide',
     helpDesc: 'Guide d’utilisation de Gitsune, raccourcis et notes de version.',
