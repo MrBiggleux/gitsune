@@ -90,9 +90,9 @@ compilé avec l'application pour les clés SSH ed25519 : le Perl de Git pour Win
 convient pas, `OPENSSL_SRC_PERL` peut désigner le bon).
 
 Le code partagé de la suite (connecteurs GitHub et Jira, client HTTP) vient du kit du
-Bestiaire, sous-module privé `vendor/bestiaire` : `git clone --recurse-submodules`, ou
-`git submodule update --init` après un clone. La CI le lit avec le secret `BESTIAIRE_TOKEN`
-(jeton à grain fin limité au dépôt `bestiaire`, Contents en lecture seule).
+Bestiaire, sous-module `vendor/bestiaire` : `git clone --recurse-submodules`, ou
+`git submodule update --init` après un clone. Le dépôt du kit est public : ni le clone ni la
+CI n'ont besoin de jeton.
 
 ```sh
 npm install

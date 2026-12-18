@@ -19,8 +19,8 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
   à jour du sous-module). Ordre : fusionner la PR du kit, remonter le sous-module sur le
   commit de `main` obtenu, puis la PR de Gitsune. Cargo : dépendances `path`,
   `exclude = ["vendor"]` ; TypeScript : alias `@bestiaire/*` (types seulement dans les
-  moteurs `tauri.ts` / `demo.ts`). CI : `submodules: true` et le secret `BESTIAIRE_TOKEN`
-  (jeton à grain fin, Contents en lecture seule sur `bestiaire`). Docs : section « Kit du
+  moteurs `tauri.ts` / `demo.ts`). CI : `submodules: true`, sans jeton (`bestiaire` est
+  public). Docs : section « Kit du
   Bestiaire » de docs/ARCHITECTURE.md.
 - Aides IA (désactivées par défaut) : couche `bestiaire-ai` du kit (fournisseurs, flux
   annulables, Copilot CLI, clés `ai:<fournisseur>` au trousseau) par le service `Ai`
@@ -67,9 +67,9 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
 - Textes de l'interface, commentaires et docs en français. Quelques « astuce React : … » en
   commentaire sont bienvenus (l'auteur apprend React).
 - Titres de PR / commits en Conventional Commits.
-- CI (dépôt privé, minutes Actions limitées ; macOS compte ×10, Windows ×2, épuisées par les
-  projets de la suite) : **aucune CI sur les PR ni les commits**, les minutes sont réservées
-  aux releases (`release.yml` : release-please sur `main` ; installateur Windows seul sur un
+- CI (dépôt public : minutes des runners standard non comptées ; une PR venue d'un fork attend
+  l'approbation de l'auteur) : **aucune CI sur les PR ni les commits**, seulement les
+  releases (`release.yml` : release-please sur `main` ; installateur Windows seul sur un
   tag, macOS et Linux à la demande : Actions › Release › Run workflow, avec le tag de la
   release à compléter). Tout
   vérifier en local avant de pousser, regrouper les commits en un seul push, relire le titre
@@ -77,7 +77,11 @@ Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (lib
   merge » : avec un commit de fusion, release-please compte la PR deux fois (le commit et la fusion). `ci.yml`, `ci-macos.yml`
   et `pr-title.yml` restent lançables à la main (Actions › Run workflow) ; pour les remettre
   sur les PR, rétablir leurs déclencheurs (indiqués en tête de chaque fichier). Ne jamais
-  pousser un commit vide ni relancer un job pour rien.
+  pousser un commit vide ni relancer un job pour rien. Actions épinglées par SHA
+  (`@<sha> # vX.Y.Z`, Dependabot les monte).
+- Dépôt public, l'auteur seul y contribue : rien de privé dans un fichier, un message de commit
+  ni un journal Actions (secret, adresse interne, donnée personnelle) ; les journaux sont publics
+  et les variables Actions n'y sont pas masquées (une valeur sensible va dans un secret).
 - Installateurs : Windows, Linux et macOS Apple Silicon seulement ; jamais d'installateur macOS
   Intel (x86_64) ni universel (Apple abandonne les Mac Intel après macOS 26).
 

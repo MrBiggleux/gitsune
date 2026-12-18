@@ -1,0 +1,8 @@
+# Contributions
+
+Gitsune est public pour être lu et réutilisé (licence MIT), mais il est maintenu par son auteur
+seul : les pull requests extérieures ne sont pas fusionnées.
+
+- Un bug ou une idée : une issue, avec le modèle proposé.
+- Une faille de sécurité : voir [SECURITY.md](SECURITY.md), jamais une issue publique.
+- Vous pouvez librement forker le dépôt et adapter le code selon la licence.

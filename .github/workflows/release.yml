@@ -4,7 +4,7 @@
 #    version de package.json et Cargo) ;
 # 2. quand cette PR est fusionnée, il crée le tag et la release GitHub ;
 # 3. l'installateur Windows est alors construit et attaché à la release (macOS et Linux : à la
-#    demande, ci-dessous ; les minutes macOS comptent ×10).
+#    demande, ci-dessous).
 # Un tag `v*` poussé à la main (première version, rattrapage) construit et publie de même,
 # sauf publication locale (job `verifier` : release déjà pourvue, variable PUBLICATION_LOCALE).
 # Exécution manuelle (Actions › Release › Run workflow) : plateformes cochées (macOS et Linux
@@ -169,9 +169,8 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || '' }}
           persist-credentials: false
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`, secret BESTIAIRE_TOKEN).
+          # Kit du Bestiaire (sous-module public `vendor/bestiaire`, lu sans jeton).
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
 
       - name: Dépendances système (Linux)
         if: matrix.platform == 'ubuntu-22.04'
