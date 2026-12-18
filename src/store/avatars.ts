@@ -175,7 +175,9 @@ export const useAvatars = create<AvatarsState>()(
     },
     {
       name: 'gitsune.avatars',
-      version: 1,
+      // 2 : le committer recevait l'avatar de l'auteur, réponses gardées à redemander.
+      version: 2,
+      migrate: () => ({ hosted: {} }),
       // Seules les réponses des hébergeurs sont gardées (les empreintes se recalculent).
       partialize: ({ hosted }) => ({ hosted }),
       storage,

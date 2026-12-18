@@ -143,7 +143,33 @@ pub async fn commit_pull_request(
 /// Commits demandés par requête GraphQL (alias `c0`, `c1`… dans une seule requête).
 const AVATAR_BATCH: usize = 50;
 
-/// Avatars des auteurs : le compte GitHub lié à l'adresse d'un commit (`author.user`).
+/// Personnes d'un commit et leur compte GitHub : auteur, committer et co-auteurs.
+const COMMIT_PEOPLE: &str =
+    "author { ...p } committer { ...p } authors(first: 20) { nodes { ...p } }";
+const COMMIT_PERSON: &str = "fragment p on GitActor { email user { avatarUrl(size: 96) } }";
+
+/// Avatar de la personne de ce commit qui porte l'adresse demandée : le committer n'est pas
+/// l'auteur (fusion sur GitHub, rebase), qui ne doit pas lui prêter son avatar. Adresse absente
+/// du commit (réécrite par un `.mailmap`, statistiques) : c'est celle de l'auteur.
+fn avatar_in(commit: &Value, email: &str) -> Option<String> {
+    let people = || {
+        [&commit["author"], &commit["committer"]]
+            .into_iter()
+            .chain(commit["authors"]["nodes"].as_array().into_iter().flatten())
+    };
+    people()
+        .find(|p| {
+            p["email"]
+                .as_str()
+                .is_some_and(|e| e.trim().eq_ignore_ascii_case(email.trim()))
+        })
+        .unwrap_or(&commit["author"])["user"]["avatarUrl"]
+        .as_str()
+        .map(str::to_string)
+}
+
+/// Avatars des personnes d'un commit (auteur, committer, co-auteurs) : le compte GitHub lié à
+/// leur adresse.
 pub async fn avatars(
     account: &Account,
     token: &str,
@@ -159,13 +185,13 @@ pub async fn avatars(
             .filter(|(_, r)| r.sha.chars().all(|c| c.is_ascii_hexdigit()))
             .map(|(i, r)| {
                 format!(
-                    "c{i}: object(oid: \"{}\") {{ ... on Commit {{ author {{ user {{ avatarUrl(size: 96) }} }} }} }}\n",
+                    "c{i}: object(oid: \"{}\") {{ ... on Commit {{ {COMMIT_PEOPLE} }} }}\n",
                     r.sha
                 )
             })
             .collect();
         let query = format!(
-            "query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ {fields} }} }}"
+            "query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ {fields} }} }} {COMMIT_PERSON}"
         );
         // Données partielles admises : un commit inconnu n'empêche pas les autres.
         let reply = github()
@@ -178,9 +204,7 @@ pub async fn avatars(
             .map_err(kit::error)?;
         let repository = &reply.data["repository"];
         for (i, request) in batch.iter().enumerate() {
-            let url = repository[format!("c{i}")]["author"]["user"]["avatarUrl"]
-                .as_str()
-                .map(str::to_string);
+            let url = avatar_in(&repository[format!("c{i}")], &request.email);
             out.push(AvatarResult {
                 email: request.email.clone(),
                 url,
@@ -232,6 +256,28 @@ pub async fn upload_key(
 mod tests {
     use super::*;
     use bestiaire_connectors::github as kit_gh;
+
+    /// Fusion faite sur GitHub : l'auteur et le co-auteur ont un compte, le committer non.
+    #[test]
+    fn avatar_de_la_bonne_personne() {
+        let person = |email: &str, avatar: Option<&str>| json!({ "email": email, "user": avatar.map(|a| json!({ "avatarUrl": a })) });
+        let commit = json!({
+            "author": person("lea@exemple.fr", Some("https://a/lea")),
+            "committer": person("noreply@github.com", None),
+            "authors": { "nodes": [
+                person("lea@exemple.fr", Some("https://a/lea")),
+                person("Bob@Exemple.fr", Some("https://a/bob")),
+            ] },
+        });
+        let avatar = |email: &str| avatar_in(&commit, email);
+        assert_eq!(avatar("Lea@exemple.fr").as_deref(), Some("https://a/lea"));
+        assert_eq!(avatar("noreply@github.com"), None);
+        assert_eq!(avatar("bob@exemple.fr").as_deref(), Some("https://a/bob"));
+        // Adresse réécrite par un `.mailmap` : celle de l'auteur.
+        assert_eq!(avatar("lea@ancien.fr").as_deref(), Some("https://a/lea"));
+        // Commit inconnu de GitHub.
+        assert_eq!(avatar_in(&Value::Null, "lea@exemple.fr"), None);
+    }
 
     fn account(host: &str) -> Account {
         Account {
