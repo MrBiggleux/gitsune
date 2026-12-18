@@ -4,7 +4,7 @@
 //
 //   node scripts/git-bundle.mjs              télécharge (remplace l'existant)
 //   node scripts/git-bundle.mjs --if-missing ne fait rien si Git est déjà là
-//   node scripts/git-bundle.mjs --lock       note les empreintes des archives des trois
+//   node scripts/git-bundle.mjs --lock       note les empreintes des archives des quatre
 //                                            systèmes dans scripts/git-bundle.lock.json
 //
 // GITHUB_TOKEN (facultatif) évite la limite de requêtes anonymes de l'API GitHub.
@@ -99,11 +99,12 @@ async function download(suffix) {
 }
 
 if (lockMode) {
-  // Archives livrées : Windows x64, macOS Apple Silicon, Linux x64.
+  // Archives livrées : Windows x64, macOS Apple Silicon, Linux x64 et ARM64.
   const suffixes = [
     assetSuffix('win32', 'x64'),
     assetSuffix('darwin', 'arm64'),
     assetSuffix('linux', 'x64'),
+    assetSuffix('linux', 'arm64'),
   ];
   const sha256 = {};
   for (const suffix of suffixes) sha256[suffix] = (await download(suffix)).actual;

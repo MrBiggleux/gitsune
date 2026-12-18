@@ -156,7 +156,7 @@ Azure Trusted Signing demande une autre étape (`signCommand`).
   (`.github/dependabot.yml`) propose les mises à jour une fois par mois, en une seule PR.
 - **Git embarqué figé** : version et empreintes attendues dans
   `scripts/git-bundle.lock.json`. Après un changement de version, lancer une fois
-  `node scripts/git-bundle.mjs --lock` (télécharge les trois archives, vérifie l'empreinte
+  `node scripts/git-bundle.mjs --lock` (télécharge les quatre archives, vérifie l'empreinte
   publiée, note les empreintes) et commiter le fichier.
 - **Attestation de provenance** des installateurs (`actions/attest-build-provenance`) : active
   quand le dépôt est public (GitHub ne la propose aux dépôts privés qu'avec Enterprise Cloud).
