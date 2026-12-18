@@ -135,6 +135,9 @@ pub fn run() {
         .plugin(applog::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // Mises à jour depuis les releases GitHub (`updater.rs`) : cherchées, téléchargées et
+        // installées à la demande de l'interface, jamais d'elles-mêmes.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             log::info!("Gitsune {} démarré", app.package_info().version);
             // PATH du shell de connexion, lu en tâche de fond pour les hooks (node, python…).
@@ -154,6 +157,7 @@ pub fn run() {
                 }
             }
             app.manage(applog::FrontLimiter::default());
+            app.manage(updater::UpdateState::default());
             let config = app.path().app_config_dir()?;
             let secrets: Arc<dyn secrets::SecretStore> = Arc::new(KeyringStore::new());
             let accounts = AccountStore::load(config.join("accounts.json"), secrets.clone());

@@ -67,7 +67,6 @@ import type {
   ScriptScan,
   TerminalProfile,
   DisplayInfo,
-  InstallOutcome,
   UpdateInfo,
   HostedRepo,
   DeviceCode,
@@ -712,10 +711,10 @@ export interface Backend {
   /** Version plus récente de Gitsune (`null` : à jour) ; préversions si `prerelease`. */
   /** `language` : langue des notes de version (`fr`, `en`, `sr`). */
   checkUpdate(prerelease: boolean, language: string): Promise<UpdateInfo | null>;
-  /** Télécharge et vérifie (empreinte, signature) l'installateur de `version`. */
+  /** Télécharge le paquet de `version` et vérifie sa signature ; rien n’est installé. */
   downloadUpdate(version: string, opId: string): Promise<void>;
-  /** Lance l'installateur téléchargé (Gitsune se ferme), ou l'ouvre. */
-  installUpdate(): Promise<InstallOutcome>;
+  /** Installe le paquet téléchargé et redémarre (ne revient qu’en cas d’échec). */
+  installUpdate(): Promise<void>;
   /** Connexion Microsoft Entra ID (Azure DevOps) : code à saisir dans le navigateur. */
   entraStart(organization: string): Promise<DeviceCode>;
   /** Attend la saisie du code, puis vérifie le compte dans l'organisation. */

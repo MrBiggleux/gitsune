@@ -92,14 +92,11 @@ codesign --verify --deep --strict --verbose=2 /Applications/Gitsune.app
 
 # Signature des mises à jour
 
-Gitsune se met à jour depuis les releases GitHub du dépôt (`src-tauri/src/updater.rs`) : il
-lit l'API des releases, télécharge l'installateur de son système et en vérifie la taille et
-l'empreinte SHA-256 publiées par GitHub (`digest` de l'asset). L'empreinte ne protège que
-d'un fichier abîmé : si la release était remplacée (compte ou jeton compromis), elle le
-serait avec elle. La **signature** (minisign, celle de
-`tauri signer`) protège de ce cas : seul le détenteur de la clé privée peut signer, et la clé
-publique est compilée dans Gitsune. Dès qu'elle y est, une mise à jour sans signature valide
-est refusée.
+Gitsune se met à jour depuis les releases GitHub du dépôt (`src-tauri/src/updater.rs`,
+`tauri-plugin-updater`). Chaque release porte `latest.json` : l'adresse et la **signature**
+(minisign, celle de `tauri signer`) du paquet de chaque système. Seul le détenteur de la clé
+privée peut signer ; la clé publique est dans `src-tauri/tauri.conf.json`
+(`plugins.updater.pubkey`) : un paquet dont la signature ne correspond pas n'est jamais installé.
 
 ## 1. Créer la paire de clés (une fois)
 
@@ -109,29 +106,27 @@ npx tauri signer generate -w ~/.tauri/gitsune-updates.key
 
 Garder la clé privée et son mot de passe en lieu sûr : sans eux, plus aucune mise à jour ne
 pourra être signée (il faudrait publier une version à installer à la main avec une nouvelle
-clé publique).
+clé publique). **Une clé par application** : avec celle d'une autre, les copies installées
+refusent les versions suivantes (c'est arrivé à l'installateur Windows de la 0.10.0).
 
-## 2. Secrets et variable GitHub
+## 2. Secrets GitHub
 
 Settings › Secrets and variables › Actions :
 
-| Nom                                  | Type         | Valeur                                            |
-| ------------------------------------ | ------------ | ------------------------------------------------- |
-| `TAURI_SIGNING_PRIVATE_KEY`          | secret       | contenu de `gitsune-updates.key`                  |
-| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | secret       | son mot de passe                                  |
-| `GITSUNE_UPDATE_PUBKEY`              | **variable** | contenu de `gitsune-updates.key.pub` (pas secret) |
+| Nom                                  | Valeur                           |
+| ------------------------------------ | -------------------------------- |
+| `TAURI_SIGNING_PRIVATE_KEY`          | contenu de `gitsune-updates.key` |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | son mot de passe                 |
 
-La CI (`release.yml`) compile alors la clé publique dans Gitsune et signe chaque
-installateur : `Gitsune_x.y.z_x64-setup.exe.sig` à côté de l'installateur, dans la release
-GitHub (et dans les artefacts d'une exécution manuelle).
+Avec eux, `release.yml` construit aussi les paquets de mise à jour
+(`src-tauri/tauri.updater.conf.json`, à part : une construction locale n'a pas la clé), joint
+leurs signatures et complète `latest.json` à la fin de chaque système.
 
 ## 3. Dans la release
 
-Rien à copier : Gitsune cherche le `.sig` parmi les assets de la release, sous le nom de
-l'installateur suivi de `.sig`. Une release publiée à la main (`npm run publication --
---release`) doit donc joindre aussi les `.sig`. Tant que la clé publique n'est pas compilée
-(variable absente), Gitsune vérifie seulement l'empreinte ; la pastille du dialogue de mise
-à jour indique « Empreinte vérifiée » au lieu de « Signée ».
+Rien à copier. Une release publiée à la main (`npm run publication -- --release`) n'a pas de
+`latest.json` : elle n'est pas proposée en mise à jour. Les `.sig` joints servent à Gitsune 0.11.0
+et avant, qui cherchaient l'installateur et sa signature par leur nom.
 
 # Signature Windows (Authenticode)
 

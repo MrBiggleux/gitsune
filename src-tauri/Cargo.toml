@@ -43,11 +43,12 @@ futures = "0.3"
 # Attente entre deux interrogations (connexion Microsoft), réponse WinHTTP en `http::Response`.
 tokio = { version = "1", features = ["time"] }
 http = "1"
-# Mises à jour : versions, empreinte SHA-256 et signature minisign des installateurs.
+# Mises à jour depuis les releases GitHub (`updater.rs`) : comparaison des versions, puis
+# téléchargement, vérification de la signature et installation sur place.
 semver = "1"
+tauri-plugin-updater = "2"
 sha2 = "0.10"
 base64 = "0.22"
-minisign-verify = "0.2"
 notify = "8"
 # Dossiers à surveiller : ceux que .gitignore n’exclut pas (inotify, un par dossier).
 ignore = "0.4"
@@ -107,3 +108,6 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
 keyring = { version = "3", features = ["linux-native-sync-persistent", "crypto-rust"] }
 
 [dev-dependencies]
+# Application factice et exécuteur des essais réseau (`updater.rs`).
+tauri = { version = "2", features = ["test"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

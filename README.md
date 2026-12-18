@@ -134,9 +134,8 @@ npm run publication -- --notes-seules
   ces fichiers sont remis en l'état, même après une erreur ou un Ctrl+C.
 - **Signatures des mises à jour** : avec `TAURI_SIGNING_PRIVATE_KEY` (contenu de la clé) ou
   `TAURI_SIGNING_PRIVATE_KEY_PATH` (son chemin), et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`,
-  chaque installateur reçoit son `.sig`, publié à côté
-  (dossier du site et release). Avec `GITSUNE_UPDATE_PUBKEY` (clé publique compilée, qui fait
-  exiger les signatures), la clé privée est obligatoire : sinon le script refuse de publier.
+  chaque installateur reçoit son `.sig`, publié à côté (dossier du site et release). Une release
+  publiée ainsi n'a pas de `latest.json` : elle n'est pas proposée en mise à jour automatique.
 - **Systèmes** : chaque poste ne produit que ses installateurs ; compiler sur chaque système
   puis réunir les dossiers (un dossier existant est complété). Une préversion non numérique
   (`-beta.1`) n'a pas d'installateur MSI : WiX la refuse, seul l'installateur NSIS est produit.

@@ -19,9 +19,9 @@
 # suivante devient alors 0.5.0) ; nouvelle série de préversions : le remettre à `true`.
 # macOS : signé (Developer ID) et notarisé si les secrets Apple sont définis
 # (scripts/macos-signing.sh, docs/SIGNATURE.md) ; sinon construit sans signature.
-# Mises à jour : avec la clé `TAURI_SIGNING_PRIVATE_KEY` (secret) et la variable
-# `GITSUNE_UPDATE_PUBKEY`, chaque installateur reçoit sa signature `.sig` et la clé publique
-# est compilée dans Gitsune, qui refuse alors une mise à jour non signée (docs/SIGNATURE.md).
+# Mises à jour : avec la clé `TAURI_SIGNING_PRIVATE_KEY` (secret), chaque installateur reçoit sa
+# signature `.sig` et tauri-action tient à jour `latest.json`, lu par Gitsune ; la clé publique
+# est dans tauri.conf.json (docs/SIGNATURE.md). Sans elle (fork) : installateurs seuls.
 name: Release
 
 on:
@@ -260,54 +260,61 @@ jobs:
             Write-Host $config
           }
 
+      # Paquets de mise à jour (signatures, archive macOS, latest.json) seulement avec la clé :
+      # sans elle, `tauri build` refuserait de les produire.
+      - name: Options de construction
+        id: options
+        shell: bash
+        env:
+          SIGNATURE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          ARGS: ${{ matrix.args }}
+        run: |
+          args="$ARGS"
+          if [ "$SIGNATURE" = true ]; then
+            args="$args --config src-tauri/tauri.updater.conf.json"
+          else
+            echo "::warning::Pas de clé de signature des mises à jour : installateurs seuls."
+          fi
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+
       - name: Construire et publier
         if: env.TAG != ''
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Clé publique des mises à jour, compilée dans Gitsune (vide : empreinte seule).
-          GITSUNE_UPDATE_PUBKEY: ${{ vars.GITSUNE_UPDATE_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ env.TAG }}
           releaseName: Gitsune ${{ env.TAG }}
           releaseDraft: false
-          args: ${{ matrix.args }}
+          args: ${{ steps.options.outputs.args }}
+          # Entrée Windows sans type d'installation : l'installateur NSIS (`-setup.exe`).
+          updaterJsonPreferNsis: true
 
       - name: Construire seulement
         if: env.TAG == ''
-        run: npx tauri build ${{ matrix.args }}
+        shell: bash
         env:
-          GITSUNE_UPDATE_PUBKEY: ${{ vars.GITSUNE_UPDATE_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          ARGS: ${{ steps.options.outputs.args }}
+        run: npx tauri build $ARGS
 
-      # Signature des installateurs pour les mises à jour (`.sig` joints à la release, où
-      # Gitsune les cherche) ; rien sans la clé privée.
-      - name: Signer les installateurs (mises à jour)
+      # Gitsune 0.11.0 et avant, sous macOS, se met à jour par l'image disque et sa signature,
+      # que Tauri ne produit pas (les autres `.sig` viennent de la construction).
+      - name: Signer l'image disque (Gitsune 0.11.0 et avant)
+        if: matrix.platform == 'macos-latest' && steps.options.outputs.args != matrix.args
         shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PUBLISH: ${{ env.TAG != '' }}
         run: |
-          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            echo "Pas de clé de signature des mises à jour : étape sautée."
-            exit 0
-          fi
-          # `find` plutôt que `**` : le bash de macOS (3.2) n'a pas l'option globstar.
-          files=()
-          while IFS= read -r -d '' f; do files+=("$f"); done < <(
-            find target -path '*/release/bundle/*' \( -path '*/nsis/*.exe' -o -path '*/msi/*.msi' \
-              -o -path '*/dmg/*.dmg' -o -path '*/appimage/*.AppImage' -o -path '*/deb/*.deb' \
-              -o -path '*/rpm/*.rpm' \) -type f -print0
-          )
-          echo "Installateurs à signer : ${#files[@]}"
-          for f in "${files[@]}"; do
-            npx tauri signer sign "$f"
-          done
-          if [ "$PUBLISH" = "true" ] && [ ${#files[@]} -gt 0 ]; then
-            sigs=()
-            for f in "${files[@]}"; do sigs+=("$f.sig"); done
-            gh release upload "$TAG" "${sigs[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          dmg=$(find target -path '*/release/bundle/dmg/*.dmg' -type f | head -1)
+          npx tauri signer sign "$dmg"
+          if [ -n "$TAG" ]; then
+            gh release upload "$TAG" "$dmg.sig" --clobber --repo "$GITHUB_REPOSITORY"
           fi
 
       # Provenance (SLSA) des installateurs, vérifiable par `gh attestation verify` : GitHub ne

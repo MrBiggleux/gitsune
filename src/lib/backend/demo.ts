@@ -4646,8 +4646,6 @@ export const demoBackend: Backend = {
       notes: DEMO_UPDATE_NOTES,
       prerelease,
       file: { name: `Gitsune_${version}_x64-setup.exe`, size: 43_120_512 },
-      signed: true,
-      installs: true,
       pageUrl: 'https://github.com/MrBiggleux/gitsune/releases',
     };
   },
@@ -4662,9 +4660,8 @@ export const demoBackend: Backend = {
     }
   },
   async installUpdate() {
-    // Démo : rien n'est installé ; une vraie installation fermerait Gitsune.
-    await sleep(400);
-    return 'opened';
+    // Démo : rien n'est installé ; une vraie installation redémarrerait Gitsune.
+    await sleep(900);
   },
   async entraStart(organization) {
     await sleep(500);

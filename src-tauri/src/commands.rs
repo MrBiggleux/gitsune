@@ -1758,23 +1758,26 @@ pub async fn org_pull_requests(
 /// la langue de l'interface (`language` : `fr`, `en`, `sr`).
 #[tauri::command]
 pub async fn check_update(
+    app: AppHandle,
     state: State<'_, AppState>,
+    updates: State<'_, crate::updater::UpdateState>,
     prerelease: bool,
     language: Option<String>,
 ) -> CmdResult<Option<crate::updater::UpdateInfo>> {
-    crate::updater::check(&state.http, prerelease, language.as_deref().unwrap_or("fr")).await
+    let language = language.as_deref().unwrap_or("fr");
+    crate::updater::check(&app, &state.http, &updates, prerelease, language).await
 }
 
-/// Télécharge et vérifie l'installateur de `version` (progression : `op_id`).
+/// Télécharge et vérifie le paquet de `version` (progression : `op_id`) ; rien n'est installé.
 #[tauri::command]
 pub async fn download_update(
     app: AppHandle,
-    state: State<'_, AppState>,
+    updates: State<'_, crate::updater::UpdateState>,
     version: String,
     op_id: String,
 ) -> CmdResult<()> {
     let report = reporter(app, op_id);
-    crate::updater::download(&state.http, &version, |received, total| {
+    crate::updater::download(&updates, &version, |received, total| {
         report(Progress {
             phase: gitsune_core::types::ProgressPhase::Downloading,
             current: received as usize,
@@ -1785,10 +1788,13 @@ pub async fn download_update(
     .await
 }
 
-/// Lance l'installateur téléchargé (Gitsune se ferme puis redémarre), ou l'ouvre.
+/// Installe la mise à jour téléchargée et redémarre Gitsune (ne revient qu'en cas d'échec).
 #[tauri::command]
-pub fn install_update(app: AppHandle) -> CmdResult<crate::updater::InstallOutcome> {
-    crate::updater::install(&app)
+pub async fn install_update(
+    app: AppHandle,
+    updates: State<'_, crate::updater::UpdateState>,
+) -> CmdResult<()> {
+    crate::updater::install(&app, &updates).await
 }
 
 /// Clone local d'un dépôt hébergé parmi les dépôts connus (récents, espaces de travail) :

@@ -6,7 +6,8 @@ import { useUpdateToShow, useUpdates } from '../store/updates';
 
 /**
  * Pastille de la barre d'onglets quand une version plus récente est publiée : un clic ouvre
- * ses notes et l'installation. Pendant le téléchargement, elle en montre l'avancement.
+ * ses notes et l'installation. Pendant le téléchargement, elle en montre l'avancement, puis
+ * que la version attend le redémarrage.
  */
 export function UpdateBadge() {
   const t = useT();
@@ -29,7 +30,9 @@ export function UpdateBadge() {
           <span>
             {phase === 'downloading'
               ? `${Math.round((progress ?? 0) * 100)} %`
-              : t('updates.badge', { version: info.version })}
+              : t(phase === 'ready' ? 'updates.badgeReady' : 'updates.badge', {
+                  version: info.version,
+                })}
           </span>
         </motion.button>
       )}

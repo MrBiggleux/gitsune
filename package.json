@@ -21,9 +21,6 @@
     "test:watch": "vitest",
     "publication": "node scripts/publication.mjs"
   },
-  "publication": {
-    "clePublique": "GITSUNE_UPDATE_PUBKEY"
-  },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.1",

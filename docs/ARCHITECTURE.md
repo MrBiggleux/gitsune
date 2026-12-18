@@ -288,14 +288,15 @@
   des PR ouvertes du groupe ou du projet, gardée une minute, sert aux comptes par dépôt et aux
   PR elles-mêmes).
 - **Mises à jour** (`src-tauri/src/updater.rs`, `src/store/updates.ts`) : releases GitHub du
-  dépôt (API publique, sans jeton, une requête par recherche), version la plus récente au-delà
-  de celle installée **qui fournit un installateur pour ce système** (macOS et Linux sont
-  compilés à la demande, après Windows), fichier reconnu à son nom, notes tirées du
-  `CHANGELOG.md` du tag ou de sa traduction (`src/help/changelog/<langue>.md`, versions
-  sautées comprises) ; installateur téléchargé (progression `gitsune://progress`), vérifié
-  (taille, SHA-256 du `digest` de l'asset, signature minisign si `GITSUNE_UPDATE_PUBKEY` est
-  compilée) puis lancé ; seuls les assets des releases du dépôt sont acceptés, et le moteur
-  garde le chemin du fichier vérifié, l'interface ne donne qu'une version.
+  dépôt (API publique, sans jeton), version la plus récente au-delà de celle installée dont
+  `latest.json` **fournit un paquet pour ce système** (chaque système arrive à la fin de sa
+  construction), notes tirées du `CHANGELOG.md` du tag ou de sa traduction
+  (`src/help/changelog/<langue>.md`, versions sautées comprises). Puis `tauri-plugin-updater`,
+  comme Datanuki (corriger les deux ensemble), en deux temps : paquet téléchargé (progression
+  `gitsune://progress`), signature vérifiée (clé publique de `tauri.conf.json`) et gardé en
+  mémoire pendant qu'on travaille ; installé sur place au redémarrage demandé (Windows, macOS,
+  AppImage, deb et rpm avec le mot de passe administrateur), refusé tant qu'une opération tourne.
+  Seuls les fichiers de la release annoncée sont acceptés ; l'interface ne donne qu'une version.
 - **Relecture d'une PR de l'organisation** (`src/lib/reviewPr.ts`,
   `gitsune_core::hosted::find_clone`) : clone local retrouvé parmi les dépôts connus d'après
   leurs remotes, sinon clonage proposé puis vue de relecture.
