@@ -565,7 +565,7 @@ export const dialogs: Messages['dialogs'] = {
     add: 'Add',
     myIdentity: 'My Git identity',
     noIdentity: 'No address in the global Git configuration (user.email)',
-    version: 'Version {version} · MIT licence',
+    version: 'Version {version} · GPL-3.0 licence',
     tagline: 'Desktop Git client — embedded libgit2 engine, nothing else to install.',
     help: 'Help',
     helpDesc: 'Gitsune user guide, keyboard shortcuts and release notes.',

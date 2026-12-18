@@ -581,7 +581,7 @@ export const dialogs: Messages['dialogs'] = {
     add: 'Dodaj',
     myIdentity: 'Moj Git identitet',
     noIdentity: 'Nema adrese u globalnoj Git konfiguraciji (user.email)',
-    version: 'Verzija {version} · MIT licenca',
+    version: 'Verzija {version} · GPL-3.0 licenca',
     tagline: 'Git klijent za desktop — ugrađen libgit2, ništa drugo ne treba instalirati.',
     help: 'Pomoć',
     helpDesc: 'Uputstvo za Gitsune, prečice i beleške o izdanjima.',
