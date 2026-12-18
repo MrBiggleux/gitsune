@@ -143,7 +143,7 @@ npm run publication -- --notes-seules
 - **`--release`** (GitHub CLI `gh` connecté, commit déjà poussé) : release créée avec les
   installateurs et les notes (préversion si la version en est une), ou installateurs ajoutés
   à une release existante ; le site du Bestiaire est prévenu et se republie (`--sans-site`
-  pour s'en passer). Le workflow de release ne construit que l'installateur Windows pour une nouvelle release ; macOS et Linux se lancent à la demande (Actions › Release › Run workflow : plateformes cochées, tag de la release à compléter). Il ne recompile pas une release qui a déjà ses installateurs ; la variable de dépôt `PUBLICATION_LOCALE` à `true` (Settings → Secrets and variables → Actions → Variables) supprime toute compilation automatique, les exécutions manuelles restant possibles.
+  pour s'en passer). Le workflow de release construit les installateurs Windows, macOS (Apple Silicon) et Linux de chaque nouvelle release ; une exécution manuelle (Actions › Release › Run workflow : plateformes cochées, tag de la release à compléter) reconstruit celles qui ont échoué. Il ne recompile pas une release qui a déjà ses installateurs ; la variable de dépôt `PUBLICATION_LOCALE` à `true` (Settings → Secrets and variables → Actions → Variables) supprime toute compilation automatique, les exécutions manuelles restant possibles.
 - `--sans-compilation` reprend les installateurs déjà compilés ; réglages propres à
   l'application dans la section `publication` de `package.json` ;
   `npm run publication -- -h` pour tout le détail. Script commun aux applications de la

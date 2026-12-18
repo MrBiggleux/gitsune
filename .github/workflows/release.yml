@@ -3,13 +3,13 @@
 #    en squash) et tient à jour une PR « chore(main): release x.y.z » (CHANGELOG + numéros de
 #    version de package.json et Cargo) ;
 # 2. quand cette PR est fusionnée, il crée le tag et la release GitHub ;
-# 3. l'installateur Windows est alors construit et attaché à la release (macOS et Linux : à la
-#    demande, ci-dessous).
+# 3. les installateurs Windows, macOS (Apple Silicon) et Linux sont alors construits et
+#    attachés à la release (dépôt public : runners standard gratuits, macOS compris).
 # Un tag `v*` poussé à la main (première version, rattrapage) construit et publie de même,
 # sauf publication locale (job `verifier` : release déjà pourvue, variable PUBLICATION_LOCALE).
-# Exécution manuelle (Actions › Release › Run workflow) : plateformes cochées (macOS et Linux
-# par défaut) ; avec un tag, leurs installateurs sont attachés à cette release existante,
-# sinon ce ne sont que des artefacts. Le Git portable (pour Git LFS) est téléchargé par
+# Exécution manuelle (Actions › Release › Run workflow) : plateformes cochées (toutes par
+# défaut) ; avec un tag, leurs installateurs sont attachés à cette release existante (pour en
+# reconstruire une qui a échoué), sinon ce ne sont que des artefacts. Le Git portable (pour Git LFS) est téléchargé par
 # `npm run git:bundle` et embarqué dans les ressources.
 # Le CHANGELOG.md est aussi lu par l'application : notes de version de l'aide, affichées
 # après une mise à jour.
@@ -28,7 +28,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-  # À la demande : macOS et Linux (ou Windows), pour une release existante ou en artefacts.
+  # À la demande : plateformes cochées, pour une release existante ou en artefacts.
   workflow_dispatch:
     inputs:
       tag:
@@ -44,9 +44,9 @@ on:
         type: boolean
         default: true
       windows:
-        description: 'Windows (déjà construit à la création du tag)'
+        description: 'Windows'
         type: boolean
-        default: false
+        default: true
 
 # Droits donnés job par job : rien par défaut.
 permissions: {}
@@ -73,7 +73,7 @@ jobs:
   # installateurs, compilés sur un poste ; rien à recompiler (minutes Actions). La variable
   # PUBLICATION_LOCALE à `true` supprime toute compilation automatique (release-please ou tag) ;
   # une exécution manuelle compile toujours (les plateformes cochées).
-  # Plateformes (`matrice`) : Windows seul pour une release ou un tag, celles cochées pour une
+  # Plateformes (`matrice`) : toutes pour une release ou un tag, celles cochées pour une
   # exécution manuelle.
   verifier:
     needs: release-please
@@ -108,7 +108,7 @@ jobs:
             if [ "$MACOS" = true ]; then plateformes+=("$macos"); fi
             if [ "$LINUX" = true ]; then plateformes+=("$linux"); fi
           else
-            plateformes+=("$windows")
+            plateformes+=("$windows" "$macos" "$linux")
           fi
           matrice="{\"include\":[$(IFS=,; echo "${plateformes[*]}")]}"
           echo "matrice=$matrice" >> "$GITHUB_OUTPUT"

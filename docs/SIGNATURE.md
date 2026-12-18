@@ -75,9 +75,9 @@ un trousseau temporaire supprimé à la fin du job.
 ## 4. Vérifier
 
 Actions › Release › **Run workflow** construit les installateurs des plateformes cochées
-(macOS et Linux par défaut) : sans tag,
+(toutes par défaut) : sans tag,
 sans publier (artefacts du job) ; avec le tag d'une release existante, ils lui sont attachés.
-Une release ou un tag ne construit que l'installateur Windows. Dans le journal du job macOS :
+Une release ou un tag construit les trois installateurs. Dans le journal du job macOS :
 « Identité de signature : … », « Git embarqué : N exécutables signés », puis la
 notarisation par Tauri. Sur un Mac, après installation :
 
