@@ -286,8 +286,14 @@ jobs:
             echo "Pas de clé de signature des mises à jour : étape sautée."
             exit 0
           fi
-          shopt -s nullglob globstar
-          files=(target/**/release/bundle/{nsis/*.exe,msi/*.msi,dmg/*.dmg,appimage/*.AppImage,deb/*.deb,rpm/*.rpm})
+          # `find` plutôt que `**` : le bash de macOS (3.2) n'a pas l'option globstar.
+          files=()
+          while IFS= read -r -d '' f; do files+=("$f"); done < <(
+            find target -path '*/release/bundle/*' \( -path '*/nsis/*.exe' -o -path '*/msi/*.msi' \
+              -o -path '*/dmg/*.dmg' -o -path '*/appimage/*.AppImage' -o -path '*/deb/*.deb' \
+              -o -path '*/rpm/*.rpm' \) -type f -print0
+          )
+          echo "Installateurs à signer : ${#files[@]}"
           for f in "${files[@]}"; do
             npx tauri signer sign "$f"
           done
