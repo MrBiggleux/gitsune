@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.12.0](https://github.com/MrBiggleux/gitsune/compare/v0.11.0...v0.12.0) (2026-12-18)
+
+
+### ✨ Nouveautés
+
+* **mises-a-jour:** téléchargement en arrière-plan et installation sur place, macOS et paquets Linux compris ([#142](https://github.com/MrBiggleux/gitsune/issues/142)) ([c03e624](https://github.com/MrBiggleux/gitsune/commit/c03e624455843a9bccfa30f1de7a2ef9cfa68ef4))
+
+
+### 🐛 Corrections
+
+* **avatars:** le committer « GitHub » n'a plus l'avatar de l'auteur ([#143](https://github.com/MrBiggleux/gitsune/issues/143)) ([0c86d3c](https://github.com/MrBiggleux/gitsune/commit/0c86d3c4329e73aa1093417cb24f821e04485192))
+
+
+### 📦 Build et dépendances
+
+* **git:** paquets macOS et Linux allégés des copies de git ([#141](https://github.com/MrBiggleux/gitsune/issues/141)) ([52a39c3](https://github.com/MrBiggleux/gitsune/commit/52a39c367634d13ce0fd516de790d5b81ac9f581))
+
 ## [0.11.0](https://github.com/MrBiggleux/gitsune/compare/v0.10.0...v0.11.0) (2026-12-18)
 
 
