@@ -6,6 +6,16 @@
   A version not translated yet is shown in French. Never edit CHANGELOG.md by hand.
 -->
 
+## 0.10.0
+
+### ✨ New features
+
+- **sources:** an “Update to review” badge in the tab bar while an automatic update of a shared source is held back, opening its details; in “Automatic” mode, each source chooses what applies without review: new skills (on by default), changed allowed tools and new executables (off by default), a new hook always being held back, and an update applied automatically is reported with what it adds; Settings › Hooks gets the same Global and Specific tabs as Skills (a source’s hooks set in chosen repositories from the Deployments view)
+
+### 📦 Build and dependencies
+
+- License changed from MIT to GPL-3.0
+
 ## 0.9.0
 
 ### ✨ New features
