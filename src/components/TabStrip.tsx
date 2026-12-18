@@ -44,6 +44,7 @@ import { useUi } from '../store/ui';
 import { openMenu, type MenuItem } from './Menu';
 import { NotificationCenter } from './NotificationCenter';
 import { UpdateBadge } from './UpdateBadge';
+import { SourcesReviewBadge } from './SourcesReviewBadge';
 import { GoneMark } from './repo/GoneMark';
 import { RepoIconGlyph } from './RepoIcon';
 import { useRepoIcon } from '../store/repoIcons';
@@ -428,6 +429,7 @@ export function TabStrip() {
       <div className="tabstrip-actions">
         {!vertical && palette}
         <UpdateBadge />
+        <SourcesReviewBadge />
         <NotificationCenter />
         <button
           type="button"

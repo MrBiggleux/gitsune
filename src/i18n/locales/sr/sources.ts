@@ -100,6 +100,12 @@ export const sources: Messages['sources'] = {
   review: {
     title: 'Ova verzija proširuje ono što izvor može da radi',
     hint: 'Nije primenjena automatski: pregledajte ove izmene pre „Ažuriraj”.',
+    badge: {
+      one: 'Ažuriranje za proveru',
+      few: '{count} ažuriranja za proveru',
+      other: '{count} ažuriranja za proveru',
+    },
+    badgeTitle: 'Zadržana: proširuju ono što izvor može da radi. Kliknite da ih pregledate.',
   },
   policy: {
     auto: 'Automatska',

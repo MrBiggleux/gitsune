@@ -58,12 +58,18 @@ type Editing = { skill: PersonalSkill | null };
  *   partagées déployées là, et skills personnelles (celles d'une source en lecture seule) ;
  * - « Spécifiques » : sources partagées déployées dans des dépôts choisis (vue
  *   Déploiements, ou page « Assistants IA » d'un dépôt).
+ * `place` : onglet à ouvrir (sinon celui de la dernière visite).
  */
-export function SkillsSettings() {
+export function SkillsSettings({ place: initial }: { place?: SkillPlace }) {
   const t = useT();
   const [skills, setSkills] = useState<PersonalSkill[] | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [place, setPlaceState] = useState<SkillPlace>(lastPlace);
+  // Astuce React : l'initialiseur de `useState` ne sert qu'au premier rendu ; l'onglet
+  // demandé (pastille « à valider ») l'emporte sur celui de la dernière visite.
+  const [place, setPlaceState] = useState<SkillPlace>(() => {
+    if (initial) lastPlace = initial;
+    return lastPlace;
+  });
   const setPlace = (next: SkillPlace) => {
     lastPlace = next;
     setPlaceState(next);

@@ -99,6 +99,8 @@ export const sources: Messages['sources'] = {
   review: {
     title: 'This version widens what the source can do',
     hint: 'It was not applied automatically: review these changes before “Update”.',
+    badge: { one: 'Update to review', other: '{count} updates to review' },
+    badgeTitle: 'Held back: they widen what the source can do. Click to review them.',
   },
   policy: {
     auto: 'Automatic',

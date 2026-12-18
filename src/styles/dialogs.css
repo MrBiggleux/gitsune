@@ -4366,6 +4366,15 @@
   background: color-mix(in srgb, var(--accent) 22%, transparent);
   transform: translateY(-1px);
 }
+/* Mise à jour de source retenue : même pastille, teinte d'avertissement. */
+.review-badge {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
+.review-badge:hover {
+  background: color-mix(in srgb, var(--warn) 24%, transparent);
+}
 .update-meta {
   display: flex;
   align-items: center;

@@ -97,6 +97,9 @@ export const sources = {
   review: {
     title: 'Cette version élargit ce que la source peut faire',
     hint: 'Elle n’a pas été appliquée d’office : relisez ces changements avant « Mettre à jour ».',
+    badge: { one: 'Mise à jour à valider', other: '{count} mises à jour à valider' },
+    badgeTitle:
+      'Retenues : elles élargissent ce que la source peut faire. Cliquer pour les relire.',
   },
   policy: {
     auto: 'Automatiques',

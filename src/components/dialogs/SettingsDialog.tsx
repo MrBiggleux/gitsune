@@ -240,7 +240,7 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
               )}
               {section === 'spelling' && <SpellSettings />}
               {section === 'assist' && <AiSettings />}
-              {section === 'skills' && aiEnabled && <SkillsSettings />}
+              {section === 'skills' && aiEnabled && <SkillsSettings place={dialog.skillsPlace} />}
               {section === 'transfer' && (
                 <TransferSettings onAccounts={() => setSection('accounts')} />
               )}

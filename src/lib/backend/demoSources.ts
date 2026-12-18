@@ -302,6 +302,7 @@ function apply(s: DemoSource) {
   src.available = null;
   src.availableLabel = null;
   src.changelog = [];
+  src.review = [];
   if (s.next) {
     const before = s.content;
     s.content = s.next;
