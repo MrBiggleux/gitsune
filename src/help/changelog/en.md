@@ -16,6 +16,7 @@
 ### 📦 Build and dependencies
 
 - **deps:** security fixes for dependencies (zlib used by libgit2, serde_json, tokio, url; vite, cross-spawn and eslint for development)
+- **kit:** Bestiaire submodule updated (MPL-2.0 license)
 - License changed from MIT to GPL-3.0
 
 ## 0.9.0

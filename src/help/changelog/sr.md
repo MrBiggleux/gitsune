@@ -16,6 +16,7 @@
 ### 📦 Build i zavisnosti
 
 - **zavisnosti:** bezbednosne ispravke zavisnosti (zlib koji koristi libgit2, serde_json, tokio, url; vite, cross-spawn i eslint za razvoj)
+- **kit:** podmodul Bestiaire ažuriran (licenca MPL-2.0)
 - Licenca promenjena sa MIT na GPL-3.0
 
 ## 0.9.0
