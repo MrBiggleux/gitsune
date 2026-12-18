@@ -3,7 +3,7 @@
 #    en squash) et tient à jour une PR « chore(main): release x.y.z » (CHANGELOG + numéros de
 #    version de package.json et Cargo) ;
 # 2. quand cette PR est fusionnée, il crée le tag et la release GitHub ;
-# 3. les installateurs Windows, macOS (Apple Silicon) et Linux sont alors construits et
+# 3. les installateurs Windows, macOS (Apple Silicon) et Linux (x64, ARM64) sont alors construits et
 #    attachés à la release (dépôt public : runners standard gratuits, macOS compris).
 # Un tag `v*` poussé à la main (première version, rattrapage) construit et publie de même,
 # sauf publication locale (job `verifier` : release déjà pourvue, variable PUBLICATION_LOCALE).
@@ -40,7 +40,11 @@ on:
         type: boolean
         default: true
       linux:
-        description: 'Linux'
+        description: 'Linux x64'
+        type: boolean
+        default: true
+      linux_arm:
+        description: 'Linux ARM64'
         type: boolean
         default: true
       windows:
@@ -99,6 +103,7 @@ jobs:
           TAG_DEMANDE: ${{ inputs.tag }}
           MACOS: ${{ inputs.macos }}
           LINUX: ${{ inputs.linux }}
+          LINUX_ARM: ${{ inputs.linux_arm }}
           WINDOWS: ${{ inputs.windows }}
         run: |
           # Apple Silicon seulement : Apple abandonne les Mac Intel (macOS 26 est le dernier à
@@ -106,13 +111,15 @@ jobs:
           windows='{"name":"Windows","platform":"windows-latest","args":""}'
           macos='{"name":"macOS (Apple Silicon)","platform":"macos-latest","args":"--target aarch64-apple-darwin"}'
           linux='{"name":"Linux","platform":"ubuntu-22.04","args":""}'
+          linux_arm='{"name":"Linux ARM64","platform":"ubuntu-22.04-arm","args":""}'
           plateformes=()
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             if [ "$WINDOWS" = true ]; then plateformes+=("$windows"); fi
             if [ "$MACOS" = true ]; then plateformes+=("$macos"); fi
             if [ "$LINUX" = true ]; then plateformes+=("$linux"); fi
+            if [ "$LINUX_ARM" = true ]; then plateformes+=("$linux_arm"); fi
           else
-            plateformes+=("$windows" "$macos" "$linux")
+            plateformes+=("$windows" "$macos" "$linux" "$linux_arm")
           fi
           matrice="{\"include\":[$(IFS=,; echo "${plateformes[*]}")]}"
           echo "matrice=$matrice" >> "$GITHUB_OUTPUT"
@@ -177,10 +184,10 @@ jobs:
           submodules: true
 
       - name: Dépendances système (Linux)
-        if: matrix.platform == 'ubuntu-22.04'
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf xdg-utils
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

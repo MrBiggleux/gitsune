@@ -762,6 +762,9 @@ mod tests {
             "Gitsune_0.8.0_amd64.AppImage",
             "Gitsune_0.8.0_amd64.deb",
             "Gitsune-0.8.0-1.x86_64.rpm",
+            "Gitsune_0.8.0_aarch64.AppImage",
+            "Gitsune_0.8.0_arm64.deb",
+            "Gitsune-0.8.0-1.aarch64.rpm",
             "latest.json",
         ];
         let files: Vec<ReleaseFile> = names
@@ -769,7 +772,7 @@ mod tests {
             .map(|n| asset(n))
             .filter_map(|a| release_file(&a))
             .collect();
-        assert_eq!(files.len(), 7, "ni archive macOS ni manifeste");
+        assert_eq!(files.len(), 10, "ni archive macOS ni manifeste");
         let (exe, sig) = pick_file(&files, "windows", "x64", false).unwrap();
         assert_eq!(exe.name, "Gitsune_0.8.0_x64-setup.exe");
         assert_eq!(exe.sha256.as_deref(), Some("ab".repeat(32).as_str()));
@@ -787,6 +790,10 @@ mod tests {
             pick_file(&files, "linux", "x64", true).unwrap().0.format,
             "appimage"
         );
+        let linux = |arch, appimage| pick_file(&files, "linux", arch, appimage).unwrap().0.name;
+        assert_eq!(linux("x64", false), "Gitsune_0.8.0_amd64.deb");
+        assert_eq!(linux("arm64", false), "Gitsune_0.8.0_arm64.deb");
+        assert_eq!(linux("arm64", true), "Gitsune_0.8.0_aarch64.AppImage");
     }
 
     #[test]
