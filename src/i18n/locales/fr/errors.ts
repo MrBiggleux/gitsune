@@ -121,8 +121,8 @@ export const errors = {
   signInDenied: 'Connexion Microsoft refusée (par vous ou par l’administrateur du tenant).',
   signInFailed: 'La connexion Microsoft a échoué.',
   updateFailed: 'La mise à jour a échoué.',
-  updateChecksum:
-    'Le fichier téléchargé ({subject}) ne correspond pas à celui publié : il n’a pas été installé.',
+  updateCancelled:
+    'L’installation a été annulée (mot de passe administrateur refusé ou fenêtre fermée).',
   updateSignature:
     'La signature de la mise à jour est absente ou invalide : elle n’a pas été installée.',
   executableFile:

@@ -2580,17 +2580,10 @@ export interface UpdateInfo {
   /** Notes de version (Markdown). */
   notes: string;
   prerelease: boolean;
-  /** Installateur pour ce système ; `null` : rien à télécharger ici (page du site). */
-  file: { name: string; size: number } | null;
-  /** L'installateur sera vérifié par signature (en plus de son empreinte SHA-256). */
-  signed: boolean;
-  /** Installation sur place puis redémarrage (Windows, AppImage) ; sinon fichier ouvert. */
-  installs: boolean;
+  /** Paquet pour ce système, vérifié par sa signature une fois téléchargé. */
+  file: { name: string; size: number };
   pageUrl: string;
 }
-
-/** Issue de l'installation : redémarrage, ou fichier ouvert par le système. */
-export type InstallOutcome = 'restarting' | 'opened';
 
 /* Assistant : agents de code locaux (voir src-tauri/src/assistant.rs, `bestiaire-agents`) */
 

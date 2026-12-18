@@ -1,23 +1,22 @@
 //! Mises à jour de Gitsune depuis les releases GitHub du dépôt (public : API lue sans jeton).
-//! Gitsune y cherche une version plus récente qui fournit un installateur pour son système
-//! (macOS et Linux sont compilés à la demande, après Windows : une release sans leur
-//! installateur n'est pas proposée sur ces systèmes), télécharge l'installateur, en vérifie la
-//! taille et l'empreinte SHA-256 (`digest` de l'asset) et, si une clé publique est compilée
-//! (`GITSUNE_UPDATE_PUBKEY`), la signature minisign (`<installateur>.sig`, faite en CI par
-//! `tauri signer sign` ; une release dont la signature n'est pas encore jointe n'est pas
-//! proposée). Les notes viennent du `CHANGELOG.md` du tag, ou de sa traduction
-//! (`src/help/changelog/<langue>.md`). L'installation ne lance que le fichier ainsi vérifié,
-//! gardé ici : l'interface ne donne jamais de chemin.
+//!
+//! Recherche : la version plus récente la plus haute (préversions si demandé) dont
+//! `latest.json` fournit un paquet pour ce système et ce type d'installation ; les
+//! installateurs de chaque système arrivent l'un après l'autre, une release qui n'a pas encore
+//! le sien n'est pas proposée. Les notes viennent du `CHANGELOG.md` du tag, ou de sa
+//! traduction (`src/help/changelog/<langue>.md`).
+//!
+//! Téléchargement et installation par `tauri-plugin-updater`, comme Datanuki : le paquet n'est
+//! gardé que si sa signature correspond à la clé publique de tauri.conf.json, puis installé sur
+//! place (Windows, macOS, AppImage, deb et rpm) et Gitsune redémarre. L'interface ne donne
+//! jamais d'adresse ni de chemin.
 
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 use std::time::Duration;
 
-use base64::Engine;
-use gitsune_core::{bail, err, Error};
+use gitsune_core::{err, Error};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::providers::net_error;
 
@@ -29,12 +28,10 @@ const API: &str = "https://api.github.com";
 const RAW: &str = "https://raw.githubusercontent.com";
 /// Releases lues par recherche (les plus récentes d'abord).
 const RELEASES_PER_PAGE: u32 = 30;
-/// Taille maximale d'un installateur (protection contre une release aberrante).
-const MAX_SIZE: u64 = 1024 * 1024 * 1024;
-
-/// Clé publique minisign des mises à jour (sortie de `tauri signer generate`), compilée en
-/// CI ; sans elle, seule l'empreinte SHA-256 de la release est vérifiée.
-const PUBLIC_KEY: Option<&str> = option_env!("GITSUNE_UPDATE_PUBKEY");
+/// Manifeste des paquets de chaque système et de leurs signatures, joint à chaque release.
+const MANIFEST: &str = "latest.json";
+/// Délai de lecture d'un manifeste.
+const MANIFEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Version plus récente disponible, telle que l'interface l'affiche.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -46,12 +43,8 @@ pub struct UpdateInfo {
     /// Notes des versions apportées (Markdown).
     pub notes: String,
     pub prerelease: bool,
-    /// Installateur pour ce système.
-    pub file: Option<UpdateFile>,
-    /// L'installateur sera vérifié par signature (clé compilée et `.sig` publié).
-    pub signed: bool,
-    /// Installation sur place (Windows, AppImage) ; sinon le fichier est ouvert.
-    pub installs: bool,
+    /// Paquet pour ce système.
+    pub file: UpdateFile,
     /// Page de la release sur GitHub.
     pub page_url: String,
 }
@@ -61,16 +54,6 @@ pub struct UpdateInfo {
 pub struct UpdateFile {
     pub name: String,
     pub size: u64,
-}
-
-/// Issue de l'installation.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum InstallOutcome {
-    /// L'installateur est lancé et Gitsune se ferme (puis redémarre).
-    Restarting,
-    /// Le fichier est ouvert par le système (image disque, paquet) : à installer à la main.
-    Opened,
 }
 
 /* ── Releases GitHub ─────────────────────────────────────────────────────────── */
@@ -94,155 +77,26 @@ struct Asset {
     name: String,
     #[serde(default)]
     size: u64,
-    /// Empreinte calculée par GitHub (`sha256:<hex>`).
+    /// Adresse dans l'API (celle que tauri-action note dans `latest.json`).
     #[serde(default)]
-    digest: Option<String>,
+    url: String,
     browser_download_url: String,
 }
 
-/// Fichier d'une release, reconnu d'après son nom (convention des installateurs de Tauri).
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct ReleaseFile {
-    name: String,
-    url: String,
-    os: &'static str,
-    /// `x64` ou `arm64` ; `None` : non précisée (valable pour toutes).
-    arch: Option<&'static str>,
-    format: &'static str,
-    /// Signature minisign (`<installateur>.sig`) plutôt qu'installateur.
-    signature: bool,
-    size: u64,
-    sha256: Option<String>,
+/// Adresse du manifeste d'une release (tag déjà lu comme une version : `vX.Y.Z`).
+fn manifest_url(tag: &str) -> Result<tauri::Url, Error> {
+    format!("https://github.com/{REPO}/releases/download/{tag}/{MANIFEST}")
+        .parse()
+        .map_err(|e| err!(UpdateFailed).detail(e))
 }
 
-/// Installateur ou signature reconnu dans un asset ; le reste (archive de mise à jour
-/// macOS `.app.tar.gz`, manifestes…) est ignoré.
-fn release_file(asset: &Asset) -> Option<ReleaseFile> {
-    let lower = asset.name.to_ascii_lowercase();
-    let (signature, base) = match lower.strip_suffix(".sig") {
-        Some(base) => (true, base),
-        None => (false, lower.as_str()),
-    };
-    let (os, format) = [
-        (".exe", "windows", "exe"),
-        (".msi", "windows", "msi"),
-        (".dmg", "macos", "dmg"),
-        (".appimage", "linux", "appimage"),
-        (".deb", "linux", "deb"),
-        (".rpm", "linux", "rpm"),
-    ]
-    .into_iter()
-    .find(|(ext, _, _)| base.ends_with(ext))
-    .map(|(_, os, format)| (os, format))?;
-    let arch = if base.contains("aarch64") || base.contains("arm64") {
-        Some("arm64")
-    } else if base.contains("x64") || base.contains("x86_64") || base.contains("amd64") {
-        Some("x64")
-    } else {
-        None
-    };
-    Some(ReleaseFile {
-        name: asset.name.clone(),
-        url: asset.browser_download_url.clone(),
-        os,
-        arch,
-        format,
-        signature,
-        size: asset.size,
-        sha256: asset
-            .digest
-            .as_deref()
-            .and_then(|d| d.strip_prefix("sha256:"))
-            .map(str::to_string),
-    })
-}
-
-/// Version retenue par la dernière recherche, avec les adresses de ses fichiers.
-#[derive(Debug, Clone)]
-struct Candidate {
-    version: String,
-    file: ReleaseFile,
-    signature: Option<ReleaseFile>,
-}
-
-fn candidate() -> &'static Mutex<Option<Candidate>> {
-    static LAST: OnceLock<Mutex<Option<Candidate>>> = OnceLock::new();
-    LAST.get_or_init(Default::default)
-}
-
-/// Installateur téléchargé et vérifié, prêt à être lancé.
-fn ready() -> &'static Mutex<Option<(String, PathBuf)>> {
-    static READY: OnceLock<Mutex<Option<(String, PathBuf)>>> = OnceLock::new();
-    READY.get_or_init(Default::default)
-}
-
-fn current_version() -> semver::Version {
-    semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap_or(semver::Version::new(0, 0, 0))
-}
-
-/// Système et architecture de ce Gitsune.
-fn platform() -> (&'static str, &'static str) {
-    let os = match std::env::consts::OS {
-        "windows" => "windows",
-        "macos" => "macos",
-        _ => "linux",
-    };
-    let arch = match std::env::consts::ARCH {
-        "aarch64" => "arm64",
-        _ => "x64",
-    };
-    (os, arch)
-}
-
-/// Lancé depuis une AppImage (Linux) : elle peut être remplacée sur place.
-fn appimage() -> Option<PathBuf> {
-    std::env::var_os("APPIMAGE")
-        .map(PathBuf::from)
-        .filter(|p| p.is_file())
-}
-
-/// Formats acceptés pour ce système, par ordre de préférence.
-fn formats(os: &str, appimage: bool) -> &'static [&'static str] {
-    match os {
-        "windows" => &["exe", "msi"],
-        "macos" => &["dmg"],
-        _ if appimage => &["appimage"],
-        _ => &["deb", "rpm", "appimage"],
-    }
-}
-
-/// Installateur de ce système dans une release, et sa signature si elle est publiée.
-fn pick_file(
-    files: &[ReleaseFile],
-    os: &str,
-    arch: &str,
-    appimage: bool,
-) -> Option<(ReleaseFile, Option<ReleaseFile>)> {
-    let chosen = formats(os, appimage).iter().find_map(|wanted| {
-        files.iter().find(|f| {
-            !f.signature
-                && f.os == os
-                && f.format == *wanted
-                && f.arch.is_none_or(|a| a == arch)
-                && safe_url(&f.url)
-        })
-    })?;
-    let signature = files
+/// Paquet désigné par le manifeste, parmi les fichiers de la même release : un manifeste ne
+/// peut pas envoyer ailleurs (la signature du paquet est vérifiée en plus).
+fn release_asset<'a>(release: &'a Release, url: &str) -> Option<&'a Asset> {
+    release
+        .assets
         .iter()
-        .find(|f| f.signature && f.name == format!("{}.sig", chosen.name) && safe_url(&f.url))
-        .cloned();
-    Some((chosen.clone(), signature))
-}
-
-/// Adresse de téléchargement sûre : un asset d'une release de ce dépôt, en HTTPS.
-fn safe_url(url: &str) -> bool {
-    url.strip_prefix(&format!("https://github.com/{REPO}/releases/download/"))
-        .is_some_and(|rest| {
-            rest.split('/').count() == 2
-                && rest
-                    .split('/')
-                    .all(|s| !s.is_empty() && s != "." && s != "..")
-        })
+        .find(|a| !url.is_empty() && (a.url == url || a.browser_download_url == url))
 }
 
 /// Releases plus récentes que `current`, de la plus récente à la plus ancienne : préversions
@@ -399,10 +253,58 @@ async fn release_notes(
     notes_between(&french, translated.as_deref(), from, to)
 }
 
-/// Cherche une version plus récente qui fournit un installateur pour ce système ; `None` :
-/// Gitsune est à jour. `language` : langue des notes de version.
+fn current_version() -> semver::Version {
+    semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap_or(semver::Version::new(0, 0, 0))
+}
+
+/// Mise à jour trouvée par `check`, puis son paquet une fois téléchargé et vérifié.
+#[derive(Default)]
+pub struct UpdateState(Mutex<Option<Found>>);
+
+struct Found {
+    update: Update,
+    package: Option<Vec<u8>>,
+}
+
+impl UpdateState {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<Found>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// Erreur du composant de mise à jour.
+fn update_error(error: tauri_plugin_updater::Error) -> Error {
+    use tauri_plugin_updater::Error as E;
+    match &error {
+        // Paquet qui ne correspond pas à sa signature : jamais installé.
+        E::Minisign(_) | E::Base64(_) | E::SignatureUtf8(_) => err!(UpdateSignature).detail(error),
+        // Mot de passe administrateur refusé ou fenêtre fermée (paquets deb et rpm).
+        E::AuthenticationFailed => err!(UpdateCancelled).detail(error),
+        _ => err!(UpdateFailed).detail(error),
+    }
+}
+
+/// Paquet de cette release pour ce système ; `None` : pas (encore) publié.
+async fn package_of(app: &tauri::AppHandle, tag: &str) -> Result<Option<Update>, Error> {
+    use tauri_plugin_updater::Error as E;
+    let updater = app
+        .updater_builder()
+        .endpoints(vec![manifest_url(tag)?])
+        .and_then(|b| b.build())
+        .map_err(update_error)?;
+    match tokio::time::timeout(MANIFEST_TIMEOUT, updater.check()).await {
+        Err(e) => Err(err!(UpdateFailed).detail(e)),
+        Ok(Err(E::ReleaseNotFound | E::TargetNotFound(_) | E::TargetsNotFound(_))) => Ok(None),
+        Ok(found) => found.map_err(update_error),
+    }
+}
+
+/// Cherche une version plus récente qui fournit un paquet pour ce système ; `None` : Gitsune
+/// est à jour. `language` : langue des notes de version.
 pub async fn check(
+    app: &tauri::AppHandle,
     client: &reqwest::Client,
+    state: &UpdateState,
     prerelease: bool,
     language: &str,
 ) -> Result<Option<UpdateInfo>, Error> {
@@ -422,25 +324,28 @@ pub async fn check(
         .await
         .map_err(|e| err!(UpdateFailed).detail(e))?;
     let current = current_version();
-    let (os, arch) = platform();
-    let appimage = appimage().is_some();
-    // La plus récente qui a un installateur ici (macOS et Linux arrivent après Windows).
-    let Some((parsed, release, (file, signature))) = newer(&releases, &current, prerelease)
-        .into_iter()
-        .find_map(|(parsed, release)| {
-            let files: Vec<ReleaseFile> = release.assets.iter().filter_map(release_file).collect();
-            let picked = pick_file(&files, os, arch, appimage)?;
-            // Clé compilée : une release dont la signature n'est pas encore jointe attend.
-            if PUBLIC_KEY.is_some() && picked.1.is_none() {
-                return None;
-            }
-            Some((parsed, release, picked))
-        })
-    else {
+    let mut found = None;
+    for (parsed, release) in newer(&releases, &current, prerelease) {
+        if !release.assets.iter().any(|a| a.name == MANIFEST) {
+            continue;
+        }
+        let Some(update) = package_of(app, &release.tag_name).await? else {
+            continue;
+        };
+        // Manifeste d'une autre version, ou paquet hors de cette release : écarté.
+        let Some(asset) = release_asset(&release, update.download_url.as_str()).cloned() else {
+            continue;
+        };
+        if update.version == parsed.to_string() {
+            found = Some((parsed, release, asset, update));
+            break;
+        }
+    }
+    let Some((parsed, release, asset, update)) = found else {
+        *state.lock() = None;
         return Ok(None);
     };
     let notes = release_notes(client, &release.tag_name, language, &current, &parsed).await;
-    let installs = os == "windows" || appimage;
     let page_url = if release
         .html_url
         .starts_with(&format!("https://github.com/{REPO}/releases/"))
@@ -459,228 +364,86 @@ pub async fn check(
             .map(str::to_string),
         notes,
         prerelease: !parsed.pre.is_empty() || release.prerelease,
-        file: Some(UpdateFile {
-            name: file.name.clone(),
-            size: file.size,
-        }),
-        signed: PUBLIC_KEY.is_some() && signature.is_some(),
-        installs,
+        file: UpdateFile {
+            name: asset.name,
+            size: asset.size,
+        },
         page_url,
     };
-    if let Ok(mut last) = candidate().lock() {
-        *last = Some(Candidate {
-            version: info.version.clone(),
-            file,
-            signature,
+    let mut slot = state.lock();
+    // Même version déjà téléchargée : le paquet est gardé.
+    if !slot
+        .as_ref()
+        .is_some_and(|f| f.update.version == update.version && f.package.is_some())
+    {
+        *slot = Some(Found {
+            update,
+            package: None,
         });
     }
     Ok(Some(info))
 }
 
-/// Dossier des téléchargements de mise à jour.
-fn download_dir(version: &str) -> PathBuf {
-    std::env::temp_dir().join("gitsune-update").join(version)
-}
-
-/// Vérifie la signature minisign (`.sig` de `tauri signer sign` : fichier de signature
-/// encodé en base64) avec la clé publique compilée.
-fn verify_signature(data: &[u8], signature_b64: &str, public_key_b64: &str) -> Result<(), Error> {
-    let decode = |text: &str| {
-        base64::engine::general_purpose::STANDARD
-            .decode(text.trim())
-            .ok()
-            .and_then(|b| String::from_utf8(b).ok())
-    };
-    let key = decode(public_key_b64)
-        .and_then(|k| minisign_verify::PublicKey::decode(&k).ok())
-        .ok_or_else(|| err!(UpdateSignature).detail("clé publique illisible"))?;
-    let signature = decode(signature_b64)
-        .and_then(|s| minisign_verify::Signature::decode(&s).ok())
-        .ok_or_else(|| err!(UpdateSignature).detail("signature illisible"))?;
-    key.verify(data, &signature, false)
-        .map_err(|e| err!(UpdateSignature).detail(e))
-}
-
-/// Télécharge l'installateur de `version` (celle de la dernière recherche), en vérifie la
-/// taille, l'empreinte et la signature, et le garde prêt pour `install`.
+/// Télécharge le paquet de `version` (celle de la dernière recherche), vérifie sa signature et
+/// le garde prêt pour `install` : rien n'est installé, on continue à travailler.
 pub async fn download(
-    client: &reqwest::Client,
+    state: &UpdateState,
     version: &str,
     progress: impl Fn(u64, u64),
 ) -> Result<(), Error> {
-    let found = candidate()
-        .lock()
-        .map_err(|e| err!(Task).detail(e))?
-        .clone()
-        .filter(|c| c.version == version)
-        .ok_or_else(|| err!(UpdateFailed).detail("version inconnue : relancez la recherche"))?;
-    let expected_size = found.file.size;
-    if expected_size > MAX_SIZE {
-        bail!(UpdateFailed, "taille");
-    }
-    // Signature exigée dès qu'une clé est compilée : un fichier non signé est refusé.
-    let signature = match (PUBLIC_KEY, &found.signature) {
-        (Some(_), Some(sig)) => Some(
-            client
-                .get(&sig.url)
-                .timeout(Duration::from_secs(30))
-                .send()
-                .await
-                .map_err(net_error)?
-                .error_for_status()
-                .map_err(net_error)?
-                .text()
-                .await
-                .map_err(net_error)?,
-        ),
-        (Some(_), None) => bail!(UpdateSignature, "signature absente"),
-        (None, _) => None,
+    let update = match state.lock().as_ref() {
+        Some(found) if found.update.version == version => {
+            if found.package.is_some() {
+                return Ok(());
+            }
+            found.update.clone()
+        }
+        _ => return Err(err!(UpdateFailed).detail("version inconnue : relancez la recherche")),
     };
-
-    let dir = download_dir(version);
-    std::fs::create_dir_all(&dir)?;
-    let target = dir.join(sanitize(&found.file.name));
-    let partial = target.with_extension("part");
-    let mut response = client
-        .get(&found.file.url)
-        .send()
+    let mut received = 0u64;
+    // Avancement envoyé par paliers (un message par morceau reçu en ferait des milliers).
+    let mut sent = 0u64;
+    let package = update
+        .download(
+            |chunk, total| {
+                received += chunk as u64;
+                let total = total.unwrap_or(0);
+                if received - sent >= 256 * 1024 || received == total {
+                    sent = received;
+                    progress(received, total);
+                }
+            },
+            || {},
+        )
         .await
-        .map_err(net_error)?
-        .error_for_status()
-        .map_err(net_error)?;
-    let total = response.content_length().unwrap_or(expected_size);
-    let mut out = std::fs::File::create(&partial)?;
-    let mut hasher = Sha256::new();
-    let mut received: u64 = 0;
-    while let Some(chunk) = response.chunk().await.map_err(net_error)? {
-        received += chunk.len() as u64;
-        if received > MAX_SIZE {
-            bail!(UpdateFailed, "taille");
-        }
-        hasher.update(&chunk);
-        out.write_all(&chunk)?;
-        progress(received, total);
-    }
-    out.flush()?;
-    drop(out);
-    let digest = format!("{:x}", hasher.finalize());
-    let size_ok = expected_size == 0 || received == expected_size;
-    let hash_ok = found
-        .file
-        .sha256
-        .as_deref()
-        .is_none_or(|h| h.eq_ignore_ascii_case(&digest));
-    if !size_ok || !hash_ok {
-        let _ = std::fs::remove_file(&partial);
-        bail!(UpdateChecksum, found.file.name.clone());
-    }
-    if let (Some(key), Some(sig)) = (PUBLIC_KEY, signature) {
-        let data = std::fs::read(&partial)?;
-        if let Err(e) = verify_signature(&data, &sig, key) {
-            let _ = std::fs::remove_file(&partial);
-            return Err(e);
-        }
-    }
-    std::fs::rename(&partial, &target)?;
-    *ready().lock().map_err(|e| err!(Task).detail(e))? = Some((version.to_string(), target));
-    Ok(())
-}
-
-/// Nom de fichier sûr (dernier segment, sans séparateur).
-fn sanitize(name: &str) -> String {
-    let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
-    let clean: String = base
-        .chars()
-        .map(|c| if c.is_control() || c == ':' { '_' } else { c })
-        .collect();
-    if clean.is_empty() || clean == "." || clean == ".." {
-        "gitsune-update".into()
-    } else {
-        clean
-    }
-}
-
-/// Lance l'installateur téléchargé. Windows : installateur NSIS en mode passif (`/P`,
-/// barre de progression seule) qui relance Gitsune (`/R`), ou MSI avec `msiexec /passive` ;
-/// Gitsune se ferme ensuite. AppImage : remplacée sur place puis relancée. Image disque
-/// (macOS) ou paquet (Linux) : ouvert par le système.
-pub fn install(app: &tauri::AppHandle) -> Result<InstallOutcome, Error> {
-    let (_, path) = ready()
+        .map_err(update_error)?;
+    if let Some(found) = state
         .lock()
-        .map_err(|e| err!(Task).detail(e))?
-        .clone()
-        .ok_or_else(|| err!(UpdateFailed).detail("aucune mise à jour téléchargée"))?;
-    let extension = path
-        .extension()
-        .map(|e| e.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
-    match extension.as_str() {
-        "exe" => {
-            spawn_detached(std::process::Command::new(&path).args(["/P", "/R"]))?;
-            restart_soon(app);
-            Ok(InstallOutcome::Restarting)
-        }
-        "msi" => {
-            spawn_detached(
-                std::process::Command::new("msiexec")
-                    .arg("/i")
-                    .arg(&path)
-                    .arg("/passive"),
-            )?;
-            restart_soon(app);
-            Ok(InstallOutcome::Restarting)
-        }
-        "appimage" => {
-            let current = appimage().ok_or_else(|| err!(UpdateFailed).detail("AppImage"))?;
-            replace_appimage(&path, &current)?;
-            spawn_detached(&mut std::process::Command::new(&current))?;
-            restart_soon(app);
-            Ok(InstallOutcome::Restarting)
-        }
-        _ => {
-            tauri_plugin_opener::open_path(&path, None::<&str>)
-                .map_err(|e| err!(UpdateFailed).detail(e))?;
-            Ok(InstallOutcome::Opened)
-        }
-    }
-}
-
-/// Remplace l'AppImage en cours (copie à côté, droits d'exécution, puis renommage).
-fn replace_appimage(new: &Path, current: &Path) -> Result<(), Error> {
-    let staged = current.with_extension("new");
-    std::fs::copy(new, &staged)?;
-    #[cfg(unix)]
+        .as_mut()
+        .filter(|f| f.update.version == version)
     {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755))?;
+        found.package = Some(package);
     }
-    std::fs::rename(&staged, current)?;
     Ok(())
 }
 
-fn spawn_detached(command: &mut std::process::Command) -> Result<(), Error> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // DETACHED_PROCESS : l'installateur survit à la fermeture de Gitsune.
-        command.creation_flags(0x0000_0008);
-    }
-    command
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| err!(UpdateFailed).detail(e))
-}
-
-/// Ferme Gitsune un instant après (le temps de répondre à l'interface).
-fn restart_soon(app: &tauri::AppHandle) {
-    let app = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(800));
-        app.exit(0);
-    });
+/// Installe le paquet téléchargé puis redémarre Gitsune ; ne revient qu'en cas d'échec (le
+/// paquet reste prêt). Windows : l'installateur ferme lui-même Gitsune et le relance.
+pub async fn install(app: &tauri::AppHandle, state: &UpdateState) -> Result<(), Error> {
+    let (update, package) = match state.lock().as_ref() {
+        Some(Found {
+            update,
+            package: Some(package),
+        }) => (update.clone(), package.clone()),
+        _ => return Err(err!(UpdateFailed).detail("aucune mise à jour téléchargée")),
+    };
+    // Hors du fil asynchrone : copie de fichiers, voire attente du mot de passe administrateur.
+    tauri::async_runtime::spawn_blocking(move || update.install(package))
+        .await
+        .map_err(|e| err!(Task).detail(e))?
+        .map_err(update_error)?;
+    log::info!("Mise à jour installée : redémarrage");
+    app.restart()
 }
 
 #[cfg(test)]
@@ -691,7 +454,10 @@ mod tests {
         Asset {
             name: name.into(),
             size: 10,
-            digest: Some(format!("sha256:{}", "ab".repeat(32))),
+            url: format!(
+                "https://api.github.com/repos/{REPO}/releases/assets/{}",
+                name.len()
+            ),
             browser_download_url: format!(
                 "https://github.com/{REPO}/releases/download/v0.5.0/{name}"
             ),
@@ -752,86 +518,93 @@ mod tests {
     }
 
     #[test]
-    fn fichiers_reconnus_par_leur_nom() {
-        let names = [
-            "Gitsune_0.8.0_x64-setup.exe",
-            "Gitsune_0.8.0_x64-setup.exe.sig",
-            "Gitsune_0.8.0_x64_en-US.msi",
-            "Gitsune_0.8.0_aarch64.dmg",
-            "Gitsune_0.8.0_aarch64.app.tar.gz",
-            "Gitsune_0.8.0_amd64.AppImage",
-            "Gitsune_0.8.0_amd64.deb",
-            "Gitsune-0.8.0-1.x86_64.rpm",
-            "Gitsune_0.8.0_aarch64.AppImage",
-            "Gitsune_0.8.0_arm64.deb",
-            "Gitsune-0.8.0-1.aarch64.rpm",
-            "latest.json",
-        ];
-        let files: Vec<ReleaseFile> = names
-            .iter()
-            .map(|n| asset(n))
-            .filter_map(|a| release_file(&a))
-            .collect();
-        assert_eq!(files.len(), 10, "ni archive macOS ni manifeste");
-        let (exe, sig) = pick_file(&files, "windows", "x64", false).unwrap();
-        assert_eq!(exe.name, "Gitsune_0.8.0_x64-setup.exe");
-        assert_eq!(exe.sha256.as_deref(), Some("ab".repeat(32).as_str()));
-        assert_eq!(sig.unwrap().name, "Gitsune_0.8.0_x64-setup.exe.sig");
-        assert!(pick_file(&files, "windows", "arm64", false).is_none());
-        let (dmg, none) = pick_file(&files, "macos", "arm64", false).unwrap();
-        assert_eq!(dmg.name, "Gitsune_0.8.0_aarch64.dmg");
-        assert!(none.is_none());
-        assert!(pick_file(&files, "macos", "x64", false).is_none());
-        assert_eq!(
-            pick_file(&files, "linux", "x64", false).unwrap().0.format,
-            "deb"
+    fn paquet_de_la_meme_release() {
+        let v = release(
+            "v0.5.0",
+            false,
+            &["latest.json", "Gitsune_0.5.0_x64-setup.exe"],
         );
-        assert_eq!(
-            pick_file(&files, "linux", "x64", true).unwrap().0.format,
-            "appimage"
+        let exe = "Gitsune_0.5.0_x64-setup.exe";
+        // Les deux formes d'adresse d'un fichier de la release.
+        let browser = format!("https://github.com/{REPO}/releases/download/v0.5.0/{exe}");
+        assert_eq!(release_asset(&v, &browser).unwrap().name, exe);
+        let api = format!(
+            "https://api.github.com/repos/{REPO}/releases/assets/{}",
+            exe.len()
         );
-        let linux = |arch, appimage| pick_file(&files, "linux", arch, appimage).unwrap().0.name;
-        assert_eq!(linux("x64", false), "Gitsune_0.8.0_amd64.deb");
-        assert_eq!(linux("arm64", false), "Gitsune_0.8.0_arm64.deb");
-        assert_eq!(linux("arm64", true), "Gitsune_0.8.0_aarch64.AppImage");
+        assert_eq!(release_asset(&v, &api).unwrap().name, exe);
+        // Ailleurs, même dépôt compris : refusé.
+        assert!(release_asset(&v, "https://exemple.org/Gitsune_0.5.0_x64-setup.exe").is_none());
+        assert!(release_asset(&v, &browser.replace("v0.5.0", "v0.4.0")).is_none());
+        assert!(release_asset(&v, "").is_none());
+        assert_eq!(
+            manifest_url("v0.5.0").unwrap().as_str(),
+            format!("https://github.com/{REPO}/releases/download/v0.5.0/latest.json")
+        );
+    }
+
+    /// Lecture d'un vrai manifeste, téléchargement et signature (réseau, rien d'installé) :
+    /// `cargo test -p gitsune --lib updater -- --ignored`. Release de Datanuki, même composant.
+    #[tokio::test]
+    #[ignore = "réseau"]
+    async fn vraie_release() {
+        let app = tauri::test::mock_builder()
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .build(tauri::generate_context!(test = true))
+            .unwrap();
+        let updater = app
+            .updater_builder()
+            .pubkey("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhBRDJFQjMwNEU5QTcwM0EKUldRNmNKcE9NT3ZTaWpkRzBacmQwVjU5WmN1SStMUTk3dHRkWWFLa0xJSDBEK0tNK3cwN2lCNU0K")
+            .endpoints(vec![
+                "https://github.com/MrBiggleux/datanuki/releases/download/v0.8.2/latest.json"
+                    .parse()
+                    .unwrap(),
+            ])
+            .unwrap()
+            .version_comparator(|_, _| true)
+            .build()
+            .unwrap();
+        let update = updater.check().await.unwrap().unwrap();
+        assert_eq!(update.version, "0.8.2");
+        let mut received = 0;
+        let package = update.download(|n, _| received += n, || {}).await.unwrap();
+        assert_eq!(package.len(), received);
+        // Paquet altéré : la même vérification le refuse (clé de Gitsune, pas de Datanuki).
+        let other = app
+            .updater_builder()
+            .endpoints(vec![
+                "https://github.com/MrBiggleux/datanuki/releases/download/v0.8.2/latest.json"
+                    .parse()
+                    .unwrap(),
+            ])
+            .unwrap()
+            .version_comparator(|_, _| true)
+            .build()
+            .unwrap();
+        let foreign = other.check().await.unwrap().unwrap();
+        let refused = foreign.download(|_, _| {}, || {}).await.unwrap_err();
+        assert_eq!(
+            update_error(refused).code,
+            gitsune_core::ErrorCode::UpdateSignature
+        );
     }
 
     #[test]
-    fn adresses_et_noms_surs() {
-        assert!(safe_url(&format!(
-            "https://github.com/{REPO}/releases/download/v0.9.0/Gitsune_0.9.0_x64-setup.exe"
-        )));
-        assert!(!safe_url(
-            "https://github.com/autre/depot/releases/download/v0.9.0/x.exe"
-        ));
-        assert!(!safe_url(&format!(
-            "http://github.com/{REPO}/releases/download/v0.9.0/x.exe"
-        )));
-        assert!(!safe_url(&format!(
-            "https://github.com/{REPO}/releases/download/../x.exe"
-        )));
-        assert!(!safe_url(&format!(
-            "https://github.com/{REPO}/releases/download/v0.9.0/a/b.exe"
-        )));
-        // Asset hors du dépôt : jamais retenu.
-        let mut foreign = asset("Gitsune_0.9.0_x64-setup.exe");
-        foreign.browser_download_url = "https://exemple.org/Gitsune_0.9.0_x64-setup.exe".into();
-        let files: Vec<ReleaseFile> = release_file(&foreign).into_iter().collect();
-        assert!(pick_file(&files, "windows", "x64", false).is_none());
-        assert_eq!(sanitize("../../evil.exe"), "evil.exe");
-        assert_eq!(sanitize(".."), "gitsune-update");
-    }
-
-    /// Clé de test et signature produites par `tauri signer` (minisign), sur « gitsune ».
-    #[test]
-    fn signature_minisign() {
-        const KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAyNDI2RDk2M0NFOUIyNzQKUldSMHN1azhsbTFDQXRSbHJsbkplSHUvUmJWV0JPSGc3ejB1WllXRU5JbFBhSkRrWm5KSXdJVlQK";
-        const SIG: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHN1azhsbTFDQW1wVnJIWWVzc2h3VzY3cnFLdXdqd0kxemRLZmt5NXg4eFp4Y1FKVytweTdxd0RoSTE3YUFXU2ZQWXQ3bXRHWE1Sd21pTTk0S3VaQ2JGYW1vQ1NYaVFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkzMTI2NTYxCWZpbGU6ZGF0YS50eHQKZms2bjU3NDBjYVBpTHM5VnEyS2NDdWZrenZzMWsydGtoeVZ0QlpUd2Y5NTJKS3k4QzM0em1ERkhMUEpjMlFBNkplSnhPeUtVekJrRlUvK1RGMmdZQkE9PQo=";
-        assert!(verify_signature(b"gitsune", SIG, KEY).is_ok());
-        let altered = verify_signature(b"gitsunf", SIG, KEY).unwrap_err();
-        assert_eq!(altered.code, gitsune_core::ErrorCode::UpdateSignature);
-        let unreadable = verify_signature(b"x", "pas du base64 !", "pas une clé").unwrap_err();
-        assert_eq!(unreadable.code, gitsune_core::ErrorCode::UpdateSignature);
+    fn erreurs_de_mise_a_jour() {
+        use tauri_plugin_updater::Error as E;
+        let code = |e| update_error(e).code;
+        assert_eq!(
+            code(E::SignatureUtf8("x".into())),
+            gitsune_core::ErrorCode::UpdateSignature
+        );
+        assert_eq!(
+            code(E::AuthenticationFailed),
+            gitsune_core::ErrorCode::UpdateCancelled
+        );
+        assert_eq!(
+            code(E::UnsupportedOs),
+            gitsune_core::ErrorCode::UpdateFailed
+        );
     }
 
     /// Extrait d'une vraie réponse de l'API (champs inconnus ignorés).
@@ -844,6 +617,7 @@ mod tests {
               "tag_name": "v0.9.0", "name": "v0.9.0", "draft": false, "prerelease": false,
               "published_at": "2026-12-11T11:10:37Z", "body": "",
               "assets": [{{
+                "url": "https://api.github.com/repos/{REPO}/releases/assets/2",
                 "name": "Gitsune_0.9.0_x64-setup.exe", "content_type": "application/x-msdownload",
                 "size": 45440654,
                 "digest": "sha256:1a0a37ade9aae5ede6f526766bf7799b09f5722c59e47207e78ebdd06c7850fd",
@@ -855,13 +629,11 @@ mod tests {
         let older = semver::Version::parse("0.8.0").unwrap();
         let found = newer(&releases, &older, false);
         assert_eq!(versions(&found), ["0.9.0"]);
-        let files: Vec<ReleaseFile> = found[0].1.assets.iter().filter_map(release_file).collect();
-        let (exe, sig) = pick_file(&files, "windows", "x64", false).unwrap();
+        let exe = &found[0].1.assets[0];
         assert_eq!(exe.size, 45440654);
-        assert!(exe.sha256.as_deref().unwrap().starts_with("1a0a37ad"));
-        assert!(sig.is_none());
-        // Pas d'installateur macOS dans cette release (compilé plus tard) : rien à proposer.
-        assert!(pick_file(&files, "macos", "arm64", false).is_none());
+        assert!(exe.url.ends_with("/releases/assets/2"));
+        // Pas de manifeste dans cette release (antérieure) : jamais proposée.
+        assert!(!found[0].1.assets.iter().any(|a| a.name == MANIFEST));
     }
 
     #[test]

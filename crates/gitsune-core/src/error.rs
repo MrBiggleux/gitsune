@@ -134,9 +134,8 @@ pub enum ErrorCode {
     Superseded,
     /// Mise à jour impossible (manifeste illisible, téléchargement, lancement) ; `detail`.
     UpdateFailed,
-    /// Installateur téléchargé dont la taille ou l'empreinte SHA-256 ne correspond pas au
-    /// manifeste ; `subject` : le fichier.
-    UpdateChecksum,
+    /// Installation annulée : mot de passe administrateur refusé ou fenêtre fermée (Linux).
+    UpdateCancelled,
     /// Signature de l'installateur absente ou invalide (clé publique de Gitsune).
     UpdateSignature,
     /// Connexion Microsoft expirée (code non saisi à temps, session révoquée) : se
@@ -487,7 +486,7 @@ impl fmt::Display for Error {
             ErrorCode::MergeToolNotSet => "aucun outil de fusion choisi".into(),
             ErrorCode::ProgramNotApproved => format!("programme non autorisé « {s} »"),
             ErrorCode::Superseded => "demande remplacée par une plus récente".into(),
-            ErrorCode::UpdateChecksum => format!("empreinte incorrecte pour « {s} »"),
+            ErrorCode::UpdateCancelled => "installation de la mise à jour annulée".into(),
             ErrorCode::UpdateSignature => "signature de la mise à jour invalide".into(),
             ErrorCode::SignInFailed => "échec de la connexion Microsoft".into(),
             ErrorCode::TokenRejected => format!("jeton refusé par « {s} »"),

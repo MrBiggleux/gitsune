@@ -111,7 +111,8 @@ export const errors: Messages['errors'] = {
   signInDenied: 'Microsoft prijava je odbijena (od vas ili od administratora tenanta).',
   signInFailed: 'Microsoft prijava nije uspela.',
   updateFailed: 'Ažuriranje nije uspelo.',
-  updateChecksum: 'Preuzeta datoteka ({subject}) ne odgovara objavljenoj: nije instalirana.',
+  updateCancelled:
+    'Instalacija je otkazana (administratorska lozinka odbijena ili prozor zatvoren).',
   updateSignature: 'Potpis ažuriranja nedostaje ili nije ispravan: nije instalirano.',
   executableFile:
     '„{subject}” je program: Gitsune ga ne otvara, može samo da ga prikaže u fascikli.',

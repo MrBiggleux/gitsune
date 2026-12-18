@@ -110,8 +110,8 @@ export const errors: Messages['errors'] = {
   signInDenied: 'Microsoft sign-in denied (by you or by the tenant administrator).',
   signInFailed: 'Microsoft sign-in failed.',
   updateFailed: 'The update failed.',
-  updateChecksum:
-    'The downloaded file ({subject}) does not match the published one: it was not installed.',
+  updateCancelled:
+    'The installation was cancelled (administrator password refused or window closed).',
   updateSignature: 'The update’s signature is missing or invalid: it was not installed.',
   executableFile:
     '“{subject}” is a program: Gitsune does not open it, it can only show it in its folder.',
