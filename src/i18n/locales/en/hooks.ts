@@ -37,6 +37,23 @@ export const hooks: Messages['hooks'] = {
   copied: { one: '{count} hook copied', other: '{count} hooks copied' },
   unlinked: 'Hooks unlinked',
   removed: 'Hook deleted',
+  /** Settings › Hooks: Global / Specific tabs (as in Settings › Skills). */
+  places: {
+    global: 'Global',
+    globalHint: 'all repositories',
+    repo: 'Specific',
+    repoHint: 'chosen repositories',
+  },
+  placeIntro: {
+    global:
+      'Run by Gitsune in all your repositories, without writing anything to them: the global hooks folder, which a shared source can provide.',
+    repo: 'Set in chosen repositories: linked to the source copy without committing anything (core.hooksPath, they follow its updates), or copied to .githooks/ and shared with the team through a commit. A repository hook replaces the global hook of the same name.',
+  },
+  repoDeploy: 'Choose repositories…',
+  repoDeployHint:
+    'Deployments view: one rule per workspace (all its repositories), with per-repository exceptions.',
+  repoSingle:
+    'For a single repository: repository settings › AI assistants › “From a shared source…”.',
   failed: 'Couldn’t update hooks',
   security: 'A hook runs code on your machine: only enable hooks from trusted repositories.',
   suggest: 'This repository provides hooks in {folder}',

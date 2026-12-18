@@ -231,7 +231,7 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
               {section === 'rules' && (
                 <RulesSettings workspace={rulesWorkspace} onWorkspace={setRulesWorkspace} />
               )}
-              {section === 'hooks' && <GlobalHooksSettings />}
+              {section === 'hooks' && <GlobalHooksSettings place={dialog.place} />}
               {section === 'links' && <LinksSettings />}
               {section === 'labels' && (
                 <div className="settings-section">
@@ -240,7 +240,7 @@ export function SettingsDialog({ dialog, open, onClose }: DialogProps<'settings'
               )}
               {section === 'spelling' && <SpellSettings />}
               {section === 'assist' && <AiSettings />}
-              {section === 'skills' && aiEnabled && <SkillsSettings place={dialog.skillsPlace} />}
+              {section === 'skills' && aiEnabled && <SkillsSettings place={dialog.place} />}
               {section === 'transfer' && (
                 <TransferSettings onAccounts={() => setSection('accounts')} />
               )}

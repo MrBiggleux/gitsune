@@ -36,6 +36,23 @@ export const hooks = {
   copied: { one: '{count} hook copié', other: '{count} hooks copiés' },
   unlinked: 'Hooks déliés',
   removed: 'Hook supprimé',
+  /** Réglages › Hooks : onglets Globaux / Spécifiques (comme Réglages › Skills). */
+  places: {
+    global: 'Globaux',
+    globalHint: 'tous les dépôts',
+    repo: 'Spécifiques',
+    repoHint: 'dépôts choisis',
+  },
+  placeIntro: {
+    global:
+      'Lancés par Gitsune dans tous vos dépôts, sans rien y écrire : le dossier de hooks globaux, qu’une source partagée peut fournir.',
+    repo: 'Posés dans des dépôts choisis : liés à la copie de la source sans rien commiter (core.hooksPath, ils suivent ses mises à jour), ou copiés dans .githooks/ et partagés avec l’équipe par un commit. Un hook du dépôt remplace le hook global du même nom.',
+  },
+  repoDeploy: 'Choisir les dépôts…',
+  repoDeployHint:
+    'Vue Déploiements : une règle par espace de travail (tous ses dépôts), avec des exceptions par dépôt.',
+  repoSingle:
+    'Pour un seul dépôt : paramètres du dépôt › Assistants IA › « Depuis une source partagée… ».',
   failed: 'Opération sur les hooks impossible',
   security:
     'Un hook exécute du code sur votre machine : n’activez que ceux de dépôts de confiance.',

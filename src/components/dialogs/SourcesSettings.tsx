@@ -63,9 +63,9 @@ const serves = (scope: SourceScope, use: SourceUse) => scope === 'all' || scope 
 /**
  * Sources partagées d'un onglet des Réglages (Hooks ou Skills) : dépôts Git ou dossiers
  * qui fournissent hooks et skills à l'équipe, un dépôt commun ou un dépôt par type de
- * ressource. Gitsune en garde une copie locale, la vérifie et la met à jour ; les hooks
- * peuvent servir de hooks globaux, les skills sont déployées chez l'utilisateur (`place`
- * « global ») ou dans des dépôts (`place` « repo »).
+ * ressource. Gitsune en garde une copie locale, la vérifie et la met à jour ; hooks et
+ * skills sont déployés chez l'utilisateur (`place` « global » : hooks globaux, dossiers de
+ * skills) ou dans des dépôts (`place` « repo »).
  * `global` / `onGlobal` : hooks globaux partagés avec l'onglet Hooks (sinon lus ici).
  */
 export function SourcesSettings({
@@ -76,8 +76,8 @@ export function SourcesSettings({
 }: {
   use: SourceUse;
   /**
-   * Skills : déploiement montré, dans les dossiers de l'utilisateur (`global`) ou dans les
-   * dépôts (`repo`). Absent (hooks) : tout est montré.
+   * Déploiement montré : chez l'utilisateur (`global`) ou dans les dépôts (`repo`, avec
+   * « Utilisée dans »). Absent : tout est montré.
    */
   place?: SkillPlace;
   global?: GlobalHooksInfo | null;
@@ -989,7 +989,9 @@ function ContentPanel({
           <h4>
             <Webhook size={14} /> {t('sources.hooksTitle')}
             <span className="grow" />
+            {/* Onglet « Spécifiques » : les hooks vont dans les dépôts, pas dans le global. */}
             {content.hooks.length > 0 &&
+              place !== 'repo' &&
               (usedForHooks ? (
                 <>
                   <span className="badge ok">

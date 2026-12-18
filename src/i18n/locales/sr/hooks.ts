@@ -41,6 +41,23 @@ export const hooks: Messages['hooks'] = {
   },
   unlinked: 'Veza sa hookovima prekinuta',
   removed: 'Hook obrisan',
+  /** Podešavanja › Hookovi: kartice Globalni / Posebni (kao Podešavanja › Skillovi). */
+  places: {
+    global: 'Globalni',
+    globalHint: 'svi repozitorijumi',
+    repo: 'Posebni',
+    repoHint: 'izabrani repozitorijumi',
+  },
+  placeIntro: {
+    global:
+      'Gitsune ih pokreće u svim vašim repozitorijumima, bez upisivanja u njih: folder globalnih hookova, koji može da obezbedi deljeni izvor.',
+    repo: 'Postavljeni u izabrane repozitorijume: povezani sa kopijom izvora bez komitovanja (core.hooksPath, prate njegova ažuriranja), ili kopirani u .githooks/ i deljeni sa timom kroz komit. Hook repozitorijuma zamenjuje globalni hook istog imena.',
+  },
+  repoDeploy: 'Izaberi repozitorijume…',
+  repoDeployHint:
+    'Prikaz Postavljanja: jedno pravilo po radnom prostoru (svi njegovi repozitorijumi), sa izuzecima po repozitorijumu.',
+  repoSingle:
+    'Za jedan repozitorijum: podešavanja repozitorijuma › AI asistenti › „Iz deljenog izvora…“.',
   failed: 'Izmena hookova nije uspela',
   security:
     'Hook pokreće kod na vašem računaru: uključujte samo hookove iz pouzdanih repozitorijuma.',

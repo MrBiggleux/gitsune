@@ -28,8 +28,8 @@ export function SourcesReviewBadge() {
       .getState()
       .open(
         hooks
-          ? { kind: 'settings', section: 'hooks' }
-          : { kind: 'settings', section: 'skills', skillsPlace: 'global' },
+          ? { kind: 'settings', section: 'hooks', place: 'global' }
+          : { kind: 'settings', section: 'skills', place: 'global' },
       );
   };
   const title = [
