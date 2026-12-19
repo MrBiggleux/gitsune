@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/MrBiggleux/gitsune/compare/v0.12.0...v0.13.0) (2026-12-19)
+
+
+### ✨ New features
+
+* **help:** release notes in English, translated into French and Serbian ([#147](https://github.com/MrBiggleux/gitsune/issues/147)) ([4bda379](https://github.com/MrBiggleux/gitsune/commit/4bda379120e8beb5bb5a63095f5b268430e5709f))
+
 ## [0.12.0](https://github.com/MrBiggleux/gitsune/compare/v0.11.0...v0.12.0) (2026-12-18)
 
 
