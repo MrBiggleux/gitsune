@@ -762,7 +762,7 @@ export const fr: HelpContent = {
     installed: 'Installée',
     isNew: 'Nouveau',
     note: '',
-    untranslated: '',
+    untranslated: 'Pas encore traduite : texte d’origine en anglais.',
     empty: 'Pas encore de notes de version.',
     sections: {
       '✨': 'Nouveautés',

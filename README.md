@@ -5,157 +5,159 @@
 <h1 align="center">Gitsune</h1>
 
 <p align="center">
-  Client Git de bureau élégant et rapide — la clarté visuelle de GitKraken, l’efficacité de Fork.<br />
-  Windows · macOS · Linux — rien d’autre à installer.
+  A sleek, fast desktop Git client — the visual clarity of GitKraken, the efficiency of Fork.<br />
+  Windows · macOS · Linux — nothing else to install.
+</p>
+
+<p align="center">
+  <strong>English</strong> · <a href="README.fr.md">Français</a> · <a href="README.sr.md">Srpski</a>
 </p>
 
 ---
 
-## Fonctionnalités
+## Features
 
-- **Accueil** : dépôts récents et épinglés (branche, changements, avance/retard, dernier commit),
-  statistiques (commits sur 7 et 30 jours, série de jours consécutifs), carte d’activité sur
-  12 semaines, dépôts les plus actifs.
-- **Onglets et groupes d’onglets** à la Chromium : nom, couleur, repli, glisser-déposer ;
+- **Home**: recent and pinned repositories (branch, changes, ahead/behind, last commit),
+  statistics (commits over 7 and 30 days, streak of consecutive days), 12-week activity map,
+  most active repositories.
+- **Tabs and tab groups**, Chromium-style: name, color, collapse, drag and drop;
   Ctrl+Tab, Ctrl+1…9, Ctrl+W.
-- **Graphe des commits** coloré par branche, avatars dans les nœuds, étiquettes de branches
-  (locale et distante réunies), tags, remises ; virtualisé (des dizaines de milliers de commits) ;
-  recherche par message, auteur ou SHA.
-- **Détails d’un commit** : message, auteur et committer, parents, fichiers modifiés ; **diff** en
-  ligne ou côte à côte.
-- **Indexation** fichier par fichier ou **bloc par bloc**, abandon d’un bloc, commit (avec
-  « modifier le dernier »), commit et poussée.
-- **Opérations Git** : récupérer, tirer (fusion ou rebase), pousser (forcer avec vérification de
-  l’état distant), cloner, branches (créer, extraire, renommer, supprimer, suivre), fusion
-  (`--no-ff`), rebase, cherry-pick, revert, reset (soft, mixed, hard), tags, remises (stash),
-  remotes, **Git Flow** (compatible `git flow`) et **Git LFS**.
-- **Conflits** : bandeau de l’opération en cours (Continuer, Passer, Annuler), assistant de
-  résolution conflit par conflit (la nôtre, la leur, les deux, l’origine en diff3), résultat
-  modifiable à la main.
-- **Multi-comptes** (GitHub, GitHub Enterprise, Azure DevOps, GitLab, Bitbucket, autres) :
-  jetons rangés dans le **trousseau du système**, choix du compte par dépôt ; au clonage, liste des
-  dépôts de vos comptes.
-- **SSH** : agent SSH, clé par compte, génération de clés ed25519 (phrase de passe dans le
-  trousseau), ajout de la clé publique à GitHub.
-- **Pull requests** (GitHub, Azure DevOps, GitLab) : statut de relecture (approuvée, changements
-  demandés…), vérifications (CI) détaillées, extraction de la branche.
-- **Issues et tableaux** (GitHub, GitLab, Azure Boards, Bitbucket) : liste filtrée (état,
-  étiquettes, « assignées à moi », recherche), détail avec commentaires, création (avec le type
-  d’élément chez Azure et Bitbucket), fermeture (terminée ou non prévue), étiquettes et personnes
-  assignées, branche pour une issue ; tableaux avec glisser-déposer des cartes : GitHub Projects
-  (colonne « Status »), tableaux GitLab (listes d’étiquettes) et tableaux d’équipe Azure Boards.
-- **Jira** (facultatif, Réglages › Liens et tickets) : sites Cloud ou Server / Data Center, titre,
-  statut, type, priorité et personne assignée des tickets cités dans les commits ; tickets qui
-  vous sont assignés dans « Mon travail ».
-- **Paramètres du dépôt** (dans son `.git/config`) : branche principale et **branches
-  protégées** (cadenas, confirmation avant suppression ou poussée forcée) ; stratégie de pull
-  (fusion, rebase, avance rapide seulement), élagage et récupération automatique propres au
-  dépôt ; **signature des commits** OpenPGP, SSH ou X.509 (clés trouvées, test de signature ;
-  commits, amend, fusions, cherry-pick et revert signés, badge « Signé ») ; langues du
-  correcteur, convention **Conventional Commits** (types, portées, « ! », aide à la saisie,
-  blocage facultatif), longueur du résumé et modèle de message ; **branches masquées** du graphe
-  et de la barre latérale (`dependabot/*`…), portée du graphe à l’ouverture.
-- **Assistant** (fonctions IA activées) : un fil de discussion avec **GitHub Copilot CLI** ou
-  **Claude Code** sur le poste, dans un worktree créé pour lui ; outils, plan, diffs et
-  autorisations dans le panneau, skills jointes, historique local par dépôt et session reprise.
-- **Assistants IA** (paramètres du dépôt) : instructions, skills, prompts et agents lus par
-  Claude, GitHub Copilot, Codex, Cursor, Gemini ou Windsurf (`AGENTS.md`, `CLAUDE.md`,
-  `.github/copilot-instructions.md`, `.claude/skills/`…), édités sans commit, créés depuis des
-  modèles ; « source unique » : `CLAUDE.md` importe `AGENTS.md`.
-- **Sources partagées** (Paramètres) : un dépôt Git (dernier tag `vX.Y.Z` ou tête d’une branche)
-  ou un dossier, même sur un partage réseau, qui fournit hooks et skills à l’équipe ; copie
-  locale vérifiée au démarrage puis régulièrement, journal des changements, mise à jour
-  automatique ou proposée, retour à la version précédente ; ses hooks peuvent servir de hooks
-  globaux, ses skills sont déployées dans `~/.claude/skills`, `~/.copilot/skills` ou
-  `~/.agents/skills` (Réglages › Skills › Globales). Dans un
-  dépôt (page « Assistants IA ») : skills, hooks et instructions déployés en local (exclus de Git)
-  ou partagés (commités), blocs gérés dans `AGENTS.md` / `CLAUDE.md` ; mises à jour proposées
-  dans un bandeau, jamais appliquées sans accord, conflits avec diff.
-- **Thèmes** : Gitsune, Darcula, One Dark, Nord, Solarized, GitHub, IntelliJ… ; couleur d’accent,
-  densité, police du code ; mise en page adaptée aux grands écrans comme aux fenêtres étroites ;
-  animations (désactivables).
-- **Liens `gitsune://`** pour les autres applications de la suite (Baku) : ouvrir un dépôt,
-  l’historique d’un fichier, un commit, le blame d’une ligne, une branche (avec confirmation)
-  ou préremplir le message de commit (jamais commité d’office).
-- **Palette de commandes** (Ctrl+K) : actions, branches, dépôts récents, onglets.
-- **Aide intégrée** (F1) : guide par sujets avec recherche, raccourcis clavier, notes de
-  version affichées après chaque mise à jour.
+- **Commit graph** colored by branch, avatars in the nodes, branch labels (local and remote
+  merged), tags, stashes; virtualized (tens of thousands of commits); search by message, author
+  or SHA.
+- **Commit details**: message, author and committer, parents, changed files; inline or
+  side-by-side **diff**.
+- **Staging** file by file or **hunk by hunk**, discarding a hunk, commit (with "Amend last
+  commit"), commit and push.
+- **Git operations**: fetch, pull (merge or rebase), push (force with a check of the remote
+  state), clone, branches (create, check out, rename, delete, track), merge (`--no-ff`), rebase,
+  cherry-pick, revert, reset (soft, mixed, hard), tags, stashes, remotes, **Git Flow**
+  (compatible with `git flow`) and **Git LFS**.
+- **Conflicts**: banner for the operation in progress (Continue, Skip, Abort), resolution
+  assistant conflict by conflict (ours, theirs, both, the base in diff3), result editable by
+  hand.
+- **Multiple accounts** (GitHub, GitHub Enterprise, Azure DevOps, GitLab, Bitbucket, others):
+  tokens stored in the **system keyring**, account chosen per repository; when cloning, a list
+  of your accounts' repositories.
+- **SSH**: SSH agent, key per account, ed25519 key generation (passphrase in the keyring),
+  public key added to GitHub.
+- **Pull requests** (GitHub, Azure DevOps, GitLab): review status (approved, changes
+  requested…), detailed checks (CI), branch checkout.
+- **Issues and boards** (GitHub, GitLab, Azure Boards, Bitbucket): filtered list (state,
+  labels, "assigned to me", search), details with comments, creation (with the work item type on
+  Azure and Bitbucket), closing (completed or not planned), labels and assignees, branch for an
+  issue; boards with drag-and-drop cards: GitHub Projects ("Status" column), GitLab boards
+  (label lists) and Azure Boards team boards.
+- **Jira** (optional, Settings › Links and issues): Cloud or Server / Data Center sites; title,
+  status, type, priority and assignee of the issues mentioned in commits; issues assigned to you
+  in "My work".
+- **Repository settings** (in its `.git/config`): main branch and **protected branches**
+  (padlock, confirmation before deleting or force-pushing); pull strategy (merge, rebase,
+  fast-forward only), pruning and automatic fetch specific to the repository; **commit
+  signing** with OpenPGP, SSH or X.509 (keys found, signing test; signed commits, amends,
+  merges, cherry-picks and reverts, "Signed" badge); spell checker languages, **Conventional
+  Commits** convention (types, scopes, "!", input help, optional blocking), summary length and
+  message template; **hidden branches** in the graph and the sidebar (`dependabot/*`…), graph
+  scope on opening.
+- **Assistant** (AI features enabled): a conversation thread with **GitHub Copilot CLI** or
+  **Claude Code** on your machine, in a worktree created for it; tools, plan, diffs and
+  permissions in the panel, attached skills, local history per repository and resumed session.
+- **AI assistants** (repository settings): instructions, skills, prompts and agents read by
+  Claude, GitHub Copilot, Codex, Cursor, Gemini or Windsurf (`AGENTS.md`, `CLAUDE.md`,
+  `.github/copilot-instructions.md`, `.claude/skills/`…), edited without committing, created
+  from templates; "single source": `CLAUDE.md` imports `AGENTS.md`.
+- **Shared sources** (Settings): a Git repository (latest `vX.Y.Z` tag or head of a branch) or
+  a folder, even on a network share, that provides hooks and skills to the team; local copy
+  checked at startup and then regularly, change log, automatic or suggested update, rollback to
+  the previous version; its hooks can serve as global hooks, its skills are deployed to
+  `~/.claude/skills`, `~/.copilot/skills` or `~/.agents/skills` (Settings › Skills › Global). In
+  a repository ("AI assistants" page): skills, hooks and instructions deployed locally (excluded
+  from Git) or shared (committed), managed blocks in `AGENTS.md` / `CLAUDE.md`; updates
+  suggested in a banner, never applied without consent, conflicts shown with a diff.
+- **Themes**: Gitsune, Darcula, One Dark, Nord, Solarized, GitHub, IntelliJ…; accent color,
+  density, code font; layout suited to large screens as well as narrow windows; animations
+  (can be turned off).
+- **`gitsune://` links** for the other applications of the suite (Baku): open a repository, the
+  history of a file, a commit, the blame of a line, a branch (with confirmation) or prefill the
+  commit message (never committed automatically).
+- **Command palette** (Ctrl+K): actions, branches, recent repositories, tabs.
+- **Built-in help** (F1): guide by topic with search, keyboard shortcuts, release notes shown
+  after each update.
 
-## Développer
+## Development
 
-Prérequis : Node.js 22, Rust stable ; sous Linux, les dépendances de Tauri
-(`libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev`) ; sous Windows, les outils de
-compilation C++ de Visual Studio et [Strawberry Perl](https://strawberryperl.com/) (OpenSSL,
-compilé avec l'application pour les clés SSH ed25519 : le Perl de Git pour Windows ne
-convient pas, `OPENSSL_SRC_PERL` peut désigner le bon).
+Prerequisites: Node.js 22, stable Rust; on Linux, Tauri's dependencies
+(`libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev`); on Windows, the Visual Studio C++ build
+tools and [Strawberry Perl](https://strawberryperl.com/) (OpenSSL, compiled with the
+application for ed25519 SSH keys: the Perl of Git for Windows does not work,
+`OPENSSL_SRC_PERL` can point to the right one).
 
-Le code partagé de la suite (connecteurs GitHub et Jira, client HTTP) vient du kit du
-Bestiaire, sous-module `vendor/bestiaire` : `git clone --recurse-submodules`, ou
-`git submodule update --init` après un clone. Le dépôt du kit est public : ni le clone ni la
-CI n'ont besoin de jeton.
+The suite's shared code (GitHub and Jira connectors, HTTP client) comes from the Bestiaire
+kit, submodule `vendor/bestiaire`: `git clone --recurse-submodules`, or
+`git submodule update --init` after a clone. The kit's repository is public: neither the clone
+nor CI needs a token.
 
 ```sh
 npm install
-npm run dev        # interface seule dans le navigateur, avec des dépôts de démonstration
-npm run app        # application de bureau (moteur Rust réel)
-npm run app:build  # installateurs (Git embarqué pour LFS téléchargé au besoin)
+npm run dev        # UI only, in the browser, with demo repositories
+npm run app        # desktop application (real Rust engine)
+npm run app:build  # installers (embedded Git for LFS downloaded when needed)
 ```
 
-Vérifications :
+Checks:
 
 ```sh
 npm run format:check && npm run lint && npm run typecheck && npm test
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 ```
 
-### Publier une version soi-même (site du Bestiaire)
+### Publishing a release yourself (Bestiaire site)
 
-Sans compilation sur GitHub Actions (ni minutes consommées) : `npm run publication` compile
-les installateurs sur ce poste et prépare le dossier attendu par le site du Bestiaire
-(`public/telechargements/gitsune/`) ; `--release` les publie aussi sur GitHub.
+Without building on GitHub Actions (and no minutes used): `npm run publication` builds the
+installers on this machine and prepares the folder expected by the Bestiaire site
+(`public/telechargements/gitsune/`); `--release` also publishes them on GitHub.
 
 ```sh
-npm run publication                                  # version de package.json
-npm run publication -- --version 0.5.0-beta.1        # préversion (package.json remis en l'état)
-npm run publication -- --release                     # + release GitHub, puis le site se republie
+npm run publication                                  # version from package.json
+npm run publication -- --version 0.5.0-beta.1        # prerelease (package.json restored)
+npm run publication -- --release                     # + GitHub release, then the site republishes itself
 npm run publication -- --sortie ../bestiaire/public/telechargements/gitsune
 npm run publication -- --notes-seules
 ```
 
-- **Résultat** : `publication/<version>/notes.md` et les installateurs (`*-setup.exe`,
-  `*.msi`, `*.dmg`, `*.AppImage`, `*.deb`, `*.rpm`), plus `publication/historique.json`, les
-  notes de toutes les versions publiées au format du site (complété à chaque publication,
-  versions de `CHANGELOG.md` comprises).
-- **Notes** : section de la version dans `CHANGELOG.md` s'il existe, sinon commits
-  (Conventional Commits) depuis le tag précédent, rangés comme le changelog des autres
-  applications (✨ Nouveautés, 🐛 Corrections…).
-- **Version** : `--version` est écrite le temps de la compilation dans `package.json` et
-  `Cargo.toml` (version affichée par l'interface et vue par la mise à jour intégrée), puis
-  ces fichiers sont remis en l'état, même après une erreur ou un Ctrl+C.
-- **Signatures des mises à jour** : avec `TAURI_SIGNING_PRIVATE_KEY` (contenu de la clé) ou
-  `TAURI_SIGNING_PRIVATE_KEY_PATH` (son chemin), et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`,
-  chaque installateur reçoit son `.sig`, publié à côté (dossier du site et release). Une release
-  publiée ainsi n'a pas de `latest.json` : elle n'est pas proposée en mise à jour automatique.
-- **Systèmes** : chaque poste ne produit que ses installateurs ; compiler sur chaque système
-  puis réunir les dossiers (un dossier existant est complété). Une préversion non numérique
-  (`-beta.1`) n'a pas d'installateur MSI : WiX la refuse, seul l'installateur NSIS est produit.
-- **`--release`** (GitHub CLI `gh` connecté, commit déjà poussé) : release créée avec les
-  installateurs et les notes (préversion si la version en est une), ou installateurs ajoutés
-  à une release existante ; le site du Bestiaire est prévenu et se republie (`--sans-site`
-  pour s'en passer). Le workflow de release construit les installateurs Windows, macOS (Apple Silicon) et Linux (x64, ARM64) de chaque nouvelle release ; une exécution manuelle (Actions › Release › Run workflow : plateformes cochées, tag de la release à compléter) reconstruit celles qui ont échoué. Il ne recompile pas une release qui a déjà ses installateurs ; la variable de dépôt `PUBLICATION_LOCALE` à `true` (Settings → Secrets and variables → Actions → Variables) supprime toute compilation automatique, les exécutions manuelles restant possibles.
-- `--sans-compilation` reprend les installateurs déjà compilés ; réglages propres à
-  l'application dans la section `publication` de `package.json` ;
-  `npm run publication -- -h` pour tout le détail. Script commun aux applications de la
-  suite (repris de Datanuki).
+- **Output**: `publication/<version>/notes.md` and the installers (`*-setup.exe`, `*.msi`,
+  `*.dmg`, `*.AppImage`, `*.deb`, `*.rpm`), plus `publication/historique.json`, the notes of
+  every published version in the site's format (completed at each publication, versions from
+  `CHANGELOG.md` included).
+- **Notes**: the version's section in `CHANGELOG.md` if it exists, otherwise the commits
+  (Conventional Commits) since the previous tag, grouped like the changelog of the other
+  applications (✨ New features, 🐛 Fixes…).
+- **Version**: `--version` is written into `package.json` and `Cargo.toml` for the duration of
+  the build (version shown by the UI and seen by the built-in updater), then these files are
+  restored, even after an error or a Ctrl+C.
+- **Update signatures**: with `TAURI_SIGNING_PRIVATE_KEY` (the key's content) or
+  `TAURI_SIGNING_PRIVATE_KEY_PATH` (its path), and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, each
+  installer gets its `.sig`, published next to it (site folder and release). A release
+  published this way has no `latest.json`: it is not offered as an automatic update.
+- **Systems**: each machine only produces its own installers; build on each system, then merge
+  the folders (an existing folder is completed). A non-numeric prerelease (`-beta.1`) has no
+  MSI installer: WiX rejects it, only the NSIS installer is produced.
+- **`--release`** (GitHub CLI `gh` signed in, commit already pushed): release created with the
+  installers and the notes (prerelease if the version is one), or installers added to an
+  existing release; the Bestiaire site is notified and republishes itself (`--sans-site` to
+  skip this). The release workflow builds the Windows, macOS (Apple Silicon) and Linux (x64, ARM64) installers of each new release; a manual run (Actions › Release › Run workflow: platforms ticked, tag of the release to complete) rebuilds the ones that failed. It does not rebuild a release that already has its installers; the repository variable `PUBLICATION_LOCALE` set to `true` (Settings → Secrets and variables → Actions → Variables) disables every automatic build, manual runs remaining possible.
+- `--sans-compilation` reuses the installers already built; application-specific settings in
+  the `publication` section of `package.json`; `npm run publication -- -h` for all the
+  details. Script shared by the applications of the suite (taken from Datanuki).
 
 ## Architecture
 
-Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). En bref : une interface React (zustand,
-listes virtualisées, motion) parle à un moteur Rust par des commandes Tauri ; le moteur embarque
-libgit2 (aucune installation de Git requise) et range les secrets dans le trousseau du système.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). In short: a React UI (zustand, virtualized
+lists, motion) talks to a Rust engine through Tauri commands; the engine embeds libgit2 (no Git
+installation required) and stores secrets in the system keyring.
 
-## Licence
+## License
 
-[GNU GPL v3.0](LICENSE) (`GPL-3.0-only`), © 2026 MrBiggleux. Gitsune peut être utilisé, étudié,
-modifié et redistribué ; une version modifiée qui est distribuée doit l'être sous la même
-licence, avec son code source. Les versions jusqu'à la 0.9.0 ont été publiées sous licence MIT.
+[GNU GPL v3.0](LICENSE) (`GPL-3.0-only`), © 2026 MrBiggleux. Gitsune may be used, studied,
+modified and redistributed; a modified version that is distributed must be distributed under the
+same license, with its source code. Versions up to 0.9.0 were released under the MIT license.

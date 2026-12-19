@@ -99,13 +99,13 @@ export interface HelpContent {
     extra: [string, string][];
   };
   topics: Record<HelpTopicId, HelpTopicContent>;
-  /** Notes de version (CHANGELOG.md en français, traductions dans `help/changelog/`). */
+  /** Notes de version (CHANGELOG.md en anglais, traductions dans `help/changelog/`). */
   releases: {
     installed: string;
     isNew: string;
     /** Note sous le titre, éventuellement vide. */
     note: string;
-    /** Sous une version pas encore traduite (affichée en français) ; vide en français. */
+    /** Sous une version pas encore traduite (affichée en anglais) ; vide en anglais. */
     untranslated: string;
     empty: string;
     /** Titres des sections du changelog, par emoji de section (`✨`, `🐛`…). */

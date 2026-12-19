@@ -1,8 +1,10 @@
-# Contributions
+**English** · [Français](CONTRIBUTING.fr.md) · [Srpski](CONTRIBUTING.sr.md)
 
-Gitsune est public pour être lu et réutilisé (licence GPL-3.0, voir [LICENSE](LICENSE)), mais il
-est maintenu par son auteur seul : les pull requests extérieures ne sont pas fusionnées.
+# Contributing
 
-- Un bug ou une idée : une issue, avec le modèle proposé.
-- Une faille de sécurité : voir [SECURITY.md](SECURITY.md), jamais une issue publique.
-- Vous pouvez librement forker le dépôt et adapter le code selon la licence.
+Gitsune is public to be read and reused (GPL-3.0 license, see [LICENSE](LICENSE)), but it is
+maintained by its author alone: outside pull requests are not merged.
+
+- A bug or an idea: an issue, using the provided template.
+- A security vulnerability: see [SECURITY.md](SECURITY.md), never a public issue.
+- You are free to fork the repository and adapt the code under the terms of the license.

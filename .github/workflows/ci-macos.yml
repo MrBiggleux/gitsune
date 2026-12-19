@@ -1,8 +1,8 @@
-# Moteur sous macOS : à la demande seulement, depuis Actions › CI macOS › Run workflow
-# (voir `ci.yml`).
-# Pour le relancer sur les PR étiquetées `ci:macos` : remettre le déclencheur `pull_request`
-# (types synchronize, reopened, ready_for_review, labeled ; la condition du job vérifie déjà
-# l'étiquette et ignore les brouillons).
+# Engine on macOS: on demand only, from Actions › CI macOS › Run workflow
+# (see `ci.yml`).
+# To run it again on PRs labeled `ci:macos`: restore the `pull_request` trigger
+# (types synchronize, reopened, ready_for_review, labeled; the job's condition already checks
+# the label and skips drafts).
 name: CI macOS
 
 on:
@@ -10,7 +10,7 @@ on:
 
 concurrency:
   group: ci-macos-${{ github.ref }}
-  # Une autre étiquette ajoutée en même temps ne doit pas annuler l'exécution macOS.
+  # Another label added at the same time must not cancel the macOS run.
   cancel-in-progress: ${{ github.event.action != 'labeled' }}
 
 permissions:
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   core-macos:
-    name: Moteur sous macOS
+    name: Engine on macOS
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (!github.event.pull_request.draft &&
@@ -30,8 +30,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Kit du Bestiaire (sous-module public, lu sans jeton) : même pour `gitsune-core` seul,
-          # Cargo résout tout l'espace de travail (dépendances `path` de `src-tauri`).
+          # Bestiaire kit (public submodule, read without a token): even for `gitsune-core` alone,
+          # Cargo resolves the whole workspace (`path` dependencies of `src-tauri`).
           submodules: true
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:

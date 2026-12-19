@@ -1,15 +1,17 @@
-# Sécurité
+**English** · [Français](SECURITY.fr.md) · [Srpski](SECURITY.sr.md)
 
-## Versions suivies
+# Security
 
-Seule la dernière version publiée de Gitsune reçoit les correctifs : l'application propose
-elle-même la mise à jour (installateur vérifié par son empreinte et sa signature).
+## Supported versions
 
-## Signaler une faille
+Only the latest released version of Gitsune receives fixes: the application offers the update
+itself (installer verified by its hash and its signature).
 
-**N'ouvrez pas d'issue publique.** Utilisez le signalement privé de GitHub : onglet
-**Security › Report a vulnerability** de ce dépôt. Décrivez le problème, la version concernée
-(Réglages › À propos) et, si possible, les étapes pour le reproduire.
+## Reporting a vulnerability
 
-Le signalement est lu par l'auteur seul ; la correction est publiée avec une note de version
-une fois disponible.
+**Do not open a public issue.** Use GitHub's private reporting: the
+**Security › Report a vulnerability** tab of this repository. Describe the problem, the affected
+version (Settings › About) and, if possible, the steps to reproduce it.
+
+The report is read by the author alone; the fix is published with a release note once
+available.

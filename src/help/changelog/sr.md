@@ -1,9 +1,9 @@
 # Changelog (srpski)
 
 <!--
-  Prevod fajla CHANGELOG.md (piše ga release-please, na francuskom): iste verzije, iste
+  Prevod fajla CHANGELOG.md (piše ga release-please, na engleskom): iste verzije, iste
   sekcije i iste stavke istim redom (proverava src/lib/releaseNotes.test.ts). Verzija koja
-  još nije prevedena prikazuje se na francuskom. CHANGELOG.md se nikada ne menja ručno.
+  još nije prevedena prikazuje se na engleskom. CHANGELOG.md se nikada ne menja ručno.
 -->
 
 ## 0.12.0

@@ -1,8 +1,8 @@
-// Notes de version : le CHANGELOG.md tenu par release-please (en français), lu au build
+// Notes de version : le CHANGELOG.md tenu par release-please (en anglais), lu au build
 // (`?raw`) et découpé par version, et ses traductions (`help/changelog/<langue>.md`, mêmes
 // versions et mêmes éléments). Fonctions pures, testées à part (`releaseNotes.test.ts`).
 import changelog from '../../CHANGELOG.md?raw';
-import changelogEn from '../help/changelog/en.md?raw';
+import changelogFr from '../help/changelog/fr.md?raw';
 import changelogSr from '../help/changelog/sr.md?raw';
 
 export interface ReleaseSection {
@@ -16,7 +16,7 @@ export interface Release {
   /** Date de publication (AAAA-MM-JJ), si indiquée. */
   date: string | null;
   sections: ReleaseSection[];
-  /** Texte d'origine (français) faute de traduction de cette version. */
+  /** Texte d'origine (anglais) faute de traduction de cette version. */
   untranslated?: boolean;
 }
 
@@ -27,7 +27,7 @@ export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_V
  * Versions du changelog, de la plus récente à la plus ancienne. Les liens de release-please
  * (commits, issues, comparaison) sont retirés : il reste le texte des éléments.
  */
-export function parseChangelog(markdown: string, scopeSeparator = ' : '): Release[] {
+export function parseChangelog(markdown: string, scopeSeparator = ': '): Release[] {
   const releases: Release[] = [];
   let section: ReleaseSection | null = null;
   for (const line of markdown.split(/\r?\n/)) {
@@ -55,7 +55,7 @@ export function parseChangelog(markdown: string, scopeSeparator = ' : '): Releas
 }
 
 /** Texte d'un élément sans ses références : `([#22](…))`, `([61d4a4a](…))`, `**portée:**`. */
-export function cleanItem(text: string, scopeSeparator = ' : '): string {
+export function cleanItem(text: string, scopeSeparator = ': '): string {
   return text
     .replace(/\s*\(\[[^\]]*\]\([^)]*\)\)/g, '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
@@ -134,15 +134,15 @@ export function startupNotice({
 /** Notes de version de l'application (CHANGELOG.md, lu au build). */
 export const RELEASES = parseChangelog(changelog);
 
-/** Traductions du changelog (le français est l'original). */
+/** Traductions du changelog (l'anglais est l'original ; espace avant « : » en français). */
 export const TRANSLATED_RELEASES: Record<string, Release[]> = {
-  en: parseChangelog(changelogEn, ': '),
-  sr: parseChangelog(changelogSr, ': '),
+  fr: parseChangelog(changelogFr, ' : '),
+  sr: parseChangelog(changelogSr),
 };
 
 /**
  * Notes dans une langue : chaque version de l'original, traduite si sa traduction existe,
- * sinon en français (`untranslated`). Les versions traduites d'avance (pas encore publiées)
+ * sinon en anglais (`untranslated`). Les versions traduites d'avance (pas encore publiées)
  * attendent l'original.
  */
 export function releasesIn(

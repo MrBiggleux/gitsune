@@ -1,21 +1,21 @@
-name: ✨ Fonctionnalité
-description: Proposer une nouvelle fonctionnalité ou une amélioration
+name: ✨ Feature
+description: Suggest a new feature or an improvement
 labels: ['type: feature', 'à trier']
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Besoin
-      description: Quel problème cette fonctionnalité résout-elle ? Dans quel contexte ?
+      label: Need
+      description: What problem does this feature solve? In what context?
     validations:
       required: true
   - type: textarea
     id: solution
     attributes:
-      label: Solution envisagée
-      description: Comportement attendu, maquette, exemple…
+      label: Proposed solution
+      description: Expected behavior, mockup, example…
   - type: dropdown
     id: area
     attributes:
-      label: Zone
-      options: [Interface, Moteur Git, Comptes et hébergeurs (GitHub, Azure DevOps…), Autre]
+      label: Area
+      options: [Interface, Git engine, Accounts and hosting services (GitHub, Azure DevOps…), Other]

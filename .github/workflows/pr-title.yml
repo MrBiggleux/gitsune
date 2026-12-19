@@ -1,9 +1,9 @@
-# Le titre des PR devient le message du commit (squash merge) : il doit suivre
-# Conventional Commits pour que release-please calcule la version et le CHANGELOG.
-# Vérification suspendue (CI à la demande, voir `ci.yml`) : le titre se
-# relit à la main avant la fusion. Pour la relancer : remettre le déclencheur
-# `pull_request_target` (types opened, edited, synchronize, reopened).
-name: Titre de PR
+# The PR title becomes the commit message (squash merge): it must follow
+# Conventional Commits so that release-please computes the version and the CHANGELOG.
+# Check suspended (CI on demand, see `ci.yml`): the title is
+# reviewed by hand before merging. To run it again: restore the
+# `pull_request_target` trigger (types opened, edited, synchronize, reopened).
+name: PR title
 
 on:
   workflow_dispatch:

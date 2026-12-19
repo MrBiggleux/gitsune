@@ -1,12 +1,12 @@
-# CI à la demande seulement (Actions › CI › Run workflow, sur une branche) : les vérifications
-# se font en local avant de pousser (CLAUDE.md). Le dépôt est public : les minutes des runners
-# standard ne sont plus comptées, et une PR venue d'un fork attend l'approbation de l'auteur
-# (Settings › Actions). Pour la relancer sur les PR : remettre le déclencheur
-# `pull_request` (types opened, synchronize, reopened, ready_for_review ; le job `changes`
-# ignore déjà les brouillons et ne lance que les jobs concernés par les fichiers modifiés).
-# - moteur sous Windows seulement si `crates/gitsune-core` (ou les dépendances) change ;
-#   sous macOS : workflow à part (`ci-macos.yml`, à la demande) ;
-# - délai maximal par job, pour qu'un job bloqué ne consomme pas des heures.
+# CI on demand only (Actions › CI › Run workflow, on a branch): the checks are run
+# locally before pushing (CLAUDE.md). The repository is public: standard runner minutes
+# are no longer counted, and a PR from a fork waits for the author's approval
+# (Settings › Actions). To run it on PRs again: restore the `pull_request` trigger
+# (types opened, synchronize, reopened, ready_for_review; the `changes` job already
+# skips drafts and only starts the jobs concerned by the changed files).
+# - engine on Windows only if `crates/gitsune-core` (or the dependencies) changes;
+#   on macOS: separate workflow (`ci-macos.yml`, on demand);
+# - maximum duration per job, so that a stuck job does not burn hours.
 name: CI
 
 on:
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   changes:
-    name: Fichiers modifiés
+    name: Changed files
     if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -48,7 +48,7 @@ jobs:
               - 'eslint.config.js'
               - '.prettier*'
               - 'CHANGELOG.md'
-              # Montée du kit du Bestiaire (paquets @bestiaire/*).
+              # Bestiaire kit bump (@bestiaire/* packages).
               - '.gitmodules'
               - 'vendor/**'
               - '.github/workflows/ci.yml'
@@ -58,7 +58,7 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
-              # Montée du kit du Bestiaire (bestiaire-net, bestiaire-connectors).
+              # Bestiaire kit bump (bestiaire-net, bestiaire-connectors).
               - '.gitmodules'
               - 'vendor/**'
               - '.github/workflows/ci.yml'
@@ -69,7 +69,7 @@ jobs:
               - 'rust-toolchain.toml'
 
   frontend:
-    name: Interface (format, lint, types, tests, build)
+    name: UI (format, lint, types, tests, build)
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
@@ -77,7 +77,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Kit du Bestiaire (sous-module public `vendor/bestiaire`, lu sans jeton).
+          # Bestiaire kit (public `vendor/bestiaire` submodule, read without a token).
           submodules: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -91,7 +91,7 @@ jobs:
       - run: npm run build
 
   rust:
-    name: Moteur Rust (fmt, clippy, tests)
+    name: Rust engine (fmt, clippy, tests)
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
@@ -99,9 +99,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Kit du Bestiaire (sous-module public `vendor/bestiaire`, lu sans jeton).
+          # Bestiaire kit (public `vendor/bestiaire` submodule, read without a token).
           submodules: true
-      - name: Dépendances système de Tauri
+      - name: Tauri system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf
@@ -110,14 +110,14 @@ jobs:
           toolchain: stable
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # La macro `generate_context!` de Tauri exige que le dossier de l'interface existe.
+      # Tauri's `generate_context!` macro requires the UI folder to exist.
       - run: mkdir -p dist && touch dist/index.html
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
   core-windows:
-    name: Moteur sous Windows
+    name: Engine on Windows
     needs: changes
     if: needs.changes.outputs.core == 'true'
     runs-on: windows-latest
@@ -125,8 +125,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Kit du Bestiaire (sous-module public, lu sans jeton) : même pour `gitsune-core` seul,
-          # Cargo résout tout l'espace de travail (dépendances `path` de `src-tauri`).
+          # Bestiaire kit (public submodule, read without a token): even for `gitsune-core` alone,
+          # Cargo resolves the whole workspace (`path` dependencies of `src-tauri`).
           submodules: true
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:

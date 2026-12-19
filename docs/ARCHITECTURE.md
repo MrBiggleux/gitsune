@@ -1,786 +1,767 @@
-# Architecture de Gitsune
+# Gitsune architecture
 
 ```
-┌─────────────────────────── Interface (src/) ───────────────────────────┐
-│ App ─ TabStrip (onglets, groupes)                                      │
-│     ├ Home (récents, stats, activité)                                  │
+┌─────────────────────────────── UI (src/) ──────────────────────────────┐
+│ App ─ TabStrip (tabs, groups)                                          │
+│     ├ Home (recent, stats, activity)                                   │
 │     ├ RepoView ─ Toolbar · Sidebar · CommitGraph / DiffView /          │
 │     │            ConflictView / PullRequests · DetailsPanel            │
-│     └ Dialogs (clone, comptes, réglages, flow, LFS…) · CommandPalette  │
-│ store/ (zustand) : tabs, recent, repos, accounts, settings, ui, toasts │
-│ lib/actions.ts : opérations Git + notifications + rechargement         │
-│ lib/backend : contrat `Backend` ─┬─ tauri.ts (moteur Rust)             │
-│                                  └─ demo.ts  (dépôts simulés)          │
+│     └ Dialogs (clone, accounts, settings, flow, LFS…) · CommandPalette │
+│ store/ (zustand): tabs, recent, repos, accounts, settings, ui, toasts  │
+│ lib/actions.ts: Git operations + notifications + reload                │
+│ lib/backend: `Backend` contract ─┬─ tauri.ts (Rust engine)             │
+│                                  └─ demo.ts  (simulated repositories)  │
 └──────────────────────────────────┬─────────────────────────────────────┘
-                     invoke / évènements (gitsune://progress, repo-changed)
+                     invoke / events (gitsune://progress, repo-changed)
 ┌──────────────────────────────────┴─────────────────────────────────────┐
-│ src-tauri : commandes, surveillance des dossiers, comptes (JSON) et     │
-│ secrets (trousseau du système), hébergeurs (GitHub, Azure, GitLab)      │
-│ crates/gitsune-core : Git via libgit2 (git2, embarqué) — log, diff,     │
-│ index, branches, fusion, rebase, conflits, stash, remotes, Flow, LFS    │
+│ src-tauri: commands, folder watching, accounts (JSON) and               │
+│ secrets (system keyring), hosting services (GitHub, Azure, GitLab)      │
+│ crates/gitsune-core: Git through libgit2 (git2, embedded) — log, diff,  │
+│ index, branches, merge, rebase, conflicts, stash, remotes, Flow, LFS    │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-## Interface
+## UI
 
-- **Un module par responsabilité** : les stores zustand gardent l'état (onglets persistés, dépôts
-  chargés en mémoire), les composants l'affichent. Les opérations qui modifient un dépôt passent
-  par `lib/actions.ts`, qui affiche le résultat et recharge le dépôt. Une seule à la fois par
-  dépôt (`store/operations.ts`, `exclusive`) : une autre demandée entre-temps est refusée avec un
-  message, le fetch automatique (tâche de fond) est attendu puis cède ; pendant l'opération, les
-  rechargements de la surveillance sont ignorés (fichiers à moitié écrits) et la barre d'outils
-  montre le bouton occupé.
-- **Graphe** (`lib/graph.ts`, testé) : disposition en voies calculée côté interface à partir des
-  parents des commits (ordre topologique fourni par le moteur). Les voies ne glissent pas : les
-  traits restent droits et une voie libérée est réutilisée. Le rendu (`GraphCell`) dessine chaque
-  ligne en SVG ; la liste est virtualisée (`@tanstack/react-virtual`) et chargée par pages.
-- **Conflits** (`lib/conflict.ts`, testé) : découpage des marqueurs (diff3 compris) et
-  reconstruction du fichier selon les choix ; le moteur fournit aussi les versions base / nôtre /
-  leur de l'index.
-- **Mise en page adaptative** : trois colonnes sur grand écran ; sous 1080 px, les branches passent
-  en panneau superposé ; sous 820 px, les détails aussi. Barre d'outils et graphe s'adaptent par
-  requêtes de conteneur CSS.
-- **Registre des dépôts** (`gitsune-core::registry`, `store/registry.ts`) :
-  `<config>/repositories.json` garde récents, noms d'onglet, étiquettes et espaces de travail
-  (écriture atomique, différée d'une seconde ; lisible par d'autres programmes). Les stores
-  restent en mémoire et dans le stockage de la fenêtre (affichage immédiat) ; au lancement, la
-  copie la plus récente l'emporte (`updatedAt`). Chaque dépôt a un identifiant, recopié avec son
-  nom et ses étiquettes dans `.git/gitsune/repo.json` : un dépôt déplacé est reconnu à
-  l'ouverture ou au parcours d'un espace de travail, et un registre perdu se reconstruit.
-- **Transfert des réglages** (Réglages › Transfert ; `lib/settingsTransfer.ts` : format et
-  fonctions pures, `lib/settingsTransferIO.ts` : collecte et application ;
-  `gitsune-core::transfer`) : un fichier JSON versionné (`format: "gitsune-settings"`) en
-  cinq parties au choix — préférences (store `settings`, disposition), comptes (sans secret) et
-  comptes par dépôt, espace de travail (registre, onglets et groupes, portée du graphe,
-  remotes et branche de chaque dépôt connu), paramètres des dépôts (niveau `.git/config`,
-  règles communes et des espaces), hooks globaux (scripts) et sources partagées. Les dépôts
-  sont lus en un appel (`repo_snapshots`, en parallèle, sans parcours de l'historique). À
-  l'import, les chemins sont réécrits d'après des correspondances de dossiers (le plus long
-  préfixe ; dossier personnel et espaces proposés, séparateurs du système), les programmes
-  d'un autre système laissés de côté, comptes reconnus par hôte et identifiant, récents,
-  étiquettes et espaces réunis ; les dépôts absents se reclonent (`cloneMissing`) et
-  retrouvent leurs paramètres et leurs onglets.
-- **Serveur MCP** (`gitsune --mcp`, `gitsune-core::mcp`, intercepté dans `main` avant l'instance
-  unique) : JSON-RPC 2.0 sur stdio, sans dépendance ; outils en lecture seule
+- **One module per responsibility**: the zustand stores hold the state (persisted tabs,
+  repositories loaded in memory), the components display it. Operations that change a repository
+  go through `lib/actions.ts`, which shows the result and reloads the repository. Only one at a
+  time per repository (`store/operations.ts`, `exclusive`): another one requested meanwhile is
+  refused with a message, the automatic fetch (background task) is waited for and then gives way;
+  during the operation, reloads from the watcher are ignored (half-written files) and the
+  toolbar shows the button as busy.
+- **Graph** (`lib/graph.ts`, tested): lane layout computed on the UI side from the commits'
+  parents (topological order provided by the engine). Lanes do not drift: lines stay straight
+  and a freed lane is reused. Rendering (`GraphCell`) draws each row as SVG; the list is
+  virtualized (`@tanstack/react-virtual`) and loaded in pages.
+- **Conflicts** (`lib/conflict.ts`, tested): splitting of the markers (diff3 included) and
+  rebuilding of the file from the choices made; the engine also provides the base / ours /
+  theirs versions from the index.
+- **Responsive layout**: three columns on a large screen; below 1080 px, branches move to an
+  overlay panel; below 820 px, details too. Toolbar and graph adapt through CSS container
+  queries.
+- **Repository registry** (`gitsune-core::registry`, `store/registry.ts`):
+  `<config>/repositories.json` keeps recent repositories, tab names, labels and workspaces
+  (atomic write, delayed by one second; readable by other programs). The stores stay in
+  memory and in the window's storage (immediate display); at launch, the most recent copy wins
+  (`updatedAt`). Each repository has an identifier, copied with its name and labels into
+  `.git/gitsune/repo.json`: a moved repository is recognized when it is opened or when a
+  workspace is scanned, and a lost registry rebuilds itself.
+- **Settings transfer** (Settings › Transfer; `lib/settingsTransfer.ts`: format and pure
+  functions, `lib/settingsTransferIO.ts`: collection and application;
+  `gitsune-core::transfer`): a versioned JSON file (`format: "gitsune-settings"`) in
+  five parts to choose from — preferences (`settings` store, layout), accounts (without secrets)
+  and per-repository accounts, workspace (registry, tabs and groups, graph scope, remotes and
+  branch of each known repository), repository settings (`.git/config` level, common and
+  workspace rules), global hooks (scripts) and shared sources. Repositories are read in one
+  call (`repo_snapshots`, in parallel, without walking the history). On import, paths are
+  rewritten from folder mappings (longest prefix; home folder and workspaces suggested, system
+  separators), programs from another system left aside, accounts recognized by host and
+  identifier, recent repositories, labels and workspaces merged; missing repositories are
+  cloned again (`cloneMissing`) and get their settings and tabs back.
+- **MCP server** (`gitsune --mcp`, `gitsune-core::mcp`, intercepted in `main` before the single
+  instance): JSON-RPC 2.0 over stdio, without dependencies; read-only tools
   (`list_repositories`, `list_labels`, `repository_status`, `list_branches`, `recent_commits`)
-  sur les seuls dépôts connus (registre et espaces de travail, parcourus au plus toutes les
-  30 s). Désactivé par défaut : `<config>/mcp.json`, écrit par l'interface (`store/mcp.ts` :
-  réglage `mcpServer` et fonctions IA activées), lu au lancement ; refus sinon.
-  **Outils d'écriture** (`create_branch`, `checkout`, `commit`, `stash`, `fetch`, `pull`,
-  `push`, `open_repository`), sur un second réglage (`mcpWriteTools`, `writeTools` dans
-  `mcp.json`, coupé par défaut) : le serveur vérifie les arguments et résout le dépôt, puis
-  passe la demande à l'application ouverte par le pont `gitsune-core::mcp_bridge` — écoute
-  sur 127.0.0.1 (`src-tauri/src/mcp_bridge.rs`), point de rendez-vous
-  `<config>/mcp-bridge.json` (port, clé de 256 bits, processus ; 0600 sous Unix) publié
-  seulement quand les outils d'écriture sont activés et retiré à la fermeture ; une demande
-  et une réponse JSON par connexion, clé comparée en temps constant. L'interface reçoit
-  `gitsune://mcp-request`, la fait confirmer (`McpRequestDialog`, file
-  `store/mcpRequests.ts`, exécutions sérialisées ; `open_repository` sans confirmation),
-  l'exécute par `actions.ts` (`lib/mcpRequests.ts` : dépôt ouvert dans un onglet, résultat
-  vérifié sur l'état relu) et répond par `mcp_reply` avec les notifications du dépôt pendant
-  l'opération. Sans réponse dans les 14 minutes, la demande est refusée.
-- **Agents cloud** (vue « Agents », `AgentsView.tsx`, chargée à la demande) : tâches de l'agent
-  cloud de Copilot par l'API REST « agent tasks » de GitHub (`providers/github_agents.rs`,
-  préversion `2026-03-10` ; refus 401/403/404 traduits en `AgentTasksDenied`), relues toutes
-  les 30 s tant qu'une tâche avance ; sessions Claude Code retrouvées dans les commits récents
-  (`gitsune-core::agent_sessions`, ligne `Claude-Session:`, parcours borné à 3 000 commits) ;
-  démarrage d'une session Claude par `claude --cloud` dans un terminal (`claude_cli.rs`), la
-  tâche passée par un fichier temporaire, jamais interprétée par le shell.
-- **Sécurité** (vue « Sécurité », `SecurityView.tsx`, chargée à la demande ; `store/security.ts`,
-  `lib/security.ts`) : alertes GitHub Advanced Security en lecture par `bestiaire_connectors::github`
-  (`providers/github_security.rs` : code scanning d'une référence, `refs/heads/<branche>`,
-  `refs/pull/<n>/merge` ou la branche par défaut, et détail d'une alerte avec l'aide de la
-  règle ; Dependabot ; secret scanning, jamais la valeur d'un secret), pages de 100 plafonnées
-  à 2 000 alertes, rien de lu avant l'ouverture de la vue, listes gardées 5 minutes par
-  référence. Fichiers SARIF lus par `bestiaire-analysis` (`src-tauri/src/sarif.rs` : `.sarif`
-  ou `.json`, 100 Mo au plus, seul le rapport à plat est renvoyé) ; chemins absolus d'un SARIF
-  produit en CI ramenés au dépôt (`repoRelative`). Un modèle commun (`Problem`) sert aux deux
-  sources : liste virtualisée par sévérité, règle ou fichier, détail avec chemin des données et
-  ouverture du fichier à la ligne (blame). Portée `security_events` ajoutée au jeton GitHub.
-  Comparaison avec la branche par défaut, par numéro d'alerte (`compareAlerts`) : introduites
-  (ouvertes sur la branche, pas sur la branche par défaut) et corrigées (état `fixed` sur la
-  branche, encore ouvertes sur la branche par défaut), deux listes de plus gardées en cache.
-  Dependency review de la cible de la PR (sinon la branche principale) à la branche. SARIF
-  d'un artefact de GitHub Actions : artefacts récents du dépôt filtrés par branche (une liste,
-  300 au plus), archive lue sous 200 Mo (`tooLarge` du kit → `downloadTooLarge`), fichiers
-  `.sarif` / `.sarif.json` extraits par un lecteur zip minimal (`sarif.rs`, `flate2`) et réunis
-  en un rapport. Marqueurs dans les diffs (`useSecurityMarks`, `SecurityMark`) : seulement les
-  alertes et le rapport déjà en mémoire, aucune requête ; un clic choisit le problème dans le
-  store (`focus`) et ouvre la vue.
-- **README** (`crates/gitsune-core/src/readme.rs`, `components/repo/ReadmeView.tsx` chargée à
-  la demande, `lib/markdown.ts` en mode `document`, `lib/readmeCommands.ts`,
-  `lib/readmeLinks.ts`) : README trouvé dans l'ordre de GitHub (`.github`, racine, `docs`),
-  coupé à 1 Mo ; Markdown cités et images du dépôt lus par chemin vérifié (`safe_path`), les
-  images en `data:` (5 Mo au plus) ; images web en `https:` seulement, sans référent. Le HTML
-  courant des README est ramené au Markdown (rien d'injecté). Blocs de commandes : shell
-  d'après le langage, invites et sorties de session retirées, valeurs à compléter signalées ;
-  exécution par `run_readme_command` : dialogue natif avec le texte exact à chaque fois, puis
-  `terminal::run_in` à la racine du dépôt. Affiché à l'ouverture d'un dépôt dans un nouvel
-  onglet (`openRepoPath`, réglage `readmeOnOpen` ; pas pour les onglets restaurés ni quand une
-  autre vue est demandée), par la palette ou le menu d'un onglet.
-- **État des hébergeurs** (`providers/host_status.rs`, `store/hostStatus.ts`,
-  `components/repo/HostStatus.tsx`) : pages de statut publiques (GitHub, Bitbucket, Azure
-  DevOps, GitLab.com) lues par `bestiaire_connectors::status`, sans compte ni jeton, une fois
-  toutes les 5 minutes au plus par hébergeur, partagées par les onglets, seulement quand un
-  dépôt de cet hébergeur est affiché et la fenêtre visible. Pastille sur le bouton de
-  l'hébergeur, détail (incidents, services touchés) sous sa flèche ; un échec réseau (fetch,
-  pull, push) cite l'incident d'après le dernier état lu, sans requête de plus.
-- **Terminaux et commandes** (`terminal.rs`, `scripts.rs`, `programs.rs` ; interface :
-  `lib/run.ts`, `store/run.ts`, `components/repo/runMenus.tsx`) : profils détectés une fois
-  (PATH, Git for Windows, `vswhere` pour les Developer PowerShell / invites de Visual Studio,
-  iTerm, terminaux Linux) et ouverts dans le dépôt ; scripts des `package.json` et fichiers de
-  script (`.ps1`, `.cmd`/`.bat`, `.sh`, `.mjs`/`.cjs`/`.js`, `.py`) relus par le moteur, à la
-  racine ou aussi dans les sous-dossiers (option du dépôt : parcours `ignore` borné en
-  profondeur et en entrées, sans `node_modules`, dossiers cachés ni dépôts imbriqués) ;
-  l'interface ne donne qu'un dossier et un nom, ou un chemin, vérifiés (dans le dépôt, sans
-  `..` ni lien sortant). Scripts lancés avec le gestionnaire du projet, fichiers par leur
-  interpréteur, dans leur dossier ; autorisés une fois par dépôt, dossier, nom et commande, ou
-  par chemin et empreinte SHA-256 du fichier (confirmation native qui en montre le début, à
-  nouveau s'ils changent) ;
-  commandes personnalisées gardées dans `<config>/programs.json`, chaque script nouveau ou
-  modifié confirmé nativement. Un script s'exécute dans un terminal visible qui reste ouvert :
-  `-NoExit -Command` (PowerShell, jamais de script encodé ni de stratégie contournée), fichier
-  `.cmd` ou `sh` temporaire (0700) qui s'efface lui-même.
-- **Thèmes** : variables CSS par palette (`data-palette`) et famille (`data-kind`) sur `<html>`.
-  Thèmes à contraste élevé (`high-contrast-*`, texte à 7:1 au moins, vérifié par
-  `lib/themes.test.ts`) : accent imposé, focus tracé partout, pris d'office quand le système
-  demande un contraste élevé (`prefers-contrast: more`, réglage `systemContrast`). Couleurs
-  forcées (thèmes de contraste de Windows, `forced-colors: active`) : `data-forced` sur `<html>`,
-  `forced-color-adjust: none` et surfaces, texte, sélection en couleurs système (`Canvas`,
-  `CanvasText`, `Highlight`, `Mark`…), le reste venant du thème à contraste élevé de la famille.
-- **Affichage allégé** (`lib/renderMode.ts`, réglage `liteMode` : automatique, activé,
-  désactivé) : sans carte graphique, WebView2 dessine tout sur le processeur (et, en Bureau à
-  distance, chaque image traverse le réseau). En automatique, il s'active quand le moteur WebGL
-  est logiciel (SwiftShader, « Microsoft Basic Render Driver », llvmpipe, ou pas de WebGL) ou
-  quand la session Windows est distante (commande `display_info`,
-  `GetSystemMetrics(SM_REMOTESESSION)`, relue au retour du focus). Il pose `data-lite` sur
-  `<html>` (aucun `backdrop-filter`, ombres réduites à un filet par `--shadow` dans
-  `themes.css`), coupe les animations CSS (`data-motion="off"`, sauf les indicateurs
-  d'activité) et celles de motion (`MotionConfig reducedMotion="always"`). Le flou derrière une
-  fenêtre de dialogue est le plus coûteux : sans lui, une frappe rapide dans la palette passe
-  de 236 à 37 ms (p95, processeur ralenti 4×, sans GPU).
-- **Champs de saisie** : l'état d'un champ qui filtre une grande vue (recherche du graphe,
-  filtre des branches) vit dans un petit composant ; la vue reçoit la valeur par
-  `startTransition` (rendu interruptible), jamais à chaque frappe en rendu urgent.
-- **Rechargements** (`store/repos.ts`) : après un changement de fichier, l'historique n'est relu
-  que si les références, HEAD, les remises ou la portée du graphe ont changé ; les données
-  identiques gardent le même objet, pour que les composants ne se re-rendent pas. Les longues
-  listes (graphe, fichiers modifiés) sont virtualisées ; celles qui défilent avec d'autres contenus
-  (branches et tags de la barre latérale, espaces de travail, recherche rapide, issues, PR)
-  sont montées par tranches de 150 lignes à l'approche du bas (`hooks/useChunks.ts`), lignes
-  en `memo`, animations limitées aux 30 premières. Les rafraîchissements d'un dépôt sont
-  en série : une rafale d'événements du watcher n'en lance qu'un de plus après celui en cours,
-  avec les besoins réunis. Le watcher dit ce qui a changé (`RepoChange`, `lib/repoChange.ts`) :
-  fichier ou index → l'état seul ; branches distantes, tags, remises → les références seules ;
-  HEAD, branche locale, opération en cours → tout. Un changement déjà couvert par un
-  rechargement commencé après lui (celui qui suit une opération de l'application) est ignoré,
-  et ceux du watcher seul sont espacés d'au moins la durée du précédent (400 ms à 10 s). Les
-  fichiers signalés font relire le diff affiché (`store/fileChanges.ts`), même si l'état ne
-  change pas.
-  À l'ouverture, l'onglet n'attend que la lecture légère du dépôt (`openRepo` sans comptes) ;
-  le graphe s'affiche avant l'état de la copie de travail, dont sont déduits les nombres de
-  fichiers modifiés.
-- **Défilement infini** (`CommitGraph.tsx`, `lib/graph.ts`) : première page courte (300
-  commits), puis des pages de 1 500 à l'approche du bas ; la disposition du graphe reprend là
-  où elle s'était arrêtée quand l'historique n'a fait que s'allonger.
-- **Comptes de lignes** : désactivés par défaut (réglage « Nombre de lignes modifiées ») ; le
-  moteur ne les calcule alors ni pour le détail d'un commit ni pour l'état.
+  on known repositories only (registry and workspaces, scanned at most every 30 s). Off by
+  default: `<config>/mcp.json`, written by the UI (`store/mcp.ts`: `mcpServer` setting and AI
+  features turned on), read at launch; refused otherwise.
+  **Write tools** (`create_branch`, `checkout`, `commit`, `stash`, `fetch`, `pull`,
+  `push`, `open_repository`), behind a second setting (`mcpWriteTools`, `writeTools` in
+  `mcp.json`, off by default): the server checks the arguments and resolves the repository, then
+  hands the request to the open application through the `gitsune-core::mcp_bridge` bridge —
+  listening on 127.0.0.1 (`src-tauri/src/mcp_bridge.rs`), rendezvous file
+  `<config>/mcp-bridge.json` (port, 256-bit key, process; 0600 on Unix) published only when the
+  write tools are turned on and removed on exit; one JSON request and response per connection,
+  key compared in constant time. The UI receives `gitsune://mcp-request`, has it confirmed
+  (`McpRequestDialog`, queue `store/mcpRequests.ts`, serialized runs; `open_repository` without
+  confirmation), runs it through `actions.ts` (`lib/mcpRequests.ts`: repository opened in a tab,
+  result checked against the state read again) and answers through `mcp_reply` with the
+  repository's notifications during the operation. Without an answer within 14 minutes, the
+  request is refused.
+- **Cloud agents** ("Agents" view, `AgentsView.tsx`, loaded on demand): tasks of Copilot's cloud
+  agent through GitHub's "agent tasks" REST API (`providers/github_agents.rs`, preview
+  `2026-03-10`; 401/403/404 refusals translated into `AgentTasksDenied`), read again every
+  30 s while a task is progressing; Claude Code sessions found in recent commits
+  (`gitsune-core::agent_sessions`, `Claude-Session:` line, walk bounded to 3,000 commits);
+  a Claude session started by `claude --cloud` in a terminal (`claude_cli.rs`), the task passed
+  through a temporary file, never interpreted by the shell.
+- **Security** ("Security" view, `SecurityView.tsx`, loaded on demand; `store/security.ts`,
+  `lib/security.ts`): GitHub Advanced Security alerts, read-only, through
+  `bestiaire_connectors::github` (`providers/github_security.rs`: code scanning of a ref,
+  `refs/heads/<branch>`, `refs/pull/<n>/merge` or the default branch, and details of an alert
+  with the rule's help; Dependabot; secret scanning, never the value of a secret), pages of 100
+  capped at 2,000 alerts, nothing read before the view is opened, lists kept 5 minutes per
+  ref. SARIF files read by `bestiaire-analysis` (`src-tauri/src/sarif.rs`: `.sarif` or
+  `.json`, 100 MB at most, only the flattened report is returned); absolute paths of a SARIF
+  produced in CI brought back to the repository (`repoRelative`). A common model (`Problem`)
+  serves both sources: list virtualized by severity, rule or file, details with the data
+  path and opening of the file at the line (blame). `security_events` scope added to the
+  GitHub token. Comparison with the default branch, by alert number (`compareAlerts`):
+  introduced (open on the branch, not on the default branch) and fixed (state `fixed` on the
+  branch, still open on the default branch), two more lists kept in cache. Dependency review
+  from the PR's target (otherwise the main branch) to the branch. SARIF from a GitHub Actions
+  artifact: recent artifacts of the repository filtered by branch (one list, 300 at most),
+  archive read under 200 MB (`tooLarge` from the kit → `downloadTooLarge`), `.sarif` /
+  `.sarif.json` files extracted by a minimal zip reader (`sarif.rs`, `flate2`) and merged into
+  one report. Markers in diffs (`useSecurityMarks`, `SecurityMark`): only the alerts and the
+  report already in memory, no request; a click selects the problem in the store (`focus`) and
+  opens the view.
+- **README** (`crates/gitsune-core/src/readme.rs`, `components/repo/ReadmeView.tsx` loaded on
+  demand, `lib/markdown.ts` in `document` mode, `lib/readmeCommands.ts`,
+  `lib/readmeLinks.ts`): README found in GitHub's order (`.github`, root, `docs`), cut at
+  1 MB; linked Markdown files and images of the repository read through a checked path
+  (`safe_path`), images as `data:` (5 MB at most); web images over `https:` only, without
+  referrer. The usual HTML of READMEs is brought back to Markdown (nothing injected). Command
+  blocks: shell from the language, session prompts and outputs removed, values to fill in
+  flagged; run through `run_readme_command`: native dialog with the exact text each time, then
+  `terminal::run_in` at the repository root. Shown when a repository is opened in a new tab
+  (`openRepoPath`, setting `readmeOnOpen`; not for restored tabs nor when another view is
+  requested), from the palette or a tab's menu.
+- **Host status** (`providers/host_status.rs`, `store/hostStatus.ts`,
+  `components/repo/HostStatus.tsx`): public status pages (GitHub, Bitbucket, Azure DevOps,
+  GitLab.com) read by `bestiaire_connectors::status`, without an account or token, at most
+  once every 5 minutes per host, shared by the tabs, only when a repository of that host is
+  displayed and the window visible. Badge on the host's button, details (incidents, affected
+  services) under its arrow; a network failure (fetch, pull, push) mentions the incident from
+  the last state read, without any extra request.
+- **Terminals and commands** (`terminal.rs`, `scripts.rs`, `programs.rs`; UI:
+  `lib/run.ts`, `store/run.ts`, `components/repo/runMenus.tsx`): profiles detected once
+  (PATH, Git for Windows, `vswhere` for Visual Studio's Developer PowerShell / command prompts,
+  iTerm, Linux terminals) and opened in the repository; `package.json` scripts and script
+  files (`.ps1`, `.cmd`/`.bat`, `.sh`, `.mjs`/`.cjs`/`.js`, `.py`) read by the engine, at the
+  root or also in subfolders (repository option: `ignore` walk bounded in depth and entries,
+  without `node_modules`, hidden folders or nested repositories); the UI only gives a folder
+  and a name, or a path, which are checked (inside the repository, without `..` or an outgoing
+  link). Scripts run with the project's package manager, files with their interpreter, in
+  their folder; allowed once per repository, folder, name and command, or per path and SHA-256
+  hash of the file (native confirmation showing its beginning, again if they change);
+  custom commands kept in `<config>/programs.json`, each new or changed script confirmed
+  natively. A script runs in a visible terminal that stays open: `-NoExit -Command`
+  (PowerShell, never an encoded script nor a bypassed execution policy), temporary `.cmd` or
+  `sh` file (0700) that deletes itself.
+- **Themes**: CSS variables per palette (`data-palette`) and family (`data-kind`) on `<html>`.
+  High-contrast themes (`high-contrast-*`, text at 7:1 at least, checked by
+  `lib/themes.test.ts`): fixed accent, focus drawn everywhere, used automatically when the
+  system asks for high contrast (`prefers-contrast: more`, setting `systemContrast`). Forced
+  colors (Windows contrast themes, `forced-colors: active`): `data-forced` on `<html>`,
+  `forced-color-adjust: none` and surfaces, text, selection in system colors (`Canvas`,
+  `CanvasText`, `Highlight`, `Mark`…), the rest coming from the family's high-contrast theme.
+- **Light display** (`lib/renderMode.ts`, setting `liteMode`: automatic, on, off): without a
+  graphics card, WebView2 draws everything on the processor (and, over Remote Desktop, every
+  frame crosses the network). In automatic mode, it turns on when the WebGL renderer is
+  software (SwiftShader, "Microsoft Basic Render Driver", llvmpipe, or no WebGL) or when the
+  Windows session is remote (`display_info` command,
+  `GetSystemMetrics(SM_REMOTESESSION)`, read again when focus comes back). It sets `data-lite`
+  on `<html>` (no `backdrop-filter`, shadows reduced to a thin line through `--shadow` in
+  `themes.css`), stops CSS animations (`data-motion="off"`, except activity indicators) and
+  motion's (`MotionConfig reducedMotion="always"`). The blur behind a dialog is the most
+  expensive: without it, fast typing in the palette goes from 236 to 37 ms (p95, processor
+  slowed down 4×, without GPU).
+- **Input fields**: the state of a field that filters a large view (graph search, branch
+  filter) lives in a small component; the view receives the value through `startTransition`
+  (interruptible rendering), never on every keystroke as an urgent render.
+- **Reloads** (`store/repos.ts`): after a file change, the history is read again only if the
+  refs, HEAD, the stashes or the graph scope have changed; identical data keeps the same
+  object, so that components do not re-render. Long lists (graph, changed files) are
+  virtualized; those that scroll with other content (sidebar branches and tags, workspaces,
+  quick search, issues, PRs) are mounted in slices of 150 rows as the bottom gets near
+  (`hooks/useChunks.ts`), rows in `memo`, animations limited to the first 30. A repository's
+  refreshes run in series: a burst of watcher events only starts one more after the current
+  one, with the needs merged. The watcher says what changed (`RepoChange`, `lib/repoChange.ts`):
+  file or index → the status only; remote branches, tags, stashes → the refs only; HEAD, local
+  branch, operation in progress → everything. A change already covered by a reload started
+  after it (the one that follows an operation of the application) is ignored, and those from
+  the watcher alone are spaced by at least the duration of the previous one (400 ms to 10 s).
+  The reported files make the displayed diff be read again (`store/fileChanges.ts`), even if
+  the status does not change.
+  On opening, the tab only waits for the light read of the repository (`openRepo` without
+  accounts); the graph shows before the working copy status, from which the numbers of
+  changed files are derived.
+- **Infinite scrolling** (`CommitGraph.tsx`, `lib/graph.ts`): short first page (300
+  commits), then pages of 1,500 as the bottom gets near; the graph layout resumes where it
+  stopped when the history has only grown longer.
+- **Line counts**: off by default (setting "Changed line counts"); the engine then computes
+  them neither for a commit's details nor for the status.
 
-- **Aide intégrée** (`src/help/`, `components/help/`, chargée à la demande) : sujets en
-  données par langue (texte avec `code`, **gras**, liens `[…](#sujet)` et raccourcis
-  `{key:nom}` tirés de `lib/shortcuts.ts`), recherche sans accents. Ouverte par F1 (⌘⇧? sur
-  macOS), le bouton « ? » de la barre d'onglets, la palette et Réglages › À propos.
-- **Notes de version** : `CHANGELOG.md` (release-please) lu au build (`?raw`) et découpé par
-  `lib/releaseNotes.ts`. Au démarrage (`store/onboarding.ts`, clé `gitsune.onboarding`), si
-  la version installée est plus récente que `seenVersion` et que `releaseNotes` est vrai,
-  l'aide s'ouvre sur les notes en mode « nouveautés » (`useHelp().whatsNew`). `seenVersion`
-  n'est noté qu'à la fermeture : « Fermer » (ou Échap) les remontrera à la mise à jour
-  suivante, « Fermer et ne plus montrer » passe aussi `releaseNotes` à faux (réactivable dans
-  Réglages › À propos). Nouvelle installation : rien, la version est seulement notée ;
-  installation d'avant les notes (autres clés `gitsune.*`) : traitée comme une mise à jour.
-  Navigateur piloté (`navigator.webdriver`) : rien, sauf avec `?notes` dans l'adresse.
+- **Built-in help** (`src/help/`, `components/help/`, loaded on demand): topics as data per
+  language (text with `code`, **bold**, links `[…](#topic)` and shortcuts
+  `{key:name}` taken from `lib/shortcuts.ts`), accent-insensitive search. Opened by F1 (⌘⇧? on
+  macOS), the "?" button of the tab bar, the palette and Settings › About.
+- **Release notes**: `CHANGELOG.md` (release-please, in English) read at build time (`?raw`)
+  and split by `lib/releaseNotes.ts`; translated in `src/help/changelog/fr.md` and `sr.md` (same
+  versions, sections and items, `TRANSLATED_RELEASES`; a version not translated yet shows in
+  English with a note). At startup (`store/onboarding.ts`, key `gitsune.onboarding`), if
+  the installed version is newer than `seenVersion` and `releaseNotes` is true, the help opens
+  on the notes in "what's new" mode (`useHelp().whatsNew`). `seenVersion` is only recorded on
+  closing: "Close" (or Esc) will show them again at the next update, "Close and don't show
+  again" also sets `releaseNotes` to false (can be turned back on in Settings › About). New
+  installation: nothing, the version is only recorded; installation from before the notes
+  (other `gitsune.*` keys): handled as an update. Automated browser (`navigator.webdriver`):
+  nothing, except with `?notes` in the address.
 
-## Moteur
+## Engine
 
-- **libgit2 embarqué** (`git2` avec `vendored-libgit2`) : aucune installation de Git n'est
-  nécessaire pour lire et modifier les dépôts, ni pour cloner, récupérer et pousser (HTTPS et SSH).
-- **Identifiants** : pour une opération réseau, le compte choisi pour le dépôt (sinon le premier
-  compte de l'hôte) fournit le jeton HTTPS ; en SSH : agent, clé du compte (phrase de passe dans le
-  trousseau), puis clés usuelles de `~/.ssh`. Les secrets ne quittent jamais le moteur. Un compte
-  par remote (`remoteAccounts`) et par sous-module (`submoduleAccounts`, `store/accounts.ts`),
-  reportés sur leurs URL par `AppCredentials::with_remotes` ; sans choix, un sous-module suit
-  le remote du dépôt qui partage son hôte et son propriétaire (`submoduleAccountOf`), pas le
-  compte d'`origin`, qui pouvait être celui d'une autre organisation.
-- **Git externe pour les transferts** (`external.rs`, réglage « Moteur Git » : `GitEngine` dans
-  `CloneOptions`, `FetchOptions`, `PullOptions`) : clonage et fetch (donc la partie fetch du
-  pull) par le `git` du système ou la distribution embarquée, qui résout les deltas sur tous
-  les cœurs et extrait les fichiers en parallèle là où libgit2 n'a qu'un fil (mesure sur
-  git/git servi en local : 40 s contre 33 s, écart croissant avec le nombre de cœurs et sous
-  Windows). Tout le reste reste à libgit2 sur le même dépôt. Identifiants : Gitsune se lance
-  lui-même comme programme de saisie (`GIT_ASKPASS`, `SSH_ASKPASS` : Git et SSH lancent
-  `gitsune <question>` sans autre argument, reconnu à `GITSUNE_ASKPASS` par `askpass_prompt`) et
-  répond par une liaison locale éphémère (127.0.0.1, clé à usage unique dans
-  `GITSUNE_ASKPASS`) : identifiant et jeton du compte pour l'adresse demandée, phrase de passe
-  d'une clé ; clé SSH du compte par `GIT_SSH_COMMAND` ; assistants d'identification de Git
-  écartés quand Gitsune connaît un compte. Aucun secret dans l'environnement, les arguments ni
-  un fichier. Progression lue sur `--progress` (mêmes phases), erreurs traduites
-  (`authFailed`, `network`, `notFound`, `destinationExists`, sinon `commandFailed` avec les
-  dernières lignes). Sans Git disponible, le moteur embarqué sert (journal).
-- **Git LFS** n'est pas géré par libgit2 : les installateurs embarquent une distribution Git
-  portable (`npm run git:bundle`, dugite-native, avec git-lfs) utilisée uniquement pour LFS ; à
-  défaut, le Git installé sur le système. libgit2 n'exécutant pas les filtres externes, un
-  fichier couvert par `filter=lfs` est indexé via `git lfs clean` (`lfs::stage_lfs`) : l'index
-  reçoit le pointeur, avec les informations du fichier réel pour qu'il ne paraisse pas modifié.
-- **Liens de clonage** : protocoles `x-github-client:`, `github-windows:`, `github-mac:`,
-  `git-client:`, `x-git:`, `git:` et `gitsune:` déclarés pour l'application
-  (`tauri-plugin-deep-link`, instance unique) ; `src-tauri/src/links.rs` garde les liens reçus
-  jusqu'à ce que l'interface les prenne, `src/lib/cloneLinks.ts` les analyse (et le texte du
-  presse-papier à l'ouverture du dialogue de clone) en n'acceptant que https, http, ssh, git
-  et la forme `utilisateur@hôte:chemin`.
-- **Liens profonds `gitsune://`** (pour les autres applications de la suite, Baku d'abord) :
+- **Embedded libgit2** (`git2` with `vendored-libgit2`): no Git installation is needed to read
+  and change repositories, nor to clone, fetch and push (HTTPS and SSH).
+- **Credentials**: for a network operation, the account chosen for the repository (otherwise
+  the host's first account) provides the HTTPS token; over SSH: agent, account key (passphrase
+  in the keyring), then the usual keys of `~/.ssh`. Secrets never leave the engine. One account
+  per remote (`remoteAccounts`) and per submodule (`submoduleAccounts`, `store/accounts.ts`),
+  carried over to their URLs by `AppCredentials::with_remotes`; without a choice, a submodule
+  follows the repository's remote that shares its host and owner (`submoduleAccountOf`), not
+  the account of `origin`, which could be the one of another organization.
+- **External Git for transfers** (`external.rs`, setting "Git engine": `GitEngine` in
+  `CloneOptions`, `FetchOptions`, `PullOptions`): clone and fetch (hence the fetch part of
+  pull) by the system's `git` or the embedded distribution, which resolves deltas on all cores
+  and checks out files in parallel where libgit2 has a single thread (measured on git/git
+  served locally: 40 s against 33 s, a gap that grows with the number of cores and on
+  Windows). Everything else stays with libgit2 on the same repository. Credentials: Gitsune
+  launches itself as the prompt program (`GIT_ASKPASS`, `SSH_ASKPASS`: Git and SSH run
+  `gitsune <question>` without any other argument, recognized through `GITSUNE_ASKPASS` by
+  `askpass_prompt`) and answers over an ephemeral local link (127.0.0.1, single-use key in
+  `GITSUNE_ASKPASS`): the account's username and token for the requested address, a key's
+  passphrase; the account's SSH key through `GIT_SSH_COMMAND`; Git credential helpers set aside
+  when Gitsune knows an account. No secret in the environment, the arguments or a file.
+  Progress read from `--progress` (same phases), errors translated (`authFailed`, `network`,
+  `notFound`, `destinationExists`, otherwise `commandFailed` with the last lines). Without Git
+  available, the embedded engine is used (log).
+- **Git LFS** is not handled by libgit2: the installers embed a portable Git distribution
+  (`npm run git:bundle`, dugite-native, with git-lfs) used only for LFS; failing that, the Git
+  installed on the system. Since libgit2 does not run external filters, a file covered by
+  `filter=lfs` is staged through `git lfs clean` (`lfs::stage_lfs`): the index receives the
+  pointer, with the real file's information so that it does not appear modified.
+- **Clone links**: `x-github-client:`, `github-windows:`, `github-mac:`, `git-client:`,
+  `x-git:`, `git:` and `gitsune:` protocols registered for the application
+  (`tauri-plugin-deep-link`, single instance); `src-tauri/src/links.rs` keeps the received
+  links until the UI takes them, `src/lib/cloneLinks.ts` parses them (and the clipboard text
+  when the clone dialog opens), accepting only https, http, ssh, git and the
+  `user@host:path` form.
+- **`gitsune://` deep links** (for the other applications of the suite, Baku first):
   `open?repo=`, `history?repo=&path=`, `commit?repo=&sha=`, `blame?repo=&path=&line=`,
-  `branch?repo=&name=&create=1` et `commit-message?repo=&message=` (paramètres encodés, chemin
-  absolu du dépôt). Même chemin que les liens de clonage (instance unique, `links.rs`, 16 Kio
-  au plus pour `gitsune:`) ; `src/lib/gitsuneLinks.ts` les analyse et valide chaque paramètre
-  (dépôt absolu sans `..`, fichier relatif au dépôt, SHA hexadécimal, ligne, nom de branche
-  `check-ref-format`, message sans caractère de contrôle, tailles bornées ; testé),
-  `src/lib/gitsuneLinkActions.ts` les exécute : le dépôt doit s'ouvrir (onglet), extraire une
-  branche se confirme, la créer passe par le dialogue de création prérempli, et le message
-  n'est que prérempli dans la zone de commit (`store/commitPrefill.ts`, remplacement d'un
-  brouillon confirmé), jamais commité. Le protocole `gitsune:` reste associé même quand le
-  réglage des liens de clonage est désactivé : Baku détecte Gitsune par lui. Sans dépôt :
-  `workspace?path=` (montre et déplie un espace de travail sur l'accueil) et `command?id=`
-  (liste fermée : `open-folder`, `clone`, `init`, `my-work`, qui n'ouvrent qu'un dialogue ou
-  une vue), utilisés par la Jump List.
-- **Jump List** (Windows, réglage « Jump List de la barre des tâches », actif par défaut) :
-  `src/lib/jumpList.ts` construit la liste (dépôts épinglés et récents, espaces de travail,
-  tâches ; testé) et la tient à jour (abonnement aux stores, écriture différée et seulement si
-  elle change) ; `src-tauri/src/jumplist/` vérifie les liens, répartit les places (réglage de
-  Windows, 10 par défaut) chacune à son tour entre les catégories (testé) et l'écrit par COM
-  (`ICustomDestinationList`, `shell.rs`, crate `windows`). Chaque entrée lance
-  `gitsune.exe "gitsune://…"` : même chemin que les liens profonds. Les entrées que
-  l'utilisateur retire sont gardées dans `jump-list.json` (Windows refuserait la catégorie qui
-  les contient) ; désactiver le réglage vide la liste et ce fichier. Le processus prend
-  l'identifiant d'application des raccourcis des installateurs (`IDENTIFIER`, posé par NSIS et
-  MSI) avant d'ouvrir sa fenêtre, pour que la liste suive l'icône quel que soit le lancement.
-- **Menu du Dock** (macOS, même réglage, « Menu du Dock ») : mêmes entrées que la Jump List,
-  15 places (`src-tauri/src/jumplist/dock.rs`). Menu `muda` (celui de Tauri) dont l'identifiant
-  de chaque entrée est son lien : Tauri relaie le clic à `on_menu_event`, qui le remet à
-  `links::push`. Tauri n'exposant pas le menu du Dock, `applicationDockMenu:` est ajoutée à la
-  classe du délégué de tao (`class_addMethod`, au `setup`), puis le délégué est reposé pour
-  qu'AppKit relise ses méthodes. Le menu n'existe que pendant que Gitsune tourne.
-- **Connexion GitHub** (`src-tauri/src/github_login.rs`) : jeton personnel, ou connexion par
-  code (OAuth device flow du kit, github.com seulement) avec l'application OAuth de Gitsune
-  (identifiant client public `CLIENT_ID`, aucun secret ; tant qu'il manque, le bouton est
-  masqué). Même déroulé que la connexion Microsoft : le jeton OAuth reste dans le moteur
-  (`github_device_wait`) jusqu'à l'enregistrement du compte (`AccountInput.deviceFlow`), puis va
-  au trousseau comme un jeton personnel. Portées demandées : `providers::github::SCOPES`.
-- **Connexion Azure DevOps** (`src-tauri/src/accounts.rs`, `entra.rs`, `winauth.rs`) : jeton
-  (PAT), Microsoft Entra ID pour dev.azure.com (flux « code d'appareil » ; jeton
-  d'actualisation dans le trousseau, jetons d'accès en mémoire, renouvelés à la demande, et
-  passés à Git comme mot de passe) ou compte Windows pour un Azure DevOps Server (WinHTTP avec
-  l'identité de la session pour l'API, `Cred::default()` pour Git, aucun secret).
-  `providers::azure::execute` choisit l'authentification et ramène la version d'API d'un
-  serveur à 6.0.
-- **Pull requests d'une organisation** (`src-tauri/src/providers/org.rs`) : organisations
-  GitHub (GraphQL groupé, `github_org.rs` ; PR des dépôts retenus par `open_pull_requests` du
-  kit, dépôts illisibles avec une erreur codée), groupes GitLab et projets Azure DevOps (une liste
-  des PR ouvertes du groupe ou du projet, gardée une minute, sert aux comptes par dépôt et aux
-  PR elles-mêmes).
-- **Mises à jour** (`src-tauri/src/updater.rs`, `src/store/updates.ts`) : releases GitHub du
-  dépôt (API publique, sans jeton), version la plus récente au-delà de celle installée dont
-  `latest.json` **fournit un paquet pour ce système** (chaque système arrive à la fin de sa
-  construction), notes tirées du `CHANGELOG.md` du tag ou de sa traduction
-  (`src/help/changelog/<langue>.md`, versions sautées comprises). Puis `tauri-plugin-updater`,
-  comme Datanuki (corriger les deux ensemble), en deux temps : paquet téléchargé (progression
-  `gitsune://progress`), signature vérifiée (clé publique de `tauri.conf.json`) et gardé en
-  mémoire pendant qu'on travaille ; installé sur place au redémarrage demandé (Windows, macOS,
-  AppImage, deb et rpm avec le mot de passe administrateur), refusé tant qu'une opération tourne.
-  Seuls les fichiers de la release annoncée sont acceptés ; l'interface ne donne qu'une version.
-- **Relecture d'une PR de l'organisation** (`src/lib/reviewPr.ts`,
-  `gitsune_core::hosted::find_clone`) : clone local retrouvé parmi les dépôts connus d'après
-  leurs remotes, sinon clonage proposé puis vue de relecture.
-- **Aides IA** (`src-tauri/src/ai.rs`, couche `bestiaire-ai` du kit) : désactivées par
-  défaut. `ai.rs` ne garde que les consignes de Gitsune (message de commit, explications d'un
-  commit et d'une branche, revue avant commit, revue de PR, conflits, fichiers d'assistant,
-  hooks) ; les commandes `ai_*` et `copilot_*` de `commands.rs` transmettent au service
-  `bestiaire_ai::Ai` (`AppState.ai`, construit par `kit::ai` avec le trousseau de Gitsune :
-  clés sous `ai:<fournisseur>`, jamais envoyées à l'interface). Le kit fait le reste : Claude
-  (API Messages), OpenAI (API Responses) et Gemini (`streamGenerateContent`) en HTTP direct,
-  réponse en flux (SSE) relayée à l'interface par l'événement `gitsune://ai`, demandes
-  annulables (`ai_cancel`), reprises sur 429 / 503 / 529 avant le flux, flux coupé signalé
-  (`network`). GitHub Copilot passe par la CLI de l'utilisateur (`bestiaire_ai::copilot`,
-  connectée par `copilot login` ou `gh`) en mode non interactif, sans aucun outil, dans un
-  dossier de travail vide. Modèle local : tout serveur compatible avec l'API « Chat
-  Completions » d'OpenAI (LM Studio, Ollama, Jan, llama.cpp), à l'adresse réglée dans
-  l'interface (`aiLocalUrl`), sans clé ni proxy ; modèles listés par `GET /models`, contexte
-  plus court (`Provider::input_budget`), réflexion `<think>` retirée par l'interface
-  (`withoutThinking`). Point d'accès compatible OpenAI : même API, à l'adresse
-  `aiCompatibleUrl`, avec la clé personnelle du trousseau (`ai:compatible`) et le proxy du
-  système. Erreurs du kit converties par `kit::ai_error` (sujet : la marque, l'hôte de
-  l'adresse ou le modèle). Catalogue des fournisseurs et des modèles côté interface :
-  `@bestiaire/ai` (`knownModels`, `providerInfo`, `formatPrice` dans la langue de
-  l'interface), relu par `src/lib/assist.ts`.
-  Le contexte (diff indexé ou d'un commit, borné ; résumés récents) vient de
-  `gitsune-core::assist` ; les consignes sont dans `ai.rs`.
-  L'interrupteur « Fonctions IA » (`aiEnabled`) masque toute l'interface liée à l'IA
-  (`useAiEnabled`).
-- **Assistant** (`src-tauri/src/assistant.rs`, couche `bestiaire-agents` du kit ; panneau
-  `AssistantPanel`, chargé à la demande, tout à droite de la vue d'un dépôt) : agents de code
-  locaux, GitHub Copilot CLI par ACP (`copilot --acp --stdio`) et Claude Code par son flux
-  JSON (`--input-format stream-json --permission-prompt-tool stdio`), lancés et pilotés par
-  le kit, qui en fait des événements communs (`AgentEvent` : message, réflexion, outil, plan,
-  autorisation, fin de tour, erreur codée). Un fil par conversation, dans un worktree créé
-  pour lui (branche `assistant/<id>` depuis la HEAD, `<parent>/<dépôt>.worktrees/assistant-<id>`)
-  ou dans le dépôt. Historique local par dépôt dans le dossier de données :
-  `assistant/<empreinte du chemin>/threads.json` + `<fil>.jsonl` (entrées `ThreadEntry` de
-  `@bestiaire/ai`, morceaux de texte réunis avant écriture) ; session de l'agent reprise au
-  message suivant (`--resume`, `session/load`). Événements relayés par `gitsune://assistant`
-  (`AssistantUpdate` : fil et entrée), lus par `store/assistant.ts` ; éléments affichés par
-  `threadItems` du kit, stabilisés par `lib/assistant.ts` (lignes `memo`, liste virtualisée).
-  Skills jointes : leur `SKILL.md`, à lire par l'agent (consigne `ai::assistant_prompt`,
-  identique pour les deux agents), choisies par `/` dans la saisie (`slashQuery`,
-  `matchSkills` de `lib/assistant.ts`) ou par le bouton. Aucun jeton ni clé : chaque CLI a sa
-  connexion. Fin de tâche : `assistant_work` lit le worktree (statut sans descendre dans les
-  dossiers non suivis, avance sur le commit de départ) à chaque fin de tour et quand les
-  références du dépôt bougent ; voir (worktree ouvert sur ses modifications, ou comparaison
-  de la branche), committer (message prérempli, rien n'est commité à la place de
-  l'utilisateur), créer la PR (`git.createPullRequest`), abandonner (worktree et branche
-  supprimés même avec des commits). Création, suppression et fin de tâche par
-  `assistantActions` (`lib/actions.ts`).
-  Secrets reconnaissables (mots de passe, jetons, clés, chaînes de connexion) masqués par
-  `bestiaire_ai::redact` avant l'envoi et dans l'historique (`masked` sur l'entrée, consigne
-  `MASK_RULE`). Agent dans la copie de travail (sans worktree) : dépôt tenu tant qu'un tour est
-  en cours (`hold` de `store/operations.ts`, « Travail de l'assistant ») ; les demandes MCP
-  confirmées le traversent (`throughAgentHold`), sinon l'agent qui les fait attendrait sa propre
-  fin de tour.
-- **Règle du poste pour l'IA** (`GITSUNE_AI`, `kit::ai_policy`, `Policy` de `bestiaire-ai`) :
-  `off` coupe tout (le service `Ai` refuse, l'assistant et le serveur MCP aussi, le pont des
-  outils d'écriture n'est pas publié, l'interrupteur « Fonctions IA » est éteint et masqué),
-  `local` ne permet que le modèle local (ni assistant, ni service en ligne). Erreur
-  `aiDisabled` (sujet : la variable) ; l'interface la lit par `ai_policy` (`store/aiPolicy.ts`).
-- **Skills personnelles** (`gitsune-core::personal_skills`) : `~/.claude/skills`,
-  `~/.copilot/skills` et `~/.agents/skills` (dossier commun à plusieurs assistants), éditées
-  dans Réglages › Skills › Globales ; celles qu'une source partagée a déployées (manifeste des
-  sources) restent en lecture seule. L'onglet Spécifiques mène aux déploiements dans les dépôts.
-- **Fenêtre** : taille, position et état (agrandie, plein écran) enregistrés à la fermeture et
-  rétablis au lancement par `tauri-plugin-window-state` (`.window-state.json` dans le dossier
-  de configuration ; position ignorée si son écran n'est plus branché). La fenêtre est créée
-  cachée (`visible: false`) et montrée au début de `setup`, une fois replacée, pour ne pas
-  apparaître d'abord à sa taille par défaut ; la visibilité elle-même n'est pas mémorisée.
-- **Caches en mémoire** (`history.rs`, `repo_stats.rs`) : l'ordre topologique de l'historique
-  (gardé tant que les références ne bougent pas : une page ne lit plus que ses commits), les
-  écarts en avance / en retard par paire de commits, et les lignes comptées par commit pour les
-  statistiques (calculées sur plusieurs fils). Un commit ne change jamais : ces résultats restent
-  justes.
-- **Ordre de l'historique hors mémoire** (`history.rs`) : quand les références ont seulement
-  avancé (commit, fetch, nouvelle branche, remise), seuls les nouveaux commits sont lus et
-  insérés dans l'ordre connu ; au moindre doute (branche reculée, commits devenus
-  inaccessibles, clone partiel), parcours complet. L'ordre est aussi écrit dans
-  `.git/gitsune/history-order` (écriture atomique, erreurs ignorées) : la première ouverture
-  après un redémarrage n'a pas à tout trier.
-- **Parcours récents bornés** (`history::recent_commits`) : un revwalk trié de libgit2 lit
-  toute la plage avant de rendre le premier commit ; activité de l'accueil, sessions
-  d'agents, sujets récents (IA) et serveur MCP passent par un tas trié par date qui s'arrête
-  à la limite ou à la date voulue.
-- **Blame et historique** (`blame.rs`) : le blame est calculé à la demande, dans une vue
-  chargée à la demande, jamais au-delà de 4 Mo ou 100 000 lignes. L'historique d'un fichier
-  parcourt l'ordre en cache de `history.rs` par pages (au plus 20 000 commits examinés par
-  appel, arbres lus une fois) ; l'historique d'une ligne enchaîne des blames limités à cette
-  ligne et le diff d'un seul fichier par étape (30 au plus). La PR d'origine d'un commit est
-  cherchée chez l'hébergeur pour le seul commit consulté, et gardée en mémoire.
-- **Accueil et espaces de travail** (`stats.rs`, `lib/changeCounts.ts`) : résumés légers
-  d'abord (branche, écarts, dernier commit : quelques millisecondes par dépôt, affichés
-  aussitôt), puis les fichiers modifiés dépôt par dépôt (`change_count`, un statut complet
-  chacun). Au plus 4 statuts complets à la fois dans tout le moteur, un seul calcul par dépôt
-  même demandé deux fois (dépôt récent aussi dans un espace), fils qui se partagent les dépôts
-  (un dépôt lent n'en retient pas d'autres), comptes gardés tant que l'index et HEAD ne
-  bougent pas.
-- **Index rafraîchi** (`index_refresh.rs`) : libgit2 ne remet jamais à jour les dates des
-  fichiers dans l'index ; un fichier réécrit à l'identique (Visual Studio, antivirus,
-  `core.autocrlf`…) est alors relu et haché à chaque statut. Après un statut lent (300 ms),
-  l'index est rafraîchi en tâche de fond comme le fait `git status`, au plus une fois par
-  dépôt toutes les 10 minutes, avec le protocole de Git : `index.lock` pris avant la lecture
-  (jamais le rafraîchissement natif de libgit2, qui ne verrouille qu'à l'écriture et
-  écraserait un `git add` fait entre-temps), copie rafraîchie, remplacement atomique. Index
-  verrouillé ou géré par Git seul (index partagé, cache des non suivis, fsmonitor,
-  `feature.manyFiles`) : rien n'est fait.
-- **Worktrees** (`worktree.rs`) : liste lue sans statut de fichiers (HEAD de chaque copie),
-  relue seulement quand les références du dépôt changent (`store/worktrees.ts`) ; le statut
-  d'un worktree n'est calculé qu'au moment de le supprimer (modifications à perdre ?).
-- **Mon travail** (`my_work.rs`, `providers/my_prs.rs`) : côté dépôts, ni réseau ni statut
-  de fichiers (branches, écarts en cache de `history.rs`, une base commune pour une branche
-  jamais poussée), plusieurs dépôts à la fois ; côté hébergeurs, une recherche par compte
-  (GitHub : deux recherches dans une requête GraphQL ; GitLab, Azure DevOps : deux ou trois
-  requêtes), gardée 5 minutes, jamais une requête par dépôt ou par PR.
-- **Statut** (`diff.rs`) : les lignes +/- de chaque fichier sont gardées par versions comparées
-  (blobs côté index ; blob de l'index, taille et date côté copie de travail) ; un fichier
-  modifié il y a moins de 2 s est toujours recompté. Au-delà de 20 000 fichiers suivis, l'état
-  est calculé sur plusieurs fils, par groupes de dossiers de premier niveau (un renommage
-  indexé d'un groupe à l'autre apparaît alors comme suppression + ajout). Les fichiers non
-  suivis sont listés un à un jusqu'à 3 000 ; au-delà, leurs dossiers restent d'un bloc
-  (`directory`, comme `git status`), de même qu'un dépôt imbriqué.
-- **Surveillance des fichiers** (`src-tauri/src/watch.rs`) : sous Linux (inotify, une
-  surveillance par dossier), seuls les dossiers non ignorés par .gitignore sont surveillés,
-  complétés quand des dossiers apparaissent ou que .gitignore change ; ailleurs, surveillance
-  récursive. Partout, les changements de chemins ignorés et les simples lectures ne
-  déclenchent pas de rafraîchissement. Anti-rebond glissant : un lot part après 300 ms sans
-  événement, au plus tard après 2 s ; il est classé (copie de travail avec ses fichiers, au
-  plus 500, index, HEAD/branches locales, autres références) et envoyé avec la date de son
-  dernier événement.
-- **Chargement à la demande** (`lib/lazyViews.ts`, `components/LazyViews.tsx`) : vues et
-  dialogues lourds ou rares (conflits, PR, issues, statistiques, comptes, paramètres, aide…) et
-  coloration syntaxique (Prism, `lib/highlight/lazy.ts`) sont chargés au premier besoin, puis
-  préchargés pendant les temps morts. Découpage du bundle dans `vite.config.ts` : les moteurs
-  (`demo.ts`, `tauri.ts`) et leurs dépendances restent hors du fichier commun, sinon le
-  `await import` de `lib/backend/index.ts` bloquerait le démarrage.
-- **Hébergeurs** : appels REST / GraphQL depuis Rust (reqwest) pour lister les dépôts d'un compte,
-  les pull requests, leurs relectures et leurs vérifications, ainsi que les issues et les
-  tableaux (`providers/issues.rs` : types communs et aiguillage selon l'hébergeur).
-  **GitHub** passe par le module `github` du kit du Bestiaire (voir plus bas) : `github.rs`,
-  `github_issues.rs`, `github_review.rs` ne sont que des enveloppes (compte de Gitsune et jeton
-  du trousseau → `GitHubAccount`, `HostedRepo` → `RepoRef`, types du kit convertis en types du
-  contrat commun par `kit::convert`, erreurs par `kit::error`). Restent propres à Gitsune :
-  avatars des auteurs (GraphQL à alias), ajout d'une clé SSH (REST), organisations et leurs
-  dépôts (`github_org.rs`, GraphQL envoyé par le client du kit), tâches de l'agent Copilot
+  `branch?repo=&name=&create=1` and `commit-message?repo=&message=` (encoded parameters,
+  absolute path of the repository). Same path as clone links (single instance, `links.rs`,
+  16 KiB at most for `gitsune:`); `src/lib/gitsuneLinks.ts` parses them and validates each
+  parameter (absolute repository without `..`, file relative to the repository, hexadecimal
+  SHA, line, branch name per `check-ref-format`, message without control characters, bounded
+  sizes; tested), `src/lib/gitsuneLinkActions.ts` runs them: the repository must open (tab),
+  checking out a branch is confirmed, creating it goes through the prefilled creation dialog,
+  and the message is only prefilled in the commit area (`store/commitPrefill.ts`, replacing a
+  draft is confirmed), never committed. The `gitsune:` protocol stays registered even when the
+  clone links setting is off: Baku detects Gitsune through it. Without a repository:
+  `workspace?path=` (shows and expands a workspace on the home page) and `command?id=`
+  (closed list: `open-folder`, `clone`, `init`, `my-work`, which only open a dialog or a
+  view), used by the Jump List.
+- **Jump List** (Windows, setting "Taskbar Jump List", on by default):
+  `src/lib/jumpList.ts` builds the list (pinned and recent repositories, workspaces, tasks;
+  tested) and keeps it up to date (subscription to the stores, delayed write and only if it
+  changes); `src-tauri/src/jumplist/` checks the links, shares the slots (Windows setting, 10
+  by default) in turn between the categories (tested) and writes it through COM
+  (`ICustomDestinationList`, `shell.rs`, crate `windows`). Each entry launches
+  `gitsune.exe "gitsune://…"`: same path as deep links. The entries the user removes are kept
+  in `jump-list.json` (Windows would refuse the category that contains them); turning the
+  setting off empties the list and this file. The process takes the application identifier of
+  the installers' shortcuts (`IDENTIFIER`, set by NSIS and MSI) before opening its window, so
+  that the list follows the icon however it was launched.
+- **Dock menu** (macOS, same setting, "Dock menu"): same entries as the Jump List, 15 slots
+  (`src-tauri/src/jumplist/dock.rs`). A `muda` menu (Tauri's) whose entry identifiers are their
+  links: Tauri relays the click to `on_menu_event`, which hands it to `links::push`. Since
+  Tauri does not expose the Dock menu, `applicationDockMenu:` is added to tao's delegate class
+  (`class_addMethod`, in `setup`), then the delegate is set again so that AppKit reads its
+  methods again. The menu only exists while Gitsune is running.
+- **GitHub sign-in** (`src-tauri/src/github_login.rs`): personal token, or sign-in with a code
+  (the kit's OAuth device flow, github.com only) with Gitsune's OAuth application (public
+  client identifier `CLIENT_ID`, no secret; while it is missing, the button is hidden). Same
+  flow as the Microsoft sign-in: the OAuth token stays in the engine (`github_device_wait`)
+  until the account is saved (`AccountInput.deviceFlow`), then goes to the keyring like a
+  personal token. Requested scopes: `providers::github::SCOPES`.
+- **Azure DevOps sign-in** (`src-tauri/src/accounts.rs`, `entra.rs`, `winauth.rs`): token
+  (PAT), Microsoft Entra ID for dev.azure.com ("device code" flow; refresh token in the
+  keyring, access tokens in memory, renewed on demand, and passed to Git as the password) or
+  Windows account for an Azure DevOps Server (WinHTTP with the session's identity for the API,
+  `Cred::default()` for Git, no secret). `providers::azure::execute` chooses the
+  authentication and brings a server's API version down to 6.0.
+- **Organization pull requests** (`src-tauri/src/providers/org.rs`): GitHub organizations
+  (grouped GraphQL, `github_org.rs`; PRs of the selected repositories through the kit's
+  `open_pull_requests`, unreadable repositories with a coded error), GitLab groups and Azure
+  DevOps projects (one list of the group's or project's open PRs, kept one minute, serves the
+  per-repository counts and the PRs themselves).
+- **Updates** (`src-tauri/src/updater.rs`, `src/store/updates.ts`): GitHub releases of the
+  repository (public API, without a token), most recent version beyond the installed one whose
+  `latest.json` **provides a package for this system** (each system arrives at the end of its
+  build), notes taken from the tag's `CHANGELOG.md` or from its translation
+  (`src/help/changelog/<language>.md`, skipped versions included). Then `tauri-plugin-updater`,
+  like Datanuki (fix both together), in two steps: package downloaded (progress
+  `gitsune://progress`), signature checked (public key of `tauri.conf.json`) and kept in
+  memory while you work; installed in place at the requested restart (Windows, macOS,
+  AppImage, deb and rpm with the administrator password), refused while an operation is
+  running. Only the files of the announced release are accepted; the UI only gives a version.
+- **Reviewing an organization PR** (`src/lib/reviewPr.ts`,
+  `gitsune_core::hosted::find_clone`): local clone found among the known repositories from
+  their remotes, otherwise a clone is offered, then the review view.
+- **AI helpers** (`src-tauri/src/ai.rs`, the kit's `bestiaire-ai` layer): off by default.
+  `ai.rs` only keeps Gitsune's instructions (commit message, explanations of a commit and of a
+  branch, review before commit, PR review, conflicts, assistant files, hooks); the `ai_*` and
+  `copilot_*` commands of `commands.rs` hand over to the `bestiaire_ai::Ai` service
+  (`AppState.ai`, built by `kit::ai` with Gitsune's keyring: keys under `ai:<provider>`, never
+  sent to the UI). The kit does the rest: Claude (Messages API), OpenAI (Responses API) and
+  Gemini (`streamGenerateContent`) over direct HTTP, streamed answer (SSE) relayed to the UI
+  through the `gitsune://ai` event, cancellable requests (`ai_cancel`), retries on
+  429 / 503 / 529 before the stream, cut stream reported (`network`). GitHub Copilot goes
+  through the user's CLI (`bestiaire_ai::copilot`, signed in by `copilot login` or `gh`) in
+  non-interactive mode, without any tool, in an empty working folder. Local model: any server
+  compatible with OpenAI's "Chat Completions" API (LM Studio, Ollama, Jan, llama.cpp), at the
+  address set in the UI (`aiLocalUrl`), without a key or proxy; models listed by
+  `GET /models`, shorter context (`Provider::input_budget`), `<think>` reasoning removed by the
+  UI (`withoutThinking`). OpenAI-compatible endpoint: same API, at the address
+  `aiCompatibleUrl`, with the personal key from the keyring (`ai:compatible`) and the system
+  proxy. Kit errors converted by `kit::ai_error` (subject: the brand, the address's host or
+  the model). Catalog of providers and models on the UI side: `@bestiaire/ai` (`knownModels`,
+  `providerInfo`, `formatPrice` in the UI language), read by `src/lib/assist.ts`.
+  The context (staged diff or a commit's diff, bounded; recent summaries) comes from
+  `gitsune-core::assist`; the instructions are in `ai.rs`.
+  The "AI features" switch (`aiEnabled`) hides all the AI-related UI (`useAiEnabled`).
+- **Assistant** (`src-tauri/src/assistant.rs`, the kit's `bestiaire-agents` layer;
+  `AssistantPanel` panel, loaded on demand, at the far right of a repository's view): local
+  coding agents, GitHub Copilot CLI through ACP (`copilot --acp --stdio`) and Claude Code
+  through its JSON stream (`--input-format stream-json --permission-prompt-tool stdio`),
+  launched and driven by the kit, which turns them into common events (`AgentEvent`: message,
+  reasoning, tool, plan, permission, end of turn, coded error). One thread per conversation, in
+  a worktree created for it (branch `assistant/<id>` from HEAD,
+  `<parent>/<repository>.worktrees/assistant-<id>`) or in the repository. Local history per
+  repository in the data folder: `assistant/<path hash>/threads.json` + `<thread>.jsonl`
+  (`ThreadEntry` entries from `@bestiaire/ai`, text chunks merged before writing); the agent's
+  session resumed at the next message (`--resume`, `session/load`). Events relayed through
+  `gitsune://assistant` (`AssistantUpdate`: thread and entry), read by `store/assistant.ts`;
+  items displayed by the kit's `threadItems`, stabilized by `lib/assistant.ts` (`memo` rows,
+  virtualized list). Attached skills: their `SKILL.md`, for the agent to read (instruction
+  `ai::assistant_prompt`, identical for both agents), chosen with `/` in the input
+  (`slashQuery`, `matchSkills` of `lib/assistant.ts`) or with the button. No token or key: each
+  CLI has its own sign-in. End of task: `assistant_work` reads the worktree (status without
+  descending into untracked folders, ahead of the starting commit) at each end of turn and when
+  the repository's refs move; view (worktree opened on its changes, or comparison of the
+  branch), commit (prefilled message, nothing is committed in the user's place), create the
+  PR (`git.createPullRequest`), abandon (worktree and branch deleted even with commits).
+  Creation, deletion and end of task through `assistantActions` (`lib/actions.ts`).
+  Recognizable secrets (passwords, tokens, keys, connection strings) masked by
+  `bestiaire_ai::redact` before sending and in the history (`masked` on the entry, instruction
+  `MASK_RULE`). Agent in the working copy (without a worktree): repository held while a turn is
+  in progress (`hold` of `store/operations.ts`, "Assistant's work"); confirmed MCP requests go
+  through it (`throughAgentHold`), otherwise the agent that makes them would wait for its own
+  end of turn.
+- **Machine policy for AI** (`GITSUNE_AI`, `kit::ai_policy`, `Policy` of `bestiaire-ai`):
+  `off` turns everything off (the `Ai` service refuses, the assistant and the MCP server too,
+  the write tools bridge is not published, the "AI features" switch is off and hidden),
+  `local` only allows the local model (no assistant, no online service). Error `aiDisabled`
+  (subject: the variable); the UI reads it through `ai_policy` (`store/aiPolicy.ts`).
+- **Personal skills** (`gitsune-core::personal_skills`): `~/.claude/skills`,
+  `~/.copilot/skills` and `~/.agents/skills` (folder shared by several assistants), edited in
+  Settings › Skills › Global; those deployed by a shared source (sources manifest) stay
+  read-only. The Specific tab leads to the deployments in repositories.
+- **Window**: size, position and state (maximized, full screen) saved on close and restored at
+  launch by `tauri-plugin-window-state` (`.window-state.json` in the configuration folder;
+  position ignored if its screen is no longer connected). The window is created hidden
+  (`visible: false`) and shown at the start of `setup`, once put back in place, so as not to
+  appear first at its default size; visibility itself is not remembered.
+- **In-memory caches** (`history.rs`, `repo_stats.rs`): the topological order of the history
+  (kept as long as the refs do not move: a page only reads its own commits), the ahead / behind
+  counts per pair of commits, and the lines counted per commit for the statistics (computed on
+  several threads). A commit never changes: these results stay correct.
+- **History order outside memory** (`history.rs`): when the refs have only moved forward
+  (commit, fetch, new branch, stash), only the new commits are read and inserted into the known
+  order; at the slightest doubt (branch moved back, commits that became unreachable, partial
+  clone), full walk. The order is also written to `.git/gitsune/history-order` (atomic write,
+  errors ignored): the first opening after a restart does not have to sort everything.
+- **Bounded recent walks** (`history::recent_commits`): a sorted libgit2 revwalk reads the
+  whole range before returning the first commit; home activity, agent sessions, recent
+  subjects (AI) and the MCP server go through a heap sorted by date that stops at the limit or
+  at the requested date.
+- **Blame and history** (`blame.rs`): blame is computed on demand, in a view loaded on demand,
+  never beyond 4 MB or 100,000 lines. A file's history walks the cached order of `history.rs`
+  in pages (at most 20,000 commits examined per call, trees read once); a line's history chains
+  blames limited to that line and the diff of a single file per step (30 at most). A commit's
+  original PR is looked up at the host for the viewed commit only, and kept in memory.
+- **Home and workspaces** (`stats.rs`, `lib/changeCounts.ts`): light summaries first (branch,
+  ahead / behind, last commit: a few milliseconds per repository, displayed at once), then the
+  changed files repository by repository (`change_count`, one full status each). At most 4 full
+  statuses at a time in the whole engine, a single computation per repository even when
+  requested twice (recent repository also in a workspace), threads that share the repositories
+  (a slow repository does not hold others back), counts kept as long as the index and HEAD do
+  not move.
+- **Refreshed index** (`index_refresh.rs`): libgit2 never updates the file dates in the index;
+  a file rewritten identically (Visual Studio, antivirus, `core.autocrlf`…) is then read and
+  hashed again on every status. After a slow status (300 ms), the index is refreshed in the
+  background as `git status` does, at most once per repository every 10 minutes, with Git's
+  protocol: `index.lock` taken before reading (never libgit2's native refresh, which only locks
+  when writing and would overwrite a `git add` made in the meantime), refreshed copy, atomic
+  replacement. Index locked or managed by Git only (split index, untracked cache, fsmonitor,
+  `feature.manyFiles`): nothing is done.
+- **Worktrees** (`worktree.rs`): list read without file status (HEAD of each copy), read again
+  only when the repository's refs change (`store/worktrees.ts`); a worktree's status is only
+  computed at the moment of deleting it (changes to lose?).
+- **My work** (`my_work.rs`, `providers/my_prs.rs`): on the repositories side, neither network
+  nor file status (branches, ahead / behind from the `history.rs` cache, a merge base for a
+  branch never pushed), several repositories at a time; on the hosting services side, one
+  search per account (GitHub: two searches in one GraphQL request; GitLab, Azure DevOps: two or
+  three requests), kept 5 minutes, never one request per repository or per PR.
+- **Status** (`diff.rs`): the +/- lines of each file are kept per compared versions (blobs on
+  the index side; index blob, size and date on the working copy side); a file changed less
+  than 2 s ago is always counted again. Beyond 20,000 tracked files, the status is computed on
+  several threads, by groups of top-level folders (a rename staged from one group to another
+  then shows as a deletion + an addition). Untracked files are listed one by one up to 3,000;
+  beyond that, their folders stay as one block (`directory`, like `git status`), as does a
+  nested repository.
+- **File watching** (`src-tauri/src/watch.rs`): on Linux (inotify, one watch per folder), only
+  folders not ignored by .gitignore are watched, completed when folders appear or .gitignore
+  changes; elsewhere, recursive watching. Everywhere, changes to ignored paths and mere reads do
+  not trigger a refresh. Sliding debounce: a batch leaves after 300 ms without an event, at the
+  latest after 2 s; it is classified (working copy with its files, at most 500, index,
+  HEAD/local branches, other refs) and sent with the date of its last event.
+- **Loading on demand** (`lib/lazyViews.ts`, `components/LazyViews.tsx`): heavy or rare views
+  and dialogs (conflicts, PRs, issues, statistics, accounts, settings, help…) and syntax
+  highlighting (Prism, `lib/highlight/lazy.ts`) are loaded when first needed, then preloaded
+  during idle time. Bundle splitting in `vite.config.ts`: the engines (`demo.ts`, `tauri.ts`)
+  and their dependencies stay out of the common file, otherwise the `await import` of
+  `lib/backend/index.ts` would block startup.
+- **Hosting services**: REST / GraphQL calls from Rust (reqwest) to list an account's
+  repositories, the pull requests, their reviews and their checks, as well as issues and boards
+  (`providers/issues.rs`: common types and dispatch by host).
+  **GitHub** goes through the `github` module of the Bestiaire kit (see below): `github.rs`,
+  `github_issues.rs`, `github_review.rs` are only wrappers (Gitsune account and keyring token
+  → `GitHubAccount`, `HostedRepo` → `RepoRef`, kit types converted into the common contract's
+  types by `kit::convert`, errors by `kit::error`). Still specific to Gitsune: authors'
+  avatars (aliased GraphQL), adding an SSH key (REST), organizations and their repositories
+  (`github_org.rs`, GraphQL sent by the kit's client), Copilot agent tasks
   (`github_agents.rs`, REST).
-  `gitlab_issues.rs` : API v4 ; un tableau GitLab est fait de listes d'étiquettes encadrées par
-  « Open » et « Closed », déplacer une carte change donc les étiquettes et l'état de l'issue.
-  `azure_issues.rs` : éléments de travail par WIQL puis lecture groupée des champs, textes HTML
-  convertis en Markdown simple, tableaux de l'équipe par défaut (un par niveau de backlog ; la
-  colonne fixe l'état associé). `bitbucket_issues.rs` : API 2.0 (filtres BBQL), sans tableaux.
-  Une portée de jeton absente (`read:project`, `api`, « Work Items (Read) », `issue:write`…)
-  donne l'erreur `missingScope`, qui nomme la portée à ajouter ; un suivi d'issues désactivé
-  donne `issuesDisabled`.
-- **Revue de pull requests** (`providers/review.rs` : types communs et aiguillage ;
-  `github_review.rs`) : détail d'une PR lu en parallèle — GraphQL pour la conversation, les
-  revues et les fils (`reviewThreads`), REST pour les fichiers et leurs patchs (pages de 100,
-  1 000 fichiers au plus). La revue part d'un bloc (`POST /pulls/{n}/reviews` : décision,
-  synthèse, commentaires de ligne avec `line`/`side`, `start_line` pour une plage, rattachés au
-  `headSha` lu) ; réponses et résolution par mutations GraphQL. Interface : `PrReview`
-  (chargée à la demande), store `prReview.ts` (commentaires en attente gardés jusqu'à l'envoi,
-  revue de l'IA), `lib/prReview.ts` (patchs en blocs numérotés pour la coloration commune,
-  réponse JSON de l'IA). Diff de tous les fichiers virtualisé, fils et remarques insérés à
-  leur ligne. Revue IA (`ai_review_pr`) : patch annoté `R12 +` / `L7 -` pour des remarques bien
-  placées, réponse JSON `{ summary, findings[] }`, fichiers de verrou résumés, rien de publié.
-  GitLab (`gitlab_review.rs`) : discussions (`DiffNote` à leur ligne, discussions générales
-  sans emplacement, notes système d'approbation en événements) ; la revue crée des brouillons
-  (`draft_notes`, position `base`/`start`/`head` SHA avec `new_line` et/ou `old_line`, d'où
-  `otherLine` pour une ligne de contexte) puis les publie d'un bloc (`bulk_publish`) avant
-  `approve` ; pas de demande de changements dans l'API (fonction masquée). Azure DevOps
-  (`azure_review.rs`) : un fil par commentaire (`threadContext` droite/gauche), statut
-  actif/résolu par PATCH, votes du relecteur (10 approuvé, -5 en attente de l'auteur) ; l'API
-  ne donne pas de patchs : `pr_diff::range_patches` (gitsune-core) les calcule dans le dépôt
-  local entre la base de fusion et la tête, sinon `missingCommits` (l'interface invite au
-  fetch). Fonctions absentes chez un hébergeur : `features` du détail, l'interface les masque.
-- **Assistants IA** (`ai.rs`) : un catalogue décrit où chaque outil cherche ses fichiers
-  (instructions, skills, prompts, agents, réglages ; un emplacement en plus = une ligne de
-  `CATALOGUE`, et son miroir `lib/aiAssistants.ts` pour le moteur de démo et la création de
-  fichiers). La recherche reste bornée : chemins connus testés un à un, dossiers connus listés,
-  instructions imbriquées (`docs/AGENTS.md`…) trouvées dans l'index, puis par un parcours qui
-  respecte .gitignore et s'arrête à 6 niveaux et 10 000 éléments (`truncated`). L'état Git vient
-  de l'index et de l'arbre de HEAD déjà chargés (un `status` par fichier seulement si taille ou
-  date diffèrent) : ~11 ms sur 3 000 fichiers, ~110 ms sur 120 000 (surtout le chargement de
-  l'index par libgit2). L'accès aux fichiers (`read_repo_file`, `write_repo_file`,
-  `delete_repo_file`) est limité à la copie de travail : chemin relatif sans `..`, hors de
-  `.git`, ni absolu ni lecteur Windows, et le dossier existant le plus profond est résolu pour
-  qu'un lien symbolique ne fasse pas sortir du dépôt (`unsafePath`) ; lecture limitée à 1 Mo
-  (`fileTooLarge`) et au texte UTF-8 (`notText`). Ces briques servent au futur déploiement de
-  skills partagées.
-- **Issues citées par les commits** (`mentions.rs`) : en lisant une page d'historique, le moteur
-  relève dans le message complet `#12`, `owner/depot#12`, `GH-12`, `AB#123` et les URL d'issues
-  (`CommitSummary.issues`, avec `closes` après « Fixes », « Closes »…), sans réseau. L'interface
-  (colonne « Issues » du graphe, détail d'un commit) prend titres et états dans ce que la vue
-  Issues a déjà chargé (`store/issueTitles.ts`), puis demande les numéros inconnus visibles par
-  lots (`issue_titles` : une requête GraphQL à alias chez GitHub, `iids[]` chez GitLab,
-  `workitemsbatch` chez Azure, un filtre BBQL chez Bitbucket). Le moteur de démo porte le même
-  analyseur (`lib/issueMentions.ts`).
+  `gitlab_issues.rs`: API v4; a GitLab board is made of label lists framed by "Open" and
+  "Closed", so moving a card changes the issue's labels and state.
+  `azure_issues.rs`: work items through WIQL then a grouped read of the fields, HTML texts
+  converted to simple Markdown, the default team's boards (one per backlog level; the column
+  sets the associated state). `bitbucket_issues.rs`: API 2.0 (BBQL filters), without boards.
+  A missing token scope (`read:project`, `api`, "Work Items (Read)", `issue:write`…) gives the
+  `missingScope` error, which names the scope to add; a disabled issue tracker gives
+  `issuesDisabled`.
+- **Pull request review** (`providers/review.rs`: common types and dispatch;
+  `github_review.rs`): a PR's details read in parallel — GraphQL for the conversation, the
+  reviews and the threads (`reviewThreads`), REST for the files and their patches (pages of
+  100, 1,000 files at most). The review is sent in one block (`POST /pulls/{n}/reviews`:
+  decision, summary, line comments with `line`/`side`, `start_line` for a range, attached to
+  the `headSha` read); replies and resolution through GraphQL mutations. UI: `PrReview`
+  (loaded on demand), store `prReview.ts` (pending comments kept until sent, AI review),
+  `lib/prReview.ts` (patches in numbered blocks for the common highlighting, the AI's JSON
+  answer). Diff of all files virtualized, threads and remarks inserted at their line. AI
+  review (`ai_review_pr`): patch annotated `R12 +` / `L7 -` for well-placed remarks, JSON
+  answer `{ summary, findings[] }`, lock files summarized, nothing published.
+  GitLab (`gitlab_review.rs`): discussions (`DiffNote` at their line, general discussions
+  without a position, approval system notes as events); the review creates drafts
+  (`draft_notes`, position `base`/`start`/`head` SHA with `new_line` and/or `old_line`, hence
+  `otherLine` for a context line) then publishes them in one block (`bulk_publish`) before
+  `approve`; no request for changes in the API (feature hidden). Azure DevOps
+  (`azure_review.rs`): one thread per comment (`threadContext` right/left), active/resolved
+  status through PATCH, reviewer votes (10 approved, -5 waiting for author); the API does not
+  give patches: `pr_diff::range_patches` (gitsune-core) computes them in the local repository
+  between the merge base and the head, otherwise `missingCommits` (the UI suggests a fetch).
+  Features missing at a host: `features` of the details, the UI hides them.
+- **AI assistants** (`ai.rs`): a catalog describes where each tool looks for its files
+  (instructions, skills, prompts, agents, settings; one more location = one line of
+  `CATALOGUE`, and its mirror `lib/aiAssistants.ts` for the demo engine and file creation).
+  The search stays bounded: known paths tested one by one, known folders listed, nested
+  instructions (`docs/AGENTS.md`…) found in the index, then through a walk that respects
+  .gitignore and stops at 6 levels and 10,000 entries (`truncated`). The Git state comes from
+  the index and the HEAD tree already loaded (one `status` per file only if size or date
+  differ): ~11 ms on 3,000 files, ~110 ms on 120,000 (mostly libgit2 loading the index).
+  File access (`read_repo_file`, `write_repo_file`, `delete_repo_file`) is limited to the
+  working copy: relative path without `..`, outside `.git`, neither absolute nor a Windows
+  drive, and the deepest existing folder is resolved so that a symbolic link cannot lead out
+  of the repository (`unsafePath`); reading limited to 1 MB (`fileTooLarge`) and to UTF-8 text
+  (`notText`). These building blocks serve the future deployment of shared skills.
+- **Issues mentioned by commits** (`mentions.rs`): when reading a page of history, the engine
+  picks up `#12`, `owner/repo#12`, `GH-12`, `AB#123` and issue URLs in the full message
+  (`CommitSummary.issues`, with `closes` after "Fixes", "Closes"…), without network. The UI
+  (graph "Issues" column, commit details) takes titles and states from what the Issues view
+  has already loaded (`store/issueTitles.ts`), then requests the unknown visible numbers in
+  batches (`issue_titles`: one aliased GraphQL request at GitHub, `iids[]` at GitLab,
+  `workitemsbatch` at Azure, a BBQL filter at Bitbucket). The demo engine carries the same
+  parser (`lib/issueMentions.ts`).
 
-## Paramètres d'un dépôt
+## Repository settings
 
-Stockés dans le `.git/config` du dépôt (`repo_settings.rs`, commandes `repo_settings` /
-`set_repo_settings`, store `store/repoSettings.ts`, sections de `RepoSettingsSections.tsx`).
-Clés de Git quand elles existent, `gitsune.*` sinon ; les clés `gitsune.*` marquées « (h) »
-se définissent aussi aux niveaux supérieurs (voir « Hiérarchie des règles ») :
+Stored in the repository's `.git/config` (`repo_settings.rs`, commands `repo_settings` /
+`set_repo_settings`, store `store/repoSettings.ts`, sections of `RepoSettingsSections.tsx`).
+Git keys when they exist, `gitsune.*` otherwise; the `gitsune.*` keys marked "(h)" can also be
+set at the higher levels (see "Rule hierarchy"):
 
-| Réglage                            | Clés                                                                                                      | Utilisé par                                                                                                                    |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Branche principale (h)             | `gitsune.mainBranch`                                                                                      | `lib/mainBranch.ts` (avant Git Flow et develop, main, master, trunk) : bandeau « branche suivie disparue », état « fusionnée » |
-| Branches protégées (h)             | `gitsune.protected` (plusieurs valeurs)                                                                   | cadenas (barre latérale, zone de commit), confirmation avant suppression ou poussée forcée (`actions.ts`)                      |
-| Stratégie de pull                  | `pull.rebase`, `pull.ff=only`                                                                             | `git.pull` (sinon le réglage global) ; en avance rapide seulement, erreur `notFastForward`                                     |
-| Élagage                            | `fetch.prune`                                                                                             | fetch manuel et automatique (sinon la configuration globale, sinon activé)                                                     |
-| Récupération automatique (h)       | `gitsune.autoFetch` (minutes, `off`)                                                                      | onglet actif (`RepoView`) et onglets d'arrière-plan (`tabStatus.ts`)                                                           |
-| Signature                          | `commit.gpgsign`, `gpg.format`, `user.signingkey`, `gpg.program` / `gpg.ssh.program` / `gpg.x509.program` | moteur (`signing.rs`)                                                                                                          |
-| Langues du correcteur (h)          | `gitsune.spellLanguages`                                                                                  | zone de commit (sinon les langues des réglages)                                                                                |
-| Convention (h)                     | `gitsune.convention`, `gitsune.conventionTypes`, `gitsune.conventionScopes`, `gitsune.blockNonConforming` | zone de commit (`lib/commitConvention.ts`, `CommitConvention.tsx`)                                                             |
-| Longueur du résumé (h), modèle     | `gitsune.maxSummary`, `commit.template`                                                                   | compteur ; message prérempli (lignes `#` en indication)                                                                        |
-| Masquées, portée à l'ouverture (h) | `gitsune.hidden` (plusieurs valeurs), `gitsune.defaultScope`                                              | barre latérale, étiquettes et historique du graphe                                                                             |
+| Setting                      | Keys                                                                                                      | Used by                                                                                                                 |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Main branch (h)              | `gitsune.mainBranch`                                                                                      | `lib/mainBranch.ts` (before Git Flow and develop, main, master, trunk): "tracked branch deleted" banner, "merged" state |
+| Protected branches (h)       | `gitsune.protected` (several values)                                                                      | lock (sidebar, commit area), confirmation before deleting or force-pushing (`actions.ts`)                               |
+| Pull strategy                | `pull.rebase`, `pull.ff=only`                                                                             | `git.pull` (otherwise the global setting); fast-forward only: error `notFastForward`                                    |
+| Pruning                      | `fetch.prune`                                                                                             | manual and automatic fetch (otherwise the global configuration, otherwise on)                                           |
+| Automatic fetch (h)          | `gitsune.autoFetch` (minutes, `off`)                                                                      | active tab (`RepoView`) and background tabs (`tabStatus.ts`)                                                            |
+| Signing                      | `commit.gpgsign`, `gpg.format`, `user.signingkey`, `gpg.program` / `gpg.ssh.program` / `gpg.x509.program` | engine (`signing.rs`)                                                                                                   |
+| Spell checker languages (h)  | `gitsune.spellLanguages`                                                                                  | commit area (otherwise the languages from the settings)                                                                 |
+| Convention (h)               | `gitsune.convention`, `gitsune.conventionTypes`, `gitsune.conventionScopes`, `gitsune.blockNonConforming` | commit area (`lib/commitConvention.ts`, `CommitConvention.tsx`)                                                         |
+| Summary length (h), template | `gitsune.maxSummary`, `commit.template`                                                                   | counter; prefilled message (`#` lines as a hint)                                                                        |
+| Hidden, scope on opening (h) | `gitsune.hidden` (several values), `gitsune.defaultScope`                                                 | sidebar, graph labels and history                                                                                       |
 
-- **Récupération automatique, fenêtre réduite ou masquée** : elle est cadencée par des minuteries
-  JavaScript, que les webviews ralentissent puis suspendent quand la fenêtre est cachée.
-  `tauri.conf.json` les en empêche : `backgroundThrottling: disabled` (WKWebView, macOS 14+) et,
-  pour WebView2 (Windows), `additionalBrowserArgs` (qui remplace les options par défaut de wry,
-  reprises : `msWebOOUI,msPdfOOUI,msSmartScreenProtection`) avec
-  `--disable-background-timer-throttling`, `--disable-renderer-backgrounding` et la fonction
-  `IntensiveWakeUpThrottling` désactivée. Filet de sécurité partout (Linux compris) : au retour
-  sur la fenêtre (`focus`, `visibilitychange`), un fetch en retard part aussitôt
+- **Automatic fetch, window minimized or hidden**: it is paced by JavaScript timers, which
+  webviews slow down then suspend when the window is hidden. `tauri.conf.json` prevents it:
+  `backgroundThrottling: disabled` (WKWebView, macOS 14+) and, for WebView2 (Windows),
+  `additionalBrowserArgs` (which replaces wry's default options, taken over:
+  `msWebOOUI,msPdfOOUI,msSmartScreenProtection`) with
+  `--disable-background-timer-throttling`, `--disable-renderer-backgrounding` and the
+  `IntensiveWakeUpThrottling` feature disabled. Safety net everywhere (Linux included): when
+  coming back to the window (`focus`, `visibilitychange`), an overdue fetch starts at once
   (`RepoView`, `useTabMonitor`).
-- **Hiérarchie des règles** (`rules.rs`, miroir `lib/ruleLevels.ts` pour la démo et
-  l'affichage) : les clés (h) existent à trois niveaux, tous en configuration Git. **Commun** :
-  `<config de l'application>/common.gitconfig` (`RuleFiles::common`), inclus par
-  `[include] path = …` dans la configuration globale (`~/.gitconfig`, trouvée par
-  `identity::global_config_file`) à la première règle commune ou d'espace (avant les
-  `includeIf` : pour `git`, la dernière valeur d'une clé simple l'emporte), jamais retiré (un
-  fichier vide ne gêne pas). **Espace de travail** :
-  `<config de l'application>/workspaces/<nom>-<empreinte>.gitconfig`, inclus par Git grâce à
-  `[includeIf "gitdir:<dossier>/"] path = …` (`gitdir/i:` sous Windows, `/` comme séparateur ;
-  caractères `*?[` échappés partout, Windows compris) ajouté à la première règle ; quand
-  l'espace n'a plus de règle, le fichier reste (vide) avec son entrée, retirés seulement à la
-  suppression de l'espace ; seule la valeur qui vise ce fichier est touchée (un autre `path`
-  de l'utilisateur sous la même condition reste). **Dépôt** : `.git/config`. Les fichiers de
-  Gitsune (commun, espaces) sont **régénérés entiers** à chaque enregistrement
-  (`repo_settings::rules_text` : texte déterministe, section `[gitsune]` seule, valeurs
-  échappées par `config_text::quote_value`) et écrits d'un coup (fichier temporaire du même
-  dossier puis renommage) ; ils n'incluent rien et se lisent seuls. Dans `~/.gitconfig`,
-  Gitsune n'ajoute ou ne retire que ses entrées `include.path` / `includeIf.<condition>.path`
-  (libgit2, qui n'écrit que dans ce fichier) ; une section vidée perd son en-tête
-  (`config_text::prune_empty_sections` : seulement la ligne d'en-tête de cette section, s'il ne
-  reste ni clé ni commentaire jusqu'à l'en-tête suivant ; le reste du fichier est conservé
-  octet pour octet, CRLF compris ; modification sous le verrou `.gitconfig.lock` de Git, à
-  travers un lien symbolique). Les clés `gitsune.*` d'un fichier inclus par l'utilisateur
-  (règles d'équipe) ne sont donc ni prises pour des règles communes ni modifiées. Un échec
-  d'écriture dans `~/.gitconfig` (fichier en lecture seule…) est seulement journalisé : Gitsune
-  applique ses fichiers de toute façon, seul `git` ne les voit pas. **Migration** : les premières
-  versions écrivaient les règles communes dans `~/.gitconfig` même ; si ses entrées propres
-  (`include_depth() == 0`) en contiennent et que le fichier commun n'existe pas, elles y sont
-  déplacées (puis retirées de `~/.gitconfig`, en-tête `[gitsune]` vidé compris), une fois par
-  processus, à la première lecture des règles communes (`migrate_once` : ensuite plus aucun
-  coût à l'ouverture d'un dépôt). Résolution (`rules::effective`) :
-  listes réunies sans doublon ; valeurs simples (branche principale, portée, récupération,
-  langues, longueur du résumé) et groupe convention (convention, types, portées, blocage)
-  du niveau le plus proche qui les définit (`gitsune.convention = none` et
-  `gitsune.defaultScope = last` s'écrivent pour ne pas hériter ; le groupe convention n'est
-  défini que par `gitsune.convention` : des types ou un blocage seuls, restes de la 0.2, ne
-  comptent pas et ne sont plus écrits sans convention) ; `gitsune.inherit = false`
-  dans le dépôt : lui seul compte. Un seul espace : le plus précis parmi ceux que l'interface
-  passe (`workspaces`, simple comparaison de chemins) ; libgit2 n'évalue pas `includeIf` sur
-  un fichier ouvert seul.
-  `RepoSettingsInfo` donne chaque niveau (`settings`, `workspace`, `common`), `inherit` et
-  `effective`, que lisent toutes les vues (cadenas, graphe, zone de commit, fetch
-  automatique…) ; une règle commune ou d'espace modifiée relit les dépôts chargés et rafraîchit
-  le graphe de ceux dont les branches masquées effectives ont changé (les motifs font partie de
-  la clé du cache de `history.rs`). Éditeurs : Réglages › Règles communes (choix du niveau :
-  commun ou un espace, aussi par « Règles… » dans Réglages › Git › Espaces de travail) et
-  les sections du dépôt, qui montrent les valeurs héritées avec leur niveau.
-- **Motifs** (`lib/branchPatterns.ts`, miroir de `repo_settings::glob_match`) : `*` couvre
-  n'importe quels caractères, `/` compris, `?` un seul ; un motif vise le nom court d'une
-  branche locale ou distante, avec ou sans le remote ; jamais les tags ni `origin/HEAD`.
-- **Branches masquées** : l'interface transmet les motifs dans `LogOptions.hidden` (rien quand
-  la bascule de la barre latérale les montre) ; le moteur retire leurs références des sommets
-  parcourus. Les motifs font partie de l'instantané de `history.rs` (cache en mémoire et
-  fichier `history-order`, format v2) : changer de motifs ou basculer met à jour l'ordre par
-  morceaux, sans relire tout l'historique. HEAD reste toujours parcourue.
-- **Jira** (facultatif ; module `jira` du kit du Bestiaire, voir plus bas, enveloppé par
-  `src-tauri/src/jira.rs`) : sites Cloud (e-mail + jeton d'API) ou Server / Data Center (jeton
-  personnel, identifiant + mot de passe, anonyme), hébergement choisi par l'utilisateur ; un
-  serveur interne (adresse privée), ou un site joint à travers un VPN ou un proxy d'entreprise
-  (Zscaler…) qui répond par une adresse privée, doit être déclaré « Réseau local ou proxy
-  d'entreprise » (`localNetwork`, proposé pour tout type de site), sinon le client du kit le
-  refuse (`blocked`). Un site déclaré Server / Data Center qui est en fait Jira Cloud (410 sur
-  l'ancienne recherche, retirée de Cloud) est reconnu par le kit, qui repasse par
-  `/rest/api/3/search/jql` ; le test de connexion le signale. Les sites, sans secret, sont
-  gardés par l'interface (`store/jira.ts`) ; le jeton va au trousseau (`jira:<site>:token`) et
-  n'en ressort jamais vers l'interface ; chaque commande donne le site au connecteur du kit
-  (un seul, partagé, sites ajoutés ou remplacés sous verrou). Chaque site actif ajoute une
-  règle de lien (`lib/jira.ts`) qui repère ses clés ; les tickets visibles sont demandés par
-  lots (`key in (…)`, clés introuvables retirées puis requête relancée), mis en cache
-  (`store/jiraIssues.ts`, 10 min) et le site n'est pas réinterrogé avant 2 min après une
-  erreur. « Mon travail » : `my_issues` du kit (assignés, pas terminés). Tickets au format du
-  kit (`JiraIssue` de `@bestiaire/connectors`).
-- **Comparaison** (`compare.rs`) : deux révisions résolues par `revparse` (branche, tag, SHA,
-  `stash@{n}`, `HEAD~3`), diff arbre contre arbre (`diff::range_diff`, renommages détectés),
-  directe ou depuis le point de divergence (`merge_base`), écart en commits par
-  `graph_ahead_behind`. Le diff d'un fichier passe par `DiffTarget::Range`. Extraction de
-  fichiers (`checkout_files`, comme `git checkout <rév> -- fichiers` : index et copie de
-  travail, chemins vérifiés par `ai::safe_path`, absents de la révision supprimés) et patch
-  des fichiers choisis (`compare_patch`, applicable par `git apply`). Interface : vue
-  `CompareView` (chargée à la demande), liste virtualisée.
-- **Signature** (`signing.rs`) : comme Git, le commit est écrit dans un tampon
-  (`commit_create_buffer`), signé (`gpg --status-fd=2 -bsau <clé>` sur l'entrée standard, ligne
-  `SIG_CREATED` exigée ; `ssh-keygen -Y sign -n git -f <clé> <fichier>`, signature dans
-  `<fichier>.sig`, forme attendue aussi par les remplaçants comme `op-ssh-sign` ; clé SSH donnée
-  en clair : fichier temporaire et `-U` ; fichiers temporaires dans `.git`, pas dans `%TEMP%` où
-  Windows redirige les fichiers créés par un programme empaqueté comme 1Password du Store),
-  enregistré (`commit_signed`), puis la branche (ou HEAD
-  détachée) avancée avec son reflog. Sans `commit.gpgsign`, `repo.commit` comme avant. Concerne
-  commit, amend, commit de fusion, cherry-pick, revert et leur suite après conflits (pas les
-  remises, ni les étapes de rebase qui passent par libgit2). Les phrases de passe restent chez
-  gpg-agent ou l'agent SSH. Échec : erreur `signingFailed` (programme en sujet, sortie d'erreur
-  en détail). `signing_keys` liste `gpg --list-secret-keys --with-colons` et les clés de
-  `~/.ssh` ; `test_signing` signe un court texte. `CommitDetail.signed` : en-tête `gpgsig`
-  présent (non vérifié).
+- **Rule hierarchy** (`rules.rs`, mirror `lib/ruleLevels.ts` for the demo and the display):
+  the (h) keys exist at three levels, all in Git configuration. **Common**:
+  `<application config>/common.gitconfig` (`RuleFiles::common`), included through
+  `[include] path = …` in the global configuration (`~/.gitconfig`, found by
+  `identity::global_config_file`) at the first common or workspace rule (before the
+  `includeIf`s: for `git`, the last value of a simple key wins), never removed (an empty file
+  does no harm). **Workspace**:
+  `<application config>/workspaces/<name>-<hash>.gitconfig`, included by Git thanks to
+  `[includeIf "gitdir:<folder>/"] path = …` (`gitdir/i:` on Windows, `/` as separator;
+  characters `*?[` escaped everywhere, Windows included) added at the first rule; when the
+  workspace no longer has a rule, the file stays (empty) with its entry, removed only when the
+  workspace is deleted; only the value that targets this file is touched (another `path` of
+  the user under the same condition stays). **Repository**: `.git/config`. Gitsune's files
+  (common, workspaces) are **regenerated in full** on every save
+  (`repo_settings::rules_text`: deterministic text, `[gitsune]` section only, values escaped by
+  `config_text::quote_value`) and written in one go (temporary file in the same folder then
+  rename); they include nothing and are read on their own. In `~/.gitconfig`, Gitsune only
+  adds or removes its `include.path` / `includeIf.<condition>.path` entries (libgit2, which
+  only writes to this file); an emptied section loses its header
+  (`config_text::prune_empty_sections`: only the header line of that section, if neither key
+  nor comment is left until the next header; the rest of the file is kept byte for byte, CRLF
+  included; changed under Git's `.gitconfig.lock` lock, through a symbolic link). The
+  `gitsune.*` keys of a file included by the user (team rules) are therefore neither taken for
+  common rules nor changed. A write failure in `~/.gitconfig` (read-only file…) is only
+  logged: Gitsune applies its files anyway, only `git` does not see them. **Migration**: the
+  first versions wrote the common rules in `~/.gitconfig` itself; if its own entries
+  (`include_depth() == 0`) contain some and the common file does not exist, they are moved
+  there (then removed from `~/.gitconfig`, emptied `[gitsune]` header included), once per
+  process, at the first read of the common rules (`migrate_once`: then no cost at all when
+  opening a repository). Resolution (`rules::effective`):
+  lists merged without duplicates; simple values (main branch, scope, fetch, languages,
+  summary length) and the convention group (convention, types, scopes, blocking) from the
+  closest level that defines them (`gitsune.convention = none` and
+  `gitsune.defaultScope = last` are written so as not to inherit; the convention group is only
+  defined by `gitsune.convention`: types or blocking alone, leftovers from 0.2, do not count
+  and are no longer written without a convention); `gitsune.inherit = false`
+  in the repository: only it counts. A single workspace: the most specific among those the UI
+  passes (`workspaces`, plain path comparison); libgit2 does not evaluate `includeIf` on a
+  file opened on its own.
+  `RepoSettingsInfo` gives each level (`settings`, `workspace`, `common`), `inherit` and
+  `effective`, read by all the views (lock, graph, commit area, automatic fetch…); a changed
+  common or workspace rule reads the loaded repositories again and refreshes the graph of
+  those whose effective hidden branches have changed (the patterns are part of the key of the
+  `history.rs` cache). Editors: Settings › Common rules (choice of level: common or a
+  workspace, also through "Rules…" in Settings › Git › Workspaces) and the repository's
+  sections, which show the inherited values with their level.
+- **Patterns** (`lib/branchPatterns.ts`, mirror of `repo_settings::glob_match`): `*` matches
+  any characters, `/` included, `?` a single one; a pattern targets the short name of a local
+  or remote branch, with or without the remote; never tags nor `origin/HEAD`.
+- **Hidden branches**: the UI passes the patterns in `LogOptions.hidden` (nothing when the
+  sidebar toggle shows them); the engine removes their refs from the walked tips. The patterns
+  are part of the `history.rs` snapshot (in-memory cache and `history-order` file, format v2):
+  changing patterns or toggling updates the order in pieces, without reading the whole history
+  again. HEAD is always walked.
+- **Jira** (optional; `jira` module of the Bestiaire kit, see below, wrapped by
+  `src-tauri/src/jira.rs`): Cloud sites (e-mail + API token) or Server / Data Center (personal
+  token, username + password, anonymous), hosting chosen by the user; an internal server
+  (private address), or a site reached through a VPN or a corporate proxy (Zscaler…) that
+  answers with a private address, must be declared "Local network or corporate proxy"
+  (`localNetwork`, offered for every site type), otherwise the kit's client refuses it
+  (`blocked`). A site declared Server / Data Center that is actually Jira Cloud (410 on the old
+  search, removed from Cloud) is recognized by the kit, which switches to
+  `/rest/api/3/search/jql`; the connection test reports it. The sites, without secrets, are
+  kept by the UI (`store/jira.ts`); the token goes to the keyring (`jira:<site>:token`) and
+  never comes back out to the UI; each command gives the site to the kit's connector (a single
+  one, shared, sites added or replaced under a lock). Each active site adds a link rule
+  (`lib/jira.ts`) that spots its keys; visible tickets are requested in batches
+  (`key in (…)`, keys not found removed then the request run again), cached
+  (`store/jiraIssues.ts`, 10 min) and the site is not queried again for 2 min after an error.
+  "My work": the kit's `my_issues` (assigned, not done). Tickets in the kit's format
+  (`JiraIssue` from `@bestiaire/connectors`).
+- **Comparison** (`compare.rs`): two revisions resolved by `revparse` (branch, tag, SHA,
+  `stash@{n}`, `HEAD~3`), tree-to-tree diff (`diff::range_diff`, renames detected), direct or
+  from the divergence point (`merge_base`), gap in commits through `graph_ahead_behind`. A
+  file's diff goes through `DiffTarget::Range`. Checking out files (`checkout_files`, like
+  `git checkout <rev> -- files`: index and working copy, paths checked by `ai::safe_path`,
+  those absent from the revision deleted) and patch of the chosen files (`compare_patch`,
+  applicable with `git apply`). UI: `CompareView` view (loaded on demand), virtualized list.
+- **Signing** (`signing.rs`): like Git, the commit is written into a buffer
+  (`commit_create_buffer`), signed (`gpg --status-fd=2 -bsau <key>` on standard input,
+  `SIG_CREATED` line required; `ssh-keygen -Y sign -n git -f <key> <file>`, signature in
+  `<file>.sig`, a form also expected by replacements such as `op-ssh-sign`; SSH key given in
+  clear: temporary file and `-U`; temporary files in `.git`, not in `%TEMP%` where Windows
+  redirects the files created by a packaged program such as 1Password from the Store),
+  saved (`commit_signed`), then the branch (or detached HEAD) moved forward with its reflog.
+  Without `commit.gpgsign`, `repo.commit` as before. Applies to commit, amend, merge commit,
+  cherry-pick, revert and their continuation after conflicts (not stashes, nor rebase steps
+  that go through libgit2). Passphrases stay with gpg-agent or the SSH agent. Failure:
+  `signingFailed` error (program as subject, error output as details). `signing_keys` lists
+  `gpg --list-secret-keys --with-colons` and the keys of `~/.ssh`; `test_signing` signs a
+  short text. `CommitDetail.signed`: `gpgsig` header present (not verified).
 
-## Sources partagées (hooks et skills d'équipe)
+## Shared sources (team hooks and skills)
 
-`gitsune-core/src/sources.rs` (sans Tauri : l'application lui passe ses dossiers) gère des
-sources : un dépôt Git ou un dossier (chemins Windows et UNC compris) qui fournit `hooks/`,
-`skills/<nom>/SKILL.md`, `instructions/<nom>.md` (en-tête facultatif : `title`, `description`,
-`applyTo`) et un `gitsune-pack.json` facultatif. Dossiers de skills reconnus (`skill_roots`) :
-`skills/`, et les dispositions des assistants pour une source organisée comme un projet,
-`.claude/skills/` et `.github/skills/` (sinon la racine, dépôt dédié) ; instructions dans
-`instructions/` ou `.github/instructions/` (`<nom>.instructions.md`, Copilot). Option
-`recursive` d'une source (« Sous-dossiers ») : skills cherchées à toute profondeur (bornée)
-dans ces dossiers, pour un rangement par thème (`skills/dotnet/revue/SKILL.md`) ; une skill
-garde le nom de son dossier (`dir`, dossier déployé, unique par source) et son chemin dans la
-source (`path`), par lequel le moteur la lit (`skill_source_dir`).
+`gitsune-core/src/sources.rs` (no Tauri: the application passes it its folders) manages
+sources: a Git repository or a folder (Windows and UNC paths included) that provides `hooks/`,
+`skills/<name>/SKILL.md`, `instructions/<name>.md` (optional header: `title`, `description`,
+`applyTo`) and an optional `gitsune-pack.json`. Recognized skill folders (`skill_roots`):
+`skills/`, and the assistants' layouts for a source organized like a project,
+`.claude/skills/` and `.github/skills/` (otherwise the root, dedicated repository); instructions
+in `instructions/` or `.github/instructions/` (`<name>.instructions.md`, Copilot). A source's
+`recursive` option ("Subfolders"): skills searched at any (bounded) depth in these folders,
+for an arrangement by topic (`skills/dotnet/review/SKILL.md`); a skill keeps the name of its
+folder (`dir`, deployed folder, unique per source) and its path in the source (`path`), through
+which the engine reads it (`skill_source_dir`).
 
-- **Copie locale** dans `<données de l'application>/sources/<id>` : un clone extrait sur la
-  version visée (HEAD détachée) pour Git — canal « stable » : plus grand tag `vX.Y.Z` (sans
-  pré-version ; un dépôt sans tag passe au canal continu à l'ajout), canal « continu » :
-  `origin/<branche>` (branches proposées par `SourcesStore::branches`) — ou une copie pour un dossier, refaite
-  à côté puis échangée par renommage (`<id>.prev` garde la précédente). Un partage hors ligne
-  (`sourceUnavailable`) laisse la dernière copie en service. Le chemin ne change jamais : les
-  hooks globaux et les liens de skills suivent les mises à jour sans copie.
-- **Vérification** au démarrage (15 s après, sans bloquer l'interface), à l'intervalle choisi
-  (6 h par défaut) et à la demande ; une seule opération à la fois (verrou du magasin). Git :
-  fetch des branches et tags (avec l'identification HTTPS directe et les comptes), version
-  visée, journal des commits entre les deux (50 au plus). Politique « automatique » : appliquée
-  aussitôt ; « proposer » (par défaut dès que la source fournit des hooks, du code exécuté) :
-  signalée dans le centre de notifications, appliquée par « Mettre à jour ». « Revenir » extrait
-  la version précédente (Git) ou rééchange les dossiers. Les hooks récupérés sont rendus
-  exécutables (Unix).
-- **Hooks globaux** : `GlobalHooks.source` ; le dossier global pointe vers `<copie>/hooks`.
-- **Modèles de hooks** (`src/lib/hookTemplates/*.sh`, liste dans `src/lib/hookTemplates.ts`) :
-  scripts `sh` + awk autonomes (mawk, awk BSD de macOS, gawk de Git for Windows), réglés par
-  `git config gitsune.*`. Les tris réécrivent l'index (`git show :f | awk`, `hash-object -w`,
-  `update-index --cacheinfo`) puis la copie de travail seulement si elle n'a pas d'autre
-  modification ; le moteur relit l'index après `pre-commit`. Ajouté à un hook existant, un
-  modèle va dans une section `( … ) || exit 1` avant le `exit 0` final. Testés pour de vrai
-  par `crates/gitsune-core/tests/hook_templates.rs` (Unix).
-- **Skills** : déployées dans `~/.claude/skills/<dossier>`, `~/.copilot/skills/<dossier>` et
-  `~/.agents/skills/<dossier>` (`SkillTarget`)
-  (assistants choisis par source, skills exclues une à une) par lien symbolique (Unix), jonction
-  `mklink /J` (Windows : ni droits d'administrateur ni mode développeur) ou, à défaut, copie.
-  Chaque déploiement est noté dans `sources-manifest.json` (chemin, mode, empreintes FNV-1a du
-  contenu pour les copies). Gitsune ne touche jamais un dossier absent du manifeste (conflit
-  « étranger ») ; une copie modifiée sur place n'est plus mise à jour (« Garder le mien » /
-  « Remplacer ») ; « Retirer » n'enlève que ce qu'il a créé (un lien est retiré sans toucher à
-  sa cible).
-- **Configuration** : `sources.json` (dossier de configuration, aucun secret) ; le journal note
-  ajouts, vérifications, mises à jour et déploiements, URL sans identifiants.
+- **Local copy** in `<application data>/sources/<id>`: a clone checked out at the targeted
+  version (detached HEAD) for Git — "stable" channel: highest `vX.Y.Z` tag (no pre-release; a
+  repository without tags switches to the continuous channel when added), "continuous" channel:
+  `origin/<branch>` (branches offered by `SourcesStore::branches`) — or a copy for a folder,
+  made alongside then swapped by renaming (`<id>.prev` keeps the previous one). An offline share
+  (`sourceUnavailable`) leaves the last copy in service. The path never changes: global hooks
+  and skill links follow updates without copying.
+- **Check** at startup (15 s later, without blocking the UI), at the chosen interval (6 h by
+  default) and on demand; a single operation at a time (store lock). Git: fetch of branches and
+  tags (with direct HTTPS authentication and the accounts), targeted version, log of the commits
+  between the two (50 at most). "Automatic" policy: applied at once; "Prompted" (the default as
+  soon as the source provides hooks, which is code that runs): reported in the notification
+  center, applied by "Update". "Back to" checks out the previous version (Git) or swaps the
+  folders back. Fetched hooks are made executable (Unix).
+- **Global hooks**: `GlobalHooks.source`; the global folder points to `<copy>/hooks`.
+- **Hook templates** (`src/lib/hookTemplates/*.sh`, list in `src/lib/hookTemplates.ts`):
+  self-contained `sh` + awk scripts (mawk, macOS's BSD awk, Git for Windows' gawk), configured
+  through `git config gitsune.*`. Sorters rewrite the index (`git show :f | awk`,
+  `hash-object -w`, `update-index --cacheinfo`) then the working copy only if it has no other
+  change; the engine reads the index again after `pre-commit`. Added to an existing hook, a
+  template goes into a `( … ) || exit 1` section before the final `exit 0`. Tested for real by
+  `crates/gitsune-core/tests/hook_templates.rs` (Unix).
+- **Skills**: deployed in `~/.claude/skills/<folder>`, `~/.copilot/skills/<folder>` and
+  `~/.agents/skills/<folder>` (`SkillTarget`)
+  (assistants chosen per source, skills excluded one by one) through a symbolic link (Unix), a
+  `mklink /J` junction (Windows: neither administrator rights nor developer mode) or, failing
+  that, a copy. Each deployment is recorded in `sources-manifest.json` (path, mode, FNV-1a
+  hashes of the content for copies). Gitsune never touches a folder missing from the manifest
+  ("foreign" conflict); a copy changed in place is no longer updated ("Keep mine" /
+  "Replace"); "Remove" only removes what it created (a link is removed without touching its
+  target).
+- **Configuration**: `sources.json` (configuration folder, no secrets); the log records
+  additions, checks, updates and deployments, URLs without credentials.
 
-### Éléments déployés dans un dépôt
+### Items deployed in a repository
 
-`gitsune-core/src/repo_sources.rs` déploie des éléments d'une source dans un dépôt, depuis la
-page « Assistants IA » de ses paramètres :
+`gitsune-core/src/repo_sources.rs` deploys items of a source into a repository, from the
+"AI assistants" page of its settings:
 
-- **Destinations** : skill dans `.claude/skills/<nom>` ou `.github/skills/<nom>` ; hooks ;
-  instructions en **bloc géré** dans `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md` ou
-  `.github/copilot-instructions.md`, ou en fichier Copilot entier
-  `.github/instructions/<source>-<nom>.instructions.md` (en-tête `applyTo`, `**` par défaut).
-- **Modes** : « local » (pour soi : lien, jonction ou copie, ajouté à `.git/info/exclude` ;
-  hooks : `core.hooksPath` vers la copie de la source, refusé si un autre réglage existe) ou
-  « partagé » (vrais fichiers, à commiter, jamais de lien ; hooks copiés dans `.githooks`).
-  Les blocs de `AGENTS.md`, `CLAUDE.md` et des instructions Copilot sont toujours partagés,
-  celui de `CLAUDE.local.md` toujours local. Noms vérifiés (`safe_skill_dir`), accès aux
-  fichiers par `safe_path` ; un chemin déjà présent et inconnu du manifeste n'est jamais
-  écrasé (`foreignPath`).
-- **Manifeste** `.git/gitsune/deployed.json` (jamais commité) : source, élément, destination,
-  mode, chemin, version déployée (et son libellé), empreinte FNV-1a de chaque fichier écrit —
-  pour un bloc, une seule entrée : sa clé et l'empreinte de son contenu —, version ignorée.
-- **Blocs gérés** :
+- **Destinations**: skill in `.claude/skills/<name>` or `.github/skills/<name>`; hooks;
+  instructions as a **managed block** in `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md` or
+  `.github/copilot-instructions.md`, or as a whole Copilot file
+  `.github/instructions/<source>-<name>.instructions.md` (`applyTo` header, `**` by default).
+- **Modes**: "local" (for yourself: link, junction or copy, added to `.git/info/exclude`;
+  hooks: `core.hooksPath` to the source's copy, refused if another setting exists) or
+  "shared" (real files, to commit, never a link; hooks copied into `.githooks`).
+  The blocks of `AGENTS.md`, `CLAUDE.md` and the Copilot instructions are always shared, the
+  one of `CLAUDE.local.md` always local. Names checked (`safe_skill_dir`), file access through
+  `safe_path`; a path already present and unknown to the manifest is never overwritten
+  (`foreignPath`).
+- **Manifest** `.git/gitsune/deployed.json` (never committed): source, item, destination,
+  mode, path, deployed version (and its label), FNV-1a hash of each written file — for a block,
+  a single entry: its key and the hash of its content —, ignored version.
+- **Managed blocks**:
 
   ```text
   <!-- gitsune:begin equipe/conventions@v1.4.0 -->
-  …contenu de instructions/conventions.md (sans son en-tête)…
+  …content of instructions/conventions.md (without its header)…
   <!-- gitsune:end equipe/conventions -->
   ```
 
-  Ajouté en fin de fichier (après une ligne vide) ; une mise à jour ne remplace que le bloc,
-  fins de ligne (CRLF) conservées ; le retrait n'enlève que le bloc. Des balises mal formées
-  (début sans fin, fin inattendue) sont une erreur (`managedBlock`), jamais réparées. La même
-  lecture existe côté interface (`src/lib/managedBlocks.ts`) : badge « bloc géré » et alerte de
-  l'éditeur quand on modifie l'intérieur d'un bloc.
+  Added at the end of the file (after a blank line); an update only replaces the block, line
+  endings (CRLF) kept; removal only removes the block. Malformed tags (begin without end,
+  unexpected end) are an error (`managedBlock`), never repaired. The same parsing exists on the
+  UI side (`src/lib/managedBlocks.ts`): "managed block" badge and editor warning when the
+  inside of a block is edited.
 
-- **Après une mise à jour de source** (`refresh_repos`, appelé par l'interface pour les onglets
-  et dépôts récents, 50 au plus, sous le verrou du magasin) : liens et hooks locaux suivent
-  seuls ; copies locales inchangées rafraîchies ; un élément modifié depuis son déploiement
-  (empreinte différente) n'est jamais écrasé et devient un **conflit** (« Garder le mien » note
-  le contenu actuel comme référence, « Prendre la nouvelle version » réécrit, « Voir le diff »).
-  Les fichiers partagés ne sont **jamais** modifiés sans accord : le bandeau du dépôt propose
-  « Voir », « Appliquer » (au besoin sur une nouvelle branche
-  `chore/gitsune-sources-<version>`), « Plus tard » (pour la session) et « Ignorer cette
-  version » (noté dans le manifeste) ; les fichiers écrits attendent ensuite un commit.
+- **After a source update** (`refresh_repos`, called by the UI for the tabs and recent
+  repositories, 50 at most, under the store lock): links and local hooks follow on their own;
+  unchanged local copies refreshed; an item changed since its deployment (different hash) is
+  never overwritten and becomes a **conflict** ("Keep mine" records the current content as the
+  reference, "Take the new version" rewrites, "Show diff"). Shared files are **never** changed
+  without consent: the repository's banner offers "View", "Apply" (if needed on a new branch
+  `chore/gitsune-sources-<version>`), "Later" (for the session) and "Ignore this version"
+  (recorded in the manifest); the written files then wait for a commit.
 
-## Kit du Bestiaire (code partagé de la suite)
+## Bestiaire kit (code shared by the suite)
 
-Le code commun aux applications de la suite vient du dépôt `bestiaire`, en sous-module
-`vendor/bestiaire` (`git submodule update --init` après un clone ; documentation :
-`vendor/bestiaire/docs/KIT.md`). Un défaut s'y corrige **dans le dépôt `bestiaire`**, jamais
-dans `vendor/`, puis on monte le sous-module (`build(kit): …`), toujours sur un commit de
-`main` du kit : ses PR sont fusionnées en « squash » et leur branche supprimée, un commit de
-branche devient injoignable et la mise à jour du sous-module échoue (« object not found »).
+The code common to the applications of the suite comes from the `bestiaire` repository, as the
+submodule `vendor/bestiaire` (`git submodule update --init` after a clone; documentation:
+`vendor/bestiaire/docs/KIT.md`). A defect is fixed **in the `bestiaire` repository**, never in
+`vendor/`, then the submodule is bumped (`build(kit): …`), always to a commit of the kit's
+`main`: its PRs are squash-merged and their branch deleted, so a branch commit becomes
+unreachable and the submodule update fails ("object not found").
 
-- **Rust** : dépendances `path` (`Cargo.toml`, `[workspace.dependencies]`), le sous-module exclu
-  de l'espace de travail (`exclude = ["vendor"]`, il a le sien) ; `cargo clippy --workspace`
-  ne l'analyse pas (CI du kit). `bestiaire-net` : client HTTP (rustls, user agent
-  `Gitsune/x.y.z` par `kit::client_config`, reprises sur 429 / 503 selon `Retry-After`,
-  internet public seulement sauf déclaration) ; `bestiaire-connectors` : modules `github` et
-  `jira` ; `bestiaire-analysis` : lecture des fichiers SARIF (vue Sécurité, erreur `invalidSarif`). `src-tauri/src/kit.rs` convertit leurs erreurs codées (`notFound` →
-  `providerNotFound`, `api` → `providerApi`… ; nouveaux : `ssoRequired`, `rateLimited`,
+- **Rust**: `path` dependencies (`Cargo.toml`, `[workspace.dependencies]`), the submodule
+  excluded from the workspace (`exclude = ["vendor"]`, it has its own); `cargo clippy --workspace`
+  does not analyze it (the kit's CI). `bestiaire-net`: HTTP client (rustls, user agent
+  `Gitsune/x.y.z` through `kit::client_config`, retries on 429 / 503 according to
+  `Retry-After`, public internet only unless declared); `bestiaire-connectors`: `github` and
+  `jira` modules; `bestiaire-analysis`: reading of SARIF files (Security view, error `invalidSarif`). `src-tauri/src/kit.rs` converts their coded errors (`notFound` →
+  `providerNotFound`, `api` → `providerApi`…; new: `ssoRequired`, `rateLimited`,
   `blocked`, `issueNotFound`, `pullRequestNotFound`, `deviceCodeExpired`,
-  `authorizationDenied`, `deviceFlowDisabled`) et leurs types (même sérialisation que le
-  contrat commun). `bestiaire-ai` : couche IA (fournisseurs, flux, Copilot CLI) par le service
-  `Ai` de `kit::ai`, qui lui prête le trousseau de Gitsune (`SecretStore` adapté à
-  `bestiaire-secrets`, même service `gitsune`, mêmes noms `ai:<fournisseur>`) ;
-  `kit::ai_error` convertit ses codes (`aiProvider` remplace `providerApi` pour l'IA,
+  `authorizationDenied`, `deviceFlowDisabled`) and their types (same serialization as the
+  common contract). `bestiaire-ai`: AI layer (providers, streams, Copilot CLI) through the `Ai`
+  service of `kit::ai`, which lends it Gitsune's keyring (`SecretStore` adapted to
+  `bestiaire-secrets`, same `gitsune` service, same `ai:<provider>` names);
+  `kit::ai_error` converts its codes (`aiProvider` replaces `providerApi` for AI,
   `processFailed` → `commandFailed`, `internal` → `task`, `aiKeystore` →
-  `keyringUnavailable` ; un test vérifie que chaque code a sa traduction). reqwest 0.13 comme
-  le kit (Azure DevOps, GitLab, Bitbucket et mises à jour gardent leur client
+  `keyringUnavailable`; a test checks that every code has its translation). reqwest 0.13 like
+  the kit (Azure DevOps, GitLab, Bitbucket and updates keep their client
   `providers::client()`).
-- **Un GitHub Enterprise Server** est un hôte saisi par l'utilisateur : la protection du kit
-  contre les adresses locales et privées est levée pour lui (`local_network`), jamais pour
-  github.com.
-- **TypeScript** : alias `@bestiaire/*` (`vite.config.ts`, `tsconfig.app.json`) vers les
-  sources de `vendor/bestiaire/packages/*`. `@bestiaire/connectors` donne le type `JiraIssue`
-  et les aides `suggestDeployment`, `looksLocal`, `atlassianDate` ; `@bestiaire/ai` les types
-  de la couche IA (`AiProvider`, `AiKeyStatus`, `CopilotStatus`…), le catalogue des modèles
-  (`catalog.json`, d'où `resolveJsonModule` dans `tsconfig.app.json`) et `withoutThinking`,
-  `withoutFence`, `promptLanguage`. Les moteurs (`tauri.ts`,
-  `demo.ts`) n'en importent que des types (découpage, `scripts/check-bundle.mjs`). ESLint et
-  Prettier ignorent `vendor/`.
-- **CI** : `actions/checkout` avec `submodules: true`, sans jeton (le dépôt `bestiaire` est
-  public) ; `vendor/**` et
-  `.gitmodules` dans les filtres de chemins.
+- **A GitHub Enterprise Server** is a host entered by the user: the kit's protection against
+  local and private addresses is lifted for it (`local_network`), never for github.com.
+- **TypeScript**: alias `@bestiaire/*` (`vite.config.ts`, `tsconfig.app.json`) to the sources
+  of `vendor/bestiaire/packages/*`. `@bestiaire/connectors` provides the `JiraIssue` type and
+  the helpers `suggestDeployment`, `looksLocal`, `atlassianDate`; `@bestiaire/ai` the types of
+  the AI layer (`AiProvider`, `AiKeyStatus`, `CopilotStatus`…), the model catalog
+  (`catalog.json`, hence `resolveJsonModule` in `tsconfig.app.json`) and `withoutThinking`,
+  `withoutFence`, `promptLanguage`. The engines (`tauri.ts`,
+  `demo.ts`) only import types from them (chunking, `scripts/check-bundle.mjs`). ESLint and
+  Prettier ignore `vendor/`.
+- **CI**: `actions/checkout` with `submodules: true`, without a token (the `bestiaire`
+  repository is public); `vendor/**` and
+  `.gitmodules` in the path filters.
 
-| Repris dans le kit                                  | Depuis Gitsune                                                                                 | Enveloppe dans Gitsune                                          |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `bestiaire_connectors::github`                      | `providers/{github,github_issues,github_review,github_org,my_prs}.rs`, `accounts.rs` (ae9906a) | `providers/github*.rs`, `my_prs.rs`, `github_login.rs`          |
-| `bestiaire_connectors::jira`                        | branche `claude/jolly-turing-klsrc2` (2bfee43) `src-tauri/src/jira.rs`                         | `src-tauri/src/jira.rs` (interface reprise de la même branche)  |
-| `bestiaire-net`                                     | `providers/mod.rs` (`client`, `check_status`, `net_error`)                                     | `kit.rs` (`client_config`)                                      |
-| `bestiaire-ai`                                      | `src-tauri/src/ai.rs` (transport), `copilot.rs`, `commands.rs` (`ai_*`, `copilot_*`) (d1e8270) | `ai.rs` (consignes), `commands.rs`, `kit.rs` (`ai`, `ai_error`) |
-| `@bestiaire/ai` (catalogue, `withoutFence`…)        | `src/lib/assist.ts` (d1e8270)                                                                  | `src/lib/assist.ts` (lecture propre à Gitsune)                  |
-| `@bestiaire/connectors` (`hostedRules`, `linkify`…) | `src/lib/links.ts` (ae9906a)                                                                   | `src/lib/links.ts` reste la version utilisée                    |
+| Taken into the kit                                  | From Gitsune                                                                                   | Wrapper in Gitsune                                                 |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `bestiaire_connectors::github`                      | `providers/{github,github_issues,github_review,github_org,my_prs}.rs`, `accounts.rs` (ae9906a) | `providers/github*.rs`, `my_prs.rs`, `github_login.rs`             |
+| `bestiaire_connectors::jira`                        | branch `claude/jolly-turing-klsrc2` (2bfee43) `src-tauri/src/jira.rs`                          | `src-tauri/src/jira.rs` (UI taken from the same branch)            |
+| `bestiaire-net`                                     | `providers/mod.rs` (`client`, `check_status`, `net_error`)                                     | `kit.rs` (`client_config`)                                         |
+| `bestiaire-ai`                                      | `src-tauri/src/ai.rs` (transport), `copilot.rs`, `commands.rs` (`ai_*`, `copilot_*`) (d1e8270) | `ai.rs` (instructions), `commands.rs`, `kit.rs` (`ai`, `ai_error`) |
+| `@bestiaire/ai` (catalog, `withoutFence`…)          | `src/lib/assist.ts` (d1e8270)                                                                  | `src/lib/assist.ts` (parsing specific to Gitsune)                  |
+| `@bestiaire/connectors` (`hostedRules`, `linkify`…) | `src/lib/links.ts` (ae9906a)                                                                   | `src/lib/links.ts` remains the version in use                      |
 
-## Journal de l'application et centre de notifications
+## Application log and notification center
 
-- **Fichiers** : `gitsune.log` dans le dossier des journaux du système (macOS
-  `~/Library/Logs/<identifiant>`, Windows `%LOCALAPPDATA%\<identifiant>\logs`, Linux
-  `~/.local/share/<identifiant>/logs`), via `tauri-plugin-log` : 1 Mo par fichier, les 5 plus
-  récents gardés, heure locale. Modules de Gitsune au niveau « info », dépendances à partir de
-  « warn » (`src-tauri/src/applog.rs`).
-- **Contenu** : chaque commande en échec (le point d'entrée unique `call` de
-  `src/lib/backend/tauri.ts` la note avec le dépôt et la durée), le résumé des opérations Git
-  (fetch, pull, push, commit, checkout…), les erreurs non rattrapées de l'interface, les
-  échecs des récupérations automatiques, les erreurs du watcher, les paniques. Commande
-  `log_frontend` limitée à 60 entrées par minute.
-- **Secrets** : tout texte passe par `applog::sanitize` avant d'être écrit (identifiants dans
-  les URL, en-têtes `Authorization`, `Bearer`, jetons GitHub / GitLab / Bitbucket).
-- **Récupérations** : une coupure en plein transfert (« early EOF », connexion
-  réinitialisée, délai) donne le code `transportInterrupted` et une seconde tentative
-  automatique après 1,5 s (`remote::fetch_remote`, donc aussi le fetch d'un pull). L'échec
-  d'un pull indique l'étape en cause : récupération, fusion / rebase ou hook.
-- **Notifications** : `notify.*` et les opérations avec progression (`src/store/toasts.ts`)
-  alimentent aussi l'historique (`src/store/notifications.ts`, 300 entrées, persistant), avec
-  le dépôt concerné ; `notify.flash` sert aux retours sans intérêt pour l'historique
-  (« Copié »). La cloche de la barre d'onglets (`NotificationCenter.tsx`) le relit.
+- **Files**: `gitsune.log` in the system's log folder (macOS
+  `~/Library/Logs/<identifier>`, Windows `%LOCALAPPDATA%\<identifier>\logs`, Linux
+  `~/.local/share/<identifier>/logs`), through `tauri-plugin-log`: 1 MB per file, the 5 most
+  recent kept, local time. Gitsune's modules at the "info" level, dependencies from "warn"
+  (`src-tauri/src/applog.rs`).
+- **Content**: every failed command (the single entry point `call` of
+  `src/lib/backend/tauri.ts` records it with the repository and the duration), the summary of
+  Git operations (fetch, pull, push, commit, checkout…), uncaught UI errors, failures of
+  automatic fetches, watcher errors, panics. The `log_frontend` command is limited to 60
+  entries per minute.
+- **Secrets**: all text goes through `applog::sanitize` before being written (credentials in
+  URLs, `Authorization` headers, `Bearer`, GitHub / GitLab / Bitbucket tokens).
+- **Retries**: a cut in the middle of a transfer ("early EOF", connection reset, timeout) gives
+  the `transportInterrupted` code and a second automatic attempt after 1.5 s
+  (`remote::fetch_remote`, hence also a pull's fetch). A failed pull states the step at fault:
+  fetch, merge / rebase or hook.
+- **Notifications**: `notify.*` and the operations with progress (`src/store/toasts.ts`)
+  also feed the history (`src/store/notifications.ts`, 300 entries, persistent), with the
+  repository concerned; `notify.flash` serves feedback of no interest for the history
+  ("Copied"). The tab bar's bell (`NotificationCenter.tsx`) reads it.

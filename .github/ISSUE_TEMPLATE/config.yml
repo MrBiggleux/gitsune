@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Signaler une faille de sécurité
+  - name: Report a security vulnerability
     url: https://github.com/MrBiggleux/gitsune/security/advisories/new
-    about: En privé (voir SECURITY.md), jamais dans une issue publique.
+    about: Privately (see SECURITY.md), never in a public issue.
