@@ -1,5 +1,5 @@
-# Actions épinglées par SHA (workflows) : Dependabot propose les nouvelles versions, une
-# fois par mois et en une seule PR, pour ne pas multiplier les exécutions de la CI.
+# Actions pinned by SHA (workflows): Dependabot offers the new versions once a month, in a
+# single PR, so as not to multiply CI runs.
 version: 2
 updates:
   - package-ecosystem: github-actions

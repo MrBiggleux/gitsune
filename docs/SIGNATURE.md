@@ -1,157 +1,154 @@
-# Signature et notarisation macOS
+# macOS signing and notarization
 
-Sans signature, macOS bloque Gitsune au premier lancement (« Apple ne peut pas vérifier… ») ;
-depuis macOS 15, il faut alors passer par Réglages Système › Confidentialité et sécurité.
-Signée (certificat **Developer ID Application**) et **notarisée** par Apple, l'application
-s'ouvre normalement.
+Without a signature, macOS blocks Gitsune on first launch ("Apple could not verify…");
+since macOS 15, you then have to go through System Settings › Privacy & Security.
+Signed (**Developer ID Application** certificate) and **notarized** by Apple, the application
+opens normally.
 
-La CI s'en charge (`release.yml`, `scripts/macos-signing.sh`) dès que les secrets ci-dessous
-existent ; sans eux, l'installateur est construit sans signature, comme avant. Le Git
-embarqué (Git LFS) est signé aussi : Apple refuse de notariser une application dont un
-exécutable n'est pas signé par le même développeur. Parmi eux, `git-credential-manager` (.NET)
-reçoit l'autorisation de compiler à la volée (`scripts/git-credential-manager.entitlements`),
-sans laquelle il ne démarre plus ; le script le lance après l'avoir signé et arrête le job s'il
-échoue.
+CI takes care of it (`release.yml`, `scripts/macos-signing.sh`) as soon as the secrets below
+exist; without them, the installer is built unsigned, as before. The embedded Git (Git LFS) is
+signed too: Apple refuses to notarize an application with an executable that is not signed by
+the same developer. Among them, `git-credential-manager` (.NET) is granted permission to
+compile just in time (`scripts/git-credential-manager.entitlements`), without which it no
+longer starts; the script runs it after signing it and stops the job if it fails.
 
-## 1. Certificat Developer ID Application
+## 1. Developer ID Application certificate
 
-Il faut le rôle **Account Holder** du compte Apple Developer.
+It requires the **Account Holder** role of the Apple Developer account.
 
-> Le nom du certificat (« Developer ID Application : _Nom_ (_ÉQUIPE_) ») est celui du compte :
-> c'est l'éditeur qu'affichera macOS. Un compte d'organisation affichera le nom de
-> l'organisation.
+> The certificate's name ("Developer ID Application: _Name_ (_TEAM_)") is the account's:
+> it is the publisher macOS will show. An organization account will show the organization's
+> name.
 
-Sur un Mac, au choix :
+On a Mac, either:
 
-- **Xcode** › Réglages › Comptes › _le compte_ › Gérer les certificats › **+** ›
-  « Developer ID Application ». Le certificat et sa clé privée arrivent dans le trousseau.
-- **developer.apple.com** › Certificates › **+** › « Developer ID Application » (profil
-  _G2 Sub-CA_), avec une demande de signature créée par Trousseaux d'accès › Assistant de
-  certification › « Demander un certificat à une autorité de certification » (enregistrée
-  sur le disque). Ouvrir ensuite le `.cer` téléchargé pour l'ajouter au trousseau.
+- **Xcode** › Settings › Accounts › _the account_ › Manage Certificates › **+** ›
+  "Developer ID Application". The certificate and its private key land in the keychain.
+- **developer.apple.com** › Certificates › **+** › "Developer ID Application" (_G2 Sub-CA_
+  profile), with a signing request created through Keychain Access › Certificate Assistant ›
+  "Request a Certificate From a Certificate Authority" (saved to disk). Then open the
+  downloaded `.cer` to add it to the keychain.
 
-Puis l'exporter avec sa clé privée : Trousseaux d'accès › session › **Mes certificats** ›
-clic droit sur « Developer ID Application : … » › Exporter › format `.p12`, avec un mot de
-passe. Pour le secret, en base64 :
+Then export it with its private key: Keychain Access › login › **My Certificates** ›
+right-click "Developer ID Application: …" › Export › `.p12` format, with a password. For the
+secret, in base64:
 
 ```sh
 base64 -i certificat.p12 | pbcopy
 ```
 
-Le certificat vaut 5 ans ; les applications signées restent valides après son expiration
-(signature horodatée).
+The certificate is valid for 5 years; signed applications remain valid after it expires
+(timestamped signature).
 
-## 2. Notarisation
+## 2. Notarization
 
-De préférence une **clé d'API App Store Connect** (indépendante d'une personne et de la
-double authentification) : App Store Connect › Utilisateurs et accès › Intégrations ›
-**Clés de l'API App Store Connect** (clés d'équipe) › **+**, accès « Developer ». Noter
-l'**ID de l'émetteur** (Issuer ID) et l'**ID de la clé**, et télécharger le fichier
-`AuthKey_….p8` (une seule fois possible).
+Preferably an **App Store Connect API key** (independent of a person and of two-factor
+authentication): App Store Connect › Users and Access › Integrations ›
+**App Store Connect API** (Team Keys) › **+**, "Developer" access. Note the **Issuer ID** and
+the **Key ID**, and download the `AuthKey_….p8` file (possible only once).
 
-Sinon : l'identifiant Apple, un **mot de passe pour application** (appleid.apple.com ›
-Connexion et sécurité › Mots de passe pour app) et l'**identifiant d'équipe** (Team ID,
-developer.apple.com › Membership).
+Otherwise: the Apple ID, an **app-specific password** (appleid.apple.com › Sign-In and
+Security › App-Specific Passwords) and the **Team ID** (developer.apple.com › Membership).
 
-## 3. Secrets GitHub
+## 3. GitHub secrets
 
-Dépôt › Settings › Secrets and variables › Actions › **New repository secret** :
+Repository › Settings › Secrets and variables › Actions › **New repository secret**:
 
-| Secret                       | Contenu                                             |
-| ---------------------------- | --------------------------------------------------- |
-| `APPLE_CERTIFICATE`          | le `.p12` en base64 (étape 1)                       |
-| `APPLE_CERTIFICATE_PASSWORD` | son mot de passe                                    |
-| `APPLE_API_ISSUER`           | clé d'API : ID de l'émetteur                        |
-| `APPLE_API_KEY`              | clé d'API : ID de la clé                            |
-| `APPLE_API_PRIVATE_KEY`      | clé d'API : contenu du fichier `.p8` (texte entier) |
-| `APPLE_ID`                   | _ou_ identifiant Apple                              |
-| `APPLE_PASSWORD`             | _ou_ mot de passe pour application                  |
-| `APPLE_TEAM_ID`              | _ou_ identifiant d'équipe                           |
+| Secret                       | Content                                          |
+| ---------------------------- | ------------------------------------------------ |
+| `APPLE_CERTIFICATE`          | the `.p12` in base64 (step 1)                    |
+| `APPLE_CERTIFICATE_PASSWORD` | its password                                     |
+| `APPLE_API_ISSUER`           | API key: Issuer ID                               |
+| `APPLE_API_KEY`              | API key: Key ID                                  |
+| `APPLE_API_PRIVATE_KEY`      | API key: content of the `.p8` file (entire text) |
+| `APPLE_ID`                   | _or_ Apple ID                                    |
+| `APPLE_PASSWORD`             | _or_ app-specific password                       |
+| `APPLE_TEAM_ID`              | _or_ Team ID                                     |
 
-Les trois `APPLE_API_*` **ou** les trois `APPLE_ID` / `APPLE_PASSWORD` / `APPLE_TEAM_ID`
-suffisent pour la notarisation. Sans eux, l'application est signée mais pas notarisée, et
-Gatekeeper la bloque encore (avertissement dans le journal du job).
+The three `APPLE_API_*` **or** the three `APPLE_ID` / `APPLE_PASSWORD` / `APPLE_TEAM_ID` are
+enough for notarization. Without them, the application is signed but not notarized, and
+Gatekeeper still blocks it (warning in the job log).
 
-Le certificat et sa clé privée ne sont utilisés que par le job macOS de `release.yml`, dans
-un trousseau temporaire supprimé à la fin du job.
+The certificate and its private key are only used by the macOS job of `release.yml`, in a
+temporary keychain deleted at the end of the job.
 
-## 4. Vérifier
+## 4. Verify
 
-Actions › Release › **Run workflow** construit les installateurs des plateformes cochées
-(toutes par défaut) : sans tag,
-sans publier (artefacts du job) ; avec le tag d'une release existante, ils lui sont attachés.
-Une release ou un tag construit les trois installateurs. Dans le journal du job macOS :
-« Identité de signature : … », « Git embarqué : N exécutables signés », puis la
-notarisation par Tauri. Sur un Mac, après installation :
+Actions › Release › **Run workflow** builds the installers of the ticked platforms (all by
+default): without a tag,
+without publishing (job artifacts); with the tag of an existing release, they are attached to it.
+A release or a tag builds all three installers. In the macOS job log:
+"Identité de signature : …", "Git embarqué : N exécutables signés", then notarization by
+Tauri. On a Mac, after installation:
 
 ```sh
 spctl --assess --verbose=4 /Applications/Gitsune.app
-# attendu : accepted, source=Notarized Developer ID
+# expected: accepted, source=Notarized Developer ID
 codesign --verify --deep --strict --verbose=2 /Applications/Gitsune.app
 ```
 
-# Signature des mises à jour
+# Update signing
 
-Gitsune se met à jour depuis les releases GitHub du dépôt (`src-tauri/src/updater.rs`,
-`tauri-plugin-updater`). Chaque release porte `latest.json` : l'adresse et la **signature**
-(minisign, celle de `tauri signer`) du paquet de chaque système. Seul le détenteur de la clé
-privée peut signer ; la clé publique est dans `src-tauri/tauri.conf.json`
-(`plugins.updater.pubkey`) : un paquet dont la signature ne correspond pas n'est jamais installé.
+Gitsune updates itself from the repository's GitHub releases (`src-tauri/src/updater.rs`,
+`tauri-plugin-updater`). Each release carries `latest.json`: the URL and the **signature**
+(minisign, the one from `tauri signer`) of each system's package. Only the holder of the
+private key can sign; the public key is in `src-tauri/tauri.conf.json`
+(`plugins.updater.pubkey`): a package whose signature does not match is never installed.
 
-## 1. Créer la paire de clés (une fois)
+## 1. Create the key pair (once)
 
 ```sh
 npx tauri signer generate -w ~/.tauri/gitsune-updates.key
 ```
 
-Garder la clé privée et son mot de passe en lieu sûr : sans eux, plus aucune mise à jour ne
-pourra être signée (il faudrait publier une version à installer à la main avec une nouvelle
-clé publique). **Une clé par application** : avec celle d'une autre, les copies installées
-refusent les versions suivantes (c'est arrivé à l'installateur Windows de la 0.10.0).
+Keep the private key and its password in a safe place: without them, no update can be signed
+anymore (you would have to publish a version to install by hand with a new public key).
+**One key per application**: with another application's key, installed copies reject the
+following versions (this happened to the Windows installer of 0.10.0).
 
-## 2. Secrets GitHub
+## 2. GitHub secrets
 
-Settings › Secrets and variables › Actions :
+Settings › Secrets and variables › Actions:
 
-| Nom                                  | Valeur                           |
+| Name                                 | Value                            |
 | ------------------------------------ | -------------------------------- |
-| `TAURI_SIGNING_PRIVATE_KEY`          | contenu de `gitsune-updates.key` |
-| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | son mot de passe                 |
+| `TAURI_SIGNING_PRIVATE_KEY`          | content of `gitsune-updates.key` |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | its password                     |
 
-Avec eux, `release.yml` construit aussi les paquets de mise à jour
-(`src-tauri/tauri.updater.conf.json`, à part : une construction locale n'a pas la clé), joint
-leurs signatures et complète `latest.json` à la fin de chaque système.
+With them, `release.yml` also builds the update packages
+(`src-tauri/tauri.updater.conf.json`, kept separate: a local build does not have the key),
+attaches their signatures and completes `latest.json` at the end of each system.
 
-## 3. Dans la release
+## 3. In the release
 
-Rien à copier. Une release publiée à la main (`npm run publication -- --release`) n'a pas de
-`latest.json` : elle n'est pas proposée en mise à jour. Les `.sig` joints servent à Gitsune 0.11.0
-et avant, qui cherchaient l'installateur et sa signature par leur nom.
+Nothing to copy. A release published by hand (`npm run publication -- --release`) has no
+`latest.json`: it is not offered as an update. The attached `.sig` files are used by Gitsune
+0.11.0 and earlier, which looked for the installer and its signature by name.
 
-# Signature Windows (Authenticode)
+# Windows signing (Authenticode)
 
-Sans signature, SmartScreen avertit au premier lancement de l'installateur et rien ne
-garantit son origine. Avec un certificat de signature de code (OV ou EV, au format `.pfx`),
-la CI (`release.yml`) signe l'installateur NSIS et les exécutables :
+Without a signature, SmartScreen warns on the installer's first launch and nothing guarantees
+its origin. With a code signing certificate (OV or EV, in `.pfx` format), CI (`release.yml`)
+signs the NSIS installer and the executables:
 
-| Nom                            | Type   | Valeur                                                                                 |
-| ------------------------------ | ------ | -------------------------------------------------------------------------------------- |
-| `WINDOWS_CERTIFICATE`          | secret | le `.pfx` en base64 (`[Convert]::ToBase64String([IO.File]::ReadAllBytes('cert.pfx'))`) |
-| `WINDOWS_CERTIFICATE_PASSWORD` | secret | son mot de passe                                                                       |
+| Name                           | Type   | Value                                                                                   |
+| ------------------------------ | ------ | --------------------------------------------------------------------------------------- |
+| `WINDOWS_CERTIFICATE`          | secret | the `.pfx` in base64 (`[Convert]::ToBase64String([IO.File]::ReadAllBytes('cert.pfx'))`) |
+| `WINDOWS_CERTIFICATE_PASSWORD` | secret | its password                                                                            |
 
-Le certificat est importé dans le magasin de l'utilisateur du runner, et Tauri signe avec
-`signtool` (empreinte du certificat, SHA-256, horodatage DigiCert) via un
-`src-tauri/tauri.windows.conf.json` écrit pendant la construction. Sans ces secrets,
-l'installateur reste non signé, comme avant. Un certificat sur jeton matériel (EV récents) ou
-Azure Trusted Signing demande une autre étape (`signCommand`).
+The certificate is imported into the runner user's store, and Tauri signs with `signtool`
+(certificate thumbprint, SHA-256, DigiCert timestamp) through a
+`src-tauri/tauri.windows.conf.json` written during the build. Without these secrets, the
+installer stays unsigned, as before. A certificate on a hardware token (recent EV) or Azure
+Trusted Signing requires another step (`signCommand`).
 
-# Chaîne de publication
+# Release pipeline
 
-- Actions des workflows **épinglées par SHA** (version en commentaire) ; Dependabot
-  (`.github/dependabot.yml`) propose les mises à jour une fois par mois, en une seule PR.
-- **Git embarqué figé** : version et empreintes attendues dans
-  `scripts/git-bundle.lock.json`. Après un changement de version, lancer une fois
-  `node scripts/git-bundle.mjs --lock` (télécharge les quatre archives, vérifie l'empreinte
-  publiée, note les empreintes) et commiter le fichier.
-- **Attestation de provenance** des installateurs (`actions/attest-build-provenance`) : active
-  quand le dépôt est public (GitHub ne la propose aux dépôts privés qu'avec Enterprise Cloud).
+- Workflow actions **pinned by SHA** (version in a comment); Dependabot
+  (`.github/dependabot.yml`) suggests updates once a month, in a single PR.
+- **Pinned embedded Git**: version and expected hashes in `scripts/git-bundle.lock.json`.
+  After a version change, run `node scripts/git-bundle.mjs --lock` once (downloads the four
+  archives, checks the published hash, records the hashes) and commit the file.
+- **Provenance attestation** of the installers (`actions/attest-build-provenance`): active
+  when the repository is public (GitHub only offers it to private repositories with Enterprise
+  Cloud).

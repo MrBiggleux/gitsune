@@ -757,7 +757,7 @@ export const en: HelpContent = {
     installed: 'Installed',
     isNew: 'New',
     note: '',
-    untranslated: 'Not translated yet: original text in French.',
+    untranslated: '',
     empty: 'No release notes yet.',
     sections: {
       '✨': 'New features',

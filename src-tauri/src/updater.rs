@@ -3,8 +3,8 @@
 //! Recherche : la version plus récente la plus haute (préversions si demandé) dont
 //! `latest.json` fournit un paquet pour ce système et ce type d'installation ; les
 //! installateurs de chaque système arrivent l'un après l'autre, une release qui n'a pas encore
-//! le sien n'est pas proposée. Les notes viennent du `CHANGELOG.md` du tag, ou de sa
-//! traduction (`src/help/changelog/<langue>.md`).
+//! le sien n'est pas proposée. Les notes viennent du `CHANGELOG.md` du tag (en anglais), ou de
+//! sa traduction (`src/help/changelog/<langue>.md`, `fr` et `sr`).
 //!
 //! Téléchargement et installation par `tauri-plugin-updater`, comme Datanuki : le paquet n'est
 //! gardé que si sa signature correspond à la clé publique de tauri.conf.json, puis installé sur
@@ -189,16 +189,16 @@ fn changelog_sections(markdown: &str) -> Vec<(semver::Version, String)> {
 }
 
 /// Notes des versions de `from` (exclue) à `to` (comprise), la plus récente d'abord :
-/// la traduction de chaque version, sinon le texte français. Titre de version seulement
+/// la traduction de chaque version, sinon le texte anglais. Titre de version seulement
 /// s'il y en a plusieurs.
 fn notes_between(
-    french: &str,
+    original: &str,
     translated: Option<&str>,
     from: &semver::Version,
     to: &semver::Version,
 ) -> String {
     let translated = translated.map(changelog_sections).unwrap_or_default();
-    let mut sections: Vec<(semver::Version, String)> = changelog_sections(french)
+    let mut sections: Vec<(semver::Version, String)> = changelog_sections(original)
         .into_iter()
         .filter(|(v, _)| v > from && v <= to)
         .map(|(v, text)| {
@@ -243,14 +243,14 @@ async fn release_notes(
     from: &semver::Version,
     to: &semver::Version,
 ) -> String {
-    let Some(french) = raw_file(client, tag, "CHANGELOG.md").await else {
+    let Some(original) = raw_file(client, tag, "CHANGELOG.md").await else {
         return String::new();
     };
     let translated = match language {
-        "en" | "sr" => raw_file(client, tag, &format!("src/help/changelog/{language}.md")).await,
+        "fr" | "sr" => raw_file(client, tag, &format!("src/help/changelog/{language}.md")).await,
         _ => None,
     };
-    notes_between(&french, translated.as_deref(), from, to)
+    notes_between(&original, translated.as_deref(), from, to)
 }
 
 fn current_version() -> semver::Version {
@@ -638,28 +638,28 @@ mod tests {
 
     #[test]
     fn notes_des_versions_apportees() {
-        let french = "# Changelog\n\n\
+        let original = "# Changelog\n\n\
             ## [0.10.0](https://github.com/x/compare/v0.9.0...v0.10.0) (2026-12-18)\n\n\n\
-            ### ✨ Nouveautés\n\n\
-            * **sources:** pastille ([#119](https://github.com/x/issues/119)) ([7bf6ac4](https://github.com/x/commit/7bf6ac4))\n\n\
+            ### ✨ New features\n\n\
+            * **sources:** badge ([#119](https://github.com/x/issues/119)) ([7bf6ac4](https://github.com/x/commit/7bf6ac4))\n\n\
             ## [0.9.0](https://github.com/x/compare/v0.8.0...v0.9.0) (2026-12-11)\n\n\n\
-            ### 🐛 Corrections\n\n\
-            * **moteur:** index.lock ([#111](https://github.com/x/issues/111)) ([7fd2f5f](https://github.com/x/commit/7fd2f5f))\n\n\
+            ### 🐛 Fixes\n\n\
+            * **engine:** index.lock ([#111](https://github.com/x/issues/111)) ([7fd2f5f](https://github.com/x/commit/7fd2f5f))\n\n\
             ## [0.8.0](https://github.com/x/compare/v0.7.1...v0.8.0) (2026-12-02)\n\n\
-            ### ✨ Nouveautés\n\n* ancienne\n";
-        let english =
-            "# Changelog (English)\n\n## 0.9.0\n\n### 🐛 Fixes\n\n- **engine:** index.lock\n";
+            ### ✨ New features\n\n* older\n";
+        let french =
+            "# Changelog (français)\n\n## 0.9.0\n\n### 🐛 Corrections\n\n- **moteur:** index.lock\n";
         let v = |s: &str| semver::Version::parse(s).unwrap();
         // Une seule version : sans titre, références retirées.
         assert_eq!(
-            notes_between(french, None, &v("0.9.0"), &v("0.10.0")),
-            "### ✨ Nouveautés\n\n* **sources:** pastille"
+            notes_between(original, None, &v("0.9.0"), &v("0.10.0")),
+            "### ✨ New features\n\n* **sources:** badge"
         );
-        // Plusieurs : la plus récente d'abord, traduction quand elle existe, sinon le français.
+        // Plusieurs : la plus récente d'abord, traduction quand elle existe, sinon l'anglais.
         assert_eq!(
-            notes_between(french, Some(english), &v("0.8.0"), &v("0.10.0")),
-            "## 0.10.0\n\n### ✨ Nouveautés\n\n* **sources:** pastille\n\n\
-             ## 0.9.0\n\n### 🐛 Fixes\n\n- **engine:** index.lock"
+            notes_between(original, Some(french), &v("0.8.0"), &v("0.10.0")),
+            "## 0.10.0\n\n### ✨ New features\n\n* **sources:** badge\n\n\
+             ## 0.9.0\n\n### 🐛 Corrections\n\n- **moteur:** index.lock"
         );
         assert_eq!(notes_between("", None, &v("0.8.0"), &v("0.10.0")), "");
         assert_eq!(

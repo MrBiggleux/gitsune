@@ -18,20 +18,20 @@ const sample = `# Changelog
 ## [0.3.0](https://github.com/MrBiggleux/gitsune/compare/v0.2.0...v0.3.0) (2026-11-02)
 
 
-### ✨ Nouveautés
+### ✨ New features
 
-* aide intégrée ([#33](https://github.com/MrBiggleux/gitsune/issues/33)) ([abc1234](https://github.com/MrBiggleux/gitsune/commit/abc1234))
-* **onglets:** groupes repliables ([def5678](https://github.com/MrBiggleux/gitsune/commit/def5678))
+* built-in help ([#33](https://github.com/MrBiggleux/gitsune/issues/33)) ([abc1234](https://github.com/MrBiggleux/gitsune/commit/abc1234))
+* **tabs:** collapsible groups ([def5678](https://github.com/MrBiggleux/gitsune/commit/def5678))
 
-### 🐛 Corrections
+### 🐛 Fixes
 
-* badge de pull à jour ([0123abc](https://github.com/MrBiggleux/gitsune/commit/0123abc))
+* up-to-date pull badge ([0123abc](https://github.com/MrBiggleux/gitsune/commit/0123abc))
 
 ## [0.2.0](https://github.com/MrBiggleux/gitsune/compare/v0.1.0...v0.2.0) (2026-10-23)
 
-### ✨ Nouveautés
+### ✨ New features
 
-* première version publiée
+* first published version
 `;
 
 describe('notes de version', () => {
@@ -42,8 +42,8 @@ describe('notes de version', () => {
       ['0.2.0', '2026-10-23'],
     ]);
     expect(releases[0].sections).toEqual([
-      { title: '✨ Nouveautés', items: ['aide intégrée', 'onglets : groupes repliables'] },
-      { title: '🐛 Corrections', items: ['badge de pull à jour'] },
+      { title: '✨ New features', items: ['built-in help', 'tabs: collapsible groups'] },
+      { title: '🐛 Fixes', items: ['up-to-date pull badge'] },
     ]);
     expect(cleanItem('voir [la doc](https://x) ([#1](https://y))')).toBe('voir la doc');
     // Changelog sans version (en-tête seul, avant la première publication) : aucune note.
@@ -82,15 +82,15 @@ describe('notes de version', () => {
 
   it('montre la traduction, sinon l’original', () => {
     const original = parseChangelog(sample);
-    const en = parseChangelog(
-      '## 0.3.0\n\n### ✨ New\n\n* built-in help\n* **tabs:** groups',
-      ': ',
+    const fr = parseChangelog(
+      '## 0.3.0\n\n### ✨ Nouveautés\n\n* aide intégrée\n* **onglets:** groupes',
+      ' : ',
     );
-    const shown = releasesIn('en', original, { en });
+    const shown = releasesIn('fr', original, { fr });
     expect(shown[0]).toMatchObject({ version: '0.3.0', date: '2026-11-02' });
-    expect(shown[0].sections[0].items).toEqual(['built-in help', 'tabs: groups']);
+    expect(shown[0].sections[0].items).toEqual(['aide intégrée', 'onglets : groupes']);
     expect(shown[1]).toMatchObject({ version: '0.2.0', untranslated: true });
-    expect(releasesIn('fr', original, { en })).toBe(original);
+    expect(releasesIn('en', original, { fr })).toBe(original);
   });
 
   it('compare les versions', () => {

@@ -755,7 +755,7 @@ export const sr: HelpContent = {
     installed: 'Instalirana',
     isNew: 'Novo',
     note: '',
-    untranslated: 'Još nije prevedeno: originalni tekst na francuskom.',
+    untranslated: 'Još nije prevedeno: originalni tekst na engleskom.',
     empty: 'Još nema beležaka o izdanjima.',
     sections: {
       '✨': 'Novosti',

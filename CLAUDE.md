@@ -1,117 +1,119 @@
-# Gitsune — notes pour les agents
+# Gitsune — notes for agents
 
-Client Git de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust (libgit2 embarqué via
-`git2`). Windows, macOS et Linux. Voir docs/ARCHITECTURE.md.
+Desktop Git client: Tauri 2 + React 19 / TypeScript (Vite) + Rust engine (libgit2 embedded through
+`git2`). Windows, macOS and Linux. See docs/ARCHITECTURE.md.
 
-- Moteur : `crates/gitsune-core` (sans Tauri, testable seul). Commandes Tauri, comptes, trousseau,
-  hébergeurs (GitHub, Azure DevOps, GitLab) : `src-tauri/src/`. Transferts (clonage, fetch,
-  pull) aussi par le Git externe sur demande (`external.rs`, réglage « Moteur Git »,
-  identifiants par Gitsune en `GIT_ASKPASS`, reconnu à `GITSUNE_ASKPASS`) ; tout le reste par libgit2.
-- Kit du Bestiaire : sous-module `vendor/bestiaire` (`git submodule update --init` après un
-  clone ; `vendor/bestiaire/docs/KIT.md`). GitHub (PR, revue, issues, projets, « mes PR »,
-  connexion par code) et Jira passent par `bestiaire-connectors` (`github`, `jira`) et
-  `bestiaire-net` (client HTTP) : `src-tauri/src/providers/github*.rs`, `jira.rs`,
-  `github_login.rs` ne sont que des enveloppes, `kit.rs` convertit erreurs et types. Un défaut
-  du code partagé se corrige dans le dépôt `bestiaire`, puis on monte le sous-module
-  (`build(kit): …`) ; jamais de modification dans `vendor/`. Le sous-module ne pointe que sur
-  un commit de `main` du kit : les PR de `bestiaire` sont fusionnées en « squash » et leur
-  branche supprimée, un commit de branche devient injoignable (« object not found » à la mise
-  à jour du sous-module). Ordre : fusionner la PR du kit, remonter le sous-module sur le
-  commit de `main` obtenu, puis la PR de Gitsune. Cargo : dépendances `path`,
-  `exclude = ["vendor"]` ; TypeScript : alias `@bestiaire/*` (types seulement dans les
-  moteurs `tauri.ts` / `demo.ts`). CI : `submodules: true`, sans jeton (`bestiaire` est
-  public). Docs : section « Kit du
-  Bestiaire » de docs/ARCHITECTURE.md.
-- Aides IA (désactivées par défaut) : couche `bestiaire-ai` du kit (fournisseurs, flux
-  annulables, Copilot CLI, clés `ai:<fournisseur>` au trousseau) par le service `Ai`
-  (`kit::ai`, `AppState.ai`) ; `src-tauri/src/ai.rs` ne garde que les consignes de Gitsune,
-  les commandes `ai_*` / `copilot_*` de `commands.rs` ne font que transmettre, `kit::ai_error`
-  convertit les erreurs (tout code du kit doit avoir sa traduction, vérifié par un test).
-  Catalogue des modèles et lecture des réponses : `@bestiaire/ai`, relu par `src/lib/assist.ts`
-  (prix par `formatPrice`, jamais de modèle recopié dans Gitsune).
-  Assistant (agents de code locaux, Copilot CLI et Claude Code) : couche `bestiaire-agents` du
-  kit, `src-tauri/src/assistant.rs` (fils, worktree, historique JSONL local, événement
-  `gitsune://assistant`), panneau `AssistantPanel` (lazy), `store/assistant.ts`.
-- Interface : `src/` (zustand, @tanstack/react-virtual, motion, lucide-react). Le contrat interface ↔
-  moteur est `src/lib/backend/index.ts` + `src/lib/types.ts` ; garder `tauri.ts`, `demo.ts` et les
-  commandes Rust (`src-tauri/src/commands.rs`) alignés. Les types Rust sont sérialisés en camelCase
-  (énumérations en kebab-case).
-- `npm run dev` fait tourner l'interface dans un navigateur avec le moteur de démo (`demo.ts`,
-  dépôts simulés) : pratique pour développer et faire des captures.
-- Opérations qui modifient un dépôt : passer par `src/lib/actions.ts` (notification + rechargement).
-- Vérifications : `npm run format:check && npm run lint && npm run typecheck && npm test` et
+- Engine: `crates/gitsune-core` (no Tauri, testable on its own). Tauri commands, accounts, keyring,
+  hosts (GitHub, Azure DevOps, GitLab): `src-tauri/src/`. Transfers (clone, fetch, pull) can also
+  go through the external Git on request (`external.rs`, "Git engine" setting, credentials given by
+  Gitsune as `GIT_ASKPASS`, recognized by `GITSUNE_ASKPASS`); everything else through libgit2.
+- Bestiaire kit: submodule `vendor/bestiaire` (`git submodule update --init` after a clone;
+  `vendor/bestiaire/docs/KIT.md`). GitHub (PRs, review, issues, projects, "My work", device-code
+  sign-in) and Jira go through `bestiaire-connectors` (`github`, `jira`) and `bestiaire-net` (HTTP
+  client): `src-tauri/src/providers/github*.rs`, `jira.rs`, `github_login.rs` are only wrappers,
+  `kit.rs` converts errors and types. A defect of the shared code is fixed in the `bestiaire`
+  repository, then the submodule is bumped (`build(kit): …`); never a change in `vendor/`. The
+  submodule only points at a commit of the kit's `main`: `bestiaire` pull requests are
+  squash-merged and their branch deleted, so a branch commit becomes unreachable ("object not
+  found" when updating the submodule). Order: merge the kit's PR, bump the submodule to the
+  resulting `main` commit, then Gitsune's PR. Cargo: `path` dependencies, `exclude = ["vendor"]`;
+  TypeScript: alias `@bestiaire/*` (types only in the engines `tauri.ts` / `demo.ts`). CI:
+  `submodules: true`, no token (`bestiaire` is public). Docs: "Bestiaire kit" section of
+  docs/ARCHITECTURE.md.
+- AI helpers (off by default): the kit's `bestiaire-ai` layer (providers, cancellable streams,
+  Copilot CLI, keys `ai:<provider>` in the keyring) through the `Ai` service (`kit::ai`,
+  `AppState.ai`); `src-tauri/src/ai.rs` only keeps Gitsune's instructions, the `ai_*` /
+  `copilot_*` commands of `commands.rs` only forward, `kit::ai_error` converts the errors (every
+  kit code must have its translation, checked by a test). Model catalog and answer parsing:
+  `@bestiaire/ai`, read by `src/lib/assist.ts` (prices through `formatPrice`, never a model copied
+  into Gitsune). Assistant (local coding agents, Copilot CLI and Claude Code): the kit's
+  `bestiaire-agents` layer, `src-tauri/src/assistant.rs` (threads, worktree, local JSONL history,
+  event `gitsune://assistant`), panel `AssistantPanel` (lazy), `store/assistant.ts`.
+- UI: `src/` (zustand, @tanstack/react-virtual, motion, lucide-react). The UI ↔ engine contract is
+  `src/lib/backend/index.ts` + `src/lib/types.ts`; keep `tauri.ts`, `demo.ts` and the Rust
+  commands (`src-tauri/src/commands.rs`) aligned. Rust types are serialized in camelCase (enums in
+  kebab-case).
+- `npm run dev` runs the UI in a browser with the demo engine (`demo.ts`, simulated repositories):
+  handy for development and screenshots.
+- Operations that change a repository: go through `src/lib/actions.ts` (notification + reload).
+- Checks: `npm run format:check && npm run lint && npm run typecheck && npm test` and
   `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
-  (sous Linux, `src-tauri` exige `dist/` : `mkdir -p dist && touch dist/index.html`).
-  `npm run build` vérifie aussi le découpage (`scripts/check-bundle.mjs`) : les moteurs
-  `tauri.ts` / `demo.ts`, chargés par `await import`, ne doivent dépendre que de types et de
-  modules exclus du morceau « app » (vite.config.ts), sinon page blanche au démarrage.
-- Secrets : jetons et phrases de passe uniquement dans le trousseau du système (crate `keyring`),
-  jamais dans un fichier ni envoyés à l'interface.
-- Thèmes : palettes en variables CSS (`src/styles/themes.css`, liste dans `src/lib/themes.ts`) ;
-  jamais de couleur en dur dans les composants. Couleurs des branches : `--lane-0` à `--lane-9`.
-- Listes déroulantes : toujours `Select` (choix dans une liste) ou `Combobox` (texte libre +
-  suggestions) de `src/components/Select.tsx`, jamais de `<select>` / `<datalist>` natifs
-  (liste dessinée par le système, hors thème ; interdits par ESLint).
-- Aide intégrée (F1, reprise de Makeneko et Loginu) : contenu en données par langue
-  (`src/help/fr.ts`, `en.ts`, `sr.ts`, mêmes sujets et mêmes blocs ; `{key:palette}` pour un
-  raccourci nommé de `src/lib/shortcuts.ts` (`SHORTCUTS`), jamais « Ctrl+… » en dur). Notes de
-  version lues dans `CHANGELOG.md` (tenu par release-please : ne pas le modifier à la main) et
-  affichées après une mise à jour (`store/onboarding.ts`) ; traduites dans
-  `src/help/changelog/en.md` et `sr.md` (mêmes versions, sections et éléments, vérifié par
-  `releaseNotes.test.ts`) : à compléter à chaque version, sinon elle s'affiche en français. Commit
-  de ces traductions en `chore(aide): …` (type masqué du changelog) : en `docs`, il s'ajouterait
-  lui-même à la version et ferait échouer le test. Tout `feat`, `fix`, `perf`, `refactor`, `docs` ou
-  `build` fusionné avant la PR de version y ajoute un élément : compléter la traduction juste
-  avant de la fusionner. Nouvelle fonction visible : mettre
-  à jour le sujet d'aide concerné.
-- Textes de l'interface, commentaires et docs en français. Quelques « astuce React : … » en
-  commentaire sont bienvenus (l'auteur apprend React).
-- Titres de PR / commits en Conventional Commits.
-- CI (dépôt public : minutes des runners standard non comptées ; une PR venue d'un fork attend
-  l'approbation de l'auteur) : **aucune CI sur les PR ni les commits**, seulement les
-  releases (`release.yml` : release-please sur `main` ; installateurs Windows, macOS et Linux
-  sur un tag ; Actions › Release › Run workflow, avec le tag, pour reconstruire une plateforme
-  qui a échoué). Tout
-  vérifier en local avant de pousser, regrouper les commits en un seul push, relire le titre
-  de la PR (Conventional Commits, il devient le commit de squash). Fusionner en « Squash and
-  merge » : avec un commit de fusion, release-please compte la PR deux fois (le commit et la fusion). `ci.yml`, `ci-macos.yml`
-  et `pr-title.yml` restent lançables à la main (Actions › Run workflow) ; pour les remettre
-  sur les PR, rétablir leurs déclencheurs (indiqués en tête de chaque fichier). Ne jamais
-  pousser un commit vide ni relancer un job pour rien. Actions épinglées par SHA
-  (`@<sha> # vX.Y.Z`, Dependabot les monte).
-- Dépôt public, l'auteur seul y contribue : rien de privé dans un fichier, un message de commit
-  ni un journal Actions (secret, adresse interne, donnée personnelle) ; les journaux sont publics
-  et les variables Actions n'y sont pas masquées (une valeur sensible va dans un secret).
-- Installateurs : Windows, Linux et macOS Apple Silicon seulement ; jamais d'installateur macOS
-  Intel (x86_64) ni universel (Apple abandonne les Mac Intel après macOS 26).
+  (on Linux, `src-tauri` requires `dist/`: `mkdir -p dist && touch dist/index.html`).
+  `npm run build` also checks the chunking (`scripts/check-bundle.mjs`): the engines `tauri.ts` /
+  `demo.ts`, loaded through `await import`, must only depend on types and on modules kept out of
+  the "app" chunk (vite.config.ts), otherwise a blank page at startup.
+- Secrets: tokens and passphrases only in the system keyring (crate `keyring`), never in a file
+  nor sent to the UI.
+- Themes: palettes as CSS variables (`src/styles/themes.css`, list in `src/lib/themes.ts`); never
+  a hard-coded color in components. Branch colors: `--lane-0` to `--lane-9`.
+- Drop-down lists: always `Select` (choice from a list) or `Combobox` (free text + suggestions)
+  from `src/components/Select.tsx`, never native `<select>` / `<datalist>` (list drawn by the
+  system, outside the theme; forbidden by ESLint).
+- Built-in help (F1, taken from Makeneko and Loginu): content as data per language
+  (`src/help/fr.ts`, `en.ts`, `sr.ts`, same topics and blocks; `{key:palette}` for a named
+  shortcut of `src/lib/shortcuts.ts` (`SHORTCUTS`), never a hard-coded "Ctrl+…").
+- Release notes: `CHANGELOG.md`, in English, maintained by release-please (never edit it by
+  hand; section titles in `release-please-config.json`), so commit messages and PR titles are
+  written in English. Shown after an update (`store/onboarding.ts`) and in the update window
+  (`src-tauri/src/updater.rs` reads the files at the release's tag); translated in
+  `src/help/changelog/fr.md` and `sr.md` (same versions, sections and items in the same order,
+  checked by `releaseNotes.test.ts`): complete them for every version, otherwise it shows in
+  English with a note. Commit these translations as `chore(help): …` (type hidden from the
+  changelog): as `docs`, the commit would add itself to the version and make the test fail. Every
+  `feat`, `fix`, `perf`, `refactor`, `docs` or `build` merged before the release PR adds an item
+  to it: complete the translations just before merging that PR. New visible feature: update the
+  relevant help topic (all three languages).
+- Languages:
+  - Documentation in English: this file, `docs/`, issue and PR templates, workflow comments;
+    commit messages and PR titles / descriptions too. README, CONTRIBUTING and SECURITY have
+    French and Serbian (Latin) copies (`README.fr.md`, `README.sr.md`, …): update all three
+    together, with their language switcher.
+  - UI texts: French is the typed reference, English and Serbian (Latin) translations are
+    mandatory (`src/i18n/locales/`); built-in help in the three languages.
+  - Code comments are in French so far: follow the language of the surrounding file. A few
+    "React tip" comments (« astuce React : … ») are welcome (the author is learning React).
+- PR titles / commits in Conventional Commits.
+- CI (public repository: standard runner minutes are not counted; a PR from a fork waits for the
+  author's approval): **no CI on pull requests nor commits**, only releases (`release.yml`:
+  release-please on `main`; Windows, macOS and Linux installers on a tag; Actions › Release › Run
+  workflow, with the tag, to rebuild a platform that failed). Check everything locally before
+  pushing, group the commits into a single push, re-read the PR title (Conventional Commits, it
+  becomes the squash commit). Merge with "Squash and merge": with a merge commit, release-please
+  counts the PR twice (the commit and the merge). `ci.yml`, `ci-macos.yml` and `pr-title.yml` can
+  still be run by hand (Actions › Run workflow); to put them back on pull requests, restore their
+  triggers (given at the top of each file). Never push an empty commit nor re-run a job for
+  nothing. Actions pinned by SHA (`@<sha> # vX.Y.Z`, Dependabot bumps them).
+- Public repository, maintained by its author alone: nothing private in a file, a commit message
+  or an Actions log (secret, internal address, personal data); logs are public and Actions
+  variables are not masked in them (a sensitive value goes into a secret).
+- Installers: Windows, Linux and macOS Apple Silicon only; never a macOS Intel (x86_64) nor
+  universal installer (Apple drops Intel Macs after macOS 26).
 
-## Performances (à prendre en compte dans chaque développement)
+## Performance (to consider in every change)
 
-Cible : rester fluide sur un dépôt de 50 000 commits, des centaines de branches et des milliers
-de fichiers modifiés. Mesurer avant et après tout changement sur un chemin chaud :
-`cargo run --release -p gitsune-core --example perf -- <dépôt>` (moteur), `--example clone_perf
--- <url>` pour un clonage phase par phase (dépôt servi en local par `git daemon`, à comparer
-avec `git clone`), et un profil Chromium du mode démo (tâches longues, images du défilement)
-pour l'interface.
+Target: stay fluid on a repository with 50,000 commits, hundreds of branches and thousands of
+changed files. Measure before and after any change on a hot path:
+`cargo run --release -p gitsune-core --example perf -- <repository>` (engine), `--example
+clone_perf -- <url>` for a clone phase by phase (repository served locally by `git daemon`, to
+compare with `git clone`), and a Chromium profile of the demo mode (long tasks, scrolling frames)
+for the UI.
 
-- Moteur : jamais de parcours complet de l'historique ni d'appel coûteux par branche ou par
-  fichier dans une boucle ; réutiliser les caches (`history.rs` : ordre de l'historique,
-  avance/retard) et lire la configuration une seule fois. Travail lourd hors du fil de
-  l'interface (`spawn_blocking`), parallélisé si utile.
-- Réseau : aucune requête par ligne ou par commit ; regrouper (lots, GraphQL avec alias),
-  différer (debounce), mettre en cache, et ne jamais bloquer l'affichage sur l'hébergeur.
-- Interface : listes longues virtualisées (`@tanstack/react-virtual`) ; lignes en `memo` avec
-  des props stables (pas de fonction ou d'objet recréé à chaque rendu) ; sélecteurs zustand
-  étroits (un champ, pas tout le store) ; calculs dérivés en `useMemo` ; ne pas réécrire le
-  store quand les données n'ont pas changé.
-- Rechargements : ne relire que ce qui a pu changer (statut seul après une écriture de fichier,
-  historique seulement si références, HEAD ou remises ont bougé) ; tâches de fond espacées et
-  sérialisées.
-- Vues lourdes et rarement ouvertes (statistiques, conflits, issues, correcteur, coloration) :
-  chargées à la demande (`React.lazy`).
-- Publication locale (sans compilation sur Actions) pour le site du Bestiaire : `npm run
-publication` (`scripts/publication.mjs`, logique testée dans `scripts/lib/publication.mjs`) →
-  `publication/historique.json` + `publication/<version>/notes.md` + installateurs ; `--release`
-  publie la release GitHub et prévient le site. Workflow de release : job `verifier` (release déjà
-  pourvue, variable `PUBLICATION_LOCALE`). Script commun aux applications de la suite (identique octet pour octet)
-  (réglages propres : `publication` de package.json) : le corriger dans toutes.
+- Engine: never a full walk of the history nor a costly call per branch or per file in a loop;
+  reuse the caches (`history.rs`: history order, ahead/behind) and read the configuration once.
+  Heavy work off the UI thread (`spawn_blocking`), parallelized when useful.
+- Network: no request per row or per commit; batch (batches, GraphQL with aliases), defer
+  (debounce), cache, and never block the display on the host.
+- UI: long lists virtualized (`@tanstack/react-virtual`); rows in `memo` with stable props (no
+  function or object recreated on each render); narrow zustand selectors (one field, not the
+  whole store); derived computations in `useMemo`; don't rewrite the store when the data has not
+  changed.
+- Reloads: only re-read what may have changed (status alone after a file write, history only if
+  references, HEAD or stashes moved); background tasks spaced out and serialized.
+- Heavy, rarely opened views (statistics, conflicts, issues, spell checker, highlighting): loaded
+  on demand (`React.lazy`).
+- Local publication (without building on Actions) for the Bestiaire site: `npm run publication`
+  (`scripts/publication.mjs`, logic tested in `scripts/lib/publication.mjs`) →
+  `publication/historique.json` + `publication/<version>/notes.md` + installers; `--release`
+  publishes the GitHub release and notifies the site. Release workflow: `verifier` job (release
+  already provided, variable `PUBLICATION_LOCALE`). Script shared by the applications of the suite
+  (byte-for-byte identical) (own settings: `publication` in package.json): fix it in all of them.
