@@ -110,7 +110,7 @@ fn repo_work(path: &str, emails: &[String]) -> RepoWork {
         return out;
     };
     for (branch, _) in branches.flatten() {
-        let Some(name) = branch.name().ok().flatten().map(str::to_string) else {
+        let Some(name) = branch.name().ok().map(str::to_string) else {
             continue;
         };
         let Some(tip) = branch.get().target() else {
@@ -129,7 +129,7 @@ fn repo_work(path: &str, emails: &[String]) -> RepoWork {
             name: name.clone(),
             upstream: upstream
                 .as_ref()
-                .and_then(|u| u.name().ok().flatten().map(str::to_string)),
+                .and_then(|u| u.name().ok().map(str::to_string)),
             gone: configured.is_some() && upstream.is_none(),
             ahead: 0,
             behind: 0,

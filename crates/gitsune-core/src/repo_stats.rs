@@ -459,7 +459,7 @@ pub fn branch_stats(path: &str, options: &BranchStatsOptions) -> Result<BranchSt
             continue;
         }
         for (branch, _) in repo.branches(Some(branch_type))?.flatten() {
-            let Some(name) = branch.name().ok().flatten().map(str::to_string) else {
+            let Some(name) = branch.name().ok().map(str::to_string) else {
                 continue;
             };
             let Ok(commit) = branch.get().peel_to_commit() else {

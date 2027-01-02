@@ -182,7 +182,7 @@ pub fn discard(path: &str, files: &[String]) -> Result<()> {
         let mut checkout = CheckoutBuilder::new();
         checkout.force().disable_pathspec_match(true);
         for file in paths {
-            checkout.path(file.as_str());
+            checkout.path(file.as_str())?;
         }
         repo.checkout_index(None, Some(&mut checkout))?;
         Ok(())
@@ -197,7 +197,7 @@ pub fn discard(path: &str, files: &[String]) -> Result<()> {
         .include_untracked(false)
         .disable_pathspec_match(true);
     for file in &tracked {
-        options.pathspec(file.as_str());
+        options.pathspec(file.as_str())?;
     }
     let stuck: Vec<&String> = repo
         .statuses(Some(&mut options))?

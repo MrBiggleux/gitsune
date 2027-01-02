@@ -129,7 +129,7 @@ pub fn init(path: &str) -> Result<RepoInfo> {
         bail!(AlreadyRepo, path);
     }
     let mut opts = git2::RepositoryInitOptions::new();
-    opts.initial_head("main");
+    opts.initial_head("main")?;
     Repository::init_opts(path, &opts)?;
     info(path)
 }

@@ -187,8 +187,11 @@ mod zip {
             }
             at += 4 + len;
         }
-        data.chunks_exact(8)
-            .filter_map(|c| c.try_into().ok().map(u64::from_le_bytes))
+        data.as_chunks::<8>()
+            .0
+            .iter()
+            .copied()
+            .map(u64::from_le_bytes)
     }
 
     /// Contenu d'un fichier, `max` octets au plus une fois décompressé.

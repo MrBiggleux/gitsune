@@ -37,7 +37,7 @@ fn commit_label(repo: &Repository, id: git2::Oid) -> String {
     if let Ok(branches) = repo.branches(None) {
         for (branch, _) in branches.flatten() {
             if branch.get().target() == Some(id) {
-                if let Ok(Some(name)) = branch.name() {
+                if let Ok(name) = branch.name() {
                     return name.to_string();
                 }
             }

@@ -173,7 +173,7 @@ fn clear_stashed(repo: &Repository, content: &StashContent) -> Result<()> {
         let mut checkout = CheckoutBuilder::new();
         checkout.force().disable_pathspec_match(true);
         for path in &content.tracked {
-            checkout.path(path);
+            checkout.path(path)?;
         }
         repo.checkout_tree(head.as_object(), Some(&mut checkout))?;
         // Index des chemins remis (un fichier indexé puis rétabli à l'identique dans la

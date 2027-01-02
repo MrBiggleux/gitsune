@@ -108,7 +108,7 @@ pub(crate) fn range_diff<'r>(
 ) -> Result<Diff<'r>> {
     let mut opts = git_options(view);
     for path in paths {
-        opts.pathspec(path);
+        opts.pathspec(path)?;
     }
     if !paths.is_empty() {
         opts.disable_pathspec_match(true);
@@ -138,7 +138,8 @@ fn commit_diff_of<'r>(
     let options = || {
         let mut opts = git_options(view);
         for path in paths {
-            opts.pathspec(path);
+            // Seul un octet nul dans le chemin le refuserait : Git n'en connaît pas.
+            let _ = opts.pathspec(path);
         }
         if !paths.is_empty() {
             opts.disable_pathspec_match(true);
@@ -284,7 +285,7 @@ pub fn workdir_diff<'r>(
     view: &DiffOptions,
 ) -> Result<Diff<'r>> {
     let mut opts = git_options(view);
-    opts.pathspec(file)
+    opts.pathspec(file)?
         .disable_pathspec_match(true)
         .reverse(reverse);
     let diff = if staged {
@@ -518,7 +519,8 @@ fn count_paths(dir: &Path, staged: bool, paths: Vec<String>) -> HashMap<String, 
         let mut opts = git2::DiffOptions::new();
         opts.disable_pathspec_match(true);
         for path in paths {
-            opts.pathspec(path);
+            // Seul un octet nul dans le chemin le refuserait : Git n'en connaît pas.
+            let _ = opts.pathspec(path);
         }
         let diff = if staged {
             let tree = repo::head_commit(&repo)
@@ -704,7 +706,7 @@ fn collect_entries(repo: &Repository, dir: &Path, parallel_from: usize) -> Resul
                     // Chemins littéraux : libgit2 ne descend que dans ces dossiers.
                     opts.disable_pathspec_match(true);
                     for name in &names {
-                        opts.pathspec(name);
+                        opts.pathspec(name)?;
                     }
                     let statuses = repo.statuses(Some(&mut opts))?;
                     Ok(raw_entries(&statuses))
@@ -796,7 +798,7 @@ fn expand_untracked(
             .exclude_submodules(true)
             .disable_pathspec_match(true);
         for path in &expand {
-            opts.pathspec(path.trim_end_matches('/'));
+            opts.pathspec(path.trim_end_matches('/'))?;
         }
         let statuses = repo.statuses(Some(&mut opts))?;
         out.extend(

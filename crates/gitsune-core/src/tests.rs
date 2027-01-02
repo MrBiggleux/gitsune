@@ -750,7 +750,7 @@ fn bare_server() -> (TempDir, String) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("serveur.git");
     let mut opts = git2::RepositoryInitOptions::new();
-    opts.bare(true).initial_head("main");
+    opts.bare(true).initial_head("main").unwrap();
     git2::Repository::init_opts(&path, &opts).unwrap();
     let url = path.to_string_lossy().into_owned();
     (dir, url)
@@ -3531,13 +3531,14 @@ fn commits_signes_avec_une_cle_ssh() {
     let detail = diff::commit_detail(r.p(), &second, false).unwrap();
     assert!(detail.signed);
     assert!(!diff::commit_detail(r.p(), &first, false).unwrap().signed);
-    let repo = git2::Repository::open(r.p()).unwrap();
-    let reflog = repo.reflog("refs/heads/main").unwrap();
-    assert_eq!(
-        reflog.get(0).unwrap().message().unwrap(),
-        Some("commit: signé")
-    );
-    drop(repo);
+    {
+        let repo = git2::Repository::open(r.p()).unwrap();
+        let reflog = repo.reflog("refs/heads/main").unwrap();
+        assert_eq!(
+            reflog.get(0).unwrap().message().unwrap(),
+            Some("commit: signé")
+        );
+    }
 
     // Amend : signé, mêmes parents.
     r.write("a.txt", "3");

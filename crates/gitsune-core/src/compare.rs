@@ -117,7 +117,7 @@ pub fn checkout_files(path: &str, rev: &str, files: &[String]) -> Result<()> {
         let mut checkout = git2::build::CheckoutBuilder::new();
         checkout.force().disable_pathspec_match(true);
         for file in &present {
-            checkout.path(file.as_str());
+            checkout.path(file.as_str())?;
         }
         repo.checkout_tree(commit.as_object(), Some(&mut checkout))?;
     }

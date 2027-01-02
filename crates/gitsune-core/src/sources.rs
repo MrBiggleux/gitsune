@@ -1155,7 +1155,7 @@ impl SourcesStore {
         let mut out = Vec::new();
         for branch in repo.branches(Some(git2::BranchType::Remote))? {
             let (branch, _) = branch?;
-            if let Some(name) = branch.name()?.and_then(|n| n.strip_prefix("origin/")) {
+            if let Some(name) = branch.name().ok().and_then(|n| n.strip_prefix("origin/")) {
                 if name != "HEAD" {
                     out.push(name.to_string());
                 }
@@ -1494,7 +1494,6 @@ fn latest_release(repo: &Repository) -> Result<Option<String>> {
     let names = repo.tag_names(None)?;
     Ok(names
         .iter()
-        .flatten()
         .flatten()
         .filter_map(|n| parse_release(n).map(|v| (v, n.to_string())))
         .max()
