@@ -244,6 +244,9 @@
   parameter (absolute repository without `..`, file relative to the repository, hexadecimal
   SHA, line, branch name per `check-ref-format`, message without control characters, bounded
   sizes; tested), `src/lib/gitsuneLinkActions.ts` runs them: the repository must open (tab),
+  a repository Gitsune does not know yet (no tab, not in the recent list nor in a workspace) is
+  only opened after confirmation and an unknown network folder (`\\server\share`) is refused (a
+  link can come from any web page, and opening a repository runs its hooks),
   checking out a branch is confirmed, creating it goes through the prefilled creation dialog,
   and the message is only prefilled in the commit area (`store/commitPrefill.ts`, replacing a
   draft is confirmed), never committed. The `gitsune:` protocol stays registered even when the

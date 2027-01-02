@@ -35,7 +35,7 @@ async fn request(
     body: Option<Value>,
     scope: &str,
 ) -> Result<(Value, Option<u64>), Error> {
-    let mut builder = client.request(method, url).header("PRIVATE-TOKEN", token);
+    let mut builder = client.request(method, url).bearer_auth(token);
     if let Some(body) = body {
         builder = builder.json(&body);
     }

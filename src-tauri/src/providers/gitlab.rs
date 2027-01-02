@@ -18,7 +18,7 @@ pub(super) fn api(account: &Account) -> String {
 pub(super) async fn get(client: &reqwest::Client, url: &str, token: &str) -> Result<Value, Error> {
     let response = client
         .get(url)
-        .header("PRIVATE-TOKEN", token)
+        .bearer_auth(token)
         .send()
         .await
         .map_err(net_error)?;
@@ -105,8 +105,11 @@ fn pipeline_state(value: &str) -> CheckState {
     }
 }
 
+/// Chemin d'un projet dans une URL de l'API (`groupe%2Fsous%2Fprojet`) : tout caractère
+/// hors des lettres, chiffres et `-_.~` est encodé (un nom `projet#x` ou `a?b`, repris de
+/// l'URL du remote, viserait sinon un autre projet ou une autre adresse).
 pub(super) fn encode_project(path: &str) -> String {
-    path.replace('/', "%2F")
+    super::azure::encode(path)
 }
 
 pub async fn pull_requests(
@@ -315,7 +318,7 @@ pub async fn upload_key(
 ) -> Result<(), Error> {
     let response = client
         .post(format!("{}/user/keys", api(account)))
-        .header("PRIVATE-TOKEN", token)
+        .bearer_auth(token)
         .json(&json!({ "title": title, "key": key }))
         .send()
         .await
@@ -354,5 +357,7 @@ mod tests {
             encode_project("groupe/sous/projet"),
             "groupe%2Fsous%2Fprojet"
         );
+        // Caractères de l'URL du remote qui changeraient l'adresse visée.
+        assert_eq!(encode_project("grp/proj#x?y"), "grp%2Fproj%23x%3Fy");
     }
 }

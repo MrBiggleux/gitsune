@@ -79,7 +79,7 @@ const JiraSiteCard = memo(function JiraSiteCard({ site }: { site: JiraSiteSettin
 
   const saveToken = async (value: string | null) => {
     try {
-      await backend.jiraSetToken(site.id, value);
+      await backend.jiraSetToken(site.id, site.baseUrl, value);
       update({ hasToken: !!value?.trim() });
       setToken('');
       setTest(null);

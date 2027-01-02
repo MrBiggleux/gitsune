@@ -28,7 +28,7 @@ export const useJira = create<JiraState>()(
           sites: s.sites.map((site) => (site.id === id ? { ...site, ...patch } : site)),
         })),
       async remove(id) {
-        await backend.jiraSetToken(id, null).catch(() => undefined);
+        await backend.jiraSetToken(id, '', null).catch(() => undefined);
         set((s) => ({ sites: s.sites.filter((site) => site.id !== id) }));
       },
     }),

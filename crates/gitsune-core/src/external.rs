@@ -122,6 +122,9 @@ impl ExternalGit {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
+        // Transport `ext::` (une commande quelconque dans l'URL d'un remote) : jamais, ni
+        // pour une URL saisie, ni pour celle qu'un dépôt ouvert porte dans sa configuration.
+        cmd.arg("-c").arg("protocol.ext.allow=never");
         if let Some(url) = url {
             if creds.https(url).is_some() {
                 cmd.arg("-c").arg("credential.helper=");

@@ -86,9 +86,29 @@ fn custom(template: &str, path: &str) -> Option<Launch> {
     })
 }
 
-/// Chaîne PowerShell littérale (entre apostrophes).
+/// Apostrophes que PowerShell lit toutes comme la fin d'une chaîne littérale : la droite et
+/// les typographiques (U+2018, U+2019, U+201A, U+201B).
+const PS_QUOTES: [char; 5] = ['\'', '\u{2018}', '\u{2019}', '\u{201A}', '\u{201B}'];
+
+/// Chaîne PowerShell littérale (entre apostrophes) : chaque apostrophe est doublée, les
+/// typographiques comprises (un dossier nommé `a’;calc;‘` fermerait sinon la chaîne).
 pub(crate) fn ps_quote(text: &str) -> String {
-    format!("'{}'", text.replace('\'', "''"))
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('\'');
+    for c in text.chars() {
+        out.push(c);
+        if PS_QUOTES.contains(&c) {
+            out.push(c);
+        }
+    }
+    out.push('\'');
+    out
+}
+
+/// Dossier passé à Windows Terminal (`wt -d`) : `;` y sépare deux commandes (un dossier
+/// `x;calc` ouvrirait un second onglet sur `calc`), `\;` le donne tel quel.
+fn wt_dir(path: &str) -> String {
+    path.replace(';', "\\;")
 }
 
 /// Texte entre apostrophes pour `sh`.
@@ -166,7 +186,7 @@ pub fn plan(
         Os::Windows => {
             let (program, args) = match &configured {
                 Some(c) => (c.program.clone(), c.args.clone()),
-                None if has("wt.exe") => ("wt.exe".into(), vec!["-d".into(), path.into()]),
+                None if has("wt.exe") => ("wt.exe".into(), vec!["-d".into(), wt_dir(path)]),
                 None => {
                     let shell = if has("pwsh.exe") {
                         "pwsh.exe"
@@ -852,8 +872,7 @@ pub fn open_profile(
     has: &dyn Fn(&str) -> bool,
 ) -> Plan {
     let mut plan = match profile.tool {
-        Tool::WindowsTerminal => simple(launch("wt.exe", &["-d", path])),
-        Tool::Cmd => simple(launch("cmd.exe", &["/k", "cd", "/d", path])),
+        Tool::WindowsTerminal => simple(launch("wt.exe", &["-d", &wt_dir(path)])),
         Tool::GitBash => {
             let program = profile
                 .target
@@ -878,8 +897,10 @@ pub fn open_profile(
                 elevated: false,
             })
         }
-        // PowerShell (Visual Studio compris), invite de Visual Studio : script vide.
-        Tool::Pwsh | Tool::WindowsPowershell | Tool::VsPowershell | Tool::VsCmd => {
+        // PowerShell (Visual Studio compris), invite de commandes (celle de Visual Studio
+        // comprise) : script vide. Le dossier n'est jamais un argument de `cmd /k` : `&` et
+        // `%` d'un nom de dossier y seraient exécutés, le script le met entre guillemets.
+        Tool::Pwsh | Tool::WindowsPowershell | Tool::VsPowershell | Tool::Cmd | Tool::VsCmd => {
             script_in(os, Some(profile), path, "", has)
                 .unwrap_or_else(|| simple(launch(default_powershell(has), &["-NoExit"])))
         }
@@ -1025,6 +1046,15 @@ mod tests {
         assert_eq!(
             command_line(&ps.args),
             r#"-NoExit -Command "Set-Location -LiteralPath 'C:\Dépôts\l''outil'""#
+        );
+        // Apostrophes typographiques : doublées elles aussi (PowerShell les lit comme `'`).
+        assert_eq!(
+            ps_quote("a\u{2019};calc;\u{2018}"),
+            "'a\u{2019}\u{2019};calc;\u{2018}\u{2018}'"
+        );
+        assert_eq!(
+            ps_quote("l'un\u{201A}\u{201B}"),
+            "'l''un\u{201A}\u{201A}\u{201B}\u{201B}'"
         );
         // Commande des réglages (Git Bash).
         let bash = plan(
@@ -1273,9 +1303,19 @@ mod tests {
     fn ouverture_d_un_profil() {
         let has = |_: &str| true;
         let cmd = profile_of(Os::Windows, Tool::Cmd);
-        let plan = open_profile(Os::Windows, &cmd, r"C:\a b", true, &has);
+        // Invite de commandes : le dossier est dans le script, entre guillemets, jamais sur
+        // la ligne de commande (`&` y lancerait `calc`).
+        let plan = open_profile(Os::Windows, &cmd, r"C:\dev\a&calc", true, &has);
         assert!(plan.launch.elevated);
-        assert_eq!(command_line(&plan.launch.args), r#"/k cd /d "C:\a b""#);
+        assert_eq!(plan.launch.args, ["/k", FILE]);
+        let script = plan.file.expect("script de l'invite de commandes").content;
+        assert!(script.contains("cd /d \"C:\\dev\\a&calc\"\r\n"), "{script}");
+        // Windows Terminal : `;` échappé, même après une barre oblique inverse.
+        let wt = profile_of(Os::Windows, Tool::WindowsTerminal);
+        let plan = open_profile(Os::Windows, &wt, r"C:\dev\x;calc", false, &has);
+        assert_eq!(plan.launch, launch("wt.exe", &["-d", r"C:\dev\x\;calc"]));
+        let plan = open_profile(Os::Windows, &wt, r"C:\dev\;x", false, &has);
+        assert_eq!(plan.launch, launch("wt.exe", &["-d", r"C:\dev\\;x"]));
         let bash = profile_of(Os::Windows, Tool::GitBash);
         let plan = open_profile(Os::Windows, &bash, r"C:\a", false, &has);
         assert_eq!(

@@ -89,8 +89,17 @@ pub fn discard(path: &str, files: &[String]) -> Result<()> {
         |file: &str| (0..=3).any(|stage| index.get_path(Path::new(file), stage).is_some());
     let mut tracked = Vec::new();
     for file in files {
+        // Chemins venus de l'interface : relatifs au dépôt, sans racine ni `..` (lire
+        // l'index avec un autre chemin fait paniquer git2).
+        let relative = Path::new(file)
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)));
+        if file.is_empty() || !relative {
+            bail!(UnsafePath, file);
+        }
         if !in_index(file) {
-            let full = dir.join(file);
+            // Non suivi : supprimé, donc confiné au dépôt (dossier lié, `.git`) avant tout.
+            let full = crate::ai::safe_entry(&dir, file)?;
             if full.is_dir() {
                 std::fs::remove_dir_all(&full)?;
             } else if full.symlink_metadata().is_ok() {

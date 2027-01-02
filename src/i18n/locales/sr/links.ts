@@ -33,7 +33,13 @@ export const links: Messages['links'] = {
       message: 'Poruka commita je prazna ili predugačka.',
       folder: 'Fascikla mora biti apsolutna putanja.',
       command: 'Nepoznata komanda.',
+      network:
+        'Gitsune još ne poznaje ovaj mrežni folder: prvo ga otvorite iz Gitsunea (Otvori repozitorijum).',
     },
+    openTitle: 'Otvoriti ovaj repozitorijum?',
+    openMessage:
+      'Link iz druge aplikacije ili sa veb-stranice traži otvaranje „{path}”, koji Gitsune još ne poznaje. Otvaranje repozitorijuma čita njegovu konfiguraciju i može pokrenuti njegove hookove: prihvatite samo ako verujete ovom folderu.',
+    open: 'Otvori',
     workspaceMissing: 'Ovaj radni prostor više nije u Gitsuneu',
     branchCurrent: 'Već ste na grani {name}',
     branchMissing: 'Grana {name} ne postoji',

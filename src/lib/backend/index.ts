@@ -570,8 +570,11 @@ export interface Backend {
   /* Fichiers d'exclusion (.gitignore), sans commit */
   /** Fichiers des assistants IA du dépôt (instructions, skills, prompts, agents, réglages). */
   aiFiles(path: string): Promise<AiFiles>;
-  /** Jeton d'un site Jira : enregistré dans le trousseau, ou retiré (`null`). */
-  jiraSetToken(siteId: string, token: string | null): Promise<void>;
+  /**
+   * Jeton d'un site Jira, enregistré dans le trousseau (`null` : retiré) et lié à l'adresse `baseUrl` : le moteur ne
+   * l'envoie qu'à cette origine.
+   */
+  jiraSetToken(siteId: string, baseUrl: string, token: string | null): Promise<void>;
   jiraHasToken(siteId: string): Promise<boolean>;
   /** Vérifie l'adresse et les identifiants d'un site Jira. */
   jiraTest(site: JiraSite): Promise<JiraTest>;

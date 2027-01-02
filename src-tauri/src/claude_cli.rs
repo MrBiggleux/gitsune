@@ -83,11 +83,6 @@ fn sh_quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 
-/// Texte entre apostrophes pour PowerShell.
-fn ps_quote(text: &str) -> String {
-    format!("'{}'", text.replace('\'', "''"))
-}
-
 /// Script `sh` : la tâche lue dans `prompt_file`, puis un shell pour garder la fenêtre.
 pub(crate) fn unix_script(claude: &Path, repo: &str, prompt_file: &Path, done: &str) -> String {
     let file = sh_quote(&prompt_file.to_string_lossy());
@@ -103,14 +98,14 @@ pub(crate) fn unix_script(claude: &Path, repo: &str, prompt_file: &Path, done: &
 /// Commande PowerShell équivalente. Windows PowerShell 5 passe mal les guillemets d'un
 /// argument à un programme : ils sont échappés pour lui (PowerShell 7 n'en a pas besoin).
 pub(crate) fn windows_command(claude: &Path, repo: &str, prompt_file: &Path) -> String {
-    let file = ps_quote(&prompt_file.to_string_lossy());
+    let file = terminal::ps_quote(&prompt_file.to_string_lossy());
     format!(
         "Set-Location -LiteralPath {repo}; $task = Get-Content -Raw -LiteralPath {file}; \
          Remove-Item -LiteralPath {file}; \
          if ($PSVersionTable.PSVersion.Major -lt 7) {{ $task = $task -replace '\"', '\\\"' }}; \
          & {claude} --cloud $task",
-        repo = ps_quote(repo),
-        claude = ps_quote(&claude.to_string_lossy()),
+        repo = terminal::ps_quote(repo),
+        claude = terminal::ps_quote(&claude.to_string_lossy()),
     )
 }
 

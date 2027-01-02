@@ -33,7 +33,13 @@ export const links: Messages['links'] = {
       message: 'Commit message empty or too long.',
       folder: 'The folder must be an absolute path.',
       command: 'Unknown command.',
+      network:
+        'Gitsune does not know this network folder yet: open it from Gitsune first (Open a repository).',
     },
+    openTitle: 'Open this repository?',
+    openMessage:
+      'A link from another application or a web page asks to open “{path}”, which Gitsune does not know yet. Opening a repository reads its configuration and can run its hooks: only accept if you trust this folder.',
+    open: 'Open',
     workspaceMissing: 'This workspace is no longer in Gitsune',
     branchCurrent: 'Already on branch {name}',
     branchMissing: 'Branch {name} does not exist',

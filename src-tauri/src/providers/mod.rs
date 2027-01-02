@@ -127,8 +127,28 @@ pub fn client() -> reqwest::Client {
     reqwest::Client::builder()
         .user_agent(concat!("Gitsune/", env!("CARGO_PKG_VERSION")))
         .timeout(std::time::Duration::from_secs(30))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if follows_redirect(attempt.previous(), attempt.url()) {
+                attempt.follow()
+            } else {
+                // La réponse de redirection est rendue telle quelle (erreur de l'hôte).
+                attempt.stop()
+            }
+        }))
         .build()
         .unwrap_or_default()
+}
+
+/// Redirections suivies au plus par une requête vers un hébergeur.
+const MAX_REDIRECTS: usize = 5;
+
+/// Une redirection est-elle suivie ? Jamais de HTTPS vers HTTP (la requête, et ce que
+/// reqwest y laisse d'en-têtes, partirait en clair), et cinq au plus. Les jetons voyagent
+/// dans `Authorization`, que reqwest retire dès que l'hôte ou le port change.
+fn follows_redirect(previous: &[reqwest::Url], next: &reqwest::Url) -> bool {
+    let downgrade =
+        previous.last().is_some_and(|from| from.scheme() == "https") && next.scheme() != "https";
+    !downgrade && previous.len() < MAX_REDIRECTS
 }
 
 /// Date RFC 3339 → secondes Unix (0 si illisible).
@@ -373,5 +393,33 @@ pub async fn upload_ssh_key(
         ProviderKind::Github => github::upload_key(client, account, token, title, key).await,
         ProviderKind::Gitlab => gitlab::upload_key(client, account, token, title, key).await,
         other => Err(unsupported(other)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Redirections : même hôte ou autre hôte en HTTPS suivies (reqwest retire alors
+    /// `Authorization`), jamais de HTTPS vers HTTP, cinq au plus.
+    #[test]
+    fn redirections_suivies() {
+        let url = |s: &str| reqwest::Url::parse(s).unwrap();
+        let from = [url("https://gitlab.exemple.fr/api/v4/projects/a%2Fb")];
+        assert!(follows_redirect(
+            &from,
+            &url("https://gitlab.exemple.fr/api/v4/projects/7")
+        ));
+        assert!(follows_redirect(&from, &url("https://autre.exemple.fr/x")));
+        assert!(!follows_redirect(
+            &from,
+            &url("http://gitlab.exemple.fr/api/v4/projects/7")
+        ));
+        assert!(!follows_redirect(&from, &url("http://autre.exemple.fr/x")));
+        let many: Vec<_> = (0..MAX_REDIRECTS).map(|_| from[0].clone()).collect();
+        assert!(!follows_redirect(
+            &many,
+            &url("https://gitlab.exemple.fr/fin")
+        ));
     }
 }

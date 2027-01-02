@@ -1473,27 +1473,30 @@ pub fn entra_cancel(flow_id: String) {
 /* ── Jira (connecteur facultatif, kit du Bestiaire) ───────────────────────────── */
 
 /// Jeton d'un site Jira lu dans le trousseau (sur un fil à part : le trousseau peut bloquer).
-async fn jira_token(state: &AppState, site_id: &str) -> CmdResult<Option<String>> {
+/// Jeton d'un site Jira pour l'adresse que l'interface donne avec lui (`jira::token_for`).
+async fn jira_token(state: &AppState, site: &crate::jira::SiteInput) -> CmdResult<Option<String>> {
     let secrets = state.accounts.secrets.clone();
-    let key = crate::jira::token_key(site_id);
-    tauri::async_runtime::spawn_blocking(move || secrets.get(&key))
-        .await
-        .map_err(|e| err!(Task).detail(e))?
+    let (id, base_url) = (site.id.clone(), site.base_url.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::jira::token_for(secrets.as_ref(), &id, &base_url)
+    })
+    .await
+    .map_err(|e| err!(Task).detail(e))?
 }
 
-/// Enregistre (ou retire, `None`) le jeton d'un site Jira dans le trousseau. Il n'en ressort
-/// jamais vers l'interface : seules les requêtes à ce site le lisent.
+/// Enregistre (ou retire, `None`) le jeton d'un site Jira dans le trousseau, lié à
+/// l'adresse `base_url` du site. Il n'en ressort jamais vers l'interface : seules les
+/// requêtes à cette adresse le lisent.
 #[tauri::command]
 pub async fn jira_set_token(
     state: State<'_, AppState>,
     site_id: String,
+    base_url: String,
     token: Option<String>,
 ) -> CmdResult<()> {
     let secrets = state.accounts.secrets.clone();
-    let key = crate::jira::token_key(&site_id);
-    tauri::async_runtime::spawn_blocking(move || match token.filter(|t| !t.trim().is_empty()) {
-        Some(token) => secrets.set(&key, token.trim()),
-        None => secrets.delete(&key),
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::jira::save_token(secrets.as_ref(), &site_id, &base_url, token.as_deref())
     })
     .await
     .map_err(|e| err!(Task).detail(e))?
@@ -1502,7 +1505,12 @@ pub async fn jira_set_token(
 /// Un jeton est-il enregistré pour ce site ?
 #[tauri::command]
 pub async fn jira_has_token(state: State<'_, AppState>, site_id: String) -> CmdResult<bool> {
-    Ok(jira_token(&state, &site_id).await?.is_some())
+    let secrets = state.accounts.secrets.clone();
+    let key = crate::jira::token_key(&site_id);
+    let token = tauri::async_runtime::spawn_blocking(move || secrets.get(&key))
+        .await
+        .map_err(|e| err!(Task).detail(e))??;
+    Ok(token.is_some())
 }
 
 /// Vérifie un site Jira (adresse, identifiants).
@@ -1511,7 +1519,7 @@ pub async fn jira_test(
     state: State<'_, AppState>,
     site: crate::jira::SiteInput,
 ) -> CmdResult<serde_json::Value> {
-    let token = jira_token(&state, &site.id).await?;
+    let token = jira_token(&state, &site).await?;
     crate::jira::test(&site, token).await
 }
 
@@ -1522,7 +1530,7 @@ pub async fn jira_issues(
     site: crate::jira::SiteInput,
     keys: Vec<String>,
 ) -> CmdResult<Vec<bestiaire_connectors::jira::JiraIssue>> {
-    let token = jira_token(&state, &site.id).await?;
+    let token = jira_token(&state, &site).await?;
     crate::jira::issues(&site, token, &keys).await
 }
 
@@ -1532,7 +1540,7 @@ pub async fn jira_my_issues(
     state: State<'_, AppState>,
     site: crate::jira::SiteInput,
 ) -> CmdResult<Vec<bestiaire_connectors::jira::JiraIssue>> {
-    let token = jira_token(&state, &site.id).await?;
+    let token = jira_token(&state, &site).await?;
     crate::jira::my_issues(&site, token).await
 }
 
@@ -3440,12 +3448,10 @@ pub async fn run_package_script(
         let repo = std::path::Path::new(&path);
         let package =
             crate::scripts::read(repo, &dir)?.ok_or_else(|| err!(PathNotFound, "package.json"))?;
-        let script = package
-            .scripts
-            .iter()
-            .find(|s| s.name == name)
+        // Autorisé avec `pre…` et `post…`, que le gestionnaire de paquets lance avec lui.
+        let command = crate::scripts::approved_command(&package.scripts, &name)
             .ok_or_else(|| err!(CommandFailed, name.clone()))?;
-        if !store.allow_package_script(&app, &path, &package.dir, &script.name, &script.command)? {
+        if !store.allow_package_script(&app, &path, &package.dir, &name, &command)? {
             return Ok(false);
         }
         let folder = crate::scripts::resolve(repo, &dir)?;
@@ -3453,9 +3459,9 @@ pub async fn run_package_script(
             &folder.to_string_lossy(),
             profile.as_deref(),
             admin,
-            |shell| crate::scripts::run_line(package.manager, &script.name, shell),
+            |shell| crate::scripts::run_line(package.manager, &name, shell),
         )?;
-        log::info!("script « {} » lancé", script.name);
+        log::info!("script « {name} » lancé");
         Ok(true)
     })
     .await

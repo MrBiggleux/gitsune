@@ -1121,7 +1121,8 @@ pub fn name_from_url(url: &str) -> String {
     let trimmed = url.trim().trim_end_matches(['/', '\\']);
     let last = trimmed.rsplit(['/', '\\', ':']).next().unwrap_or(trimmed);
     let name = last.strip_suffix(".git").unwrap_or(last);
-    if name.is_empty() {
+    // `.` et `..` ne nomment pas un dossier à créer (`https://hôte/..`).
+    if name.is_empty() || name == "." || name == ".." {
         "depot".into()
     } else {
         name.to_string()

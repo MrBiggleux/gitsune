@@ -74,8 +74,8 @@ fn tasks_url(account: &Account, hosted: &HostedRepo) -> String {
     format!(
         "{}/agents/repos/{}/{}/tasks",
         api(account),
-        hosted.owner,
-        hosted.name
+        super::azure::encode(&hosted.owner),
+        super::azure::encode(&hosted.name)
     )
 }
 
@@ -190,7 +190,11 @@ pub async fn agent_task(
     hosted: &HostedRepo,
     id: &str,
 ) -> Result<AgentTaskDetail, Error> {
-    let url = format!("{}/{}", tasks_url(account, hosted), id);
+    let url = format!(
+        "{}/{}",
+        tasks_url(account, hosted),
+        super::azure::encode(id)
+    );
     let body = send(client.get(url), token).await?;
     Ok(AgentTaskDetail {
         task: parse_task(&body),

@@ -1190,6 +1190,8 @@ fn nom_depuis_url() {
     );
     assert_eq!(remote::name_from_url("git@github.com:a/b.git"), "b");
     assert_eq!(remote::name_from_url("/srv/git/depot/"), "depot");
+    assert_eq!(remote::name_from_url("https://exemple.fr/.."), "depot");
+    assert_eq!(remote::name_from_url("https://exemple.fr/a/."), "depot");
 }
 
 #[test]
@@ -4766,6 +4768,50 @@ fn abandon_des_modifications_sans_changement_de_texte() {
     let changed = unstaged(&r);
     index::discard(r.p(), &changed).unwrap();
     assert_eq!(unstaged(&r), Vec::<String>::new());
+}
+
+/// Abandon d'un fichier non suivi : jamais hors du dépôt (chemin absolu, `..`, `.git`, dossier
+/// lié vers l'extérieur) ; un lien non suivi se retire lui-même, sa cible reste.
+#[test]
+fn abandon_confine_au_depot() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "base");
+    let outside = r.path.parent().unwrap().join("dehors");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("precieux.txt"), "x").unwrap();
+    let absolute = outside.join("precieux.txt").to_string_lossy().into_owned();
+    for bad in [
+        absolute.as_str(),
+        "../dehors/precieux.txt",
+        "../dehors",
+        "sous/../../dehors",
+        ".git/config",
+        ".git",
+        "",
+    ] {
+        let err = index::discard(r.p(), &[bad.to_string()]).unwrap_err();
+        assert_eq!(err.code, crate::error::ErrorCode::UnsafePath, "{bad}");
+    }
+    assert!(outside.join("precieux.txt").exists());
+    assert!(r.path.join(".git/config").exists());
+
+    #[cfg(unix)]
+    {
+        // Dossier lié vers l'extérieur : rien n'est supprimé à travers lui.
+        std::os::unix::fs::symlink(&outside, r.path.join("lien")).unwrap();
+        index::discard(r.p(), &["lien/precieux.txt".into()]).unwrap_err();
+        assert!(outside.join("precieux.txt").exists());
+        // Le lien lui-même (non suivi) se retire, pas sa cible.
+        index::discard(r.p(), &["lien".into()]).unwrap();
+        assert!(r.path.join("lien").symlink_metadata().is_err());
+        assert!(outside.join("precieux.txt").exists());
+    }
+
+    // Cas ordinaires : fichier et dossier non suivis (barre finale du statut comprise).
+    r.write("neuf/x.txt", "x");
+    r.write("seul.txt", "x");
+    index::discard(r.p(), &["neuf/".into(), "seul.txt".into()]).unwrap();
+    assert!(!r.path.join("neuf").exists() && !r.path.join("seul.txt").exists());
 }
 
 /// Icône d'un dépôt : SVG suivis proposés (casse de l'extension ignorée, non suivis exclus).

@@ -36,7 +36,7 @@ async fn send(
     token: &str,
     body: Option<&Value>,
 ) -> Result<Value, Error> {
-    let mut request = client.request(method, url).header("PRIVATE-TOKEN", token);
+    let mut request = client.request(method, url).bearer_auth(token);
     if let Some(body) = body {
         request = request.json(body);
     }

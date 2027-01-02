@@ -32,7 +32,13 @@ export const links = {
       message: 'Message de commit vide ou trop long.',
       folder: 'Le dossier doit être un chemin absolu.',
       command: 'Commande inconnue.',
+      network:
+        'Ce dossier réseau n’est pas connu de Gitsune : ouvrez-le d’abord depuis Gitsune (Ouvrir un dépôt).',
     },
+    openTitle: 'Ouvrir ce dépôt ?',
+    openMessage:
+      'Un lien d’une autre application ou d’une page web demande d’ouvrir « {path} », que Gitsune ne connaît pas encore. Ouvrir un dépôt lit sa configuration et peut lancer ses hooks : n’acceptez que si vous faites confiance à ce dossier.',
+    open: 'Ouvrir',
     workspaceMissing: 'Cet espace de travail n’est plus dans Gitsune',
     branchCurrent: 'Déjà sur la branche {name}',
     branchMissing: 'La branche {name} n’existe pas',

@@ -5,9 +5,16 @@ import { useRepos, type RepoData } from '../store/repos';
 import { useTabs } from '../store/tabs';
 import { notify } from '../store/toasts';
 import { confirm, useUi } from '../store/ui';
-import { useWorkspaces } from '../store/workspaces';
+import { useRecent } from '../store/recent';
+import { useWorkspaces, workspaceRepos } from '../store/workspaces';
 import { git } from './actions';
-import type { GitsuneCommand, GitsuneLink, GitsuneLinkError } from './gitsuneLinks';
+import {
+  isNetworkPath,
+  sameRepoPath,
+  type GitsuneCommand,
+  type GitsuneLink,
+  type GitsuneLinkError,
+} from './gitsuneLinks';
 import { openRepoFolder, openRepoPath } from './open';
 
 /** Attente maximale du premier chargement d'un dépôt ouvert par un lien. */
@@ -37,13 +44,43 @@ export function reportInvalidLink(error: GitsuneLinkError) {
 }
 
 /**
+ * Dépôt que Gitsune connaît déjà : ouvert dans un onglet, dans les récents ou trouvé dans un
+ * espace de travail. Un lien l'ouvre sans rien demander (Jump List, autres applications).
+ */
+export function isKnownRepo(path: string): boolean {
+  const same = (other: string) => sameRepoPath(other, path);
+  return (
+    useTabs.getState().tabs.some((tab) => same(tab.path)) ||
+    useRecent.getState().repos.some((r) => same(r.path)) ||
+    workspaceRepos(useWorkspaces.getState()).some((r) => same(r.path))
+  );
+}
+
+/**
  * Exécute un lien `gitsune://` déjà validé (`parseGitsuneLink`). Le dépôt doit exister
  * localement (sinon `openRepo` échoue et le dit) ; une branche se crée ou s'extrait après
  * confirmation, et un message de commit n'est que prérempli : jamais de commit d'office.
+ *
+ * Un dépôt que Gitsune ne connaît pas ne s'ouvre qu'après confirmation : un lien vient de
+ * n'importe quelle page web, et ouvrir un dépôt lit sa configuration et lance ses hooks (à la
+ * première récupération automatique). Un dossier réseau inconnu est refusé : l'ouvrir ferait
+ * s'authentifier Windows auprès du serveur nommé par le lien.
  */
 export async function runGitsuneLink(link: GitsuneLink) {
   if (link.action === 'workspace') return revealWorkspace(link.path);
   if (link.action === 'command') return runCommand(link.command);
+  if (isKnownRepo(link.repo)) return runRepoLink(link);
+  if (isNetworkPath(link.repo)) return reportInvalidLink('network');
+  confirm({
+    title: t('links.deep.openTitle'),
+    message: t('links.deep.openMessage', { path: link.repo }),
+    confirm: t('links.deep.open'),
+    onConfirm: () => runRepoLink(link),
+  });
+}
+
+/** Lien vers un dépôt (connu, ou dont l'ouverture vient d'être confirmée). */
+async function runRepoLink(link: Exclude<GitsuneLink, { action: 'workspace' | 'command' }>) {
   const root = await openRepoPath(link.repo);
   if (!root) return;
   const repos = useRepos.getState();

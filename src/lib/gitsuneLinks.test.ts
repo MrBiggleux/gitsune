@@ -5,9 +5,11 @@ import {
   gitsuneLink,
   isAbsoluteRepo,
   isBranchName,
+  isNetworkPath,
   MAX_MESSAGE,
   parseGitsuneLink,
   repoRelativePath,
+  sameRepoPath,
 } from './gitsuneLinks';
 
 const repo = encodeURIComponent('/home/moi/projets/baku');
@@ -88,6 +90,17 @@ describe('liens profonds gitsune://', () => {
     expect(
       parseGitsuneLink(`gitsune://open?repo=${encodeURIComponent('\\\\nas\\git\\depot')}`),
     ).toEqual({ link: { action: 'open', repo: '\\\\nas\\git\\depot' } });
+  });
+
+  it('reconnaît un dossier réseau et compare deux chemins de dépôt', () => {
+    expect(isNetworkPath('\\\\nas\\git\\depot')).toBe(true);
+    expect(isNetworkPath('//nas/git/depot')).toBe(true);
+    expect(isNetworkPath('\\\\?\\C:\\src\\depot')).toBe(true);
+    expect(isNetworkPath('/home/moi/depot')).toBe(false);
+    expect(isNetworkPath('C:\\src\\depot')).toBe(false);
+    expect(sameRepoPath('D:\\dev\\App\\', 'd:/dev/app')).toBe(true);
+    expect(sameRepoPath('/home/moi/a', '/home/moi/a/')).toBe(true);
+    expect(sameRepoPath('/home/moi/a', '/home/moi/a/b')).toBe(false);
   });
 
   it('laisse les autres liens aux liens de clonage', () => {

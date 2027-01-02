@@ -733,6 +733,35 @@ pub fn safe_path(root: &Path, rel: &str) -> Result<PathBuf> {
     Ok(target)
 }
 
+/// Comme `safe_path`, pour un élément à supprimer : son dossier ne sort pas du dépôt, mais
+/// l'élément lui-même n'est pas suivi s'il est un lien (un lien se retire où qu'il pointe).
+pub fn safe_entry(root: &Path, rel: &str) -> Result<PathBuf> {
+    let normalized = rel.trim().replace('\\', "/");
+    let trimmed = normalized.trim_end_matches('/');
+    match trimmed.rsplit_once('/') {
+        // Le dossier parent passe par `safe_path` (relatif, sans `..`, hors de `.git`, liens
+        // résolus) ; le nom seul est vérifié ensuite.
+        Some((parent, name)) => {
+            let dir = safe_path(root, parent)?;
+            if !plain_name(name) {
+                bail!(UnsafePath, rel);
+            }
+            Ok(dir.join(name))
+        }
+        None if plain_name(trimmed) => Ok(root.join(trimmed)),
+        None => bail!(UnsafePath, rel),
+    }
+}
+
+/// Nom d'un seul élément : ni vide, ni `.`, ni `..`, ni `.git`, sans séparateur ni lecteur.
+fn plain_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name.eq_ignore_ascii_case(".git")
+        && !name.contains(['/', '\\', ':'])
+}
+
 fn root_of(path: &str) -> Result<PathBuf> {
     let repo = open(path)?;
     workdir(&repo)

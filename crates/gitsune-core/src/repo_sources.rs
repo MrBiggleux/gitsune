@@ -1185,7 +1185,8 @@ impl SourcesStore {
                 }
             }
             (_, _, Some(DeployMode::Link | DeployMode::Junction)) => {
-                let dest = root.join(&d.path);
+                // Chemin lu dans le manifeste du dépôt : jamais hors de la copie de travail.
+                let dest = crate::ai::safe_entry(&root, &d.path)?;
                 if dest
                     .symlink_metadata()
                     .is_ok_and(|m| m.file_type().is_symlink() || cfg!(windows))

@@ -4035,7 +4035,7 @@ export const demoBackend: Backend = {
   async homeDir() {
     return '/home/demo';
   },
-  async jiraSetToken(siteId, token) {
+  async jiraSetToken(siteId, _baseUrl, token) {
     await write();
     if (token?.trim()) demoJiraTokens.add(siteId);
     else demoJiraTokens.delete(siteId);

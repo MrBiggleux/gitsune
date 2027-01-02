@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use gitsune_core::types::HostedRepo;
-use gitsune_core::{err, Error};
+use gitsune_core::{bail, err, Error};
 use serde_json::{json, Value};
 
 use super::issues::*;
@@ -70,6 +70,11 @@ async fn request(
     body: Option<&Value>,
     scope: &str,
 ) -> Result<Value, Error> {
+    // L'API visée est celle de bitbucket.org : le jeton d'un compte d'un autre hôte
+    // (Bitbucket Data Center…) n'y est jamais envoyé.
+    if !is_cloud_host(&account.host) {
+        bail!(UnsupportedProvider, account.host.trim());
+    }
     let candidates = logins(account);
     let mut last = err!(TokenRejected, HOST);
     for login in &candidates {
@@ -151,8 +156,23 @@ async fn send(
     .await
 }
 
+/// L'hôte d'un compte est-il Bitbucket Cloud (`bitbucket.org`, avec ou sans schéma) ?
+fn is_cloud_host(host: &str) -> bool {
+    let host = host.trim().to_ascii_lowercase();
+    let host = host
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .trim_end_matches('/');
+    host == HOST || host == "www.bitbucket.org"
+}
+
 fn repo_url(hosted: &HostedRepo) -> String {
-    format!("{API}/repositories/{}/{}", hosted.owner, hosted.name)
+    // Noms repris de l'URL du remote : encodés, ils ne changent pas l'adresse visée.
+    format!(
+        "{API}/repositories/{}/{}",
+        super::azure::encode(&hosted.owner),
+        super::azure::encode(&hosted.name)
+    )
 }
 
 /// Paramètre d'URL encodé (requête BBQL).
@@ -402,7 +422,10 @@ pub async fn issue_meta(
     hosted: &HostedRepo,
 ) -> Result<IssueMeta, Error> {
     let components_url = format!("{}/components?pagelen=100", repo_url(hosted));
-    let members_url = format!("{API}/workspaces/{}/members?pagelen=100", hosted.owner);
+    let members_url = format!(
+        "{API}/workspaces/{}/members?pagelen=100",
+        super::azure::encode(&hosted.owner)
+    );
     let (components, members, me) = futures::join!(
         get(client, account, &components_url, token),
         get(client, account, &members_url, token),
@@ -599,6 +622,25 @@ mod tests {
     use super::*;
 
     /// `GET /2.0/user`, et refus réel d'un jeton invalide (401, message de l'API gardé).
+    #[test]
+    fn hote_de_bitbucket_cloud() {
+        for host in [
+            "bitbucket.org",
+            " https://Bitbucket.org/ ",
+            "www.bitbucket.org",
+        ] {
+            assert!(is_cloud_host(host), "{host}");
+        }
+        for host in [
+            "bitbucket.exemple.fr",
+            "bitbucket.org.exemple.fr",
+            "evil-bitbucket.org",
+            "",
+        ] {
+            assert!(!is_cloud_host(host), "{host}");
+        }
+    }
+
     #[test]
     fn verification_du_compte() {
         let check = parse_user(&json!({

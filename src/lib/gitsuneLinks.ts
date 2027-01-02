@@ -33,7 +33,7 @@ export type GitsuneCommand = (typeof GITSUNE_COMMANDS)[number];
 
 /** Paramètre refusé (clé de traduction `links.deep.invalid.<code>`). */
 export type GitsuneLinkError =
-  'repo' | 'path' | 'sha' | 'line' | 'name' | 'message' | 'folder' | 'command';
+  'repo' | 'path' | 'sha' | 'line' | 'name' | 'message' | 'folder' | 'command' | 'network';
 
 /** Lien reconnu (valide ou non), ou `null` : ce n'est pas un lien d'action de Gitsune. */
 export type GitsuneLinkResult = { link: GitsuneLink } | { error: GitsuneLinkError } | null;
@@ -67,6 +67,21 @@ export function isAbsoluteRepo(path: string): boolean {
     path.startsWith('/') || /^[a-zA-Z]:[\\/]/.test(path) || /^\\\\[^\\/]+[\\/][^\\/]+/.test(path);
   // Pas de « .. » : le dépôt visé doit être lisible tel quel.
   return absolute && !path.split(/[\\/]/).includes('..');
+}
+
+/**
+ * Dossier d'une autre machine : `\\serveur\partage\…` ou `//serveur/partage/…`. L'ouvrir
+ * contacte ce serveur (sous Windows, avec l'identité de la session) : un lien ne le fait que
+ * pour un dépôt que Gitsune connaît déjà.
+ */
+export function isNetworkPath(path: string): boolean {
+  return /^[\\/]{2}[^\\/]/.test(path);
+}
+
+/** Même dossier, aux séparateurs, à la casse (Windows, macOS) et à la barre finale près. */
+export function sameRepoPath(a: string, b: string): boolean {
+  const normal = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  return a === b || normal(a) === normal(b);
 }
 
 /**
