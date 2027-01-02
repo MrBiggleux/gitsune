@@ -86,7 +86,7 @@
 
 ## Razvoj
 
-Preduslovi: Node.js 22, stabilni Rust; na Linuxu, zavisnosti Tauri-ja
+Preduslovi: Node.js 22 ili noviji, stabilni Rust; na Linuxu, zavisnosti Tauri-ja
 (`libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev`); na Windowsu, Visual Studio alati za
 C++ kompajliranje i [Strawberry Perl](https://strawberryperl.com/) (OpenSSL, kompajliran sa
 aplikacijom za ed25519 SSH ključeve: Perl iz Git for Windows ne odgovara, `OPENSSL_SRC_PERL`

@@ -86,7 +86,7 @@
 
 ## Development
 
-Prerequisites: Node.js 22, stable Rust; on Linux, Tauri's dependencies
+Prerequisites: Node.js 22 or later, stable Rust; on Linux, Tauri's dependencies
 (`libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev`); on Windows, the Visual Studio C++ build
 tools and [Strawberry Perl](https://strawberryperl.com/) (OpenSSL, compiled with the
 application for ed25519 SSH keys: the Perl of Git for Windows does not work,
