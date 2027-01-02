@@ -1,7 +1,9 @@
-# Actions pinned by SHA (workflows): Dependabot offers the new versions once a month, in a
-# single PR, so as not to multiply CI runs.
+# Dependabot offers the new versions once a month, grouped in one PR per ecosystem, so as not to
+# multiply pull requests (there is no CI on pull requests: check each one locally before
+# merging, see CLAUDE.md).
 version: 2
 updates:
+  # Actions pinned by SHA (workflows).
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -11,3 +13,29 @@ updates:
         patterns: ['*']
     commit-message:
       prefix: ci
+  # UI dependencies (package-lock.json). Majors are left out of the group: each one gets its
+  # own PR, to be read with its release notes.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns: ['*']
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+  # Engine and application dependencies (Cargo.lock). The kit's crates are `path` dependencies
+  # of the `vendor/bestiaire` submodule: they move with the submodule, not here.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      cargo:
+        patterns: ['*']
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope

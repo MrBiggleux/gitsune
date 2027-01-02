@@ -145,10 +145,12 @@ Trusted Signing requires another step (`signCommand`).
 # Release pipeline
 
 - Workflow actions **pinned by SHA** (version in a comment); Dependabot
-  (`.github/dependabot.yml`) suggests updates once a month, in a single PR.
+  (`.github/dependabot.yml`) suggests updates once a month, in one PR per ecosystem (actions,
+  npm, Cargo; a major version gets its own PR).
 - **Pinned embedded Git**: version and expected hashes in `scripts/git-bundle.lock.json`.
   After a version change, run `node scripts/git-bundle.mjs --lock` once (downloads the four
-  archives, checks the published hash, records the hashes) and commit the file.
+  archives, checks the published hash, records the hashes) and commit the file. On GitHub
+  Actions, an archive without a pinned hash is refused.
 - **Provenance attestation** of the installers (`actions/attest-build-provenance`): active
   when the repository is public (GitHub only offers it to private repositories with Enterprise
   Cloud).

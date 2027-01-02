@@ -9,7 +9,8 @@
 //
 // GITHUB_TOKEN (facultatif) évite la limite de requêtes anonymes de l'API GitHub.
 // GITSUNE_GIT_ARCH (facultatif) : x64 ou arm64, pour une autre architecture que la machine.
-// GITSUNE_GIT_TAG (facultatif) : autre version que celle figée dans git-bundle.lock.json.
+// GITSUNE_GIT_TAG (facultatif) : autre version que celle figée dans git-bundle.lock.json
+// (refusée sur GitHub Actions, où une empreinte figée est exigée).
 // Version figée et empreintes attendues : scripts/git-bundle.lock.json, versionné. Une
 // empreinte notée là est exigée (une release modifiée après coup est refusée) ; l'empreinte
 // publiée avec la release est vérifiée aussi.
@@ -127,10 +128,13 @@ async function download(suffix) {
   const locked = pinned ? lock.sha256?.[suffix] : undefined;
   if (locked && locked !== actual)
     throw new Error(`Empreinte différente de git-bundle.lock.json pour ${asset.name} : ${actual}`);
-  if (!locked && !lockMode)
-    console.warn(
-      `::warning::Empreinte de ${asset.name} absente de git-bundle.lock.json (lancer --lock) : ${actual}`,
-    );
+  if (!locked && !lockMode) {
+    const message = `Empreinte de ${asset.name} absente de git-bundle.lock.json (lancer --lock) : ${actual}`;
+    // Sur GitHub Actions (installateurs publiés), une archive sans empreinte figée est
+    // refusée : autre version demandée (GITSUNE_GIT_TAG) ou verrou incomplet.
+    if (process.env.GITHUB_ACTIONS) throw new Error(message);
+    console.warn(`::warning::${message}`);
+  }
   console.log(`Empreinte SHA-256 vérifiée (${actual.slice(0, 12)}…)`);
   return { asset, bytes, actual };
 }
