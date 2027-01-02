@@ -436,6 +436,59 @@ pub fn stage_lfs(
     runtime: &GitRuntime,
 ) -> Result<()> {
     let root = repo::workdir(repo)?;
+    let pointer = clean(&root, rel, runtime)?;
+    add_pointer(repo, index, &root, rel, &pointer)
+}
+
+/// Indexe plusieurs fichiers suivis par LFS : leurs pointeurs sont calculés sur plusieurs
+/// fils (un processus `git lfs clean` par fichier : l'un après l'autre, des centaines de
+/// fichiers prenaient des dizaines de secondes), puis l'index les reçoit dans l'ordre.
+pub fn stage_lfs_many(
+    repo: &Repository,
+    index: &mut Index,
+    files: &[PathBuf],
+    runtime: &GitRuntime,
+) -> Result<()> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    if files.is_empty() {
+        return Ok(());
+    }
+    let root = repo::workdir(repo)?;
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+        .clamp(1, 8)
+        .min(files.len());
+    let next = AtomicUsize::new(0);
+    let pointers: std::sync::Mutex<Vec<Option<Result<Vec<u8>>>>> =
+        std::sync::Mutex::new(files.iter().map(|_| None).collect());
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                let Some(rel) = files.get(i) else {
+                    break;
+                };
+                let pointer = clean(&root, rel, runtime);
+                if let Ok(mut pointers) = pointers.lock() {
+                    pointers[i] = Some(pointer);
+                }
+            });
+        }
+    });
+    let pointers = pointers
+        .into_inner()
+        .map_err(|_| err!(CommandFailed, "git lfs clean"))?;
+    for (rel, pointer) in files.iter().zip(pointers) {
+        let pointer = pointer.ok_or_else(|| err!(CommandFailed, "git lfs clean"))??;
+        add_pointer(repo, index, &root, rel, &pointer)?;
+    }
+    Ok(())
+}
+
+/// Pointeur LFS du fichier `rel` de la copie de travail `root` (`git lfs clean`, qui range
+/// aussi son contenu dans .git/lfs/objects).
+fn clean(root: &Path, rel: &Path, runtime: &GitRuntime) -> Result<Vec<u8>> {
     let full = root.join(rel);
     let git = runtime.git().ok_or_else(|| err!(GitUnavailable))?;
     if runtime.lfs().is_none() {
@@ -444,7 +497,7 @@ pub fn stage_lfs(
     let mut cmd = runtime.command(&git);
     cmd.args(["lfs", "clean", "--"])
         .arg(rel)
-        .current_dir(&root)
+        .current_dir(root)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -466,8 +519,19 @@ pub fn stage_lfs(
     if pointer_size(&out.stdout).is_none() {
         bail!(CommandFailed, subject);
     }
-    let id = repo.blob(&out.stdout)?;
-    let meta = fs::metadata(&full)?;
+    Ok(out.stdout)
+}
+
+/// Enregistre dans l'index le pointeur LFS du fichier `rel`.
+fn add_pointer(
+    repo: &Repository,
+    index: &mut Index,
+    root: &Path,
+    rel: &Path,
+    pointer: &[u8],
+) -> Result<()> {
+    let id = repo.blob(pointer)?;
+    let meta = fs::metadata(root.join(rel))?;
     index.add(&index_entry(rel, id, &meta))?;
     Ok(())
 }
@@ -594,9 +658,8 @@ pub fn lfs_convert(path: &str, runtime: &GitRuntime) -> Result<usize> {
         .map(|(rel, _, _)| rel)
         .collect();
     let mut index = repo.index()?;
-    for rel in &todo {
-        stage_lfs(&repo, &mut index, Path::new(rel), runtime)?;
-    }
+    let files: Vec<PathBuf> = todo.iter().map(PathBuf::from).collect();
+    stage_lfs_many(&repo, &mut index, &files, runtime)?;
     index.write()?;
     Ok(todo.len())
 }

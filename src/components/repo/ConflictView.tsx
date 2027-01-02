@@ -35,7 +35,7 @@ import { highlightLines, languageOf, revealWhitespace, type Token } from '../../
 import type { DirNode } from '../../lib/fileTree';
 import type { ConflictFile, FileChange } from '../../lib/types';
 import { useLayout } from '../../store/layout';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm, useUi } from '../../store/ui';
@@ -61,11 +61,10 @@ const fail = (code: string, subject?: string): never => {
 
 export function ConflictView({ path, initialFile }: { path: string; initialFile: string | null }) {
   const t = useT();
-  const repo = useRepo(path);
   const [files, setFiles] = useState<ConflictFile[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [current, setCurrent] = useState<string | null>(initialFile);
-  const state = repo?.info?.state ?? 'clean';
+  const state = useRepos((s) => s.repos[path]?.info?.state) ?? 'clean';
   const filesWidth = useLayout((s) => s.sizes.conflictFiles);
 
   // Rechargé après chaque résolution (astuce React : un compteur dans l'état sert de
@@ -118,7 +117,7 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
         );
         if (!ok) return;
         notify.success(t('repo.conflicts.resolvedFile', { file: splitPath(f.path).file }));
-        await useRepos.getState().refresh(path);
+        await useRepos.getState().refreshStatus(path);
         setVersion((v) => v + 1);
       },
     });
@@ -156,7 +155,7 @@ export function ConflictView({ path, initialFile }: { path: string; initialFile:
     );
     if (!ok) return;
     notify.success(t('repo.conflicts.resolvedFile', { file: splitPath(file.path).file }));
-    await useRepos.getState().refresh(path);
+    await useRepos.getState().refreshStatus(path);
     setVersion((v) => v + 1);
   };
 

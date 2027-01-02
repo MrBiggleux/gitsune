@@ -65,7 +65,7 @@ export function GitignoreSettings({ path }: { path: string }) {
     if (!ok) return;
     setFiles((f) => ({ ...f, [target]: { saved: draft, draft } }));
     notify.success(t('gitignore.settings.saved', { file: FILE[target] }));
-    await useRepos.getState().refresh(path);
+    await useRepos.getState().refreshStatus(path);
   };
 
   const addTemplate = (anchor: HTMLElement) =>

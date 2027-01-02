@@ -497,7 +497,7 @@ pub fn branch_stats(path: &str, options: &BranchStatsOptions) -> Result<BranchSt
         None => commit.author().to_owned(),
     };
 
-    // Écarts avec la base, calculés en parallèle (et gardés en mémoire).
+    // Écarts avec la base, calculés ensemble (et gardés en mémoire).
     let pairs: Vec<(Oid, Oid)> = refs.iter().map(|(_, _, oid)| (*oid, base)).collect();
     let gaps = crate::history::ahead_behind_many(&repo, &pairs);
     let mut branches = Vec::new();

@@ -13,7 +13,7 @@ import { git } from '../../lib/actions';
 import { backend } from '../../lib/backend';
 import type { CompareMode, Comparison, FileChange } from '../../lib/types';
 import { useLayout } from '../../store/layout';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepoField, useRepos } from '../../store/repos';
 import { errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
 import { Combobox } from '../Select';
@@ -48,7 +48,8 @@ export function CompareView({
   mode: CompareMode;
 }) {
   const t = useT();
-  const repo = useRepo(path);
+  const repoRefs = useRepoField(path, 'refs');
+  const stashes = useRepoField(path, 'stashes');
   // Champs en cours de saisie ; la comparaison suit les valeurs validées (props).
   const [draftFrom, setDraftFrom] = useState(from);
   const [draftTo, setDraftTo] = useState(to);
@@ -78,16 +79,16 @@ export function CompareView({
 
   // Suggestions : HEAD, branches locales et distantes, tags, stashs.
   const suggestions = useMemo(() => {
-    const refs = repo?.refs ?? [];
+    const refs = repoRefs ?? [];
     const names = (kind: string) => refs.filter((r) => r.kind === kind).map((r) => r.shorthand);
     return [
       'HEAD',
       ...names('local'),
       ...names('remote'),
       ...names('tag'),
-      ...(repo?.stashes ?? []).map((s) => `stash@{${s.index}}`),
+      ...(stashes ?? []).map((s) => `stash@{${s.index}}`),
     ];
-  }, [repo?.refs, repo?.stashes]);
+  }, [repoRefs, stashes]);
 
   // Astuce React : `ignore` écarte la réponse d'une comparaison remplacée entre-temps
   // (révision changée pendant le calcul).
@@ -188,7 +189,8 @@ export function CompareView({
   const extract = () => {
     if (!data || !picked.length) return;
     // Fichiers modifiés localement parmi eux : leurs modifications seront remplacées.
-    const status = repo?.status;
+    // Lu au moment de l'action : la vue n'a pas à suivre l'état de la copie de travail.
+    const status = useRepos.getState().repos[path]?.status;
     const local = new Set(
       [...(status?.staged ?? []), ...(status?.unstaged ?? [])].map((f) => f.path),
     );

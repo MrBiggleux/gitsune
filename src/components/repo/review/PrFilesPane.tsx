@@ -183,11 +183,13 @@ export function PrFilesPane({
   const tokens = useMemo(() => {
     const map = new Map<DiffLine, Token[]>();
     if (!highlighter && !showWs) return map;
+    // Pull request énorme : les premiers fichiers sont colorés, la suite reste en texte brut.
+    const budget = highlighter?.highlightBudget();
     for (const { file, hunks } of raw) {
       const language = highlighter?.languageOf(file.path) ?? null;
       for (const hunk of hunks ?? []) {
         const lines = highlighter
-          ? highlighter.highlightHunk(hunk as Hunk, language)
+          ? highlighter.highlightHunk(hunk as Hunk, budget?.allows(hunk as Hunk) ? language : null)
           : hunk.lines.map((l) => [{ text: l.text, cls: '' }]);
         hunk.lines.forEach((line, i) =>
           map.set(line, showWs ? revealWhitespace(lines[i]) : lines[i]),

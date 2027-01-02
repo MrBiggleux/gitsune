@@ -6,7 +6,7 @@ import { issueBranchName, issueFeatures, userName } from '../../lib/issues';
 import type { HostedRepo, Issue, IssueLabel, IssueUser } from '../../lib/types';
 import { providerName } from '../../store/accounts';
 import { useIssues } from '../../store/issues';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepos } from '../../store/repos';
 import { notify } from '../../store/toasts';
 import { useUi } from '../../store/ui';
 import { openMenu } from '../Menu';
@@ -62,7 +62,7 @@ export function branchForIssue(
 
 /** Hébergeur du remote principal (`origin`, sinon le premier). */
 export function useHosted(path: string): HostedRepo | null {
-  const remotes = useRepo(path)?.info?.remotes;
+  const remotes = useRepos((s) => s.repos[path]?.info?.remotes);
   return mainRemote(remotes ?? [])?.hosted ?? null;
 }
 

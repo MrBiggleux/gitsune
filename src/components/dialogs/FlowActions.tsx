@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import type { FlowConfig, FlowKind } from '../../lib/types';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepoField, useRepos } from '../../store/repos';
 import { attempt, notify } from '../../store/toasts';
 import { Empty, Field, Segmented } from '../ui';
 import { refNameError } from './refName';
@@ -32,7 +32,7 @@ export function FlowActions({
   onClose: () => void;
 }) {
   const t = useT();
-  const refs = useRepo(path)?.refs ?? [];
+  const refs = useRepoField(path, 'refs') ?? [];
   const flowBranches = refs.filter(
     (r) =>
       r.kind === 'local' &&

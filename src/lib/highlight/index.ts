@@ -158,10 +158,45 @@ function flatten(stream: Prism.TokenStream, inherited: string, out: Token[]) {
   flatten(stream.content, keep ? inherited : (own ?? inherited), out);
 }
 
-/** Colore un texte et le redécoupe en lignes de jetons. */
+/**
+ * Au-delà, on ne colore pas (lisibilité gardée, pas de ralentissement) : Prism découpe tout
+ * le texte d'un trait sur le fil de l'interface, à 3 ou 4 Mo par seconde (un fichier généré
+ * de 100 000 lignes ouvert dans l'explorateur ou le blame la figeait plus d'une seconde).
+ */
+const MAX_HIGHLIGHT_LINES = 20_000;
+const MAX_HIGHLIGHT_CHARS = 1_000_000;
+
+/** Lignes trop nombreuses ou trop longues pour être colorées. */
+function tooLong(lines: string[]): boolean {
+  if (lines.length > MAX_HIGHLIGHT_LINES) return true;
+  let chars = 0;
+  for (const line of lines) {
+    chars += line.length;
+    if (chars > MAX_HIGHLIGHT_CHARS) return true;
+  }
+  return false;
+}
+
+/**
+ * Budget de coloration d'une vue qui colore plusieurs blocs d'un coup (tous ceux d'un diff,
+ * tous les fichiers d'une pull request) : `allows(bloc)` le consomme et répond faux une fois
+ * épuisé ; les blocs suivants restent en texte brut.
+ */
+export function highlightBudget(limit = MAX_HIGHLIGHT_CHARS) {
+  let spent = 0;
+  return {
+    allows(hunk: Hunk): boolean {
+      if (spent > limit) return false;
+      for (const line of hunk.lines) spent += line.text.length;
+      return spent <= limit;
+    },
+  };
+}
+
+/** Colore un texte et le redécoupe en lignes de jetons (texte brut s'il est trop long). */
 export function highlightLines(lines: string[], language: string | null): Token[][] {
   const grammar = language ? Prism.languages[language] : undefined;
-  if (!grammar) return lines.map((text) => [{ text, cls: '' }]);
+  if (!grammar || tooLong(lines)) return lines.map((text) => [{ text, cls: '' }]);
   const tokens: Token[] = [];
   flatten(Prism.tokenize(lines.join('\n'), grammar), '', tokens);
   const result: Token[][] = [[]];
@@ -175,9 +210,6 @@ export function highlightLines(lines: string[], language: string | null): Token[
   while (result.length < lines.length) result.push([]);
   return result;
 }
-
-/** Au-delà, on ne colore pas (lisibilité gardée, pas de ralentissement). */
-const MAX_HIGHLIGHT_LINES = 20_000;
 
 /**
  * Jetons de chaque ligne d'un bloc, alignés sur `hunk.lines` : les lignes supprimées

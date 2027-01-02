@@ -54,9 +54,7 @@ pub fn stage_with(path: &str, files: &[String], runtime: &GitRuntime) -> Result<
             }
         }
     }
-    for rel in &lfs_files {
-        lfs::stage_lfs(&repo, &mut index, rel, runtime)?;
-    }
+    lfs::stage_lfs_many(&repo, &mut index, &lfs_files, runtime)?;
     index.write()?;
     Ok(())
 }
@@ -64,7 +62,25 @@ pub fn stage_with(path: &str, files: &[String], runtime: &GitRuntime) -> Result<
 pub fn unstage(path: &str, files: &[String]) -> Result<()> {
     let repo = open(path)?;
     match repo::head_commit(&repo)? {
-        Some(head) => repo.reset_default(Some(head.as_object()), files)?,
+        Some(head) => {
+            // Cas courant (des fichiers, pas de conflit) : chaque entrée est remise comme
+            // dans HEAD, sans comparer tout l'index à toute la liste comme `reset_default`
+            // (près d'une seconde pour 5 000 fichiers d'un dépôt qui en compte 20 000).
+            let tree = head.tree()?;
+            let mut index = repo.index()?;
+            match unstage_plan(&tree, &index, files) {
+                Some(plan) => {
+                    for (file, entry) in files.iter().zip(plan) {
+                        match entry {
+                            Some(entry) => index.add(&entry)?,
+                            None => index.remove_path(Path::new(file))?,
+                        }
+                    }
+                    index.write()?;
+                }
+                None => repo.reset_default(Some(head.as_object()), files)?,
+            }
+        }
         None => {
             // Pas encore de commit : on retire simplement de l'index.
             let mut index = repo.index()?;
@@ -75,6 +91,55 @@ pub fn unstage(path: &str, files: &[String]) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Pour chaque fichier à désindexer, l'entrée de HEAD à remettre dans l'index (`None` :
+/// absent de HEAD, à retirer). `None` pour l'ensemble dès qu'un chemin demande la lecture
+/// d'un motif par libgit2 : dossier, motif (`*`, `?`, `[`), fichier en conflit, chemin
+/// absent de l'index comme de HEAD.
+fn unstage_plan(
+    tree: &git2::Tree,
+    index: &git2::Index,
+    files: &[String],
+) -> Option<Vec<Option<git2::IndexEntry>>> {
+    let zero = git2::IndexTime::new(0, 0);
+    files
+        .iter()
+        .map(|file| {
+            if file.is_empty() || file.ends_with('/') || file.contains(['*', '?', '[', '\\']) {
+                return None;
+            }
+            let path = Path::new(file);
+            if (1..=3).any(|stage| index.get_path(path, stage).is_some()) {
+                return None;
+            }
+            match tree.get_path(path) {
+                Ok(entry) => match entry.kind() {
+                    Some(git2::ObjectType::Blob | git2::ObjectType::Commit) => {
+                        Some(Some(git2::IndexEntry {
+                            ctime: zero,
+                            mtime: zero,
+                            dev: 0,
+                            ino: 0,
+                            mode: entry.filemode() as u32,
+                            uid: 0,
+                            gid: 0,
+                            file_size: 0,
+                            id: entry.id(),
+                            flags: 0,
+                            flags_extended: 0,
+                            path: file.as_bytes().to_vec(),
+                        }))
+                    }
+                    _ => None,
+                },
+                Err(e) if e.code() == git2::ErrorCode::NotFound => {
+                    index.get_path(path, 0).map(|_| None)
+                }
+                Err(_) => None,
+            }
+        })
+        .collect()
 }
 
 /// Abandonne les modifications non indexées (fichiers non suivis : supprimés).

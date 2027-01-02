@@ -25,7 +25,7 @@ import type {
   AgentTaskList,
   CopilotStatus,
 } from '../../lib/types';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepoField, useRepos } from '../../store/repos';
 import { notify } from '../../store/toasts';
 import { AiProviderMark } from '../AiProviderMark';
 import { Spinner } from '../ui';
@@ -81,7 +81,7 @@ const fetchAgents = (path: string) =>
  */
 export function AgentsView({ path }: { path: string }) {
   const t = useT();
-  const prs = useRepo(path)?.prs;
+  const prs = useRepoField(path, 'prs');
   const [tasks, setTasks] = useState<AgentTaskList | null>(null);
   const [sessions, setSessions] = useState<AgentSessionTrace[] | null>(null);
   const [claude, setClaude] = useState<CopilotStatus | null>(null);

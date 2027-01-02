@@ -673,47 +673,241 @@ pub fn ahead_behind(repo: &Repository, local: Oid, upstream: Oid) -> (usize, usi
 }
 
 /// Écarts de plusieurs paires (commit, référence), dans l'ordre : depuis le cache, sinon
-/// calculés sur plusieurs fils (statistiques par branche : une paire par branche).
+/// calculés ensemble sur un graphe des commits lu une seule fois (`Ancestry`). Les branches
+/// d'un dépôt partagent presque tout leur historique : libgit2, lui, relit pour chaque paire
+/// tous les commits jusqu'à l'ancêtre commun (des secondes pour des centaines de branches en
+/// retard, à l'ouverture du dépôt et dans les statistiques par branche).
 pub fn ahead_behind_many(repo: &Repository, pairs: &[(Oid, Oid)]) -> Vec<(usize, usize)> {
     let dir = repo.path().to_path_buf();
-    let known = |local: Oid, upstream: Oid| -> Option<(usize, usize)> {
+    let mut found: Vec<Option<(usize, usize)>> = {
+        let gaps = GAPS.lock().ok();
+        let known = gaps.as_ref().and_then(|g| g.as_ref());
+        pairs
+            .iter()
+            .map(|&(local, upstream)| {
+                if local == upstream {
+                    return Some((0, 0));
+                }
+                known?.get(&(dir.clone(), local, upstream)).copied()
+            })
+            .collect()
+    };
+    if found.iter().filter(|gap| gap.is_none()).count() > 1 {
+        let mut ancestry = Ancestry::new(repo);
+        let mut computed = Vec::new();
+        for (slot, &(local, upstream)) in found.iter_mut().zip(pairs) {
+            if slot.is_none() {
+                // Commit illisible (clone partiel…) : laissé à libgit2, ci-dessous.
+                if let Some(gap) = ancestry.gap(local, upstream) {
+                    *slot = Some(gap);
+                    computed.push(((dir.clone(), local, upstream), gap));
+                }
+            }
+        }
+        if let Ok(mut gaps) = GAPS.lock() {
+            let map = gaps.get_or_insert_with(Default::default);
+            if map.len() + computed.len() > GAPS_CAPACITY {
+                map.clear();
+            }
+            map.extend(computed);
+        }
+    }
+    found
+        .into_iter()
+        .zip(pairs)
+        .map(|(gap, &(local, upstream))| gap.unwrap_or_else(|| ahead_behind(repo, local, upstream)))
+        .collect()
+}
+
+/// Date (du committer) et parents lus dans l'en-tête d'un commit brut ; `None` : en-tête
+/// inattendu.
+fn commit_header(data: &[u8]) -> Option<(i64, Vec<Oid>)> {
+    let mut parents = Vec::new();
+    for line in data.split(|&b| b == b'\n') {
+        if line.is_empty() {
+            // Fin de l'en-tête sans committer.
+            return None;
+        }
+        if let Some(hex) = line.strip_prefix(b"parent ") {
+            parents.push(Oid::from_str(std::str::from_utf8(hex).ok()?).ok()?);
+        } else if let Some(committer) = line.strip_prefix(b"committer ") {
+            // `Nom <adresse> 1700000000 +0100` : la date suit le dernier `>`.
+            let after = &committer[committer.iter().rposition(|&b| b == b'>')? + 1..];
+            let time = std::str::from_utf8(after).ok()?.split_whitespace().next()?;
+            return Some((time.parse().ok()?, parents));
+        }
+    }
+    None
+}
+
+const FROM_LOCAL: u8 = 1;
+const FROM_UPSTREAM: u8 = 2;
+/// Ancêtre commun déjà trouvé plus haut : ses ancêtres n'intéressent plus le parcours.
+const STALE: u8 = 4;
+/// Ancêtre commun (premier passage), puis commit déjà compté (second passage).
+const DONE: u8 = 8;
+
+/// Graphe des commits lus à la demande (date et parents), partagé par les écarts d'un même
+/// appel : chaque commit n'est lu qu'une fois, puis les parcours se font en mémoire. Même
+/// algorithme que `git_graph_ahead_behind` de libgit2 (marquage par date décroissante, puis
+/// comptage), exact en plus quand des commits partagent la même date ; vérifié par un test
+/// sur des historiques tirés au hasard.
+struct Ancestry<'r> {
+    /// Base d'objets du dépôt ; `None` : illisible, tout est laissé à libgit2.
+    odb: Option<git2::Odb<'r>>,
+    index: HashMap<Oid, u32>,
+    ids: Vec<Oid>,
+    /// Date et parents ; `None` : pas encore lu.
+    nodes: Vec<Option<(i64, Box<[u32]>)>>,
+    flags: Vec<u8>,
+    /// Commits marqués par la paire en cours, remis à zéro après elle.
+    touched: Vec<u32>,
+}
+
+impl<'r> Ancestry<'r> {
+    fn new(repo: &'r Repository) -> Self {
+        Self {
+            // Objets bruts, lus par la base d'objets : un commit lu par `find_commit`
+            // remplacerait, dans le cache du dépôt, l'objet brut que les parcours de libgit2
+            // (`revwalk`) y cherchent ensuite, et qu'ils reliraient du paquet à chaque fois.
+            odb: repo.odb().ok(),
+            index: HashMap::new(),
+            ids: Vec::new(),
+            nodes: Vec::new(),
+            flags: Vec::new(),
+            touched: Vec::new(),
+        }
+    }
+
+    fn node(&mut self, id: Oid) -> u32 {
+        if let Some(&node) = self.index.get(&id) {
+            return node;
+        }
+        let node = self.ids.len() as u32;
+        self.index.insert(id, node);
+        self.ids.push(id);
+        self.nodes.push(None);
+        self.flags.push(0);
+        node
+    }
+
+    /// Date du commit, lu si besoin ; `None` : illisible.
+    fn load(&mut self, node: u32) -> Option<i64> {
+        if let Some((time, _)) = &self.nodes[node as usize] {
+            return Some(*time);
+        }
+        let (time, parents) = {
+            let object = self.odb.as_ref()?.read(self.ids[node as usize]).ok()?;
+            if object.kind() != git2::ObjectType::Commit {
+                return None;
+            }
+            commit_header(object.data())?
+        };
+        let parents = parents.into_iter().map(|id| self.node(id)).collect();
+        self.nodes[node as usize] = Some((time, parents));
+        Some(time)
+    }
+
+    fn mark(&mut self, node: u32, flags: u8) {
+        if self.flags[node as usize] == 0 {
+            self.touched.push(node);
+        }
+        self.flags[node as usize] |= flags;
+    }
+
+    /// Commits de `local` absents de `upstream`, et inversement ; `None` : un commit n'a pas
+    /// pu être lu.
+    fn gap(&mut self, local: Oid, upstream: Oid) -> Option<(usize, usize)> {
+        let gap = self.walk(local, upstream);
+        for node in self.touched.drain(..) {
+            self.flags[node as usize] = 0;
+        }
+        gap
+    }
+
+    fn walk(&mut self, local: Oid, upstream: Oid) -> Option<(usize, usize)> {
+        use std::collections::BinaryHeap;
         if local == upstream {
             return Some((0, 0));
         }
-        let gaps = GAPS.lock().ok()?;
-        gaps.as_ref()?.get(&(dir.clone(), local, upstream)).copied()
-    };
-    let missing: Vec<(Oid, Oid)> = pairs
-        .iter()
-        .filter(|(l, u)| known(*l, *u).is_none())
-        .copied()
-        .collect();
-    if missing.len() > 1 {
-        let threads = std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(1)
-            .clamp(1, 8)
-            .min(missing.len());
-        let chunk = missing.len().div_ceil(threads);
-        std::thread::scope(|scope| {
-            for part in missing.chunks(chunk) {
-                let dir = dir.clone();
-                scope.spawn(move || {
-                    if let Ok(repo) = Repository::open(&dir) {
-                        for (local, upstream) in part {
-                            ahead_behind(&repo, *local, *upstream);
-                        }
-                    }
-                });
+        let (one, two) = (self.node(local), self.node(upstream));
+
+        // Premier passage : chaque commit reçoit l'origine (locale, suivie) de ceux qui y
+        // mènent, du plus récent au plus ancien, jusqu'à ne plus croiser que des ancêtres
+        // communs.
+        let mut queue = BinaryHeap::new();
+        for (node, flag) in [(one, FROM_LOCAL), (two, FROM_UPSTREAM)] {
+            let time = self.load(node)?;
+            self.mark(node, flag);
+            queue.push((time, node));
+        }
+        let mut roots: Vec<u32> = Vec::new();
+        // Date la plus ancienne d'un commit sorti avec une seule origine.
+        let mut oldest = i64::MAX;
+        loop {
+            let fresh = |node: &u32| self.flags[*node as usize] & STALE == 0;
+            // Il ne reste que des ancêtres communs. Ceux qui ne sont pas plus anciens que
+            // tous les commits déjà sortis sont encore suivis : un commit de même date que
+            // son parent (rebase, commits d'un script) peut sortir après lui, et le parent
+            // garderait une seule origine (libgit2 le compte alors à tort).
+            if !queue.iter().any(|(_, node)| fresh(node))
+                && !roots.iter().any(fresh)
+                && queue.peek().is_none_or(|(time, _)| *time < oldest)
+            {
+                break;
             }
-        });
+            let Some((time, node)) = queue.pop() else {
+                break;
+            };
+            let mut flags = self.flags[node as usize] & (FROM_LOCAL | FROM_UPSTREAM | STALE);
+            if flags & STALE == 0 && flags != FROM_LOCAL | FROM_UPSTREAM {
+                oldest = oldest.min(time);
+            }
+            if flags == FROM_LOCAL | FROM_UPSTREAM {
+                self.flags[node as usize] |= DONE;
+                flags |= STALE;
+            }
+            let parents = self.nodes[node as usize].as_ref()?.1.clone();
+            for &parent in parents.iter() {
+                if self.flags[parent as usize] & flags == flags {
+                    continue;
+                }
+                let time = self.load(parent)?;
+                self.mark(parent, flags);
+                queue.push((time, parent));
+            }
+            if parents.is_empty() {
+                roots.push(node);
+            }
+        }
+
+        // Second passage : les commits d'une seule origine sont comptés, sans descendre sous
+        // les ancêtres communs.
+        let (mut ahead, mut behind) = (0, 0);
+        let mut queue = BinaryHeap::new();
+        for node in [one, two] {
+            queue.push((self.load(node)?, node));
+        }
+        while let Some((_, node)) = queue.pop() {
+            let flags = self.flags[node as usize];
+            if flags & DONE != 0
+                || flags & (FROM_LOCAL | FROM_UPSTREAM) == FROM_LOCAL | FROM_UPSTREAM
+            {
+                continue;
+            }
+            if flags & FROM_LOCAL != 0 {
+                ahead += 1;
+            } else if flags & FROM_UPSTREAM != 0 {
+                behind += 1;
+            }
+            let parents = self.nodes[node as usize].as_ref()?.1.clone();
+            for &parent in parents.iter() {
+                queue.push((self.load(parent)?, parent));
+            }
+            self.flags[node as usize] |= DONE;
+        }
+        Some((ahead, behind))
     }
-    pairs
-        .iter()
-        .map(|(local, upstream)| {
-            known(*local, *upstream).unwrap_or_else(|| ahead_behind(repo, *local, *upstream))
-        })
-        .collect()
 }
 
 /// Commits accessibles depuis `tips`, du plus récent au plus ancien (date de commit), au

@@ -5180,3 +5180,249 @@ fn extraction_interrompue_par_le_verrou_puis_index_ecrit() {
     let st = diff::status(r.p(), false).unwrap();
     assert!(st.staged.is_empty() && st.unstaged.is_empty(), "{st:?}");
 }
+
+/// Écarts calculés ensemble (`ahead_behind_many`, graphe des commits en mémoire), sur des
+/// historiques tirés au hasard (fusions, plusieurs racines) : exacts (comptés sur les
+/// ensembles d'ancêtres) quand aucun commit n'est plus ancien que son parent, dates égales
+/// comprises, et identiques à ceux de libgit2 quand les dates sont toutes distinctes.
+#[test]
+fn ecarts_groupes_exacts() {
+    use std::collections::HashSet;
+    // Générateur déterministe (xorshift) : le test rejoue toujours les mêmes historiques.
+    let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+    let mut random = move |below: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % below as u64) as usize
+    };
+    for round in 0..9 {
+        let dir = TempDir::new().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        let tree = repo
+            .find_tree(repo.treebuilder(None).unwrap().write().unwrap())
+            .unwrap();
+        let mut ids: Vec<git2::Oid> = Vec::new();
+        // Ancêtres de chaque commit (lui compris), par rang.
+        let mut ancestors: Vec<HashSet<usize>> = Vec::new();
+        for n in 0..160 {
+            // Dates : croissantes, égales par paquets, ou en désordre selon la passe.
+            let time = match round % 3 {
+                0 => 1_700_000_000 + n as i64 * 60,
+                1 => 1_700_000_000 + (n / 7) as i64 * 60,
+                _ => 1_700_000_000 + (n as i64 * 60) - random(600) as i64,
+            };
+            let who =
+                git2::Signature::new("A", "a@example.com", &git2::Time::new(time, 0)).unwrap();
+            // Racine (rare après la première), un parent, ou une fusion de deux ou trois.
+            let count = if ids.is_empty() || random(40) == 0 {
+                0
+            } else {
+                1 + random(5) / 3
+            };
+            let mut parents: Vec<usize> = Vec::new();
+            while parents.len() < count.min(ids.len()) {
+                // Le plus souvent un commit récent : de longues lignées, comme un vrai dépôt.
+                let back = if random(4) == 0 {
+                    random(ids.len())
+                } else {
+                    random(ids.len().min(6))
+                };
+                let parent = ids.len() - 1 - back;
+                if !parents.contains(&parent) {
+                    parents.push(parent);
+                }
+            }
+            let commits: Vec<git2::Commit> = parents
+                .iter()
+                .map(|p| repo.find_commit(ids[*p]).unwrap())
+                .collect();
+            let refs: Vec<&git2::Commit> = commits.iter().collect();
+            let message = format!("c{n}");
+            ids.push(
+                repo.commit(None, &who, &who, &message, &tree, &refs)
+                    .unwrap(),
+            );
+            let mut reached = HashSet::from([n]);
+            for parent in parents {
+                reached.extend(&ancestors[parent]);
+            }
+            ancestors.push(reached);
+        }
+        let mut chosen: Vec<(usize, usize)> = (0..400)
+            .map(|_| (random(ids.len()), random(ids.len())))
+            .collect();
+        // Une paire identique, et une dans les deux sens.
+        chosen.extend([(10, 10), (150, 3), (3, 150)]);
+        let pairs: Vec<(git2::Oid, git2::Oid)> =
+            chosen.iter().map(|&(a, b)| (ids[a], ids[b])).collect();
+        let exact: Vec<(usize, usize)> = chosen
+            .iter()
+            .map(|&(a, b)| {
+                (
+                    ancestors[a].difference(&ancestors[b]).count(),
+                    ancestors[b].difference(&ancestors[a]).count(),
+                )
+            })
+            .collect();
+        // Dépôt rouvert : rien en cache pour lui.
+        let fresh = git2::Repository::open(dir.path()).unwrap();
+        let got = history::ahead_behind_many(&fresh, &pairs);
+        match round % 3 {
+            0 => {
+                assert_eq!(got, exact, "passe {round}");
+                let libgit2: Vec<(usize, usize)> = pairs
+                    .iter()
+                    .map(|(a, b)| repo.graph_ahead_behind(*a, *b).unwrap())
+                    .collect();
+                assert_eq!(got, libgit2, "passe {round}, libgit2");
+            }
+            1 => assert_eq!(got, exact, "passe {round}, dates égales"),
+            // Commits plus anciens que leur parent (horloges déréglées) : comme git et
+            // libgit2, un ancêtre commun peut être compté, jamais l'inverse.
+            _ => {
+                for ((got, exact), pair) in got.iter().zip(&exact).zip(&chosen) {
+                    assert!(
+                        got.0 >= exact.0 && got.1 >= exact.1,
+                        "passe {round}, {pair:?}"
+                    );
+                }
+            }
+        }
+        // Second appel : depuis le cache, mêmes valeurs.
+        assert_eq!(
+            history::ahead_behind_many(&fresh, &pairs),
+            got,
+            "passe {round}, cache"
+        );
+    }
+    // Commit inconnu : laissé à libgit2, qui rend (0, 0) comme `ahead_behind`.
+    let dir = TempDir::new().unwrap();
+    let repo = git2::Repository::init(dir.path()).unwrap();
+    let missing = git2::Oid::from_str("1234567890123456789012345678901234567890").unwrap();
+    let other = git2::Oid::from_str("abcdefabcdefabcdefabcdefabcdefabcdefabcd").unwrap();
+    assert_eq!(
+        history::ahead_behind_many(&repo, &[(missing, other), (other, missing)]),
+        [(0, 0), (0, 0)]
+    );
+}
+
+/// Un dossier de fichiers LFS indexé d'un coup (pointeurs calculés sur plusieurs fils) :
+/// chaque fichier reçoit son propre pointeur, avec sa taille.
+#[test]
+fn lfs_indexation_de_nombreux_fichiers() {
+    if !lfs_present() {
+        eprintln!("git-lfs absent : test sauté");
+        return;
+    }
+    let runtime = crate::lfs::GitRuntime::default();
+    let r = Repo::new();
+    r.commit("lisez-moi.md", "# Démo\n", "premier");
+    lfs::lfs_track(r.p(), "*.bin", &runtime).unwrap();
+    lfs::lfs_install(r.p(), &runtime).unwrap();
+    let count = std::env::var("GITSUNE_LFS_FILES")
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(24_usize);
+    for n in 0..count {
+        r.write(&format!("données/f{n}.bin"), &"y".repeat(100 + n));
+    }
+    let started = std::time::Instant::now();
+    index::stage_with(
+        r.p(),
+        &[".gitattributes".into(), "données".into()],
+        &runtime,
+    )
+    .unwrap();
+    eprintln!("{count} fichiers LFS indexés en {:?}", started.elapsed());
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let index = repo.index().unwrap();
+    for n in 0..count {
+        let entry = index
+            .get_path(Path::new(&format!("données/f{n}.bin")), 0)
+            .unwrap();
+        let blob = repo.find_blob(entry.id).unwrap();
+        assert_eq!(
+            lfs::pointer_size(blob.content()),
+            Some(100 + n as u64),
+            "f{n}"
+        );
+    }
+    let status = diff::status(r.p(), false).unwrap();
+    assert!(status.unstaged.is_empty(), "{:?}", status.unstaged);
+}
+
+/// Désindexation : fichier modifié, nouveau, supprimé, sous-dossier ; un dossier entier ou un
+/// chemin inconnu passent par libgit2 (`reset_default`), avec le même résultat.
+#[test]
+fn desindexation_fichier_par_fichier() {
+    let r = Repo::new();
+    r.commit("a.txt", "a\n", "premier");
+    r.commit("dossier/b.txt", "b\n", "second");
+    r.commit("dossier/c[1].txt", "c\n", "troisième");
+    let staged = |r: &Repo| -> Vec<String> {
+        let mut paths: Vec<String> = diff::status(r.p(), false)
+            .unwrap()
+            .staged
+            .into_iter()
+            .map(|f| f.path)
+            .collect();
+        paths.sort();
+        paths
+    };
+    let all = [
+        "a.txt",
+        "dossier/b.txt",
+        "dossier/c[1].txt",
+        "dossier/neuf.txt",
+        "neuf.txt",
+    ];
+    let change = |r: &Repo| {
+        r.write("a.txt", "a modifié\n");
+        // Déjà supprimé au second passage.
+        let _ = std::fs::remove_file(r.path.join("dossier/b.txt"));
+        r.write("dossier/c[1].txt", "c modifié\n");
+        r.write("dossier/neuf.txt", "neuf\n");
+        r.write("neuf.txt", "neuf\n");
+        let files: Vec<String> = all.iter().map(|f| f.to_string()).collect();
+        index::stage(r.p(), &files).unwrap();
+        assert_eq!(staged(r), all);
+    };
+
+    // Fichier par fichier : plus rien d'indexé, la copie de travail n'a pas bougé.
+    change(&r);
+    index::unstage(r.p(), &["a.txt".into(), "dossier/b.txt".into()]).unwrap();
+    assert_eq!(
+        staged(&r),
+        ["dossier/c[1].txt", "dossier/neuf.txt", "neuf.txt"]
+    );
+    index::unstage(r.p(), &["neuf.txt".into(), "dossier/neuf.txt".into()]).unwrap();
+    assert_eq!(staged(&r), ["dossier/c[1].txt"]);
+    // Nom avec un caractère de motif : laissé à libgit2, même résultat.
+    index::unstage(r.p(), &["dossier/c[1].txt".into()]).unwrap();
+    assert!(staged(&r).is_empty());
+    assert_eq!(r.read("a.txt"), "a modifié\n");
+    assert!(!r.path.join("dossier/b.txt").exists());
+    assert!(r.path.join("neuf.txt").exists());
+    // L'index est de nouveau celui de HEAD.
+    let repo = git2::Repository::open(r.p()).unwrap();
+    let head = repo.head().unwrap().peel_to_tree().unwrap();
+    assert!(
+        repo.diff_tree_to_index(Some(&head), None, None)
+            .unwrap()
+            .deltas()
+            .len()
+            == 0
+    );
+
+    // Un dossier entier (lu comme un motif par libgit2), puis un chemin déjà désindexé.
+    change(&r);
+    index::unstage(r.p(), &["dossier".into()]).unwrap();
+    assert_eq!(staged(&r), ["a.txt", "neuf.txt"]);
+    index::unstage(
+        r.p(),
+        &["a.txt".into(), "neuf.txt".into(), "inconnu.txt".into()],
+    )
+    .unwrap();
+    assert!(staged(&r).is_empty());
+}

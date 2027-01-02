@@ -130,6 +130,12 @@ interface ReposState {
   /** Recharge l'état après une opération (garde la sélection et le nombre de commits). */
   refresh: (path: string) => Promise<void>;
   /**
+   * Recharge seulement l'état de la copie de travail, après une opération qui ne touche ni
+   * HEAD, ni les références, ni les remises (indexer, désindexer, abandonner, résoudre un
+   * conflit, `.gitignore`) : les branches et leurs compteurs ne sont pas relus pour rien.
+   */
+  refreshStatus: (path: string) => Promise<void>;
+  /**
    * Changement signalé par la surveillance des fichiers : ne relit que ce qui a pu changer,
    * rien s'il est déjà couvert par un rechargement plus récent.
    */
@@ -464,6 +470,9 @@ export const useRepos = create<ReposState>()((set, get) => {
 
     refresh: (path) => (get().repos[path] ? queueRefresh(path, RELOAD_ALL) : Promise.resolve()),
 
+    refreshStatus: (path) =>
+      get().repos[path] ? queueRefresh(path, RELOAD_STATUS) : Promise.resolve(),
+
     changed(change) {
       if (!get().repos[change.path]) return;
       // Diff affiché d'un fichier modifié ailleurs (éditeur) : relu, même si l'état est le même.
@@ -561,6 +570,17 @@ export const useRepos = create<ReposState>()((set, get) => {
 
 /** Données d'un dépôt (astuce React : un sélecteur précis évite les rendus inutiles). */
 export const useRepo = (path: string) => useRepos((s) => s.repos[path]);
+
+/**
+ * Un seul champ du dépôt : le composant n'est redessiné que quand ce champ change, pas à
+ * chaque modification du dépôt (détail d'un commit chargé, état relu, pull requests…).
+ *
+ * Astuce React : un sélecteur zustand rend un composant à chaque fois que sa valeur de
+ * retour change (`Object.is`). `useRepo(path)?.status` rend l'objet du dépôt entier, recréé
+ * à la moindre modification ; `useRepoField(path, 'status')` ne rend que le champ.
+ */
+export const useRepoField = <K extends keyof RepoData>(path: string, field: K) =>
+  useRepos((s) => s.repos[path]?.[field]);
 
 // Espaces de travail ajoutés ou retirés : l'espace (et donc les règles) d'un dépôt peut
 // changer. Règles relues, graphes rafraîchis là où les branches masquées ont changé ; seules

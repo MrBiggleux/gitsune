@@ -23,7 +23,7 @@ import { useHeight } from '../../hooks/useHeight';
 import { useWidthRef } from '../../hooks/useWidth';
 import { useAvatars } from '../../store/avatars';
 import { PANELS, belowColumnMax, belowColumns, useLayout } from '../../store/layout';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepoField, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { Avatar, Empty, Spinner } from '../ui';
@@ -96,8 +96,8 @@ function CommitDetails({
   const [headRef, headShown] = useHeight<HTMLDivElement>();
   const relative = useSettings((s) => s.relativeDates);
   const lineCounts = useSettings((s) => s.lineCounts);
-  const view = useRepo(path)?.view;
-  const commits = useRepo(path)?.commits;
+  const view = useRepoField(path, 'view');
+  const commits = useRepoField(path, 'commits');
   const selectedFile =
     view?.kind === 'diff' && view.target.kind === 'commit' ? view.target.path : null;
   const [title, ...rest] = detail.message.split('\n');
@@ -138,7 +138,7 @@ function CommitDetails({
   const goTo = (id: string) => useRepos.getState().select(path, { kind: 'commit', id });
   // Stash : ses changements (fichiers non suivis compris) et ses actions ; seul le commit de
   // départ compte comme parent (les autres sont internes au stash).
-  const stash = useRepo(path)?.stashes.find((s) => s.id === detail.id);
+  const stash = useRepos((s) => s.repos[path]?.stashes.find((x) => x.id === detail.id));
   const parents = stash ? detail.parents.slice(0, 1) : detail.parents;
 
   const column = (

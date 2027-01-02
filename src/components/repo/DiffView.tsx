@@ -41,7 +41,7 @@ import {
   type LineRef,
 } from '../../lib/types';
 import { useFileVersion } from '../../store/fileChanges';
-import { useRepo, useRepos } from '../../store/repos';
+import { useRepoField, useRepos } from '../../store/repos';
 import { useSettings } from '../../store/settings';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { confirm } from '../../store/ui';
@@ -129,7 +129,7 @@ export function DiffView({
   const [error, setError] = useState<string | null>(null);
   // Les modifications du dépôt (indexation d'un bloc…) rechargent le diff de la copie de
   // travail ; celui d'un commit ne change jamais (pas de relecture à chaque enregistrement).
-  const liveStatus = useRepo(path)?.status;
+  const liveStatus = useRepoField(path, 'status');
   const status = target.kind === 'workdir' ? liveStatus : null;
   // Fichier modifié ailleurs (éditeur) sans que la liste des modifications change : la
   // surveillance le signale, le diff est relu (voir store/fileChanges.ts).
@@ -140,7 +140,8 @@ export function DiffView({
   // identique (même liste de fichiers), le diff, lui, a changé.
   const [reloads, setReloads] = useState(0);
   const reload = async () => {
-    await useRepos.getState().refresh(path);
+    // Bloc ou lignes indexés : seul l'état a changé, pas les références.
+    await useRepos.getState().refreshStatus(path);
     setReloads((n) => n + 1);
   };
 
@@ -172,9 +173,11 @@ export function DiffView({
     const map = new Map<DiffLine, Token[]>();
     if (!diff) return map;
     const language = highlighter?.languageOf(diff.path) ?? null;
+    // Diff énorme : les premiers blocs sont colorés, la suite reste en texte brut.
+    const budget = highlighter?.highlightBudget();
     for (const hunk of diff.hunks) {
       const lines = highlighter
-        ? highlighter.highlightHunk(hunk, language)
+        ? highlighter.highlightHunk(hunk, budget?.allows(hunk) ? language : null)
         : hunk.lines.map((l) => [{ text: l.text, cls: '' }]);
       hunk.lines.forEach((line, i) =>
         map.set(line, showWhitespace ? revealWhitespace(lines[i]) : lines[i]),
@@ -364,7 +367,7 @@ export function DiffView({
 
   // Navigation entre les fichiers de la même liste (commit, staged ou unstaged), dans
   // l'ordre affiché (liste ou arborescence).
-  const repoData = useRepo(path);
+  const detail = useRepoField(path, 'detail');
   const fileView = useSettings((s) => s.fileView);
   const fileIcons = useSettings((s) => s.fileIcons);
   const siblings = useMemo(() => {
@@ -373,17 +376,17 @@ export function DiffView({
       target.kind === 'range'
         ? []
         : target.kind === 'commit'
-          ? repoData?.detail?.id === target.id
-            ? repoData.detail.files
+          ? detail?.id === target.id
+            ? detail.files
             : []
           : target.staged
-            ? (repoData?.status?.staged ?? [])
-            : (repoData?.status?.unstaged ?? []);
+            ? (liveStatus?.staged ?? [])
+            : (liveStatus?.unstaged ?? []);
     if (fileView === 'list') return files.map((f) => f.path);
     const leaves = (nodes: TreeNode[]): string[] =>
       nodes.flatMap((n) => (n.kind === 'file' ? [n.file.path] : leaves(n.children)));
     return leaves(buildFileTree(files));
-  }, [repoData?.detail, repoData?.status, target, fileView]);
+  }, [detail, liveStatus, target, fileView]);
   const fileIndex = siblings.indexOf(target.path);
   const goToFile = (step: 1 | -1) => {
     const next = siblings[fileIndex + step];

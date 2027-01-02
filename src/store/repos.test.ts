@@ -116,6 +116,23 @@ describe('chargement d’un dépôt', () => {
     expect(count('status') - before).toBe(2);
   });
 
+  it('ne relit que l’état après une opération sur la copie de travail', async () => {
+    const load = useRepos.getState().load('/depot');
+    await tick();
+    releaseStatus[0](status([]));
+    await load;
+    const before = { refs: count('refs'), open: count('openRepo'), log: count('log') };
+    const refresh = useRepos.getState().refreshStatus('/depot');
+    await tick();
+    releaseStatus[1](status(['a.txt']));
+    await refresh;
+    // Fichier indexé : ni références, ni informations du dépôt, ni historique relus.
+    expect(count('refs')).toBe(before.refs);
+    expect(count('openRepo')).toBe(before.open);
+    expect(count('log')).toBe(before.log);
+    expect(useRepos.getState().repos['/depot'].info?.changes).toBe(1);
+  });
+
   it('ne demande les comptes de lignes que si le réglage est activé', async () => {
     useSettings.getState().set({ lineCounts: false });
     const load = useRepos.getState().load('/depot');

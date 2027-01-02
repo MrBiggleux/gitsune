@@ -70,9 +70,16 @@ const repo = (path: string) => useRepos.getState().repos[path];
  * lancée depuis le menu d'un onglet en arrière-plan, jamais affiché).
  */
 const infoOf = (path: string) => repo(path)?.info ?? useTabStatus.getState().infos[path];
-/** Relecture après une opération : le dépôt chargé, sinon l'état (badges) de son onglet. */
-const refresh = (path: string) =>
-  repo(path) ? useRepos.getState().refresh(path) : refreshTab(path);
+/**
+ * Relecture après une opération : le dépôt chargé, sinon l'état (badges) de son onglet.
+ * `statusOnly` : l'opération n'a touché que la copie de travail et l'index, les références
+ * ne sont pas relues.
+ */
+const refresh = (path: string, statusOnly = false) => {
+  if (!repo(path)) return refreshTab(path);
+  const repos = useRepos.getState();
+  return statusOnly ? repos.refreshStatus(path) : repos.refresh(path);
+};
 
 /** Remote principal (règle partagée avec le moteur, voir `mainRemote.ts`). */
 export { mainRemote };
@@ -255,9 +262,10 @@ function withIncident(path: string | undefined, message: string) {
 const exclusiveVoid = (path: string, kind: OperationKind, action: () => Promise<unknown>) =>
   exclusive(path, kind, action).then(() => undefined);
 
-async function run<T>(path: string, title: string, action: () => Promise<T>) {
+/** `statusOnly` : voir `refresh` (indexer, désindexer, abandonner, `.gitignore`). */
+async function run<T>(path: string, title: string, action: () => Promise<T>, statusOnly = false) {
   const result = await attempt(title, action, { path });
-  await refresh(path);
+  await refresh(path, statusOnly);
   return result;
 }
 
@@ -1188,9 +1196,9 @@ export const git = {
   },
 
   stage: (path: string, files: string[]) =>
-    run(path, t('repo.actions.stageFailed'), () => backend.stage(path, files)),
+    run(path, t('repo.actions.stageFailed'), () => backend.stage(path, files), true),
   unstage: (path: string, files: string[]) =>
-    run(path, t('repo.actions.unstageFailed'), () => backend.unstage(path, files)),
+    run(path, t('repo.actions.unstageFailed'), () => backend.unstage(path, files), true),
 
   discard(path: string, files: string[]) {
     confirm({
@@ -1203,7 +1211,7 @@ export const git = {
       danger: true,
       onConfirm: () =>
         exclusiveVoid(path, 'discard', () =>
-          run(path, t('repo.actions.discardFailed'), () => backend.discard(path, files)),
+          run(path, t('repo.actions.discardFailed'), () => backend.discard(path, files), true),
         ),
     });
   },
@@ -1256,11 +1264,16 @@ export const git = {
     untrack: string[] = [],
   ) {
     const file = target === 'gitignore' ? '.gitignore' : '.git/info/exclude';
-    const added = await run(path, t('gitignore.failed', { file }), async () => {
-      const count = await backend.appendIgnore(path, target, rules);
-      if (untrack.length) await backend.untrack(path, untrack);
-      return count;
-    });
+    const added = await run(
+      path,
+      t('gitignore.failed', { file }),
+      async () => {
+        const count = await backend.appendIgnore(path, target, rules);
+        if (untrack.length) await backend.untrack(path, untrack);
+        return count;
+      },
+      true,
+    );
     if (added === undefined) return;
     if (added) notify.success(t('gitignore.added', { count: added, file }), undefined, { path });
     else notify.info(t('gitignore.alreadyThere', { file }), undefined, { path });

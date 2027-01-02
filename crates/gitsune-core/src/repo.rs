@@ -275,16 +275,24 @@ impl<'r> Upstreams<'r> {
         self.state(refname).map(|s| (s.name, s.ahead, s.behind))
     }
 
-    /// Branche suivie, écart et absence (configurée mais supprimée sur le serveur).
-    pub fn state(&mut self, refname: &str) -> Option<UpstreamState> {
+    /// Branche suivie (nom court), commit de la branche locale et commit suivi ; `None` pour
+    /// ce dernier : branche suivie configurée mais absente (supprimée sur le serveur).
+    /// L'écart n'est pas calculé : `refs` les demande tous ensemble (`ahead_behind_many`).
+    pub fn target(&mut self, refname: &str) -> Option<(String, git2::Oid, Option<git2::Oid>)> {
         let upstream = self.name(refname)?;
         let local = self.repo.refname_to_id(refname).ok()?;
         let name = upstream
             .strip_prefix("refs/remotes/")
             .unwrap_or(&upstream)
             .to_string();
-        Some(match self.repo.refname_to_id(&upstream) {
-            Ok(remote) => {
+        Some((name, local, self.repo.refname_to_id(&upstream).ok()))
+    }
+
+    /// Branche suivie, écart et absence (configurée mais supprimée sur le serveur).
+    pub fn state(&mut self, refname: &str) -> Option<UpstreamState> {
+        let (name, local, remote) = self.target(refname)?;
+        Some(match remote {
+            Some(remote) => {
                 let (ahead, behind) = crate::history::ahead_behind(self.repo, local, remote);
                 UpstreamState {
                     name,
@@ -293,8 +301,7 @@ impl<'r> Upstreams<'r> {
                     gone: false,
                 }
             }
-            // Branche suivie configurée mais absente (supprimée sur le serveur).
-            Err(_) => UpstreamState {
+            None => UpstreamState {
                 name,
                 ahead: 0,
                 behind: 0,
@@ -456,6 +463,8 @@ pub fn refs(path: &str) -> Result<Vec<RefInfo>> {
         .and_then(|h| h.name().ok().map(str::to_string));
     let mut out = Vec::new();
     let mut upstreams = Upstreams::new(&repo);
+    // Branches locales suivies : (rang dans `out`, commit local, commit suivi).
+    let mut tracked = Vec::new();
 
     for branch in repo.branches(None)? {
         let (branch, kind) = branch?;
@@ -488,14 +497,27 @@ pub fn refs(path: &str) -> Result<Vec<RefInfo>> {
             time: peeled(&repo, target).map(|(_, time)| time),
         };
         if kind == BranchType::Local {
-            if let Some(state) = upstreams.state(name) {
-                info.upstream = Some(state.name);
-                info.upstream_gone = state.gone;
-                info.ahead = state.ahead;
-                info.behind = state.behind;
+            if let Some((upstream, local, remote)) = upstreams.target(name) {
+                info.upstream = Some(upstream);
+                match remote {
+                    Some(remote) => tracked.push((out.len(), local, remote)),
+                    None => info.upstream_gone = true,
+                }
             }
         }
         out.push(info);
+    }
+    // Écarts de toutes les branches suivies d'un coup : ceux qui ne sont pas en cache sont
+    // calculés sur plusieurs fils (à l'ouverture d'un dépôt de centaines de branches, un
+    // parcours de l'historique par branche, l'un après l'autre, prenait des secondes).
+    let pairs: Vec<_> = tracked
+        .iter()
+        .map(|&(_, local, remote)| (local, remote))
+        .collect();
+    let gaps = crate::history::ahead_behind_many(&repo, &pairs);
+    for (&(index, ..), (ahead, behind)) in tracked.iter().zip(gaps) {
+        out[index].ahead = ahead;
+        out[index].behind = behind;
     }
 
     // Tags : une seule lecture des références (`packed-refs` compris), au lieu d'une
